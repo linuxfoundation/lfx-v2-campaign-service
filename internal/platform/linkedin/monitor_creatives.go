@@ -68,11 +68,17 @@ func creativeCountsFailureReason(err error) string {
 }
 
 // creativeCountsStatus is the HTTP status LinkedIn answered a failed creatives read with, 0 when it
-// did not answer. A number, so it can be logged beside the reason without any upstream text.
+// did not answer. A number, so it can be logged beside the reason without any upstream text. A 401
+// arrives as a credentialsExpiredError carrying LinkedIn's status, which tells a rejected request
+// apart from a credential check that failed before anything was sent.
 func creativeCountsStatus(err error) int {
 	var ae *apiError
 	if errors.As(err, &ae) {
 		return ae.StatusCode
+	}
+	var ce *credentialsExpiredError
+	if errors.As(err, &ce) {
+		return ce.StatusCode
 	}
 	return 0
 }

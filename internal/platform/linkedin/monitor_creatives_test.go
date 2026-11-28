@@ -357,7 +357,7 @@ func TestFillCreativeCounts_LogsAFixedReasonNotTheError(t *testing.T) {
 		wantReason string
 		wantStatus int64
 	}{
-		{"expired credentials", creativesPage{status: http.StatusUnauthorized, body: `{"message":"leaked-upstream-text"}`}, "credentials_expired", 0},
+		{"expired credentials", creativesPage{status: http.StatusUnauthorized, body: `{"message":"leaked-upstream-text"}`}, "credentials_expired", 401},
 		{"upstream status", creativesPage{status: http.StatusInternalServerError, body: `{"message":"leaked-upstream-text"}`}, "upstream_status", 500},
 		{"untrusted listing", creativesPage{body: `{"elements":[],"metadata":{},"metadata":{}}`}, "listing_untrusted", 0},
 	} {
