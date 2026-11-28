@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -274,5 +275,158 @@ func TestFillCreativeCounts_BoundsTheCalls(t *testing.T) {
 	}
 	if got := len(uris()); got != monitorCreativeMaxCalls {
 		t.Errorf("made %d calls, want the bound %d", got, monitorCreativeMaxCalls)
+	}
+}
+
+// TestFillCreativeCounts_SkipsRowsWithAnUntrustedIdentity: a campaign element identityjson refuses
+// has an id and status that may be merely the last of a repeated key, so FillCreativeCounts never
+// asks about it and its count stays nil, and the rules can raise no "No ad creatives" on it. The
+// budget-less cases are the ones PacingUnknown does not cover: with no budget there is no currency
+// to be ambiguous, so before this guard such a row read as a trusted ACTIVE campaign and an empty
+// finder result gave it a false zero. The clean campaign beside it is still counted.
+func TestFillCreativeCounts_SkipsRowsWithAnUntrustedIdentity(t *testing.T) {
+	const good = `{"id":222,"name":"C222","status":"ACTIVE"}`
+	for _, tc := range []struct{ name, el string }{
+		{"duplicate status, no budget", `{"id":111,"name":"C111","status":"PAUSED","status":"ACTIVE"}`},
+		{"case-variant duplicate status, no budget", `{"id":111,"name":"C111","Status":"PAUSED","status":"ACTIVE"}`},
+		{"duplicate id, no budget", `{"id":999,"id":111,"name":"C111","status":"ACTIVE"}`},
+		{"duplicate status, with a budget", `{"id":111,"name":"C111","status":"PAUSED","status":"ACTIVE","dailyBudget":{"amount":"50.00","currencyCode":"USD"}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			list := `{"elements":[` + tc.el + `,` + good + `],"metadata":{}}`
+			var mu sync.Mutex
+			var creativeURIs []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case strings.Contains(r.URL.Path, "/adCampaigns"):
+					_, _ = io.WriteString(w, list)
+				case strings.Contains(r.URL.Path, "/adAnalytics"):
+					_, _ = io.WriteString(w, `{"elements":[]}`)
+				case strings.Contains(r.URL.Path, "/creatives"):
+					u, _ := url.QueryUnescape(r.URL.RequestURI())
+					mu.Lock()
+					creativeURIs = append(creativeURIs, u)
+					mu.Unlock()
+					_, _ = io.WriteString(w, creativesBody(""))
+				default:
+					t.Errorf("unexpected request %s", r.URL.RequestURI())
+					w.WriteHeader(http.StatusInternalServerError)
+				}
+			}))
+			t.Cleanup(srv.Close)
+			c := NewClient(Credentials{AccessToken: "tok-secret-abc"}, RuntimeConfig{}, WithBaseURL(srv.URL))
+			rows, _, err := c.ListAccountCampaignsWithCurrency(context.Background(), "512345678", 7)
+			if err != nil {
+				t.Fatalf("ListAccountCampaignsWithCurrency: %v", err)
+			}
+			c.FillCreativeCounts(context.Background(), "512345678", rows)
+			if len(rows) != 2 {
+				t.Fatalf("got %d rows, want 2", len(rows))
+			}
+			untrusted, clean := rows[0], rows[1]
+			if untrusted.Status != "ACTIVE" || untrusted.CampaignID != "111" {
+				t.Fatalf("untrusted row decoded as %s/%s, want the last-key reading 111/ACTIVE this guard exists for", untrusted.CampaignID, untrusted.Status)
+			}
+			if got := countOf(untrusted); got != "nil" {
+				t.Errorf("untrusted campaign CreativeCount = %s, want nil (unknown)", got)
+			}
+			if got := countOf(clean); got != "0" {
+				t.Errorf("clean campaign CreativeCount = %s, want 0", got)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(creativeURIs) != 1 {
+				t.Fatalf("got %d creatives requests, want 1: %v", len(creativeURIs), creativeURIs)
+			}
+			if strings.Contains(creativeURIs[0], "sponsoredCampaign:111") || !strings.Contains(creativeURIs[0], "sponsoredCampaign:222") {
+				t.Errorf("creatives request %s, want it to name 222 and not 111", creativeURIs[0])
+			}
+		})
+	}
+}
+
+// TestFillCreativeCounts_LogsAFixedReasonNotTheError: a failed creatives read is logged with a
+// reason from a fixed vocabulary and the HTTP status, never the error's text. The credential tokens
+// match the service layer's unusableConnectionReason, so an expired connection greps the same way
+// whichever read found it.
+func TestFillCreativeCounts_LogsAFixedReasonNotTheError(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		page       creativesPage
+		wantReason string
+		wantStatus int64
+	}{
+		{"expired credentials", creativesPage{status: http.StatusUnauthorized, body: `{"message":"leaked-upstream-text"}`}, "credentials_expired", 0},
+		{"upstream status", creativesPage{status: http.StatusInternalServerError, body: `{"message":"leaked-upstream-text"}`}, "upstream_status", 500},
+		{"untrusted listing", creativesPage{body: `{"elements":[],"metadata":{},"metadata":{}}`}, "listing_untrusted", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := &warningCapture{}
+			prev := slog.Default()
+			slog.SetDefault(slog.New(h))
+			t.Cleanup(func() { slog.SetDefault(prev) })
+
+			srv, _ := creativesServer(t, nil, tc.page)
+			c := NewClient(Credentials{AccessToken: "tok-secret-abc"}, RuntimeConfig{}, WithBaseURL(srv.URL))
+			rows := monitorCreativeRows()
+			c.FillCreativeCounts(context.Background(), "512345678", rows)
+
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			var found bool
+			for _, rec := range h.recs {
+				if !strings.Contains(rec.Message, "creative counts were not read") {
+					continue
+				}
+				found = true
+				var reason string
+				var status int64 = -1
+				rec.Attrs(func(a slog.Attr) bool {
+					switch a.Key {
+					case "error":
+						t.Errorf("log carries the raw error: %v", a.Value)
+					case "reason":
+						reason = a.Value.String()
+					case "status":
+						status = a.Value.Int64()
+					}
+					if strings.Contains(a.Value.String(), "leaked-upstream-text") || strings.Contains(a.Value.String(), "tok-secret") {
+						t.Errorf("attr %s leaks upstream or credential text: %v", a.Key, a.Value)
+					}
+					return true
+				})
+				if reason != tc.wantReason || status != tc.wantStatus {
+					t.Errorf("reason=%q status=%d, want %q %d", reason, status, tc.wantReason, tc.wantStatus)
+				}
+			}
+			if !found {
+				t.Fatal("no creative-counts warning was logged")
+			}
+		})
+	}
+}
+
+// TestCreativeCountsFailureReason pins the vocabulary, including the order of the credential arms
+// (the service layer's): an error carrying more than one reports the first.
+func TestCreativeCountsFailureReason(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("x: %w", ErrCredentialsExpired), "credentials_expired"},
+		{fmt.Errorf("x: %w", ErrApplicationCredentialsInvalid), "application_credentials_invalid"},
+		{fmt.Errorf("x: %w", ErrTokenRequestRejected), "token_request_rejected"},
+		{fmt.Errorf("%w: %w", ErrApplicationCredentialsInvalid, ErrCredentialsExpired), "application_credentials_invalid"},
+		{untrustedListing("x"), "listing_untrusted"},
+		{fmt.Errorf("x: %w", errCreativeCallBudget), "call_budget_exhausted"},
+		{fmt.Errorf("x: %w", context.DeadlineExceeded), "request_canceled"},
+		{&apiError{StatusCode: 503}, "upstream_status"},
+		{&transportError{Err: fmt.Errorf("boom")}, "upstream_unreadable"},
+		{fmt.Errorf("something else"), "unclassified"},
+	} {
+		if got := creativeCountsFailureReason(tc.err); got != tc.want {
+			t.Errorf("creativeCountsFailureReason(%v) = %q, want %q", tc.err, got, tc.want)
+		}
 	}
 }

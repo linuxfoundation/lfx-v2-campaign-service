@@ -64,6 +64,14 @@ type AccountCampaignRow struct {
 	// (a repeated key, exact or case-folded, that encoding/json would silently resolve). Its
 	// pacing is withheld whatever the rest of the list says.
 	budgetCurrencyAmbiguous bool
+	// identityUntrusted records that this row's campaign element failed identityjson (a repeated
+	// key, exact or case-folded), so its decoded id and status may be merely the last of two —
+	// `"status":"PAUSED","status":"ACTIVE"` reads as ACTIVE. Unlike budgetCurrencyAmbiguous it is
+	// set whether or not the element carried a budget: FillCreativeCounts skips such a row, so a
+	// campaign that may not be ACTIVE, or may not be this id, never reads a zero count and the
+	// rules never raise "No ad creatives" on it (#693). Its other fields are kept as the monitor
+	// has always shown them.
+	identityUntrusted bool
 	// FetchFailed marks a row this service could not read trustworthily: a malformed
 	// dailyBudget/totalBudget amount from fetchAccountCampaignList, or an unparseable
 	// costInLocalCurrency from the analytics pivot (monitorMetricsRow.FetchFailed, ORed in below). A
@@ -328,6 +336,7 @@ func (c *Client) fetchAccountCampaignList(ctx context.Context, accountID string)
 			// one is merely the last of a repeated key — so it is not folded into the account's
 			// set, which is withheld anyway (pageTrusted is false), and its pacing is withheld.
 			elTrusted := pageTrusted || identityjson.Check(raw) == nil
+			row.identityUntrusted = !elTrusted
 			if !elTrusted && (el.DailyBudget != nil || el.TotalBudget != nil) {
 				row.budgetCurrencyAmbiguous = true
 			}

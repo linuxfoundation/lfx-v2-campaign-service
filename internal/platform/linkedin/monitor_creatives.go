@@ -6,6 +6,7 @@ package linkedin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -25,6 +26,63 @@ const monitorCreativeChunk = 50
 // campaigns are left unknown rather than the read growing with the account.
 const monitorCreativeMaxCalls = 20
 
+// errCreativeListingUntrusted marks a creatives listing countCreativesByCampaign refused to count
+// from: a response that repeats a key, is not of the expected shape, omits its metadata, names a
+// campaign it was not asked about, or never ends. errCreativeCallBudget marks a listing that did
+// not end within the calls left of monitorCreativeMaxCalls. Both exist only so the log line can
+// name the failure with a fixed token (creativeCountsFailureReason).
+var (
+	errCreativeListingUntrusted = errors.New("creatives listing could not be trusted")
+	errCreativeCallBudget       = errors.New("creatives listing did not end within the call budget")
+)
+
+// creativeCountsFailureReason names why a creatives read failed, from a fixed vocabulary, for the
+// log line in FillCreativeCounts. The error itself is never logged: doMonitorGET surfaces credential
+// defects (ErrCredentialsExpired, ErrApplicationCredentialsInvalid, ErrTokenRequestRejected) whose
+// text names the connection, and an upstream error that quotes LinkedIn's body. The three
+// credential tokens are the strings the service layer's unusableConnectionReason logs for the same
+// sentinels, in its order, so one grep finds a connection defect whichever read hit it.
+func creativeCountsFailureReason(err error) string {
+	var ae *apiError
+	var te *transportError
+	switch {
+	case errors.Is(err, ErrTokenRequestRejected):
+		return "token_request_rejected"
+	case errors.Is(err, ErrApplicationCredentialsInvalid):
+		return "application_credentials_invalid"
+	case errors.Is(err, ErrCredentialsExpired):
+		return "credentials_expired"
+	case errors.Is(err, errCreativeListingUntrusted):
+		return "listing_untrusted"
+	case errors.Is(err, errCreativeCallBudget):
+		return "call_budget_exhausted"
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return "request_canceled"
+	case errors.As(err, &ae):
+		return "upstream_status"
+	case errors.As(err, &te):
+		return "upstream_unreadable"
+	default:
+		return "unclassified"
+	}
+}
+
+// creativeCountsStatus is the HTTP status LinkedIn answered a failed creatives read with, 0 when it
+// did not answer. A number, so it can be logged beside the reason without any upstream text.
+func creativeCountsStatus(err error) int {
+	var ae *apiError
+	if errors.As(err, &ae) {
+		return ae.StatusCode
+	}
+	return 0
+}
+
+// untrustedListing is a countCreativesByCampaign refusal: errCreativeListingUntrusted with what was
+// wrong.
+func untrustedListing(what string) error {
+	return fmt.Errorf("count creatives: %w: %s", errCreativeListingUntrusted, what)
+}
+
 // FillCreativeCounts sets CreativeCount on every ACTIVE row that was read trustworthily, from the
 // creatives finder (GET /adAccounts/{id}/creatives?q=criteria) naming up to monitorCreativeChunk
 // campaigns per call (#693). The rule engine raises the HIGH "No ad creatives" item from it; the
@@ -41,7 +99,10 @@ func (c *Client) FillCreativeCounts(ctx context.Context, accountID string, rows 
 	}
 	var need []int
 	for i, r := range rows {
-		if r.Status == StatusActive && !r.FetchFailed && ValidateCampaignID(r.CampaignID) == nil {
+		// A row whose element identityjson refused is skipped as a failed one is: its id and status
+		// may be the last of a repeated key, so a zero count could name the wrong campaign or one
+		// that is not ACTIVE. Its count stays nil (unknown).
+		if r.Status == StatusActive && !r.FetchFailed && !r.identityUntrusted && ValidateCampaignID(r.CampaignID) == nil {
 			need = append(need, i)
 		}
 	}
@@ -61,7 +122,8 @@ func (c *Client) FillCreativeCounts(ctx context.Context, accountID string, rows 
 		calls += used
 		if err != nil {
 			slog.WarnContext(ctx, "linkedin monitor: creative counts were not read; these ACTIVE campaigns get no \"No ad creatives\" check",
-				"account_id", accountID, "campaigns", len(ids), "error", err)
+				"account_id", accountID, "campaigns", len(ids),
+				"reason", creativeCountsFailureReason(err), "status", creativeCountsStatus(err))
 			continue
 		}
 		for j, i := range chunk {
@@ -96,7 +158,7 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 	calls := 0
 	for {
 		if calls >= budget {
-			return nil, calls, fmt.Errorf("count creatives: the listing did not end within the %d calls left of the %d one monitor read allows", budget, monitorCreativeMaxCalls)
+			return nil, calls, fmt.Errorf("count creatives: %w: %d calls were left of the %d one monitor read allows", errCreativeCallBudget, budget, monitorCreativeMaxCalls)
 		}
 		// The same finder and parameters as queryCreativeURNs, with several campaigns in the
 		// List(): "campaigns" is in preEncodedParams, so the encoded URNs and the commas between
@@ -115,7 +177,7 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 			return nil, calls, fmt.Errorf("count creatives: %w", err)
 		}
 		if err := identityjson.Check(page); err != nil {
-			return nil, calls, fmt.Errorf("count creatives: the response could not be trusted: %w", err)
+			return nil, calls, fmt.Errorf("%w: %w", untrustedListing("the response repeats a key"), err)
 		}
 		var resp struct {
 			// The id fields are responseElement's, so creativeURN reads the id from whichever
@@ -127,23 +189,23 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 			Metadata *linkedInMetadata `json:"metadata"`
 		}
 		if err := json.Unmarshal(page, &resp); err != nil {
-			return nil, calls, fmt.Errorf("count creatives: response is not a creatives page of the expected shape")
+			return nil, calls, untrustedListing("response is not a creatives page of the expected shape")
 		}
 		if resp.Elements == nil {
-			return nil, calls, fmt.Errorf("count creatives: response has no elements field")
+			return nil, calls, untrustedListing("response has no elements field")
 		}
 		for _, el := range *resp.Elements {
 			creative := creativeURN(el.responseElement)
 			if creative == "" {
-				return nil, calls, fmt.Errorf("count creatives: an element has no usable creative id")
+				return nil, calls, untrustedListing("an element has no usable creative id")
 			}
 			campaignID, ok := strings.CutPrefix(strings.TrimSpace(el.Campaign), campaignPrefix)
 			if _, wanted := asked[campaignID]; !ok || !wanted {
-				return nil, calls, fmt.Errorf("count creatives: creative %s names no campaign this read asked for", creative)
+				return nil, calls, untrustedListing("creative " + creative + " names no campaign this read asked for")
 			}
 			if prev, dup := creativeCampaign[creative]; dup {
 				if prev != campaignID {
-					return nil, calls, fmt.Errorf("count creatives: creative %s is listed under two campaigns", creative)
+					return nil, calls, untrustedListing("creative " + creative + " is listed under two campaigns")
 				}
 				continue
 			}
@@ -151,14 +213,14 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 			counts[campaignID]++
 		}
 		if resp.Metadata == nil {
-			return nil, calls, fmt.Errorf("count creatives: response has no metadata; cannot confirm every creative was enumerated")
+			return nil, calls, untrustedListing("response has no metadata; cannot confirm every creative was enumerated")
 		}
 		next := resp.Metadata.NextPageToken
 		if next == "" {
 			return counts, calls, nil
 		}
 		if _, dup := seenTokens[next]; dup {
-			return nil, calls, fmt.Errorf("count creatives: the listing did not terminate (repeated page cursor)")
+			return nil, calls, untrustedListing("the listing did not terminate (repeated page cursor)")
 		}
 		seenTokens[next] = struct{}{}
 		pageToken = next

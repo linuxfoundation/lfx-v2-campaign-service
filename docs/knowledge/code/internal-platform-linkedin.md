@@ -944,7 +944,10 @@ total.
 attributing each creative by the `campaign` its element names. The dispatcher calls it only when
 `LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED` is exactly `"true"`. Best-effort like the spend before the
 window: a failed, untrusted or incomplete listing leaves its chunk nil (unknown), and the rules
-raise "No ad creatives" only on a read zero.
+raise "No ad creatives" only on a read zero. A campaign row whose list element identityjson refused
+(`identityUntrusted`, set with or without a budget) is never asked about, since its id and status
+may be the last of a repeated key. A failed read logs a fixed `reason` token and the HTTP `status`,
+never the error: the credential tokens are `unusableConnectionReason`'s.
 
 `LinkedInDispatcher.VerifyAccountOrg(ctx, projectID, platform)` implements another optional
 capability, `OrgReferenceVerifier` (`internal/service/orchestrator.go`) — LinkedIn is the ONLY
