@@ -283,6 +283,13 @@ does not describe `unitCost` on a `MAX_*` campaign and this service has not crea
 off until a paused probe create shows LinkedIn holding the amount as the target. Only exactly
 `"true"` enables it; off, a create naming `targetAmount` is refused with a 400 before a job exists.
 
+`LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED` defaults to `"false"` (#693) and gates the LinkedIn
+account monitor's creative counts: a read-only creatives finder walk over the account's ACTIVE
+campaigns (50 per call, at most 20 calls per read) that raises the HIGH "No ad creatives" action
+item. It stays off until one live monitor read shows the finder attributing each creative to its
+campaign; a listing that does not is unknown and raises nothing. Only exactly `"true"` enables it;
+off, the monitor makes no creatives call.
+
 `SURVEY_SEQUENCE_WORKFLOW_ID` is a plain value defaulting to `""`, which selects the in-code
 default `1841232183`: the LF Research survey-promo workflow a survey send series
 (`send-workflows`) is copied from when a request names none. That id exists only in the LF

@@ -877,6 +877,15 @@ const (
 	// amount as the campaign's target.
 	EnvLinkedInAdsTargetCostEnabled = "LINKEDIN_ADS_TARGET_COST_ENABLED"
 
+	// EnvLinkedInAdsMonitorCreativesEnabled opts a deployment IN to the LinkedIn account monitor's
+	// creative counts (#693): a read-only creatives finder walk over the account's ACTIVE
+	// campaigns (50 per call, at most 20 calls per read) that lets the rules raise the HIGH "No ad
+	// creatives" item the legacy BFF raised. Only the exact value "true" enables it; unset or any
+	// other value leaves the monitor as it was, with no item and no extra call. It stays off until
+	// a live monitor read confirms the finder's elements carry the campaign they belong to; a
+	// listing that does not is treated as unknown, never as no creatives.
+	EnvLinkedInAdsMonitorCreativesEnabled = "LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED"
+
 	// EnvForceSystemAdsAccount, when exactly "true", makes the LF-owned system account
 	// (model.SystemProjectID) the PRIMARY credential source for every paid-ads dispatch,
 	// so every campaign authenticates as the marketing-ops account regardless of any

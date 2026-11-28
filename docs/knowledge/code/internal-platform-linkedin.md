@@ -938,6 +938,14 @@ $999.70 of $1,000), and a spent total gives unknown pacing rather than 0% unders
 is best-effort: a failure is logged and leaves the field nil, and the rules fall back to the whole
 total.
 
+**Creative counts (#693, off).** `monitor_creatives.go`'s `FillCreativeCounts` sets
+`AccountCampaignRow.CreativeCount` on the ACTIVE, trustworthily read rows from the creatives finder
+(`q=criteria`, 50 campaigns per `campaigns=List(...)`, at most 20 calls per read, pages included),
+attributing each creative by the `campaign` its element names. The dispatcher calls it only when
+`LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED` is exactly `"true"`. Best-effort like the spend before the
+window: a failed, untrusted or incomplete listing leaves its chunk nil (unknown), and the rules
+raise "No ad creatives" only on a read zero.
+
 `LinkedInDispatcher.VerifyAccountOrg(ctx, projectID, platform)` implements another optional
 capability, `OrgReferenceVerifier` (`internal/service/orchestrator.go`) — LinkedIn is the ONLY
 adapter that does, since it is the only platform with an upstream signal to check (see "Org/account

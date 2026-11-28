@@ -152,6 +152,12 @@ type AccountCampaignMetrics struct {
 	// rule engine can pace the window against what remains of the total rather than the whole
 	// of it. nil when it was not read.
 	SpendBeforeWindow *float64
+	// CreativeCount is LinkedIn only: how many creatives the campaign holds, any status, from the
+	// creatives finder (#693). It is read only for an ACTIVE campaign, and only when the
+	// deployment opts in (LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED), so the rule engine can raise
+	// the HIGH "No ad creatives" item. nil when it was not read or the read failed: unknown, never
+	// zero.
+	CreativeCount *int
 	// FlightRanges is X only: the days the campaign is actually scheduled on, as the union of its
 	// line items' flights — sorted, disjoint, non-adjacent ranges of account-local calendar days.
 	// StartDate/EndDate above are only the envelope of these (earliest start, latest end), which

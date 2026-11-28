@@ -25,9 +25,9 @@ import (
 // endpoint, ported from lfx-self-serve's linkedin-ads.service.ts (getLinkedInAnalytics).
 // The internal/service/rules layer computes pacing/action items from these raw fields.
 //
-// This port deliberately does NOT fetch per-campaign creative counts — see
-// internal/service/rules/monitor_linkedin.go's doc comment on the omitted "no creatives"
-// rule — so this row carries no creative-count field.
+// The BFF's per-creative metrics breakdown (a pivot=CREATIVE analytics read per campaign) is not
+// ported. Its one use in the rules, the HIGH "No ad creatives" item, needs only whether an ACTIVE
+// campaign holds any creative, which FillCreativeCounts reads into CreativeCount (#693).
 type AccountCampaignRow struct {
 	CampaignID  string
 	Name        string
@@ -48,6 +48,10 @@ type AccountCampaignRow struct {
 	// started before the window (#636): what the pacing rule needs to know how much of the
 	// total is left for the window. nil when it was not read or could not be trusted.
 	SpendBeforeWindow *float64
+	// CreativeCount is how many creatives the campaign holds, any status, set by
+	// FillCreativeCounts on an ACTIVE campaign (#693). nil when it was not read or could not be
+	// trusted: unknown, never zero.
+	CreativeCount *int
 	// PacingUnknown is set on a row whose budget names a currency when the campaign list's
 	// budgets disagree about the account's currency: which of them is in the spend's currency
 	// cannot be told, so none is paced (see budgetCurrencies).
