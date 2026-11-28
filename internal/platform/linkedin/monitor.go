@@ -25,9 +25,9 @@ import (
 // endpoint, ported from lfx-self-serve's linkedin-ads.service.ts (getLinkedInAnalytics).
 // The internal/service/rules layer computes pacing/action items from these raw fields.
 //
-// This port deliberately does NOT fetch per-campaign creative counts — see
-// internal/service/rules/monitor_linkedin.go's doc comment on the omitted "no creatives"
-// rule — so this row carries no creative-count field.
+// The BFF's per-creative metrics breakdown (a pivot=CREATIVE analytics read per campaign) is not
+// ported. Its one use in the rules, the HIGH "No ad creatives" item, needs only whether an ACTIVE
+// campaign holds any creative, which FillCreativeCounts reads into CreativeCount (#693).
 type AccountCampaignRow struct {
 	CampaignID  string
 	Name        string
@@ -48,6 +48,10 @@ type AccountCampaignRow struct {
 	// started before the window (#636): what the pacing rule needs to know how much of the
 	// total is left for the window. nil when it was not read or could not be trusted.
 	SpendBeforeWindow *float64
+	// CreativeCount is how many creatives the campaign holds, any status, set by
+	// FillCreativeCounts on an ACTIVE campaign (#693). nil when it was not read or could not be
+	// trusted: unknown, never zero.
+	CreativeCount *int
 	// PacingUnknown is set on a row whose budget names a currency when the campaign list's
 	// budgets disagree about the account's currency: which of them is in the spend's currency
 	// cannot be told, so none is paced (see budgetCurrencies).
@@ -60,6 +64,14 @@ type AccountCampaignRow struct {
 	// (a repeated key, exact or case-folded, that encoding/json would silently resolve). Its
 	// pacing is withheld whatever the rest of the list says.
 	budgetCurrencyAmbiguous bool
+	// identityUntrusted records that this row's campaign element failed identityjson (a repeated
+	// key, exact or case-folded), so its decoded id and status may be merely the last of two —
+	// `"status":"PAUSED","status":"ACTIVE"` reads as ACTIVE. Unlike budgetCurrencyAmbiguous it is
+	// set whether or not the element carried a budget: FillCreativeCounts skips such a row, so a
+	// campaign that may not be ACTIVE, or may not be this id, never reads a zero count and the
+	// rules never raise "No ad creatives" on it (#693). Its other fields are kept as the monitor
+	// has always shown them.
+	identityUntrusted bool
 	// FetchFailed marks a row this service could not read trustworthily: a malformed
 	// dailyBudget/totalBudget amount from fetchAccountCampaignList, or an unparseable
 	// costInLocalCurrency from the analytics pivot (monitorMetricsRow.FetchFailed, ORed in below). A
@@ -324,6 +336,7 @@ func (c *Client) fetchAccountCampaignList(ctx context.Context, accountID string)
 			// one is merely the last of a repeated key — so it is not folded into the account's
 			// set, which is withheld anyway (pageTrusted is false), and its pacing is withheld.
 			elTrusted := pageTrusted || identityjson.Check(raw) == nil
+			row.identityUntrusted = !elTrusted
 			if !elTrusted && (el.DailyBudget != nil || el.TotalBudget != nil) {
 				row.budgetCurrencyAmbiguous = true
 			}

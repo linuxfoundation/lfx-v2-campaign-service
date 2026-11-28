@@ -38,10 +38,14 @@ const (
 // EvaluateLinkedInMonitor mirrors getLinkedInAnalytics' campaignMetrics.map pacing calc and its
 // action-item loop.
 //
-// DEVIATION FROM THE BFF: linkedin-ads.service.ts's action-item loop's FIRST branch is "this
-// campaign has zero ad creatives and is ACTIVE" (a separate per-campaign creative-analytics
-// fetch this port's dispatcher does not make — see internal/dispatch/linkedin.go's
-// ListAccountCampaignMetrics doc comment) — that HIGH "no creatives" rule is not ported.
+// The BFF's action-item loop's FIRST branch, the HIGH "No ad creatives" item for an ACTIVE
+// campaign with zero creatives, is ported from the row's CreativeCount (#693), with the BFF's
+// else-if: such a campaign gets no Underspending item, which would restate the same cause. The BFF
+// counted creatives from a pivot=CREATIVE analytics read, so a campaign whose creatives had not
+// delivered in the window read as having none; CreativeCount comes from the creatives finder
+// instead (linkedin.Client.FillCreativeCounts). A nil count — not read, the deployment's
+// LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED off, or a failed read — raises nothing, as the BFF's
+// creativeFetchFailed set did.
 //
 // The BFF's MED-vs-MEDIUM sort-key mismatch is NOT ported: items are ordered by the shared
 // priorityRank (linuxfoundation/lfx-self-serve#3018), as on the other three platforms.
@@ -246,10 +250,13 @@ func linkedinActionItems(m model.AccountCampaignMetrics, pacingPct float64, labe
 		})
 	}
 
-	// The BFF's "no creatives" HIGH rule (else-if'd ahead of underspending, see this file's
-	// doc comment) is not ported, so underspending is evaluated unconditionally here rather
-	// than only on the BFF's else-branch.
-	if label == model.MonitorPacingUnderspending {
+	// Else-if'd ahead of underspending, as in the BFF: a campaign with no creatives cannot spend,
+	// so its underspending is this same finding. Only a count that was read and is zero fires it.
+	if m.Status == "ACTIVE" && m.CreativeCount != nil && *m.CreativeCount == 0 {
+		add(model.MonitorPriorityHigh,
+			"No ad creatives — campaign cannot deliver",
+			"Upload ad images and copy in LinkedIn Campaign Manager to start delivery")
+	} else if label == model.MonitorPacingUnderspending {
 		add(model.MonitorPriorityHigh,
 			fmt.Sprintf("Underspending — pacing below %d%%", monitorPacingUnderspendingBelow),
 			"Check targeting breadth, bid strategy, or budget floor")

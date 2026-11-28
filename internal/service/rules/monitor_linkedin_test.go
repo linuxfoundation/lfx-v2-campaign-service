@@ -347,3 +347,71 @@ func TestEvaluateLinkedInMonitor_CurrencyMismatchIsUnknownPacing(t *testing.T) {
 		t.Errorf("row = %+v, want it paced once the mismatch flag is clear", rows[0])
 	}
 }
+
+func intPtr(n int) *int { return &n }
+
+// TestLinkedinActionItems_NoCreatives ports the BFF's first action-item branch (#693): an ACTIVE
+// campaign whose creative count was read as zero gets the HIGH "No ad creatives" item, and, as in
+// the BFF's else-if, no Underspending item restating the same cause. A count that was not read
+// (nil) raises nothing, nor does a PAUSED campaign or one holding a creative.
+func TestLinkedinActionItems_NoCreatives(t *testing.T) {
+	const issue = "No ad creatives — campaign cannot deliver"
+	tests := []struct {
+		name          string
+		status        string
+		count         *int
+		label         model.MonitorPacingLabel
+		wantNoCreativ bool
+		wantUnder     bool
+	}{
+		{"active with zero creatives is HIGH and replaces underspending", "ACTIVE", intPtr(0), model.MonitorPacingUnderspending, true, false},
+		{"active with zero creatives on normal pacing", "ACTIVE", intPtr(0), model.MonitorPacingNormal, true, false},
+		{"unknown count raises nothing and leaves underspending", "ACTIVE", nil, model.MonitorPacingUnderspending, false, true},
+		{"a creative means no item", "ACTIVE", intPtr(1), model.MonitorPacingUnderspending, false, true},
+		{"paused with zero creatives raises nothing", "PAUSED", intPtr(0), model.MonitorPacingNormal, false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			m := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: tc.status, CreativeCount: tc.count}
+			items := linkedinActionItems(m, 10, tc.label, "USD")
+			var gotNoCreatives, gotUnder bool
+			for _, it := range items {
+				if it.Issue == issue {
+					gotNoCreatives = true
+					if it.Priority != model.MonitorPriorityHigh || it.Action != "Upload ad images and copy in LinkedIn Campaign Manager to start delivery" {
+						t.Errorf("no-creatives item = %+v, want HIGH with the BFF's action", it)
+					}
+				}
+				if strings.HasPrefix(it.Issue, "Underspending") {
+					gotUnder = true
+				}
+			}
+			if gotNoCreatives != tc.wantNoCreativ || gotUnder != tc.wantUnder {
+				t.Errorf("no creatives=%v underspending=%v, want %v and %v; items %+v", gotNoCreatives, gotUnder, tc.wantNoCreativ, tc.wantUnder, items)
+			}
+		})
+	}
+}
+
+// TestEvaluateLinkedInMonitor_NoCreativesWithoutBudget: a budget-less ACTIVE campaign takes the
+// unknown-pacing row, and still gets the "No ad creatives" item, sorted with the HIGH items.
+func TestEvaluateLinkedInMonitor_NoCreativesWithoutBudget(t *testing.T) {
+	now := time.Date(2026, 6, 15, 0, 0, 0, 0, time.UTC)
+	rows := []model.AccountCampaignMetrics{
+		{PlatformCampaignID: "1", Name: "Paused", Status: "PAUSED", TotalBudget: 500},
+		{PlatformCampaignID: "2", Name: "Empty", Status: "ACTIVE", CreativeCount: intPtr(0)},
+	}
+	_, items := EvaluateLinkedInMonitor(rows, 30, now, "USD")
+	noCreatives, low := -1, -1
+	for i, it := range items {
+		if it.CampaignID == "2" && strings.HasPrefix(it.Issue, "No ad creatives") && it.Priority == model.MonitorPriorityHigh {
+			noCreatives = i
+		}
+		if it.Priority == model.MonitorPriorityLow && low < 0 {
+			low = i
+		}
+	}
+	if noCreatives < 0 || low < 0 || noCreatives > low {
+		t.Errorf("items = %+v, want campaign 2's HIGH \"No ad creatives\" ahead of the LOW paused item", items)
+	}
+}

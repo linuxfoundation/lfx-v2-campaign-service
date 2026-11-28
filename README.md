@@ -907,6 +907,16 @@ openssl rand -base64 32
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_TARGET_COST_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused live probe passes.
+- `LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to the LinkedIn account monitor's creative counts (#693):
+  a read-only creatives finder walk over the account's ACTIVE campaigns (50
+  per call, at most 20 calls per read) that raises the HIGH "No ad
+  creatives" action item for an ACTIVE campaign holding none. A count that
+  cannot be read is unknown and raises nothing, and the monitor never fails
+  on it. Only the exact value `true` enables it; off, the monitor makes no
+  creatives call. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once one live monitor read passes.
 - `SURVEY_SEQUENCE_WORKFLOW_ID` (default unset) — the HubSpot workflow
   `POST /projects/{project_id}/send-workflows` copies when a request
   names no `source_workflow_url`. Unset or empty selects the in-code

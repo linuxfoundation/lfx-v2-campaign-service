@@ -256,6 +256,18 @@ comments come out with each fix.
 | Reddit's underspend threshold/label mismatch (fires at `<40`, labeled `<50`) | `linuxfoundation/lfx-self-serve#3021` | **Fixed** — the alert is keyed off the label |
 | Reddit's account totals from an independent upstream call rather than a row sum | `linuxfoundation/lfx-self-serve#3022` | **Fixed** — every platform sums its rows |
 
+**LinkedIn's "No ad creatives" (#693, off).** The BFF's first LinkedIn action-item branch, a HIGH
+"No ad creatives — campaign cannot deliver" for an ACTIVE campaign with zero creatives, was left out
+of the port with the per-creative metrics breakdown it was computed from. It is restored without
+that breakdown: behind `LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED`, `linkedin.Client.FillCreativeCounts`
+reads the creatives finder (`/adAccounts/{id}/creatives?q=criteria`, 50 ACTIVE campaigns per
+`campaigns=List(...)`, at most 20 calls per read, pages included) and counts each campaign's
+creatives from the `campaign` its elements name. The BFF counted creatives with delivery in the
+window, so a campaign whose creatives had not served read as having none; the finder counts every
+creative. A listing that fails, repeats a key, lacks metadata or names a campaign it was not asked
+about leaves that chunk's `CreativeCount` nil, which raises nothing and never fails the read. As in
+the BFF, the item replaces the campaign's Underspending item rather than adding to it.
+
 Three further defects were found in this code rather than carried across it, so
 none has a BFF-side ticket: a campaign with no budget at all presented as
 though its pacing were known, which turned out to affect all four platforms in

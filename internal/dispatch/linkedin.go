@@ -1750,6 +1750,14 @@ func (d *LinkedInDispatcher) ListAccountCampaignMetrics(ctx context.Context, pro
 
 var _ service.AccountMonitorReader = (*LinkedInDispatcher)(nil)
 
+// linkedinMonitorCreativesEnabled reports whether this deployment opted in to the account
+// monitor's creative counts (#693), which feed the HIGH "No ad creatives" item. Read per call so it
+// flips without a rebuild. Off by default: the creatives finder's campaign attribution has not
+// been confirmed by a live monitor read.
+func linkedinMonitorCreativesEnabled() bool {
+	return os.Getenv(constants.EnvLinkedInAdsMonitorCreativesEnabled) == "true"
+}
+
 // ReadAccountMonitor implements service.AccountMonitorReader: ListAccountCampaignMetrics' read
 // (the body of both, with every guard described above), plus the currency the amounts are in,
 // from the budgets' currencyCode in the same campaign list — no extra call. Spend is
@@ -1783,6 +1791,9 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 		}
 		return nil, res.systemScoped(linkedinExpiry(lerr))
 	}
+	if linkedinMonitorCreativesEnabled() {
+		client.FillCreativeCounts(ctx, scopedAccountID, rows)
+	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, model.AccountCampaignMetrics{
@@ -1800,6 +1811,7 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 			StartDate:          r.StartDate,
 			EndDate:            r.EndDate,
 			SpendBeforeWindow:  r.SpendBeforeWindow,
+			CreativeCount:      r.CreativeCount,
 			FetchFailed:        r.FetchFailed,
 			FailureClass:       r.FailureClass,
 		})
