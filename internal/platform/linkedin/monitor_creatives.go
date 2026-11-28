@@ -96,7 +96,7 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 	calls := 0
 	for {
 		if calls >= budget {
-			return nil, calls, fmt.Errorf("count creatives: the listing did not end within the %d calls one monitor read allows", monitorCreativeMaxCalls)
+			return nil, calls, fmt.Errorf("count creatives: the listing did not end within the %d calls left of the %d one monitor read allows", budget, monitorCreativeMaxCalls)
 		}
 		// The same finder and parameters as queryCreativeURNs, with several campaigns in the
 		// List(): "campaigns" is in preEncodedParams, so the encoded URNs and the commas between
@@ -118,9 +118,11 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 			return nil, calls, fmt.Errorf("count creatives: the response could not be trusted: %w", err)
 		}
 		var resp struct {
+			// The id fields are responseElement's, so creativeURN reads the id from whichever
+			// form the finder returned it in, as queryCreativeURNs does.
 			Elements *[]struct {
-				ID       flexibleID `json:"id"`
-				Campaign string     `json:"campaign"`
+				responseElement
+				Campaign string `json:"campaign"`
 			} `json:"elements"`
 			Metadata *linkedInMetadata `json:"metadata"`
 		}
@@ -131,7 +133,7 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 			return nil, calls, fmt.Errorf("count creatives: response has no elements field")
 		}
 		for _, el := range *resp.Elements {
-			creative := canonicalCreativeURN(el.ID.String())
+			creative := creativeURN(el.responseElement)
 			if creative == "" {
 				return nil, calls, fmt.Errorf("count creatives: an element has no usable creative id")
 			}

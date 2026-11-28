@@ -113,6 +113,11 @@ func TestFillCreativeCounts(t *testing.T) {
 			want: map[string]string{"111": "1", "222": "1", "333": "nil", "444": "nil"},
 		},
 		{
+			name:  "reads the creative id from the URN field as queryCreativeURNs does",
+			pages: []creativesPage{{body: creativesBody("", `{"$URN":"urn:li:sponsoredCreative:7","campaign":"urn:li:sponsoredCampaign:222"}`)}},
+			want:  map[string]string{"111": "0", "222": "1"},
+		},
+		{
 			name:  "an empty listing is zero for every campaign asked",
 			pages: []creativesPage{{body: creativesBody("")}},
 			want:  map[string]string{"111": "0", "222": "0", "333": "nil", "444": "nil"},
