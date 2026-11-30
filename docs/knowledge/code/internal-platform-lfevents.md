@@ -1,0 +1,44 @@
+---
+type: "Code Concept"
+title: "internal/platform/lfevents"
+description: "Reads the Linux Foundation's public upcoming-events listing through the guarded client, caches it for an hour, serves the last copy when the site fails, and matches an event page to its listing row."
+resource: "internal/platform/lfevents"
+---
+
+# internal/platform/lfevents
+
+Reads the events site's own JSON listing
+(`https://events.linuxfoundation.org/wp-json/lfevents/v1/events?status=upcoming`) so an operator
+can pick an event by name instead of pasting its page URL. The address is a constant of the
+package: no caller supplies a URL, so the only outbound risk is the one the guarded client
+(`eventurl.NewGuardedClient`, with the deployment's NAT64 prefixes) already closes.
+
+## What it keeps
+
+`Catalogue.Upcoming` returns the events soonest first, each with the site's id, name, page URL,
+ISO start and end dates, city, country and the virtual flag. Names and places are HTML-unescaped
+(the listing is WordPress output) and every string is bounded. A row with no name or no http(s)
+page address is dropped. The listing carries no brand or project, so none is exposed.
+
+## Cache and failure
+
+- One read is served for an hour (`cacheTTL`); the site's CDN caches the listing for five.
+- Concurrent callers share one read; a waiting caller honours its own context.
+- When a re-read fails and an earlier copy is held, that copy is served with `stale = true`.
+  With nothing held the answer is `ErrUnavailable`, whose text never includes the response body
+  or the address.
+- "Upcoming" is re-judged on every read: an event whose last day has passed is dropped from a
+  held copy, so a stale listing does not offer finished events.
+
+## Matching a page
+
+`Match` (cache only) and `Lookup` (reads the listing first if none is held) find the event whose
+page is a given URL, comparing host and path and ignoring scheme, `www.`, case, a trailing
+slash, query and fragment. `internal/dispatch` uses `Lookup` in `readEventPage` to take the
+listing's name, dates and place in preference to the page's markup.
+
+## Wiring
+
+`Container.eventCatalogue` builds one catalogue per process and hands the same instance to the
+audience-builder service (the `GET .../audience-builder/events` endpoint) and to the audience
+explorer.

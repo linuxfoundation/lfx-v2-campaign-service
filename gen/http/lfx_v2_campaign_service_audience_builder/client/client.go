@@ -22,6 +22,10 @@ type Client struct {
 	// to the get-audience-builder-capabilities endpoint.
 	GetAudienceBuilderCapabilitiesDoer goahttp.Doer
 
+	// ListAudienceUpcomingEvents Doer is the HTTP client used to make requests to
+	// the list-audience-upcoming-events endpoint.
+	ListAudienceUpcomingEventsDoer goahttp.Doer
+
 	// DiscoverAudienceLists Doer is the HTTP client used to make requests to the
 	// discover-audience-lists endpoint.
 	DiscoverAudienceListsDoer goahttp.Doer
@@ -104,6 +108,7 @@ func NewClient(
 ) *Client {
 	return &Client{
 		GetAudienceBuilderCapabilitiesDoer: doer,
+		ListAudienceUpcomingEventsDoer:     doer,
 		DiscoverAudienceListsDoer:          doer,
 		SearchAudienceListsDoer:            doer,
 		GetAudienceSuppressionListsDoer:    doer,
@@ -147,6 +152,31 @@ func (c *Client) GetAudienceBuilderCapabilities() goa.Endpoint {
 		resp, err := c.GetAudienceBuilderCapabilitiesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-audience-builder", "get-audience-builder-capabilities", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListAudienceUpcomingEvents returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-audience-builder service
+// list-audience-upcoming-events server.
+func (c *Client) ListAudienceUpcomingEvents() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListAudienceUpcomingEventsRequest(c.encoder)
+		decodeResponse = DecodeListAudienceUpcomingEventsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListAudienceUpcomingEventsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListAudienceUpcomingEventsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
 		}
 		return decodeResponse(resp)
 	}

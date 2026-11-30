@@ -18,6 +18,12 @@ import (
 type Service interface {
 	// Report whether this project's portal can support audience building.
 	GetAudienceBuilderCapabilities(context.Context, *GetAudienceBuilderCapabilitiesPayload) (res *AudienceBuilderCapabilities, err error)
+	// List the Linux Foundation's upcoming events, soonest first, for the event
+	// picker. Read from the events site's public listing and cached for an hour,
+	// the same for every project. When the site cannot be reached and an earlier
+	// copy is held, that copy is returned with stale set; with no copy held the
+	// answer is a 503. Needs no HubSpot connection.
+	ListAudienceUpcomingEvents(context.Context, *ListAudienceUpcomingEventsPayload) (res *ListAudienceUpcomingEventsResult, err error)
 	// Read an event page, then find and classify the portal's existing contact
 	// lists that qualify for its audience. Creates nothing.
 	DiscoverAudienceLists(context.Context, *DiscoverAudienceListsPayload) (res *AudienceDiscoveryResult, err error)
@@ -117,7 +123,7 @@ const ServiceName = "lfx-v2-campaign-service-audience-builder"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [16]string{"get-audience-builder-capabilities", "discover-audience-lists", "search-audience-lists", "get-audience-suppression-lists", "get-audience-last-sent", "get-audience-newsletter-brands", "get-audience-brand-newsletters", "get-existing-audience-master-lists", "preview-audience-count", "describe-audience-lists", "compose-audience-master", "attach-existing-audience", "run-audience-qa", "interpret-custom-audience", "preview-custom-audience", "create-custom-audience"}
+var MethodNames = [17]string{"get-audience-builder-capabilities", "list-audience-upcoming-events", "discover-audience-lists", "search-audience-lists", "get-audience-suppression-lists", "get-audience-last-sent", "get-audience-newsletter-brands", "get-audience-brand-newsletters", "get-existing-audience-master-lists", "preview-audience-count", "describe-audience-lists", "compose-audience-master", "attach-existing-audience", "run-audience-qa", "interpret-custom-audience", "preview-custom-audience", "create-custom-audience"}
 
 // AttachExistingAudiencePayload is the payload type of the
 // lfx-v2-campaign-service-audience-builder service attach-existing-audience
@@ -704,6 +710,25 @@ type AudienceSuppressionList struct {
 	WillCreate *bool
 }
 
+type AudienceUpcomingEvent struct {
+	// The events site's id for the event
+	ID string
+	// Event name as the events site lists it, without a year
+	Name string
+	// The event's page
+	URL string
+	// First day, YYYY-MM-DD; absent when the site lists no date
+	StartDate *string
+	// Last day, YYYY-MM-DD; absent when the site lists no date
+	EndDate *string
+	// Host city; absent for a virtual event
+	City *string
+	// Host country; absent for a virtual event
+	Country *string
+	// Whether the site lists the event as virtual
+	Virtual bool
+}
+
 type BadRequestError struct {
 	// HTTP status code
 	Code string
@@ -928,6 +953,27 @@ type InterpretCustomAudiencePayload struct {
 	// An event page: makes this an event audience, planned from the page's name,
 	// brand, location and dates
 	EventURL *string
+}
+
+// ListAudienceUpcomingEventsPayload is the payload type of the
+// lfx-v2-campaign-service-audience-builder service
+// list-audience-upcoming-events method.
+type ListAudienceUpcomingEventsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListAudienceUpcomingEventsResult is the result type of the
+// lfx-v2-campaign-service-audience-builder service
+// list-audience-upcoming-events method.
+type ListAudienceUpcomingEventsResult struct {
+	// Upcoming events, soonest first
+	Events []*AudienceUpcomingEvent
+	// True when the events site could not be re-read and an earlier copy is
+	// returned
+	Stale bool
 }
 
 type NotFoundError struct {

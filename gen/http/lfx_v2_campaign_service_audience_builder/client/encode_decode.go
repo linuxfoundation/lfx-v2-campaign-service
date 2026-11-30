@@ -238,6 +238,222 @@ func DecodeGetAudienceBuilderCapabilitiesResponse(decoder func(*http.Response) g
 	}
 }
 
+// BuildListAudienceUpcomingEventsRequest instantiates a HTTP request object
+// with method and path set to call the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint
+func (c *Client) BuildListAudienceUpcomingEventsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", "*lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListAudienceUpcomingEventsLfxV2CampaignServiceAudienceBuilderPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListAudienceUpcomingEventsRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-audience-builder
+// list-audience-upcoming-events server.
+func EncodeListAudienceUpcomingEventsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", "*lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListAudienceUpcomingEventsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-audience-builder
+// list-audience-upcoming-events endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeListAudienceUpcomingEventsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceaudiencebuilder.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignserviceaudiencebuilder.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceaudiencebuilder.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceaudiencebuilder.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceaudiencebuilder.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListAudienceUpcomingEventsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListAudienceUpcomingEventsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			res := NewListAudienceUpcomingEventsResultOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListAudienceUpcomingEventsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, NewListAudienceUpcomingEventsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ListAudienceUpcomingEventsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, NewListAudienceUpcomingEventsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListAudienceUpcomingEventsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, NewListAudienceUpcomingEventsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListAudienceUpcomingEventsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, NewListAudienceUpcomingEventsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListAudienceUpcomingEventsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, NewListAudienceUpcomingEventsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListAudienceUpcomingEventsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, NewListAudienceUpcomingEventsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListAudienceUpcomingEventsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			err = ValidateListAudienceUpcomingEventsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, NewListAudienceUpcomingEventsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-audience-builder", "list-audience-upcoming-events", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildDiscoverAudienceListsRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-audience-builder"
 // service "discover-audience-lists" endpoint
@@ -3572,6 +3788,25 @@ func DecodeCreateCustomAudienceResponse(decoder func(*http.Response) goahttp.Dec
 			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-audience-builder", "create-custom-audience", resp.StatusCode, string(body))
 		}
 	}
+}
+
+// unmarshalAudienceUpcomingEventResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceUpcomingEvent
+// builds a value of type
+// *lfxv2campaignserviceaudiencebuilder.AudienceUpcomingEvent from a value of
+// type *AudienceUpcomingEventResponseBody.
+func unmarshalAudienceUpcomingEventResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceUpcomingEvent(v *AudienceUpcomingEventResponseBody) *lfxv2campaignserviceaudiencebuilder.AudienceUpcomingEvent {
+	res := &lfxv2campaignserviceaudiencebuilder.AudienceUpcomingEvent{
+		ID:        *v.ID,
+		Name:      *v.Name,
+		URL:       *v.URL,
+		StartDate: v.StartDate,
+		EndDate:   v.EndDate,
+		City:      v.City,
+		Country:   v.Country,
+		Virtual:   *v.Virtual,
+	}
+
+	return res
 }
 
 // unmarshalAudienceEventIdentityResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceEventIdentity

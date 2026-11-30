@@ -18,6 +18,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/eventurl"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/lfevents"
 
 	"goa.design/goa/v3/security"
 )
@@ -76,6 +77,15 @@ type AudienceExplorer interface {
 	CreateCustom(ctx context.Context, projectID string, criteria audience.CustomCriteria, name string) (*audience.ComposedList, error)
 }
 
+// EventCatalogue lists the Linux Foundation's upcoming events for the event picker. A
+// separate collaborator from AudienceExplorer because it needs no HubSpot connection: the
+// picker must work on a project whose portal is not connected yet.
+type EventCatalogue interface {
+	// Upcoming returns the events soonest first. stale reports that an earlier copy is being
+	// served because the events site could not be re-read.
+	Upcoming(ctx context.Context) (events []lfevents.Event, stale bool, err error)
+}
+
 // How hard a recording compose tries to persist the audience row once the HubSpot lists
 // already exist. Two attempts, briefly spaced: enough to ride out a connection blip, short
 // enough that the caller gets a partial naming the real lists rather than a timeout naming
@@ -97,6 +107,8 @@ type AudienceExploreService struct {
 	// deployment without a database still serves every exploratory endpoint.
 	audiences domain.AudienceRepository
 	briefs    domain.BriefRepository
+	// events serves the event picker. Late-bound and independent of explorer.
+	events EventCatalogue
 }
 
 var (
@@ -138,6 +150,17 @@ func (s *AudienceExploreService) SetBriefRepo(b domain.BriefRepository) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.briefs = b
+}
+
+// SetEventCatalogue late-binds the upcoming-events listing. A nil catalogue is ignored, so the
+// endpoint keeps answering its typed 503 rather than dereferencing nil.
+func (s *AudienceExploreService) SetEventCatalogue(events EventCatalogue) {
+	if events == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.events = events
 }
 
 // recordDeps snapshots the two repositories a recording compose needs, under the same
@@ -208,6 +231,39 @@ func (s *AudienceExploreService) GetAudienceBuilderCapabilities(ctx context.Cont
 		out.Detail = &detail
 	}
 	return out, nil
+}
+
+// ListAudienceUpcomingEvents lists the upcoming events for the event picker.
+//
+// It does not go through ready(): the listing is public and needs no portal, so a project
+// with no HubSpot connection can still choose its event. A listing that cannot be read at all
+// is the contract's 503, which the UI answers by offering the URL field instead.
+func (s *AudienceExploreService) ListAudienceUpcomingEvents(ctx context.Context, p *explore.ListAudienceUpcomingEventsPayload) (*explore.ListAudienceUpcomingEventsResult, error) {
+	s.mu.RLock()
+	catalogue := s.events
+	s.mu.RUnlock()
+	if catalogue == nil {
+		return nil, &explore.ConnServiceUnavailableError{Code: "503", Message: "the events listing is not configured"}
+	}
+	events, stale, err := catalogue.Upcoming(ctx)
+	if err != nil {
+		// The cause is logged, not returned: it describes an upstream this caller cannot act on.
+		slog.WarnContext(ctx, "upcoming events could not be listed", "project_id", p.ProjectID, "error", err)
+		return nil, &explore.ConnServiceUnavailableError{
+			Code:    "503",
+			Message: "the events listing could not be read; enter the event page URL instead",
+		}
+	}
+	res := &explore.ListAudienceUpcomingEventsResult{Events: make([]*explore.AudienceUpcomingEvent, 0, len(events)), Stale: stale}
+	for _, e := range events {
+		row := &explore.AudienceUpcomingEvent{ID: e.ID, Name: e.Name, URL: e.URL, Virtual: e.Virtual}
+		row.StartDate = optionalString(e.StartDate)
+		row.EndDate = optionalString(e.EndDate)
+		row.City = optionalString(e.City)
+		row.Country = optionalString(e.Country)
+		res.Events = append(res.Events, row)
+	}
+	return res, nil
 }
 
 func (s *AudienceExploreService) DiscoverAudienceLists(ctx context.Context, p *explore.DiscoverAudienceListsPayload) (*explore.AudienceDiscoveryResult, error) {

@@ -41,6 +41,30 @@ func BuildGetAudienceBuilderCapabilitiesPayload(lfxV2CampaignServiceAudienceBuil
 	return v, nil
 }
 
+// BuildListAudienceUpcomingEventsPayload builds the payload for the
+// lfx-v2-campaign-service-audience-builder list-audience-upcoming-events
+// endpoint from CLI flags.
+func BuildListAudienceUpcomingEventsPayload(lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectID *string, lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerToken *string) (*lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildDiscoverAudienceListsPayload builds the payload for the
 // lfx-v2-campaign-service-audience-builder discover-audience-lists endpoint
 // from CLI flags.

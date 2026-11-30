@@ -96,9 +96,15 @@ func (x *AudienceExplorer) InterpretCustom(ctx context.Context, projectID, reque
 					"Left out %d registered_for names that match more than one past edition once spacing and case are ignored; name the exact spelling to include one: %s.",
 					len(ambiguities), strings.Join(ambiguities, "; ")))
 			}
+			if event.PastEditionsUnchecked {
+				draft.Notes = append(draft.Notes, pastEditionsUncheckedNote)
+			}
 			if len(invented) > 0 {
 				reason := "are not this event's or one of its past editions' exact names"
-				if len(event.PastEditions) == 0 {
+				switch {
+				case event.PastEditionsUnchecked:
+					reason = "could not be verified: this event's past editions could not be looked up"
+				case len(event.PastEditions) == 0:
 					reason = "could not be verified: no past editions were found for this event"
 				}
 				draft.Notes = append(draft.Notes, fmt.Sprintf("Left out %d registered_for names that %s: %s.",
@@ -565,26 +571,21 @@ func (x *AudienceExplorer) similarLists(ctx context.Context, client *hubspot.Cli
 	return ranked
 }
 
+// pastEditionsUncheckedNote tells the operator that the draft has no past editions because
+// they could not be looked up, not because the event has none. The UI matches on its opening
+// words to offer a retry, so change both together.
+const pastEditionsUncheckedNote = "Past editions could not be checked: the events warehouse did not answer, so no past registrants were added. " +
+	"Draft again to retry, or add the editions by name."
+
 // customEventContext reads an event page for an event audience: the parsed name,
 // dates and location, plus the brand token the model extracts — the same reading
 // discovery does, without the list search.
 func (x *AudienceExplorer) customEventContext(ctx context.Context, eventURL string) (*audience.CustomEventContext, error) {
-	if x.fetcher == nil || x.parser == nil {
-		return nil, audience.ErrEventPageUnavailable
-	}
-	body, err := x.fetcher.Fetch(ctx, eventURL)
+	page, err := x.readEventPage(ctx, eventURL)
 	if err != nil {
 		return nil, err
 	}
-	details := x.parser.Parse(body)
-	identity := audience.EventIdentity{
-		Name:  strings.TrimSpace(details.Name),
-		Dates: audience.SanitizeEventDates([]string{details.StartDate, details.EndDate}),
-	}
-	x.enrichIdentity(ctx, &identity, details)
-	if identity.Name == "" {
-		return nil, audience.ErrEventNameUnresolved
-	}
+	identity := page.identity
 	// Past editions, from the warehouse when it is configured. Best effort: without
 	// them the plan still covers the region, only not this event's own history.
 	year := ""
@@ -597,6 +598,9 @@ func (x *AudienceExplorer) customEventContext(ctx context.Context, eventURL stri
 	}
 	return &audience.CustomEventContext{
 		PastEditions: past,
+		// A failed lookup is not "no past editions": the draft says which it was, so an outage
+		// of the warehouse is not read as a first-time event.
+		PastEditionsUnchecked: perr != nil,
 		// The page without the TRACKING parameters and fragment the operator reached it by
 		// (utm_*, click ids): the model copies this URL into page_view_urls, where HubSpot keeps
 		// the whole string and a tracking query would narrow the visitors to that link. Any
@@ -609,7 +613,7 @@ func (x *AudienceExplorer) customEventContext(ctx context.Context, eventURL stri
 		Name:       audience.WithEventYear(identity.Name, identity.Dates),
 		PageName:   identity.Name,
 		BrandShort: identity.BrandShort,
-		Location:   sanitizeExtractedField(details.Location),
+		Location:   page.location,
 		Dates:      identity.Dates,
 	}, nil
 }

@@ -87,6 +87,11 @@ type AudienceExplorer struct {
 	// newsletter. Zero value is ready to use.
 	brandsMu    sync.Mutex
 	brandsCache map[string]cachedNewsletterBrands
+	// events recognises an event page among the upcoming events; nil when there is no listing.
+	events eventLookup
+	// pages holds recent readings of event pages; see readEventPage. Zero value is ready to use.
+	pagesMu sync.Mutex
+	pages   map[string]cachedEventPage
 }
 
 // sleepCtx waits d, or until ctx is done.
@@ -401,35 +406,20 @@ func (x *AudienceExplorer) searchCandidates(ctx context.Context, client *hubspot
 // asked only to improve on it — for the brand token, which markup does not carry —
 // and its answer is accepted only where it does not contradict the parse.
 func (x *AudienceExplorer) eventIdentity(ctx context.Context, eventURL string) (audience.EventIdentity, error) {
-	if x.fetcher == nil || x.parser == nil {
-		return audience.EventIdentity{}, audience.ErrEventPageUnavailable
-	}
-	body, err := x.fetcher.Fetch(ctx, eventURL)
+	page, err := x.readEventPage(ctx, eventURL)
 	if err != nil {
 		return audience.EventIdentity{}, err
 	}
-	details := x.parser.Parse(body)
-
-	identity := audience.EventIdentity{
-		Name:  strings.TrimSpace(details.Name),
-		Dates: audience.SanitizeEventDates([]string{details.StartDate, details.EndDate}),
-	}
-	x.enrichIdentity(ctx, &identity, details)
-
-	if identity.Name == "" {
-		// Without a name there are no search queries and no keywords, so every
-		// suppression predicate would reject everything and discovery would report an
-		// empty portal. Saying so is the only useful answer.
-		return audience.EventIdentity{}, audience.ErrEventNameUnresolved
-	}
-	return identity, nil
+	return page.identity, nil
 }
 
 // enrichIdentity asks the model for the brand token, and for a name or dates only
-// where the parse produced none.
-func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audience.EventIdentity, details eventurl.EventDetails) {
+// where the parse produced none. It reports whether the reading is complete: true when
+// there is no model to ask or the model answered, false when the model failed and a later
+// call could do better.
+func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audience.EventIdentity, details eventurl.EventDetails) bool {
 	if x.llm == nil {
-		return
+		return true
 	}
 	// The page is third-party content an operator merely pointed at, so it is delimited and
 	// declared untrusted rather than concatenated in raw. The markers are what the system prompt
@@ -450,7 +440,7 @@ func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audienc
 		// probes are skipped and the standard ones still run. Nothing is
 		// misclassified, only fewer rows are offered.
 		slog.WarnContext(ctx, "audience discovery could not extract an event brand", "error", err)
-		return
+		return false
 	}
 	var extracted struct {
 		EventName  string   `json:"eventName"`
@@ -459,7 +449,7 @@ func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audienc
 	}
 	if err := json.Unmarshal([]byte(stripJSONFence(raw)), &extracted); err != nil {
 		slog.WarnContext(ctx, "audience discovery got an unparseable event extraction", "error", err)
-		return
+		return false
 	}
 	// The model's reply is derived from untrusted page content, so it is bounded on the way out
 	// as well as on the way in. BrandShort reaches EventKeywords and MasterListName, and Name is
@@ -473,6 +463,7 @@ func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audienc
 	if len(identity.Dates) == 0 {
 		identity.Dates = audience.SanitizeEventDates(extracted.EventDates)
 	}
+	return true
 }
 
 // extractedFieldMaxLen bounds a model-returned identity field. Real event names and brand

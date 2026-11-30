@@ -306,12 +306,17 @@ func SettleQuestions(questions []CustomQuestion, answers []CustomAnswer) []Custo
 	return out
 }
 
+// namedYearRE finds a year in an event name whether or not it is set off by a space:
+// "Summit 2026" and "Summit2026" both carry one, and yearRE's word boundaries miss the second.
+// Digits on either side rule it out, so "Build 20260" does not.
+var namedYearRE = regexp.MustCompile(`(^|\D)(19|20)\d{2}(\D|$)`)
+
 // WithEventYear appends the year of the event's first date to a name that has
 // none. Registration and speaker filters match event_name exactly, and edition
 // names carry their year ("AGNTCon + MCPCon Japan 2026").
 func WithEventYear(name string, dates []string) string {
 	name = strings.TrimSpace(name)
-	if name == "" || yearRE.MatchString(name) {
+	if name == "" || namedYearRE.MatchString(name) {
 		return name
 	}
 	for _, d := range dates {

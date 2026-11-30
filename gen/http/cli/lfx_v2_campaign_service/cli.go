@@ -29,7 +29,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"lfx-v2-campaign-service-audiences (create-audience|get-audience|list-audiences|update-audience|build-audience)",
-		"lfx-v2-campaign-service-audience-builder (get-audience-builder-capabilities|discover-audience-lists|search-audience-lists|get-audience-suppression-lists|get-audience-last-sent|get-audience-newsletter-brands|get-audience-brand-newsletters|get-existing-audience-master-lists|preview-audience-count|describe-audience-lists|compose-audience-master|attach-existing-audience|run-audience-qa|interpret-custom-audience|preview-custom-audience|create-custom-audience)",
+		"lfx-v2-campaign-service-audience-builder (get-audience-builder-capabilities|list-audience-upcoming-events|discover-audience-lists|search-audience-lists|get-audience-suppression-lists|get-audience-last-sent|get-audience-newsletter-brands|get-audience-brand-newsletters|get-existing-audience-master-lists|preview-audience-count|describe-audience-lists|compose-audience-master|attach-existing-audience|run-audience-qa|interpret-custom-audience|preview-custom-audience|create-custom-audience)",
 		"lfx-v2-campaign-service-svc (readyz|livez)",
 		"lfx-v2-campaign-service-briefs (create-brief|find-brief|get-brief|update-brief|approve-brief|delete-brief|fetch-event-url|upload-creative-asset|list-creative-assets|get-creative-asset|get-asset-plan|delete-creative-asset|create-campaigns|create-send-workflow|adopt-campaign|get-campaign|get-campaign-metrics|get-campaign-settings|get-brief-metrics|generate-email-copy|update-campaign|toggle-campaign-status|update-campaign-budget|update-campaign-bid|update-campaign-targeting|apply-keyword-actions|add-negative-keywords|get-keyword-targeting|remove-keyword-targeting|add-keyword-targeting|list-meta-ad-sets|list-meta-ads|toggle-meta-ad-set-status|toggle-meta-ad-status|delete-campaign|get-job|start-email-wizard-plan|plan-email-wizard|generate-wizard-content|update-wizard-sections|clone-wizard-email|set-wizard-send-list|chat-wizard-turn|get-wizard-session)",
 		"lfx-v2-campaign-service-signed-assets get-signed-creative-asset",
@@ -113,6 +113,10 @@ func ParseEndpoint(
 		lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesFlags           = flag.NewFlagSet("get-audience-builder-capabilities", flag.ExitOnError)
 		lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsFlags           = flag.NewFlagSet("list-audience-upcoming-events", flag.ExitOnError)
+		lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerTokenFlag = new(cliStringFlag)
 
 		lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsFlags           = flag.NewFlagSet("discover-audience-lists", flag.ExitOnError)
 		lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsBodyFlag        = new(cliStringFlag)
@@ -968,6 +972,8 @@ func ParseEndpoint(
 	lfxV2CampaignServiceAudiencesBuildAudienceFlags.Var(lfxV2CampaignServiceAudiencesBuildAudienceBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesFlags.Var(lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesFlags.Var(lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsFlags.Var(lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsFlags.Var(lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsFlags.Var(lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsBodyFlag, "body", "")
 	lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsFlags.Var(lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsFlags.Var(lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsBearerTokenFlag, "bearer-token", "")
@@ -1492,6 +1498,7 @@ func ParseEndpoint(
 
 	lfxV2CampaignServiceAudienceBuilderFlags.Usage = lfxV2CampaignServiceAudienceBuilderUsage
 	lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesFlags.Usage = lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesUsage
+	lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsFlags.Usage = lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsUsage
 	lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsFlags.Usage = lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsUsage
 	lfxV2CampaignServiceAudienceBuilderSearchAudienceListsFlags.Usage = lfxV2CampaignServiceAudienceBuilderSearchAudienceListsUsage
 	lfxV2CampaignServiceAudienceBuilderGetAudienceSuppressionListsFlags.Usage = lfxV2CampaignServiceAudienceBuilderGetAudienceSuppressionListsUsage
@@ -1719,6 +1726,9 @@ func ParseEndpoint(
 			switch epn {
 			case "get-audience-builder-capabilities":
 				epf = lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesFlags
+
+			case "list-audience-upcoming-events":
+				epf = lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsFlags
 
 			case "discover-audience-lists":
 				epf = lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsFlags
@@ -2242,6 +2252,9 @@ func ParseEndpoint(
 			case "get-audience-builder-capabilities":
 				endpoint = c.GetAudienceBuilderCapabilities()
 				data, err = lfxv2campaignserviceaudiencebuilderc.BuildGetAudienceBuilderCapabilitiesPayload(lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesProjectIDFlag.value, lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesBearerTokenFlag.value)
+			case "list-audience-upcoming-events":
+				endpoint = c.ListAudienceUpcomingEvents()
+				data, err = lfxv2campaignserviceaudiencebuilderc.BuildListAudienceUpcomingEventsPayload(lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectIDFlag.value, lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerTokenFlag.value)
 			case "discover-audience-lists":
 				endpoint = c.DiscoverAudienceLists()
 				data, err = lfxv2campaignserviceaudiencebuilderc.BuildDiscoverAudienceListsPayload(lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsBodyFlag.value, lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsProjectIDFlag.value, lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsBearerTokenFlag.value)
@@ -2867,6 +2880,7 @@ func lfxV2CampaignServiceAudienceBuilderUsage() {
 	fmt.Fprintf(os.Stderr, "Usage:\n    %s [globalflags] lfx-v2-campaign-service-audience-builder COMMAND [flags]\n\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "COMMAND:")
 	fmt.Fprintln(os.Stderr, `    get-audience-builder-capabilities: Report whether this project's portal can support audience building.`)
+	fmt.Fprintln(os.Stderr, `    list-audience-upcoming-events: List the Linux Foundation's upcoming events, soonest first, for the event picker. Read from the events site's public listing and cached for an hour, the same for every project. When the site cannot be reached and an earlier copy is held, that copy is returned with stale set; with no copy held the answer is a 503. Needs no HubSpot connection.`)
 	fmt.Fprintln(os.Stderr, `    discover-audience-lists: Read an event page, then find and classify the portal's existing contact lists that qualify for its audience. Creates nothing.`)
 	fmt.Fprintln(os.Stderr, `    search-audience-lists: Typeahead over the portal's contact lists, for attaching a list by hand.`)
 	fmt.Fprintln(os.Stderr, `    get-audience-suppression-lists: Resolve the standard suppression terms plus any brand or event-specific suppression lists in the portal.`)
@@ -2904,6 +2918,26 @@ func lfxV2CampaignServiceAudienceBuilderGetAudienceBuilderCapabilitiesUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-audience-builder get-audience-builder-capabilities --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-audience-builder list-audience-upcoming-events", os.Args[0])
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the Linux Foundation's upcoming events, soonest first, for the event picker. Read from the events site's public listing and cached for an hour, the same for every project. When the site cannot be reached and an earlier copy is held, that copy is returned with stale set; with no copy held the answer is a 503. Needs no HubSpot connection.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-audience-builder list-audience-upcoming-events --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
 }
 
 func lfxV2CampaignServiceAudienceBuilderDiscoverAudienceListsUsage() {
