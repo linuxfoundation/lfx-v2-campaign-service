@@ -847,6 +847,17 @@ func TestComposeName_NameBase(t *testing.T) {
 	}
 }
 
+// A labelled campaign with a convention name keeps the convention's own funnel and targeting
+// segments; the stage and tactic labels are not appended after them.
+func TestComposeName_NameBaseLeavesOutLabels(t *testing.T) {
+	in := CampaignInput{NameBase: "Events | KubeCon EU 2027 | EMEA | Conversions | Retargeting | Search | CNCF | BoFU",
+		StageToken: "BoFU", Tactic: "retargeting", NameSuffix: "3f9a1c2b77de-2"}
+	want := "Events | KubeCon EU 2027 | EMEA | Conversions | Retargeting | Search | CNCF | BoFU | 3f9a1c2b77de-2"
+	if got := ComposeName(CampaignKindSearch, in); got != want {
+		t.Errorf("ComposeName = %q, want %q", got, want)
+	}
+}
+
 func TestComposeName_NameBaseSegmentsAreSanitized(t *testing.T) {
 	in := CampaignInput{NameBase: " Events |  KubeCon\x00EU || EMEA | ", NameSuffix: "s"}
 	if got := ComposeName(CampaignKindSearch, in); got != "Events | KubeCon EU | EMEA | s" {
@@ -919,16 +930,16 @@ func TestCreateCampaign_OversizedNameRejectedPreflight(t *testing.T) {
 func TestValidateEntityName_UnitsBytesVsRunes(t *testing.T) {
 	multibyte := strings.Repeat("é", 200) // 200 runes, 400 UTF-8 bytes
 	// Budget: measured in bytes -> 400 > 255 -> rejected.
-	if err := validateEntityName("budget", multibyte, len(multibyte), maxBudgetNameBytes, "UTF-8 bytes"); err == nil {
+	if err := validateEntityName("budget", multibyte, len(multibyte), maxBudgetNameBytes, "UTF-8 bytes", "EventName/Project"); err == nil {
 		t.Error("a 400-byte budget name must be rejected (byte-measured)")
 	}
 	// Campaign: measured in runes -> 200 <= 256 -> accepted.
-	if err := validateEntityName("campaign", multibyte, utf8.RuneCountInString(multibyte), maxCampaignNameRunes, "characters"); err != nil {
+	if err := validateEntityName("campaign", multibyte, utf8.RuneCountInString(multibyte), maxCampaignNameRunes, "characters", "EventName/Project"); err != nil {
 		t.Errorf("a 200-rune campaign name must be accepted (rune-measured), got: %v", err)
 	}
 	// A 257-rune campaign name is over the 256-char cap.
 	over := strings.Repeat("a", 257)
-	if err := validateEntityName("campaign", over, utf8.RuneCountInString(over), maxCampaignNameRunes, "characters"); err == nil {
+	if err := validateEntityName("campaign", over, utf8.RuneCountInString(over), maxCampaignNameRunes, "characters", "EventName/Project"); err == nil {
 		t.Error("a 257-char campaign name must be rejected")
 	}
 }

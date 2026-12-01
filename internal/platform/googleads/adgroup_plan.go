@@ -254,7 +254,11 @@ func validateAdGroupPlans(kind string, in CampaignInput, base adGroupPlan) ([]ad
 			return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %d has no name; each ad group needs a distinct theme label)", i+1)
 		}
 		name := base.name + " | " + label
-		if err := namedAdGroupNameTooLong(i+1, name, adGroupBaseFieldsSearch); err != nil {
+		baseFields := adGroupBaseFieldsSearch
+		if HasNameBase(in.NameBase) {
+			baseFields = "campaignName" // #697: the convention name is the base
+		}
+		if err := namedAdGroupNameTooLong(i+1, name, baseFields); err != nil {
 			return nil, fmt.Errorf(
 				"google-ads campaign creation aborted before any request (%w)", err)
 		}

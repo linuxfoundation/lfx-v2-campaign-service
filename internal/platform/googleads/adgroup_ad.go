@@ -312,7 +312,7 @@ func precomputeAdGroupAdInputs(in CampaignInput, medium string) (finalURL string
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request: %w", err)
 	}
 	adGroupName = ComposeName("Ad Group", in)
-	if err := validateEntityName("ad group", adGroupName, utf8.RuneCountInString(adGroupName), maxAdGroupNameRunes, "characters"); err != nil {
+	if err := validateEntityName("ad group", adGroupName, utf8.RuneCountInString(adGroupName), maxAdGroupNameRunes, "characters", nameFieldsToShorten(in)); err != nil {
 		return "", adPlan{}, "", nil, nil, err
 	}
 	keywords, err = validateKeywords(in.Keywords)

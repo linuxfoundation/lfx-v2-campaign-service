@@ -243,25 +243,31 @@ const (
 	googleAdsChannelTypeDisplay        = "DISPLAY"
 )
 
-// googleAdsShortIDLen is how much of the brief id a convention-named campaign carries (#697): eight
-// hex characters, enough to keep two briefs' names apart in one account.
-const googleAdsShortIDLen = 8
+// googleAdsShortIDLen is how much of the brief id a convention-named campaign carries (#697): twelve
+// hex characters (48 bits), enough to keep briefs' names apart in one account and to keep
+// adoptExisting's name lookup tied to this brief.
+const googleAdsShortIDLen = 12
 
 // googleAdsNameSuffix is the unique, deterministic tail of a Google campaign's names. With the
-// caller's convention name it is the brief id's first eight hex characters, so the name reads as the
-// convention plus a short id rather than a 36-character UUID; without it, the full brief id, so every
-// campaign named before #697 keeps its exact names. The slot version is folded in either way
+// caller's convention name (googleads.HasNameBase, the same test ComposeName applies) it is the brief
+// id's first twelve hex characters, plus the channel for any channel but Search, so two channels of
+// one brief never share a campaign name whatever text the caller sent; without it, the full brief id,
+// so every campaign named before #697 keeps its exact names. The slot version is folded in either way
 // (model.SlotNameSuffix).
-func googleAdsNameSuffix(campaignName, briefID string, slotVersion int) string {
-	base := briefID
-	if strings.TrimSpace(campaignName) != "" {
-		short := strings.ToLower(strings.ReplaceAll(briefID, "-", ""))
-		if len(short) > googleAdsShortIDLen {
-			short = short[:googleAdsShortIDLen]
-		}
-		base = short
+func googleAdsNameSuffix(campaignName, briefID, channel string, slotVersion int) string {
+	if !googleads.HasNameBase(campaignName) {
+		return model.SlotNameSuffix(briefID, slotVersion)
 	}
-	return model.SlotNameSuffix(base, slotVersion)
+	short := strings.ToLower(strings.ReplaceAll(briefID, "-", ""))
+	if len(short) > googleAdsShortIDLen {
+		short = short[:googleAdsShortIDLen]
+	}
+	// Normalised as the channel switch in Dispatch normalises it, where an unknown channel is refused
+	// before any request; absent means Search.
+	if c := strings.ToLower(strings.TrimSpace(channel)); c != "" && c != googleAdsChannelSearch {
+		short += "-" + c
+	}
+	return model.SlotNameSuffix(short, slotVersion)
 }
 
 // googleAdsConfig is the per-platform campaign config the caller passes for Google Ads
@@ -680,7 +686,9 @@ type googleAdsConfig struct {
 	// AdoptExisting opts THIS dispatch in to adopting a campaign that already carries the
 	// composed name instead of creating one. It defaults to FALSE, and the default is the
 	// safety property, not a convenience: ComposeName is deterministic in
-	// Project/EventName/NameSuffix (and the claimed row's stage and tactic) and does NOT
+	// Project/EventName/NameSuffix (and the claimed row's stage and tactic), or in the request's
+	// campaignName and the suffix when one is sent (#697, so an edited campaignName looks up a
+	// different name), and does NOT
 	// change when the local campaign row is soft-deleted, while getCampaignByPlatformQuery excludes deleted rows — so after a
 	// delete the orchestrator reads the pair as "never dispatched" and takes the fresh-claim
 	// path. An unconditional lookup would then silently re-attach to the still-live upstream
@@ -1197,7 +1205,8 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// creatives and the Search assets because it is one dispatch-wide map: the same asset
 		// may be named from two channels, and the client's fetch phase is shared by all four.
 		ResolvedImages: resolvedImages,
-		// NameSuffix = the brief id gives deterministic, at-most-once-retry names: the
+		// NameSuffix = the brief id (with a convention campaignName, its short id and the channel —
+		// googleAdsNameSuffix, #697) gives deterministic, at-most-once-retry names: the
 		// GA client composes the budget/campaign/ad-group names from these, and a retry
 		// with the same suffix is rejected by whichever family it reaches first —
 		// CampaignBudgetError DUPLICATE_NAME for the budget, CampaignError
@@ -1214,7 +1223,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// below would bind it to slot 1: DUPLICATE_CAMPAIGN_NAME reported as "slot 2 already
 		// exists", the budget reuse after DUPLICATE_NAME attaching slot 2 to slot 1's
 		// budget, and adoptExisting adopting slot 1 as slot 2.
-		NameSuffix: googleAdsNameSuffix(cfg.CampaignName, brief.ID, model.DispatchSlotVersion(ctx)),
+		NameSuffix: googleAdsNameSuffix(cfg.CampaignName, brief.ID, cfg.Channel, model.DispatchSlotVersion(ctx)),
 		// The caller's convention name (#697), read from the request, unlike the labels below. That
 		// is safe because the CLAIM, not the name, is what stops a blind re-dispatch: a slot whose
 		// earlier create is pending or a partial orphan answers "reconciliation required" and is
@@ -1298,7 +1307,8 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	}
 	campaignName := googleads.ComposeName(campaignKind, in)
 	// Adoption is OPT-IN (see googleAdsConfig.AdoptExisting for why the default must be
-	// off). When asked for: ComposeName is deterministic in the brief, so the caller is
+	// off). When asked for: ComposeName is deterministic in the brief (and in the request's
+	// campaignName, #697), so the caller is
 	// pointing at a campaign that already carries this exact name on this account. Adopt
 	// it rather than create a second PAID campaign. Only a verified absence licenses the
 	// create below: FindCampaignByName errors on anything it cannot verify (transport
