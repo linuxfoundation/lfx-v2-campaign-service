@@ -35,6 +35,11 @@ const (
 	cacheTTL = time.Hour
 	// fetchTimeout bounds one read of the listing.
 	fetchTimeout = 15 * time.Second
+	// retryInterval is how long an earlier copy is served, marked stale, after a read failed
+	// before the listing is read again. Without it every request during an outage of the
+	// events site would start its own read: each would wait out fetchTimeout while holding a
+	// copy it could have served at once, and a fast failure would be retried at request rate.
+	retryInterval = time.Minute
 	// maxBodyBytes bounds the listing. Today's is well under a megabyte.
 	maxBodyBytes = 8 << 20
 	// maxEvents bounds what one read keeps, so a listing that grew without limit cannot grow
@@ -96,9 +101,19 @@ type Catalogue struct {
 	mu      sync.Mutex
 	events  []Event
 	fetched time.Time
+	// retryAfter is when the listing may next be read after a failed read. Until then a held
+	// copy is served stale without reaching the site. Zero after a successful read.
+	retryAfter time.Time
+	// lastErr is the cause of the most recent failed read, reported to callers when there is no
+	// copy to serve. Empty after a successful read.
+	lastErr string
 	// inflight is the read in progress, if any. Callers arriving during it wait for it rather
 	// than starting their own.
 	inflight chan struct{}
+
+	// onWait, when set, is called by each caller about to wait on a read. Tests use it to know
+	// that a caller has joined; production leaves it nil.
+	onWait func()
 }
 
 // Option adjusts a Catalogue. Tests use these; production takes the defaults.
@@ -126,24 +141,40 @@ func NewCatalogue(client *http.Client, opts ...Option) *Catalogue {
 // stale is true when the listing could not be re-read and an earlier copy is served instead:
 // the picker stays usable through an outage of the events site, and the caller can say the
 // list may be out of date. An error means there is nothing to serve at all.
+//
+// One read is shared by every caller that arrives while it runs, and it belongs to the
+// catalogue rather than to the caller that happened to start it: each caller, the first
+// included, waits on the shared outcome under its own context. A caller that gives up
+// therefore stops only its own wait, and the read carries on for the others.
 func (c *Catalogue) Upcoming(ctx context.Context) (events []Event, stale bool, err error) {
 	if c == nil || c.client == nil {
 		return nil, false, ErrUnavailable
 	}
 	c.mu.Lock()
-	if c.events != nil && c.now().Sub(c.fetched) < cacheTTL {
+	now := c.now()
+	if c.events != nil && now.Sub(c.fetched) < cacheTTL {
 		out := c.upcomingLocked()
 		c.mu.Unlock()
 		return out, false, nil
 	}
+	if c.events != nil && now.Before(c.retryAfter) {
+		// The last read failed a moment ago: serve the held copy rather than read again.
+		out := c.upcomingLocked()
+		c.mu.Unlock()
+		return out, true, nil
+	}
 	wait := c.inflight
 	if wait == nil {
-		done := make(chan struct{})
-		c.inflight = done
-		c.mu.Unlock()
-		return c.refresh(ctx, done)
+		wait = make(chan struct{})
+		c.inflight = wait
+		// Detached from this caller's cancellation, keeping its values. fetch bounds the read.
+		go c.refresh(context.WithoutCancel(ctx), wait)
 	}
+	onWait := c.onWait
 	c.mu.Unlock()
+	if onWait != nil {
+		onWait()
+	}
 
 	select {
 	case <-wait:
@@ -151,6 +182,9 @@ func (c *Catalogue) Upcoming(ctx context.Context) (events []Event, stale bool, e
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if c.events == nil {
+			if c.lastErr != "" {
+				return nil, false, fmt.Errorf("%w: %s", ErrUnavailable, c.lastErr)
+			}
 			return nil, false, ErrUnavailable
 		}
 		return c.upcomingLocked(), c.now().Sub(c.fetched) >= cacheTTL, nil
@@ -159,28 +193,23 @@ func (c *Catalogue) Upcoming(ctx context.Context) (events []Event, stale bool, e
 	}
 }
 
-// refresh reads the listing and publishes the outcome to the callers waiting on done.
-func (c *Catalogue) refresh(ctx context.Context, done chan struct{}) ([]Event, bool, error) {
+// refresh reads the listing, records the outcome and releases the callers waiting on done.
+func (c *Catalogue) refresh(ctx context.Context, done chan struct{}) {
 	fetched, ferr := c.fetch(ctx)
 
 	c.mu.Lock()
-	defer func() {
-		c.inflight = nil
-		c.mu.Unlock()
-		close(done)
-	}()
 	if ferr == nil {
 		c.events = fetched
 		c.fetched = c.now()
-		return c.upcomingLocked(), false, nil
+		c.retryAfter = time.Time{}
+		c.lastErr = ""
+	} else {
+		c.retryAfter = c.now().Add(retryInterval)
+		c.lastErr = ferr.Error()
 	}
-	if c.events != nil {
-		return c.upcomingLocked(), true, nil
-	}
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, false, ctxErr
-	}
-	return nil, false, fmt.Errorf("%w: %s", ErrUnavailable, ferr.Error())
+	c.inflight = nil
+	c.mu.Unlock()
+	close(done)
 }
 
 // upcomingLocked copies the held events, dropping any that ended before today. The listing is

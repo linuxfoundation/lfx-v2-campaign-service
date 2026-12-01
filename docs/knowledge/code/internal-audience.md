@@ -555,7 +555,10 @@ AND wrote the HubSpot filter JSON AND called the create. Here the model does onl
   value operator with no values. Every refusal wraps `ErrInvalidRequest` with operator-facing text.
 - **Naming.** `CustomListName` follows the reference pattern
   (`<YYQN> - <Location> - Mailable Contacts - <Label>`, `<Event> Speakers - <Scope>`,
-  `<YYQN> - <Event> - Event Registration`). A taken name is versioned `(v2)`, `(v3)` and never
+  `<YYQN> - <Event> - Event Registration`). A list combining two or more of past registrants,
+  course enrollees and page visitors is named for the event instead,
+  `<YYQN> - <Label> - Event Audience`, because no single-signal name describes it; a
+  single-signal list keeps its name. A taken name is versioned `(v2)`, `(v3)` and never
   reused: a matching name does not prove a matching audience. A DERIVED or versioned name is cut
   (on a rune boundary, `FitListName` / `VersionedName`) to `MaxListNameLength` (200, HubSpot's
   list-search limit), so the name preview returns is one create accepts back. An EXPLICIT,

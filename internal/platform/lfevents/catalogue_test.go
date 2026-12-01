@@ -208,6 +208,8 @@ func TestUpcoming_ConcurrentCallersShareOneRead(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(newClock().now))
+	var waiting atomic.Int32
+	c.onWait = func() { waiting.Add(1) }
 
 	const callers = 8
 	var wg sync.WaitGroup
@@ -221,9 +223,10 @@ func TestUpcoming_ConcurrentCallersShareOneRead(t *testing.T) {
 			errs[i], counts[i] = err, len(events)
 		}()
 	}
-	// Let the callers reach the catalogue before the one read is allowed to finish.
-	require.Eventually(t, func() bool { return hits.Load() == 1 }, 2*time.Second, 5*time.Millisecond)
-	time.Sleep(50 * time.Millisecond)
+	// The one read is held open until every caller has joined it, so none can be answered from
+	// the cache it leaves behind.
+	require.Eventually(t, func() bool { return waiting.Load() == callers && hits.Load() == 1 },
+		5*time.Second, 5*time.Millisecond, "every caller joins the one read")
 	close(release)
 	wg.Wait()
 
@@ -247,12 +250,110 @@ func TestUpcoming_WaitingCallerHonoursItsContext(t *testing.T) {
 	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(newClock().now))
 
 	go func() { _, _, _ = c.Upcoming(context.Background()) }()
-	<-started
+	awaitSignal(t, started, "the read never reached the events site")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, _, err := c.Upcoming(ctx)
 	require.True(t, errors.Is(err, context.Canceled))
+}
+
+// awaitSignal waits for ch, failing the test instead of hanging the suite when it never comes.
+func awaitSignal(t *testing.T, ch <-chan struct{}, why string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(5 * time.Second):
+		t.Fatal(why)
+	}
+}
+
+// The read belongs to the catalogue, not to the caller that started it: that caller giving up
+// must not take the listing away from the others waiting on the same read.
+func TestUpcoming_ACancelledFirstCallerDoesNotAbortTheSharedRead(t *testing.T) {
+	release := make(chan struct{})
+	started := make(chan struct{}, 1)
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		started <- struct{}{}
+		<-release
+		_, _ = w.Write([]byte(sampleListing))
+	}))
+	t.Cleanup(srv.Close)
+	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(newClock().now))
+	joined := make(chan struct{}, 2)
+	c.onWait = func() { joined <- struct{}{} }
+
+	firstCtx, cancelFirst := context.WithCancel(context.Background())
+	defer cancelFirst()
+	firstErr := make(chan error, 1)
+	go func() {
+		_, _, err := c.Upcoming(firstCtx)
+		firstErr <- err
+	}()
+	awaitSignal(t, joined, "the first caller never started waiting")
+	awaitSignal(t, started, "the read never reached the events site")
+
+	type outcome struct {
+		count int
+		err   error
+	}
+	second := make(chan outcome, 1)
+	go func() {
+		events, _, err := c.Upcoming(context.Background())
+		second <- outcome{len(events), err}
+	}()
+	awaitSignal(t, joined, "the second caller never joined the read")
+
+	cancelFirst()
+	select {
+	case err := <-firstErr:
+		require.ErrorIs(t, err, context.Canceled, "the first caller stops waiting")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled caller did not return")
+	}
+
+	close(release)
+	select {
+	case got := <-second:
+		require.NoError(t, got.err, "the caller still waiting gets the listing")
+		require.Equal(t, 3, got.count)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the waiting caller did not return")
+	}
+	require.EqualValues(t, 1, hits.Load(), "and it was the one read, not a second")
+}
+
+func TestUpcoming_AFailedReadIsNotRetriedOnEveryRequest(t *testing.T) {
+	srv := newListingServer(t, sampleListing)
+	clock := newClock()
+	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(clock.now))
+
+	_, _, err := c.Upcoming(context.Background())
+	require.NoError(t, err)
+
+	srv.set(http.StatusBadGateway, "upstream down")
+	clock.advance(cacheTTL + time.Minute)
+	for range 2 {
+		events, stale, uerr := c.Upcoming(context.Background())
+		require.NoError(t, uerr)
+		require.True(t, stale)
+		require.Len(t, events, 3)
+	}
+	require.EqualValues(t, 2, srv.hits.Load(), "the second request serves the held copy without reaching the site")
+
+	clock.advance(retryInterval)
+	_, stale, err := c.Upcoming(context.Background())
+	require.NoError(t, err)
+	require.True(t, stale)
+	require.EqualValues(t, 3, srv.hits.Load(), "once the retry interval has passed the site is tried again")
+
+	srv.set(http.StatusOK, sampleListing)
+	clock.advance(retryInterval)
+	_, stale, err = c.Upcoming(context.Background())
+	require.NoError(t, err)
+	require.False(t, stale, "a read that succeeds clears the stale mark")
 }
 
 func TestMatch_ComparesHostAndPathOnly(t *testing.T) {

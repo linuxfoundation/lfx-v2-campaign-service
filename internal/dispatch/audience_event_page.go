@@ -54,6 +54,10 @@ func (x *AudienceExplorer) SetEventCatalogue(events eventLookup) {
 	x.events = events
 }
 
+// EventCatalogueBound reports whether SetEventCatalogue bound a listing. It exists for wiring
+// tests: an explorer without one compiles and serves, reading every page from its markup alone.
+func (x *AudienceExplorer) EventCatalogueBound() bool { return x.events != nil }
+
 // readEventPage fetches and reads an event page: its name, dates and place, plus the brand
 // token the model extracts.
 //

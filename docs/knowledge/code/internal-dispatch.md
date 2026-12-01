@@ -31,6 +31,32 @@ exist together), but the builder is a container SINGLETON, so caching on it woul
 credential for the life of the process and keep using a connection that had since been rotated,
 revoked or deleted.
 
+### One reading of an event page (`audience_event_page.go`, 2026-11-27)
+
+`AudienceExplorer.readEventPage` is the single fetch, parse and enrich path for an event page. Both
+`eventIdentity` (discovery) and `customEventContext` (interpret) go through it, so drafting an
+audience from an event page reads the page and asks the model once, not once per endpoint.
+
+- **Cache.** A reading is kept for `eventPageTTL` (10 minutes) in a map bounded at
+  `eventPageMaxEntries` (64), keyed by the trimmed URL. Only a COMPLETE reading is kept: one whose
+  brand extraction failed is returned but not stored, so the next call asks the model again. The
+  cached value is copied on the way in and out, so a caller cannot change it.
+- **The listing beats the markup.** When `SetEventCatalogue` has bound the upcoming-events listing
+  ([internal/platform/lfevents](internal-platform-lfevents.md)) and the page is one of its events,
+  the listed name, dates and place replace the parsed ones (`withListing`); each is taken only when
+  the listing has it, and the dates as a pair. Events-site pages often parse to a browser title and
+  no dates, and an event with no dates gets no year, no past editions and no current-registrants
+  suppression. The lookup is bounded by `eventLookupTimeout` (4 seconds) and a miss or a timeout
+  simply leaves the page's own facts in place.
+- **The binding is optional and therefore pinned.** Without a catalogue the explorer compiles and
+  serves, reading every page from its markup alone. `EventCatalogueBound` exists so
+  `TestNewAudienceExplorer_BindsTheContainersEventListing` in `internal/container` can assert it on
+  the explorer the container actually builds.
+- **A failed past-editions lookup is not a first-time event.** When the warehouse does not answer,
+  `CustomEventContext.PastEditionsUnchecked` is set and interpret adds `pastEditionsUncheckedNote`
+  saying the editions could not be checked, instead of reporting that none were found. An edition
+  the model proposed that could not be verified is not kept in `registered_for`.
+
 ## What each adapter does
 
 1. **Resolve credentials** (shared) — `credsSource.resolve(projectID, provider)` does

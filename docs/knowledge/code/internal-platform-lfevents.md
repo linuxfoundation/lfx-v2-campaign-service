@@ -23,10 +23,19 @@ page address is dropped. The listing carries no brand or project, so none is exp
 ## Cache and failure
 
 - One read is served for an hour (`cacheTTL`); the site's CDN caches the listing for five.
-- Concurrent callers share one read; a waiting caller honours its own context.
+- Concurrent callers share one read. The read belongs to the catalogue, not to the caller that
+  started it: it runs detached from that caller's cancellation, bounded by `fetchTimeout`, and
+  every caller, the first included, waits on the shared outcome under its own context. A caller
+  that gives up stops only its own wait. This matters because the explorer's page lookup allows
+  four seconds while the picker allows a full read, so a lookup timing out must not fail a
+  picker request waiting on the same read.
 - When a re-read fails and an earlier copy is held, that copy is served with `stale = true`.
   With nothing held the answer is `ErrUnavailable`, whose text never includes the response body
   or the address.
+- After a failed read the held copy is served stale for `retryInterval` (one minute) without
+  reaching the site again. Otherwise every request during an outage would start its own read,
+  each waiting out `fetchTimeout` while holding a copy it could serve at once, and a fast failure
+  would be retried at request rate. A successful read clears it.
 - "Upcoming" is re-judged on every read: an event whose last day has passed is dropped from a
   held copy, so a stale listing does not offer finished events.
 

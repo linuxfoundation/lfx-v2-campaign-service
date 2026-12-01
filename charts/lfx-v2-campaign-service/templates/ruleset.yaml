@@ -303,6 +303,10 @@ spec:
           # either. Adding an endpoint here requires editing the HTTPRoute regex in
           # the same commit or parity fails.
           - path: /projects/:projectId/audience-builder/capabilities
+          # The upcoming-events listing for the event picker: public event metadata read from
+          # the events site, no HubSpot connection involved. campaign_manager like the rest of
+          # the family, because the path is still project-scoped.
+          - path: /projects/:projectId/audience-builder/events
           - path: /projects/:projectId/audience-builder/discover
           - path: /projects/:projectId/audience-builder/lists/search
           - path: /projects/:projectId/audience-builder/lists/describe

@@ -969,11 +969,13 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/send-workflows", true},
 		// --- accepted: audience builder (LFXV2-2770) ---
 		// Another sibling of /briefs that inherits nothing, and unlike fetch-event-url it is
-		// a family of sixteen leaves rather than one path. Each leaf is enumerated on BOTH
+		// a family of seventeen leaves rather than one path. Each leaf is enumerated on BOTH
 		// sides deliberately (no free ** or (/.*)? tail) because compose-master and
 		// custom/create create real contact lists in a production portal and are not
 		// idempotent. Six of them are two segments deep, which the rows below pin explicitly.
 		{"/projects/p1/audience-builder/capabilities", true},
+		// The event picker's listing. This row is what fails if the leaf is on one side only.
+		{"/projects/p1/audience-builder/events", true},
 		{"/projects/p1/audience-builder/discover", true},
 		{"/projects/p1/audience-builder/lists/search", true},
 		{"/projects/p1/audience-builder/lists/describe", true},
@@ -1030,6 +1032,7 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/audience-builder", false},
 		{"/projects/p1/audience-builder/", false},
 		{"/projects/p1/audience-builder/signal-list", false},
+		{"/projects/p1/audience-builder/events/anything", false},
 		{"/projects/p1/audience-builder/compose-master/anything", false},
 		{"/projects/p1/audience-builder/custom", false},
 		{"/projects/p1/audience-builder/custom/delete", false},

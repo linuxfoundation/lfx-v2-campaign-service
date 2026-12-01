@@ -72,7 +72,7 @@ the providers in them carry the same sub-paths.
 **The `audience-builder` family is enumerated leaf by leaf**, not admitted with a free
 `(/.*)?` tail (LFXV2-2770). It is a SIBLING of `briefs`, so it inherits nothing from the
 `briefs(/.*)?` branch and needs its own alternation branch here plus its own RuleSet
-entries. Sixteen leaves are spelled out — `capabilities`, `discover`, `lists/search`, `lists/describe`,
+entries. Seventeen leaves are spelled out — `capabilities`, `events`, `discover`, `lists/search`, `lists/describe`,
 `suppression-lists`, `last-sent`, `brand-newsletters`, `newsletter-brands`, `existing-master-lists`, `preview-count`,
 `compose-master`, `attach-existing`, `qa/run`, `custom/interpret`, `custom/preview`,
 `custom/create` — for two reasons. `compose-master` and `custom/create` create real contact lists
