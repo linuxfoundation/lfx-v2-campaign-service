@@ -301,8 +301,9 @@ type googleAdsConfig struct {
 	// CampaignName is the caller's name for the campaign in the marketing convention (#697),
 	// `Events | <event> | <region> | <objective> | <targeting> | <ad format> | <foundation> |
 	// <funnel>`, which self-serve composes and shows before Create. Optional: absent or blank keeps
-	// the `LFX | <kind> | <project> | <event>` names. A short brief id is appended either way (see
-	// googleAdsNameSuffix), so the names stay unique per account.
+	// the `LFX | <kind> | <project> | <event>` names. The brief id is appended either way, so the
+	// names stay unique per account: the full id without a name, and with one its first 12 hex
+	// characters plus the channel off Search (see googleAdsNameSuffix).
 	CampaignName string `json:"campaignName"`
 	// Headlines/Descriptions are optional Responsive Search Ad copy overrides (GA-3b).
 	// Left nil/empty, the client composes deterministic placeholder copy from the

@@ -872,6 +872,22 @@ func TestComposeName_BlankNameBaseKeepsLegacyNames(t *testing.T) {
 	}
 }
 
+// A convention name too long for Google is refused before any request, and the refusal names
+// campaignName, the field the caller can shorten; without one it still names EventName/Project.
+func TestValidateCampaignInputKind_LongNameNamesTheFieldToShorten(t *testing.T) {
+	c := NewClient(testCreds(), testAccount(), WithClock(fixedClock()))
+	named := sampleInput()
+	named.NameBase = "Events | " + strings.Repeat("x", maxCampaignNameRunes)
+	if err := c.ValidateCampaignInputKind(campaignKindSearch, named); err == nil || !strings.Contains(err.Error(), "shorten campaignName") {
+		t.Errorf("named: err = %v, want a refusal naming campaignName", err)
+	}
+	legacy := sampleInput()
+	legacy.EventName = strings.Repeat("x", maxCampaignNameRunes)
+	if err := c.ValidateCampaignInputKind(campaignKindSearch, legacy); err == nil || !strings.Contains(err.Error(), "shorten EventName/Project") {
+		t.Errorf("legacy: err = %v, want a refusal naming EventName/Project", err)
+	}
+}
+
 func TestSanitizeNamePart(t *testing.T) {
 	cases := map[string]string{
 		"  hello  ":  "hello",
