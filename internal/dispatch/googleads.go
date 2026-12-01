@@ -243,6 +243,27 @@ const (
 	googleAdsChannelTypeDisplay        = "DISPLAY"
 )
 
+// googleAdsShortIDLen is how much of the brief id a convention-named campaign carries (#697): eight
+// hex characters, enough to keep two briefs' names apart in one account.
+const googleAdsShortIDLen = 8
+
+// googleAdsNameSuffix is the unique, deterministic tail of a Google campaign's names. With the
+// caller's convention name it is the brief id's first eight hex characters, so the name reads as the
+// convention plus a short id rather than a 36-character UUID; without it, the full brief id, so every
+// campaign named before #697 keeps its exact names. The slot version is folded in either way
+// (model.SlotNameSuffix).
+func googleAdsNameSuffix(campaignName, briefID string, slotVersion int) string {
+	base := briefID
+	if strings.TrimSpace(campaignName) != "" {
+		short := strings.ToLower(strings.ReplaceAll(briefID, "-", ""))
+		if len(short) > googleAdsShortIDLen {
+			short = short[:googleAdsShortIDLen]
+		}
+		base = short
+	}
+	return model.SlotNameSuffix(base, slotVersion)
+}
+
 // googleAdsConfig is the per-platform campaign config the caller passes for Google Ads
 // in CreateCampaigns' Input.Config (delivered here as the Dispatch `config`).
 //
@@ -271,6 +292,12 @@ type googleAdsConfig struct {
 	// a typo'd "demandgen" to Search would spend the Demand Gen budget on Search ads and
 	// report success.
 	Channel string `json:"channel"`
+	// CampaignName is the caller's name for the campaign in the marketing convention (#697),
+	// `Events | <event> | <region> | <objective> | <targeting> | <ad format> | <foundation> |
+	// <funnel>`, which self-serve composes and shows before Create. Optional: absent or blank keeps
+	// the `LFX | <kind> | <project> | <event>` names. A short brief id is appended either way (see
+	// googleAdsNameSuffix), so the names stay unique per account.
+	CampaignName string `json:"campaignName"`
 	// Headlines/Descriptions are optional Responsive Search Ad copy overrides (GA-3b).
 	// Left nil/empty, the client composes deterministic placeholder copy from the
 	// brief's EventName/Project (see googleads.composeAdCopy).
@@ -1187,7 +1214,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// below would bind it to slot 1: DUPLICATE_CAMPAIGN_NAME reported as "slot 2 already
 		// exists", the budget reuse after DUPLICATE_NAME attaching slot 2 to slot 1's
 		// budget, and adoptExisting adopting slot 1 as slot 2.
-		NameSuffix: model.SlotNameSuffix(brief.ID, model.DispatchSlotVersion(ctx)),
+		NameSuffix: googleAdsNameSuffix(cfg.CampaignName, brief.ID, model.DispatchSlotVersion(ctx)),
+		// The caller's convention name (#697), read from the request, unlike the labels below. That
+		// is safe because the CLAIM, not the name, is what stops a blind re-dispatch: a slot whose
+		// earlier create is pending or a partial orphan answers "reconciliation required" and is
+		// never re-sent (isReusableCampaign), so a base edited between two attempts can only follow
+		// a create that failed cleanly, and at worst leaves that attempt's unused budget behind.
+		NameBase: cfg.CampaignName,
 		// The funnel-stage token and tactic of a LABELLED campaign, read from the claimed
 		// row's stored labels (model.DispatchLabels), never from the request: a retry of that
 		// row composes the same names, and an unlabelled (legacy) row composes the names it

@@ -829,6 +829,38 @@ func TestComposeName_StripsPipeInjection(t *testing.T) {
 	}
 }
 
+// #697: a caller's convention name replaces the LFX head. The campaign's own name drops the kind,
+// while its budget and ad groups keep it, so the three never share a name.
+func TestComposeName_NameBase(t *testing.T) {
+	base := "Events | KubeCon + CloudNativeCon Europe 2027 | EMEA | Conversions | Prospecting | Search | CNCF | BoFU"
+	in := CampaignInput{NameBase: base, Project: "p-uuid", EventName: "ignored", NameSuffix: "3f9a1c2b"}
+	cases := map[string]string{
+		CampaignKindSearch:                base + " | 3f9a1c2b",
+		CampaignKindDisplay:               base + " | 3f9a1c2b",
+		budgetKindFor(CampaignKindSearch): base + " | " + budgetKindFor(CampaignKindSearch) + " | 3f9a1c2b",
+		"Ad Group":                        base + " | Ad Group | 3f9a1c2b",
+	}
+	for kind, want := range cases {
+		if got := ComposeName(kind, in); got != want {
+			t.Errorf("ComposeName(%q) = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+func TestComposeName_NameBaseSegmentsAreSanitized(t *testing.T) {
+	in := CampaignInput{NameBase: " Events |  KubeCon\x00EU || EMEA | ", NameSuffix: "s"}
+	if got := ComposeName(CampaignKindSearch, in); got != "Events | KubeCon EU | EMEA | s" {
+		t.Errorf("ComposeName = %q", got)
+	}
+}
+
+func TestComposeName_BlankNameBaseKeepsLegacyNames(t *testing.T) {
+	in := CampaignInput{NameBase: " | ", Project: "CNCF", EventName: "KubeCon", NameSuffix: "brief-1"}
+	if got := ComposeName(CampaignKindSearch, in); got != "LFX | "+CampaignKindSearch+" | CNCF | KubeCon | brief-1" {
+		t.Errorf("ComposeName = %q", got)
+	}
+}
+
 func TestSanitizeNamePart(t *testing.T) {
 	cases := map[string]string{
 		"  hello  ":  "hello",

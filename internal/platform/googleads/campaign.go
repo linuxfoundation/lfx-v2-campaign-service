@@ -120,6 +120,12 @@ type CampaignInput struct {
 	// retry then reuses the same name and Google rejects it with DUPLICATE_NAME,
 	// which the client reports as UNCONFIRMED-already-exists rather than re-creating.
 	NameSuffix string
+	// NameBase, when non-blank, is the caller's own name for the campaign (#697): the marketing
+	// convention `Events | <event> | <region> | <objective> | <targeting> | <ad format> |
+	// <foundation> | <funnel>`, composed by self-serve. ComposeName then builds every name from it in
+	// place of the `LFX | <kind> | <project> | <event>` head. Each `|`-separated segment is cleaned by
+	// sanitizeNamePart, so the delimiter stays the convention's own and cannot be injected.
+	NameBase string
 	// StageToken and Tactic, when non-empty, are a LABELLED campaign's funnel-stage token
 	// (ToFU, MoFU or BoFU — model.FunnelStage.NameToken) and tactic token (the model.Tactic
 	// slug, with content-promotion shortened to content-promo by the dispatcher).
@@ -2509,13 +2515,25 @@ func (c *Client) validateResourceKind(kind, resourceName string, requireNumericI
 // collides on DUPLICATE_NAME rather than silently double-creating. It is exported so
 // the dispatcher can compute the campaign name before calling FindCampaignByName, for
 // adopt-on-create idempotency (LFXV2-3042).
+//
+// With a NameBase (#697) the head is the caller's convention name instead, and the kind is kept only
+// for the names that are not the campaign's own (its budget, its ad groups), so those stay distinct
+// from the campaign and from each other: `<base> | <suffix>` for the campaign, `<base> | Search Budget
+// | <suffix>` for its budget.
 func ComposeName(kind string, in CampaignInput) string {
-	parts := []string{"LFX", kind}
-	if p := sanitizeNamePart(in.Project); p != "" {
-		parts = append(parts, p)
-	}
-	if e := sanitizeNamePart(in.EventName); e != "" {
-		parts = append(parts, e)
+	parts := nameBaseParts(in.NameBase)
+	if len(parts) > 0 {
+		if !isCampaignKind(kind) {
+			parts = append(parts, kind)
+		}
+	} else {
+		parts = []string{"LFX", kind}
+		if p := sanitizeNamePart(in.Project); p != "" {
+			parts = append(parts, p)
+		}
+		if e := sanitizeNamePart(in.EventName); e != "" {
+			parts = append(parts, e)
+		}
 	}
 	// A labelled campaign's stage and tactic segments, between the event and the suffix.
 	// Absent on an unlabelled campaign, so its names keep the exact legacy shape.
@@ -2529,6 +2547,28 @@ func ComposeName(kind string, in CampaignInput) string {
 		parts = append(parts, s)
 	}
 	return strings.Join(parts, " | ")
+}
+
+// nameBaseParts splits a caller's NameBase on the convention's "|" delimiter and cleans each
+// segment with sanitizeNamePart, dropping the empty ones. A blank base yields none, which keeps the
+// legacy head.
+func nameBaseParts(base string) []string {
+	var parts []string
+	for _, segment := range strings.Split(base, "|") {
+		if s := sanitizeNamePart(segment); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return parts
+}
+
+// isCampaignKind reports whether kind names a campaign itself, rather than its budget or an ad group.
+func isCampaignKind(kind string) bool {
+	switch kind {
+	case CampaignKindSearch, CampaignKindDemandGen, CampaignKindPerformanceMax, CampaignKindVideo, CampaignKindDisplay:
+		return true
+	}
+	return false
 }
 
 // utmCampaignFallback is the utm_campaign value used when the input has neither an event

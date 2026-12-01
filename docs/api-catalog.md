@@ -1043,6 +1043,20 @@ startDate?: string              — OPTIONAL flight start, YYYY-MM-DD (the `meta
 endDate?: string                — OPTIONAL flight end, YYYY-MM-DD, sent as the ad group's EndDate.
                                   Must be after startDate, or after today when startDate is
                                   omitted. Omitted, the ad group runs until stopped.
+campaignName?: string           — OPTIONAL name in the marketing convention (#697), e.g. `Events |
+                                  KubeCon + CloudNativeCon Europe 2027 | EMEA | Conversions | Prospecting |
+                                  Search | CNCF | BoFU`. When it is set, every name this create composes is
+                                  built from it in place of the `LFX | <kind> | <project> | <event>` head: the
+                                  campaign is `<campaignName> | <short id>`, its budget `<campaignName> |
+                                  <budget kind> | <short id>` and the Search ad group `<campaignName> | Ad
+                                  Group | <short id>`. The short id is the brief id's first 8 hex
+                                  characters (`-<n>` on a later slot), so names stay unique per account and
+                                  a retry still collides on the duplicate-name codes. Each `|`-separated
+                                  segment is cleaned as every other name part is, and empty ones are dropped.
+                                  Absent or blank keeps the earlier names, byte for byte. Read from the
+                                  request, not the claimed row: a slot whose earlier create is pending or
+                                  partial answers "reconciliation required" and is never re-sent, so an
+                                  edited name can only follow a create that failed cleanly.
 headlines?: string[]            — OPTIONAL caller copy of the responsive search ad (#563): 3-15
                                   headlines, each at most 30 characters (15 with a double-width
                                   character), sent as the RSA's Headlines TextAssets in order.

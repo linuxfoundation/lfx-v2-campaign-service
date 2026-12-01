@@ -167,7 +167,7 @@ var sharedAccountGatedFields = map[string]bool{
 // the fixed demographic brackets of observedDemographics and displayDemographics), or public domains
 // (excludedPlacements).
 var sharedAccountUngatedFields = map[string]bool{
-	"budget": true, "channel": true, "headlines": true, "descriptions": true, "path1": true,
+	"budget": true, "channel": true, "campaignName": true, "headlines": true, "descriptions": true, "path1": true,
 	"path2": true, "keywords": true, "userInterests": true, "excludedPlacements": true,
 	"negativeKeywords": true, "searchPartners": true, "cpcBid": true, "biddingStrategy": true,
 	"targetCpa": true, "targetRoas": true, "startDate": true,
