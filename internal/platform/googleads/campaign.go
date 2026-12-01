@@ -120,6 +120,12 @@ type CampaignInput struct {
 	// retry then reuses the same name and Google rejects it with DUPLICATE_NAME,
 	// which the client reports as UNCONFIRMED-already-exists rather than re-creating.
 	NameSuffix string
+	// NameBase, when non-blank, is the caller's own name for the campaign (#697): the marketing
+	// convention `Events | <event> | <region> | <objective> | <targeting> | <ad format> |
+	// <foundation> | <funnel>`, composed by self-serve. ComposeName then builds every name from it in
+	// place of the `LFX | <kind> | <project> | <event>` head. Each `|`-separated segment is cleaned by
+	// sanitizeNamePart, so the delimiter stays the convention's own and cannot be injected.
+	NameBase string
 	// StageToken and Tactic, when non-empty, are a LABELLED campaign's funnel-stage token
 	// (ToFU, MoFU or BoFU — model.FunnelStage.NameToken) and tactic token (the model.Tactic
 	// slug, with content-promotion shortened to content-promo by the dispatcher).
@@ -1706,10 +1712,10 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	campaignName := ComposeName(kind, in)
 	// Budget name is limited in UTF-8 BYTES (len is the byte count); campaign name in
 	// CHARACTERS (utf8.RuneCountInString). See maxBudgetNameBytes/maxCampaignNameRunes.
-	if err := validateEntityName("budget", budgetName, len(budgetName), maxBudgetNameBytes, "UTF-8 bytes"); err != nil {
+	if err := validateEntityName("budget", budgetName, len(budgetName), maxBudgetNameBytes, "UTF-8 bytes", nameFieldsToShorten(in)); err != nil {
 		return nil, err
 	}
-	if err := validateEntityName("campaign", campaignName, utf8.RuneCountInString(campaignName), maxCampaignNameRunes, "characters"); err != nil {
+	if err := validateEntityName("campaign", campaignName, utf8.RuneCountInString(campaignName), maxCampaignNameRunes, "characters", nameFieldsToShorten(in)); err != nil {
 		return nil, err
 	}
 	// Responsive search ad display paths (#473) are refused off Search, as every Search-only
@@ -2509,26 +2515,81 @@ func (c *Client) validateResourceKind(kind, resourceName string, requireNumericI
 // collides on DUPLICATE_NAME rather than silently double-creating. It is exported so
 // the dispatcher can compute the campaign name before calling FindCampaignByName, for
 // adopt-on-create idempotency (LFXV2-3042).
+//
+// With a NameBase (#697) the head is the caller's convention name instead, and the kind is kept only
+// for the names that are not the campaign's own (its budget, its ad groups), so those stay distinct
+// from the campaign and from each other: `<base> | <suffix>` for the campaign, `<base> | Budget |
+// <suffix>` for a Search budget. The stage and tactic segments are left out, since the convention's
+// own funnel and targeting segments carry them. Keeping two channels of one brief apart is the
+// suffix's job (the dispatcher folds the channel into it), not the caller's text.
 func ComposeName(kind string, in CampaignInput) string {
-	parts := []string{"LFX", kind}
-	if p := sanitizeNamePart(in.Project); p != "" {
-		parts = append(parts, p)
-	}
-	if e := sanitizeNamePart(in.EventName); e != "" {
-		parts = append(parts, e)
+	parts := nameBaseParts(in.NameBase)
+	if len(parts) > 0 {
+		if !isCampaignKind(kind) {
+			parts = append(parts, kind)
+		}
+	} else {
+		parts = []string{"LFX", kind}
+		if p := sanitizeNamePart(in.Project); p != "" {
+			parts = append(parts, p)
+		}
+		if e := sanitizeNamePart(in.EventName); e != "" {
+			parts = append(parts, e)
+		}
 	}
 	// A labelled campaign's stage and tactic segments, between the event and the suffix.
-	// Absent on an unlabelled campaign, so its names keep the exact legacy shape.
-	if st := sanitizeNamePart(in.StageToken); st != "" {
-		parts = append(parts, st)
-	}
-	if t := sanitizeNamePart(in.Tactic); t != "" {
-		parts = append(parts, t)
+	// Absent on an unlabelled campaign, so its names keep the exact legacy shape. Left out of a
+	// convention name, whose own funnel and targeting segments already say them (#697).
+	if len(nameBaseParts(in.NameBase)) == 0 {
+		if st := sanitizeNamePart(in.StageToken); st != "" {
+			parts = append(parts, st)
+		}
+		if t := sanitizeNamePart(in.Tactic); t != "" {
+			parts = append(parts, t)
+		}
 	}
 	if s := sanitizeNamePart(in.NameSuffix); s != "" {
 		parts = append(parts, s)
 	}
 	return strings.Join(parts, " | ")
+}
+
+// nameBaseParts splits a caller's NameBase on the convention's "|" delimiter and cleans each
+// segment with sanitizeNamePart, dropping the empty ones. A blank base yields none, which keeps the
+// legacy head.
+func nameBaseParts(base string) []string {
+	var parts []string
+	for _, segment := range strings.Split(base, "|") {
+		if s := sanitizeNamePart(segment); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return parts
+}
+
+// HasNameBase reports whether base holds a convention name ComposeName will use (#697): at least one
+// segment left after cleaning. The dispatcher asks the same question when it picks the suffix, so a
+// base of only `|` or control characters keeps both the legacy head and the legacy suffix.
+func HasNameBase(base string) bool {
+	return len(nameBaseParts(base)) > 0
+}
+
+// nameFieldsToShorten names the caller fields a composed name is built from, for a length refusal:
+// the convention name when there is one (#697), EventName and Project otherwise.
+func nameFieldsToShorten(in CampaignInput) string {
+	if HasNameBase(in.NameBase) {
+		return "campaignName"
+	}
+	return "EventName/Project"
+}
+
+// isCampaignKind reports whether kind names a campaign itself, rather than its budget or an ad group.
+func isCampaignKind(kind string) bool {
+	switch kind {
+	case CampaignKindSearch, CampaignKindDemandGen, CampaignKindPerformanceMax, CampaignKindVideo, CampaignKindDisplay:
+		return true
+	}
+	return false
 }
 
 // utmCampaignFallback is the utm_campaign value used when the input has neither an event
@@ -2567,12 +2628,15 @@ func sanitizeNamePart(s string) string {
 // characters, CampaignBudget.name in UTF-8 bytes), so the caller passes the measured
 // length and the unit label; measuring in the wrong unit would let a multibyte name
 // slip past the budget's byte ceiling (or reject a valid campaign name early).
-func validateEntityName(kind, name string, measuredLen, maxLen int, unit string) error {
+//
+// shorten names the caller fields the name is built from (nameFieldsToShorten), so the advice points
+// at something the caller can cut.
+func validateEntityName(kind, name string, measuredLen, maxLen int, unit, shorten string) error {
 	if strings.TrimSpace(name) == "" {
 		return fmt.Errorf("google-ads %s name is empty", kind)
 	}
 	if measuredLen > maxLen {
-		return fmt.Errorf("google-ads %s name exceeds %d %s (%d): shorten EventName/Project (the stage, tactic and brief-id suffix are fixed)", kind, maxLen, unit, measuredLen)
+		return fmt.Errorf("google-ads %s name exceeds %d %s (%d): shorten %s (the stage, tactic and brief-id suffix are fixed)", kind, maxLen, unit, measuredLen, shorten)
 	}
 	return nil
 }

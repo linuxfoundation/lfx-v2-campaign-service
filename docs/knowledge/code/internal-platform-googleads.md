@@ -479,7 +479,13 @@ segments before the suffix when set — a labelled campaign, cs-2) so a retry wi
 same inputs collides on the duplicate code rather than double-creating. The
 dispatcher passes `NameSuffix` = the brief id on slot 1 and `<brief id>-<n>` on slot
 ≥2, so a second campaign's budget, campaign and Search ad group names never equal the
-first's. NOTE: a non-shared
+first's. With a caller's `NameBase` (`googleAdsConfig.campaignName`, #697) the head is that
+convention name instead: the campaign is `<base> | NameSuffix`, and the budget and ad group keep
+their kind (`<base> | <kind> | NameSuffix`) so the three stay distinct; the stage and tactic segments
+are left out, since the convention carries funnel and targeting. The dispatcher then passes the brief
+id's first 12 hex characters, `-<channel>` on every channel but Search, and `-<n>` on slot ≥2 as the
+suffix (`googleAdsNameSuffix`); `HasNameBase` is the one test both sides use for "a name was sent".
+Length refusals name `campaignName` as the field to shorten. NOTE: a non-shared
 budget's name syncs to the campaign name once attached; Google does NOT document
 that the original budget name is then freed for reuse, so for at-most-once retries
 callers should pass a stable-per-logical-campaign `NameSuffix` (which makes the

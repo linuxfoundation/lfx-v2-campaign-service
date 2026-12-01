@@ -2312,6 +2312,26 @@ channel?: string                — OPTIONAL which Google Ads campaign type to c
                                   `video` is accepted and VALIDATED like any other channel but its
                                   CREATE is refused: Google cannot create Video campaigns. It remains a
                                   legal value because `adoptExisting` and monitoring do work on Video.
+campaignName?: string           — OPTIONAL name in the marketing convention (#697), e.g. `Events |
+                                  KubeCon + CloudNativeCon Europe 2027 | EMEA | Conversions | Prospecting |
+                                  Search | CNCF | BoFU`. Caller-owned text: self-serve composes it, and the
+                                  service does not check its segments (the foundation segment included)
+                                  against the brief. When it is set, every name this create composes is
+                                  built from it in place of the `LFX | <kind> | <project> | <event>` head:
+                                  the campaign is `<campaignName> | <suffix>`, its budget `<campaignName> |
+                                  <budget kind> | <suffix>` and the Search ad group `<campaignName> | Ad
+                                  Group | <suffix>`, so the campaign name has the convention's 8 segments
+                                  plus the suffix. The suffix is the brief id's first 12 hex characters,
+                                  then `-<channel>` on every channel but Search (two channels of one brief
+                                  never share a name, whatever the text), then `-<n>` on a later slot. The
+                                  stage and tactic labels are not appended: the convention's funnel and
+                                  targeting segments carry them. Each `|`-separated segment is cleaned as
+                                  every other name part is and empty ones are dropped; a value that cleans
+                                  to nothing keeps the earlier names and suffix, byte for byte. Read from
+                                  the request, not the claimed row: a slot whose earlier create is pending
+                                  or partial answers "reconciliation required" and is never re-sent, so an
+                                  edited name can only follow a create that failed cleanly (and
+                                  `adoptExisting` looks up the edited name).
 headlines?: string[]            — Optional Responsive Search Ad headlines (≤30 WEIGHTED chars
                                   each, CJK/full-width counting double; 3-15 after padding). Trimmed,
                                   blanks skipped. A headline over 30 is REFUSED before anything is

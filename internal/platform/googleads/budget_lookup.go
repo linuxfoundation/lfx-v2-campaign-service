@@ -417,7 +417,7 @@ func (c *Client) findBudgetByName(ctx context.Context, budgetName string) (*reus
 	// maxBudgetNameBytes, UTF-8 BYTES, see preflightCampaignKind. Campaign names are
 	// bounded in runes and budgets are not, so measuring this one in runes would be the
 	// wrong ceiling in the lenient direction.
-	if err := validateEntityName("budget", budgetName, len(budgetName), maxBudgetNameBytes, "UTF-8 bytes"); err != nil {
+	if err := validateEntityName("budget", budgetName, len(budgetName), maxBudgetNameBytes, "UTF-8 bytes", "the name's caller fields"); err != nil {
 		return nil, false, err
 	}
 

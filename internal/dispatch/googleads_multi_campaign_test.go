@@ -456,3 +456,46 @@ func TestGoogleAds_UTMCampaignDoesNotMoveWithTheSlot(t *testing.T) {
 		})
 	}
 }
+
+// #697: a caller's convention name reaches Google as the campaign's name, with the short brief id
+// and slot version; the budget and the ad group keep their kind, so the three names stay distinct.
+func TestGoogleAds_ConventionNameReachesGoogle(t *testing.T) {
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	wire := &googleWire{}
+	d := wire.dispatcher(t)
+	_, err := d.Dispatch(googleSlotCtx(2, nil), testBrief(), model.ProviderGoogleAds,
+		json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"search","campaignName":"`+base+`"}}`))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	budgets, camps, adGroups := wire.names()
+	if len(camps) != 1 || camps[0] != base+" | brief1-2" {
+		t.Errorf("campaign names = %q", camps)
+	}
+	if len(budgets) != 1 || budgets[0] != base+" | Budget | brief1-2" {
+		t.Errorf("budget names = %q", budgets)
+	}
+	if len(adGroups) != 1 || adGroups[0] != base+" | Ad Group | brief1-2" {
+		t.Errorf("ad group names = %q", adGroups)
+	}
+}
+
+// #697: one convention name sent for two channels of the same brief still gives two campaign names,
+// because the suffix carries the channel; Search's stays the bare short id.
+func TestGoogleAds_ConventionNameKeepsChannelsApart(t *testing.T) {
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	wire := &googleWire{}
+	d := wire.dispatcher(t)
+	for _, channel := range []string{"search", "demand-gen"} {
+		_, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+			json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"`+channel+`","campaignName":"`+base+`"}}`))
+		if err != nil {
+			t.Fatalf("Dispatch %s: %v", channel, err)
+		}
+	}
+	_, camps, _ := wire.names()
+	want := []string{base + " | brief1", base + " | brief1-demand-gen"}
+	if len(camps) != 2 || camps[0] != want[0] || camps[1] != want[1] {
+		t.Errorf("campaign names = %q, want %q", camps, want)
+	}
+}

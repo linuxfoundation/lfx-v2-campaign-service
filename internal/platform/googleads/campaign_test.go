@@ -829,6 +829,65 @@ func TestComposeName_StripsPipeInjection(t *testing.T) {
 	}
 }
 
+// #697: a caller's convention name replaces the LFX head. The campaign's own name drops the kind,
+// while its budget and ad groups keep it, so the three never share a name.
+func TestComposeName_NameBase(t *testing.T) {
+	base := "Events | KubeCon + CloudNativeCon Europe 2027 | EMEA | Conversions | Prospecting | Search | CNCF | BoFU"
+	in := CampaignInput{NameBase: base, Project: "p-uuid", EventName: "ignored", NameSuffix: "3f9a1c2b"}
+	cases := map[string]string{
+		CampaignKindSearch:                base + " | 3f9a1c2b",
+		CampaignKindDisplay:               base + " | 3f9a1c2b",
+		budgetKindFor(CampaignKindSearch): base + " | " + budgetKindFor(CampaignKindSearch) + " | 3f9a1c2b",
+		"Ad Group":                        base + " | Ad Group | 3f9a1c2b",
+	}
+	for kind, want := range cases {
+		if got := ComposeName(kind, in); got != want {
+			t.Errorf("ComposeName(%q) = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+// A labelled campaign with a convention name keeps the convention's own funnel and targeting
+// segments; the stage and tactic labels are not appended after them.
+func TestComposeName_NameBaseLeavesOutLabels(t *testing.T) {
+	in := CampaignInput{NameBase: "Events | KubeCon EU 2027 | EMEA | Conversions | Retargeting | Search | CNCF | BoFU",
+		StageToken: "BoFU", Tactic: "retargeting", NameSuffix: "3f9a1c2b77de-2"}
+	want := "Events | KubeCon EU 2027 | EMEA | Conversions | Retargeting | Search | CNCF | BoFU | 3f9a1c2b77de-2"
+	if got := ComposeName(CampaignKindSearch, in); got != want {
+		t.Errorf("ComposeName = %q, want %q", got, want)
+	}
+}
+
+func TestComposeName_NameBaseSegmentsAreSanitized(t *testing.T) {
+	in := CampaignInput{NameBase: " Events |  KubeCon\x00EU || EMEA | ", NameSuffix: "s"}
+	if got := ComposeName(CampaignKindSearch, in); got != "Events | KubeCon EU | EMEA | s" {
+		t.Errorf("ComposeName = %q", got)
+	}
+}
+
+func TestComposeName_BlankNameBaseKeepsLegacyNames(t *testing.T) {
+	in := CampaignInput{NameBase: " | ", Project: "CNCF", EventName: "KubeCon", NameSuffix: "brief-1"}
+	if got := ComposeName(CampaignKindSearch, in); got != "LFX | "+CampaignKindSearch+" | CNCF | KubeCon | brief-1" {
+		t.Errorf("ComposeName = %q", got)
+	}
+}
+
+// A convention name too long for Google is refused before any request, and the refusal names
+// campaignName, the field the caller can shorten; without one it still names EventName/Project.
+func TestValidateCampaignInputKind_LongNameNamesTheFieldToShorten(t *testing.T) {
+	c := NewClient(testCreds(), testAccount(), WithClock(fixedClock()))
+	named := sampleInput()
+	named.NameBase = "Events | " + strings.Repeat("x", maxCampaignNameRunes)
+	if err := c.ValidateCampaignInputKind(campaignKindSearch, named); err == nil || !strings.Contains(err.Error(), "shorten campaignName") {
+		t.Errorf("named: err = %v, want a refusal naming campaignName", err)
+	}
+	legacy := sampleInput()
+	legacy.EventName = strings.Repeat("x", maxCampaignNameRunes)
+	if err := c.ValidateCampaignInputKind(campaignKindSearch, legacy); err == nil || !strings.Contains(err.Error(), "shorten EventName/Project") {
+		t.Errorf("legacy: err = %v, want a refusal naming EventName/Project", err)
+	}
+}
+
 func TestSanitizeNamePart(t *testing.T) {
 	cases := map[string]string{
 		"  hello  ":  "hello",
@@ -887,16 +946,16 @@ func TestCreateCampaign_OversizedNameRejectedPreflight(t *testing.T) {
 func TestValidateEntityName_UnitsBytesVsRunes(t *testing.T) {
 	multibyte := strings.Repeat("é", 200) // 200 runes, 400 UTF-8 bytes
 	// Budget: measured in bytes -> 400 > 255 -> rejected.
-	if err := validateEntityName("budget", multibyte, len(multibyte), maxBudgetNameBytes, "UTF-8 bytes"); err == nil {
+	if err := validateEntityName("budget", multibyte, len(multibyte), maxBudgetNameBytes, "UTF-8 bytes", "EventName/Project"); err == nil {
 		t.Error("a 400-byte budget name must be rejected (byte-measured)")
 	}
 	// Campaign: measured in runes -> 200 <= 256 -> accepted.
-	if err := validateEntityName("campaign", multibyte, utf8.RuneCountInString(multibyte), maxCampaignNameRunes, "characters"); err != nil {
+	if err := validateEntityName("campaign", multibyte, utf8.RuneCountInString(multibyte), maxCampaignNameRunes, "characters", "EventName/Project"); err != nil {
 		t.Errorf("a 200-rune campaign name must be accepted (rune-measured), got: %v", err)
 	}
 	// A 257-rune campaign name is over the 256-char cap.
 	over := strings.Repeat("a", 257)
-	if err := validateEntityName("campaign", over, utf8.RuneCountInString(over), maxCampaignNameRunes, "characters"); err == nil {
+	if err := validateEntityName("campaign", over, utf8.RuneCountInString(over), maxCampaignNameRunes, "characters", "EventName/Project"); err == nil {
 		t.Error("a 257-char campaign name must be rejected")
 	}
 }
