@@ -297,7 +297,7 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		AdvertisingChannelType:         advertisingChannelDemandGen,
 		CampaignBudget:                 budgetResource,
 		ContainsEuPoliticalAdvertising: euPoliticalAdvertisingNo,
-		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: geoTargetPresence},
+		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: in.positiveGeoTargetType()},
 		// Resolved by the SHARED preflight, so an invalid window is refused before the
 		// budget mutate on this channel exactly as it is on Search.
 		StartDateTime:       pf.startDateTime,
