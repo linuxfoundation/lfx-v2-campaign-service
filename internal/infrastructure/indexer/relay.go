@@ -29,19 +29,25 @@ import (
 // `updated` after a faster one had already published the later `deleted`. Handing the publish
 // down as a callback is what keeps the lock held across it.
 type OutboxReader interface {
-	// DrainPendingIndexMessages claims a batch, calls deliver for each message, and retires
-	// only what deliver confirms. A deliver error leaves that row pending for a later pass.
-	DrainPendingIndexMessages(ctx context.Context, limit int, deliver func(context.Context, *model.OutboxMessage) error) (int, error)
+	// DrainPendingIndexMessages claims a batch under lease (never less than the outbox's own
+	// floor), calls deliver for each message, and retires only what deliver confirms. A deliver
+	// error leaves that row pending for a later pass.
+	DrainPendingIndexMessages(ctx context.Context, limit int, lease time.Duration, deliver func(context.Context, *model.OutboxMessage) error) (int, error)
 	// PrunePublishedIndexMessages deletes PUBLISHED rows past the retention window. Pending
 	// rows are undelivered work and are never eligible, however old.
 	PrunePublishedIndexMessages(ctx context.Context, olderThan time.Duration, limit int) (int64, error)
 }
 
-// RawPublisher publishes an already-marshalled payload to a subject. The relay must NOT
-// re-marshal: the payload was fixed when the row was written, and re-deriving it would let a
-// later contract change alter the meaning of a message enqueued under the old one.
+// RawPublisher publishes an already-marshalled payload for an object type. The relay must NOT
+// re-derive it from the resource: the payload was fixed when the row was written, and
+// re-deriving it would let a later contract change alter the meaning of a message enqueued
+// under the old one. (Request/reply decodes the payload into the indexer's request type and
+// re-encodes it; that keeps every field the stored shapes carry, but not fields the type does
+// not model.)
 type RawPublisher interface {
-	PublishRaw(ctx context.Context, subject, objectID string, payload []byte) error
+	PublishRaw(ctx context.Context, objectType, objectID string, payload []byte) error
+	// RequestWait is the longest one PublishRaw can wait for the indexer.
+	RequestWait() time.Duration
 }
 
 // ProjectUIDResolver resolves a project slug to its UID (lfx-v2-project-service's
@@ -68,7 +74,25 @@ const projectUIDFailureTTL = 30 * time.Second
 const relayInterval = 15 * time.Second
 
 // relayPassTimeout bounds one drain so a slow broker or database cannot wedge the goroutine.
-const relayPassTimeout = 30 * time.Second
+// It is the pass budget up to the default request wait; a longer wait grows the pass with it
+// (passTimeoutFor). The postgres package mirrors it as relayPassBudget, the pass its default
+// lease covers; change the two together.
+const relayPassTimeout = 120 * time.Second
+
+// relayLeaseMargin is how far a claim's lease outlasts the pass: room for the settle after the
+// last delivery (5s in the postgres package) and for clock skew between pods. Because the pass
+// ends at least one wait after the last request starts, a lease kept by an abandoned request
+// also outlasts the indexer's own timeout for it.
+const relayLeaseMargin = 60 * time.Second
+
+// passTimeoutFor sizes a pass for a request wait: the same start window the default wait gets
+// (70s), and never less than relayPassTimeout, which the switch-off relay also uses.
+func passTimeoutFor(wait time.Duration) time.Duration {
+	return max(relayPassTimeout, wait+relayPassTimeout-DefaultRequestTimeout)
+}
+
+// leaseFor is the lease a pass claims its rows under.
+func leaseFor(pass time.Duration) time.Duration { return pass + relayLeaseMargin }
 
 // Relay drains the index outbox, publishing rows that the direct publish did not deliver.
 //
@@ -95,6 +119,11 @@ type Relay struct {
 	projects ProjectUIDResolver
 	uidMu    sync.Mutex
 	uidCache map[string]cachedUID
+
+	// passTimeout and lease are sized from the publisher's request wait; fields so a test can
+	// shorten them.
+	passTimeout time.Duration
+	lease       time.Duration
 }
 
 type cachedUID struct {
@@ -107,7 +136,12 @@ type cachedUID struct {
 // replayed message; the indexer REQUIRES a non-empty authorization header and drops messages
 // without one.
 func NewRelay(outbox OutboxReader, pub RawPublisher, authorization string) *Relay {
-	return &Relay{outbox: outbox, pub: pub, authorization: authorization}
+	var wait time.Duration
+	if pub != nil {
+		wait = pub.RequestWait()
+	}
+	pass := passTimeoutFor(wait)
+	return &Relay{outbox: outbox, pub: pub, authorization: authorization, passTimeout: pass, lease: leaseFor(pass)}
 }
 
 // WithProjectUIDResolver makes the relay key every message's FGA checks on the project UID
@@ -336,7 +370,7 @@ func (r *Relay) stamp(ctx context.Context, payload []byte) ([]byte, error) {
 // per-object ordering hold across replicas: the publisher's per-object lock is process-local and
 // could never have provided it.
 func (r *Relay) drain(parent context.Context) {
-	ctx, cancel := context.WithTimeout(parent, relayPassTimeout)
+	ctx, cancel := context.WithTimeout(parent, r.passTimeout)
 	defer cancel()
 
 	// Without a service credential every message would be REJECTED by the indexer for an empty
@@ -348,11 +382,18 @@ func (r *Relay) drain(parent context.Context) {
 		return
 	}
 
+	// start ends one request wait before the pass does. Claims and request STARTS run under it,
+	// so the pass never begins a request it would abandon on its own deadline: an abandoned
+	// request may still be applied by the indexer, and the resource's next row could then land
+	// before it. Rows claimed but not started keep their lease until it expires.
+	start, cancelStart := context.WithTimeout(ctx, r.passTimeout-r.pub.RequestWait())
+	defer cancelStart()
+
 	// Loop while a pass makes progress. A pass claims at most ONE row per resource (that is
 	// what keeps a resource's messages in order), so a brief with a queued create+update+delete
 	// needs three passes. Waiting a full relayInterval between them would take 45s to drain a
 	// backlog that is ready NOW — the recovery this table exists for should not be that slow.
-	// Bounded by relayPassTimeout on the context and by a pass that publishes nothing.
+	// Bounded by the pass budget on the context and by a pass that publishes nothing.
 	// maxPasses bounds the loop. A pass is only supposed to repeat while it drains a backlog,
 	// but "published > 0" is progress as REPORTED by the outbox — a bug that published without
 	// retiring would otherwise spin here forever, burning the broker on the same rows. The cap
@@ -360,10 +401,11 @@ func (r *Relay) drain(parent context.Context) {
 	const maxPasses = 20
 	total := 0
 	for pass := 0; pass < maxPasses; pass++ {
-		published, err := r.drainOnce(ctx)
+		published, err := r.drainOnce(ctx, start)
 		if err != nil {
-			// Do not log a cancellation during shutdown as a failure.
-			if parent.Err() == nil {
+			// Do not log a cancellation during shutdown, or the start budget running out
+			// mid-claim, as a failure.
+			if parent.Err() == nil && start.Err() == nil {
 				slog.ErrorContext(ctx, "index relay could not drain the outbox", "error", err)
 			}
 			break
@@ -374,8 +416,8 @@ func (r *Relay) drain(parent context.Context) {
 		if published == 0 {
 			break
 		}
-		// Re-check the deadline: relayPassTimeout bounds the whole drain, not one pass.
-		if ctx.Err() != nil {
+		// Re-check the budget: the pass budget bounds the whole drain, not one pass.
+		if start.Err() != nil {
 			break
 		}
 	}
@@ -406,16 +448,17 @@ func (r *Relay) prune(ctx context.Context, parent context.Context) {
 	}
 }
 
-// drainOnce runs a single claim-and-publish pass.
-func (r *Relay) drainOnce(ctx context.Context) (int, error) {
-	return r.outbox.DrainPendingIndexMessages(ctx, 0, func(ctx context.Context, m *model.OutboxMessage) error {
-		payload, aerr := r.stamp(ctx, m.Payload)
+// drainOnce runs a single claim-and-publish pass. The outbox claims and starts each delivery
+// under start; the delivery itself runs under pass, so a request started in time is waited out.
+func (r *Relay) drainOnce(pass, start context.Context) (int, error) {
+	return r.outbox.DrainPendingIndexMessages(start, 0, r.lease, func(_ context.Context, m *model.OutboxMessage) error {
+		payload, aerr := r.stamp(pass, m.Payload)
 		if aerr != nil {
 			// A row we cannot parse can never be published, and one whose project could not be
 			// resolved must not be published slug-keyed. Returning the error records it on the
 			// row and leaves it pending rather than retiring it.
 			return aerr
 		}
-		return r.pub.PublishRaw(ctx, Subject(m.ObjectType), m.ObjectID, payload)
+		return r.pub.PublishRaw(pass, m.ObjectType, m.ObjectID, payload)
 	})
 }

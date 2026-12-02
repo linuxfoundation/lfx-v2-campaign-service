@@ -207,7 +207,7 @@ func TestPublishRaw_ContextEndedIsNotSuccess(t *testing.T) {
 		cancel()
 		require.Positive(t, flushBudget(ctx), "precondition: the budget alone does not reveal this")
 
-		err := p.PublishRaw(ctx, Subject(ObjectTypeBrief), "brief-1", []byte(`{}`))
+		err := p.PublishRaw(ctx, ObjectTypeBrief, "brief-1", []byte(`{}`))
 		require.Error(t, err, "an unflushed publish must not report success")
 		assert.ErrorIs(t, err, context.Canceled)
 	})
@@ -216,30 +216,21 @@ func TestPublishRaw_ContextEndedIsNotSuccess(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), -time.Second)
 		defer cancel()
 
-		err := p.PublishRaw(ctx, Subject(ObjectTypeBrief), "brief-1", []byte(`{}`))
+		err := p.PublishRaw(ctx, ObjectTypeBrief, "brief-1", []byte(`{}`))
 		require.Error(t, err)
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 	})
 }
 
-// TestPublishRaw_OnlyAnOKReplyCountsAsDelivered pins the ACK contract the outbox depends on.
+// TestPublishRaw_OnlyAnOKReplyCountsAsDelivered pins the legacy ACK contract.
 //
 // A NATS flush confirms only that bytes reached the BROKER. The indexer subscribes to
 // lfx.index.* with reply support and answers "OK" on success or "ERROR: ..." on any
 // envelope/config/data rejection (lfx-v2-indexer-service, IndexingMessageHandler.HandleWithReply).
 // Treating a flush as delivery therefore retired outbox rows for messages that were REFUSED
 // outright — the same silent drop this table exists to prevent, but harder to notice, because
-// every row looks delivered.
-//
-// Verified end-to-end against a real nats-server with a responder mimicking the indexer:
-//
-//	accepted    -> nil
-//	rejected    -> "indexer: lfx.index.campaign rejected the message: ERROR: ..."
-//	no listener -> "indexer: ... not acknowledged: nats: no responders available for request"
-//
-// This unit test pins the reply CLASSIFICATION, which is the part that decides whether a row is
-// retired; the package has no NATS harness in CI, so the transport itself is covered by the
-// live check above rather than duplicated here.
+// every row looks delivered. The transport is covered against a real server in
+// TestPublishRaw_LegacySubjectKeepsEveryNonOKReplyPending.
 func TestPublishRaw_OnlyAnOKReplyCountsAsDelivered(t *testing.T) {
 	assert.Equal(t, "OK", ackOK, "the indexer's success reply is a literal OK")
 

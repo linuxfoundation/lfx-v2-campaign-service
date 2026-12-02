@@ -6,6 +6,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -78,10 +79,16 @@ func NewOutboxRepo(db *Pool) *OutboxRepo { return &OutboxRepo{db: db} }
 // The lease is stamped in the SAME statement that selects the rows, so the claim is atomic: a
 // concurrent pod either sees the lease or is excluded by SKIP LOCKED, never neither. Splitting
 // the SELECT and the UPDATE would leave a window where two pods both read an unleased row.
+//
+// FAILED rows (failed_at set, see markFailedSQL) are skipped by BOTH the claim and the
+// predecessor check: the indexer rejected them, a retry fails identically, and the contract's
+// answer is to drop them so the resource's later rows proceed. Both predicates hold whether or
+// not request/reply is switched on, so every pod of one release agrees on what a failed row is.
 const drainClaimQuery = `WITH claimable AS (
 	SELECT o.id
 	FROM index_outbox o
 	WHERE o.published_at IS NULL
+	  AND o.failed_at IS NULL
 	  AND (o.leased_until IS NULL OR o.leased_until < clock_timestamp())
 	  AND (
 	      o.last_attempt_at IS NULL
@@ -93,6 +100,7 @@ const drainClaimQuery = `WITH claimable AS (
 	  AND NOT EXISTS (
 	      SELECT 1 FROM index_outbox p
 	      WHERE p.published_at IS NULL
+	        AND p.failed_at IS NULL
 	        AND p.object_type = o.object_type
 	        AND p.object_id = o.object_id
 	        AND p.id < o.id
@@ -123,24 +131,32 @@ const (
 // would hold a slow publish open while newer rows queue behind it.
 const defaultOutboxBatch = 50
 
-// leaseDuration is how long a claim stays exclusive.
+// leaseDuration is the SHORTEST lease a claim stays exclusive for (see claimLease). The relay
+// passes a lease sized to its own pass, which grows with the request wait; this floor covers
+// the default pass.
 //
 // It must COMFORTABLY EXCEED the worst-case publish of a whole batch, or a lease expires while
-// this pod is still working and a peer republishes rows behind it. The relay bounds a pass at
-// its relayPassTimeout, mirrored below, so 60s leaves the same margin again. The number is
-// duplicated rather than imported because this package must not depend on indexer (the
-// dependency runs the other way, as TestIndexObjectTypesMatchTheIndexer records for the object
-// types); TestClaimStampsALeaseThatOutlastsAPass pins the relationship on this side.
+// this pod is still working and a peer republishes rows behind it. The relay bounds its default
+// pass at its relayPassTimeout, mirrored below, and the settle after the last publish adds up to
+// settleTimeout; 180s covers both with room to spare. The number is duplicated rather than
+// imported because this package must not depend on indexer (the dependency runs the other way,
+// as TestIndexObjectTypesMatchTheIndexer records for the object types);
+// TestClaimStampsALeaseThatOutlastsAPass pins the relationship on this side.
 //
-// The cost of a longer lease is only recovery latency after a pod CRASHES: its rows sit until
-// the lease expires. 60s against a 15s relay interval is a bounded, acceptable delay, and it is
-// strictly better than the alternative failure — two pods publishing one resource out of order.
-const leaseDuration = 60 * time.Second
+// The cost of a longer lease is recovery latency: a CRASHED pod's rows, rows a pass claimed but
+// ran out of budget to start, and rows whose request a shutdown abandoned, sit until the lease
+// expires. Minutes against a 15s relay interval is a bounded delay, and it is strictly better
+// than the alternative failure — two pods publishing one resource out of order.
+const leaseDuration = 180 * time.Second
 
-// relayPassBudget mirrors the indexer's relayPassTimeout — the longest a single drain pass can
-// run, and therefore the longest a claimed row can be mid-publish. Duplicated for the reason
-// given above; if the relay's bound grows past this, leaseDuration must grow with it.
-const relayPassBudget = 30 * time.Second
+// claimLease is the lease a claim stamps: the caller's, but never less than leaseDuration.
+func claimLease(lease time.Duration) time.Duration { return max(lease, leaseDuration) }
+
+// relayPassBudget mirrors the indexer's relayPassTimeout — the longest a default drain pass can
+// run, and therefore the longest a row claimed under the floor lease can be mid-publish.
+// Duplicated for the reason given above; if the relay's default bound grows past this,
+// leaseDuration must grow with it.
+const relayPassBudget = 120 * time.Second
 
 // settleTimeout bounds the short transaction that records one publish outcome. It runs on a
 // context detached from the pass, so it needs its own bound: without one a wedged database at
@@ -177,17 +193,23 @@ func leaseOwner() string {
 // second pod moves on to unclaimed work instead of blocking behind this one.
 //
 // deliver returning an error leaves the row PENDING, with the failure recorded, for a later
-// pass. A pass that dies mid-flight rolls back and the rows simply return to the pool.
+// pass — unless the error is model.ErrIndexMessageRejected, which moves the row to failed (see
+// markFailedSQL), or model.ErrIndexDeliveryAbandoned, which keeps the row's lease (see
+// recordAbandonedSQL). A pass that dies mid-flight rolls back and the rows simply return to the
+// pool.
+//
+// lease is how long the claim stays exclusive; claimLease raises it to at least leaseDuration.
 func (r *OutboxRepo) DrainPendingIndexMessages(
 	ctx context.Context,
 	limit int,
+	lease time.Duration,
 	deliver func(context.Context, *model.OutboxMessage) error,
 ) (published int, err error) {
 	if limit <= 0 {
 		limit = defaultOutboxBatch
 	}
 	// PHASE 1 — claim. A SHORT transaction: stamp the lease, commit, release the connection.
-	claimed, err := r.claimBatch(ctx, limit)
+	claimed, err := r.claimBatch(ctx, limit, claimLease(lease))
 	if err != nil {
 		return 0, err
 	}
@@ -198,7 +220,7 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 	// PHASE 2 — publish, with NO transaction and NO pool connection held.
 	//
 	// deliver is a NATS request/reply that waits on the indexer, and the pass budget allows up to
-	// relayPassTimeout (30s) across a batch. Doing this inside the claim transaction pinned a
+	// relayPassTimeout (120s by default) across a batch. Doing this inside the claim transaction pinned a
 	// pool connection for that whole time: with a small pool a slow indexer blocked every
 	// brief/campaign write and the readiness probe, converting the broker degradation this table
 	// exists to ISOLATE into a service outage. It also defeated the bounded Relay.Stop, because
@@ -239,7 +261,7 @@ type claimedRow struct {
 
 // claimBatch runs the claim in one short transaction and commits before returning, so no pool
 // connection is held across the publish that follows.
-func (r *OutboxRepo) claimBatch(ctx context.Context, limit int) ([]claimedRow, error) {
+func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Duration) ([]claimedRow, error) {
 	owner := leaseOwner()
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -249,7 +271,7 @@ func (r *OutboxRepo) claimBatch(ctx context.Context, limit int) ([]claimedRow, e
 
 	// See drainClaimQuery for the properties this claim holds at once: exclusivity via the
 	// lease, per-resource ordering, and backoff so a poison row cannot starve the batch.
-	rows, qerr := tx.Query(ctx, drainClaimQuery, limit, leaseDuration.String(), owner)
+	rows, qerr := tx.Query(ctx, drainClaimQuery, limit, lease.String(), owner)
 	if qerr != nil {
 		return nil, fmt.Errorf("claim pending index messages: %w", qerr)
 	}
@@ -295,21 +317,40 @@ func (r *OutboxRepo) settle(ctx context.Context, c claimedRow, deliverErr error)
 	}
 	defer func() { _ = tx.Rollback(settleCtx) }()
 
-	if deliverErr != nil {
-		if rerr := recordFailureTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); rerr != nil {
-			return fmt.Errorf("record index message %d failure: %w", c.msg.ID, rerr)
-		}
-	} else {
+	failed := false
+	switch {
+	case deliverErr == nil:
 		// A false here means the lease expired mid-publish and another pod owns the row now.
 		// Not an error: that pod republishes, and the indexer overwrites by object id.
 		if _, merr := markPublishedTx(settleCtx, tx, c.msg.ID, c.owner); merr != nil {
 			return fmt.Errorf("mark index message %d published: %w", c.msg.ID, merr)
+		}
+	case errors.Is(deliverErr, model.ErrIndexMessageRejected):
+		var ferr error
+		if failed, ferr = markFailedTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); ferr != nil {
+			return fmt.Errorf("mark index message %d failed: %w", c.msg.ID, ferr)
+		}
+	case errors.Is(deliverErr, model.ErrIndexDeliveryAbandoned):
+		if aerr := recordAbandonedTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); aerr != nil {
+			return fmt.Errorf("record index message %d abandoned: %w", c.msg.ID, aerr)
+		}
+	default:
+		if rerr := recordFailureTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); rerr != nil {
+			return fmt.Errorf("record index message %d failure: %w", c.msg.ID, rerr)
 		}
 	}
 	if cerr := tx.Commit(settleCtx); cerr != nil {
 		// A genuinely published message stays PENDING and republishes next pass. Safe: the
 		// indexer overwrites by object id, so a duplicate is a no-op.
 		return fmt.Errorf("settle index message %d: commit: %w", c.msg.ID, cerr)
+	}
+	if failed {
+		// The one signal for a failed row: there is no metric, so alerting keys on this line.
+		// Logged after the commit, and only when this pod's write moved the row, so a row is
+		// reported once.
+		slog.ErrorContext(ctx, "index message rejected by the indexer; moved to failed (clearing failed_at re-queues it, safe only while no later row for the object is published)",
+			"message_id", c.msg.ID, "object_type", c.msg.ObjectType, "object_id", c.msg.ObjectID,
+			"error", truncateErr(deliverErr.Error()))
 	}
 	return nil
 }
@@ -367,6 +408,52 @@ func recordFailureTx(ctx context.Context, tx pgx.Tx, id int64, cause, leaseOwner
 		recordFailureSQL,
 		id, truncateErr(cause), leaseOwner)
 	return err
+}
+
+// recordAbandonedSQL records a request this pod stopped waiting for (a shutdown cancelled it)
+// and, unlike recordFailureSQL, KEEPS the lease. The indexer may still apply the request: a
+// peer that resent it, or sent the resource's next row, could land before it. The lease the
+// relay claimed with ends at least one request wait plus a margin after the request started,
+// and the wait outlasts the indexer's own timeout, so by expiry the indexer has given up.
+//
+// Guarded on the lease like the other settle writes, for the same reason.
+const recordAbandonedSQL = `UPDATE index_outbox
+	SET attempts = attempts + 1,
+	    last_error = $2,
+	    last_attempt_at = clock_timestamp()
+	WHERE id = $1
+	  AND published_at IS NULL
+	  AND leased_by = $3
+	  AND leased_until > clock_timestamp()`
+
+func recordAbandonedTx(ctx context.Context, tx pgx.Tx, id int64, cause, leaseOwner string) error {
+	_, err := tx.Exec(ctx, recordAbandonedSQL, id, truncateErr(cause), leaseOwner)
+	return err
+}
+
+// markFailedSQL moves a row the indexer REJECTED to failed. The claim and the predecessor check
+// both skip failed rows (see drainClaimQuery), so it is never sent again and no longer holds back
+// its resource's later rows. published_at stays NULL, so the prune keeps the row for inspection.
+//
+// Guarded on the lease like the other settle writes, for the same reason.
+const markFailedSQL = `UPDATE index_outbox
+	SET failed_at = clock_timestamp(),
+	    attempts = attempts + 1,
+	    last_error = $2,
+	    last_attempt_at = clock_timestamp(),
+	    leased_until = NULL,
+	    leased_by = NULL
+	WHERE id = $1
+	  AND published_at IS NULL
+	  AND leased_by = $3
+	  AND leased_until > clock_timestamp()`
+
+func markFailedTx(ctx context.Context, tx pgx.Tx, id int64, cause, leaseOwner string) (bool, error) {
+	tag, err := tx.Exec(ctx, markFailedSQL, id, truncateErr(cause), leaseOwner)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // maxOutboxErrLen bounds what a dependency's error text can write into the row.

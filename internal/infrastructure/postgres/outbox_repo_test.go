@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/indexer"
 	"github.com/stretchr/testify/assert"
@@ -186,6 +187,28 @@ func TestClaimStampsALeaseThatOutlastsAPass(t *testing.T) {
 			"retire is refused as expired and a delivered message republishes")
 }
 
+// The relay passes a lease sized to its own pass. The repo never claims for less than
+// leaseDuration, so a caller that passes zero, or too little, still gets a lease that outlasts
+// the default pass and its settle.
+func TestClaimLeaseHasAFloor(t *testing.T) {
+	assert.Equal(t, leaseDuration, claimLease(0))
+	assert.Equal(t, leaseDuration, claimLease(time.Second))
+	assert.Equal(t, 380*time.Second, claimLease(380*time.Second))
+}
+
+// An abandoned request may still be applying on the indexer. Its settle records the attempt
+// but KEEPS the lease: the lease outlasts the indexer's timeout, so no pod resends the row (or
+// lets its successor through) while the first attempt could still land.
+func TestAbandonedDeliveryKeepsItsLease(t *testing.T) {
+	assert.NotContains(t, recordAbandonedSQL, "leased_until = NULL")
+	assert.NotContains(t, recordAbandonedSQL, "leased_by = NULL")
+	assert.Contains(t, recordAbandonedSQL, "attempts = attempts + 1")
+	assert.Contains(t, recordAbandonedSQL, "last_attempt_at = clock_timestamp()")
+	assert.Contains(t, recordAbandonedSQL, "leased_by = $3")
+	assert.Contains(t, recordAbandonedSQL, "leased_until > clock_timestamp()")
+	assert.Contains(t, recordAbandonedSQL, "published_at IS NULL")
+}
+
 // TestSettleRequiresStillHoldingTheLease pins the guard on BOTH settle paths.
 //
 // A lease can expire during a long broker stall, after which another pod legitimately owns the row.
@@ -196,6 +219,7 @@ func TestSettleRequiresStillHoldingTheLease(t *testing.T) {
 	for name, sql := range map[string]string{
 		"markPublished": markPublishedSQL,
 		"recordFailure": recordFailureSQL,
+		"markFailed":    markFailedSQL,
 	} {
 		t.Run(name, func(t *testing.T) {
 			assert.Contains(t, sql, "leased_by = $",
@@ -221,6 +245,42 @@ func TestRecordFailureStampsTheAttemptTime(t *testing.T) {
 		"verified on live PostgreSQL: now() does not advance within a transaction")
 	assert.Contains(t, recordFailureSQL, "attempts = attempts + 1",
 		"and must advance the attempt count that sizes the backoff")
+}
+
+// TestFailedRowsLeaveTheClaim pins the failed state. A row the indexer rejected fails the same
+// way on every retry, so it is neither claimed again nor allowed to block its resource's later
+// rows through the predecessor check. It stays in the table (prune is unchanged, see
+// TestPruneNeverTouchesPendingRows) so an operator can inspect and re-queue it.
+func TestFailedRowsLeaveTheClaim(t *testing.T) {
+	assert.Contains(t, drainClaimQuery, "o.failed_at IS NULL",
+		"a failed row must not be claimed again")
+	assert.Contains(t, drainClaimQuery, "p.failed_at IS NULL",
+		"a failed row must not block its resource's later rows")
+
+	assert.Contains(t, markFailedSQL, "failed_at = clock_timestamp()")
+	assert.Contains(t, markFailedSQL, "last_error = $2", "the rejection reason is kept on the row")
+	assert.Contains(t, markFailedSQL, "attempts = attempts + 1")
+	assert.NotContains(t, markFailedSQL, "published_at =", "a failed row is not delivered")
+}
+
+// TestMigration000061_AddsANullableFailedAt pins the expand-only shape: one nullable column,
+// no index or constraint change, and a down that drops only that column.
+func TestMigration000061_AddsANullableFailedAt(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join("migrations", name))
+		require.NoError(t, err)
+		var lines []string
+		for _, line := range strings.Split(string(b), "\n") {
+			if trimmed := strings.TrimSpace(line); trimmed != "" && !strings.HasPrefix(trimmed, "--") {
+				lines = append(lines, trimmed)
+			}
+		}
+		return strings.Join(lines, " ")
+	}
+	assert.Equal(t, "ALTER TABLE index_outbox ADD COLUMN IF NOT EXISTS failed_at TIMESTAMPTZ;",
+		read("000061_index_outbox_failed_at.up.sql"))
+	assert.Equal(t, "ALTER TABLE index_outbox DROP COLUMN IF EXISTS failed_at;",
+		read("000061_index_outbox_failed_at.down.sql"))
 }
 
 // migrationVersions returns every migration's numeric version, sorted ascending.

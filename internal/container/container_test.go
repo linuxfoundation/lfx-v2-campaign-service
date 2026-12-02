@@ -771,7 +771,7 @@ func TestClose_StopsARelayInstalledByALateInitRetry(t *testing.T) {
 type stubOutbox struct{}
 
 func (stubOutbox) DrainPendingIndexMessages(
-	context.Context, int, func(context.Context, *model.OutboxMessage) error,
+	context.Context, int, time.Duration, func(context.Context, *model.OutboxMessage) error,
 ) (int, error) {
 	return 0, nil
 }

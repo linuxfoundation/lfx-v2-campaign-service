@@ -16,7 +16,11 @@
 // service looked fully wired and indexed nothing.
 package indexer
 
-import "strings"
+import (
+	"strings"
+
+	indexerconstants "github.com/linuxfoundation/lfx-v2-indexer-service/pkg/constants"
+)
 
 // Object types this service indexes. The type becomes the last token of the NATS subject, and
 // the indexer derives it FROM the subject rather than the payload — a service can only publish
@@ -51,8 +55,15 @@ const (
 // validateV2Headers rejects a message whose `authorization` is missing OR empty.
 const authorizationHeader = "authorization"
 
-// Subject returns the NATS subject for an object type.
+// Subject returns the legacy NATS subject for an object type.
 func Subject(objectType string) string { return subjectPrefix + objectType }
+
+// RequestSubject returns the indexer's request/reply subject for an object type
+// (lfx.indexer.index.<type>), the one types.SendIndexRequest sends to. The prefix comes from the
+// indexer module so the two cannot drift.
+func RequestSubject(objectType string) string {
+	return indexerconstants.IndexerIndexPrefix + objectType
+}
 
 // Transaction is the envelope the indexer consumes (its LFXTransaction).
 //

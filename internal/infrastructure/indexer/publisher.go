@@ -4,6 +4,7 @@
 package indexer
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,12 +14,34 @@ import (
 	"sync"
 	"time"
 
+	"github.com/linuxfoundation/lfx-v2-indexer-service/pkg/types"
 	"github.com/nats-io/nats.go"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
 // publishTimeout bounds a single publish+flush. Indexing is best-effort, so a slow broker must
 // not hold a request goroutine: the write it follows has already committed.
 const publishTimeout = 3 * time.Second
+
+// DefaultRequestTimeout is how long a request/reply delivery waits for the indexer's reply when
+// INDEXER_REQUEST_TIMEOUT is unset.
+//
+// It must exceed the indexer's own INDEXER_REQUEST_TIMEOUT: the contract says a producer must
+// wait longer than that before treating a missing reply as lost. A shorter wait retries an
+// update while the first attempt may still be applying on another indexer replica, and the
+// resource's next row (a delete, say) can then land before it, resurrecting an archived
+// document. The default covers an indexer at its default settings only; with audit enabled the
+// indexer derives a much longer timeout, and INDEXER_REQUEST_TIMEOUT must be raised past it.
+const DefaultRequestTimeout = 50 * time.Second
+
+// indexerDefaultRequestTimeout is the indexer's INDEXER_REQUEST_TIMEOUT at its default settings.
+// The indexer refuses anything shorter, so a wait at or below it is always too short.
+const indexerDefaultRequestTimeout = 48200 * time.Millisecond
+
+// maxRequestTimeout caps the configured wait. The relay's pass and lease grow with it, so an
+// absurd value would hold claimed rows for as long.
+const maxRequestTimeout = 10 * time.Minute
 
 // connectTimeout bounds the initial dial at startup.
 const connectTimeout = 5 * time.Second
@@ -85,6 +108,48 @@ type NATSPublisher struct {
 	// call Publish in the other are still mis-ordered — closing that needs the outbox pattern
 	// (tracked separately). This removes the far more common in-process reordering.
 	perResource sync.Map // objectID -> *sync.Mutex
+
+	// requestReply sends PublishRaw to lfx.indexer.index.<type> through the indexer's
+	// types.SendIndexRequest, waiting requestTimeout for the reply. Off, PublishRaw keeps the
+	// legacy lfx.index.<type> request. See WithRequestReply.
+	requestReply   bool
+	requestTimeout time.Duration
+}
+
+// PublisherOption configures a NATSPublisher.
+type PublisherOption func(*NATSPublisher)
+
+// WithRequestReply switches the relay's deliveries to the indexer's request/reply subject
+// (INDEXER_REQUEST_REPLY). timeout is the per-request wait; zero or negative selects
+// DefaultRequestTimeout. The relay sizes its pass and lease from it (see passTimeoutFor).
+//
+// A wait above maxRequestTimeout is capped, with a warning. A wait at or below the indexer's
+// default timeout is kept but warned about: it cannot outlast any indexer.
+func WithRequestReply(timeout time.Duration) PublisherOption {
+	return func(p *NATSPublisher) {
+		p.requestReply = true
+		switch {
+		case timeout <= 0:
+			timeout = DefaultRequestTimeout
+		case timeout > maxRequestTimeout:
+			slog.Warn("indexer request timeout is above the ceiling; capping it",
+				"timeout", timeout, "ceiling", maxRequestTimeout)
+			timeout = maxRequestTimeout
+		case timeout <= indexerDefaultRequestTimeout:
+			slog.Warn("indexer request timeout does not outlast the indexer's own; a request still applying will be retried",
+				"timeout", timeout, "indexer_default", indexerDefaultRequestTimeout)
+		}
+		p.requestTimeout = timeout
+	}
+}
+
+// RequestWait is the longest one PublishRaw waits for the indexer. The relay stops starting
+// requests when its pass has less than this left.
+func (p *NATSPublisher) RequestWait() time.Duration {
+	if p.requestReply {
+		return p.requestTimeout
+	}
+	return publishTimeout
 }
 
 // resourceLock returns the mutex guarding one object id, creating it on first use.
@@ -99,7 +164,7 @@ func (p *NATSPublisher) resourceLock(objectID string) *sync.Mutex {
 // anyway. Campaign dispatch — the thing this service exists to do — does not depend on the
 // index, so refusing to start over an unreachable broker would convert a degraded search
 // experience into a total outage.
-func NewNATSPublisher(url string) (Publisher, error) {
+func NewNATSPublisher(url string, opts ...PublisherOption) (Publisher, error) {
 	if url == "" {
 		return Noop{}, nil
 	}
@@ -117,7 +182,11 @@ func NewNATSPublisher(url string) (Publisher, error) {
 		// so the credential cannot survive anywhere in the chain.
 		return Noop{}, fmt.Errorf("connect to nats at %s: %s", redactURL(url), scrubURL(err.Error(), url))
 	}
-	return &NATSPublisher{conn: conn}, nil
+	p := &NATSPublisher{conn: conn}
+	for _, opt := range opts {
+		opt(p)
+	}
+	return p, nil
 }
 
 // Conn returns the publisher's NATS connection, for the request/reply lookups other packages
@@ -175,7 +244,12 @@ func (p *NATSPublisher) Publish(ctx context.Context, msg Transaction) {
 // Unlike Publish it RETURNS an error — the relay needs to know whether to retire the row.
 // It takes the same per-object lock, so a replayed message cannot interleave with a live one
 // for the same resource.
-func (p *NATSPublisher) PublishRaw(ctx context.Context, subject, objectID string, payload []byte) error {
+//
+// objectType comes from the outbox ROW, never the payload (objectType is not serialized). With
+// request/reply on (WithRequestReply) the message goes to lfx.indexer.index.<type> and an
+// "ERROR: rejected" reply returns model.ErrIndexMessageRejected; otherwise it goes to
+// lfx.index.<type> and every non-OK reply is a plain failure, exactly as before.
+func (p *NATSPublisher) PublishRaw(ctx context.Context, objectType, objectID string, payload []byte) error {
 	// Check the context FIRST. Publish only buffers, so a context that has already ended cannot
 	// produce a confirmed delivery — reporting success would let the relay retire the outbox row
 	// for a message that may never have reached the wire, reopening the loss window the outbox
@@ -196,6 +270,10 @@ func (p *NATSPublisher) PublishRaw(ctx context.Context, subject, objectID string
 		lock.Lock()
 		defer lock.Unlock()
 	}
+	if p.requestReply {
+		return p.sendIndexRequest(ctx, objectType, payload)
+	}
+	subject := Subject(objectType)
 	// REQUEST, not Publish. A flush only confirms the bytes reached the broker — it says nothing
 	// about whether the indexer ACCEPTED them. The indexer replies "OK" on success and
 	// "ERROR: ..." on any envelope/config/data rejection (verified in lfx-v2-indexer-service:
@@ -232,6 +310,64 @@ func (p *NATSPublisher) PublishRaw(ctx context.Context, subject, objectID string
 	return nil
 }
 
+// sendIndexRequest delivers one stamped payload through the indexer's reference helper, which
+// owns the subject and the reply classification. The caller holds the per-object lock.
+//
+// The helper marshals a typed types.IndexRequest, so the stored payload is decoded into one
+// first; decodeIndexRequest keeps every number's literal, so the request carries the row as
+// written.
+//
+// ctx must leave a whole wait, checked here rather than only where the relay starts the row:
+// the project UID lookup and the per-object lock run in between. A request ctx cuts short is
+// reported as model.ErrIndexDeliveryAbandoned, because the indexer may still apply it.
+func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string, payload []byte) error {
+	subject := RequestSubject(objectType)
+	req, err := decodeIndexRequest(payload)
+	if err != nil {
+		return fmt.Errorf("indexer: decode outbox payload for %s: %w", subject, err)
+	}
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < p.requestTimeout {
+		return fmt.Errorf("indexer: %s not sent: %w", subject, errNoRequestBudget)
+	}
+	outcome, err := types.SendIndexRequest(ctx, p.conn, objectType, req, p.requestTimeout)
+	switch outcome {
+	case types.Success:
+		return nil
+	case types.Drop:
+		return fmt.Errorf("indexer: %s rejected the message: %w: %s", subject, model.ErrIndexMessageRejected, truncateReply(errText(err)))
+	case types.Retry:
+		if ctx.Err() != nil {
+			return fmt.Errorf("indexer: %s %w: %w", subject, model.ErrIndexDeliveryAbandoned, err)
+		}
+		// Transient, unexpected, no reply within a full wait, no responders: the result is
+		// unknown, so the row stays pending and the existing backoff retries it. Replays converge.
+		return fmt.Errorf("indexer: %s not acknowledged: %w", subject, err)
+	default:
+		// An outcome this service does not know is never treated as delivered or dropped.
+		return fmt.Errorf("indexer: %s returned unknown outcome %s: %w", subject, outcome, err)
+	}
+}
+
+// decodeIndexRequest decodes a stamped outbox payload into the helper's request type.
+// UseNumber keeps numbers inside the `any`-typed data as their literal text; a plain decode would
+// turn them into float64 and re-encode large or precise values differently.
+func decodeIndexRequest(payload []byte) (types.IndexRequest, error) {
+	var req types.IndexRequest
+	dec := json.NewDecoder(bytes.NewReader(payload))
+	dec.UseNumber()
+	if err := dec.Decode(&req); err != nil {
+		return types.IndexRequest{}, err
+	}
+	return req, nil
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
+}
+
 // ackOK is the indexer's success reply. Anything else — notably its "ERROR: ..." form — means
 // the message was received and REJECTED.
 const ackOK = "OK"
@@ -256,6 +392,12 @@ func truncateReply(s string) string {
 // Leaving them pending is the correct outcome: a later process with a working publisher drains
 // them. The relay records the failure rather than spinning silently.
 func (Noop) PublishRaw(context.Context, string, string, []byte) error { return errNoConnection }
+
+// RequestWait is zero: a Noop fails at once, so the relay needs to reserve nothing for it.
+func (Noop) RequestWait() time.Duration { return 0 }
+
+// errNoRequestBudget means the caller's deadline left less than one wait, so nothing was sent.
+var errNoRequestBudget = errors.New("less than one request wait left in the pass")
 
 // errNoFlushBudget covers the rare case where the budget is exhausted but the context reports no
 // error, so PublishRaw never reports success for an unflushed publish.

@@ -75,6 +75,12 @@ type Config struct {
 	// IndexerResolveProjectUID keys indexed documents' FGA checks on the project UID (#590);
 	// see indexer.Relay.WithProjectUIDResolver. True only when the env value is exactly "true".
 	IndexerResolveProjectUID bool
+	// IndexerRequestReply switches the relay to the indexer's request/reply subject; see
+	// indexer.WithRequestReply. True only when the env value is exactly "true".
+	IndexerRequestReply bool
+	// IndexerRequestTimeout is the per-request wait for request/reply deliveries; 0 means
+	// indexer.DefaultRequestTimeout.
+	IndexerRequestTimeout time.Duration
 
 	// DatabaseURL is the PostgreSQL DSN. Empty disables the database layer
 	// (e.g. for tests or a metadata-only run). Prefer composing from PG*
@@ -194,6 +200,8 @@ func LoadConfig() *Config {
 
 		IndexerServiceToken:      os.Getenv(constants.EnvIndexerServiceToken),
 		IndexerResolveProjectUID: os.Getenv(constants.EnvIndexerResolveProjectUID) == "true",
+		IndexerRequestReply:      os.Getenv(constants.EnvIndexerRequestReply) == "true",
+		IndexerRequestTimeout:    parseIndexerRequestTimeout(os.Getenv(constants.EnvIndexerRequestTimeout)),
 		DatabaseURL:              os.Getenv(constants.EnvDatabaseURL),
 		CredentialEncryptionKey:  os.Getenv(constants.EnvCredentialEncryptionKey),
 		EventURLNAT64Prefixes:    splitCSV(os.Getenv(constants.EnvEventURLNAT64Prefixes)),
@@ -523,6 +531,23 @@ func parseRetention(v string) time.Duration {
 	if d <= 0 {
 		slog.Warn("ignoring non-positive campaign job retention; using the default",
 			"env", constants.EnvCampaignJobRetention, "value", v)
+		return 0
+	}
+	return d
+}
+
+// parseIndexerRequestTimeout reads INDEXER_REQUEST_TIMEOUT. An unusable value returns 0, which
+// the indexer package reads as its default, and is logged rather than fatal: the default suits an
+// indexer at its default settings, and the switch it serves is off by default.
+func parseIndexerRequestTimeout(v string) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		slog.Warn("ignoring unusable indexer request timeout; using the default",
+			"env", constants.EnvIndexerRequestTimeout, "value", v)
 		return 0
 	}
 	return d

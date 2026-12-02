@@ -1723,7 +1723,11 @@ func (c *Container) rawPublisher() indexer.RawPublisher {
 // an unreachable broker would turn a degraded search experience into a total outage. An empty
 // NATSUrl disables indexing outright and returns a Noop.
 func newIndexPublisher(cfg *config.Config) (indexer.Publisher, error) {
-	p, err := indexer.NewNATSPublisher(cfg.NATSUrl)
+	var opts []indexer.PublisherOption
+	if cfg.IndexerRequestReply {
+		opts = append(opts, indexer.WithRequestReply(cfg.IndexerRequestTimeout))
+	}
+	p, err := indexer.NewNATSPublisher(cfg.NATSUrl, opts...)
 	if err != nil {
 		// FATAL, not a warning. The publisher is built with RetryOnFailedConnect, so an
 		// ordinary broker outage does NOT land here — it returns a reconnecting publisher that
@@ -1739,6 +1743,8 @@ func newIndexPublisher(cfg *config.Config) (indexer.Publisher, error) {
 	}
 	if _, isNoop := p.(indexer.Noop); isNoop {
 		slog.Info("query-service indexing disabled (no NATS URL configured)")
+	} else if np, ok := p.(*indexer.NATSPublisher); ok && cfg.IndexerRequestReply {
+		slog.Info("index relay delivers over indexer request/reply (lfx.indexer.index.*)", "request_timeout", np.RequestWait())
 	}
 	return p, nil
 }
