@@ -84,9 +84,30 @@ placeholder would not have covered the family anyway. Adding an endpoint to this
 therefore means editing this regex, `ruleset.yaml`, and `parity_test.go` in the same
 commit.
 
-The route therefore uses a **`RegularExpression` path match** selecting
+The route therefore uses **`RegularExpression` path matches** selecting
 exactly this service's project-nested subpaths; `project-service`'s `/projects/`
 routes are unaffected because Traefik resolves overlap by match specificity.
+
+**The selector is three `path` matches of one rule, not one regex.** Gateway API caps
+every `HTTPPathMatch.value` at 1024 bytes (`+kubebuilder:validation:MaxLength=1024` in
+`apis/v1/httproute_types.go`, enforced by the API server from the CRD schema, for
+`RegularExpression` like any other type). The single regex that used to carry every family
+crossed it in v1.0.44 (994 to 1052 bytes, adding `linkedin-ads/lead-forms`,
+`audience-builder/lists/describe`, `brand-newsletters` and `newsletter-brands`). The API
+server refused that HTTPRoute, ArgoCD applied the Deployment and RuleSet, and the cluster
+KEPT the v1.0.43 route: the four new paths answered the gateway's bare 404 in production
+(no JSON body, which is how an unrouted path differs from the service's own 404) while the
+same release's service code served them. Nothing in the chart's checks could see it:
+`helm template` renders whatever it is given and `parity_test.go` compares the regex with
+the RuleSet, not with the CRD. The matches of a rule are independent (a request matches
+the rule when any of them does; Traefik's Gateway provider builds one router per match, to
+the same backend, with priority `10000 + 100 * len(value)` for a `RegularExpression` as for
+a `PathPrefix`, so each value still outranks `project-service`'s `PathPrefix /projects/`), so
+the selector is now split by family — the `connection-*` branches with the
+`briefs`/`jobs`/`hubspot` trees, `fetch-event-url` and `send-workflows`; the per-provider
+lookups and reads; `audience-builder` — each well under the cap, and
+`TestRouteRegexValuesFitTheGatewayAPICap` fails the build on any value over it. Add a leaf
+to the match of its family; when a value nears the cap, split it again rather than trim it.
 
 `RegularExpression` path matches require **Traefik >= v3.1.0**: its Gateway API
 provider translates them into a native `PathRegexp(...)` rule (RE2/Go-regexp flavor)
@@ -120,7 +141,8 @@ of the regex but is a `project-api` path); its
 
 This parity is enforced by a Go test — `TestRouteRuleSetParity`
 (`charts/lfx-v2-campaign-service/parity_test.go`). It renders both templates with
-`helm template`, extracts the HTTPRoute's RE2 regex and the RuleSet's project-nested
+`helm template`, extracts the HTTPRoute's RE2 regexes (every `/projects/`-anchored path
+value, unioned as the rule ORs them) and the RuleSet's project-nested
 path patterns (translating Traefik `:projectId`/`*`/`**` tokens to regexps), and
 asserts a curated table of accepted/rejected paths matches IDENTICALLY in both
 matchers. It also runs a WITNESS check (`TestRouteRuleSetParityWitnesses`) that

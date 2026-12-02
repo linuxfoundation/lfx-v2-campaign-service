@@ -3,7 +3,9 @@
 
 // Package charts_test holds chart-level invariants that can't be expressed in the
 // templates themselves. The central one is route/rule PARITY: the HTTPRoute selects
-// this service's project-nested paths with a single RE2 regex, while the Heimdall
+// this service's project-nested paths with a few RE2 regexes (one per family, as the
+// independent `path` matches of one rule — each under the Gateway API's 1024-byte value
+// cap, which TestRouteRegexValuesFitTheGatewayAPICap pins), while the Heimdall
 // RuleSet authorizes the SAME path set as an enumerated list of Traefik path
 // patterns. If the two drift — a path the route forwards but the RuleSet does not
 // authorize — Heimdall is default-deny (a request matching no rule is REJECTED, per
@@ -52,24 +54,55 @@ func helmTemplate(t *testing.T, showOnly string) string {
 	return string(out)
 }
 
-// extractRouteRegexRaw pulls the single RegularExpression path-match value out of
-// the rendered HTTPRoute as its raw string. The value line looks like:
+// routePathValueCap is Gateway API's limit on an HTTPPathMatch value, for every match
+// type: `+kubebuilder:validation:MaxLength=1024` on HTTPPathMatch.Value (gateway-api
+// apis/v1/httproute_types.go), enforced by the API server from the CRD schema. A value over
+// it is not a slow route or a warning; the whole HTTPRoute is REFUSED on apply, and the
+// cluster keeps the previous one. v1.0.44 shipped a 1052-byte selector that way: the
+// Deployment and RuleSet applied, the route did not, and lead-forms, lists/describe,
+// brand-newsletters and newsletter-brands answered the gateway's bare 404 in production
+// while the service served them. `helm template` cannot see a CRD limit, so
+// TestRouteRegexValuesFitTheGatewayAPICap pins it here.
+const routePathValueCap = 1024
+
+// extractRouteRegexValues pulls every RegularExpression path-match value anchored at
+// /projects/ out of the rendered HTTPRoute, as raw strings, in template order. The
+// selector is split into one value per family (each ORed as a `path` match of the same
+// rule) to stay under routePathValueCap, so there are several. A value line looks like:
 //
 //	value: ^/projects/[^/]+/(...)$
-func extractRouteRegexRaw(t *testing.T, httproute string) string {
+func extractRouteRegexValues(t *testing.T, httproute string) []string {
 	t.Helper()
+	var values []string
 	for _, line := range strings.Split(httproute, "\n") {
 		s := strings.TrimSpace(line)
-		// The project-nested selector is the only RE2 value anchored at /projects/.
+		// The project-nested selector's values are the only RE2 values anchored at /projects/.
 		if strings.HasPrefix(s, "value:") && strings.Contains(s, "^/projects/") {
-			return strings.TrimSpace(strings.TrimPrefix(s, "value:"))
+			values = append(values, strings.TrimSpace(strings.TrimPrefix(s, "value:")))
 		}
 	}
-	t.Fatalf("no RegularExpression /projects/ value found in rendered HTTPRoute:\n%s", httproute)
-	return ""
+	if len(values) == 0 {
+		t.Fatalf("no RegularExpression /projects/ value found in rendered HTTPRoute:\n%s", httproute)
+	}
+	return values
 }
 
-// extractRouteRegex pulls the RegularExpression path-match value and compiles it.
+// extractRouteRegexRaw joins the selector's values into ONE regex that matches exactly
+// what the rule forwards: a rule matches when ANY of its `path` matches does (Traefik
+// builds one router per match, all to the same backend), so the union is the rule. Each
+// value keeps its own ^…$ anchors inside a non-capturing group, which is also what lets
+// enumerateMatches walk the union as one AST with one alternation per value.
+func extractRouteRegexRaw(t *testing.T, httproute string) string {
+	t.Helper()
+	values := extractRouteRegexValues(t, httproute)
+	groups := make([]string, 0, len(values))
+	for _, v := range values {
+		groups = append(groups, "(?:"+v+")")
+	}
+	return strings.Join(groups, "|")
+}
+
+// extractRouteRegex pulls the selector (the union of its values) and compiles it.
 func extractRouteRegex(t *testing.T, httproute string) *regexp.Regexp {
 	t.Helper()
 	raw := extractRouteRegexRaw(t, httproute)
@@ -78,6 +111,27 @@ func extractRouteRegex(t *testing.T, httproute string) *regexp.Regexp {
 		t.Fatalf("route regex %q does not compile: %v", raw, err)
 	}
 	return re
+}
+
+// TestRouteRegexValuesFitTheGatewayAPICap pins every selector value under
+// routePathValueCap, the one chart-level limit `helm template` and the parity checks are
+// blind to. It fails BEFORE a release can ship a route the API server will refuse — the
+// failure that left production on a stale route from v1.0.44. Each value is also
+// required to compile on its own and to be anchored, so a split cannot leave a family
+// unanchored (an unanchored value would forward sub-paths the RuleSet never rules).
+func TestRouteRegexValuesFitTheGatewayAPICap(t *testing.T) {
+	values := extractRouteRegexValues(t, helmTemplate(t, "templates/httproute.yaml"))
+	for i, v := range values {
+		if n := len(v); n > routePathValueCap {
+			t.Errorf("HTTPRoute path value %d is %d bytes, over Gateway API's %d-byte cap: the API server refuses the whole HTTPRoute and the cluster keeps the previous one. Split the family into another `path` match of the same rule:\n%s", i, n, routePathValueCap, v)
+		}
+		if !strings.HasPrefix(v, "^/projects/[^/]+/") || !strings.HasSuffix(v, "$") {
+			t.Errorf("HTTPRoute path value %d must be anchored as ^/projects/[^/]+/…$ so it selects whole campaign paths only:\n%s", i, v)
+		}
+		if _, err := regexp.Compile(v); err != nil {
+			t.Errorf("HTTPRoute path value %d does not compile on its own: %v\n%s", i, err, v)
+		}
+	}
 }
 
 // projectAPIRuleID is the Heimdall rule id whose paths must be in parity with the
