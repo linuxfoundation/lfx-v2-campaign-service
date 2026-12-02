@@ -14,6 +14,11 @@ func GetAudienceBuilderCapabilitiesLfxV2CampaignServiceAudienceBuilderPath(proje
 	return fmt.Sprintf("/projects/%v/audience-builder/capabilities", projectID)
 }
 
+// ListAudienceUpcomingEventsLfxV2CampaignServiceAudienceBuilderPath returns the URL path to the lfx-v2-campaign-service-audience-builder service list-audience-upcoming-events HTTP endpoint.
+func ListAudienceUpcomingEventsLfxV2CampaignServiceAudienceBuilderPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/audience-builder/events", projectID)
+}
+
 // DiscoverAudienceListsLfxV2CampaignServiceAudienceBuilderPath returns the URL path to the lfx-v2-campaign-service-audience-builder service discover-audience-lists HTTP endpoint.
 func DiscoverAudienceListsLfxV2CampaignServiceAudienceBuilderPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/audience-builder/discover", projectID)

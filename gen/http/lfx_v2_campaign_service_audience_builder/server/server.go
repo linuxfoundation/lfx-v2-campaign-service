@@ -21,6 +21,7 @@ import (
 type Server struct {
 	Mounts                         []*MountPoint
 	GetAudienceBuilderCapabilities http.Handler
+	ListAudienceUpcomingEvents     http.Handler
 	DiscoverAudienceLists          http.Handler
 	SearchAudienceLists            http.Handler
 	GetAudienceSuppressionLists    http.Handler
@@ -67,6 +68,7 @@ func New(
 	return &Server{
 		Mounts: []*MountPoint{
 			{"GetAudienceBuilderCapabilities", "GET", "/projects/{project_id}/audience-builder/capabilities"},
+			{"ListAudienceUpcomingEvents", "GET", "/projects/{project_id}/audience-builder/events"},
 			{"DiscoverAudienceLists", "POST", "/projects/{project_id}/audience-builder/discover"},
 			{"SearchAudienceLists", "GET", "/projects/{project_id}/audience-builder/lists/search"},
 			{"GetAudienceSuppressionLists", "GET", "/projects/{project_id}/audience-builder/suppression-lists"},
@@ -84,6 +86,7 @@ func New(
 			{"CreateCustomAudience", "POST", "/projects/{project_id}/audience-builder/custom/create"},
 		},
 		GetAudienceBuilderCapabilities: NewGetAudienceBuilderCapabilitiesHandler(e.GetAudienceBuilderCapabilities, mux, decoder, encoder, errhandler, formatter),
+		ListAudienceUpcomingEvents:     NewListAudienceUpcomingEventsHandler(e.ListAudienceUpcomingEvents, mux, decoder, encoder, errhandler, formatter),
 		DiscoverAudienceLists:          NewDiscoverAudienceListsHandler(e.DiscoverAudienceLists, mux, decoder, encoder, errhandler, formatter),
 		SearchAudienceLists:            NewSearchAudienceListsHandler(e.SearchAudienceLists, mux, decoder, encoder, errhandler, formatter),
 		GetAudienceSuppressionLists:    NewGetAudienceSuppressionListsHandler(e.GetAudienceSuppressionLists, mux, decoder, encoder, errhandler, formatter),
@@ -108,6 +111,7 @@ func (s *Server) Service() string { return "lfx-v2-campaign-service-audience-bui
 // Use wraps the server handlers with the given middleware.
 func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetAudienceBuilderCapabilities = m(s.GetAudienceBuilderCapabilities)
+	s.ListAudienceUpcomingEvents = m(s.ListAudienceUpcomingEvents)
 	s.DiscoverAudienceLists = m(s.DiscoverAudienceLists)
 	s.SearchAudienceLists = m(s.SearchAudienceLists)
 	s.GetAudienceSuppressionLists = m(s.GetAudienceSuppressionLists)
@@ -132,6 +136,7 @@ func (s *Server) MethodNames() []string { return lfxv2campaignserviceaudiencebui
 // lfx-v2-campaign-service-audience-builder endpoints.
 func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetAudienceBuilderCapabilitiesHandler(mux, h.GetAudienceBuilderCapabilities)
+	MountListAudienceUpcomingEventsHandler(mux, h.ListAudienceUpcomingEvents)
 	MountDiscoverAudienceListsHandler(mux, h.DiscoverAudienceLists)
 	MountSearchAudienceListsHandler(mux, h.SearchAudienceLists)
 	MountGetAudienceSuppressionListsHandler(mux, h.GetAudienceSuppressionLists)
@@ -187,6 +192,61 @@ func NewGetAudienceBuilderCapabilitiesHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-audience-builder-capabilities")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-audience-builder")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListAudienceUpcomingEventsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint.
+func MountListAudienceUpcomingEventsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/audience-builder/events", f)
+}
+
+// NewListAudienceUpcomingEventsHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-audience-builder"
+// service "list-audience-upcoming-events" endpoint.
+func NewListAudienceUpcomingEventsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListAudienceUpcomingEventsRequest(mux, decoder)
+		encodeResponse = EncodeListAudienceUpcomingEventsResponse(encoder)
+		encodeError    = EncodeListAudienceUpcomingEventsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list-audience-upcoming-events")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-audience-builder")
 		payload, err := decodeRequest(r)
 		if err != nil {

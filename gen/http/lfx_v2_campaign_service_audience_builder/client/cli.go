@@ -41,6 +41,30 @@ func BuildGetAudienceBuilderCapabilitiesPayload(lfxV2CampaignServiceAudienceBuil
 	return v, nil
 }
 
+// BuildListAudienceUpcomingEventsPayload builds the payload for the
+// lfx-v2-campaign-service-audience-builder list-audience-upcoming-events
+// endpoint from CLI flags.
+func BuildListAudienceUpcomingEventsPayload(lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectID *string, lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerToken *string) (*lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildDiscoverAudienceListsPayload builds the payload for the
 // lfx-v2-campaign-service-audience-builder discover-audience-lists endpoint
 // from CLI flags.
@@ -487,7 +511,7 @@ func BuildComposeAudienceMasterPayload(lfxV2CampaignServiceAudienceBuilderCompos
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceAudienceBuilderComposeAudienceMasterBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"compose\": {\n         \"brand_short\": \"Qui voluptatem dolore.\",\n         \"brief_id\": \"c32fcca9-7994-4925-b99f-3faa2c231afe\",\n         \"current_registrants_event\": \"0tk\",\n         \"event_dates\": [\n            \"Temporibus nobis minus neque.\",\n            \"Hic aut.\"\n         ],\n         \"event_name\": \"Et et dolor recusandae unde similique at.\",\n         \"exclude_list_ids\": [\n            \"Repudiandae ut.\",\n            \"Minima sit voluptatem labore nihil quo.\",\n            \"Molestiae at nesciunt.\"\n         ],\n         \"inclusion_summary\": \"Odit qui voluptas illo dolore quisquam.\",\n         \"list_ids\": [\n            \"Nam architecto.\"\n         ],\n         \"name\": \"Qui placeat aut.\"\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"compose\": {\n         \"brand_short\": \"Qui voluptatem dolore.\",\n         \"brief_id\": \"c32fcca9-7994-4925-b99f-3faa2c231afe\",\n         \"current_registrants_event\": \"0tk\",\n         \"current_registrants_events\": [\n            \"xvk\",\n            \"4cx\",\n            \"ox3\"\n         ],\n         \"event_dates\": [\n            \"Temporibus nobis minus neque.\",\n            \"Hic aut.\"\n         ],\n         \"event_name\": \"Et et dolor recusandae unde similique at.\",\n         \"exclude_list_ids\": [\n            \"Repudiandae ut.\",\n            \"Minima sit voluptatem labore nihil quo.\",\n            \"Molestiae at nesciunt.\"\n         ],\n         \"inclusion_summary\": \"Odit qui voluptas illo dolore quisquam.\",\n         \"list_ids\": [\n            \"Nam architecto.\"\n         ],\n         \"name\": \"Qui placeat aut.\"\n      }\n   }'")
 		}
 		if body.Compose == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("compose", "body"))

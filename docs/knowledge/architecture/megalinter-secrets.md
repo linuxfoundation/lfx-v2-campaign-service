@@ -28,6 +28,8 @@ scoped allowlists:
 - Test fixtures (`*_test.go`), `go.mod`/`go.sum`, and `CLAUDE.md`
 - Documented local/dev AES sample key only in README, the db-conn-check
   quickstart, and `values.local.example.yaml` (path **and** value)
+- The `linkedInConfig` campaign config key in `internal/dispatch/bidding.go`, which the
+  default `linkedin-client-id` rule reads as a client id (path **and** value)
 
 Goa CLI `twitter-api-secret` false positive in
 `gen/http/cli/lfx_v2_campaign_service/cli.go` is suppressed via fingerprint
@@ -102,3 +104,9 @@ all four are plain indirect requires, and later work raises them. The
 `gosnowflake` v1 → `/v2` move (GHSA-qqj6-54q6-cxv6) carried the two AWS modules to
 `service/s3` 1.106.0 and `eventstream` 1.7.14; `thrift` and `grpc` did not move.
 Check a version against the floor above, not for equality with it.
+
+osv-scanner fails on the same runtime-scope rule. `github.com/gorilla/websocket` (indirect, via
+`goa.design/goa/v3/http`) was moved from v1.5.3 to the pseudo-version
+`v1.5.4-0.20240701034025-d67f41855da4` on 2026-12-03 for GO-2026-6278: no tagged release carries
+the fix, and that commit is the advisory's fixed version. Replace it with the first tagged release
+that includes it.

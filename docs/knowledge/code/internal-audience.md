@@ -492,10 +492,15 @@ the orchestration that calls HubSpot lives in [internal/dispatch](internal-dispa
 - **`builder_standard.go`** — the standing suppression lists: `StandardSuppressionName` (one per
   project, no date or fingerprint, so every audience reuses it; a project id too long for the name
   is cut and tagged with a short hash via `fitTagged`, as the registrants name is, so two long ids
-  sharing a prefix never share a list), `CurrentRegistrantsName` and
+  sharing a prefix never share a list), `RegistrantsEditions` (the editions a request names, merged
+  from the single and the further fields: trimmed, blanks and repeats dropped, order kept),
+  `CurrentRegistrantsName` and
   `CurrentRegistrantsFilter` (the edition's registrants via the registration custom event; an
   edition too long for the name is cut and tagged with a short hash of the whole edition),
-  `RegistrantsListMatches` (the whole edition and nobody else: `RegistrationEvidence` exclusive AND
+  `RegistrantsListMatches` (the whole edition and nobody else: the unexported
+  `registrationEvidence(filter, true)`, which counts the name-and-year `CONTAINS` pair as exact so
+  the stored values can be pinned -- the public `RegistrationEvidence` QA reads reports that pair as
+  evidence for its edition but never as exclusive membership -- exclusive AND
   `CoveredEditions` exactly that edition, compared exactly with only the ends trimmed, every stored
   `event_name` value byte-equal to it (`eventNameValuesAre`: the QA readers trim and intersect
   case-insensitively, which reuse must not), and no
@@ -555,7 +560,10 @@ AND wrote the HubSpot filter JSON AND called the create. Here the model does onl
   value operator with no values. Every refusal wraps `ErrInvalidRequest` with operator-facing text.
 - **Naming.** `CustomListName` follows the reference pattern
   (`<YYQN> - <Location> - Mailable Contacts - <Label>`, `<Event> Speakers - <Scope>`,
-  `<YYQN> - <Event> - Event Registration`). A taken name is versioned `(v2)`, `(v3)` and never
+  `<YYQN> - <Event> - Event Registration`). A list combining two or more of past registrants,
+  course enrollees and page visitors is named for the event instead,
+  `<YYQN> - <Label> - Event Audience`, because no single-signal name describes it; a
+  single-signal list keeps its name. A taken name is versioned `(v2)`, `(v3)` and never
   reused: a matching name does not prove a matching audience. A DERIVED or versioned name is cut
   (on a rune boundary, `FitListName` / `VersionedName`) to `MaxListNameLength` (200, HubSpot's
   list-search limit), so the name preview returns is one create accepts back. An EXPLICIT,

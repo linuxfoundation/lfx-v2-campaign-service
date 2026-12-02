@@ -204,7 +204,7 @@ func TestAttachExisting_AllStandardSelected_ReusesOneStandingList(t *testing.T) 
 	portal, std := standardPortal()
 	x := composeExplorer(portal.serve(t).URL)
 
-	first, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, append(append([]string{}, std...), "6001"), "")
+	first, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, append(append([]string{}, std...), "6001"), nil)
 	require.NoError(t, err)
 	require.NotNil(t, first.Suppression)
 	assert.Equal(t, audience.StandardSuppressionName("proj-1"), first.Suppression.Name)
@@ -219,7 +219,7 @@ func TestAttachExisting_AllStandardSelected_ReusesOneStandingList(t *testing.T) 
 	assert.NotContains(t, string(filter), `"6001"`)
 
 	// A different audience with the same standard selection reuses the same list.
-	second, err := x.AttachExisting(context.Background(), "proj-1", []string{"31028"}, std, "")
+	second, err := x.AttachExisting(context.Background(), "proj-1", []string{"31028"}, std, nil)
 	require.NoError(t, err)
 	require.NotNil(t, second.Suppression)
 	assert.Equal(t, first.Suppression.ListID, second.Suppression.ListID)
@@ -237,7 +237,7 @@ func TestAttachExisting_StandardSetChanged_RefreshesTheStandingListInPlace(t *te
 	portal.filters["77"] = stale
 	x := composeExplorer(portal.serve(t).URL)
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.NoError(t, err)
 	require.NotNil(t, outcome.Suppression)
 	assert.Equal(t, "77", outcome.Suppression.ListID)
@@ -251,7 +251,7 @@ func TestAttachExisting_PartialStandardSelection_AttachesEachListAndCreatesNothi
 	portal, std := standardPortal()
 	x := composeExplorer(portal.serve(t).URL)
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std[1:], "")
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std[1:], nil)
 	require.NoError(t, err)
 	assert.Nil(t, outcome.Suppression, "the standing union would exclude the list the operator unticked")
 	assert.Equal(t, std[1:], outcome.AttachedSuppressionIDs)
@@ -265,21 +265,50 @@ func TestAttachExisting_CurrentRegistrants_FoundOrCreatedAsItsOwnSuppression(t *
 	x := composeExplorer(portal.serve(t).URL)
 	const edition = "KubeCon + CloudNativeCon North America 2026"
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, edition)
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
 	require.NoError(t, err)
 	created, _ := portal.writes()
 	require.Len(t, created, 1)
 	assert.Equal(t, audience.CurrentRegistrantsName(edition), created[0]["name"])
 	filter, _ := json.Marshal(created[0]["filterBranch"])
 	assert.Contains(t, string(filter), audience.RegistrationEventTypeID)
-	assert.Contains(t, string(filter), edition)
+	assert.Contains(t, string(filter), `"KubeCon + CloudNativeCon North America"`)
+	assert.Contains(t, string(filter), `"2026"`)
 	assert.Equal(t, []string{"6001", "9001"}, outcome.AttachedSuppressionIDs)
 
-	again, err := x.AttachExisting(context.Background(), "proj-1", []string{"31028"}, nil, edition)
+	again, err := x.AttachExisting(context.Background(), "proj-1", []string{"31028"}, nil, []string{edition})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"9001"}, again.AttachedSuppressionIDs)
 	created, _ = portal.writes()
 	assert.Len(t, created, 1, "the edition's registrants list is reused, not recreated")
+}
+
+func TestAttachExisting_CurrentRegistrants_OneListPerEdition(t *testing.T) {
+	// Co-located events (OSS Japan beside ELC Asia) register under two edition names, so
+	// suppressing "current registrants" means one list per edition, each selecting exactly its
+	// own edition. Blanks and repeats are dropped, so naming an edition twice makes one list.
+	portal, _ := standardPortal()
+	x := composeExplorer(portal.serve(t).URL)
+	editions := []string{"Open Source Summit Japan 2026", " ", "Embedded Linux Conference Asia 2026", "Open Source Summit Japan 2026"}
+
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, editions)
+	require.NoError(t, err)
+	created, _ := portal.writes()
+	require.Len(t, created, 2)
+	assert.Equal(t, audience.CurrentRegistrantsName("Open Source Summit Japan 2026"), created[0]["name"])
+	assert.Equal(t, audience.CurrentRegistrantsName("Embedded Linux Conference Asia 2026"), created[1]["name"])
+	first, _ := json.Marshal(created[0]["filterBranch"])
+	second, _ := json.Marshal(created[1]["filterBranch"])
+	assert.Contains(t, string(first), `"Open Source Summit Japan"`)
+	assert.NotContains(t, string(first), "Embedded Linux")
+	assert.Contains(t, string(second), `"Embedded Linux Conference Asia"`)
+	assert.Contains(t, string(second), `"2026"`)
+	assert.Equal(t, []string{"6001", "9001", "9002"}, outcome.AttachedSuppressionIDs)
+
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, nil, []string{"Open Source Summit Japan 2026", "Embedded Linux Conference Asia"})
+	require.Error(t, err, "a year-less edition among several is still refused before any write")
+	created, _ = portal.writes()
+	assert.Len(t, created, 2, "the refusal created nothing new")
 }
 
 func TestSuppressionLists_RegistrantsRowAndStandingList(t *testing.T) {
@@ -317,7 +346,7 @@ func TestAttachExisting_RegistrantsWithoutYear_IsRefusedBeforeAnyCreate(t *testi
 	portal, _ := standardPortal()
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, "AGNTCon + MCPCon Japan")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{"AGNTCon + MCPCon Japan"})
 	require.ErrorIs(t, err, audience.ErrInvalidRequest)
 	created, _ := portal.writes()
 	assert.Empty(t, created)
@@ -359,7 +388,7 @@ func TestAttachExisting_StandardSearchFails_NeverShrinksTheStandingList(t *testi
 	portal.failSearch = audience.StandardSuppressionTerms[0].SearchTerm
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.Error(t, err)
 	created, updated := portal.writes()
 	assert.Empty(t, created)
@@ -405,7 +434,7 @@ func TestAttachExisting_YearlessEdition_RefusedBeforeAnyWrite(t *testing.T) {
 	portal, std := standardPortal()
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "KubeCon India")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, []string{"KubeCon India"})
 	require.ErrorIs(t, err, audience.ErrInvalidRequest)
 	created, updated := portal.writes()
 	assert.Empty(t, created, "the standing list must not be created by a request that is then refused")
@@ -430,7 +459,7 @@ func TestAttachExisting_QuarterRotation_GrowsTheStandingListAndKeepsTheOldList(t
 	x := composeExplorer(portal.serve(t).URL)
 	selection := append([]string{"8001"}, std[1:]...)
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, selection, "")
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, selection, nil)
 	require.NoError(t, err)
 	require.NotNil(t, outcome.Suppression)
 	assert.Equal(t, "77", outcome.Suppression.ListID)
@@ -447,7 +476,7 @@ func TestAttachExisting_TermNoLongerResolves_KeepsItsListAndWritesNothing(t *tes
 	delete(portal.byName, audience.StandardSuppressionTerms[0].SearchTerm)
 	x := composeExplorer(portal.serve(t).URL)
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std[1:], "")
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std[1:], nil)
 	require.NoError(t, err)
 	require.NotNil(t, outcome.Suppression)
 	created, updated := portal.writes()
@@ -462,13 +491,13 @@ func TestAttachExisting_ManuallyAddedList_IsKept(t *testing.T) {
 	standingWith(t, portal, append(append([]string{}, std...), "5555"))
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.NoError(t, err)
 	_, updated := portal.writes()
 	assert.Empty(t, updated, "an extra member is not a reason to rewrite")
 
 	portal.setList(audience.StandardSuppressionTerms[0].SearchTerm, "8001")
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, append([]string{"8001"}, std[1:]...), "")
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, append([]string{"8001"}, std[1:]...), nil)
 	require.NoError(t, err)
 	_, updated = portal.writes()
 	assert.Equal(t, []string{"77"}, updated)
@@ -481,7 +510,7 @@ func TestAttachExisting_StandingListNotDynamic_IsAConflictNamingIt(t *testing.T)
 	portal.processing = map[string]string{"77": "MANUAL"}
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.ErrorIs(t, err, audience.ErrStandingListConflict)
 	assert.Contains(t, err.Error(), `"LFX Standard Suppressions - proj-1" (id 77)`)
 	created, updated := portal.writes()
@@ -499,7 +528,7 @@ func TestAttachExisting_StandingListNotAUnion_RefusesToRewrite(t *testing.T) {
 	portal.filters["77"] = narrowed
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.ErrorIs(t, err, audience.ErrStandingListConflict)
 	_, updated := portal.writes()
 	assert.Empty(t, updated)
@@ -516,7 +545,7 @@ func TestAttachExisting_StandingCreateRaced_RelooksAndReuses(t *testing.T) {
 	portal.lagSearches = map[string]int{name: 2}
 	x := composeExplorer(portal.serve(t).URL)
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.NoError(t, err)
 	require.NotNil(t, outcome.Suppression)
 	assert.Equal(t, "4242", outcome.Suppression.ListID)
@@ -535,7 +564,7 @@ func TestAttachExisting_RegistrantsCreateRaced_RelooksAndReuses(t *testing.T) {
 	portal.lagSearches = map[string]int{audience.CurrentRegistrantsName(edition): 1}
 	x := composeExplorer(portal.serve(t).URL)
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, edition)
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"6001", "4242"}, outcome.AttachedSuppressionIDs)
 }
@@ -547,7 +576,7 @@ func TestAttachExisting_StandingCreateRefusedAndNeverFound_Fails(t *testing.T) {
 	portal.refuseCreate = http.StatusBadRequest
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, audience.ErrStandingListConflict)
 	assert.Equal(t, 1+3+1, portal.searchCount(audience.StandardSuppressionName("proj-1")))
@@ -562,11 +591,80 @@ func TestAttachExisting_RegistrantsListForAnotherEdition_IsAConflict(t *testing.
 	portal.filters["88"] = other
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, edition)
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
 	require.ErrorIs(t, err, audience.ErrStandingListConflict)
 	assert.Contains(t, err.Error(), "(id 88)")
 	created, _ := portal.writes()
 	assert.Empty(t, created)
+}
+
+// A registrants list this service created under the old equality shape is brought up to the
+// contains-match in place: reused by id, filter rewritten, nothing created.
+func TestAttachExisting_LegacyEqualityRegistrantsList_IsRewritten(t *testing.T) {
+	portal, _ := standardPortal()
+	const edition = "Open Source Summit Japan 2026"
+	legacy := json.RawMessage(`{"filterBranchType":"OR","filters":[],"filterBranches":[{"filterBranchType":"AND","filters":[],` +
+		`"filterBranches":[{"filterBranchType":"UNIFIED_EVENTS","operator":"HAS_COMPLETED","eventTypeId":"` + audience.RegistrationEventTypeID + `","filterBranches":[],` +
+		`"filters":[{"filterType":"PROPERTY","property":"event_name","operation":{"operator":"IS_EQUAL_TO","values":["` + edition + `"],"operationType":"MULTISTRING","includeObjectsWithNoValueSet":false}}]}]}]}`)
+	portal.byName[audience.CurrentRegistrantsName(edition)] = "88"
+	portal.filters["88"] = legacy
+	x := composeExplorer(portal.serve(t).URL)
+
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"6001", "88"}, outcome.AttachedSuppressionIDs)
+	created, updated := portal.writes()
+	assert.Empty(t, created)
+	assert.Equal(t, []string{"88"}, updated)
+	rewritten := string(portal.filterOf("88"))
+	assert.Contains(t, rewritten, `"CONTAINS"`)
+	assert.Contains(t, rewritten, `"Open Source Summit Japan"`)
+	assert.Contains(t, rewritten, `"2026"`)
+	assert.True(t, audience.RegistrantsFilterIsCurrentShape(portal.filterOf("88"), edition))
+}
+
+// legacyRegistrantsFilter is the equality-on-the-whole-edition shape this service once wrote.
+func legacyRegistrantsFilter(edition string) json.RawMessage {
+	return json.RawMessage(`{"filterBranchType":"OR","filters":[],"filterBranches":[{"filterBranchType":"AND","filters":[],` +
+		`"filterBranches":[{"filterBranchType":"UNIFIED_EVENTS","operator":"HAS_COMPLETED","eventTypeId":"` + audience.RegistrationEventTypeID + `","filterBranches":[],` +
+		`"filters":[{"filterType":"PROPERTY","property":"event_name","operation":{"operator":"IS_EQUAL_TO","values":["` + edition + `"],"operationType":"MULTISTRING","includeObjectsWithNoValueSet":false}}]}]}]}`)
+}
+
+// Another writer points the list at a different edition between this service's rewrite and its
+// confirming read. The confirming read is checked like the first, so the list is a conflict,
+// not a suppression reported for an edition it no longer selects.
+func TestAttachExisting_RegistrantsListChangedAfterTheRewrite_IsAConflict(t *testing.T) {
+	portal, _ := standardPortal()
+	const edition = "Open Source Summit Japan 2026"
+	portal.byName[audience.CurrentRegistrantsName(edition)] = "88"
+	portal.filters["88"] = legacyRegistrantsFilter(edition)
+	other, err := audience.CurrentRegistrantsFilter("Open Source Summit Japan 2025")
+	require.NoError(t, err)
+	portal.afterUpdate = func(p *suppressionPortal, id string) { p.filters[id] = other }
+	x := composeExplorer(portal.serve(t).URL)
+
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
+	require.ErrorIs(t, err, audience.ErrStandingListConflict)
+	_, updated := portal.writes()
+	assert.Equal(t, []string{"88"}, updated, "one rewrite, then the changed read is refused")
+}
+
+// A rewrite undone on every write fails after a bounded number of writes rather than report the
+// legacy filter as a working suppression.
+func TestAttachExisting_RegistrantsRewriteAlwaysUndone_FailsAfterBoundedWrites(t *testing.T) {
+	portal, _ := standardPortal()
+	const edition = "Open Source Summit Japan 2026"
+	legacy := legacyRegistrantsFilter(edition)
+	portal.byName[audience.CurrentRegistrantsName(edition)] = "88"
+	portal.filters["88"] = legacy
+	portal.afterUpdate = func(p *suppressionPortal, id string) { p.filters[id] = legacy }
+	x := composeExplorer(portal.serve(t).URL)
+
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, audience.ErrStandingListConflict)
+	_, updated := portal.writes()
+	assert.Len(t, updated, standingGrowAttempts)
 }
 
 func TestAttachExisting_RegistrantsListNotDynamic_IsAConflict(t *testing.T) {
@@ -579,7 +677,7 @@ func TestAttachExisting_RegistrantsListNotDynamic_IsAConflict(t *testing.T) {
 	portal.processing = map[string]string{"88": "SNAPSHOT"}
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, edition)
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
 	require.ErrorIs(t, err, audience.ErrStandingListConflict)
 }
 
@@ -598,7 +696,7 @@ func TestAttachExisting_StandingListOverwrittenAfterTheWrite_MergesAgain(t *test
 	}
 	x := composeExplorer(portal.serve(t).URL)
 
-	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	outcome, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.NoError(t, err)
 	require.NotNil(t, outcome.Suppression)
 	_, updated := portal.writes()
@@ -616,7 +714,7 @@ func TestAttachExisting_StandingListAlwaysOverwritten_FailsAfterBoundedWrites(t 
 	portal.afterUpdate = func(p *suppressionPortal, id string) { p.filters[id] = stale }
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.Error(t, err)
 	_, updated := portal.writes()
 	assert.Len(t, updated, standingGrowAttempts)
@@ -627,7 +725,7 @@ func TestAttachExisting_StandingListsNotContactLists_AreConflicts(t *testing.T) 
 	standingWith(t, portal, std)
 	portal.objectType = map[string]string{"77": "0-2"}
 	x := composeExplorer(portal.serve(t).URL)
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.ErrorIs(t, err, audience.ErrStandingListConflict)
 	assert.Contains(t, err.Error(), "not a contact list")
 
@@ -639,7 +737,7 @@ func TestAttachExisting_StandingListsNotContactLists_AreConflicts(t *testing.T) 
 	portal.filters["88"] = filter
 	portal.objectType = map[string]string{"88": "0-2"}
 	x = composeExplorer(portal.serve(t).URL)
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, edition)
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
 	require.ErrorIs(t, err, audience.ErrStandingListConflict)
 }
 
@@ -759,7 +857,7 @@ func TestResolveSuppressions_RegistrantsListAlsoIncluded_IsRefusedBeforeAnyWrite
 	portal := seed(t)
 	_, std := standardPortal()
 	x := composeExplorer(portal.serve(t).URL)
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027", "88"}, std, edition)
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027", "88"}, std, []string{edition})
 	var overlap *audience.ExclusionOverlapError
 	require.ErrorAs(t, err, &overlap)
 	require.ErrorIs(t, err, audience.ErrInvalidRequest)
@@ -786,7 +884,7 @@ func TestAttachExisting_StandingListAlsoIncluded_IsRefused(t *testing.T) {
 	standingWith(t, portal, std)
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"77"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"77"}, std, nil)
 	var overlap *audience.ExclusionOverlapError
 	require.ErrorAs(t, err, &overlap)
 	assert.Equal(t, "77", overlap.ListID)
@@ -803,7 +901,7 @@ func TestAttachExisting_NonContactListHoldsTheStandingName_IsANamedConflict(t *t
 	portal.refuseCreate = http.StatusBadRequest
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.ErrorIs(t, err, audience.ErrStandingListConflict)
 	assert.Contains(t, err.Error(), "(id 5050)")
 	assert.Contains(t, err.Error(), "not a contact list")
@@ -841,7 +939,7 @@ func TestAttachExisting_RecoveredStandingListAlsoIncluded_IsRefusedBeforeGrowing
 	portal.refuseCreate = http.StatusBadRequest
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027", "77"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027", "77"}, std, nil)
 	var overlap *audience.ExclusionOverlapError
 	require.ErrorAs(t, err, &overlap)
 	assert.Equal(t, "77", overlap.ListID)
@@ -863,7 +961,7 @@ func TestAttachExisting_RecoveredRegistrantsListAlsoIncluded_IsRefusedBeforeGrow
 	portal.refuseCreate = http.StatusBadRequest
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027", "88"}, std, edition)
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027", "88"}, std, []string{edition})
 	var overlap *audience.ExclusionOverlapError
 	require.ErrorAs(t, err, &overlap)
 	assert.Equal(t, "88", overlap.ListID)
@@ -892,7 +990,7 @@ func TestAttachExisting_IncompatibleRegistrantsList_IsRefusedBeforeGrowing(t *te
 				CurrentRegistrantsEvent: edition,
 			})
 		} else {
-			_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, edition)
+			_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, []string{edition})
 		}
 		var conflict *audience.StandingListConflictError
 		require.ErrorAs(t, err, &conflict, "compose=%v", compose)
@@ -927,7 +1025,7 @@ func TestResolveSuppressions_HandEditedStandingListWithAllStandardIDs_IsNotReuse
 				ListIDs: []string{"31027"}, ExcludeListIDs: std, Name: "KubeCon Europe - Master",
 			})
 		} else {
-			_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+			_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 		}
 		var conflict *audience.StandingListConflictError
 		require.ErrorAs(t, err, &conflict, "compose=%v", compose)
@@ -945,7 +1043,7 @@ func TestAttachExisting_StandingListReadWithoutAFilter_IsNeverRewritten(t *testi
 	portal.byName[audience.StandardSuppressionName("proj-1")] = "77" // no filters["77"]: GET omits filterBranch
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "without its filter")
 	created, updated := portal.writes()
@@ -961,7 +1059,7 @@ func TestResolveSuppressions_ListCoveredByTheStandingListAlsoIncluded_IsRefused(
 	standingWith(t, portal, append(append([]string{}, std[:len(std)-1]...), "5555")) // also needs growth
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"5555"}, std, "")
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"5555"}, std, nil)
 	var overlap *audience.ExclusionOverlapError
 	require.ErrorAs(t, err, &overlap)
 	assert.Equal(t, "5555", overlap.ListID)
@@ -989,7 +1087,7 @@ func TestAttachExisting_IncludeCoveredAfterGrowth_IsRefused(t *testing.T) {
 	portal.afterUpdate = func(p *suppressionPortal, id string) { p.filters[id] = withInclude }
 	x := composeExplorer(portal.serve(t).URL)
 
-	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 	var overlap *audience.ExclusionOverlapError
 	require.ErrorAs(t, err, &overlap)
 	assert.Equal(t, "31027", overlap.ListID)
@@ -1009,7 +1107,7 @@ func TestAttachExisting_UntypedStandingFilter_IsNeverRewritten(t *testing.T) {
 			portal.filters["77"] = json.RawMessage(raw)
 			x := composeExplorer(portal.serve(t).URL)
 
-			_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, "")
+			_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, std, nil)
 			require.ErrorIs(t, err, audience.ErrStandingListConflict)
 			created, updated := portal.writes()
 			assert.Empty(t, created)

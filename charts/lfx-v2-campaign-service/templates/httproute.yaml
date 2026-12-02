@@ -90,16 +90,43 @@ spec:
     #
     # audience-builder (LFXV2-2770) is a sibling of /briefs, not a descendant, so it
     # inherits nothing and needs its own alternation branch here plus its own RuleSet
-    # entries. Its thirteen leaves are enumerated instead of taking a free `(/.*)?` tail:
+    # entries. Its seventeen leaves are enumerated instead of taking a free `(/.*)?` tail:
     # compose-master and custom/create write real contact lists into a production
     # HubSpot portal and are NOT idempotent, so admitting a path the service does not
     # serve is worse here than for a read family. Five leaves are two segments deep
     # (lists/search, qa/run, custom/interpret|preview|create), which is why a
     # single-segment placeholder would not have covered the family either.
+    #
+    # THE SELECTOR IS THREE `path` MATCHES, NOT ONE. Gateway API caps every
+    # `HTTPPathMatch.value` at 1024 bytes (`+kubebuilder:validation:MaxLength=1024`,
+    # enforced by the API server from the CRD schema, for RegularExpression like any other
+    # type). One regex carrying every family crossed that cap in v1.0.44 (994 -> 1052 bytes,
+    # with lead-forms, lists/describe, brand-newsletters and newsletter-brands), the API
+    # server refused the HTTPRoute, and the cluster KEPT the v1.0.43 route while the
+    # Deployment and RuleSet applied — so the four new paths answered the gateway's bare
+    # 404 in production even though the service served them. `helm template` and the
+    # parity test cannot see a CRD limit; `TestRouteRegexValuesFitTheGatewayAPICap` in
+    # parity_test.go now pins every value under it. The matches of one rule are
+    # independent (a request matches the rule when ANY of them matches; Traefik's Gateway
+    # provider builds one router per match, each to the same backend), so the three
+    # regexes below are one selector split by family — connections and the
+    # brief/job/hubspot trees; the per-provider lookups and reads; audience-builder — each
+    # with room to grow. Traefik gives a RegularExpression router priority
+    # 10000 + 100 * len(value) (buildPathRule, v3.1+), the same formula as PathPrefix, so
+    # each value still outranks project-service's `PathPrefix /projects/` by a wide
+    # margin; keep every value longer than any other route's path value that could
+    # match a campaign path. Add a leaf to the match of its family; when a value nears
+    # the cap, split it again rather than trimming it.
     - matches:
       - path:
           type: RegularExpression
-          value: ^/projects/[^/]+/(connection-(google-ads|meta-ads|linkedin-ads|microsoft-ads|twitter-ads|reddit-ads)(/(test|set-credential|accounts|account-monitor))?|connection-hubspot(/(test|set-credential|emails|campaigns|account-monitor))?|(briefs|jobs|hubspot)(/.*)?|fetch-event-url|send-workflows|google-ads/(keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions)|microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)|(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience|linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities)|meta-ads/(custom-audiences|targeting-search|lead-forms)|reddit-ads/(keywords|custom-audiences|pixels)|twitter-ads/custom-audiences|(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref|audience-builder/(capabilities|discover|lists/(search|describe)|suppression-lists|last-sent|brand-newsletters|newsletter-brands|existing-master-lists|preview-count|compose-master|attach-existing|qa/run|custom/(interpret|preview|create)))$
+          value: ^/projects/[^/]+/(connection-(google-ads|meta-ads|linkedin-ads|microsoft-ads|twitter-ads|reddit-ads)(/(test|set-credential|accounts|account-monitor))?|connection-hubspot(/(test|set-credential|emails|campaigns|account-monitor))?|(briefs|jobs|hubspot)(/.*)?|fetch-event-url|send-workflows)$
+      - path:
+          type: RegularExpression
+          value: ^/projects/[^/]+/(google-ads/(keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions)|microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)|(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience|linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities)|meta-ads/(custom-audiences|targeting-search|lead-forms)|reddit-ads/(keywords|custom-audiences|pixels)|twitter-ads/custom-audiences|(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref)$
+      - path:
+          type: RegularExpression
+          value: ^/projects/[^/]+/audience-builder/(capabilities|events|discover|lists/(search|describe)|suppression-lists|last-sent|brand-newsletters|newsletter-brands|existing-master-lists|preview-count|compose-master|attach-existing|qa/run|custom/(interpret|preview|create))$
       {{- if .Values.heimdall.enabled }}
       filters:
         - type: ExtensionRef

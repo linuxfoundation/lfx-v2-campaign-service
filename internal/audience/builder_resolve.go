@@ -128,23 +128,58 @@ func MatchesEventSuppression(name string, keywords map[string]struct{}) bool {
 }
 
 // ExistingMasterProbes are the searches for master lists already built for this
-// event. Two probes because the naming convention embeds the brand inconsistently.
+// event. The "Master" probes find lists named under the earlier convention, which the brand
+// appears in inconsistently; the bare probes find today's, which MasterListName names
+// "<quarter> - <brand> - <event>" with no list-kind tag.
 func ExistingMasterProbes(brandShort, eventName string) []string {
 	event := strings.TrimSpace(eventName)
 	if event == "" {
 		return nil
 	}
 	probes := []string{event + " Master"}
-	if brand := strings.TrimSpace(brandShort); brand != "" {
-		probes = append(probes, brand+" "+event+" Master")
+	brand := strings.TrimSpace(brandShort)
+	if brand != "" {
+		probes = append(probes, brand+" "+event+" Master", brand+" - "+event)
 	}
-	return probes
+	return append(probes, event)
 }
 
-// MatchesExistingMaster requires "master" in the name plus a keyword overlap, so
-// an unrelated event's master list cannot appear as this event's.
-func MatchesExistingMaster(name string, keywords map[string]struct{}) bool {
-	return strings.Contains(strings.ToLower(name), "master") && SharesKeyword(name, keywords)
+// MatchesExistingMaster reports whether a list found by ExistingMasterProbes is a master for
+// this event family.
+//
+// A name under the earlier convention needs "master" plus a keyword overlap, so an unrelated
+// event's master list cannot appear as this event's. A name under today's convention carries
+// no such word, so it must instead BE a name MasterListName builds for this event: a quarter
+// code, optionally the brand, then the event (years set aside, so last edition's master is
+// found too), with at most the selection fingerprint resolveComposeNames appends. An ordinary
+// list sharing the event's words ("26Q3 - KubeCon NA 2026 - Registrants") has another
+// segment and stays out.
+func MatchesExistingMaster(name, brandShort, eventName string, keywords map[string]struct{}) bool {
+	if strings.Contains(strings.ToLower(name), "master") && SharesKeyword(name, keywords) {
+		return true
+	}
+	return isComposedMasterName(name, brandShort, eventName)
+}
+
+// composedMasterRE splits a MasterListName with a blank suffix: the quarter code, the rest, and
+// an optional "(<8 hex>)" SelectionFingerprint tag.
+var composedMasterRE = regexp.MustCompile(`(?i)^\d{2}Q[1-4] - (.+?)(?: \([0-9a-f]{8}\))?$`)
+
+func isComposedMasterName(name, brandShort, eventName string) bool {
+	event := StripYear(eventName)
+	if event == "" {
+		return false
+	}
+	m := composedMasterRE.FindStringSubmatch(strings.TrimSpace(name))
+	if m == nil {
+		return false
+	}
+	rest := StripYear(m[1])
+	if strings.EqualFold(rest, event) {
+		return true
+	}
+	brand := strings.TrimSpace(brandShort)
+	return brand != "" && strings.EqualFold(rest, StripYear(brand+" - "+event))
 }
 
 // ---------------------------------------------------------------------------

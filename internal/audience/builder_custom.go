@@ -739,16 +739,30 @@ const maxNamedPlaces = 3
 // CustomListName is the name a custom list is created under.
 //
 // Speaker-only lists follow the speaker naming ("<Event> Speakers - Current");
-// everything else follows the reference pattern
+// a list combining two or more of past registrants, course enrollees and page visitors is
+// "<YYQN> - <Label> - Event Audience"; everything else follows the reference pattern
 // "<YYQN> - <Location> - Mailable Contacts - <Label>".
 func CustomListName(c CustomCriteria, now time.Time) string {
 	label := strings.Join(strings.Fields(c.Label), " ")
 	hasLocation := len(cleanValues(c.Cities)) > 0 || len(cleanValues(c.Countries)) > 0
 	noLocation := !hasLocation || (!c.ContactLocation && !c.EventRegistered && !c.EducationEnrolled)
 	if noLocation && label != "" {
+		registered := len(cleanValues(c.RegisteredFor)) > 0
+		visitors := len(cleanValues(c.PageViewURLs)) > 0
+		kinds := 0
+		for _, has := range []bool{registered, c.EducationEnrolled, visitors} {
+			if has {
+				kinds++
+			}
+		}
 		switch {
 		case c.Speakers != nil:
 			return label + " Speakers - " + speakerScopeLabel(c.Speakers.Scope)
+		case kinds > 1:
+			// One list holding several of the event's signals (its past registrants, its page's
+			// visitors, the brand's course enrollees) is the event's audience, not any one of
+			// them: naming it for the first would hide the rest from whoever reads the portal.
+			return QuarterCode(now) + " - " + label + " - Event Audience"
 		case len(cleanValues(c.RegisteredFor)) > 0:
 			return QuarterCode(now) + " - " + label + " - Event Registration"
 		case c.EducationEnrolled:

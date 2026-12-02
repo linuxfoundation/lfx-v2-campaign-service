@@ -263,6 +263,29 @@ func TestCustomListFilter_RegisteredFor(t *testing.T) {
 	assert.False(t, AllBranchesGated(c))
 }
 
+// A list that combines several of the event's signals is named for the event, not for
+// whichever signal happens to come first.
+func TestCustomListName_CombinedEventSignalsAreOneEventAudience(t *testing.T) {
+	now := utc("2026-08-01T00:00:00Z")
+	registered := []string{"Synthetic Summit 2025"}
+	pages := []string{"events.example.org/synthetic-summit"}
+
+	for name, c := range map[string]CustomCriteria{
+		"registrants and visitors":            {Label: "Synthetic Summit", RegisteredFor: registered, PageViewURLs: pages},
+		"registrants and enrollees":           {Label: "Synthetic Summit", RegisteredFor: registered, EducationEnrolled: true},
+		"enrollees and visitors":              {Label: "Synthetic Summit", EducationEnrolled: true, PageViewURLs: pages},
+		"registrants, enrollees and visitors": {Label: "Synthetic Summit", RegisteredFor: registered, EducationEnrolled: true, PageViewURLs: pages},
+	} {
+		assert.Equal(t, "26Q3 - Synthetic Summit - Event Audience", CustomListName(c, now), name)
+	}
+
+	// One signal alone keeps its own name, and speakers keep theirs whatever else is set.
+	assert.Equal(t, "26Q3 - Synthetic Summit - Event Registration", CustomListName(CustomCriteria{Label: "Synthetic Summit", RegisteredFor: registered}, now))
+	assert.Equal(t, "26Q3 - Synthetic Summit - Web Visitors", CustomListName(CustomCriteria{Label: "Synthetic Summit", PageViewURLs: pages}, now))
+	speakers := CustomCriteria{Label: "Synthetic Summit", RegisteredFor: registered, PageViewURLs: pages, Speakers: &CustomSpeakers{Scope: SpeakerScopeCurrent}}
+	assert.Equal(t, "Synthetic Summit Speakers - Current", CustomListName(speakers, now))
+}
+
 func TestAllBranchesGated(t *testing.T) {
 	assert.False(t, AllBranchesGated(seoul()), "event history is ungated by default")
 	strict := seoul()

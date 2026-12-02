@@ -1006,3 +1006,24 @@ func TestCheckCurrentRegistrantsForStage_PostEventIsNotApplicable(t *testing.T) 
 	assert.Equal(t, Check{}, CheckCurrentRegistrantsForStage("", "Post-Event", included),
 		"no event name is still \"did not run\", whatever the stage")
 }
+
+// A name-and-year CONTAINS list also holds every co-located event recorded under one combined
+// event_name, so the edition it names is evidence but not the list's whole membership: its
+// display name stays in play beside it, and an equality list stays exclusive.
+func TestRegistrationEvidence_AContainsMatchIsNotExclusive(t *testing.T) {
+	contains, err := CurrentRegistrantsFilter("Open Source Summit Japan 2026")
+	require.NoError(t, err)
+	editions, exclusive := RegistrationEvidence(contains)
+	assert.Equal(t, []string{"Open Source Summit Japan 2026"}, editions)
+	assert.False(t, exclusive, "Embedded Linux Conference Asia's co-located registrants match it too")
+	assert.Nil(t, RegisteredEditions(contains))
+	assert.Equal(t, []string{"Open Source Summit Japan 2026"}, CoveredEditions(contains),
+		"as a suppression it still excludes the whole edition")
+	assert.True(t, RegistrantsListMatches(contains, "Open Source Summit Japan 2026"),
+		"and the service still recognises its own list")
+
+	equality := legacyRegistrantsFilter("IS_EQUAL_TO", "Open Source Summit Japan 2026")
+	editions, exclusive = RegistrationEvidence(equality)
+	assert.Equal(t, []string{"Open Source Summit Japan 2026"}, editions)
+	assert.True(t, exclusive)
+}
