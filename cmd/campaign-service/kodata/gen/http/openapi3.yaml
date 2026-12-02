@@ -461,6 +461,10 @@ paths:
                                 brand_short: Qui voluptatem dolore.
                                 brief_id: c32fcca9-7994-4925-b99f-3faa2c231afe
                                 current_registrants_event: 0tk
+                                current_registrants_events:
+                                    - xvk
+                                    - 4cx
+                                    - ox3
                                 event_dates:
                                     - Temporibus nobis minus neque.
                                     - Hic aut.
@@ -21381,6 +21385,18 @@ components:
                     description: Edition (event name with year) whose current registrants the send also suppresses, through a list found or created by name
                     example: cro
                     maxLength: 200
+                current_registrants_events:
+                    type: array
+                    items:
+                        type: string
+                        example: 3vl
+                        maxLength: 200
+                    description: Further editions (event names with year, e.g. a co-located event) whose current registrants the send also suppresses, one list found or created by name per edition
+                    example:
+                        - 3vl
+                        - oo2
+                        - 5tx
+                    maxItems: 20
                 include_list_ids:
                     type: array
                     items:
@@ -21515,6 +21531,18 @@ components:
                     description: Edition (event name with year) whose current registrants the master also excludes, through a list found or created by name
                     example: 0tk
                     maxLength: 200
+                current_registrants_events:
+                    type: array
+                    items:
+                        type: string
+                        example: xvk
+                        maxLength: 200
+                    description: Further editions (event names with year, e.g. a co-located event) whose current registrants the master also excludes, one list found or created by name per edition
+                    example:
+                        - xvk
+                        - 4cx
+                        - ox3
+                    maxItems: 20
                 event_dates:
                     type: array
                     items:
@@ -21561,6 +21589,10 @@ components:
                 brand_short: Qui voluptatem dolore.
                 brief_id: c32fcca9-7994-4925-b99f-3faa2c231afe
                 current_registrants_event: 0tk
+                current_registrants_events:
+                    - xvk
+                    - 4cx
+                    - ox3
                 event_dates:
                     - Temporibus nobis minus neque.
                     - Hic aut.
@@ -24650,6 +24682,10 @@ components:
                     brand_short: Qui voluptatem dolore.
                     brief_id: c32fcca9-7994-4925-b99f-3faa2c231afe
                     current_registrants_event: 0tk
+                    current_registrants_events:
+                        - xvk
+                        - 4cx
+                        - ox3
                     event_dates:
                         - Temporibus nobis minus neque.
                         - Hic aut.

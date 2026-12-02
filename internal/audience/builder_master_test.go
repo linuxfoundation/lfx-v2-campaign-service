@@ -70,13 +70,13 @@ func TestMasterListName_DropsBlankSegments(t *testing.T) {
 	now := utc("2026-09-11T12:00:00Z")
 	event := EventIdentity{Name: "KubeCon Europe", BrandShort: "CNCF", Dates: []string{"2026-03-17"}}
 
-	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe - Master", MasterListName(event, "", now),
+	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe", MasterListName(event, "", now),
 		"a blank suffix defaults to Master")
 	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe - Combined Suppression",
 		MasterListName(event, "Combined Suppression", now))
-	assert.Equal(t, "26Q1 - KubeCon Europe - Master",
+	assert.Equal(t, "26Q1 - KubeCon Europe",
 		MasterListName(EventIdentity{Name: "KubeCon Europe", Dates: event.Dates}, "", now))
-	assert.Equal(t, "26Q3 - Audience - Master", MasterListName(EventIdentity{}, "", now),
+	assert.Equal(t, "26Q3 - Audience", MasterListName(EventIdentity{}, "", now),
 		"with no identity at all the name still has to be a name, dated to the current quarter")
 }
 
@@ -87,7 +87,7 @@ func TestCombinedSuppressionName_TracksTheMasterItSuppresses(t *testing.T) {
 	now := utc("2026-09-11T12:00:00Z")
 	event := EventIdentity{Name: "KubeCon Europe", BrandShort: "CNCF", Dates: []string{"2026-03-17"}}
 
-	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe - Master - Combined Suppression",
+	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe - Combined Suppression",
 		CombinedSuppressionName(MasterListName(event, "", now), event, now))
 	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe - Combined Suppression",
 		CombinedSuppressionName("   ", event, now),

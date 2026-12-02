@@ -2105,6 +2105,10 @@ type AudienceComposeMasterInputRequestBody struct {
 	// Edition (event name with year) whose current registrants the master also
 	// excludes, through a list found or created by name
 	CurrentRegistrantsEvent *string `form:"current_registrants_event,omitempty" json:"current_registrants_event,omitempty" xml:"current_registrants_event,omitempty"`
+	// Further editions (event names with year, e.g. a co-located event) whose
+	// current registrants the master also excludes, one list found or created by
+	// name per edition
+	CurrentRegistrantsEvents []string `form:"current_registrants_events,omitempty" json:"current_registrants_events,omitempty" xml:"current_registrants_events,omitempty"`
 	// Record the composed master as this brief's built audience, stamped with the
 	// portal it was composed in
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
@@ -2130,6 +2134,10 @@ type AudienceAttachExistingInputRequestBody struct {
 	// Edition (event name with year) whose current registrants the send also
 	// suppresses, through a list found or created by name
 	CurrentRegistrantsEvent *string `form:"current_registrants_event,omitempty" json:"current_registrants_event,omitempty" xml:"current_registrants_event,omitempty"`
+	// Further editions (event names with year, e.g. a co-located event) whose
+	// current registrants the send also suppresses, one list found or created by
+	// name per edition
+	CurrentRegistrantsEvents []string `form:"current_registrants_events,omitempty" json:"current_registrants_events,omitempty" xml:"current_registrants_events,omitempty"`
 	// Operator-visible provenance for the recorded audience; derived from the
 	// master list when omitted
 	InclusionSummary *string `form:"inclusion_summary,omitempty" json:"inclusion_summary,omitempty" xml:"inclusion_summary,omitempty"`
@@ -7338,6 +7346,14 @@ func ValidateAudienceComposeMasterInputRequestBody(body *AudienceComposeMasterIn
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
 		}
 	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
 	if body.BriefID != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.brief_id", *body.BriefID, goa.FormatUUID))
 	}
@@ -7363,6 +7379,14 @@ func validateAudienceComposeMasterInputRequestBody(body *AudienceComposeMasterIn
 	if body.CurrentRegistrantsEvent != nil {
 		if utf8.RuneCountInString(*body.CurrentRegistrantsEvent) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
+		}
+	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
 		}
 	}
 	if body.BriefID != nil {
@@ -7391,6 +7415,14 @@ func ValidateAudienceAttachExistingInputRequestBody(body *AudienceAttachExisting
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
 		}
 	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
 	return
 }
 
@@ -7413,6 +7445,14 @@ func validateAudienceAttachExistingInputRequestBody(body *AudienceAttachExisting
 	if body.CurrentRegistrantsEvent != nil {
 		if utf8.RuneCountInString(*body.CurrentRegistrantsEvent) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
+		}
+	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
 		}
 	}
 	return

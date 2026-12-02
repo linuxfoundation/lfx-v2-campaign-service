@@ -3208,6 +3208,12 @@ func unmarshalAudienceComposeMasterInputRequestBodyToLfxv2campaignserviceaudienc
 			res.EventDates[i] = val
 		}
 	}
+	if v.CurrentRegistrantsEvents != nil {
+		res.CurrentRegistrantsEvents = make([]string, len(v.CurrentRegistrantsEvents))
+		for i, val := range v.CurrentRegistrantsEvents {
+			res.CurrentRegistrantsEvents[i] = val
+		}
+	}
 
 	return res
 }
@@ -3254,6 +3260,12 @@ func unmarshalAudienceAttachExistingInputRequestBodyToLfxv2campaignserviceaudien
 		res.SuppressionListIds = make([]string, len(v.SuppressionListIds))
 		for i, val := range v.SuppressionListIds {
 			res.SuppressionListIds[i] = val
+		}
+	}
+	if v.CurrentRegistrantsEvents != nil {
+		res.CurrentRegistrantsEvents = make([]string, len(v.CurrentRegistrantsEvents))
+		for i, val := range v.CurrentRegistrantsEvents {
+			res.CurrentRegistrantsEvents[i] = val
 		}
 	}
 

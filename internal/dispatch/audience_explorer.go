@@ -1565,9 +1565,11 @@ func (x *AudienceExplorer) ComposeMaster(ctx context.Context, projectID string, 
 	}
 
 	identity := audience.EventIdentity{Name: in.EventName, BrandShort: in.BrandShort, Dates: in.EventDates}
+	// The operator's name is used as given; the derived one is only the fallback for a blank
+	// field, and carries no "Master" tag: the name is the audience's, not the list kind's.
 	masterName := strings.TrimSpace(in.Name)
 	if masterName == "" {
-		masterName = audience.MasterListName(identity, "Master", x.now())
+		masterName = audience.MasterListName(identity, "", x.now())
 	}
 
 	// The exclusions resolve to STANDING lists the master excludes directly: the project's
@@ -1576,7 +1578,7 @@ func (x *AudienceExplorer) ComposeMaster(ctx context.Context, projectID string, 
 	// exists, so a failure here leaves nothing to reconcile -- both are found by name on a retry.
 	// The master repeats every exclusion on every inclusion branch, so its size is checked
 	// against MaxMasterFilterConditions from the resolved counts before anything is written.
-	standard, others, rerr := x.resolveSuppressions(ctx, client, projectID, include, exclude, in.CurrentRegistrantsEvent,
+	standard, others, rerr := x.resolveSuppressions(ctx, client, projectID, include, exclude, append([]string{in.CurrentRegistrantsEvent}, in.CurrentRegistrantsEvents...),
 		func(exclusions int) error { return audience.CheckMasterExpansion(len(include), exclusions) })
 	if rerr != nil {
 		return nil, fmt.Errorf("audience compose: %w", systemScopedHubSpot(rerr, fromSystem))
@@ -1654,7 +1656,7 @@ func (x *AudienceExplorer) ComposeMaster(ctx context.Context, projectID string, 
 // includeIDs are the lists the send goes to: one (the master_list_id form) or several (the
 // include_list_ids form, sent to directly with no composed master). The first is reported as
 // the outcome's Master, which the audience records as its platform_master_list_id.
-func (x *AudienceExplorer) AttachExisting(ctx context.Context, projectID string, includeIDs, suppressionIDs []string, registrantsEvent string) (outcome *audience.ComposeOutcome, err error) {
+func (x *AudienceExplorer) AttachExisting(ctx context.Context, projectID string, includeIDs, suppressionIDs []string, registrantsEvents []string) (outcome *audience.ComposeOutcome, err error) {
 	include := audience.UniqueIDs(includeIDs)
 	if len(include) == 0 {
 		return nil, audience.ErrNoInclusionLists
@@ -1721,7 +1723,7 @@ func (x *AudienceExplorer) AttachExisting(ctx context.Context, projectID string,
 		PortalID:      portalID,
 		Attached:      true,
 	}
-	standard, rest, rerr := x.resolveSuppressions(ctx, client, projectID, sourceIDs, suppress, registrantsEvent, nil)
+	standard, rest, rerr := x.resolveSuppressions(ctx, client, projectID, sourceIDs, suppress, registrantsEvents, nil)
 	if rerr != nil {
 		return nil, fmt.Errorf("audience attach: %w", rerr)
 	}

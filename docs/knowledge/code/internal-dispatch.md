@@ -5231,10 +5231,14 @@ an explicit `filterBranchType` (`{}` included), is never grown: its real
   because the union would exclude a list the operator unticked.
 - **Everything else stays its own entry** in `AttachedSuppressionIDs`: brand, event-specific and
   Exclude-marked lists.
-- **Current registrants.** With a registrants edition (event name with year), `findOrCreateStanding` (then `verifyRegistrantsList` for a list that already existed, BEFORE `growStandardList`, so an incompatible registrants list (409) never leaves the shared standing list grown)
+- **Current registrants.** With one or more registrants editions (event names with year: `current_registrants_event` plus the further `current_registrants_events`, merged by `audience.RegistrantsEditions`, so a co-located event such as ELC Asia beside OSS Japan gets its own list and one list keeps selecting exactly one edition), for each edition `findOrCreateStanding` (then `verifyRegistrantsList` for a list that already existed, BEFORE `growStandardList`, so an incompatible registrants list (409) never leaves the shared standing list grown)
   finds or creates `audience.CurrentRegistrantsName(edition)` from
-  `audience.CurrentRegistrantsFilter` (the registration custom event, `event_name` IS_EQUAL_TO the
-  edition) and appends it as its own entry. A list found under that name is reused only when it is
+  `audience.CurrentRegistrantsFilter` (the registration custom event, `event_name` CONTAINS the
+  edition's name AND CONTAINS its year: co-located events are recorded under one combined
+  event_name ending in the year, so an equality or a single contains on the events site's name
+  selected nobody) and appends it as its own entry. A list found under the name whose conditions
+  are not today's (`audience.RegistrantsFilterIsCurrentShape`) is this service's own and has its
+  filter rewritten in place (`UpdateListFilters`) before reuse. A list found under that name is reused only when it is
   a `DYNAMIC` contact list whose filter selects ALL of this edition's registrations and nobody else
   (`audience.RegistrantsListMatches`: `RegistrationEvidence`'s exclusive case for "nobody else",
   `CoveredEditions` for "all of it", which rejects an AND adding a condition beside the

@@ -82,17 +82,20 @@ func resolvedIDs(rows []audience.SuppressionRow) []string {
 // resolved (the standing list counting as one), after the reads and BEFORE the first write, so a
 // selection too large to compose is refused with nothing created or grown. Attach builds no
 // master filter and passes nil.
-func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubspot.Client, projectID string, include, suppress []string, registrantsEvent string, budget func(exclusions int) error) (*audience.ComposedList, []string, error) {
-	// The registrants filter depends only on the input, so it is built BEFORE the first write: a
-	// year-less edition must be a 400 with nothing created or rewritten in the portal.
-	edition := strings.TrimSpace(registrantsEvent)
-	var registrantsFilter json.RawMessage
-	if edition != "" {
+func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubspot.Client, projectID string, include, suppress []string, registrantsEvents []string, budget func(exclusions int) error) (*audience.ComposedList, []string, error) {
+	// The registrants filters depend only on the input, so they are built BEFORE the first
+	// write: a year-less edition must be a 400 with nothing created or rewritten in the portal.
+	// One list per edition: a co-located event's registrants live under their own edition name,
+	// and each list keeps selecting exactly one edition, which is what verifyRegistrantsList can
+	// prove about a list found by name.
+	editions := audience.RegistrantsEditions(registrantsEvents)
+	registrantsFilters := make([]json.RawMessage, len(editions))
+	for i, edition := range editions {
 		filter, err := audience.CurrentRegistrantsFilter(edition)
 		if err != nil {
 			return nil, nil, err
 		}
-		registrantsFilter = filter
+		registrantsFilters[i] = filter
 	}
 	const (
 		standingRole    = "the project's standing standard suppression list, which replaces the selected standard suppressions"
@@ -121,7 +124,8 @@ func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubs
 		standardIDs = resolvedIDs(rows)
 		useStandard, rest = audience.SplitStandardSuppressions(rest, standardIDs)
 	}
-	var standingHit, registrantsHit *hubspot.List
+	var standingHit *hubspot.List
+	registrantsHits := make([]*hubspot.List, len(editions))
 	if useStandard {
 		name := audience.StandardSuppressionName(projectID)
 		hit, err := exactList(ctx, client, name)
@@ -135,7 +139,7 @@ func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubs
 		}
 		standingHit = hit
 	}
-	if edition != "" {
+	for i, edition := range editions {
 		name := audience.CurrentRegistrantsName(edition)
 		hit, err := exactList(ctx, client, name)
 		if err != nil {
@@ -146,7 +150,7 @@ func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubs
 				return nil, nil, oerr
 			}
 		}
-		registrantsHit = hit
+		registrantsHits[i] = hit
 	}
 	// The budget counts DISTINCT resolved exclusions, so it runs after the name lookups: a
 	// standing list the request already names among its other exclusions is one condition,
@@ -157,21 +161,23 @@ func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubs
 		if useStandard && (standingHit == nil || !slices.Contains(rest, standingHit.ListID)) {
 			exclusions++
 		}
-		if edition != "" && (registrantsHit == nil || !slices.Contains(rest, registrantsHit.ListID)) {
-			exclusions++
+		for _, hit := range registrantsHits {
+			if hit == nil || !slices.Contains(rest, hit.ListID) {
+				exclusions++
+			}
 		}
 		if err := budget(exclusions); err != nil {
 			return nil, nil, err
 		}
 	}
 
-	// Obtain both lists: what the reads found, or a create -- and, when a create is refused or
+	// Obtain every list: what the reads found, or a create -- and, when a create is refused or
 	// unconfirmed, what the re-lookups recover. A created list is new and cannot be an
 	// inclusion, but a RECOVERED one can (search lag hid it from the read above), so every list
 	// obtained here is checked against include before either existing filter is touched: a
 	// rejected request must not grow the standing list every audience in the project excludes.
-	var standingFound, registrantsFound *hubspot.List
-	var standard, registrants *audience.ComposedList
+	var standingFound *hubspot.List
+	var standard *audience.ComposedList
 	if useStandard {
 		name := audience.StandardSuppressionName(projectID)
 		filter, err := audience.MasterListFilter(standardIDs)
@@ -187,25 +193,30 @@ func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubs
 			}
 		}
 	}
-	if edition != "" {
+	registrantsFound := make([]*hubspot.List, len(editions))
+	registrants := make([]*audience.ComposedList, len(editions))
+	for i, edition := range editions {
 		name := audience.CurrentRegistrantsName(edition)
 		var err error
-		if registrantsFound, registrants, err = x.findOrCreateStanding(ctx, client, projectID, name, registrantsFilter, registrantsHit); err != nil {
+		if registrantsFound[i], registrants[i], err = x.findOrCreateStanding(ctx, client, projectID, name, registrantsFilters[i], registrantsHits[i]); err != nil {
 			return nil, nil, fmt.Errorf("find or create current registrants list %q: %w", name, err)
 		}
-		if registrantsFound != nil {
-			if oerr := overlap(registrantsFound, registrantsFound.ListID, registrantsRole); oerr != nil {
+		if registrantsFound[i] != nil {
+			if oerr := overlap(registrantsFound[i], registrantsFound[i].ListID, registrantsRole); oerr != nil {
 				return nil, nil, oerr
 			}
 		}
 	}
 
-	// Only now verify and, for the standing list, grow. The registrants list is verified
+	// Only now verify and, for the standing list, grow. The registrants lists are verified
 	// first: growing changes a list existing audiences use, so it must be the last step a
 	// request can still be refused before.
-	if registrantsFound != nil {
+	for i, edition := range editions {
+		if registrantsFound[i] == nil {
+			continue
+		}
 		var err error
-		if registrants, err = x.verifyRegistrantsList(ctx, client, registrantsFound, edition); err != nil {
+		if registrants[i], err = x.verifyRegistrantsList(ctx, client, registrantsFound[i], edition); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -220,12 +231,15 @@ func (x *AudienceExplorer) resolveSuppressions(ctx context.Context, client *hubs
 			return nil, nil, oerr
 		}
 	}
-	if registrants != nil {
-		if oerr := overlap(nil, registrants.ListID, registrantsRole); oerr != nil {
+	for _, list := range registrants {
+		if list == nil {
+			continue
+		}
+		if oerr := overlap(nil, list.ListID, registrantsRole); oerr != nil {
 			return nil, nil, oerr
 		}
-		if !slices.Contains(rest, registrants.ListID) {
-			rest = append(rest, registrants.ListID)
+		if !slices.Contains(rest, list.ListID) {
+			rest = append(rest, list.ListID)
 		}
 	}
 	return standard, rest, nil
@@ -426,6 +440,22 @@ func (x *AudienceExplorer) verifyRegistrantsList(ctx context.Context, client *hu
 	if !audience.RegistrantsListMatches(current.FilterBranch, edition) {
 		return nil, &audience.StandingListConflictError{Name: current.Name, ListID: current.ListID,
 			Reason: fmt.Sprintf("has this edition's current-registrants list name but does not select exactly the registrants of %q", strings.TrimSpace(edition))}
+	}
+	// A list this service created under an earlier shape (an equality on the whole edition, or
+	// one contains on it) selects nobody for a co-located edition recorded under a combined
+	// event_name. It is provably this service's own list (name and shape), so its filter is
+	// brought up to today's name-and-year contains rather than reused as it is or refused.
+	if !audience.RegistrantsFilterIsCurrentShape(current.FilterBranch, edition) {
+		filter, ferr := audience.CurrentRegistrantsFilter(edition)
+		if ferr != nil {
+			return nil, ferr
+		}
+		if uerr := client.UpdateListFilters(ctx, current.ListID, filter); uerr != nil {
+			return nil, fmt.Errorf("update current registrants list %s to match by name: %w", current.ListID, uerr)
+		}
+		if current, err = client.GetList(ctx, current.ListID); err != nil {
+			return nil, fmt.Errorf("confirm current registrants list %s: %w", existing.ListID, err)
+		}
 	}
 	return &audience.ComposedList{ListRow: listRow(current)}, nil
 }

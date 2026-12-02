@@ -152,6 +152,10 @@ type AudienceAttachExistingInput struct {
 	// Edition (event name with year) whose current registrants the send also
 	// suppresses, through a list found or created by name
 	CurrentRegistrantsEvent *string
+	// Further editions (event names with year, e.g. a co-located event) whose
+	// current registrants the send also suppresses, one list found or created by
+	// name per edition
+	CurrentRegistrantsEvents []string
 	// Operator-visible provenance for the recorded audience; derived from the
 	// master list when omitted
 	InclusionSummary *string
@@ -205,6 +209,10 @@ type AudienceComposeMasterInput struct {
 	// Edition (event name with year) whose current registrants the master also
 	// excludes, through a list found or created by name
 	CurrentRegistrantsEvent *string
+	// Further editions (event names with year, e.g. a co-located event) whose
+	// current registrants the master also excludes, one list found or created by
+	// name per edition
+	CurrentRegistrantsEvents []string
 	// Record the composed master as this brief's built audience, stamped with the
 	// portal it was composed in
 	BriefID *string

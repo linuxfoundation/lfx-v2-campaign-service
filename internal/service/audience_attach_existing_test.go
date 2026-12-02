@@ -28,7 +28,7 @@ type attachExplorer struct {
 	err        error
 }
 
-func (f *attachExplorer) AttachExisting(_ context.Context, _ string, includeIDs, _ []string, _ string) (*audience.ComposeOutcome, error) {
+func (f *attachExplorer) AttachExisting(_ context.Context, _ string, includeIDs, _ []string, _ []string) (*audience.ComposeOutcome, error) {
 	f.calls++
 	f.includeIDs = includeIDs
 	if f.err != nil {

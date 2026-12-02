@@ -66,7 +66,7 @@ type AudienceExplorer interface {
 	// outcome to record. Its only creates are the project's standing standard suppression
 	// list and the edition's current-registrants list, both reused by name. includeIDs are the lists the send
 	// goes to; the first is reported as the outcome's Master, and every one is verified.
-	AttachExisting(ctx context.Context, projectID string, includeIDs, suppressionIDs []string, registrantsEvent string) (*audience.ComposeOutcome, error)
+	AttachExisting(ctx context.Context, projectID string, includeIDs, suppressionIDs []string, registrantsEvents []string) (*audience.ComposeOutcome, error)
 	RunQA(ctx context.Context, projectID, listRef, eventName, stage string, targetsEU, targetsCA bool, sendSuppressionIDs []string) (*audience.QaOutcome, error)
 	// InterpretCustom asks the model for draft criteria; it creates nothing.
 	InterpretCustom(ctx context.Context, projectID, request, eventURL string, answers []audience.CustomAnswer) (*audience.CustomInterpretOutcome, error)
@@ -568,7 +568,8 @@ func (s *AudienceExploreService) ComposeAudienceMaster(ctx context.Context, p *e
 		EventDates:         p.Compose.EventDates,
 		RecordUnderBriefID: briefID,
 
-		CurrentRegistrantsEvent: strings.TrimSpace(derefStr(p.Compose.CurrentRegistrantsEvent)),
+		CurrentRegistrantsEvent:  strings.TrimSpace(derefStr(p.Compose.CurrentRegistrantsEvent)),
+		CurrentRegistrantsEvents: p.Compose.CurrentRegistrantsEvents,
 	}
 	outcome, cerr := explorer.ComposeMaster(ctx, p.ProjectID, in)
 	if cerr != nil {
@@ -644,7 +645,7 @@ func (s *AudienceExploreService) AttachExistingAudience(ctx context.Context, p *
 	}
 
 	outcome, aerr := explorer.AttachExisting(ctx, p.ProjectID, includeIDs, p.Attach.SuppressionListIds,
-		strings.TrimSpace(derefStr(p.Attach.CurrentRegistrantsEvent)))
+		append([]string{strings.TrimSpace(derefStr(p.Attach.CurrentRegistrantsEvent))}, p.Attach.CurrentRegistrantsEvents...))
 	if aerr != nil {
 		return nil, composeErr(ctx, p.ProjectID, aerr)
 	}

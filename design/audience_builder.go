@@ -431,6 +431,10 @@ var AudienceComposeMasterInput = Type("audience-compose-master-input", func() {
 	Attribute("current_registrants_event", String, "Edition (event name with year) whose current registrants the master also excludes, through a list found or created by name", func() {
 		MaxLength(200)
 	})
+	Attribute("current_registrants_events", ArrayOf(String), "Further editions (event names with year, e.g. a co-located event) whose current registrants the master also excludes, one list found or created by name per edition", func() {
+		MaxLength(20)
+		Elem(func() { MaxLength(200) })
+	})
 	// brief_id turns compose from a pure create into a create-and-attach. It is optional
 	// because the builder is also used exploratorily, with no campaign to attach to --
 	// which is why these routes are scoped to the project rather than to a brief.
@@ -506,6 +510,10 @@ var AudienceAttachExistingInput = Type("audience-attach-existing-input", func() 
 	})
 	Attribute("current_registrants_event", String, "Edition (event name with year) whose current registrants the send also suppresses, through a list found or created by name", func() {
 		MaxLength(200)
+	})
+	Attribute("current_registrants_events", ArrayOf(String), "Further editions (event names with year, e.g. a co-located event) whose current registrants the send also suppresses, one list found or created by name per edition", func() {
+		MaxLength(20)
+		Elem(func() { MaxLength(200) })
 	})
 	Attribute("inclusion_summary", String, "Operator-visible provenance for the recorded audience; derived from the master list when omitted")
 	Required("brief_id")

@@ -492,7 +492,9 @@ the orchestration that calls HubSpot lives in [internal/dispatch](internal-dispa
 - **`builder_standard.go`** — the standing suppression lists: `StandardSuppressionName` (one per
   project, no date or fingerprint, so every audience reuses it; a project id too long for the name
   is cut and tagged with a short hash via `fitTagged`, as the registrants name is, so two long ids
-  sharing a prefix never share a list), `CurrentRegistrantsName` and
+  sharing a prefix never share a list), `RegistrantsEditions` (the editions a request names, merged
+  from the single and the further fields: trimmed, blanks and repeats dropped, order kept),
+  `CurrentRegistrantsName` and
   `CurrentRegistrantsFilter` (the edition's registrants via the registration custom event; an
   edition too long for the name is cut and tagged with a short hash of the whole edition),
   `RegistrantsListMatches` (the whole edition and nobody else: `RegistrationEvidence` exclusive AND

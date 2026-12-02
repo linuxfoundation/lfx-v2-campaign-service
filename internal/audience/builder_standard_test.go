@@ -30,13 +30,32 @@ func TestCurrentRegistrantsName(t *testing.T) {
 	assert.True(t, strings.HasSuffix(long, " - Current Registrants"))
 }
 
+func TestRegistrantsEditions(t *testing.T) {
+	assert.Equal(t, []string{"OSS Japan 2026", "ELC Asia 2026"},
+		RegistrantsEditions([]string{" OSS Japan 2026 ", "", "ELC Asia 2026", "OSS Japan 2026", "  "}))
+	assert.Empty(t, RegistrantsEditions(nil))
+	assert.Empty(t, RegistrantsEditions([]string{"", " "}))
+}
+
 func TestCurrentRegistrantsFilter(t *testing.T) {
 	raw, err := CurrentRegistrantsFilter("KubeCon NA 2026")
 	require.NoError(t, err)
 	s := string(raw)
 	assert.True(t, strings.HasPrefix(s, `{"filterBranchType":"OR"`))
 	assert.Contains(t, s, `"eventTypeId":"`+RegistrationEventTypeID+`"`)
-	assert.Contains(t, s, `"KubeCon NA 2026"`)
+	assert.NotContains(t, s, `"KubeCon NA 2026"`, "the edition is never one value: its name and year are separate contains")
+	assert.Contains(t, s, `"operator":"CONTAINS"`, "co-located events share one event_name, so the edition is matched by contains")
+	assert.NotContains(t, s, `IS_EQUAL_TO`)
+	assert.Contains(t, s, `"values":["KubeCon NA"]`, "the name and the year are separate contains: the year ends a combined co-located name")
+	assert.Contains(t, s, `"values":["2026"]`)
+	assert.True(t, RegistrantsFilterIsCurrentShape(raw, "KubeCon NA 2026"))
+	assert.False(t, RegistrantsFilterIsCurrentShape(raw, "KubeCon NA 2025"))
+	assert.Equal(t, []string{"KubeCon NA", "2026"}, RegistrantsFilterValues("KubeCon NA 2026"))
+	assert.Equal(t, []string{"Synthetic Summit2026"}, RegistrantsFilterValues("Synthetic Summit2026"), "a year that is not its own word is matched whole")
+	editions, exclusive := RegistrationEvidence(raw)
+	assert.True(t, exclusive, "QA reads the contains-on-a-yeared-edition shape as that edition")
+	assert.Equal(t, []string{"KubeCon NA 2026"}, editions)
+	assert.Equal(t, []string{"KubeCon NA 2026"}, CoveredEditions(raw))
 
 	// HubSpot refuses a nested branch under UNIFIED_EVENTS: the event_name filter must sit on
 	// the event node itself, as the custom builder's live-verified shape does.
@@ -55,8 +74,9 @@ func TestCurrentRegistrantsFilter(t *testing.T) {
 	event := root.FilterBranches[0].FilterBranches[0]
 	assert.Equal(t, "UNIFIED_EVENTS", event.FilterBranchType)
 	assert.Empty(t, event.FilterBranches)
-	require.Len(t, event.Filters, 1)
+	require.Len(t, event.Filters, 2)
 	assert.Equal(t, "event_name", event.Filters[0].Property)
+	assert.Equal(t, "event_name", event.Filters[1].Property)
 
 	_, err = CurrentRegistrantsFilter("  ")
 	assert.ErrorIs(t, err, ErrInvalidRequest, "an empty edition would match nobody and read as applied")
@@ -148,6 +168,39 @@ func TestRegistrantsListMatches(t *testing.T) {
 	assert.False(t, RegistrantsListMatches(ticketed, "KubeCon NA 2026"), "only speakers would be suppressed")
 }
 
+// The equality shape this service wrote before is still recognised as the edition's list, and
+// flagged so the caller rewrites it; a contains on a year-less value is not an edition at all.
+func TestRegistrantsListMatches_LegacyEqualityAndYearlessContains(t *testing.T) {
+	own, err := CurrentRegistrantsFilter("KubeCon NA 2026")
+	require.NoError(t, err)
+	assert.True(t, RegistrantsListMatches(own, "KubeCon NA 2026"))
+	for _, legacy := range []json.RawMessage{legacyRegistrantsFilter("IS_EQUAL_TO", "KubeCon NA 2026"), legacyRegistrantsFilter("CONTAINS", "KubeCon NA 2026")} {
+		assert.True(t, RegistrantsListMatches(legacy, "KubeCon NA 2026"), string(legacy))
+		assert.False(t, RegistrantsFilterIsCurrentShape(legacy, "KubeCon NA 2026"), string(legacy))
+	}
+	assert.False(t, RegistrantsFilterIsCurrentShape(nil, "KubeCon NA 2026"))
+
+	yearless := legacyRegistrantsFilter("CONTAINS", "KubeCon NA")
+	_, exclusive := RegistrationEvidence(yearless)
+	assert.False(t, exclusive, "a contains without a year spans editions")
+	assert.False(t, RegistrantsListMatches(yearless, "KubeCon NA"))
+
+	edition, ok := EditionFromContains([]string{"2026", "KubeCon NA"})
+	assert.True(t, ok)
+	assert.Equal(t, "KubeCon NA 2026", edition, "order does not matter")
+	_, ok = EditionFromContains([]string{"KubeCon NA", "Seoul"})
+	assert.False(t, ok, "two names narrow to nothing provable")
+	_, ok = EditionFromContains([]string{"2026", "2025"})
+	assert.False(t, ok)
+}
+
+// legacyRegistrantsFilter is the one-condition shape this service wrote before: op on the whole edition.
+func legacyRegistrantsFilter(op, edition string) json.RawMessage {
+	return json.RawMessage(`{"filterBranchType":"OR","filters":[],"filterBranches":[{"filterBranchType":"AND","filters":[],` +
+		`"filterBranches":[{"filterBranchType":"UNIFIED_EVENTS","operator":"HAS_COMPLETED","eventTypeId":"` + RegistrationEventTypeID + `","filterBranches":[],` +
+		`"filters":[{"filterType":"PROPERTY","property":"event_name","operation":{"operator":"` + op + `","values":["` + edition + `"],"operationType":"MULTISTRING","includeObjectsWithNoValueSet":false}}]}]}]}`)
+}
+
 func TestStandingFilterIsUnion(t *testing.T) {
 	union, err := MasterListFilter([]string{"1", "2"})
 	require.NoError(t, err)
@@ -198,17 +251,19 @@ func TestRegistrantsListMatches_ComparesStoredValuesExactly(t *testing.T) {
 	own, err := CurrentRegistrantsFilter("KubeCon NA 2026")
 	require.NoError(t, err)
 
-	padded := json.RawMessage(strings.Replace(string(own), `"KubeCon NA 2026"`, `" KubeCon NA 2026 "`, 1))
+	padded := json.RawMessage(strings.Replace(string(own), `"KubeCon NA"`, `" KubeCon NA "`, 1))
 	require.NotEqual(t, string(own), string(padded), "precondition: the value is present to pad")
 	editions, exclusive := RegistrationEvidence(padded)
 	require.True(t, exclusive)
 	require.Equal(t, []string{"KubeCon NA 2026"}, editions, "precondition: the QA reader trims it")
 	assert.False(t, RegistrantsListMatches(padded, "KubeCon NA 2026"))
 
-	twoCases := json.RawMessage(strings.Replace(string(own),
+	// Two equalities differing only in case, on the earlier whole-edition equality shape.
+	legacy := legacyRegistrantsFilter("IS_EQUAL_TO", "KubeCon NA 2026")
+	twoCases := json.RawMessage(strings.Replace(string(legacy),
 		`{"filterType":"PROPERTY","property":"event_name"`,
 		`{"filterType":"PROPERTY","property":"event_name","operation":{"operator":"IS_EQUAL_TO","includeObjectsWithNoValueSet":false,"values":["kubecon na 2026"],"operationType":"MULTISTRING"}},{"filterType":"PROPERTY","property":"event_name"`, 1))
-	require.NotEqual(t, string(own), string(twoCases), "precondition: a second equality was added")
+	require.NotEqual(t, string(legacy), string(twoCases), "precondition: a second equality was added")
 	editions, exclusive = RegistrationEvidence(twoCases)
 	require.True(t, exclusive)
 	require.Len(t, editions, 1, "precondition: the QA reader intersects them case-insensitively")

@@ -28,7 +28,7 @@ func TestDescribeRules_CurrentRegistrantsFilter(t *testing.T) {
 	if len(groups) != 1 || len(groups[0].Conditions) != 1 {
 		t.Fatalf("groups = %+v, want one group of one condition", groups)
 	}
-	want := "Registered for an event where event name is “KubeCon + CloudNativeCon North America 2026”"
+	want := "Registered for an event where event name contains “KubeCon + CloudNativeCon North America” and event name contains “2026”"
 	if got := groups[0].Conditions[0]; got != want {
 		t.Errorf("condition =\n  %q\nwant\n  %q", got, want)
 	}
@@ -226,7 +226,7 @@ func TestDescribeList_SummaryNamesKinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	d = DescribeList("2", "Registrants", 914, "DYNAMIC", "https://x", raw, DescribeLabels{})
-	if d.Summary != "Contacts matching one rule: registered for an event where event name is “AGNTCon + MCPCon Japan 2026”." {
+	if d.Summary != "Contacts matching one rule: registered for an event where event name contains “AGNTCon + MCPCon Japan” and event name contains “2026”." {
 		t.Errorf("summary = %q", d.Summary)
 	}
 }

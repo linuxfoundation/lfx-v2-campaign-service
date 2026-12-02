@@ -334,6 +334,37 @@ func (b qaBranch) exactEditions() ([]string, bool) {
 	if !strings.EqualFold(strings.TrimSpace(b.Operator), "HAS_COMPLETED") {
 		return nil, false
 	}
+	// CONTAINS conditions are the current-registrants shape (CurrentRegistrantsFilter):
+	// registrations record co-located events under one event_name, so an edition is selected
+	// by what every spelling of its name contains -- its name and its year, or one value that
+	// carries the year. Read as one edition (EditionFromContains); mixed with an equality, or
+	// in any other arrangement, they are not exact.
+	var contains []string
+	sawEquality := false
+	for _, f := range b.Filters {
+		if !strings.EqualFold(strings.TrimSpace(f.Property), "event_name") {
+			continue
+		}
+		switch strings.ToUpper(strings.TrimSpace(f.Operation.Operator)) {
+		case "CONTAINS":
+			if len(f.Operation.Values) != 1 {
+				return nil, false
+			}
+			contains = append(contains, f.Operation.Values[0])
+		default:
+			sawEquality = true
+		}
+	}
+	if len(contains) > 0 {
+		if sawEquality {
+			return nil, false
+		}
+		edition, ok := EditionFromContains(contains)
+		if !ok {
+			return nil, false
+		}
+		return []string{edition}, true
+	}
 	// The branch's conditions ALL hold, so several event_name equalities narrow each
 	// other: the editions are what every one of them allows, never their union.
 	var editions []string
