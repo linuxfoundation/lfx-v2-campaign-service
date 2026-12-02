@@ -1534,6 +1534,13 @@ window.
 
 ## Geo targeting (LFXV2-3283)
 
+**Who the criteria reach (#699).** Every channel create sets
+`geoTargetTypeSetting.positiveGeoTargetType`, from `CampaignInput.positiveGeoTargetType()`:
+`PRESENCE` unless the caller sends `GeoTargetType` `presence-or-interest`, which sends
+`PRESENCE_OR_INTEREST`. Any other value is refused in `preflightCampaignInput` by
+`validateGeoTargetType`, before the budget mutate. Google's own default is the permissive reading,
+so this client never leaves the setting out.
+
 `geo.go` owns location targeting for BOTH channels. Before it, neither create
 path attached location criteria: `CampaignInput` carried no geo field at all, so
 a campaign created through the service served wherever the ACCOUNT's defaults

@@ -2687,8 +2687,9 @@ geoTargets?: string[]           — OPTIONAL locations the campaign should serve
                                   the curated country map, and the one way a geo target can fail late.
                                   Country codes are verified locally in full and so always fail early.
 
-                                  Both channel creates set `geoTargetTypeSetting.positiveGeoTargetType`
-                                  to PRESENCE. Google's default is PRESENCE_OR_INTEREST, under which a
+                                  Every channel create sets `geoTargetTypeSetting.positiveGeoTargetType`
+                                  to PRESENCE unless `geoTargetType` (below) asks for
+                                  PRESENCE_OR_INTEREST. Google's default is PRESENCE_OR_INTEREST, under which a
                                   user anywhere in the world who merely shows INTEREST in the targeted
                                   country stays eligible — so criteria alone would attach targeting
                                   that does not restrict spend. It is set unconditionally, so a
@@ -2706,6 +2707,13 @@ geoTargets?: string[]           — OPTIONAL locations the campaign should serve
                                   That is the pre-LFXV2-3283 behaviour, preserved so callers predating
                                   this field keep working; the dispatcher logs a WARN when it happens.
                                   Supply it for any campaign with a target region.
+geoTargetType?: string          — OPTIONAL. Who the location criteria reach: `presence` (the default,
+                                  also when omitted or empty) serves only people IN the targeted
+                                  locations; `presence-or-interest` also serves people elsewhere who
+                                  show interest in them, sent as PRESENCE_OR_INTEREST (Google Ads
+                                  review finding I8). Every channel. Any other value fails the job
+                                  BEFORE any Google Ads request, so a misspelling never falls back to
+                                  PRESENCE while the caller believes the campaign was widened.
 excludedGeoTargets?: string[]   — OPTIONAL locations the campaign must NOT serve in (LFXV2-2665).
                                   Exactly the vocabulary, caps, case rules and dedupe of `geoTargets`
                                   above (country codes or raw constant ids, at most 500), attached as

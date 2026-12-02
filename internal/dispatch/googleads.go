@@ -500,6 +500,10 @@ type googleAdsConfig struct {
 	// than resolved: Google lets the exclusion win, so the campaign would silently not
 	// serve where the caller plainly asked it to.
 	ExcludedGeoTargets []string `json:"excludedGeoTargets"`
+	// GeoTargetType is "presence" (or absent: people in the targeted locations only, the
+	// default) or "presence-or-interest" (also people elsewhere interested in them). Applies
+	// to every channel; anything else is refused. See googleads.CampaignInput.GeoTargetType.
+	GeoTargetType string `json:"geoTargetType"`
 	// ProximityTargets are radius targets — serve within N miles/kilometres of a point.
 	// Refused on "demand-gen" alone, which attaches location criteria at the ad group
 	// level where this client has not verified proximity; "performance-max" takes
@@ -1156,6 +1160,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// place for both the create path and the ValidateCampaignInput call below rather
 		// than re-stated here where the two could drift.
 		ExcludedGeoTargets:       cfg.ExcludedGeoTargets,
+		GeoTargetType:            cfg.GeoTargetType,
 		ProximityTargets:         googleAdsProximityTargets(cfg.ProximityTargets),
 		Languages:                cfg.Languages,
 		AdSchedules:              googleAdsAdSchedules(cfg.AdSchedules),

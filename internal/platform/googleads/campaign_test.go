@@ -1525,3 +1525,43 @@ func TestCreateCampaign_RefusesAnImpossibleFlightWindow(t *testing.T) {
 		})
 	}
 }
+
+// A caller may widen location targeting to people interested in the locations (Google Ads review
+// finding I8). Asked for, the Search create sends PRESENCE_OR_INTEREST; omitted, it keeps PRESENCE
+// (TestCreateCampaign_RestrictsGeoToPresence).
+func TestCreateCampaign_SendsPresenceOrInterestWhenAsked(t *testing.T) {
+	var (
+		mu   sync.Mutex
+		body string
+	)
+	c := newCampaignClient(t, okBudget, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		body = string(b)
+		mu.Unlock()
+		okCampaign(w, r)
+	})
+
+	in := sampleInput()
+	in.GeoTargetType = GeoTargetTypePresenceOrInterest
+	if _, err := c.CreateCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !strings.Contains(body, `"positiveGeoTargetType":"PRESENCE_OR_INTEREST"`) {
+		t.Errorf("Search campaign create ignored GeoTargetType presence-or-interest.\nbody=%s", body)
+	}
+}
+
+func TestPositiveGeoTargetType(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                              geoTargetPresence,
+		GeoTargetTypePresence:           geoTargetPresence,
+		GeoTargetTypePresenceOrInterest: geoTargetPresenceOrInterest,
+	} {
+		if got := (CampaignInput{GeoTargetType: in}).positiveGeoTargetType(); got != want {
+			t.Errorf("GeoTargetType %q: got %q, want %q", in, got, want)
+		}
+	}
+}

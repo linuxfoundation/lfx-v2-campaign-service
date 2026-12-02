@@ -352,7 +352,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		AdvertisingChannelType:         advertisingChannelPerformanceMax,
 		CampaignBudget:                 budgetResource,
 		ContainsEuPoliticalAdvertising: euPoliticalAdvertisingNo,
-		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: geoTargetPresence},
+		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: in.positiveGeoTargetType()},
 		BrandGuidelinesEnabled:         false,
 		AssetAutomationSettings: []assetAutomationSetting{{
 			AssetAutomationType:   assetAutomationFinalURLExpansion,
