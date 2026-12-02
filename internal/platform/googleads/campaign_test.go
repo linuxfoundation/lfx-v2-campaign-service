@@ -1530,10 +1530,15 @@ func TestCreateCampaign_RefusesAnImpossibleFlightWindow(t *testing.T) {
 // finding I8). Asked for, the Search create sends PRESENCE_OR_INTEREST; omitted, it keeps PRESENCE
 // (TestCreateCampaign_RestrictsGeoToPresence).
 func TestCreateCampaign_SendsPresenceOrInterestWhenAsked(t *testing.T) {
-	var body string
+	var (
+		mu   sync.Mutex
+		body string
+	)
 	c := newCampaignClient(t, okBudget, func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
 		body = string(b)
+		mu.Unlock()
 		okCampaign(w, r)
 	})
 
@@ -1542,6 +1547,8 @@ func TestCreateCampaign_SendsPresenceOrInterestWhenAsked(t *testing.T) {
 	if _, err := c.CreateCampaign(context.Background(), in); err != nil {
 		t.Fatalf("CreateCampaign: %v", err)
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if !strings.Contains(body, `"positiveGeoTargetType":"PRESENCE_OR_INTEREST"`) {
 		t.Errorf("Search campaign create ignored GeoTargetType presence-or-interest.\nbody=%s", body)
 	}

@@ -411,6 +411,35 @@ func TestGoogleAds_GeoDepthConfigReachesCampaignCriteria(t *testing.T) {
 	}
 }
 
+// geoTargetType reaches the campaign create (Google Ads review finding I8): presence-or-interest
+// is sent as PRESENCE_OR_INTEREST, and an unknown value is refused before any write.
+func TestGoogleAds_GeoTargetTypeConfigReachesCampaignCreate(t *testing.T) {
+	opts, cap := targetingServers(t)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	cfg := json.RawMessage(`{"googleAdsConfig":{"budget":50,"geoTargets":["GB"],"geoTargetType":"presence-or-interest"}}`)
+	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	cap.mu.Lock()
+	campaigns := append([][]byte(nil), cap.campaigns...)
+	cap.mu.Unlock()
+	if len(campaigns) == 0 || !strings.Contains(string(campaigns[0]), `"positiveGeoTargetType":"PRESENCE_OR_INTEREST"`) {
+		t.Fatalf("cfg.GeoTargetType never reached the campaign create: %q", campaigns)
+	}
+
+	opts, cap = targetingServers(t)
+	d = NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	cfg = json.RawMessage(`{"googleAdsConfig":{"budget":50,"geoTargets":["GB"],"geoTargetType":"interest"}}`)
+	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg); err == nil || !strings.Contains(err.Error(), "geoTargetType") {
+		t.Fatalf("err = %v, want an unknown geoTargetType refused", err)
+	}
+	cap.mu.Lock()
+	defer cap.mu.Unlock()
+	if cap.sawBudget || len(cap.campaigns) > 0 {
+		t.Error("an unknown geoTargetType must be refused before the budget or campaign create")
+	}
+}
+
 // Language / schedule / device / demographics: all four reach the campaign-level
 // criteria mutate, in the client's documented order, with the bid-modifier pointer
 // preserved through the wire type.

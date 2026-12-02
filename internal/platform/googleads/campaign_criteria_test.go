@@ -981,6 +981,7 @@ func TestValidateCampaignInputKind_GeoTargetType(t *testing.T) {
 		{campaignKindDemandGen, creativeInput(fullCreative())},
 		{campaignKindDisplay, displayInput("https://cdn.example.com")},
 		{campaignKindPerformanceMax, pmaxInput(fullPMaxCreative())},
+		{campaignKindVideo, videoInput()},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			for _, ok := range []string{"", GeoTargetTypePresence, GeoTargetTypePresenceOrInterest} {

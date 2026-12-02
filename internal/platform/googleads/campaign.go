@@ -1004,7 +1004,9 @@ type campaignCreate struct {
 //
 // PRESENCE restricts delivery to people actually in the targeted locations. This is the same
 // class of trap as targetingSetting above: Google's default is the looser one, so silence is a
-// choice rather than an absence of one.
+// choice rather than an absence of one. Every create therefore sends PRESENCE unless the caller
+// opts in to PRESENCE_OR_INTEREST through CampaignInput.GeoTargetType; the permissive reading is
+// never the silent default.
 type geoTargetTypeSetting struct {
 	PositiveGeoTargetType string `json:"positiveGeoTargetType"`
 }
@@ -2289,6 +2291,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// unaffected (there are no location criteria for it to qualify), and a campaign that
 		// gains criteria later — by adoption, or by a human adding them in the Google Ads UI —
 		// then restricts by presence rather than silently reverting to the permissive default.
+		// PRESENCE_OR_INTEREST only when the caller asked for it (CampaignInput.GeoTargetType).
 		GeoTargetTypeSetting: geoTargetTypeSetting{PositiveGeoTargetType: in.positiveGeoTargetType()},
 		// Resolved in the preflight. With no BiddingStrategy supplied this is
 		// `manualCpc:{}` and nothing else — the exact payload this create sent before

@@ -1006,7 +1006,7 @@ create and the adoption path, so the recorded flight-window side is populated wh
 caller supplied a date and is nil only for rows predating the fields and callers that omit
 them.
 
-The LFXV2-2665 targeting, extension and ad-group fields — `excludedGeoTargets`,
+The LFXV2-2665 targeting, extension and ad-group fields — `excludedGeoTargets`, `geoTargetType` (#699),
 `proximityTargets`, `languages`, `adSchedules`, `deviceBidModifiers`, `excludedAgeRanges`,
 `excludedGenders`, `sitelinks`, `callouts`, `structuredSnippets` and `adGroups`, plus
 `geoTargets` now also carrying raw geo target constant ids (see
