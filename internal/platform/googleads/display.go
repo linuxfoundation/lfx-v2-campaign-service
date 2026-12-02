@@ -242,7 +242,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		CampaignBudget:                 budgetResource,
 		ContainsEuPoliticalAdvertising: euPoliticalAdvertisingNo,
 		NetworkSettings:                networkSettings{TargetContentNetwork: true},
-		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: geoTargetPresence},
+		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: in.positiveGeoTargetType()},
 		StartDateTime:                  pf.startDateTime,
 		EndDateTime:                    pf.endDateTime,
 		biddingFields:                  pf.bidding.fields(),

@@ -967,3 +967,32 @@ func TestValidateCampaignInputKind_RefusesSearchPartnersOffSearch(t *testing.T) 
 		t.Errorf("Search refused SearchPartners: %v", err)
 	}
 }
+
+// GeoTargetType takes "presence", "presence-or-interest" or nothing on every channel. Anything
+// else is refused before any request, so a misspelling cannot fall back to PRESENCE while the
+// caller believes the campaign was widened (Google Ads review finding I8).
+func TestValidateCampaignInputKind_GeoTargetType(t *testing.T) {
+	c := NewClient(testCreds(), testAccount(), WithClock(fixedClock()))
+	for _, tc := range []struct {
+		kind string
+		in   CampaignInput
+	}{
+		{campaignKindSearch, sampleInput()},
+		{campaignKindDemandGen, creativeInput(fullCreative())},
+		{campaignKindDisplay, displayInput("https://cdn.example.com")},
+		{campaignKindPerformanceMax, pmaxInput(fullPMaxCreative())},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			for _, ok := range []string{"", GeoTargetTypePresence, GeoTargetTypePresenceOrInterest} {
+				tc.in.GeoTargetType = ok
+				if err := c.ValidateCampaignInputKind(tc.kind, tc.in); err != nil {
+					t.Errorf("GeoTargetType %q refused: %v", ok, err)
+				}
+			}
+			tc.in.GeoTargetType = "interest"
+			if err := c.ValidateCampaignInputKind(tc.kind, tc.in); err == nil || !strings.Contains(err.Error(), `geoTargetType "interest" is not supported`) {
+				t.Errorf("err = %v, want an unknown GeoTargetType refused", err)
+			}
+		})
+	}
+}

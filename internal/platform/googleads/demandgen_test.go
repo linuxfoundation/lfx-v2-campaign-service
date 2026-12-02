@@ -443,6 +443,42 @@ func TestCreateDemandGenCampaign_RestrictsGeoToPresence(t *testing.T) {
 	}
 }
 
+// The Demand Gen half of GeoTargetType (Google Ads review finding I8): its campaign create is a
+// separate struct, so the Search case says nothing about it.
+func TestCreateDemandGenCampaign_SendsPresenceOrInterestWhenAsked(t *testing.T) {
+	var mu sync.Mutex
+	var paths []string
+	var bodies []map[string]any
+	srv := captureServer(t, &bodies, &paths, &mu)
+	t.Cleanup(srv.Close)
+
+	in := demandGenInput()
+	in.GeoTargetType = GeoTargetTypePresenceOrInterest
+	if _, err := newDemandGenClient(t, srv.URL).CreateDemandGenCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreateDemandGenCampaign: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	var found bool
+	for i, p := range paths {
+		if !strings.HasSuffix(p, "campaigns:mutate") {
+			continue
+		}
+		ops, _ := bodies[i]["operations"].([]any)
+		for _, op := range ops {
+			create, _ := op.(map[string]any)["create"].(map[string]any)
+			setting, _ := create["geoTargetTypeSetting"].(map[string]any)
+			if setting["positiveGeoTargetType"] == "PRESENCE_OR_INTEREST" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Errorf("Demand Gen campaign create ignored GeoTargetType presence-or-interest")
+	}
+}
+
 // TestCreateDemandGenCampaignSendsTheFlightWindow pins the half of the flight-window
 // feature that a Search-only test cannot reach.
 //

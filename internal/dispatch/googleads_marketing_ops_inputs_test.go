@@ -171,7 +171,7 @@ var sharedAccountUngatedFields = map[string]bool{
 	"path2": true, "keywords": true, "userInterests": true, "excludedPlacements": true,
 	"negativeKeywords": true, "searchPartners": true, "cpcBid": true, "biddingStrategy": true,
 	"targetCpa": true, "targetRoas": true, "startDate": true,
-	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "proximityTargets": true,
+	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
 	"languages": true, "adSchedules": true, "deviceBidModifiers": true, "excludedAgeRanges": true,
 	"excludedGenders": true, "excludedIncomeRanges": true, "excludedParentalStatuses": true,
 	"sitelinks": true, "callouts": true, "structuredSnippets": true, "callExtensions": true,

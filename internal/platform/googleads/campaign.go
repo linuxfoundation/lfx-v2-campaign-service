@@ -343,6 +343,13 @@ type CampaignInput struct {
 	// exclusion win, so the campaign would silently not serve where the caller
 	// plainly asked it to.
 	ExcludedGeoTargets []string
+	// GeoTargetType chooses who a location criterion reaches (Google Ads review finding I8):
+	// GeoTargetTypePresence ("presence", or empty) serves only people IN the targeted locations,
+	// GeoTargetTypePresenceOrInterest ("presence-or-interest") also serves people elsewhere who
+	// show interest in them. Empty keeps PRESENCE, as every campaign before this field; see
+	// geoTargetTypeSetting for why the permissive reading is never the silent default. Any other
+	// value is refused at preflight.
+	GeoTargetType string
 	// ProximityTargets are radius targets — "within N miles of this point" —
 	// expressed as decimal degrees plus a radius and an explicit unit. Optional.
 	//
@@ -1004,6 +1011,35 @@ type geoTargetTypeSetting struct {
 
 // geoTargetPresence restricts delivery to users physically present in the targeted locations.
 const geoTargetPresence = "PRESENCE"
+
+// geoTargetPresenceOrInterest also serves users elsewhere who show interest in the targeted
+// locations. Sent only when the caller asks for it through CampaignInput.GeoTargetType.
+const geoTargetPresenceOrInterest = "PRESENCE_OR_INTEREST"
+
+// The CampaignInput.GeoTargetType values a caller may send.
+const (
+	GeoTargetTypePresence           = "presence"
+	GeoTargetTypePresenceOrInterest = "presence-or-interest"
+)
+
+// positiveGeoTargetType is the Google value for in.GeoTargetType. Preflight has already refused
+// anything else, so every value but presence-or-interest reads as PRESENCE.
+func (in CampaignInput) positiveGeoTargetType() string {
+	if in.GeoTargetType == GeoTargetTypePresenceOrInterest {
+		return geoTargetPresenceOrInterest
+	}
+	return geoTargetPresence
+}
+
+// validateGeoTargetType refuses a GeoTargetType this client does not know, rather than letting a
+// misspelling fall back to PRESENCE while the caller believes they widened the campaign.
+func validateGeoTargetType(in CampaignInput) error {
+	switch in.GeoTargetType {
+	case "", GeoTargetTypePresence, GeoTargetTypePresenceOrInterest:
+		return nil
+	}
+	return fmt.Errorf("google-ads: geoTargetType %q is not supported; send %q, %q, or omit it", in.GeoTargetType, GeoTargetTypePresence, GeoTargetTypePresenceOrInterest)
+}
 
 // targetingSetting / targetRestriction declare, per targeting dimension, whether
 // a criterion of that dimension RESTRICTS delivery or only observes it (bids/
@@ -1885,6 +1921,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	if err := validateGeoTargetType(in); err != nil {
+		return nil, err
+	}
 	// Search partners are a Search network setting (#457): refused off Search, as the other
 	// Search-only fields are, so asking for them never validates and then does nothing.
 	if in.SearchPartners && kind != campaignKindSearch {
@@ -2250,7 +2289,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// unaffected (there are no location criteria for it to qualify), and a campaign that
 		// gains criteria later — by adoption, or by a human adding them in the Google Ads UI —
 		// then restricts by presence rather than silently reverting to the permissive default.
-		GeoTargetTypeSetting: geoTargetTypeSetting{PositiveGeoTargetType: geoTargetPresence},
+		GeoTargetTypeSetting: geoTargetTypeSetting{PositiveGeoTargetType: in.positiveGeoTargetType()},
 		// Resolved in the preflight. With no BiddingStrategy supplied this is
 		// `manualCpc:{}` and nothing else — the exact payload this create sent before
 		// the strategy was selectable.
