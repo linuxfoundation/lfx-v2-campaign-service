@@ -274,8 +274,9 @@ this pod's predecessor died mid-publish.
 - `PublishRaw` takes the same per-object lock as `Publish`, so a replayed message cannot
   interleave with a live one for the same resource.
 - Wired for **archiving a brief** — the terminal write with no "next write" to repair it, which
-  is the case that motivated this. The other write paths still publish directly; moving them
-  onto the outbox is mechanical follow-up now that the machinery exists.
+  is the case that motivated this. Every index write now goes through the outbox (brief and
+  campaign writes and `cmd/reindex`); nothing in production calls `Publisher.Publish`, so the
+  relay is the only sender on either subject.
 
 Publishes are also correct when they succeed, bounded so they cannot overrun shutdown, and
 serialized per resource so a late message cannot overwrite a newer one.
@@ -306,10 +307,12 @@ Any other value keeps the legacy subject, wait and reply handling.
   `message_id`, `object_type` and `object_id`. Alerting keys on that line; there is no metric.
   The claim and the predecessor check both skip failed rows, in both modes, so the row is never
   sent again and its resource's later rows proceed. `published_at` stays NULL, so the prune keeps
-  it. **To re-queue** one after fixing the cause, clear `failed_at` on that row. Do that only when
-  no later row for the same resource has been published since: otherwise the re-queued message is
-  older than what the index holds and would overwrite it. In that case, write the resource again
-  (or reindex it) instead.
+  it. **Never re-queue one by clearing `failed_at`.** The indexer contract says never to retry a
+  rejected request, and a cleared row is claimable at once, even while a later row for the same
+  resource is in flight (claimed and sent, `published_at` still NULL): the older message could
+  then land after it. After fixing the cause, run `cmd/reindex -project <slug> -kind <kind>`
+  (dry run first, then `-apply -relay-ready`). It enqueues the resource's current state as a new
+  row behind any pending one, so ordering holds, and re-running it is safe.
 - **Wait longer than the indexer.** The per-request wait is `INDEXER_REQUEST_TIMEOUT` (default
   `DefaultRequestTimeout`, 50s), which must exceed the `INDEXER_REQUEST_TIMEOUT` of the indexer
   in the same environment (indexer `docs/indexer-contract.md`, "Timeouts"). That is 48.2s at the
@@ -332,6 +335,14 @@ Any other value keeps the legacy subject, wait and reply handling.
   no pod resends the row, or lets the resource's next row through, until the indexer has given
   up on the first attempt (indexer contract, "Ordering": wait for one reply before sending the
   resource's next request). `TestLiveAbandonedRequestKeepsItsLease` pins it.
+- **No reconnect buffer.** With the switch on, `NewNATSPublisher` dials with
+  `nats.ReconnectBufSize(-1)`. nats.go otherwise buffers a request sent while the connection is
+  down and flushes it on reconnect; the request's timeout removes only the reply waiter, so the
+  indexer could receive it after its row was retried and the resource's next row applied.
+  Unbuffered, the request fails at once with `nats.ErrReconnectBufExceeded`, which the helper
+  reports as `Retry`. The access-check lookups share the connection and also fail at once while
+  it reconnects. `TestPublishRaw_RequestReplyIsNeverDeliveredAfterAReconnect` pins it. The
+  switch-off connection keeps the default buffer.
 - **Rollout.** Turn the switch on in an environment only after the first indexer release that
   answers `lfx.indexer.index.*` is live there, with `INDEXER_REQUEST_TIMEOUT` set past that
   indexer's timeout, and only after this service's rollout has finished (a pod from the
@@ -339,6 +350,19 @@ Any other value keeps the legacy subject, wait and reply handling.
   the helper reports no responders as `Retry`, and rows stay pending (nothing is lost), but the
   hourly-capped backoff can delay them up to an hour after the indexer arrives. A later change
   removes the legacy path once every environment has the switch on.
+- **Cutover: legacy delivery must be drained first.** On `lfx.index.*` a row counts as published
+  once JetStream stores it in the indexer's `index-events` stream, not once it is applied, and
+  the indexer can still apply it, or redeliver it after a failure, after a request/reply row for
+  the same resource has landed. The indexer has no stale-write guard, so an old update could
+  overwrite a newer delete. The flip is a rolling restart, so old and new pods would also deliver
+  both ways at once. Turn the switch on in three steps, the same rule the indexer contract sets
+  for moving off `lfx.fga-sync.*` ("Moving from `lfx.fga-sync.*`"):
+  1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
+     finish. Every relay is then idle and rows stay pending; nothing is lost.
+  2. Wait until the indexer's `index-events` consumer has acknowledged everything stored before
+     the pause: its acknowledgement floor is at or past the stream's last sequence when step 1
+     finished.
+  3. In one rollout, set `INDEXER_REQUEST_REPLY` to `"true"` and restore the token.
 - **No FGA operation is sent.** Nothing in this service publishes to `lfx.fga-sync.*`, so the
   request carries no `fga` block; access stays gated on the owning project's `campaign_manager`
   relation.

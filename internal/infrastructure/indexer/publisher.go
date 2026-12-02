@@ -168,12 +168,23 @@ func NewNATSPublisher(url string, opts ...PublisherOption) (Publisher, error) {
 	if url == "" {
 		return Noop{}, nil
 	}
-	conn, err := nats.Connect(url,
+	p := &NATSPublisher{}
+	for _, opt := range opts {
+		opt(p)
+	}
+	natsOpts := []nats.Option{
 		nats.Timeout(connectTimeout),
 		nats.DrainTimeout(DrainTimeout),
 		nats.MaxReconnects(-1), // reconnect forever; a broker restart must not permanently mute indexing
 		nats.RetryOnFailedConnect(true),
-	)
+	}
+	if p.requestReply {
+		// No reconnect buffer: a request sent while disconnected would otherwise be flushed on
+		// reconnect after its wait ran out, when its row may already have been retried and the
+		// resource's next row applied. Failing at once leaves the row pending for the backoff.
+		natsOpts = append(natsOpts, nats.ReconnectBufSize(-1))
+	}
+	conn, err := nats.Connect(url, natsOpts...)
 	if err != nil {
 		// Redact the URL in BOTH halves. Redacting only our own prefix is not enough: %w
 		// renders nats.go's error, and its URL-parse failures embed the ORIGINAL string —
@@ -182,15 +193,14 @@ func NewNATSPublisher(url string, opts ...PublisherOption) (Publisher, error) {
 		// so the credential cannot survive anywhere in the chain.
 		return Noop{}, fmt.Errorf("connect to nats at %s: %s", redactURL(url), scrubURL(err.Error(), url))
 	}
-	p := &NATSPublisher{conn: conn}
-	for _, opt := range opts {
-		opt(p)
-	}
+	p.conn = conn
 	return p, nil
 }
 
 // Conn returns the publisher's NATS connection, for the request/reply lookups other packages
 // make on the same broker (internal/infrastructure/accesscheck). Closing the publisher closes it.
+// With request/reply on it has no reconnect buffer, so those lookups also fail at once while it
+// is reconnecting.
 func (p *NATSPublisher) Conn() *nats.Conn {
 	return p.conn
 }

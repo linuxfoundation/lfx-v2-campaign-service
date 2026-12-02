@@ -1368,6 +1368,14 @@ app:
     # Before the indexer is there nothing answers: rows stay pending (nothing is lost), but
     # backoff can then delay them up to an hour after the indexer arrives. Set
     # INDEXER_REQUEST_TIMEOUT for that environment's indexer first.
+    #
+    # CUTOVER: a legacy row is "published" once JetStream stores it, not once the indexer
+    # applies it, so a legacy update still queued or redelivered can land after a newer
+    # request/reply delete. Never flip this in one rolling restart. First roll out an empty
+    # INDEXER_SERVICE_TOKEN (the relay idles; rows stay pending), wait until the indexer's
+    # index-events consumer has acknowledged everything stored before that pause, then set
+    # this to "true" and restore the token in one rollout. Every index write goes through the
+    # outbox, so the relay is this service's only sender on either subject.
     INDEXER_REQUEST_REPLY:
       value: "false"
 

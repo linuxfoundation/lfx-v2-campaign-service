@@ -14,8 +14,11 @@ but `"true"` the relay keeps today's subject, 3s wait and reply handling.
 - Failed state: migration 000061 adds a nullable `index_outbox.failed_at` (expand-only). The claim
   and the predecessor check skip failed rows in both modes, so a rejected row no longer blocks its
   resource's later rows. One ERROR line per failed row is the alert signal; there is no metric.
-  The prune is unchanged, so failed rows are kept. The concept page says how, and when it is
-  safe, to re-queue one.
+  The prune is unchanged, so failed rows are kept. Recovery is `cmd/reindex` for the resource,
+  never clearing `failed_at`: a later row may be in flight, and the indexer contract says never
+  to retry a rejected request.
+- No reconnect buffer with the switch on (`nats.ReconnectBufSize(-1)`): a request sent while
+  disconnected fails at once instead of being flushed on reconnect after its wait ran out.
 - Wait: `INDEXER_REQUEST_TIMEOUT`, default 50s, which must exceed the indexer's own timeout in the
   same environment (48.2s at its defaults, far longer with indexer audit on). The relay sizes its
   pass (wait + 70s) and lease (pass + 60s) from it, never below 120s and 180s; before this change
@@ -31,6 +34,7 @@ but `"true"` the relay keeps today's subject, 3s wait and reply handling.
 - Chart: `INDEXER_REQUEST_REPLY` (`"false"`) and `INDEXER_REQUEST_TIMEOUT` (`"50s"`), with a
   rollout-order comment: switch on only after an indexer release that answers
   `lfx.indexer.index.*` is live in the environment, with the timeout set past that indexer's, and
-  after this service's own rollout has finished.
+  after this service's own rollout has finished; and a cutover that pauses the relay and waits
+  for the indexer's `index-events` consumer to acknowledge everything stored before the pause.
 - Docs: "Request/reply delivery" in the indexer code page, plus its subject, lease, timeout and ACK
   passages.

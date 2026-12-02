@@ -617,6 +617,32 @@ func TestNewContainer_AllPathsInjectIndexer(t *testing.T) {
 	})
 }
 
+// newIndexPublisher is the only place INDEXER_REQUEST_REPLY and INDEXER_REQUEST_TIMEOUT reach
+// the publisher; without this a dropped option would leave a pod that ignores the switch.
+func TestNewIndexPublisher_WiresTheRequestReplySwitch(t *testing.T) {
+	const unreachableNATS = "nats://127.0.0.1:14222"
+	cases := []struct {
+		name   string
+		cfg    config.Config
+		wait   time.Duration
+		bufOff bool
+	}{
+		{name: "switch off keeps the legacy wait", cfg: config.Config{NATSUrl: unreachableNATS, IndexerRequestTimeout: 55 * time.Second}, wait: 3 * time.Second},
+		{name: "switch on uses the configured wait", cfg: config.Config{NATSUrl: unreachableNATS, IndexerRequestReply: true, IndexerRequestTimeout: 55 * time.Second}, wait: 55 * time.Second, bufOff: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := newIndexPublisher(&tc.cfg)
+			require.NoError(t, err)
+			t.Cleanup(p.Close)
+			np, ok := p.(*indexer.NATSPublisher)
+			require.True(t, ok, "a configured NATS URL must give a live publisher")
+			assert.Equal(t, tc.wait, np.RequestWait())
+			assert.Equal(t, tc.bufOff, np.Conn().Opts.ReconnectBufSize == -1)
+		})
+	}
+}
+
 // TestNewContainer_AllPathsInjectTheTokenVerifier is the indexer test's security twin and
 // fails louder: an unwired verifier REFUSES every request to that service. Goa wires each
 // service's JWTAuth separately and the degraded boot paths build their services

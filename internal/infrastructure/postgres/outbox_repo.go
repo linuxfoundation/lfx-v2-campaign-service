@@ -348,7 +348,7 @@ func (r *OutboxRepo) settle(ctx context.Context, c claimedRow, deliverErr error)
 		// The one signal for a failed row: there is no metric, so alerting keys on this line.
 		// Logged after the commit, and only when this pod's write moved the row, so a row is
 		// reported once.
-		slog.ErrorContext(ctx, "index message rejected by the indexer; moved to failed (clearing failed_at re-queues it, safe only while no later row for the object is published)",
+		slog.ErrorContext(ctx, "index message rejected by the indexer; moved to failed (fix the cause, then run cmd/reindex for the resource; never clear failed_at)",
 			"message_id", c.msg.ID, "object_type", c.msg.ObjectType, "object_id", c.msg.ObjectID,
 			"error", truncateErr(deliverErr.Error()))
 	}

@@ -250,7 +250,7 @@ func TestRecordFailureStampsTheAttemptTime(t *testing.T) {
 // TestFailedRowsLeaveTheClaim pins the failed state. A row the indexer rejected fails the same
 // way on every retry, so it is neither claimed again nor allowed to block its resource's later
 // rows through the predecessor check. It stays in the table (prune is unchanged, see
-// TestPruneNeverTouchesPendingRows) so an operator can inspect and re-queue it.
+// TestPruneNeverTouchesPendingRows) so an operator can inspect it.
 func TestFailedRowsLeaveTheClaim(t *testing.T) {
 	assert.Contains(t, drainClaimQuery, "o.failed_at IS NULL",
 		"a failed row must not be claimed again")

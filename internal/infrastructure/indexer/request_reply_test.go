@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"sync"
 	"testing"
 	"time"
@@ -182,6 +183,44 @@ func TestPublishRaw_RequestReplyCancelledMidRequestIsAbandoned(t *testing.T) {
 	assert.Equal(t, 1, got.count())
 	assert.ErrorIs(t, err, model.ErrIndexDeliveryAbandoned)
 	assert.NotErrorIs(t, err, model.ErrIndexMessageRejected)
+}
+
+// A request sent while the connection is down must fail at once rather than wait in nats.go's
+// reconnect buffer: cancelling it removes only the reply waiter, so a buffered request would
+// reach the indexer on reconnect, after its row was retried and possibly after a later row.
+func TestPublishRaw_RequestReplyIsNeverDeliveredAfterAReconnect(t *testing.T) {
+	opts := natsserver.DefaultTestOptions
+	opts.Port = -1
+	s := natsserver.RunServer(&opts)
+	port := s.Addr().(*net.TCPAddr).Port
+	p := newTestPublisher(t, s, WithRequestReply(300*time.Millisecond))
+
+	s.Shutdown()
+	require.Eventually(t, p.Conn().IsReconnecting, 5*time.Second, 10*time.Millisecond)
+
+	err := p.PublishRaw(context.Background(), ObjectTypeBrief, "b1", storedBrief(t))
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, nats.ErrReconnectBufExceeded, "the request must not be buffered")
+	assert.NotErrorIs(t, err, model.ErrIndexMessageRejected)
+	assert.NotErrorIs(t, err, model.ErrIndexDeliveryAbandoned)
+
+	opts.Port = port
+	s = natsserver.RunServer(&opts)
+	t.Cleanup(s.Shutdown)
+	got := respond(t, s, "lfx.indexer.index.>", "OK")
+	require.Eventually(t, p.Conn().IsConnected, 10*time.Second, 10*time.Millisecond)
+	require.NoError(t, p.Conn().Flush())
+	time.Sleep(200 * time.Millisecond)
+	assert.Zero(t, got.count(), "the failed request must never reach the indexer")
+}
+
+// Only request/reply delivery gives up the reconnect buffer; the switch-off connection keeps
+// nats.go's default.
+func TestNewNATSPublisher_ReconnectBufferFollowsTheSwitch(t *testing.T) {
+	s := runNATS(t)
+	assert.Equal(t, nats.DefaultReconnectBufSize, newTestPublisher(t, s).Conn().Opts.ReconnectBufSize)
+	assert.Equal(t, -1, newTestPublisher(t, s, WithRequestReply(0)).Conn().Opts.ReconnectBufSize)
 }
 
 // With the switch on, nothing reaches lfx.index.*.
