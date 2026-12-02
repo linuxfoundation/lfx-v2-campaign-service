@@ -85,6 +85,10 @@ func TestCurrentRegistrantsFilter(t *testing.T) {
 	assert.False(t, RegistrantsEditionOK("AGNTCon + MCPCon Japan"))
 	assert.True(t, RegistrantsEditionOK("AGNTCon + MCPCon Japan 2026"))
 	assert.True(t, RegistrantsEditionOK("Synthetic Summit2026"), "a year next to letters is still a year")
+	assert.False(t, RegistrantsEditionOK("2026"), "a bare year would select every event's registrants that year")
+	assert.False(t, RegistrantsEditionOK(" 2026 - "), "a year with only punctuation names no edition")
+	_, err = CurrentRegistrantsFilter("2026")
+	assert.Error(t, err, "no list is built for a bare year")
 	assert.False(t, RegistrantsEditionOK("Synthetic Summit 202612"), "a longer digit run is not a year")
 	assert.False(t, RegistrantsEditionOK("Synthetic Summit 2126"), "only 19xx/20xx")
 }

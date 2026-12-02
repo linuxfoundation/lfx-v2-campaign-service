@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -54,6 +55,11 @@ const (
 // warehouse resolver's rule, so "Synthetic Summit2026" carries one (a word-boundary regexp
 // would not see it) while a six-digit id does not.
 func RegistrantsEditionOK(editionName string) bool {
+	// A bare year names no edition: with the CONTAINS filter it would select every event's
+	// registrants for that year.
+	if !strings.ContainsFunc(editionName, unicode.IsLetter) {
+		return false
+	}
 	for i := 0; i+4 <= len(editionName); i++ {
 		c := editionName[i : i+4]
 		if (strings.HasPrefix(c, "19") || strings.HasPrefix(c, "20")) && isDigits(c) &&

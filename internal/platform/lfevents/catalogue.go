@@ -283,15 +283,17 @@ func (c *Catalogue) Match(pageURL string) (Event, bool) {
 }
 
 // Lookup is Match after making sure the listing is held, reading it if it is not. A listing
-// that cannot be read is simply no match: the caller falls back to what the page itself says.
-func (c *Catalogue) Lookup(ctx context.Context, pageURL string) (Event, bool) {
+// that cannot be read is no match, and its error is returned so the caller can tell a failed
+// read from a page the listing does not hold: only the second is a final answer.
+func (c *Catalogue) Lookup(ctx context.Context, pageURL string) (Event, bool, error) {
 	if c == nil || urlKey(pageURL) == "" {
-		return Event{}, false
+		return Event{}, false, nil
 	}
 	if _, _, err := c.Upcoming(ctx); err != nil {
-		return Event{}, false
+		return Event{}, false, err
 	}
-	return c.Match(pageURL)
+	e, ok := c.Match(pageURL)
+	return e, ok, nil
 }
 
 // urlKey reduces a page address to "host/path" for comparison, or "" when it is not an http

@@ -497,7 +497,10 @@ the orchestration that calls HubSpot lives in [internal/dispatch](internal-dispa
   `CurrentRegistrantsName` and
   `CurrentRegistrantsFilter` (the edition's registrants via the registration custom event; an
   edition too long for the name is cut and tagged with a short hash of the whole edition),
-  `RegistrantsListMatches` (the whole edition and nobody else: `RegistrationEvidence` exclusive AND
+  `RegistrantsListMatches` (the whole edition and nobody else: the unexported
+  `registrationEvidence(filter, true)`, which counts the name-and-year `CONTAINS` pair as exact so
+  the stored values can be pinned -- the public `RegistrationEvidence` QA reads reports that pair as
+  evidence for its edition but never as exclusive membership -- exclusive AND
   `CoveredEditions` exactly that edition, compared exactly with only the ends trimmed, every stored
   `event_name` value byte-equal to it (`eventNameValuesAre`: the QA readers trim and intersect
   case-insensitively, which reuse must not), and no

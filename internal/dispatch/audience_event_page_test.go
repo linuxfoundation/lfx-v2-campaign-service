@@ -34,12 +34,13 @@ func (f *countingFetcher) Fetch(context.Context, string) ([]byte, error) {
 type stubLookup struct {
 	event lfevents.Event
 	found bool
+	err   error
 	asked []string
 }
 
-func (s *stubLookup) Lookup(_ context.Context, pageURL string) (lfevents.Event, bool) {
+func (s *stubLookup) Lookup(_ context.Context, pageURL string) (lfevents.Event, bool, error) {
 	s.asked = append(s.asked, pageURL)
-	return s.event, s.found
+	return s.event, s.found, s.err
 }
 
 // failingResolver is a warehouse that does not answer.
@@ -142,12 +143,12 @@ type slowLookup struct {
 	ready bool
 }
 
-func (s *slowLookup) Lookup(ctx context.Context, _ string) (lfevents.Event, bool) {
+func (s *slowLookup) Lookup(ctx context.Context, _ string) (lfevents.Event, bool, error) {
 	if s.ready {
-		return s.event, true
+		return s.event, true, nil
 	}
 	<-ctx.Done()
-	return lfevents.Event{}, false
+	return lfevents.Event{}, false, ctx.Err()
 }
 
 func TestReadEventPage_DoesNotKeepAReadingWhoseLookupTimedOut(t *testing.T) {
@@ -165,6 +166,24 @@ func TestReadEventPage_DoesNotKeepAReadingWhoseLookupTimedOut(t *testing.T) {
 	page, err = x.readEventPage(context.Background(), syntheticPage)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"2027-03-09"}, page.identity.Dates, "the next reading asks the listing again")
+	assert.Equal(t, 2, fetcher.calls)
+}
+
+func TestReadEventPage_DoesNotKeepAReadingWhoseLookupFailedFast(t *testing.T) {
+	fetcher := &countingFetcher{}
+	lookup := &stubLookup{err: lfevents.ErrUnavailable}
+	x := pageExplorer(fetcher, eventurl.EventDetails{Name: "Synthetic Summit"}, nil)
+	x.SetEventCatalogue(lookup)
+
+	_, err := x.readEventPage(context.Background(), syntheticPage)
+	require.NoError(t, err, "the page's own reading is still an answer")
+
+	lookup.err = nil
+	lookup.found = true
+	lookup.event = lfevents.Event{Name: "Synthetic Summit", URL: syntheticPage, StartDate: "2027-03-09"}
+	page, err := x.readEventPage(context.Background(), syntheticPage)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2027-03-09"}, page.identity.Dates, "a failed listing read was cached as a final miss")
 	assert.Equal(t, 2, fetcher.calls)
 }
 

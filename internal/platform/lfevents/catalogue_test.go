@@ -390,7 +390,7 @@ func TestMatch_SkipsEventsThatHaveEndedSinceTheRead(t *testing.T) {
 	// Past Build & Ship Day (2027-01-20) with the site down, so the held copy still carries it.
 	srv.set(http.StatusBadGateway, "")
 	clock.advance(60 * 24 * time.Hour)
-	_, ok := c.Lookup(context.Background(), "https://events.example.org/build-ship-day/")
+	_, ok, _ := c.Lookup(context.Background(), "https://events.example.org/build-ship-day/")
 	require.False(t, ok, "an ended edition is not matched: its dates would overwrite the page's newer ones")
 	e, ok := c.Match("https://events.example.org/synthetic-summit-japan/")
 	require.True(t, ok, "an edition still to come is matched")

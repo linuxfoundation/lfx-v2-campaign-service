@@ -16,7 +16,7 @@ import (
 // eventLookup recognises an event page among the Linux Foundation's upcoming events. Satisfied
 // in production by lfevents.Catalogue.
 type eventLookup interface {
-	Lookup(ctx context.Context, pageURL string) (lfevents.Event, bool)
+	Lookup(ctx context.Context, pageURL string) (lfevents.Event, bool, error)
 }
 
 const (
@@ -148,8 +148,11 @@ func (x *AudienceExplorer) lookUpEvent(ctx context.Context, eventURL string) (ev
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	event, found = x.events.Lookup(ctx, eventURL)
-	return event, found, found || ctx.Err() == nil
+	event, found, err := x.events.Lookup(ctx, eventURL)
+	// Settled only on a match, or on a listing that was read and does not hold the page. A read
+	// that failed or timed out is no answer: the page's own reading is not kept, so the next
+	// request asks the listing again once it is back.
+	return event, found, found || (err == nil && ctx.Err() == nil)
 }
 
 // withListing overlays the listing's facts on the page's parsed details. Each is taken only
