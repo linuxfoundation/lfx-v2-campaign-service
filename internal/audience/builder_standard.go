@@ -128,15 +128,29 @@ func CurrentRegistrantsName(editionName string) string {
 // never a silent reuse.
 func RegistrantsListMatches(filter json.RawMessage, editionName string) bool {
 	want := strings.TrimSpace(editionName)
+	// The readers rebuild a name-and-year CONTAINS pair as "name year" (EditionFromContains),
+	// with one space, whatever separated the two in the requested edition: "KubeCon NA  2026"
+	// or "KubeCon NA\t2026" is written as "KubeCon NA" + "2026" and read back as
+	// "KubeCon NA 2026". The stored values are already pinned exactly above, so the rebuilt
+	// spelling is accepted beside the requested one; otherwise the service would refuse its own
+	// list on the next attach or compose.
+	rebuilt := want
+	if name, year, ok := SplitEditionYear(want); ok {
+		rebuilt = name + " " + year
+	}
 	only := func(editions []string) bool {
-		return len(editions) == 1 && strings.TrimSpace(editions[0]) == want
+		if len(editions) != 1 {
+			return false
+		}
+		got := strings.TrimSpace(editions[0])
+		return got == want || got == rebuilt
 	}
 	// The stored values must be exactly what this service writes for the edition: today's name
 	// and year pair, or the whole edition under the earlier shapes (see RegistrantsFilterIsCurrentShape).
 	if includesNoValueSet(filter) || (!eventNameValuesAre(filter, want) && !RegistrantsFilterIsCurrentShape(filter, want)) {
 		return false
 	}
-	editions, exclusive := RegistrationEvidence(filter)
+	editions, exclusive := registrationEvidence(filter, true)
 	return exclusive && only(editions) && only(CoveredEditions(filter))
 }
 
@@ -301,10 +315,15 @@ func SplitEditionYear(editionName string) (name, year string, ok bool) {
 		return "", "", false
 	}
 	name, year = strings.TrimSpace(editionName[:i]), editionName[i+1:]
-	if name == "" || len(year) != 4 || !isDigits(year) || !(strings.HasPrefix(year, "19") || strings.HasPrefix(year, "20")) {
+	if name == "" || !isEditionYear(year) {
 		return "", "", false
 	}
 	return name, year, true
+}
+
+// isEditionYear reports whether s is a 19xx or 20xx year.
+func isEditionYear(s string) bool {
+	return len(s) == 4 && isDigits(s) && (strings.HasPrefix(s, "19") || strings.HasPrefix(s, "20"))
 }
 
 // EditionFromContains is the edition a registration branch's CONTAINS values select, read the
@@ -318,7 +337,7 @@ func EditionFromContains(values []string) (string, bool) {
 		return v, RegistrantsEditionOK(v)
 	case 2:
 		a, b := strings.TrimSpace(values[0]), strings.TrimSpace(values[1])
-		isYear := func(s string) bool { return len(s) == 4 && isDigits(s) && (strings.HasPrefix(s, "19") || strings.HasPrefix(s, "20")) }
+		isYear := isEditionYear
 		switch {
 		case isYear(b) && a != "" && !isYear(a):
 			return a + " " + b, true

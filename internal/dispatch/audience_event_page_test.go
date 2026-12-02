@@ -6,6 +6,8 @@ package dispatch
 import (
 	"context"
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -131,6 +133,130 @@ func TestReadEventPage_TheListingSuppliesNameDatesAndPlace(t *testing.T) {
 	assert.Equal(t, "Synthetic Summit Japan 2027", audience.WithEventYear(page.identity.Name, page.identity.Dates),
 		"so the edition name carries the year its registrations are stored under")
 	assert.Equal(t, []string{syntheticPage}, lookup.asked)
+}
+
+// slowLookup does not answer until the caller's context ends, as a catalogue still reading a
+// cold listing does; once ready is set it answers at once.
+type slowLookup struct {
+	event lfevents.Event
+	ready bool
+}
+
+func (s *slowLookup) Lookup(ctx context.Context, _ string) (lfevents.Event, bool) {
+	if s.ready {
+		return s.event, true
+	}
+	<-ctx.Done()
+	return lfevents.Event{}, false
+}
+
+func TestReadEventPage_DoesNotKeepAReadingWhoseLookupTimedOut(t *testing.T) {
+	fetcher := &countingFetcher{}
+	lookup := &slowLookup{event: lfevents.Event{Name: "Synthetic Summit", URL: syntheticPage, StartDate: "2027-03-09"}}
+	x := pageExplorer(fetcher, eventurl.EventDetails{Name: "Synthetic Summit"}, nil)
+	x.SetEventCatalogue(lookup)
+	x.lookupTimeout = 10 * time.Millisecond
+
+	page, err := x.readEventPage(context.Background(), syntheticPage)
+	require.NoError(t, err, "the page's own reading is still an answer")
+	assert.Empty(t, page.identity.Dates, "the page itself gives no dates")
+
+	lookup.ready = true
+	page, err = x.readEventPage(context.Background(), syntheticPage)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2027-03-09"}, page.identity.Dates, "the next reading asks the listing again")
+	assert.Equal(t, 2, fetcher.calls)
+}
+
+func TestReadEventPage_KeepsAReadingOfAPageTheListingDoesNotHold(t *testing.T) {
+	fetcher := &countingFetcher{}
+	x := pageExplorer(fetcher, eventurl.EventDetails{Name: "Community Day"}, nil)
+	x.SetEventCatalogue(&stubLookup{})
+
+	for range 2 {
+		_, err := x.readEventPage(context.Background(), "https://community.example.org/day/")
+		require.NoError(t, err)
+	}
+	assert.Equal(t, 1, fetcher.calls, "a settled miss is a final answer and the reading is kept")
+}
+
+// gatedFetcher counts fetches and holds each one until release is closed.
+type gatedFetcher struct {
+	calls   atomic.Int32
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (f *gatedFetcher) Fetch(context.Context, string) ([]byte, error) {
+	f.calls.Add(1)
+	f.entered <- struct{}{}
+	<-f.release
+	return []byte("<html/>"), nil
+}
+
+// The draft and its opt-in discovery ask for the same page at once: they share one fetch and one
+// model call, and both get the reading.
+func TestReadEventPage_ConcurrentCallersShareOneReading(t *testing.T) {
+	fetcher := &gatedFetcher{entered: make(chan struct{}, 4), release: make(chan struct{})}
+	llm := &stubLLM{reply: `{"eventName":"","brandShort":"SYN","eventDates":[]}`}
+	x := pageExplorer(fetcher, eventurl.EventDetails{Name: "Synthetic Summit"}, llm)
+
+	const callers = 3
+	pages := make(chan eventPage, callers)
+	errs := make(chan error, callers)
+	var started sync.WaitGroup
+	for range callers {
+		started.Add(1)
+		go func() {
+			started.Done()
+			page, err := x.readEventPage(context.Background(), syntheticPage)
+			pages <- page
+			errs <- err
+		}()
+	}
+	started.Wait()
+	<-fetcher.entered
+	// Give the other callers time to join the read in progress before it finishes.
+	time.Sleep(50 * time.Millisecond)
+	close(fetcher.release)
+	for range callers {
+		require.NoError(t, <-errs)
+		assert.Equal(t, "SYN", (<-pages).identity.BrandShort)
+	}
+	assert.EqualValues(t, 1, fetcher.calls.Load(), "one fetch for every caller")
+	assert.Equal(t, 1, llm.called, "and one model call")
+}
+
+// A caller that gives up stops only its own wait: the shared reading finishes for the others
+// and is kept.
+func TestReadEventPage_ACallerThatGivesUpDoesNotAbortTheSharedReading(t *testing.T) {
+	fetcher := &gatedFetcher{entered: make(chan struct{}, 4), release: make(chan struct{})}
+	x := pageExplorer(fetcher, eventurl.EventDetails{Name: "Synthetic Summit"}, nil)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := x.readEventPage(ctx, syntheticPage)
+		done <- err
+	}()
+	<-fetcher.entered
+	cancel()
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(time.Second):
+		close(fetcher.release)
+		t.Fatal("a caller that gave up was still waiting on the page fetch")
+	}
+
+	close(fetcher.release)
+	require.Eventually(t, func() bool {
+		_, ok := x.cachedEventPage(syntheticPage)
+		return ok
+	}, time.Second, 5*time.Millisecond, "the reading carried on and was kept")
+	_, err := x.readEventPage(context.Background(), syntheticPage)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, fetcher.calls.Load())
 }
 
 func TestReadEventPage_APageNotInTheListingIsReadFromItsMarkup(t *testing.T) {

@@ -30,6 +30,10 @@ const (
 	// eventLookupTimeout bounds the catalogue lookup, which may read the events listing once.
 	// The lookup only improves on the page's own metadata, so it must not hold a draft up.
 	eventLookupTimeout = 4 * time.Second
+	// eventPageReadTimeout bounds one shared reading of a page: the page fetch (15s), the
+	// catalogue lookup and the model call (30s), with room to spare. The reading belongs to every
+	// caller waiting on it, so it is detached from each one's cancellation and bounded here.
+	eventPageReadTimeout = 60 * time.Second
 )
 
 // eventPage is one reading of an event page.
@@ -67,8 +71,15 @@ func (x *AudienceExplorer) EventCatalogueBound() bool { return x.events != nil }
 // dates at all, and an event with no dates gets no year, no past editions and no
 // current-registrants suppression.
 //
+// Callers asking for the same uncached page at once share one reading: the draft and its opt-in
+// discovery start together, and each would otherwise fetch the page and ask the model on its
+// own. The reading runs detached from any one caller, bounded by eventPageReadTimeout; each
+// caller waits on it under its own context, so one that gives up stops only its own wait.
+//
 // A reading is reused for eventPageTTL. Only a complete one is kept: a reading whose brand
-// extraction failed is returned but not cached, so the next call asks the model again.
+// extraction failed, or whose catalogue lookup ran out of time, is returned but not cached, so
+// the next call asks the model, or the listing, again. A lookup that timed out may have left a
+// read of the listing running that the next call finds finished.
 func (x *AudienceExplorer) readEventPage(ctx context.Context, eventURL string) (eventPage, error) {
 	if x.fetcher == nil || x.parser == nil {
 		return eventPage{}, audience.ErrEventPageUnavailable
@@ -77,13 +88,32 @@ func (x *AudienceExplorer) readEventPage(ctx context.Context, eventURL string) (
 	if page, ok := x.cachedEventPage(key); ok {
 		return page, nil
 	}
+	shared := x.pageReads.DoChan(key, func() (any, error) {
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventPageReadTimeout)
+		defer cancel()
+		return x.readEventPageUncached(rctx, key, eventURL)
+	})
+	select {
+	case res := <-shared:
+		if res.Err != nil {
+			return eventPage{}, res.Err
+		}
+		page, _ := res.Val.(eventPage)
+		return copyEventPage(page), nil
+	case <-ctx.Done():
+		return eventPage{}, ctx.Err()
+	}
+}
 
+// readEventPageUncached is readEventPage's reading, stored under key when it is complete.
+func (x *AudienceExplorer) readEventPageUncached(ctx context.Context, key, eventURL string) (eventPage, error) {
 	body, err := x.fetcher.Fetch(ctx, eventURL)
 	if err != nil {
 		return eventPage{}, err
 	}
 	details := x.parser.Parse(body)
-	if listed, ok := x.lookUpEvent(ctx, eventURL); ok {
+	listed, ok, settled := x.lookUpEvent(ctx, eventURL)
+	if ok {
 		details = withListing(details, listed)
 	}
 
@@ -99,20 +129,27 @@ func (x *AudienceExplorer) readEventPage(ctx context.Context, eventURL string) (
 		return eventPage{}, audience.ErrEventNameUnresolved
 	}
 	page := eventPage{identity: identity, location: sanitizeExtractedField(details.Location)}
-	if complete {
+	if complete && settled {
 		x.storeEventPage(key, page)
 	}
 	return page, nil
 }
 
-// lookUpEvent asks the listing for the event at eventURL, within eventLookupTimeout.
-func (x *AudienceExplorer) lookUpEvent(ctx context.Context, eventURL string) (lfevents.Event, bool) {
+// lookUpEvent asks the listing for the event at eventURL, within eventLookupTimeout. settled
+// is false when no event was found because the lookup ran out of time (or the caller gave
+// up), rather than because the listing does not hold the page: that answer is not final.
+func (x *AudienceExplorer) lookUpEvent(ctx context.Context, eventURL string) (event lfevents.Event, found, settled bool) {
 	if x.events == nil {
-		return lfevents.Event{}, false
+		return lfevents.Event{}, false, true
 	}
-	ctx, cancel := context.WithTimeout(ctx, eventLookupTimeout)
+	timeout := eventLookupTimeout
+	if x.lookupTimeout > 0 {
+		timeout = x.lookupTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return x.events.Lookup(ctx, eventURL)
+	event, found = x.events.Lookup(ctx, eventURL)
+	return event, found, found || ctx.Err() == nil
 }
 
 // withListing overlays the listing's facts on the page's parsed details. Each is taken only

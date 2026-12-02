@@ -39,8 +39,15 @@ audience from an event page reads the page and asks the model once, not once per
 
 - **Cache.** A reading is kept for `eventPageTTL` (10 minutes) in a map bounded at
   `eventPageMaxEntries` (64), keyed by the trimmed URL. Only a COMPLETE reading is kept: one whose
-  brand extraction failed is returned but not stored, so the next call asks the model again. The
-  cached value is copied on the way in and out, so a caller cannot change it.
+  brand extraction failed, or whose catalogue lookup ran out of time, is returned but not stored,
+  so the next call asks the model, or the now-warm listing, again. A settled miss (the listing does
+  not hold the page) is kept. The cached value is copied on the way in and out, so a caller cannot
+  change it.
+- **Concurrent callers share one reading.** A draft starts interpret and its opt-in discovery
+  together, so both used to miss the cache and fetch and ask the model twice. An uncached reading
+  runs once per URL through `pageReads` (singleflight), detached from any one caller and bounded
+  by `eventPageReadTimeout` (60 seconds); each caller waits under its own context, so one that
+  gives up stops only its own wait.
 - **The listing beats the markup.** When `SetEventCatalogue` has bound the upcoming-events listing
   ([internal/platform/lfevents](internal-platform-lfevents.md)) and the page is one of its events,
   the listed name, dates and place replace the parsed ones (`withListing`); each is taken only when

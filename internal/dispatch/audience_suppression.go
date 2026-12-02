@@ -429,23 +429,36 @@ func (x *AudienceExplorer) growStandardList(ctx context.Context, client *hubspot
 // name match is case-insensitive and anyone can create a list under any name, so reusing on the
 // name alone could suppress a different edition's registrants, only some of them, or nobody;
 // such a list is a StandingListConflictError naming it instead.
+//
+// A list this service created under an earlier shape is rewritten to today's, and the
+// confirming read after that write is checked exactly as the first read was: another writer may
+// have replaced the filter in between, and a list reported as this edition's suppression must
+// be one on the read the caller is handed. A rewrite that keeps being undone fails after
+// standingGrowAttempts writes, as growStandardList does.
 func (x *AudienceExplorer) verifyRegistrantsList(ctx context.Context, client *hubspot.Client, existing *hubspot.List, edition string) (*audience.ComposedList, error) {
 	current, err := client.GetList(ctx, existing.ListID)
 	if err != nil {
 		return nil, fmt.Errorf("read current registrants list %s: %w", existing.ListID, err)
 	}
-	if rerr := reusableStanding(current, "this edition's current-registrants list"); rerr != nil {
-		return nil, rerr
-	}
-	if !audience.RegistrantsListMatches(current.FilterBranch, edition) {
-		return nil, &audience.StandingListConflictError{Name: current.Name, ListID: current.ListID,
-			Reason: fmt.Sprintf("has this edition's current-registrants list name but does not select exactly the registrants of %q", strings.TrimSpace(edition))}
-	}
-	// A list this service created under an earlier shape (an equality on the whole edition, or
-	// one contains on it) selects nobody for a co-located edition recorded under a combined
-	// event_name. It is provably this service's own list (name and shape), so its filter is
-	// brought up to today's name-and-year contains rather than reused as it is or refused.
-	if !audience.RegistrantsFilterIsCurrentShape(current.FilterBranch, edition) {
+	for attempt := 1; ; attempt++ {
+		if rerr := reusableStanding(current, "this edition's current-registrants list"); rerr != nil {
+			return nil, rerr
+		}
+		if !audience.RegistrantsListMatches(current.FilterBranch, edition) {
+			return nil, &audience.StandingListConflictError{Name: current.Name, ListID: current.ListID,
+				Reason: fmt.Sprintf("has this edition's current-registrants list name but does not select exactly the registrants of %q", strings.TrimSpace(edition))}
+		}
+		if audience.RegistrantsFilterIsCurrentShape(current.FilterBranch, edition) {
+			return &audience.ComposedList{ListRow: listRow(current)}, nil
+		}
+		if attempt > standingGrowAttempts {
+			return nil, fmt.Errorf("current registrants list %s was replaced by another writer on each of %d attempts to update it; retry", current.ListID, standingGrowAttempts)
+		}
+		// A list this service created under an earlier shape (an equality on the whole edition,
+		// or one contains on it) selects nobody for a co-located edition recorded under a
+		// combined event_name. It is provably this service's own list (name and shape), so its
+		// filter is brought up to today's name-and-year contains rather than reused as it is or
+		// refused.
 		filter, ferr := audience.CurrentRegistrantsFilter(edition)
 		if ferr != nil {
 			return nil, ferr
@@ -457,5 +470,4 @@ func (x *AudienceExplorer) verifyRegistrantsList(ctx context.Context, client *hu
 			return nil, fmt.Errorf("confirm current registrants list %s: %w", existing.ListID, err)
 		}
 	}
-	return &audience.ComposedList{ListRow: listRow(current)}, nil
 }

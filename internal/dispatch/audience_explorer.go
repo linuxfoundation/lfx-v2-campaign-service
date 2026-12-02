@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/audience"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/eventurl"
@@ -92,6 +94,11 @@ type AudienceExplorer struct {
 	// pages holds recent readings of event pages; see readEventPage. Zero value is ready to use.
 	pagesMu sync.Mutex
 	pages   map[string]cachedEventPage
+	// pageReads shares one uncached reading of a page among the callers asking for it at once
+	// (the draft and its opt-in discovery start together). Zero value is ready to use.
+	pageReads singleflight.Group
+	// lookupTimeout overrides eventLookupTimeout when set. Tests use it.
+	lookupTimeout time.Duration
 }
 
 // sleepCtx waits d, or until ctx is done.
@@ -690,7 +697,7 @@ func (x *AudienceExplorer) ExistingMasterLists(ctx context.Context, projectID, e
 			if _, dup := seen[hit.ListID]; dup {
 				continue
 			}
-			if !audience.MatchesExistingMaster(hit.Name, keywords) {
+			if !audience.MatchesExistingMaster(hit.Name, brandShort, eventName, keywords) {
 				continue
 			}
 			seen[hit.ListID] = struct{}{}

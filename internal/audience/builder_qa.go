@@ -184,7 +184,19 @@ func PickNameMatches(ref string, hits []ListCandidate) (chosen *ListCandidate, a
 // then may a caller set the list's display name aside as evidence; otherwise an
 // unrestricted or membership branch can hold any edition's registrants, and the name
 // stays in play beside the editions.
+//
+// A name-and-year CONTAINS branch (CurrentRegistrantsFilter's shape) is positive evidence for
+// its edition but never exclusive: it also selects every co-located event recorded under the
+// same combined event_name ("Open Source Summit Japan + ... + Embedded Linux Conference Asia
+// 2026"), so the edition it names is not the list's whole membership.
 func RegistrationEvidence(raw json.RawMessage) (editions []string, exclusive bool) {
+	return registrationEvidence(raw, false)
+}
+
+// registrationEvidence is RegistrationEvidence. containsIsExact lets a CONTAINS branch count
+// toward exclusive, for RegistrantsListMatches alone: it pins the stored values to exactly what
+// CurrentRegistrantsFilter writes, and asks only whether every path runs through that branch.
+func registrationEvidence(raw json.RawMessage, containsIsExact bool) (editions []string, exclusive bool) {
 	var root qaBranch
 	if len(raw) == 0 || json.Unmarshal(raw, &root) != nil {
 		return nil, false
@@ -201,11 +213,26 @@ func RegistrationEvidence(raw json.RawMessage) (editions []string, exclusive boo
 			allExact = false
 			return
 		}
+		if !containsIsExact && b.matchesBySubstring() {
+			allExact = false
+		}
 		editions = append(editions, found...)
 	})
 	editions = UniqueIDs(editions)
 	exclusive = sawRegistration && allExact && len(editions) > 0 && root.everyPathRegistered()
 	return editions, exclusive
+}
+
+// matchesBySubstring reports whether the branch selects its edition through event_name CONTAINS
+// conditions, which also hold for a longer combined event_name.
+func (b qaBranch) matchesBySubstring() bool {
+	for _, f := range b.Filters {
+		if strings.EqualFold(strings.TrimSpace(f.Property), "event_name") &&
+			strings.EqualFold(strings.TrimSpace(f.Operation.Operator), "CONTAINS") {
+			return true
+		}
+	}
+	return false
 }
 
 // RegisteredEditions are the editions a list's tree selects when they are its WHOLE

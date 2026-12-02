@@ -35,7 +35,9 @@ page address is dropped. The listing carries no brand or project, so none is exp
 - After a failed read the held copy is served stale for `retryInterval` (one minute) without
   reaching the site again. Otherwise every request during an outage would start its own read,
   each waiting out `fetchTimeout` while holding a copy it could serve at once, and a fast failure
-  would be retried at request rate. A successful read clears it.
+  would be retried at request rate. With nothing held (a failed first read after a restart) the
+  same interval applies: the saved cause is returned as `ErrUnavailable` without a new read. A
+  successful read clears it.
 - "Upcoming" is re-judged on every read: an event whose last day has passed is dropped from a
   held copy, so a stale listing does not offer finished events.
 
@@ -43,7 +45,9 @@ page address is dropped. The listing carries no brand or project, so none is exp
 
 `Match` (cache only) and `Lookup` (reads the listing first if none is held) find the event whose
 page is a given URL, comparing host and path and ignoring scheme, `www.`, case, a trailing
-slash, query and fragment. `internal/dispatch` uses `Lookup` in `readEventPage` to take the
+slash, query and fragment. An event that has ended since the read is no match, as `Upcoming`
+would not list it: an events site reuses one page for every edition, and a held copy's past
+dates must not replace the page's newer ones. `internal/dispatch` uses `Lookup` in `readEventPage` to take the
 listing's name, dates and place in preference to the page's markup.
 
 ## Wiring

@@ -623,6 +623,50 @@ func TestAttachExisting_LegacyEqualityRegistrantsList_IsRewritten(t *testing.T) 
 	assert.True(t, audience.RegistrantsFilterIsCurrentShape(portal.filterOf("88"), edition))
 }
 
+// legacyRegistrantsFilter is the equality-on-the-whole-edition shape this service once wrote.
+func legacyRegistrantsFilter(edition string) json.RawMessage {
+	return json.RawMessage(`{"filterBranchType":"OR","filters":[],"filterBranches":[{"filterBranchType":"AND","filters":[],` +
+		`"filterBranches":[{"filterBranchType":"UNIFIED_EVENTS","operator":"HAS_COMPLETED","eventTypeId":"` + audience.RegistrationEventTypeID + `","filterBranches":[],` +
+		`"filters":[{"filterType":"PROPERTY","property":"event_name","operation":{"operator":"IS_EQUAL_TO","values":["` + edition + `"],"operationType":"MULTISTRING","includeObjectsWithNoValueSet":false}}]}]}]}`)
+}
+
+// Another writer points the list at a different edition between this service's rewrite and its
+// confirming read. The confirming read is checked like the first, so the list is a conflict,
+// not a suppression reported for an edition it no longer selects.
+func TestAttachExisting_RegistrantsListChangedAfterTheRewrite_IsAConflict(t *testing.T) {
+	portal, _ := standardPortal()
+	const edition = "Open Source Summit Japan 2026"
+	portal.byName[audience.CurrentRegistrantsName(edition)] = "88"
+	portal.filters["88"] = legacyRegistrantsFilter(edition)
+	other, err := audience.CurrentRegistrantsFilter("Open Source Summit Japan 2025")
+	require.NoError(t, err)
+	portal.afterUpdate = func(p *suppressionPortal, id string) { p.filters[id] = other }
+	x := composeExplorer(portal.serve(t).URL)
+
+	_, err = x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
+	require.ErrorIs(t, err, audience.ErrStandingListConflict)
+	_, updated := portal.writes()
+	assert.Equal(t, []string{"88"}, updated, "one rewrite, then the changed read is refused")
+}
+
+// A rewrite undone on every write fails after a bounded number of writes rather than report the
+// legacy filter as a working suppression.
+func TestAttachExisting_RegistrantsRewriteAlwaysUndone_FailsAfterBoundedWrites(t *testing.T) {
+	portal, _ := standardPortal()
+	const edition = "Open Source Summit Japan 2026"
+	legacy := legacyRegistrantsFilter(edition)
+	portal.byName[audience.CurrentRegistrantsName(edition)] = "88"
+	portal.filters["88"] = legacy
+	portal.afterUpdate = func(p *suppressionPortal, id string) { p.filters[id] = legacy }
+	x := composeExplorer(portal.serve(t).URL)
+
+	_, err := x.AttachExisting(context.Background(), "proj-1", []string{"31027"}, []string{"6001"}, []string{edition})
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, audience.ErrStandingListConflict)
+	_, updated := portal.writes()
+	assert.Len(t, updated, standingGrowAttempts)
+}
+
 func TestAttachExisting_RegistrantsListNotDynamic_IsAConflict(t *testing.T) {
 	portal, _ := standardPortal()
 	const edition = "KubeCon + CloudNativeCon Europe 2026"

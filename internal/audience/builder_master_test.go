@@ -71,7 +71,7 @@ func TestMasterListName_DropsBlankSegments(t *testing.T) {
 	event := EventIdentity{Name: "KubeCon Europe", BrandShort: "CNCF", Dates: []string{"2026-03-17"}}
 
 	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe", MasterListName(event, "", now),
-		"a blank suffix defaults to Master")
+		"a blank suffix adds nothing")
 	assert.Equal(t, "26Q1 - CNCF - KubeCon Europe - Combined Suppression",
 		MasterListName(event, "Combined Suppression", now))
 	assert.Equal(t, "26Q1 - KubeCon Europe",

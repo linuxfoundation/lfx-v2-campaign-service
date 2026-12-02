@@ -356,6 +356,49 @@ func TestUpcoming_AFailedReadIsNotRetriedOnEveryRequest(t *testing.T) {
 	require.False(t, stale, "a read that succeeds clears the stale mark")
 }
 
+func TestUpcoming_AColdFailureIsNotRetriedOnEveryRequest(t *testing.T) {
+	srv := newListingServer(t, "")
+	srv.set(http.StatusBadGateway, "upstream down")
+	clock := newClock()
+	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(clock.now))
+
+	for range 3 {
+		events, stale, err := c.Upcoming(context.Background())
+		require.ErrorIs(t, err, ErrUnavailable)
+		require.ErrorContains(t, err, "HTTP 502", "the saved cause is reported")
+		require.False(t, stale)
+		require.Nil(t, events)
+	}
+	require.EqualValues(t, 1, srv.hits.Load(), "with nothing held, a failed read still waits out the retry interval")
+
+	srv.set(http.StatusOK, sampleListing)
+	clock.advance(retryInterval)
+	events, stale, err := c.Upcoming(context.Background())
+	require.NoError(t, err)
+	require.False(t, stale)
+	require.Len(t, events, 3)
+	require.EqualValues(t, 2, srv.hits.Load(), "once the retry interval has passed the site is tried again")
+}
+
+func TestMatch_SkipsEventsThatHaveEndedSinceTheRead(t *testing.T) {
+	srv := newListingServer(t, sampleListing)
+	clock := newClock()
+	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(clock.now))
+	_, _, err := c.Upcoming(context.Background())
+	require.NoError(t, err)
+
+	// Past Build & Ship Day (2027-01-20) with the site down, so the held copy still carries it.
+	srv.set(http.StatusBadGateway, "")
+	clock.advance(60 * 24 * time.Hour)
+	_, ok := c.Lookup(context.Background(), "https://events.example.org/build-ship-day/")
+	require.False(t, ok, "an ended edition is not matched: its dates would overwrite the page's newer ones")
+	e, ok := c.Match("https://events.example.org/synthetic-summit-japan/")
+	require.True(t, ok, "an edition still to come is matched")
+	require.Equal(t, "Synthetic Summit Japan", e.Name)
+	_, ok = c.Match("https://events.example.org/undated-forum/")
+	require.True(t, ok, "an undated event has not ended")
+}
+
 func TestMatch_ComparesHostAndPathOnly(t *testing.T) {
 	srv := newListingServer(t, sampleListing)
 	c := NewCatalogue(srv.Client(), WithURL(srv.URL), WithClock(newClock().now))

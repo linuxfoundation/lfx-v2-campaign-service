@@ -53,8 +53,8 @@ func TestCurrentRegistrantsFilter(t *testing.T) {
 	assert.Equal(t, []string{"KubeCon NA", "2026"}, RegistrantsFilterValues("KubeCon NA 2026"))
 	assert.Equal(t, []string{"Synthetic Summit2026"}, RegistrantsFilterValues("Synthetic Summit2026"), "a year that is not its own word is matched whole")
 	editions, exclusive := RegistrationEvidence(raw)
-	assert.True(t, exclusive, "QA reads the contains-on-a-yeared-edition shape as that edition")
-	assert.Equal(t, []string{"KubeCon NA 2026"}, editions)
+	assert.Equal(t, []string{"KubeCon NA 2026"}, editions, "QA reads the contains-on-a-yeared-edition shape as that edition")
+	assert.False(t, exclusive, "but not as its whole membership: a co-located event's combined event_name contains it too")
 	assert.Equal(t, []string{"KubeCon NA 2026"}, CoveredEditions(raw))
 
 	// HubSpot refuses a nested branch under UNIFIED_EVENTS: the event_name filter must sit on
@@ -168,6 +168,23 @@ func TestRegistrantsListMatches(t *testing.T) {
 	assert.False(t, RegistrantsListMatches(ticketed, "KubeCon NA 2026"), "only speakers would be suppressed")
 }
 
+// An edition whose year is set off by more than one space, or a tab, is written as the same
+// name-and-year pair and read back with one space. The service's own list round-trips: it is
+// recognised, in today's shape, for the edition exactly as requested, and is not rewritten.
+func TestRegistrantsListMatches_OwnFilterRoundTripsWhateverSeparatesTheYear(t *testing.T) {
+	for _, edition := range []string{"KubeCon NA 2026", "KubeCon NA  2026", "KubeCon NA\t2026", " KubeCon NA \t 2026 "} {
+		own, err := CurrentRegistrantsFilter(edition)
+		require.NoError(t, err, "%q", edition)
+		assert.Equal(t, []string{"KubeCon NA", "2026"}, RegistrantsFilterValues(edition), "%q", edition)
+		assert.True(t, RegistrantsFilterIsCurrentShape(own, edition), "%q", edition)
+		assert.True(t, RegistrantsListMatches(own, edition), "%q: the service's own list is reused, not a 409", edition)
+	}
+	own, err := CurrentRegistrantsFilter("KubeCon NA  2026")
+	require.NoError(t, err)
+	assert.False(t, RegistrantsListMatches(own, "KubeCon NA 2025"), "another year is still another edition")
+	assert.False(t, RegistrantsListMatches(own, "KubeCon  NA 2026"), "a different name is still a different value")
+}
+
 // The equality shape this service wrote before is still recognised as the edition's list, and
 // flagged so the caller rewrites it; a contains on a year-less value is not an edition at all.
 func TestRegistrantsListMatches_LegacyEqualityAndYearlessContains(t *testing.T) {
@@ -253,7 +270,7 @@ func TestRegistrantsListMatches_ComparesStoredValuesExactly(t *testing.T) {
 
 	padded := json.RawMessage(strings.Replace(string(own), `"KubeCon NA"`, `" KubeCon NA "`, 1))
 	require.NotEqual(t, string(own), string(padded), "precondition: the value is present to pad")
-	editions, exclusive := RegistrationEvidence(padded)
+	editions, exclusive := registrationEvidence(padded, true)
 	require.True(t, exclusive)
 	require.Equal(t, []string{"KubeCon NA 2026"}, editions, "precondition: the QA reader trims it")
 	assert.False(t, RegistrantsListMatches(padded, "KubeCon NA 2026"))

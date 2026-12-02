@@ -157,11 +157,12 @@ func (c *Catalogue) Upcoming(ctx context.Context) (events []Event, stale bool, e
 		c.mu.Unlock()
 		return out, false, nil
 	}
-	if c.events != nil && now.Before(c.retryAfter) {
-		// The last read failed a moment ago: serve the held copy rather than read again.
-		out := c.upcomingLocked()
-		c.mu.Unlock()
-		return out, true, nil
+	if now.Before(c.retryAfter) {
+		// The last read failed a moment ago: serve the held copy, or with none held report that
+		// failure, rather than read again. A cold start during an outage would otherwise retry
+		// at request rate.
+		defer c.mu.Unlock()
+		return c.servedLocked(), c.events != nil, c.unavailableLocked()
 	}
 	wait := c.inflight
 	if wait == nil {
@@ -182,10 +183,7 @@ func (c *Catalogue) Upcoming(ctx context.Context) (events []Event, stale bool, e
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if c.events == nil {
-			if c.lastErr != "" {
-				return nil, false, fmt.Errorf("%w: %s", ErrUnavailable, c.lastErr)
-			}
-			return nil, false, ErrUnavailable
+			return nil, false, c.unavailableLocked()
 		}
 		return c.upcomingLocked(), c.now().Sub(c.fetched) >= cacheTTL, nil
 	case <-ctx.Done():
@@ -212,28 +210,59 @@ func (c *Catalogue) refresh(ctx context.Context, done chan struct{}) {
 	close(done)
 }
 
+// servedLocked is upcomingLocked, or nil when nothing is held. The caller holds c.mu.
+func (c *Catalogue) servedLocked() []Event {
+	if c.events == nil {
+		return nil
+	}
+	return c.upcomingLocked()
+}
+
+// unavailableLocked is the error for a caller with no copy to serve: nil when one is held,
+// otherwise ErrUnavailable carrying the last read's cause. The caller holds c.mu.
+func (c *Catalogue) unavailableLocked() error {
+	switch {
+	case c.events != nil:
+		return nil
+	case c.lastErr != "":
+		return fmt.Errorf("%w: %s", ErrUnavailable, c.lastErr)
+	default:
+		return ErrUnavailable
+	}
+}
+
 // upcomingLocked copies the held events, dropping any that ended before today. The listing is
 // held for an hour and served stale through an outage, so "upcoming" is re-judged on every
 // read rather than trusted from the moment of the fetch. The caller holds c.mu.
 func (c *Catalogue) upcomingLocked() []Event {
-	today := c.now().UTC().Format("2006-01-02")
+	today := c.today()
 	out := make([]Event, 0, len(c.events))
 	for _, e := range c.events {
-		last := e.EndDate
-		if last == "" {
-			last = e.StartDate
+		if !e.endedBefore(today) {
+			out = append(out, e)
 		}
-		if last != "" && last < today {
-			continue
-		}
-		out = append(out, e)
 	}
 	return out
 }
 
+// today is the catalogue clock's date as YYYY-MM-DD, in UTC.
+func (c *Catalogue) today() string { return c.now().UTC().Format("2006-01-02") }
+
+// endedBefore reports whether the event's last day (its end date, else its start date) is
+// before today, a YYYY-MM-DD date. An undated event has not ended.
+func (e Event) endedBefore(today string) bool {
+	last := e.EndDate
+	if last == "" {
+		last = e.StartDate
+	}
+	return last != "" && last < today
+}
+
 // Match finds the upcoming event whose page is pageURL, comparing host and path only and
 // ignoring scheme, "www.", case and a trailing slash. It reads the cache and never the
-// network: a caller enriching an event page wants a quick answer or none.
+// network: a caller enriching an event page wants a quick answer or none. An event that has
+// ended since the read is no match, as Upcoming would not list it: an event site reuses one
+// page for every edition, and the held copy's past dates must not stand in for the page's.
 func (c *Catalogue) Match(pageURL string) (Event, bool) {
 	if c == nil {
 		return Event{}, false
@@ -244,8 +273,9 @@ func (c *Catalogue) Match(pageURL string) (Event, bool) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	today := c.today()
 	for _, e := range c.events {
-		if urlKey(e.URL) == key {
+		if urlKey(e.URL) == key && !e.endedBefore(today) {
 			return e, true
 		}
 	}
