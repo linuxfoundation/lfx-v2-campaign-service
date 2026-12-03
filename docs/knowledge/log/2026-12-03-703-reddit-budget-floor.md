@@ -13,5 +13,7 @@ nudged flight, and `RedditDispatcher.PreflightCreate` applies it through
 names the smallest budget that passes, or says to shorten the flight. Test fixtures that used
 $50 over a 30-day flight now use $150.
 
-Still open on #703: logging Reddit's structured 4xx reason (code, field, message) without the
-raw body.
+`docs/api-catalog.md` states the rule on `redditConfig.budgetUsd`.
+
+Still open on #703: holding budget edits (`WriteBudget`, `BudgetMicros`) to the same floor, and
+logging Reddit's structured 4xx reason (code, field, message) without the raw body.

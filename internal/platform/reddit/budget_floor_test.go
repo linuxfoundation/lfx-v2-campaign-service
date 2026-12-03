@@ -31,7 +31,7 @@ func TestValidateBudgetFloor(t *testing.T) {
 		// Prod, 1 Dec 2026: $150 over 30 Nov -> 30 Dec was accepted, $100 over 283 days refused.
 		{"accepted prod create, exactly $5 a day", 150, GoalTypeLifetimeSpend, "2026-11-30T00:00:00Z", "2026-12-30T00:00:00Z", ""},
 		{"accepted prod create, start nudged into day one", 150, GoalTypeLifetimeSpend, "2026-11-30T23:33:10Z", "2026-12-30T00:00:00Z", ""},
-		{"refused prod create", 100, GoalTypeLifetimeSpend, "2026-11-30T23:33:10Z", "2027-09-09T00:00:00Z", "raise the budget to at least $1"},
+		{"refused prod create", 100, GoalTypeLifetimeSpend, "2026-11-30T23:33:10Z", "2027-09-09T00:00:00Z", "raise the budget to at least $1410.10 or shorten the flight"},
 		{"one cent short", 149.99, GoalTypeLifetimeSpend, "2026-11-30T00:00:00Z", "2026-12-30T00:00:00Z", "below Reddit's minimum of $5 a day; raise the budget to at least $150.00 or shorten the flight"},
 		{"daily at the minimum", 5, GoalTypeDailySpend, "2026-11-30T00:00:00Z", "2027-09-09T00:00:00Z", ""},
 		{"daily under the minimum", 4.99, GoalTypeDailySpend, "2026-11-30T00:00:00Z", "2027-09-09T00:00:00Z", "daily budget $4.99 is below Reddit's minimum of $5 a day"},

@@ -60,7 +60,8 @@ func (d *RedditDispatcher) WriteBudget(ctx context.Context, projectID string, pl
 
 	// The AMOUNT is validated before any credential is resolved or any call is made: it is a
 	// pure function of the request, through the SAME bound and rounding the create path uses,
-	// and a refusal is a permanent request fault (400), not an upstream one.
+	// and a refusal is a permanent request fault (400), not an upstream one. Reddit's $5 daily
+	// minimum, which the create path checks against the flight (#703), is not applied here yet.
 	micros, err := reddit.BudgetMicros(budget.Amount)
 	if err != nil {
 		if reason, ok := reddit.BudgetAmountReason(err); ok {

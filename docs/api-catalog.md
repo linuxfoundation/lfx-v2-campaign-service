@@ -655,6 +655,14 @@ budgetUsd: number               — LIFETIME spend cap in USD (a per-day cap wit
                                   round to at least one micro-dollar; NaN/Inf/non-positive is
                                   rejected during dispatch (a pre-create job failure, since
                                   CreateCampaigns is async). Omitting it fails the platform job.
+                                  Reddit's $5 daily minimum (#703): a lifetime budget must be at
+                                  least $5 x the flight in fractional days, from the effective
+                                  start (00:00 UTC of startDate, or now plus the start buffer once
+                                  that has passed) to 00:00 UTC of endDate, so endDate itself is
+                                  not a day of the flight; a budgetType "daily" budget must be at
+                                  least $5. Below that is a synchronous **400** before any job
+                                  exists ("invalid campaign config: redditConfig.budgetUsd: ...");
+                                  the sentence names the smallest budget that passes.
 budgetType?: string             — OPTIONAL pacing of budgetUsd (#549 gap 9): "lifetime" (the default,
                                   goal_type LIFETIME_SPEND) | "daily" (goal_type DAILY_SPEND),
                                   case-insensitive. The campaign row records the same budget_type.
