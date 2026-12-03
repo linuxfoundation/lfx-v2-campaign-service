@@ -67,6 +67,21 @@ func TestValidateBudgetFloorDates(t *testing.T) {
 	if err := ValidateBudgetFloorDates(4, "daily", "2026-12-01", "2027-09-09", now); err == nil || !strings.Contains(err.Error(), "daily budget $4.00") {
 		t.Fatalf("daily: err = %v, want the daily refusal", err)
 	}
+	// The nudged start is truncated to the second, as CreateCampaign sends it. A budget exactly at
+	// the floor for the truncated flight passes at 0.999s past the second: measured from the
+	// untruncated instant the flight would be shorter and the floor lower, admitting budgets the
+	// client's later, truncated start could refuse.
+	frac := utc("2099-07-31T00:00:00Z").Add(999 * time.Millisecond)
+	start := frac.Add(redditPastStartBuffer).Truncate(time.Second)
+	floor := MinDailySpendUSD * utc("2099-08-31T00:00:00Z").Sub(start).Hours() / 24
+	if err := ValidateBudgetFloorDates(floor, "", "2099-07-31", "2099-08-31", frac); err != nil {
+		t.Fatalf("budget at the truncated floor: want accepted, got %v", err)
+	}
+	// Between the two floors (the untruncated one is about $0.00006 lower): refused only when the
+	// start is truncated, which is the regression this pins.
+	if err := ValidateBudgetFloorDates(floor-0.00003, "", "2099-07-31", "2099-08-31", frac); err == nil {
+		t.Fatal("a budget under the truncated floor but over the untruncated one: want refused")
+	}
 	// Inputs other checks own are left to them.
 	for _, tc := range [][3]string{{"weekly", "2026-12-01", "2027-09-09"}, {"", "not-a-date", "2027-09-09"}, {"", "2026-12-01", "2027-02-31"}} {
 		if err := ValidateBudgetFloorDates(1, tc[0], tc[1], tc[2], now); err != nil {

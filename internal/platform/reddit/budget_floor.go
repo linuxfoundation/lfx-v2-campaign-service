@@ -69,7 +69,9 @@ func ValidateBudgetFloor(budgetUSD float64, goalType string, start, end time.Tim
 // budgetType, for a caller (the dispatch preflight) that checks before any client exists. It
 // derives the flight the way CreateCampaign sends it: start_time is 00:00 UTC of the start date,
 // nudged to now+redditPastStartBuffer when that is earlier, and end_time is 00:00 UTC of the end
-// date. Dates that do not parse, an end not after the effective start, and a budgetType
+// date. The nudged start is truncated to the whole second, as toRedditTimestamp sends it, so the
+// job's own start (taken later, truncated the same way) is never earlier than this one: the flight
+// it measures is never longer, and a budget admitted here is never refused there. Dates that do not parse, an end not after the effective start, and a budgetType
 // ResolveBudgetGoalType refuses are left to CreateCampaign and checkRedditBudgetType.
 func ValidateBudgetFloorDates(budgetUSD float64, budgetType, startDate, endDate string, now time.Time) error {
 	goalType, err := ResolveBudgetGoalType(budgetType)
@@ -84,7 +86,7 @@ func ValidateBudgetFloorDates(budgetUSD float64, budgetType, startDate, endDate 
 	if err != nil {
 		return nil
 	}
-	if horizon := now.UTC().Add(redditPastStartBuffer); start.Before(horizon) {
+	if horizon := now.UTC().Add(redditPastStartBuffer).Truncate(time.Second); start.Before(horizon) {
 		start = horizon
 	}
 	return ValidateBudgetFloor(budgetUSD, goalType, start, end)
