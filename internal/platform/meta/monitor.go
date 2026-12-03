@@ -247,8 +247,12 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 			// pausing and resuming only the campaign moves the campaign's updated_time but not
 			// its ad sets', which still read ACTIVE — so the paused days would be counted as days
 			// that should have spent (a false underspend). A campaign edited in the window has
-			// no ad-set budget either; it stays unknown.
-			if currencyKnown && !row.FetchFailed && !budgetEdited && !positiveMinor(cm.DailyMinor) && !positiveMinor(cm.LifetimeMinor) {
+			// no ad-set budget either; it stays unknown. Only an ACTIVE campaign is queued: the
+			// fallback counts ad sets whose effective_status is ACTIVE, and under a PAUSED
+			// campaign every ad set is CAMPAIGN_PAUSED, so it could never supply a budget. Queuing
+			// one would cost an ad-set read that can fail the whole monitor and gain nothing
+			// (#707 review: every campaign this service creates is PAUSED with ad-set budgets).
+			if row.Status == StatusActive && currencyKnown && !row.FetchFailed && !budgetEdited && !positiveMinor(cm.DailyMinor) && !positiveMinor(cm.LifetimeMinor) {
 				needAdSetBudget = append(needAdSetBudget, len(rows))
 			}
 			rows = append(rows, row)

@@ -288,7 +288,7 @@ clicks" rule to catch it instead (**fixed**; gated on an impressions floor
 like the other three platforms, so a 0% CTR now fires and an unserved
 campaign does not).
 
-Meta has two deliberate departures rather than the usual verbatim port. Its
+Meta has three deliberate departures rather than the usual verbatim port. Its
 pagination is the first — the legacy BFF silently truncates past 100
 campaigns, which is a data-completeness defect rather than a threshold
 quirk, so the port paginates fully instead of copying the bug. Its insights
@@ -296,7 +296,13 @@ window is the second: the BFF's `getMetaAnalytics` hardcoded
 `date_preset=last_30d`, ignoring its own caller-supplied `days` entirely (a
 `days=7` request silently got 30 days of spend) — a data-correctness bug,
 not a threshold/labeling quirk, so the port renders an explicit
-`time_range` from the caller's `days` instead.
+`time_range` from the caller's `days` instead. Its campaign filter is the
+third (#707): the BFF kept a campaign only when it delivered or was ACTIVE,
+which hid every PAUSED campaign this service creates, so the port lists
+PAUSED campaigns too, and only the account-wide read still leaves out the
+undelivered ones (`Orchestrator.dropUndeliveredPausedMetaRows`). A PAUSED
+campaign is never sent to the ad-set budget fallback, which counts only
+ACTIVE ad sets.
 
 A third, caught by local review rather than the differential diff: the Meta
 client's monitor path originally read the bare wall clock (`time.Now()`)

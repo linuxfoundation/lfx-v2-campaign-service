@@ -12,6 +12,12 @@ project-scoped read already reduces the rows to the project's own recorded campa
 account-wide read for `global_marketing_ops` (#672) keeps its old view: the orchestrator drops a
 PAUSED row with no impressions and no failed fetch there (`dropUndeliveredPausedMetaRows`).
 
+Only an ACTIVE campaign is sent to the ad-set budget fallback: it counts ACTIVE ad sets only, so
+a PAUSED campaign (whose ad sets are all `CAMPAIGN_PAUSED`) would cost an ad-set read that could
+fail the monitor and never supply a budget.
+
 Tests: `TestListAccountCampaigns_PausedNeverDelivered_IsListed` (a PAUSED zero-delivery campaign is
-listed, an ARCHIVED one is not), `TestMonitorAccount_AccountWideMetaDropsUndeliveredPaused` and
-`TestMonitorAccount_ProjectScopedMetaKeepsUndeliveredPaused`.
+listed, an ARCHIVED one is not), `TestListAccountCampaigns_PausedWithoutCampaignBudget_SkipsAdSetRead`,
+`TestMonitorAccount_AccountWideMetaDropsUndeliveredPaused` and
+`TestMonitorAccount_ProjectScopedMetaKeepsUndeliveredPaused`; `TestListAccountCampaigns_PausedCampaignFetchFailed_IsNotDropped`
+now uses an ARCHIVED campaign, so only the `FetchFailed` clause can admit it.
