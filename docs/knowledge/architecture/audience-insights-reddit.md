@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "Reddit Audience Insights"
-description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets from Reddit Ads API v3 report breakdowns (no age — Reddit has no AGE breakdown), scoped to the project's own campaigns on its own connection and bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
+description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets from Reddit Ads API v3 report breakdowns (no age — Reddit has no AGE breakdown), scoped to the project's own campaigns on the connection configured for the account they record (its own, else the LF system row) and that bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
 resource: "internal/platform/reddit/audience.go"
 ---
 
@@ -83,8 +83,14 @@ blocks are Reddit's own.
   keyed by account, window, UTC day and the sorted campaign set, single-flight with leader-context
   re-lead (as the X audience guard), and a successful result reused for 60 s. Failures are never
   reused; the UTC day in the key means "today" is never served across midnight.
-- **Own connection only, bound account only** (`resolveOwned`, as the account monitor): never the
-  LF system fallback, and the client reads only the connection's own `account_id`. Any campaign in
+- **The account monitor's credential rule, bound account only** (#705): `credsSource.monitorResolver`,
+  keyed on the one account every campaign in scope records (`redditScopeRecordedAccount`) — the
+  project's own connection when it is configured for that account, otherwise the LF system row when
+  THAT is, so campaigns created on the LF system account are readable by the project that owns them,
+  as its Monitor tab already reads them (#615). The system credential reads only its own account;
+  any other is `ErrNotFound` (404) before a client is built. A scope that does not record one
+  account resolves the project's own connection only (`resolveOwned`) and is refused below. The
+  client reads only the resolved connection's `account_id`. Any campaign in
   scope whose recorded creation account differs is `ErrCampaignAccountMismatch` (409) for the whole
   read. A campaign that records NO creation account is refused too —
   `ErrCampaignProvenanceUnknown` joined with the mismatch (409, re-dispatch remedy); a scope with

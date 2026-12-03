@@ -1,0 +1,108 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package dispatch
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+)
+
+// redditConnOn is activeRedditConn configured for accountID.
+func redditConnOn(accountID string) *model.Connection {
+	c := activeRedditConn(goodRedditCreds)
+	c.AccountID = accountID
+	return c
+}
+
+// The audience and keyword reads resolve their credential by the account monitor's rule, keyed on
+// the one account the scope records: the project's own connection when it is configured for that
+// account, else the LF system row when THAT is, so campaigns created on the LF system account can
+// be read by the project that owns them. A scope that does not record one account resolves the
+// project's own connection only, and is refused as before.
+func TestReddit_ReportReads_ResolveByTheScopesRecordedAccount(t *testing.T) {
+	onOther := model.ProjectCampaignScope{PlatformCampaignID: "t3_o", Result: json.RawMessage(`{"accountId":"t2_other"}`)}
+	unrecorded := model.ProjectCampaignScope{PlatformCampaignID: "t3_u"}
+	for _, tc := range []struct {
+		name    string
+		rows    map[string]*model.Connection
+		scope   []model.ProjectCampaignScope
+		want    error  // nil: the read is served
+		account string // the account every report must address when served
+	}{
+		{"only the LF system connection, on the recorded account", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, redditScope("t3_c"), nil, "t2_acct"},
+		{"own connection re-pointed elsewhere, system on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_mine"), model.SystemProjectID: redditConnOn("t2_acct")}, redditScope("t3_c"), nil, "t2_acct"},
+		{"own connection on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_acct"), model.SystemProjectID: redditConnOn("t2_sys")}, redditScope("t3_c"), nil, "t2_acct"},
+		{"scope records two accounts, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append(redditScope("t3_c"), onOther), domain.ErrNotFound, ""},
+		{"scope records no account, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, []model.ProjectCampaignScope{unrecorded}, domain.ErrNotFound, ""},
+		{"neither connection on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_mine"), model.SystemProjectID: redditConnOn("t2_sys")}, redditScope("t3_c"), domain.ErrCampaignAccountMismatch, ""},
+	} {
+		for _, read := range []struct {
+			name string
+			call func(d *RedditDispatcher) (any, error)
+		}{
+			{"audience", func(d *RedditDispatcher) (any, error) {
+				return d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, tc.scope)
+			}},
+			{"keywords", func(d *RedditDispatcher) (any, error) {
+				return d.ReadRedditKeywordPerformance(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, tc.scope)
+			}},
+		} {
+			t.Run(tc.name+"/"+read.name, func(t *testing.T) {
+				t.Setenv(constants.EnvRedditMetricsEnabled, "true")
+				s := newRedditAudienceServer(t)
+				_, err := read.call(s.dispatcher(&scopedConnReader{rows: tc.rows}))
+				reqs := s.requests()
+				if tc.want != nil {
+					if !errors.Is(err, tc.want) {
+						t.Errorf("error = %v, want it to wrap %v", err, tc.want)
+					}
+					if len(reqs) != 0 {
+						t.Errorf("a refused read contacted Reddit: %v", reqs)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("read: %v", err)
+				}
+				if len(reqs) == 0 {
+					t.Fatal("no report was requested")
+				}
+				for _, p := range reqs {
+					if p != "POST /api/v3/ad_accounts/"+tc.account+"/reports" {
+						t.Errorf("request %q, want only account %s", p, tc.account)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestRedditScopeRecordedAccount(t *testing.T) {
+	rec := func(account string) model.ProjectCampaignScope {
+		return model.ProjectCampaignScope{PlatformCampaignID: "t3_c", Result: json.RawMessage(`{"accountId":"` + account + `"}`)}
+	}
+	for _, tc := range []struct {
+		name  string
+		scope []model.ProjectCampaignScope
+		want  string
+	}{
+		{"empty", nil, ""},
+		{"one account", []model.ProjectCampaignScope{rec("t2_a"), rec(" t2_a ")}, "t2_a"},
+		{"two accounts", []model.ProjectCampaignScope{rec("t2_a"), rec("t2_b")}, ""},
+		{"one unrecorded", []model.ProjectCampaignScope{rec("t2_a"), {PlatformCampaignID: "t3_u"}}, ""},
+		{"unreadable result", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_c", Result: json.RawMessage(`{`)}}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := redditScopeRecordedAccount(tc.scope); got != tc.want {
+				t.Errorf("redditScopeRecordedAccount = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

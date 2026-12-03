@@ -65,11 +65,21 @@ var (
 //     skips the orchestrator's earlier check is still refused before anything else is looked at.
 //  1. The window is checked BEFORE credentials are resolved, so the refusal is the same 400 whatever the connection's state. The window set is the
 //     campaign metrics read's (reddit.ValidateMetricsWindow).
-//  2. Credentials resolve through resolveOwned: the project's OWN connection only, never the LF
-//     system fallback — the account monitor's rule (resolveMonitorClient), not the Meta/X audience
-//     reads' project-then-system resolution. A project with no Reddit connection of its own is
-//     domain.ErrNotFound (404). A connection with no account id selected is ErrConnectionNotUsable
-//     + ErrAccountNotSelected (400), refused by resolveRedditClientWithCreds.
+//  2. Credentials follow the account monitor's rule (resolveMonitorClient, credsSource.
+//     monitorResolver), keyed on the ONE account every scope entry records it was created under
+//     (redditScopeRecordedAccount): the project's own connection when it is configured for that
+//     account, otherwise the LF system row when THAT is, so a project whose campaigns ran on the
+//     LF system account can read them, as its monitor already can. The system credential reads
+//     only the account the system row is configured for; any other is domain.ErrNotFound (404)
+//     before a client is built. What makes lending it safe is the same as for the monitor: the
+//     scope is this service's own rows for the project (Orchestrator.projectCampaignScope, an
+//     empty one answered without calling here), step 4 refuses any entry recorded under another
+//     account or none, and every report is filtered to those campaign ids. A scope whose entries
+//     do not all record the same account resolves the project's own connection only
+//     (resolveOwned), so step 4 refuses it exactly as before. A project with no usable connection
+//     is domain.ErrNotFound (404). A connection with no account id selected is
+//     ErrConnectionNotUsable + ErrAccountNotSelected (400), refused by
+//     resolveRedditClientWithCreds.
 //  3. The connection's bound account must be addressable (reddit.ValidateAccountID) before Reddit
 //     is contacted; the client reads ONLY that account.
 //  4. Every scope entry's recorded creation account (redditCreationAccountID) must be the one
@@ -95,7 +105,11 @@ func (d *RedditDispatcher) redditReportClient(ctx context.Context, op, projectID
 	if werr := reddit.ValidateMetricsWindow(window); werr != nil {
 		return nil, nil, "", fmt.Errorf("%s: %w", op, errors.Join(domain.ErrMetricsWindowUnsupported, werr))
 	}
-	client, res, err := d.resolveRedditClientWithCreds(ctx, projectID, platform, d.creds.resolveOwned)
+	resolver := d.creds.resolveOwned
+	if recorded := redditScopeRecordedAccount(scope); recorded != "" {
+		resolver = d.creds.monitorResolver(recorded)
+	}
+	client, res, err := d.resolveRedditClientWithCreds(ctx, projectID, platform, resolver)
 	if err != nil {
 		return nil, nil, "", err
 	}
@@ -108,6 +122,22 @@ func (d *RedditDispatcher) redditReportClient(ctx context.Context, op, projectID
 		return nil, nil, "", err
 	}
 	return client, campaignIDs, accountID, nil
+}
+
+// redditScopeRecordedAccount is the one Reddit ad account every scope entry records it was created
+// under (redditCreationAccountID), or "" when the scope is empty, any entry records none, or two
+// entries disagree. Only that account may key the report reads' monitor-rule credential; on ""
+// they resolve the project's own connection and redditScopeForAccount refuses the scope.
+func redditScopeRecordedAccount(scope []model.ProjectCampaignScope) string {
+	account := ""
+	for _, s := range scope {
+		created := redditCreationAccountID(&model.Campaign{Result: s.Result})
+		if created == "" || (account != "" && created != account) {
+			return ""
+		}
+		account = created
+	}
+	return account
 }
 
 // classifyRedditReportError re-tags a broken-down read's client refusals with the read's domain

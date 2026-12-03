@@ -161,9 +161,10 @@ func TestReddit_ReadRedditAudienceInsights_RefusedBeforeAnyRequest(t *testing.T)
 		{"malformed stored campaign id", fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, model.MetricsWindowLast30Days, redditScope("t3_c", "t3_c,campaign:id==t3_x"), []error{domain.ErrAudienceScopeInvalid}},
 		{"empty scope never widens", fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, model.MetricsWindowLast30Days, nil, []error{domain.ErrAudienceScopeInvalid}},
 		{"scope too large", fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, model.MetricsWindowLast30Days, redditScope(tooMany...), []error{domain.ErrAudienceScopeTooLarge}},
-		// The LF system row exists and is healthy, but the project has none of its own: the read
-		// must NOT borrow the shared account (resolveOwned, not resolve).
-		{"only the LF system connection", &scopedConnReader{rows: map[string]*model.Connection{model.SystemProjectID: activeRedditConn(goodRedditCreds)}}, model.MetricsWindowLast30Days, redditScope("t3_c"), []error{domain.ErrNotFound}},
+		// The project has no connection of its own and the LF system row is configured for a
+		// different account than the scope records: the shared credential reads only its own
+		// account (monitorResolver), so nothing is borrowed.
+		{"LF system connection on another account", &scopedConnReader{rows: map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_other")}}, model.MetricsWindowLast30Days, redditScope("t3_c"), []error{domain.ErrNotFound}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvRedditMetricsEnabled, "true")
