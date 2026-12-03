@@ -84,13 +84,15 @@ blocks are Reddit's own.
   re-lead (as the X audience guard), and a successful result reused for 60 s. Failures are never
   reused; the UTC day in the key means "today" is never served across midnight.
 - **The account monitor's credential rule, bound account only** (#705): `credsSource.monitorResolver`,
-  keyed on the account the scope's campaigns record (`redditScopeRecordedAccount`, the first one) — the
+  keyed on the one account the scope's campaigns record (`redditScopeRecordedAccounts`) — the
   project's own connection when it is configured for that account, otherwise the LF system row when
   THAT is, so campaigns created on the LF system account are readable by the project that owns them,
   as its Monitor tab already reads them (#615). The system credential reads only its own account;
-  any other is `ErrNotFound` (404) before a client is built. A scope that also holds a foreign or
-  unrecorded campaign still resolves, so it gets the 409 below rather than a 404; one that records
-  no account at all resolves the project's own connection only (`resolveOwned`). The
+  any other is `ErrNotFound` (404) before a client is built. A scope that records two or more
+  accounts gets the 409 below before any credential is looked up, so the answer does not depend on
+  the campaigns' order or the connection's state; one that records a single account plus
+  unrecorded campaigns resolves by that account and gets the 409 too; one that records no account
+  at all resolves the project's own connection only (`resolveOwned`). The
   client reads only the resolved connection's `account_id`. Any campaign in
   scope whose recorded creation account differs is `ErrCampaignAccountMismatch` (409) for the whole
   read. A campaign that records NO creation account is refused too —

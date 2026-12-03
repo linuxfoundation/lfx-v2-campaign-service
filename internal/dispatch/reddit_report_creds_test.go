@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -24,9 +25,10 @@ func redditConnOn(accountID string) *model.Connection {
 // The audience and keyword reads resolve their credential by the account monitor's rule, keyed on
 // the one account the scope records: the project's own connection when it is configured for that
 // account, else the LF system row when THAT is, so campaigns created on the LF system account can
-// be read by the project that owns them. A scope that also holds a foreign or unrecorded entry
-// still resolves, so it gets the provenance 409 rather than a 404; one that records no account at
-// all resolves the project's own connection only.
+// be read by the project that owns them. A scope that records two or more accounts gets the
+// provenance 409 before any credential is looked up, whatever the entries' order; one account plus
+// an unrecorded entry resolves by that account and gets the 409 too; one that records no account
+// at all resolves the project's own connection only.
 func TestReddit_ReportReads_ResolveByTheScopesRecordedAccount(t *testing.T) {
 	onOther := model.ProjectCampaignScope{PlatformCampaignID: "t3_o", Result: json.RawMessage(`{"accountId":"t2_other"}`)}
 	unrecorded := model.ProjectCampaignScope{PlatformCampaignID: "t3_u"}
@@ -40,8 +42,15 @@ func TestReddit_ReportReads_ResolveByTheScopesRecordedAccount(t *testing.T) {
 		{"only the LF system connection, on the recorded account", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, redditScope("t3_c"), nil, "t2_acct"},
 		{"own connection re-pointed elsewhere, system on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_mine"), model.SystemProjectID: redditConnOn("t2_acct")}, redditScope("t3_c"), nil, "t2_acct"},
 		{"own connection on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_acct"), model.SystemProjectID: redditConnOn("t2_sys")}, redditScope("t3_c"), nil, "t2_acct"},
-		{"scope records two accounts, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append(redditScope("t3_c"), onOther), domain.ErrCampaignAccountMismatch, ""},
+		// A scope on two accounts is the 409 whatever the entries' order (PR review on #706: keying
+		// on the first recorded account let the foreign-first order end in a 404), and whatever
+		// the connection's state.
+		{"scope records two accounts, system's first", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append(redditScope("t3_c"), onOther), domain.ErrCampaignAccountMismatch, ""},
+		{"scope records two accounts, the foreign one first", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append([]model.ProjectCampaignScope{onOther}, redditScope("t3_c")...), domain.ErrCampaignAccountMismatch, ""},
+		{"scope records two accounts, no connection anywhere", map[string]*model.Connection{}, append([]model.ProjectCampaignScope{onOther}, redditScope("t3_c")...), domain.ErrCampaignAccountMismatch, ""},
+		{"scope records two accounts and an unrecorded entry", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, []model.ProjectCampaignScope{onOther, unrecorded, redditScope("t3_c")[0]}, domain.ErrCampaignProvenanceMixed, ""},
 		{"one entry unrecorded, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append(redditScope("t3_c"), unrecorded), domain.ErrCampaignProvenanceUnknown, ""},
+		{"the unrecorded entry first, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append([]model.ProjectCampaignScope{unrecorded}, redditScope("t3_c")...), domain.ErrCampaignProvenanceUnknown, ""},
 		{"scope records no account, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, []model.ProjectCampaignScope{unrecorded}, domain.ErrNotFound, ""},
 		{"neither connection on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_mine"), model.SystemProjectID: redditConnOn("t2_sys")}, redditScope("t3_c"), domain.ErrCampaignAccountMismatch, ""},
 	} {
@@ -86,25 +95,25 @@ func TestReddit_ReportReads_ResolveByTheScopesRecordedAccount(t *testing.T) {
 	}
 }
 
-func TestRedditScopeRecordedAccount(t *testing.T) {
+func TestRedditScopeRecordedAccounts(t *testing.T) {
 	rec := func(account string) model.ProjectCampaignScope {
 		return model.ProjectCampaignScope{PlatformCampaignID: "t3_c", Result: json.RawMessage(`{"accountId":"` + account + `"}`)}
 	}
 	for _, tc := range []struct {
 		name  string
 		scope []model.ProjectCampaignScope
-		want  string
+		want  []string
 	}{
-		{"empty", nil, ""},
-		{"one account", []model.ProjectCampaignScope{rec("t2_a"), rec(" t2_a ")}, "t2_a"},
-		{"two accounts, the first wins", []model.ProjectCampaignScope{rec("t2_a"), rec("t2_b")}, "t2_a"},
-		{"an unrecorded entry first", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_u"}, rec("t2_a")}, "t2_a"},
-		{"none recorded", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_u"}}, ""},
-		{"unreadable result", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_c", Result: json.RawMessage(`{`)}}, ""},
+		{"empty", nil, nil},
+		{"one account", []model.ProjectCampaignScope{rec("t2_a"), rec(" t2_a ")}, []string{"t2_a"}},
+		{"two accounts, first-seen order", []model.ProjectCampaignScope{rec("t2_b"), rec("t2_a"), rec("t2_b")}, []string{"t2_b", "t2_a"}},
+		{"an unrecorded entry first", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_u"}, rec("t2_a")}, []string{"t2_a"}},
+		{"none recorded", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_u"}}, nil},
+		{"unreadable result", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_c", Result: json.RawMessage(`{`)}}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := redditScopeRecordedAccount(tc.scope); got != tc.want {
-				t.Errorf("redditScopeRecordedAccount = %q, want %q", got, tc.want)
+			if got := redditScopeRecordedAccounts(tc.scope); !slices.Equal(got, tc.want) {
+				t.Errorf("redditScopeRecordedAccounts = %q, want %q", got, tc.want)
 			}
 		})
 	}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -66,15 +67,17 @@ var (
 //  1. The window is checked BEFORE credentials are resolved, so the refusal is the same 400 whatever the connection's state. The window set is the
 //     campaign metrics read's (reddit.ValidateMetricsWindow).
 //  2. Credentials follow the account monitor's rule (resolveMonitorClient, credsSource.
-//     monitorResolver), keyed on the account the scope's entries record they were created under
-//     (redditScopeRecordedAccount, the first recorded one): the project's own connection when it is configured for that
-//     account, otherwise the LF system row when THAT is, so a project whose campaigns ran on the
+//     monitorResolver), keyed on the one account the scope's entries record they were created
+//     under (redditScopeRecordedAccounts): the project's own connection when it is configured for
+//     that account, otherwise the LF system row when THAT is, so a project whose campaigns ran on the
 //     LF system account can read them, as its monitor already can. The system credential reads
 //     only the account the system row is configured for; any other is domain.ErrNotFound (404)
 //     before a client is built. What makes lending it safe is the same as for the monitor: the
 //     scope is this service's own rows for the project (Orchestrator.projectCampaignScope, an
 //     empty one answered without calling here), step 4 refuses any entry recorded under another
-//     account or none, and every report is filtered to those campaign ids. A scope with no
+//     account or none, and every report is filtered to those campaign ids. A scope that records
+//     two or more accounts is refused with step 4's 409 BEFORE any credential is looked up, so the
+//     answer is the same whatever the entries' order or the connection's state. A scope with no
 //     recorded account at all resolves the project's own connection only (resolveOwned). A project with no usable connection
 //     is domain.ErrNotFound (404). A connection with no account id selected is
 //     ErrConnectionNotUsable + ErrAccountNotSelected (400), refused by
@@ -105,8 +108,19 @@ func (d *RedditDispatcher) redditReportClient(ctx context.Context, op, projectID
 		return nil, nil, "", fmt.Errorf("%s: %w", op, errors.Join(domain.ErrMetricsWindowUnsupported, werr))
 	}
 	resolver := d.creds.resolveOwned
-	if recorded := redditScopeRecordedAccount(scope); recorded != "" {
-		resolver = d.creds.monitorResolver(recorded)
+	switch recorded := redditScopeRecordedAccounts(scope); len(recorded) {
+	case 0:
+	case 1:
+		resolver = d.creds.monitorResolver(recorded[0])
+	default:
+		// Two or more recorded accounts: whichever one a connection resolves to, an entry on
+		// another is foreign, so step 4 refuses the scope anyway. It is refused here, before any
+		// credential is looked up, so the answer does not depend on which entry comes first or
+		// on the connection's state. Against "" every recorded entry counts as foreign, which
+		// gives the same sentinels step 4 would: ErrCampaignAccountMismatch, or the mixed set
+		// when an entry is also unrecorded.
+		_, serr := redditScopeForAccount(scope, "", op, s.invalid)
+		return nil, nil, "", serr
 	}
 	client, res, err := d.resolveRedditClientWithCreds(ctx, projectID, platform, resolver)
 	if err != nil {
@@ -123,20 +137,21 @@ func (d *RedditDispatcher) redditReportClient(ctx context.Context, op, projectID
 	return client, campaignIDs, accountID, nil
 }
 
-// redditScopeRecordedAccount is the first Reddit ad account a scope entry records it was created
-// under (redditCreationAccountID), or "" when no entry records one. It only keys the report reads'
-// monitor-rule credential: a scope that also holds an entry recorded under another account, or
-// under none, still resolves a connection, so redditScopeForAccount answers with the 409 that
-// names the remedy (re-dispatch) rather than a 404 that sends the user to connect Reddit. Nothing
-// is sent upstream for such a scope either way. On "" the reads resolve the project's own
-// connection only.
-func redditScopeRecordedAccount(scope []model.ProjectCampaignScope) string {
+// redditScopeRecordedAccounts is the distinct Reddit ad accounts the scope's entries record they
+// were created under (redditCreationAccountID), in first-seen order; entries that record none are
+// skipped. It keys the report reads' credential: none resolves the project's own connection only
+// (resolveOwned), exactly one keys the monitor rule (credsSource.monitorResolver), and two or more
+// are refused with redditScopeForAccount's 409 before any credential is looked up, whatever their
+// order. Nothing is sent upstream for a refused scope.
+func redditScopeRecordedAccounts(scope []model.ProjectCampaignScope) []string {
+	var accounts []string
 	for _, s := range scope {
-		if created := redditCreationAccountID(&model.Campaign{Result: s.Result}); created != "" {
-			return created
+		created := redditCreationAccountID(&model.Campaign{Result: s.Result})
+		if created != "" && !slices.Contains(accounts, created) {
+			accounts = append(accounts, created)
 		}
 	}
-	return ""
+	return accounts
 }
 
 // classifyRedditReportError re-tags a broken-down read's client refusals with the read's domain
