@@ -24,8 +24,9 @@ func redditConnOn(accountID string) *model.Connection {
 // The audience and keyword reads resolve their credential by the account monitor's rule, keyed on
 // the one account the scope records: the project's own connection when it is configured for that
 // account, else the LF system row when THAT is, so campaigns created on the LF system account can
-// be read by the project that owns them. A scope that does not record one account resolves the
-// project's own connection only, and is refused as before.
+// be read by the project that owns them. A scope that also holds a foreign or unrecorded entry
+// still resolves, so it gets the provenance 409 rather than a 404; one that records no account at
+// all resolves the project's own connection only.
 func TestReddit_ReportReads_ResolveByTheScopesRecordedAccount(t *testing.T) {
 	onOther := model.ProjectCampaignScope{PlatformCampaignID: "t3_o", Result: json.RawMessage(`{"accountId":"t2_other"}`)}
 	unrecorded := model.ProjectCampaignScope{PlatformCampaignID: "t3_u"}
@@ -39,7 +40,8 @@ func TestReddit_ReportReads_ResolveByTheScopesRecordedAccount(t *testing.T) {
 		{"only the LF system connection, on the recorded account", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, redditScope("t3_c"), nil, "t2_acct"},
 		{"own connection re-pointed elsewhere, system on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_mine"), model.SystemProjectID: redditConnOn("t2_acct")}, redditScope("t3_c"), nil, "t2_acct"},
 		{"own connection on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_acct"), model.SystemProjectID: redditConnOn("t2_sys")}, redditScope("t3_c"), nil, "t2_acct"},
-		{"scope records two accounts, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append(redditScope("t3_c"), onOther), domain.ErrNotFound, ""},
+		{"scope records two accounts, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append(redditScope("t3_c"), onOther), domain.ErrCampaignAccountMismatch, ""},
+		{"one entry unrecorded, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, append(redditScope("t3_c"), unrecorded), domain.ErrCampaignProvenanceUnknown, ""},
 		{"scope records no account, system only", map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_acct")}, []model.ProjectCampaignScope{unrecorded}, domain.ErrNotFound, ""},
 		{"neither connection on the recorded account", map[string]*model.Connection{"proj": redditConnOn("t2_mine"), model.SystemProjectID: redditConnOn("t2_sys")}, redditScope("t3_c"), domain.ErrCampaignAccountMismatch, ""},
 	} {
@@ -95,8 +97,9 @@ func TestRedditScopeRecordedAccount(t *testing.T) {
 	}{
 		{"empty", nil, ""},
 		{"one account", []model.ProjectCampaignScope{rec("t2_a"), rec(" t2_a ")}, "t2_a"},
-		{"two accounts", []model.ProjectCampaignScope{rec("t2_a"), rec("t2_b")}, ""},
-		{"one unrecorded", []model.ProjectCampaignScope{rec("t2_a"), {PlatformCampaignID: "t3_u"}}, ""},
+		{"two accounts, the first wins", []model.ProjectCampaignScope{rec("t2_a"), rec("t2_b")}, "t2_a"},
+		{"an unrecorded entry first", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_u"}, rec("t2_a")}, "t2_a"},
+		{"none recorded", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_u"}}, ""},
 		{"unreadable result", []model.ProjectCampaignScope{{PlatformCampaignID: "t3_c", Result: json.RawMessage(`{`)}}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
