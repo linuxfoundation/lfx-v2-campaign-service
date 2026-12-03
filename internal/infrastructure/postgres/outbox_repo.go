@@ -199,22 +199,25 @@ func leaseOwner() string {
 // pool.
 //
 // lease is how long the claim stays exclusive; claimLease raises it to at least leaseDuration.
+//
+// rejected counts rows moved to failed. They are not published, but they no longer block their
+// resource, so the caller can drain again at once.
 func (r *OutboxRepo) DrainPendingIndexMessages(
 	ctx context.Context,
 	limit int,
 	lease time.Duration,
 	deliver func(context.Context, *model.OutboxMessage) error,
-) (published int, err error) {
+) (published, rejected int, err error) {
 	if limit <= 0 {
 		limit = defaultOutboxBatch
 	}
 	// PHASE 1 — claim. A SHORT transaction: stamp the lease, commit, release the connection.
 	claimed, err := r.claimBatch(ctx, limit, claimLease(lease))
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	if len(claimed) == 0 {
-		return 0, nil
+		return 0, 0, nil
 	}
 
 	// PHASE 2 — publish, with NO transaction and NO pool connection held.
@@ -246,11 +249,14 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 				"message_id", c.msg.ID, "error", rerr)
 			continue
 		}
-		if derr == nil {
+		switch {
+		case derr == nil:
 			published++
+		case errors.Is(derr, model.ErrIndexMessageRejected):
+			rejected++
 		}
 	}
-	return published, nil
+	return published, rejected, nil
 }
 
 // claimedRow pairs a claimed message with the lease token that authorises retiring it.

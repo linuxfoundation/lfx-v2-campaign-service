@@ -1376,6 +1376,12 @@ app:
     # index-events consumer has acknowledged everything stored before that pause, then set
     # this to "true" and restore the token in one rollout. Every index write goes through the
     # outbox, so the relay is this service's only sender on either subject.
+    #
+    # ROLLBACK to an image before migration 000061: an older relay retries failed rows
+    # forever and blocks their resource. Pause the relay the same way, run
+    # UPDATE index_outbox SET published_at = failed_at
+    #   WHERE failed_at IS NOT NULL AND published_at IS NULL
+    # then roll back with the token restored. Turning this switch off needs no such step.
     INDEXER_REQUEST_REPLY:
       value: "false"
 

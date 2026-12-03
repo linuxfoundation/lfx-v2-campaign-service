@@ -306,7 +306,9 @@ Any other value keeps the legacy subject, wait and reply handling.
   then logs ONE ERROR line ("index message rejected by the indexer; moved to failed ...") with
   `message_id`, `object_type` and `object_id`. Alerting keys on that line; there is no metric.
   The claim and the predecessor check both skip failed rows, in both modes, so the row is never
-  sent again and its resource's later rows proceed. `published_at` stays NULL, so the prune keeps
+  sent again and its resource's later rows proceed. `DrainPendingIndexMessages` reports failed
+  rows as `rejected`, apart from `published`, and `drain` keeps looping while either is above
+  zero, so the next row goes out in the same tick. `published_at` stays NULL, so the prune keeps
   it. **Never re-queue one by clearing `failed_at`.** The indexer contract says never to retry a
   rejected request, and a cleared row is claimable at once, even while a later row for the same
   resource is in flight (claimed and sent, `published_at` still NULL): the older message could
@@ -363,6 +365,17 @@ Any other value keeps the legacy subject, wait and reply handling.
      the pause: its acknowledgement floor is at or past the stream's last sequence when step 1
      finished.
   3. In one rollout, set `INDEXER_REQUEST_REPLY` to `"true"` and restore the token.
+- **Rollback: retire failed rows first.** A binary that predates 000061 treats every row with
+  `published_at` NULL as pending, so it would retry a failed row for good and hold back every
+  later row for that resource, including a delete. Turning the switch off is safe on its own:
+  this release skips failed rows in both modes. The down migration stamps `published_at` from
+  `failed_at` before it drops the column. An image-only rollback leaves the column, so do it in
+  three steps:
+  1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
+     finish, so no new row is moved to failed.
+  2. Run the down migration's `UPDATE index_outbox SET published_at = failed_at WHERE failed_at
+     IS NOT NULL AND published_at IS NULL` against the service database.
+  3. Roll back the image with the token restored.
 - **No FGA operation is sent.** Nothing in this service publishes to `lfx.fga-sync.*`, so the
   request carries no `fga` block; access stays gated on the owning project's `campaign_manager`
   relation.

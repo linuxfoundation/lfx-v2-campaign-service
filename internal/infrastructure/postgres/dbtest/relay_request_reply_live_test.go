@@ -242,8 +242,8 @@ func TestLiveRejectedRowMovesToFailedAndUnblocksItsSuccessor(t *testing.T) {
 	}
 
 	// Pass 1 claims only the head: the update is still blocked behind the pending create.
-	if n, err := repo.DrainPendingIndexMessages(ctx, 0, 0, deliver); err != nil || n != 0 {
-		t.Fatalf("pass 1 = (%d, %v), want (0, nil)", n, err)
+	if n, rejected, err := repo.DrainPendingIndexMessages(ctx, 0, 0, deliver); err != nil || n != 0 || rejected != 1 {
+		t.Fatalf("pass 1 = (%d, %d, %v), want (0, 1, nil)", n, rejected, err)
 	}
 	if r := read(ids[0]); !r.failed || r.published || !strings.Contains(r.lastError, "rejected") {
 		t.Fatalf("head after a rejection = %+v, want failed with the reason kept", r)
@@ -256,14 +256,14 @@ func TestLiveRejectedRowMovesToFailedAndUnblocksItsSuccessor(t *testing.T) {
 	}
 
 	// Pass 2: the failed head no longer blocks, and is not sent again.
-	if n, err := repo.DrainPendingIndexMessages(ctx, 0, 0, deliver); err != nil || n != 1 {
-		t.Fatalf("pass 2 = (%d, %v), want (1, nil)", n, err)
+	if n, rejected, err := repo.DrainPendingIndexMessages(ctx, 0, 0, deliver); err != nil || n != 1 || rejected != 0 {
+		t.Fatalf("pass 2 = (%d, %d, %v), want (1, 0, nil)", n, rejected, err)
 	}
 	if r := read(ids[1]); !r.published {
 		t.Fatalf("successor after pass 2 = %+v, want published", r)
 	}
-	if n, err := repo.DrainPendingIndexMessages(ctx, 0, 0, deliver); err != nil || n != 0 {
-		t.Fatalf("pass 3 = (%d, %v), want (0, nil)", n, err)
+	if n, rejected, err := repo.DrainPendingIndexMessages(ctx, 0, 0, deliver); err != nil || n != 0 || rejected != 0 {
+		t.Fatalf("pass 3 = (%d, %d, %v), want (0, 0, nil)", n, rejected, err)
 	}
 	if subjects, _, _ := stub.snapshot(t); len(subjects) != 2 {
 		t.Fatalf("%d requests, want 2: a failed row must not be sent again", len(subjects))
@@ -306,10 +306,10 @@ func TestLiveAbandonedRequestKeepsItsLease(t *testing.T) {
 	const lease = 400 * time.Second
 	passCtx, stop := context.WithCancel(ctx)
 	time.AfterFunc(300*time.Millisecond, stop)
-	if n, err := repo.DrainPendingIndexMessages(passCtx, 0, lease, func(ctx context.Context, m *model.OutboxMessage) error {
+	if n, rejected, err := repo.DrainPendingIndexMessages(passCtx, 0, lease, func(ctx context.Context, m *model.OutboxMessage) error {
 		return pub.PublishRaw(ctx, m.ObjectType, m.ObjectID, m.Payload)
-	}); err != nil || n != 0 {
-		t.Fatalf("drain = (%d, %v), want (0, nil)", n, err)
+	}); err != nil || n != 0 || rejected != 0 {
+		t.Fatalf("drain = (%d, %d, %v), want (0, 0, nil)", n, rejected, err)
 	}
 
 	var (
@@ -329,7 +329,7 @@ func TestLiveAbandonedRequestKeepsItsLease(t *testing.T) {
 	}
 
 	called := false
-	if n, err := repo.DrainPendingIndexMessages(ctx, 0, 0, func(context.Context, *model.OutboxMessage) error {
+	if n, _, err := repo.DrainPendingIndexMessages(ctx, 0, 0, func(context.Context, *model.OutboxMessage) error {
 		called = true
 		return nil
 	}); err != nil || n != 0 || called {

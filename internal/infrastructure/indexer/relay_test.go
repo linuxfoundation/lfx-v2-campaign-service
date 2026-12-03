@@ -22,6 +22,7 @@ type fakeOutbox struct {
 	pending   []*model.OutboxMessage
 	published []int64
 	failed    []int64
+	rejected  []int64
 	drainErr  error
 	leases    []time.Duration
 
@@ -39,10 +40,10 @@ func (f *fakeOutbox) DrainPendingIndexMessages(
 	_ int,
 	lease time.Duration,
 	deliver func(context.Context, *model.OutboxMessage) error,
-) (int, error) {
+) (int, int, error) {
 	f.leases = append(f.leases, lease)
 	if f.drainErr != nil {
-		return 0, f.drainErr
+		return 0, 0, f.drainErr
 	}
 	// Model the real claim query, both halves:
 	//
@@ -51,7 +52,7 @@ func (f *fakeOutbox) DrainPendingIndexMessages(
 	//   - At most ONE row per (object_type, object_id) per pass — the predecessor check. This
 	//     is what makes a multi-message backlog take multiple passes, so a fake that drained
 	//     everything at once could not tell a looping relay from a single-pass one.
-	published := 0
+	published, rejected := 0, 0
 	claimedObject := map[string]bool{}
 	var remaining []*model.OutboxMessage
 	for _, m := range f.pending {
@@ -65,7 +66,11 @@ func (f *fakeOutbox) DrainPendingIndexMessages(
 			remaining = append(remaining, m)
 			continue
 		}
-		if err := deliver(ctx, m); err != nil {
+		if err := deliver(ctx, m); errors.Is(err, model.ErrIndexMessageRejected) {
+			f.rejected = append(f.rejected, m.ID) // moved to failed: no longer pending or blocking
+			rejected++
+			continue
+		} else if err != nil {
 			f.failed = append(f.failed, m.ID)
 			remaining = append(remaining, m) // still pending, for a later pass
 			continue
@@ -74,7 +79,7 @@ func (f *fakeOutbox) DrainPendingIndexMessages(
 		published++
 	}
 	f.pending = remaining
-	return published, nil
+	return published, rejected, nil
 }
 
 // PrunePublishedIndexMessages records the prune call so a test can assert housekeeping runs
@@ -234,6 +239,38 @@ func TestRelay_StopsWhenAPassPublishesNothing(t *testing.T) {
 	assert.Equal(t, []int64{1}, out.failed,
 		"a failed row must BLOCK its successor, not be skipped past")
 }
+
+// A rejected row moves to failed and stops blocking its resource, so the drain keeps going and
+// the next row is sent in the same tick rather than one relayInterval later.
+func TestRelay_RejectedRowDoesNotEndTheDrain(t *testing.T) {
+	out := &fakeOutbox{pending: []*model.OutboxMessage{
+		outboxMsg(1, ObjectTypeBrief),
+		outboxMsg(2, ObjectTypeBrief),
+	}}
+	pub := &rejectingPublisher{rejectCalls: 1}
+
+	NewRelay(out, pub, "Bearer service-token").drain(context.Background())
+
+	assert.Equal(t, []int64{1}, out.rejected)
+	assert.Equal(t, []int64{2}, out.published, "the successor is sent in the same tick")
+	assert.Empty(t, out.pending)
+}
+
+// rejectingPublisher rejects its first rejectCalls requests and accepts the rest.
+type rejectingPublisher struct {
+	rejectCalls int
+	calls       int
+}
+
+func (p *rejectingPublisher) PublishRaw(context.Context, string, string, []byte) error {
+	p.calls++
+	if p.calls <= p.rejectCalls {
+		return fmt.Errorf("%w: invalid message", model.ErrIndexMessageRejected)
+	}
+	return nil
+}
+
+func (p *rejectingPublisher) RequestWait() time.Duration { return 0 }
 
 // TestRelay_PrunesAfterDelivering pins the ordering and the independence of the two jobs.
 //

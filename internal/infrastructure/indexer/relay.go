@@ -31,8 +31,9 @@ import (
 type OutboxReader interface {
 	// DrainPendingIndexMessages claims a batch under lease (never less than the outbox's own
 	// floor), calls deliver for each message, and retires only what deliver confirms. A deliver
-	// error leaves that row pending for a later pass.
-	DrainPendingIndexMessages(ctx context.Context, limit int, lease time.Duration, deliver func(context.Context, *model.OutboxMessage) error) (int, error)
+	// error leaves that row pending for a later pass, except a rejection, which moves the row to
+	// failed. It reports how many rows were published and how many were moved to failed.
+	DrainPendingIndexMessages(ctx context.Context, limit int, lease time.Duration, deliver func(context.Context, *model.OutboxMessage) error) (published, rejected int, err error)
 	// PrunePublishedIndexMessages deletes PUBLISHED rows past the retention window. Pending
 	// rows are undelivered work and are never eligible, however old.
 	PrunePublishedIndexMessages(ctx context.Context, olderThan time.Duration, limit int) (int64, error)
@@ -393,15 +394,16 @@ func (r *Relay) drain(parent context.Context) {
 	// what keeps a resource's messages in order), so a brief with a queued create+update+delete
 	// needs three passes. Waiting a full relayInterval between them would take 45s to drain a
 	// backlog that is ready NOW — the recovery this table exists for should not be that slow.
-	// Bounded by the pass budget on the context and by a pass that publishes nothing.
+	// Bounded by the pass budget on the context and by a pass that neither publishes nor
+	// rejects anything.
 	// maxPasses bounds the loop. A pass is only supposed to repeat while it drains a backlog,
-	// but "published > 0" is progress as REPORTED by the outbox — a bug that published without
+	// but progress is what the outbox REPORTS — a bug that published without
 	// retiring would otherwise spin here forever, burning the broker on the same rows. The cap
 	// turns that into a bounded pass and a resumed drain on the next tick.
 	const maxPasses = 20
 	total := 0
 	for pass := 0; pass < maxPasses; pass++ {
-		published, err := r.drainOnce(ctx, start)
+		published, rejected, err := r.drainOnce(ctx, start)
 		if err != nil {
 			// Do not log a cancellation during shutdown, or the start budget running out
 			// mid-claim, as a failure.
@@ -411,9 +413,10 @@ func (r *Relay) drain(parent context.Context) {
 			break
 		}
 		total += published
-		// Nothing published means either an empty outbox or every remaining resource is blocked
-		// behind a failed delivery. Either way another immediate pass would not help.
-		if published == 0 {
+		// Nothing published or rejected means either an empty outbox or every remaining resource
+		// is blocked behind a failed delivery. Either way another immediate pass would not help.
+		// A rejected row no longer blocks its resource, so its successor is claimable now.
+		if published == 0 && rejected == 0 {
 			break
 		}
 		// Re-check the budget: the pass budget bounds the whole drain, not one pass.
@@ -450,7 +453,7 @@ func (r *Relay) prune(ctx context.Context, parent context.Context) {
 
 // drainOnce runs a single claim-and-publish pass. The outbox claims and starts each delivery
 // under start; the delivery itself runs under pass, so a request started in time is waited out.
-func (r *Relay) drainOnce(pass, start context.Context) (int, error) {
+func (r *Relay) drainOnce(pass, start context.Context) (published, rejected int, err error) {
 	return r.outbox.DrainPendingIndexMessages(start, 0, r.lease, func(_ context.Context, m *model.OutboxMessage) error {
 		payload, aerr := r.stamp(pass, m.Payload)
 		if aerr != nil {

@@ -264,7 +264,7 @@ func TestFailedRowsLeaveTheClaim(t *testing.T) {
 }
 
 // TestMigration000061_AddsANullableFailedAt pins the expand-only shape: one nullable column,
-// no index or constraint change, and a down that drops only that column.
+// no index or constraint change, and a down that retires failed rows and drops only that column.
 func TestMigration000061_AddsANullableFailedAt(t *testing.T) {
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join("migrations", name))
@@ -279,7 +279,8 @@ func TestMigration000061_AddsANullableFailedAt(t *testing.T) {
 	}
 	assert.Equal(t, "ALTER TABLE index_outbox ADD COLUMN IF NOT EXISTS failed_at TIMESTAMPTZ;",
 		read("000061_index_outbox_failed_at.up.sql"))
-	assert.Equal(t, "ALTER TABLE index_outbox DROP COLUMN IF EXISTS failed_at;",
+	assert.Equal(t, "UPDATE index_outbox SET published_at = failed_at WHERE failed_at IS NOT NULL AND published_at IS NULL; "+
+		"ALTER TABLE index_outbox DROP COLUMN IF EXISTS failed_at;",
 		read("000061_index_outbox_failed_at.down.sql"))
 }
 

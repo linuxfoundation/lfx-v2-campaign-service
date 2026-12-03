@@ -13,7 +13,12 @@ but `"true"` the relay keeps today's subject, 3s wait and reply handling.
   the existing backoff; `ERROR: rejected` moves it to failed.
 - Failed state: migration 000061 adds a nullable `index_outbox.failed_at` (expand-only). The claim
   and the predecessor check skip failed rows in both modes, so a rejected row no longer blocks its
-  resource's later rows. One ERROR line per failed row is the alert signal; there is no metric.
+  resource's later rows. The drain reports failed rows as `rejected`, apart from `published`, and
+  keeps looping while either is above zero, so the next row goes out in the same tick. One ERROR
+  line per failed row is the alert signal; there is no metric. The down migration retires failed
+  rows (`published_at = failed_at`) before dropping the column, because an older binary would
+  retry them for good and block their resource; an image-only rollback runs the same `UPDATE`
+  with the relay paused.
   The prune is unchanged, so failed rows are kept. Recovery is `cmd/reindex` for the resource,
   never clearing `failed_at`: a later row may be in flight, and the indexer contract says never
   to retry a rejected request.

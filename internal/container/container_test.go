@@ -798,8 +798,8 @@ type stubOutbox struct{}
 
 func (stubOutbox) DrainPendingIndexMessages(
 	context.Context, int, time.Duration, func(context.Context, *model.OutboxMessage) error,
-) (int, error) {
-	return 0, nil
+) (int, int, error) {
+	return 0, 0, nil
 }
 func (stubOutbox) PrunePublishedIndexMessages(context.Context, time.Duration, int) (int64, error) {
 	return 0, nil
