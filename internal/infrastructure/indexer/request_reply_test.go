@@ -185,6 +185,27 @@ func TestPublishRaw_RequestReplyCancelledMidRequestIsAbandoned(t *testing.T) {
 	assert.NotErrorIs(t, err, model.ErrIndexMessageRejected)
 }
 
+// A connection closed while the request waits ends it with ErrConnectionClosed and a live
+// context. The indexer may still be applying it, so it is abandoned like a cancelled request.
+func TestPublishRaw_RequestReplyConnectionClosedMidRequestIsAbandoned(t *testing.T) {
+	s := runNATS(t)
+	got := respond(t, s, "lfx.indexer.index.>", "")
+	p := newTestPublisher(t, s, WithRequestReply(5*time.Second))
+	go func() {
+		for got.count() == 0 {
+			time.Sleep(5 * time.Millisecond)
+		}
+		p.Conn().Close()
+	}()
+
+	err := p.PublishRaw(context.Background(), ObjectTypeBrief, "b1", storedBrief(t))
+
+	require.Error(t, err)
+	assert.Equal(t, 1, got.count())
+	assert.ErrorIs(t, err, nats.ErrConnectionClosed)
+	assert.ErrorIs(t, err, model.ErrIndexDeliveryAbandoned)
+}
+
 // A request sent while the connection is down must fail at once rather than wait in nats.go's
 // reconnect buffer: cancelling it removes only the reply waiter, so a buffered request would
 // reach the indexer on reconnect, after its row was retried and possibly after a later row.

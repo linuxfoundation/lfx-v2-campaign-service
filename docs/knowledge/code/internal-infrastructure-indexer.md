@@ -330,7 +330,8 @@ Any other value keeps the legacy subject, wait and reply handling.
   sends nothing and returns an ordinary failure (nothing is in flight, so the row is simply
   retried). Rows claimed but not started keep their lease until it expires. Index-only requests
   normally reply in milliseconds, so this only bites when the indexer is degraded.
-- **An abandoned request keeps its lease.** A request cut short by `Relay.Stop` may still be
+- **An abandoned request keeps its lease.** A request cut short by `Relay.Stop`, or by its
+  connection closing (`nats.ErrConnectionClosed` while the context is still live), may still be
   applied by the indexer, so `PublishRaw` returns `model.ErrIndexDeliveryAbandoned` and
   `recordAbandonedSQL` records the attempt WITHOUT releasing the lease. The lease ends at least
   one wait plus 60s after the request started, and the wait outlasts the indexer's timeout, so

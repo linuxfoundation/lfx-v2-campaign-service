@@ -29,9 +29,9 @@ but `"true"` the relay keeps today's subject, 3s wait and reply handling.
   pass (wait + 70s) and lease (pass + 60s) from it, never below 120s and 180s; before this change
   they were 30s and 60s. With the switch off the wait is still 3s and the sizes are 120s and 180s.
 - A pass stops starting requests when less than one wait remains, and `sendIndexRequest` checks
-  again right before sending. A request cut short by shutdown returns
-  `model.ErrIndexDeliveryAbandoned`; the outbox records the attempt but keeps the lease, so no pod
-  resends it before the indexer has given up on it.
+  again right before sending. A request cut short by shutdown, or by its connection closing,
+  returns `model.ErrIndexDeliveryAbandoned`; the outbox records the attempt but keeps the lease,
+  so no pod resends it before the indexer has given up on it.
 - `DrainPendingIndexMessages` takes the lease to claim under.
 - Dependencies: adding the indexer module raises `nats.go` from v1.43.0 to v1.53.1 (and
   `slog-otel` v1.3.4 to v1.3.5, `go.yaml.in/yaml/v3` v3.0.5 to v3.0.6). `nats-server/v2` v2.14.6 is

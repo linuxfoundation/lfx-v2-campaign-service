@@ -328,8 +328,9 @@ func (p *NATSPublisher) PublishRaw(ctx context.Context, objectType, objectID str
 // written.
 //
 // ctx must leave a whole wait, checked here rather than only where the relay starts the row:
-// the project UID lookup and the per-object lock run in between. A request ctx cuts short is
-// reported as model.ErrIndexDeliveryAbandoned, because the indexer may still apply it.
+// the project UID lookup and the per-object lock run in between. A request ctx cuts short, or
+// whose connection closes mid-wait, is reported as model.ErrIndexDeliveryAbandoned, because the
+// indexer may still apply it.
 func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string, payload []byte) error {
 	subject := RequestSubject(objectType)
 	req, err := decodeIndexRequest(payload)
@@ -346,7 +347,7 @@ func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string,
 	case types.Drop:
 		return fmt.Errorf("indexer: %s rejected the message: %w: %s", subject, model.ErrIndexMessageRejected, truncateReply(errText(err)))
 	case types.Retry:
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || errors.Is(err, nats.ErrConnectionClosed) {
 			return fmt.Errorf("indexer: %s %w: %w", subject, model.ErrIndexDeliveryAbandoned, err)
 		}
 		// Transient, unexpected, no reply within a full wait, no responders: the result is

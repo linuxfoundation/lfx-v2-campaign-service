@@ -15,8 +15,9 @@ import (
 var ErrIndexMessageRejected = errors.New("index message rejected by the indexer")
 
 // ErrIndexDeliveryAbandoned marks a request this service stopped waiting for before its wait
-// ran out (a shutdown cancelled it). The indexer may still apply it, so the outbox records the
-// attempt but keeps the row's lease rather than letting a peer resend it.
+// ran out (a shutdown cancelled it, or its connection closed). The indexer may still apply it,
+// so the outbox records the attempt but keeps the row's lease rather than letting a peer resend
+// it.
 var ErrIndexDeliveryAbandoned = errors.New("index request abandoned before its wait ran out")
 
 // OutboxMessage is a pending Query Service index message.
