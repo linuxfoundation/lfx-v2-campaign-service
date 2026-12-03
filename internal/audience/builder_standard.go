@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -54,6 +55,11 @@ const (
 // warehouse resolver's rule, so "Synthetic Summit2026" carries one (a word-boundary regexp
 // would not see it) while a six-digit id does not.
 func RegistrantsEditionOK(editionName string) bool {
+	// A bare year names no edition: with the CONTAINS filter it would select every event's
+	// registrants for that year.
+	if !strings.ContainsFunc(editionName, unicode.IsLetter) {
+		return false
+	}
 	for i := 0; i+4 <= len(editionName); i++ {
 		c := editionName[i : i+4]
 		if (strings.HasPrefix(c, "19") || strings.HasPrefix(c, "20")) && isDigits(c) &&
@@ -73,6 +79,21 @@ func isDigits(s string) bool {
 		}
 	}
 	return true
+}
+
+// RegistrantsEditions is the editions to suppress registrants of: trimmed, blanks dropped,
+// repeats dropped, order kept. The single current_registrants_event and the further
+// current_registrants_events are merged through it, so naming the same edition twice makes one list.
+func RegistrantsEditions(names []string) []string {
+	seen := make(map[string]bool, len(names))
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		if name = strings.TrimSpace(name); name != "" && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // CurrentRegistrantsName is the name of the list holding the current edition's registrants.
@@ -104,20 +125,38 @@ func CurrentRegistrantsName(editionName string) string {
 // is the event_name equality, standing alone as an OR alternative -- an AND that adds a
 // condition, or an extra filter inside the event branch, covers nothing.
 //
-// The edition is compared EXACTLY, only its ends trimmed (as CurrentRegistrantsFilter trims
-// it): the filter is an exact event_name equality, so "KubeCon  NA 2026" (two spaces) or a
+// The stored values are compared EXACTLY, only the requested edition's ends trimmed (as
+// CurrentRegistrantsFilter trims it). The shape may be the name-and-year CONTAINS pair this
+// service writes, or the whole-edition equality or contains it wrote before (see
+// RegistrantsFilterIsCurrentShape). "KubeCon  NA 2026" (two spaces) or a
 // different case is a different value, and this service cannot establish that HubSpot's
 // equality ignores either. A list differing only that way is a conflict an operator resolves,
 // never a silent reuse.
 func RegistrantsListMatches(filter json.RawMessage, editionName string) bool {
 	want := strings.TrimSpace(editionName)
-	only := func(editions []string) bool {
-		return len(editions) == 1 && strings.TrimSpace(editions[0]) == want
+	// The readers rebuild a name-and-year CONTAINS pair as "name year" (EditionFromContains),
+	// with one space, whatever separated the two in the requested edition: "KubeCon NA  2026"
+	// or "KubeCon NA\t2026" is written as "KubeCon NA" + "2026" and read back as
+	// "KubeCon NA 2026". The stored values are already pinned exactly above, so the rebuilt
+	// spelling is accepted beside the requested one; otherwise the service would refuse its own
+	// list on the next attach or compose.
+	rebuilt := want
+	if name, year, ok := SplitEditionYear(want); ok {
+		rebuilt = name + " " + year
 	}
-	if includesNoValueSet(filter) || !eventNameValuesAre(filter, want) {
+	only := func(editions []string) bool {
+		if len(editions) != 1 {
+			return false
+		}
+		got := strings.TrimSpace(editions[0])
+		return got == want || got == rebuilt
+	}
+	// The stored values must be exactly what this service writes for the edition: today's name
+	// and year pair, or the whole edition under the earlier shapes (see RegistrantsFilterIsCurrentShape).
+	if includesNoValueSet(filter) || (!eventNameValuesAre(filter, want) && !RegistrantsFilterIsCurrentShape(filter, want)) {
 		return false
 	}
-	editions, exclusive := RegistrationEvidence(filter)
+	editions, exclusive := registrationEvidence(filter, true)
 	return exclusive && only(editions) && only(CoveredEditions(filter))
 }
 
@@ -229,8 +268,16 @@ func StandingFilterIsUnion(filter json.RawMessage) bool {
 
 // CurrentRegistrantsFilter selects everyone who completed the registration event for
 // editionName. It uses the custom builder's live-verified shape (eventWith): the event_name
-// filter sits directly on the UNIFIED_EVENTS node. registeredForEvent's nested AND branch under
+// filters sit directly on the UNIFIED_EVENTS node. registeredForEvent's nested AND branch under
 // that node is refused by HubSpot's list API.
+//
+// The match is two CONTAINS conditions, the edition's name and its year, not an equality on
+// the whole. Registrations record co-located events under ONE event_name ("Open Source Summit
+// Japan + Automotive Linux Summit + Embedded Linux Conference Asia 2026", in more than one
+// spelling): an equality on the events site's name ("Open Source Summit Japan 2026") selected
+// nobody, and so did a contains on it, because the year sits at the END of the combined name.
+// "Open Source Summit Japan" AND "2026" is what every spelling of that edition contains. An
+// edition whose year is not its own last word ("Synthetic Summit2026") is matched whole.
 func CurrentRegistrantsFilter(editionName string) (json.RawMessage, error) {
 	editionName = strings.TrimSpace(editionName)
 	if !RegistrantsEditionOK(editionName) {
@@ -239,15 +286,110 @@ func CurrentRegistrantsFilter(editionName string) (json.RawMessage, error) {
 		return nil, &FieldError{Field: "current_registrants_event",
 			Reason: "must be the edition's event name WITH its year, exactly as registrations record it (e.g. \"AGNTCon + MCPCon Japan 2026\"); without the year the list would match nobody"}
 	}
+	filters := make([]filter, 0, 2)
+	for _, value := range RegistrantsFilterValues(editionName) {
+		filters = append(filters, valueFilter("event_name", "CONTAINS", []string{value}, false))
+	}
 	return json.Marshal(filterBranch{
 		FilterBranchType: "OR",
 		FilterBranches: []filterBranch{{
 			FilterBranchType: "AND",
-			FilterBranches:   []filterBranch{eventWith(registrationEventTypeID, valueFilter("event_name", "IS_EQUAL_TO", []string{editionName}, false))},
+			FilterBranches:   []filterBranch{eventWith(registrationEventTypeID, filters...)},
 			Filters:          []filter{},
 		}},
 		Filters: []filter{},
 	})
+}
+
+// RegistrantsFilterValues are the event_name CONTAINS values CurrentRegistrantsFilter writes for
+// an edition: its name and its year as two values when the year is the edition's own last word,
+// else the whole edition as one.
+func RegistrantsFilterValues(editionName string) []string {
+	editionName = strings.TrimSpace(editionName)
+	if name, year, ok := SplitEditionYear(editionName); ok {
+		return []string{name, year}
+	}
+	return []string{editionName}
+}
+
+// SplitEditionYear splits "KubeCon NA 2026" into "KubeCon NA" and "2026" when the edition's
+// last whitespace-separated word is a 19xx/20xx year and a name remains; ok is false otherwise.
+func SplitEditionYear(editionName string) (name, year string, ok bool) {
+	editionName = strings.TrimSpace(editionName)
+	i := strings.LastIndexAny(editionName, " \t")
+	if i < 0 {
+		return "", "", false
+	}
+	name, year = strings.TrimSpace(editionName[:i]), editionName[i+1:]
+	if name == "" || !isEditionYear(year) {
+		return "", "", false
+	}
+	return name, year, true
+}
+
+// isEditionYear reports whether s is a 19xx or 20xx year.
+func isEditionYear(s string) bool {
+	return len(s) == 4 && isDigits(s) && (strings.HasPrefix(s, "19") || strings.HasPrefix(s, "20"))
+}
+
+// EditionFromContains is the edition a registration branch's CONTAINS values select, read the
+// way CurrentRegistrantsFilter writes them: one value carrying its year, or a name and a bare
+// year that together are the edition ("KubeCon NA" + "2026"). Anything else is not one edition:
+// a single year-less value spans editions, two names narrow to nothing provable.
+func EditionFromContains(values []string) (string, bool) {
+	switch len(values) {
+	case 1:
+		v := strings.TrimSpace(values[0])
+		return v, RegistrantsEditionOK(v)
+	case 2:
+		a, b := strings.TrimSpace(values[0]), strings.TrimSpace(values[1])
+		isYear := isEditionYear
+		switch {
+		case isYear(b) && a != "" && !isYear(a):
+			return a + " " + b, true
+		case isYear(a) && b != "" && !isYear(b):
+			return b + " " + a, true
+		}
+	}
+	return "", false
+}
+
+// RegistrantsFilterIsCurrentShape reports whether a registrants list's tree carries exactly the
+// event_name conditions CurrentRegistrantsFilter writes for the edition today: the same operators
+// and the same values, byte for byte. A list this service created under an earlier shape (an
+// equality on the whole edition, or one contains on it) is still recognised as the edition's list
+// by RegistrantsListMatches but selects nobody for a co-located edition, so the caller rewrites
+// its filter rather than reusing it as it is.
+func RegistrantsFilterIsCurrentShape(filter json.RawMessage, editionName string) bool {
+	var root qaBranch
+	if len(filter) == 0 || json.Unmarshal(filter, &root) != nil {
+		return false
+	}
+	want := map[string]bool{}
+	for _, v := range RegistrantsFilterValues(editionName) {
+		want["CONTAINS\x00"+v] = true
+	}
+	got := map[string]bool{}
+	root.walk(func(b qaBranch) {
+		for _, f := range b.Filters {
+			if !strings.EqualFold(strings.TrimSpace(f.Property), "event_name") {
+				continue
+			}
+			op := strings.ToUpper(strings.TrimSpace(f.Operation.Operator))
+			for _, v := range f.Operation.Values {
+				got[op+"\x00"+v] = true
+			}
+		}
+	})
+	if len(got) != len(want) {
+		return false
+	}
+	for k := range want {
+		if !got[k] {
+			return false
+		}
+	}
+	return true
 }
 
 // SplitStandardSuppressions separates the resolved standard ids from the rest of a

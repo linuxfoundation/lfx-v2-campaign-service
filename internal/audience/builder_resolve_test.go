@@ -5,6 +5,7 @@ package audience
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -275,4 +276,41 @@ func TestLastSentMatchReason(t *testing.T) {
 		"a newsletter that promoted the event is listed for its subject, and says so")
 	assert.Equal(t, LastSentReasonBrand, LastSentMatchReason("CNCF Monthly Newsletter", "Roundup", terms))
 	assert.Empty(t, LastSentMatchReason("Unrelated", "Nothing", terms))
+}
+
+// A master composed under today's default name, which carries no "Master" tag, is found again
+// by the existing-master lookup; the earlier "Master" names still are; an ordinary list sharing
+// the event's words, or another event's composed name, is not.
+func TestMatchesExistingMaster_RecognisesTodaysAndEarlierNames(t *testing.T) {
+	now := time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC)
+	const brand, event = "CNCF", "KubeCon Europe"
+	keywords := EventKeywords(event)
+	identity := EventIdentity{Name: event, BrandShort: brand, Dates: []string{"2026-03-17"}}
+	composed := MasterListName(identity, "", now)
+	require.Equal(t, "26Q1 - CNCF - KubeCon Europe", composed, "precondition: today's default name")
+
+	for _, name := range []string{
+		composed,
+		WithFingerprint(composed, SelectionFingerprint([]string{"1"}, []string{"2"})),
+		MasterListName(EventIdentity{Name: event, Dates: identity.Dates}, "", now),
+		"25Q1 - CNCF - KubeCon Europe 2025",
+		"26q1 - cncf - kubecon europe",
+		"26Q1 - CNCF - KubeCon Europe - Master",
+		"KubeCon Europe Master",
+	} {
+		assert.True(t, MatchesExistingMaster(name, brand, event, keywords), name)
+	}
+	for _, name := range []string{
+		"26Q1 - CNCF - KubeCon Europe - Registrants",
+		"26Q1 - CNCF - KubeCon Europe - Combined Suppression",
+		"26Q1 - CNCF - KubeCon China",
+		"KubeCon Europe 2026 Speakers",
+		"CNCF - KubeCon Europe",
+	} {
+		assert.False(t, MatchesExistingMaster(name, brand, event, keywords), name)
+	}
+
+	probes := ExistingMasterProbes(brand, event)
+	assert.Contains(t, probes, "KubeCon Europe Master", "earlier names are still searched for")
+	assert.Contains(t, probes, "CNCF - KubeCon Europe", "today's names are searched for too")
 }

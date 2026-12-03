@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/audience"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/eventurl"
@@ -87,6 +89,16 @@ type AudienceExplorer struct {
 	// newsletter. Zero value is ready to use.
 	brandsMu    sync.Mutex
 	brandsCache map[string]cachedNewsletterBrands
+	// events recognises an event page among the upcoming events; nil when there is no listing.
+	events eventLookup
+	// pages holds recent readings of event pages; see readEventPage. Zero value is ready to use.
+	pagesMu sync.Mutex
+	pages   map[string]cachedEventPage
+	// pageReads shares one uncached reading of a page among the callers asking for it at once
+	// (the draft and its opt-in discovery start together). Zero value is ready to use.
+	pageReads singleflight.Group
+	// lookupTimeout overrides eventLookupTimeout when set. Tests use it.
+	lookupTimeout time.Duration
 }
 
 // sleepCtx waits d, or until ctx is done.
@@ -401,35 +413,20 @@ func (x *AudienceExplorer) searchCandidates(ctx context.Context, client *hubspot
 // asked only to improve on it — for the brand token, which markup does not carry —
 // and its answer is accepted only where it does not contradict the parse.
 func (x *AudienceExplorer) eventIdentity(ctx context.Context, eventURL string) (audience.EventIdentity, error) {
-	if x.fetcher == nil || x.parser == nil {
-		return audience.EventIdentity{}, audience.ErrEventPageUnavailable
-	}
-	body, err := x.fetcher.Fetch(ctx, eventURL)
+	page, err := x.readEventPage(ctx, eventURL)
 	if err != nil {
 		return audience.EventIdentity{}, err
 	}
-	details := x.parser.Parse(body)
-
-	identity := audience.EventIdentity{
-		Name:  strings.TrimSpace(details.Name),
-		Dates: audience.SanitizeEventDates([]string{details.StartDate, details.EndDate}),
-	}
-	x.enrichIdentity(ctx, &identity, details)
-
-	if identity.Name == "" {
-		// Without a name there are no search queries and no keywords, so every
-		// suppression predicate would reject everything and discovery would report an
-		// empty portal. Saying so is the only useful answer.
-		return audience.EventIdentity{}, audience.ErrEventNameUnresolved
-	}
-	return identity, nil
+	return page.identity, nil
 }
 
 // enrichIdentity asks the model for the brand token, and for a name or dates only
-// where the parse produced none.
-func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audience.EventIdentity, details eventurl.EventDetails) {
+// where the parse produced none. It reports whether the reading is complete: true when
+// there is no model to ask or the model answered, false when the model failed and a later
+// call could do better.
+func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audience.EventIdentity, details eventurl.EventDetails) bool {
 	if x.llm == nil {
-		return
+		return true
 	}
 	// The page is third-party content an operator merely pointed at, so it is delimited and
 	// declared untrusted rather than concatenated in raw. The markers are what the system prompt
@@ -450,7 +447,7 @@ func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audienc
 		// probes are skipped and the standard ones still run. Nothing is
 		// misclassified, only fewer rows are offered.
 		slog.WarnContext(ctx, "audience discovery could not extract an event brand", "error", err)
-		return
+		return false
 	}
 	var extracted struct {
 		EventName  string   `json:"eventName"`
@@ -459,7 +456,7 @@ func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audienc
 	}
 	if err := json.Unmarshal([]byte(stripJSONFence(raw)), &extracted); err != nil {
 		slog.WarnContext(ctx, "audience discovery got an unparseable event extraction", "error", err)
-		return
+		return false
 	}
 	// The model's reply is derived from untrusted page content, so it is bounded on the way out
 	// as well as on the way in. BrandShort reaches EventKeywords and MasterListName, and Name is
@@ -473,6 +470,7 @@ func (x *AudienceExplorer) enrichIdentity(ctx context.Context, identity *audienc
 	if len(identity.Dates) == 0 {
 		identity.Dates = audience.SanitizeEventDates(extracted.EventDates)
 	}
+	return true
 }
 
 // extractedFieldMaxLen bounds a model-returned identity field. Real event names and brand
@@ -699,7 +697,7 @@ func (x *AudienceExplorer) ExistingMasterLists(ctx context.Context, projectID, e
 			if _, dup := seen[hit.ListID]; dup {
 				continue
 			}
-			if !audience.MatchesExistingMaster(hit.Name, keywords) {
+			if !audience.MatchesExistingMaster(hit.Name, brandShort, eventName, keywords) {
 				continue
 			}
 			seen[hit.ListID] = struct{}{}
@@ -1574,9 +1572,11 @@ func (x *AudienceExplorer) ComposeMaster(ctx context.Context, projectID string, 
 	}
 
 	identity := audience.EventIdentity{Name: in.EventName, BrandShort: in.BrandShort, Dates: in.EventDates}
+	// The operator's name is used as given; the derived one is only the fallback for a blank
+	// field, and carries no "Master" tag: the name is the audience's, not the list kind's.
 	masterName := strings.TrimSpace(in.Name)
 	if masterName == "" {
-		masterName = audience.MasterListName(identity, "Master", x.now())
+		masterName = audience.MasterListName(identity, "", x.now())
 	}
 
 	// The exclusions resolve to STANDING lists the master excludes directly: the project's
@@ -1585,7 +1585,7 @@ func (x *AudienceExplorer) ComposeMaster(ctx context.Context, projectID string, 
 	// exists, so a failure here leaves nothing to reconcile -- both are found by name on a retry.
 	// The master repeats every exclusion on every inclusion branch, so its size is checked
 	// against MaxMasterFilterConditions from the resolved counts before anything is written.
-	standard, others, rerr := x.resolveSuppressions(ctx, client, projectID, include, exclude, in.CurrentRegistrantsEvent,
+	standard, others, rerr := x.resolveSuppressions(ctx, client, projectID, include, exclude, append([]string{in.CurrentRegistrantsEvent}, in.CurrentRegistrantsEvents...),
 		func(exclusions int) error { return audience.CheckMasterExpansion(len(include), exclusions) })
 	if rerr != nil {
 		return nil, fmt.Errorf("audience compose: %w", systemScopedHubSpot(rerr, fromSystem))
@@ -1663,7 +1663,7 @@ func (x *AudienceExplorer) ComposeMaster(ctx context.Context, projectID string, 
 // includeIDs are the lists the send goes to: one (the master_list_id form) or several (the
 // include_list_ids form, sent to directly with no composed master). The first is reported as
 // the outcome's Master, which the audience records as its platform_master_list_id.
-func (x *AudienceExplorer) AttachExisting(ctx context.Context, projectID string, includeIDs, suppressionIDs []string, registrantsEvent string) (outcome *audience.ComposeOutcome, err error) {
+func (x *AudienceExplorer) AttachExisting(ctx context.Context, projectID string, includeIDs, suppressionIDs []string, registrantsEvents []string) (outcome *audience.ComposeOutcome, err error) {
 	include := audience.UniqueIDs(includeIDs)
 	if len(include) == 0 {
 		return nil, audience.ErrNoInclusionLists
@@ -1730,7 +1730,7 @@ func (x *AudienceExplorer) AttachExisting(ctx context.Context, projectID string,
 		PortalID:      portalID,
 		Attached:      true,
 	}
-	standard, rest, rerr := x.resolveSuppressions(ctx, client, projectID, sourceIDs, suppress, registrantsEvent, nil)
+	standard, rest, rerr := x.resolveSuppressions(ctx, client, projectID, sourceIDs, suppress, registrantsEvents, nil)
 	if rerr != nil {
 		return nil, fmt.Errorf("audience attach: %w", rerr)
 	}

@@ -2158,6 +2158,18 @@ declares. Everything about WHICH lists an audience is made of lives in
 unreported size as ABSENT rather than 0 (a list HubSpot did not size is not an empty list), and
 routes a whole-batch failure through `audienceExploreErr` like every other read here.
 
+`ListAudienceUpcomingEvents` (2026-11-27) serves `GET .../audience-builder/events` from the
+`EventCatalogue` bound with `SetEventCatalogue` (in production
+[internal/platform/lfevents](internal-platform-lfevents.md)). It deliberately does NOT go through
+`ready()`: the listing needs no explorer, so a project with no HubSpot connection can still
+choose its event. Optional row attributes the listing lacks are sent absent, never as empty
+strings. Two failures answer the contract's 503: no catalogue bound ("the events listing is not
+configured") and a listing that could not be read with nothing held, whose message tells the
+operator to enter the event page URL instead; the cause is logged and never returned. The
+catalogue is late-bound, so a service built without it compiles and answers that 503 forever;
+`TestNewAudienceExploreService_ServesTheContainersEventListing` in `internal/container` drives
+the endpoint through the container's own constructor to pin the binding.
+
 `audience_custom.go` adds the three custom-audience handlers (`interpret-custom-audience`,
 `preview-custom-audience`, `create-custom-audience`). `customErr` maps this path's 400s with the
 SPECIFIC reason (unknown property names, the criteria rule broken) instead of the shared

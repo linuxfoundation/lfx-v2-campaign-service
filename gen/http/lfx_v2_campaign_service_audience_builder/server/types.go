@@ -115,6 +115,17 @@ type GetAudienceBuilderCapabilitiesResponseBody struct {
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
+// ListAudienceUpcomingEventsResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body.
+type ListAudienceUpcomingEventsResponseBody struct {
+	// Upcoming events, soonest first
+	Events []*AudienceUpcomingEventResponseBody `form:"events" json:"events" xml:"events"`
+	// True when the events site could not be re-read and an earlier copy is
+	// returned
+	Stale bool `form:"stale" json:"stale" xml:"stale"`
+}
+
 // DiscoverAudienceListsResponseBody is the type of the
 // "lfx-v2-campaign-service-audience-builder" service "discover-audience-lists"
 // endpoint HTTP response body.
@@ -408,6 +419,86 @@ type GetAudienceBuilderCapabilitiesPayloadTooLargeResponseBody struct {
 // "get-audience-builder-capabilities" endpoint HTTP response body for the
 // "Unauthorized" error.
 type GetAudienceBuilderCapabilitiesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceUpcomingEventsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListAudienceUpcomingEventsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceUpcomingEventsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body for the
+// "Conflict" error.
+type ListAudienceUpcomingEventsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListAudienceUpcomingEventsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListAudienceUpcomingEventsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceUpcomingEventsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListAudienceUpcomingEventsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceUpcomingEventsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body for the
+// "NotFound" error.
+type ListAudienceUpcomingEventsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceUpcomingEventsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListAudienceUpcomingEventsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListAudienceUpcomingEventsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-audience-builder" service
+// "list-audience-upcoming-events" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListAudienceUpcomingEventsUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -1597,6 +1688,27 @@ type CreateCustomAudienceUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// AudienceUpcomingEventResponseBody is used to define fields on response body
+// types.
+type AudienceUpcomingEventResponseBody struct {
+	// The events site's id for the event
+	ID string `form:"id" json:"id" xml:"id"`
+	// Event name as the events site lists it, without a year
+	Name string `form:"name" json:"name" xml:"name"`
+	// The event's page
+	URL string `form:"url" json:"url" xml:"url"`
+	// First day, YYYY-MM-DD; absent when the site lists no date
+	StartDate *string `form:"start_date,omitempty" json:"start_date,omitempty" xml:"start_date,omitempty"`
+	// Last day, YYYY-MM-DD; absent when the site lists no date
+	EndDate *string `form:"end_date,omitempty" json:"end_date,omitempty" xml:"end_date,omitempty"`
+	// Host city; absent for a virtual event
+	City *string `form:"city,omitempty" json:"city,omitempty" xml:"city,omitempty"`
+	// Host country; absent for a virtual event
+	Country *string `form:"country,omitempty" json:"country,omitempty" xml:"country,omitempty"`
+	// Whether the site lists the event as virtual
+	Virtual bool `form:"virtual" json:"virtual" xml:"virtual"`
+}
+
 // AudienceEventIdentityResponseBody is used to define fields on response body
 // types.
 type AudienceEventIdentityResponseBody struct {
@@ -1993,6 +2105,10 @@ type AudienceComposeMasterInputRequestBody struct {
 	// Edition (event name with year) whose current registrants the master also
 	// excludes, through a list found or created by name
 	CurrentRegistrantsEvent *string `form:"current_registrants_event,omitempty" json:"current_registrants_event,omitempty" xml:"current_registrants_event,omitempty"`
+	// Further editions (event names with year, e.g. a co-located event) whose
+	// current registrants the master also excludes, one list found or created by
+	// name per edition
+	CurrentRegistrantsEvents []string `form:"current_registrants_events,omitempty" json:"current_registrants_events,omitempty" xml:"current_registrants_events,omitempty"`
 	// Record the composed master as this brief's built audience, stamped with the
 	// portal it was composed in
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
@@ -2018,6 +2134,10 @@ type AudienceAttachExistingInputRequestBody struct {
 	// Edition (event name with year) whose current registrants the send also
 	// suppresses, through a list found or created by name
 	CurrentRegistrantsEvent *string `form:"current_registrants_event,omitempty" json:"current_registrants_event,omitempty" xml:"current_registrants_event,omitempty"`
+	// Further editions (event names with year, e.g. a co-located event) whose
+	// current registrants the send also suppresses, one list found or created by
+	// name per edition
+	CurrentRegistrantsEvents []string `form:"current_registrants_events,omitempty" json:"current_registrants_events,omitempty" xml:"current_registrants_events,omitempty"`
 	// Operator-visible provenance for the recorded audience; derived from the
 	// master list when omitted
 	InclusionSummary *string `form:"inclusion_summary,omitempty" json:"inclusion_summary,omitempty" xml:"inclusion_summary,omitempty"`
@@ -2111,6 +2231,28 @@ func NewGetAudienceBuilderCapabilitiesResponseBody(res *lfxv2campaignserviceaudi
 	body := &GetAudienceBuilderCapabilitiesResponseBody{
 		HubspotConfigured: res.HubspotConfigured,
 		Detail:            res.Detail,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsResponseBody builds the HTTP response body from
+// the result of the "list-audience-upcoming-events" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsResponseBody(res *lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsResult) *ListAudienceUpcomingEventsResponseBody {
+	body := &ListAudienceUpcomingEventsResponseBody{
+		Stale: res.Stale,
+	}
+	if res.Events != nil {
+		body.Events = make([]*AudienceUpcomingEventResponseBody, len(res.Events))
+		for i, val := range res.Events {
+			if val == nil {
+				body.Events[i] = nil
+				continue
+			}
+			body.Events[i] = marshalLfxv2campaignserviceaudiencebuilderAudienceUpcomingEventToAudienceUpcomingEventResponseBody(val)
+		}
+	} else {
+		body.Events = []*AudienceUpcomingEventResponseBody{}
 	}
 	return body
 }
@@ -2579,6 +2721,84 @@ func NewGetAudienceBuilderCapabilitiesPayloadTooLargeResponseBody(res *lfxv2camp
 // endpoint of the "lfx-v2-campaign-service-audience-builder" service.
 func NewGetAudienceBuilderCapabilitiesUnauthorizedResponseBody(res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError) *GetAudienceBuilderCapabilitiesUnauthorizedResponseBody {
 	body := &GetAudienceBuilderCapabilitiesUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsBadRequestResponseBody builds the HTTP response
+// body from the result of the "list-audience-upcoming-events" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsBadRequestResponseBody(res *lfxv2campaignserviceaudiencebuilder.BadRequestError) *ListAudienceUpcomingEventsBadRequestResponseBody {
+	body := &ListAudienceUpcomingEventsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsConflictResponseBody builds the HTTP response
+// body from the result of the "list-audience-upcoming-events" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsConflictResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConflictError) *ListAudienceUpcomingEventsConflictResponseBody {
+	body := &ListAudienceUpcomingEventsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "list-audience-upcoming-events"
+// endpoint of the "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsServiceUnavailableResponseBody(res *lfxv2campaignserviceaudiencebuilder.ConnServiceUnavailableError) *ListAudienceUpcomingEventsServiceUnavailableResponseBody {
+	body := &ListAudienceUpcomingEventsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "list-audience-upcoming-events"
+// endpoint of the "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsInternalServerErrorResponseBody(res *lfxv2campaignserviceaudiencebuilder.InternalServerError) *ListAudienceUpcomingEventsInternalServerErrorResponseBody {
+	body := &ListAudienceUpcomingEventsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsNotFoundResponseBody builds the HTTP response
+// body from the result of the "list-audience-upcoming-events" endpoint of the
+// "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsNotFoundResponseBody(res *lfxv2campaignserviceaudiencebuilder.NotFoundError) *ListAudienceUpcomingEventsNotFoundResponseBody {
+	body := &ListAudienceUpcomingEventsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-audience-upcoming-events"
+// endpoint of the "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsPayloadTooLargeResponseBody(res *lfxv2campaignserviceaudiencebuilder.PayloadTooLargeError) *ListAudienceUpcomingEventsPayloadTooLargeResponseBody {
+	body := &ListAudienceUpcomingEventsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListAudienceUpcomingEventsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "list-audience-upcoming-events"
+// endpoint of the "lfx-v2-campaign-service-audience-builder" service.
+func NewListAudienceUpcomingEventsUnauthorizedResponseBody(res *lfxv2campaignserviceaudiencebuilder.UnauthorizedError) *ListAudienceUpcomingEventsUnauthorizedResponseBody {
+	body := &ListAudienceUpcomingEventsUnauthorizedResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -3806,6 +4026,17 @@ func NewGetAudienceBuilderCapabilitiesPayload(projectID string, bearerToken *str
 	return v
 }
 
+// NewListAudienceUpcomingEventsPayload builds a
+// lfx-v2-campaign-service-audience-builder service
+// list-audience-upcoming-events endpoint payload.
+func NewListAudienceUpcomingEventsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload {
+	v := &lfxv2campaignserviceaudiencebuilder.ListAudienceUpcomingEventsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewDiscoverAudienceListsPayload builds a
 // lfx-v2-campaign-service-audience-builder service discover-audience-lists
 // endpoint payload.
@@ -4194,6 +4425,14 @@ func ValidateAudienceComposeMasterInputRequestBody(body *AudienceComposeMasterIn
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
 		}
 	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
 	if body.BriefID != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.brief_id", *body.BriefID, goa.FormatUUID))
 	}
@@ -4219,6 +4458,14 @@ func validateAudienceComposeMasterInputRequestBody(body *AudienceComposeMasterIn
 	if body.CurrentRegistrantsEvent != nil {
 		if utf8.RuneCountInString(*body.CurrentRegistrantsEvent) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
+		}
+	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
 		}
 	}
 	if body.BriefID != nil {
@@ -4252,6 +4499,14 @@ func ValidateAudienceAttachExistingInputRequestBody(body *AudienceAttachExisting
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
 		}
 	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
 	return
 }
 
@@ -4279,6 +4534,14 @@ func validateAudienceAttachExistingInputRequestBody(body *AudienceAttachExisting
 	if body.CurrentRegistrantsEvent != nil {
 		if utf8.RuneCountInString(*body.CurrentRegistrantsEvent) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_event", *body.CurrentRegistrantsEvent, utf8.RuneCountInString(*body.CurrentRegistrantsEvent), 200, false))
+		}
+	}
+	if len(body.CurrentRegistrantsEvents) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events", body.CurrentRegistrantsEvents, len(body.CurrentRegistrantsEvents), 20, false))
+	}
+	for _, e := range body.CurrentRegistrantsEvents {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".current_registrants_events[*]", e, utf8.RuneCountInString(e), 200, false))
 		}
 	}
 	return

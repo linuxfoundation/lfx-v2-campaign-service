@@ -31,6 +31,39 @@ exist together), but the builder is a container SINGLETON, so caching on it woul
 credential for the life of the process and keep using a connection that had since been rotated,
 revoked or deleted.
 
+### One reading of an event page (`audience_event_page.go`, 2026-11-27)
+
+`AudienceExplorer.readEventPage` is the single fetch, parse and enrich path for an event page. Both
+`eventIdentity` (discovery) and `customEventContext` (interpret) go through it, so drafting an
+audience from an event page reads the page and asks the model once, not once per endpoint.
+
+- **Cache.** A reading is kept for `eventPageTTL` (10 minutes) in a map bounded at
+  `eventPageMaxEntries` (64), keyed by the trimmed URL. Only a COMPLETE reading is kept: one whose
+  brand extraction failed, or whose catalogue lookup ran out of time, is returned but not stored,
+  so the next call asks the model, or the now-warm listing, again. A settled miss (the listing does
+  not hold the page) is kept. The cached value is copied on the way in and out, so a caller cannot
+  change it.
+- **Concurrent callers share one reading.** A draft starts interpret and its opt-in discovery
+  together, so both used to miss the cache and fetch and ask the model twice. An uncached reading
+  runs once per URL through `pageReads` (singleflight), detached from any one caller and bounded
+  by `eventPageReadTimeout` (60 seconds); each caller waits under its own context, so one that
+  gives up stops only its own wait.
+- **The listing beats the markup.** When `SetEventCatalogue` has bound the upcoming-events listing
+  ([internal/platform/lfevents](internal-platform-lfevents.md)) and the page is one of its events,
+  the listed name, dates and place replace the parsed ones (`withListing`); each is taken only when
+  the listing has it, and the dates as a pair. Events-site pages often parse to a browser title and
+  no dates, and an event with no dates gets no year, no past editions and no current-registrants
+  suppression. The lookup is bounded by `eventLookupTimeout` (4 seconds) and a miss or a timeout
+  simply leaves the page's own facts in place.
+- **The binding is optional and therefore pinned.** Without a catalogue the explorer compiles and
+  serves, reading every page from its markup alone. `EventCatalogueBound` exists so
+  `TestNewAudienceExplorer_BindsTheContainersEventListing` in `internal/container` can assert it on
+  the explorer the container actually builds.
+- **A failed past-editions lookup is not a first-time event.** When the warehouse does not answer,
+  `CustomEventContext.PastEditionsUnchecked` is set and interpret adds `pastEditionsUncheckedNote`
+  saying the editions could not be checked, instead of reporting that none were found. An edition
+  the model proposed that could not be verified is not kept in `registered_for`.
+
 ## What each adapter does
 
 1. **Resolve credentials** (shared) — `credsSource.resolve(projectID, provider)` does
@@ -5205,10 +5238,14 @@ an explicit `filterBranchType` (`{}` included), is never grown: its real
   because the union would exclude a list the operator unticked.
 - **Everything else stays its own entry** in `AttachedSuppressionIDs`: brand, event-specific and
   Exclude-marked lists.
-- **Current registrants.** With a registrants edition (event name with year), `findOrCreateStanding` (then `verifyRegistrantsList` for a list that already existed, BEFORE `growStandardList`, so an incompatible registrants list (409) never leaves the shared standing list grown)
+- **Current registrants.** With one or more registrants editions (event names with year: `current_registrants_event` plus the further `current_registrants_events`, merged by `audience.RegistrantsEditions`, so a co-located event such as ELC Asia beside OSS Japan gets its own list and one list keeps selecting exactly one edition), for each edition `findOrCreateStanding` (then `verifyRegistrantsList` for a list that already existed, BEFORE `growStandardList`, so an incompatible registrants list (409) never leaves the shared standing list grown)
   finds or creates `audience.CurrentRegistrantsName(edition)` from
-  `audience.CurrentRegistrantsFilter` (the registration custom event, `event_name` IS_EQUAL_TO the
-  edition) and appends it as its own entry. A list found under that name is reused only when it is
+  `audience.CurrentRegistrantsFilter` (the registration custom event, `event_name` CONTAINS the
+  edition's name AND CONTAINS its year: co-located events are recorded under one combined
+  event_name ending in the year, so an equality or a single contains on the events site's name
+  selected nobody) and appends it as its own entry. A list found under the name whose conditions
+  are not today's (`audience.RegistrantsFilterIsCurrentShape`) is this service's own and has its
+  filter rewritten in place (`UpdateListFilters`) before reuse. A list found under that name is reused only when it is
   a `DYNAMIC` contact list whose filter selects ALL of this edition's registrations and nobody else
   (`audience.RegistrantsListMatches`: `RegistrationEvidence`'s exclusive case for "nobody else",
   `CoveredEditions` for "all of it", which rejects an AND adding a condition beside the

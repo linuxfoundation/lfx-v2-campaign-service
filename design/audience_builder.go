@@ -232,6 +232,27 @@ var AudienceNewsletterBrand = Type("audience-newsletter-brand", func() {
 	Required("brand", "latest_email_name", "issues")
 })
 
+// AudienceUpcomingEvent is one upcoming Linux Foundation event, as the events site lists it.
+var AudienceUpcomingEvent = Type("audience-upcoming-event", func() {
+	Attribute("id", String, "The events site's id for the event", func() { Example("31") })
+	Attribute("name", String, "Event name as the events site lists it, without a year", func() {
+		Example("Open Source Summit Japan")
+	})
+	Attribute("url", String, "The event's page", func() {
+		Example("https://events.linuxfoundation.org/open-source-summit-japan/")
+	})
+	Attribute("start_date", String, "First day, YYYY-MM-DD; absent when the site lists no date", func() {
+		Example("2026-12-07")
+	})
+	Attribute("end_date", String, "Last day, YYYY-MM-DD; absent when the site lists no date", func() {
+		Example("2026-12-09")
+	})
+	Attribute("city", String, "Host city; absent for a virtual event", func() { Example("Tokyo") })
+	Attribute("country", String, "Host country; absent for a virtual event", func() { Example("Japan") })
+	Attribute("virtual", Boolean, "Whether the site lists the event as virtual")
+	Required("id", "name", "url", "virtual")
+})
+
 // AudienceLastSentEmail is one previous marketing email, with the audience it targeted.
 var AudienceLastSentEmail = Type("audience-last-sent-email", func() {
 	Attribute("email_id", String, "HubSpot marketing email id")
@@ -410,6 +431,10 @@ var AudienceComposeMasterInput = Type("audience-compose-master-input", func() {
 	Attribute("current_registrants_event", String, "Edition (event name with year) whose current registrants the master also excludes, through a list found or created by name", func() {
 		MaxLength(200)
 	})
+	Attribute("current_registrants_events", ArrayOf(String), "Further editions (event names with year, e.g. a co-located event) whose current registrants the master also excludes, one list found or created by name per edition", func() {
+		MaxLength(20)
+		Elem(func() { MaxLength(200) })
+	})
 	// brief_id turns compose from a pure create into a create-and-attach. It is optional
 	// because the builder is also used exploratorily, with no campaign to attach to --
 	// which is why these routes are scoped to the project rather than to a brief.
@@ -485,6 +510,10 @@ var AudienceAttachExistingInput = Type("audience-attach-existing-input", func() 
 	})
 	Attribute("current_registrants_event", String, "Edition (event name with year) whose current registrants the send also suppresses, through a list found or created by name", func() {
 		MaxLength(200)
+	})
+	Attribute("current_registrants_events", ArrayOf(String), "Further editions (event names with year, e.g. a co-located event) whose current registrants the send also suppresses, one list found or created by name per edition", func() {
+		MaxLength(20)
+		Elem(func() { MaxLength(200) })
 	})
 	Attribute("inclusion_summary", String, "Operator-visible provenance for the recorded audience; derived from the master list when omitted")
 	Required("brief_id")
@@ -790,6 +819,30 @@ var _ = Service("lfx-v2-campaign-service-audience-builder", func() {
 		commonBriefErrors()
 		HTTP(func() {
 			GET("/projects/{project_id}/audience-builder/capabilities")
+			Header("bearer_token:Authorization")
+			Response(StatusOK)
+			briefErrorResponses()
+		})
+	})
+
+	Method("list-audience-upcoming-events", func() {
+		Description("List the Linux Foundation's upcoming events, soonest first, for the event picker. " +
+			"Read from the events site's public listing and cached for an hour, the same for every project. " +
+			"When the site cannot be reached and an earlier copy is held, that copy is returned with " +
+			"stale set; with no copy held the answer is a 503. Needs no HubSpot connection.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(func() {
+			Attribute("events", ArrayOf(AudienceUpcomingEvent), "Upcoming events, soonest first")
+			Attribute("stale", Boolean, "True when the events site could not be re-read and an earlier copy is returned")
+			Required("events", "stale")
+		})
+		commonBriefErrors()
+		HTTP(func() {
+			GET("/projects/{project_id}/audience-builder/events")
 			Header("bearer_token:Authorization")
 			Response(StatusOK)
 			briefErrorResponses()

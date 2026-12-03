@@ -61,11 +61,13 @@ func EventQuarterCode(dates []string, now time.Time) string {
 }
 
 // MasterListName builds the name a composed list is created under, e.g.
-// `26Q1 - CNCF - KubeCon Europe - Master`.
+// `26Q1 - CNCF - KubeCon Europe` -- or, with a suffix, `26Q1 - CNCF - KubeCon Europe - <suffix>`.
 //
-// Blank segments are DROPPED, not blanked: a name containing " -  - " reads as a
-// bug in the portal's list index, and an operator scanning for their own asset
-// would not recognise it.
+// A blank suffix adds nothing: the list is the audience's own, and an operator reading the
+// portal's index is looking for the event, not for a "Master" tag. Blank segments are DROPPED,
+// not blanked: a name containing " -  - " reads as a bug in the portal's list index, and an
+// operator scanning for their own asset would not recognise it. With no brand or event at all,
+// "Audience" stands in so the quarter is never the whole name.
 func MasterListName(id EventIdentity, suffix string, now time.Time) string {
 	body := make([]string, 0, 2)
 	for _, segment := range []string{id.BrandShort, id.Name} {
@@ -77,10 +79,11 @@ func MasterListName(id EventIdentity, suffix string, now time.Time) string {
 	if len(body) > 0 {
 		middle = strings.Join(body, " - ")
 	}
-	if suffix = strings.TrimSpace(suffix); suffix == "" {
-		suffix = "Master"
+	parts := []string{EventQuarterCode(id.Dates, now), middle}
+	if suffix = strings.TrimSpace(suffix); suffix != "" {
+		parts = append(parts, suffix)
 	}
-	return strings.Join([]string{EventQuarterCode(id.Dates, now), middle, suffix}, " - ")
+	return strings.Join(parts, " - ")
 }
 
 // CombinedSuppressionName is the name of the one wrapper list every composed

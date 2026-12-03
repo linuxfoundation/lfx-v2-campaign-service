@@ -212,6 +212,9 @@ func TestWithEventYear(t *testing.T) {
 	assert.Equal(t, "AGNTCon + MCPCon Japan 2026", WithEventYear("AGNTCon + MCPCon Japan", []string{"2026-09-10"}))
 	assert.Equal(t, "KubeCon 2025", WithEventYear("KubeCon 2025", []string{"2026-03-01"}), "a name with a year keeps it")
 	assert.Equal(t, "KubeCon", WithEventYear("KubeCon", nil))
+	assert.Equal(t, "Summit2026", WithEventYear("Summit2026", []string{"2026-03-01"}), "a year joined to the name is still a year")
+	assert.Equal(t, "2026 Summit", WithEventYear("2026 Summit", []string{"2026-03-01"}))
+	assert.Equal(t, "Build 20260 2026", WithEventYear("Build 20260", []string{"2026-03-01"}), "five digits are not a year")
 }
 
 // A suppression hint is matched with the name's separators normalised, so an

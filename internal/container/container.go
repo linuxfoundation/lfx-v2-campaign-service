@@ -34,6 +34,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/eventurl"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/lfevents"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/llm"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/snowflake"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
@@ -292,6 +293,11 @@ type Container struct {
 	// process-wide figure. Built with Metrics, before any wiring branch, so every path that
 	// constructs a BriefService binds the same instance.
 	UploadBudget *membudget.Budget
+
+	// eventCatalogueOnce and eventCatalogueValue hold the process's one upcoming-events
+	// listing; see eventCatalogue.
+	eventCatalogueOnce  sync.Once
+	eventCatalogueValue *lfevents.Catalogue
 
 	// mu guards pool, which the background DB-init goroutine sets once the pool
 	// opens and Close reads on shutdown.
@@ -821,7 +827,28 @@ func (c *Container) newAudienceExploreService(audienceRepo domain.AudienceReposi
 	// endpoints do when there is no explorer.
 	s.SetAudienceRepo(audienceRepo)
 	s.SetBriefRepo(briefRepo)
+	s.SetEventCatalogue(c.eventCatalogue())
 	return s
+}
+
+// eventCatalogueTimeout bounds one read of the events site's listing, connection included.
+const eventCatalogueTimeout = 15 * time.Second
+
+// eventCatalogue returns the process's one upcoming-events listing, built on first use.
+//
+// One per process, not one per service: the listing is cached in the catalogue, and the
+// audience explorer consults the same copy to recognise an event page it is handed. It reads
+// through the address-guarded client with the deployment's NAT64 prefixes, like every other
+// outbound read of a public page, and follows no redirects.
+func (c *Container) eventCatalogue() *lfevents.Catalogue {
+	c.eventCatalogueOnce.Do(func() {
+		var opts []eventurl.Option
+		if prefixes := nat64Prefixes(c); len(prefixes) > 0 {
+			opts = append(opts, eventurl.WithNAT64Prefixes(prefixes...))
+		}
+		c.eventCatalogueValue = lfevents.NewCatalogue(eventurl.NewGuardedClient(eventCatalogueTimeout, opts...))
+	})
+	return c.eventCatalogueValue
 }
 
 // newAudienceExplorer builds the audience-builder orchestration over the platform builder, or
@@ -840,7 +867,11 @@ func (c *Container) newAudienceExplorer() service.AudienceExplorer {
 	if c.audienceBuilder == nil {
 		return nil
 	}
-	return dispatch.NewAudienceExplorer(c.audienceBuilder, c.eventFetcher(), eventurl.NewParser(), c.newLLMClient())
+	explorer := dispatch.NewAudienceExplorer(c.audienceBuilder, c.eventFetcher(), eventurl.NewParser(), c.newLLMClient())
+	// The same listing the event picker is served from, so a page picked there is recognised
+	// here and read with the listing's name and dates.
+	explorer.SetEventCatalogue(c.eventCatalogue())
+	return explorer
 }
 
 // stuckClaimScanTimeout bounds the startup stuck-claim scan so a slow or unavailable database

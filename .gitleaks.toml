@@ -36,3 +36,18 @@ paths = [
     '''(^|/)specs/002-db-conn-check/quickstart\.md$''',
     '''(^|/)charts/lfx-v2-campaign-service/values\.local\.example\.yaml$'''
 ]
+
+# internal/dispatch/bidding.go names the campaign config key "linkedInConfig", which the
+# default linkedin-client-id rule reads as a 14-character client id beside the word
+# "linkedin". Scoped to that value in that file (path AND value), so a real client id
+# anywhere else, or a different value in this file, is still reported.
+[[allowlists]]
+description = "LinkedIn campaign config key name, not a client id"
+condition = "AND"
+regexTarget = "secret"
+regexes = [
+    '''^linkedInConfig$'''
+]
+paths = [
+    '''(^|/)internal/dispatch/bidding\.go$'''
+]

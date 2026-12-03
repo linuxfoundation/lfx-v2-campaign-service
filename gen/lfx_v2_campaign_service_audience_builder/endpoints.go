@@ -18,6 +18,7 @@ import (
 // endpoints.
 type Endpoints struct {
 	GetAudienceBuilderCapabilities goa.Endpoint
+	ListAudienceUpcomingEvents     goa.Endpoint
 	DiscoverAudienceLists          goa.Endpoint
 	SearchAudienceLists            goa.Endpoint
 	GetAudienceSuppressionLists    goa.Endpoint
@@ -42,6 +43,7 @@ func NewEndpoints(s Service) *Endpoints {
 	a := s.(Auther)
 	return &Endpoints{
 		GetAudienceBuilderCapabilities: NewGetAudienceBuilderCapabilitiesEndpoint(s, a.JWTAuth),
+		ListAudienceUpcomingEvents:     NewListAudienceUpcomingEventsEndpoint(s, a.JWTAuth),
 		DiscoverAudienceLists:          NewDiscoverAudienceListsEndpoint(s, a.JWTAuth),
 		SearchAudienceLists:            NewSearchAudienceListsEndpoint(s, a.JWTAuth),
 		GetAudienceSuppressionLists:    NewGetAudienceSuppressionListsEndpoint(s, a.JWTAuth),
@@ -64,6 +66,7 @@ func NewEndpoints(s Service) *Endpoints {
 // "lfx-v2-campaign-service-audience-builder" service endpoints.
 func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetAudienceBuilderCapabilities = m(e.GetAudienceBuilderCapabilities)
+	e.ListAudienceUpcomingEvents = m(e.ListAudienceUpcomingEvents)
 	e.DiscoverAudienceLists = m(e.DiscoverAudienceLists)
 	e.SearchAudienceLists = m(e.SearchAudienceLists)
 	e.GetAudienceSuppressionLists = m(e.GetAudienceSuppressionLists)
@@ -102,6 +105,30 @@ func NewGetAudienceBuilderCapabilitiesEndpoint(s Service, authJWTFn security.Aut
 			return nil, err
 		}
 		return s.GetAudienceBuilderCapabilities(ctx, p)
+	}
+}
+
+// NewListAudienceUpcomingEventsEndpoint returns an endpoint function that
+// calls the method "list-audience-upcoming-events" of service
+// "lfx-v2-campaign-service-audience-builder".
+func NewListAudienceUpcomingEventsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListAudienceUpcomingEventsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListAudienceUpcomingEvents(ctx, p)
 	}
 }
 

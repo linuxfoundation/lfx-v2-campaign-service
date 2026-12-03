@@ -166,6 +166,9 @@ type ComposeInput struct {
 	// registrants the master also excludes, through a list found or created by
 	// CurrentRegistrantsName.
 	CurrentRegistrantsEvent string
+	// CurrentRegistrantsEvents are further editions treated like CurrentRegistrantsEvent: a
+	// co-located event's registrants are kept off the send through that edition's own list.
+	CurrentRegistrantsEvents []string
 	// RecordUnderBriefID asks the caller's service layer to record the composed master as
 	// this brief's built audience. It is empty for the exploratory use of the builder, which
 	// composes lists without a campaign to attach them to.

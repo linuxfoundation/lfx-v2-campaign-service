@@ -16,6 +16,7 @@ import (
 // Client is the "lfx-v2-campaign-service-audience-builder" service client.
 type Client struct {
 	GetAudienceBuilderCapabilitiesEndpoint goa.Endpoint
+	ListAudienceUpcomingEventsEndpoint     goa.Endpoint
 	DiscoverAudienceListsEndpoint          goa.Endpoint
 	SearchAudienceListsEndpoint            goa.Endpoint
 	GetAudienceSuppressionListsEndpoint    goa.Endpoint
@@ -35,9 +36,10 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-audience-builder" service
 // client given the endpoints.
-func NewClient(getAudienceBuilderCapabilities, discoverAudienceLists, searchAudienceLists, getAudienceSuppressionLists, getAudienceLastSent, getAudienceNewsletterBrands, getAudienceBrandNewsletters, getExistingAudienceMasterLists, previewAudienceCount, describeAudienceLists, composeAudienceMaster, attachExistingAudience, runAudienceQa, interpretCustomAudience, previewCustomAudience, createCustomAudience goa.Endpoint) *Client {
+func NewClient(getAudienceBuilderCapabilities, listAudienceUpcomingEvents, discoverAudienceLists, searchAudienceLists, getAudienceSuppressionLists, getAudienceLastSent, getAudienceNewsletterBrands, getAudienceBrandNewsletters, getExistingAudienceMasterLists, previewAudienceCount, describeAudienceLists, composeAudienceMaster, attachExistingAudience, runAudienceQa, interpretCustomAudience, previewCustomAudience, createCustomAudience goa.Endpoint) *Client {
 	return &Client{
 		GetAudienceBuilderCapabilitiesEndpoint: getAudienceBuilderCapabilities,
+		ListAudienceUpcomingEventsEndpoint:     listAudienceUpcomingEvents,
 		DiscoverAudienceListsEndpoint:          discoverAudienceLists,
 		SearchAudienceListsEndpoint:            searchAudienceLists,
 		GetAudienceSuppressionListsEndpoint:    getAudienceSuppressionLists,
@@ -74,6 +76,26 @@ func (c *Client) GetAudienceBuilderCapabilities(ctx context.Context, p *GetAudie
 		return
 	}
 	return ires.(*AudienceBuilderCapabilities), nil
+}
+
+// ListAudienceUpcomingEvents calls the "list-audience-upcoming-events"
+// endpoint of the "lfx-v2-campaign-service-audience-builder" service.
+// ListAudienceUpcomingEvents may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) ListAudienceUpcomingEvents(ctx context.Context, p *ListAudienceUpcomingEventsPayload) (res *ListAudienceUpcomingEventsResult, err error) {
+	var ires any
+	ires, err = c.ListAudienceUpcomingEventsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ListAudienceUpcomingEventsResult), nil
 }
 
 // DiscoverAudienceLists calls the "discover-audience-lists" endpoint of the

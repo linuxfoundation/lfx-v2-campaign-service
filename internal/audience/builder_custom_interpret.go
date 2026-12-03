@@ -73,6 +73,9 @@ type CustomEventContext struct {
 	// warehouse. They are registered_for's default and the only names it may hold
 	// besides the event's own; the model can narrow them, never add to them.
 	PastEditions []string
+	// PastEditionsUnchecked reports that the warehouse lookup failed, so an empty
+	// PastEditions means "unknown", not "none".
+	PastEditionsUnchecked bool
 }
 
 // CustomAnswer is the operator's answer to one earlier question.

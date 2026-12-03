@@ -276,6 +276,15 @@ Three declarations are load-bearing:
   internal error carries only code and message — the body is what a proxying caller can actually
   read. See [internal/service](internal-service.md).
 
+`list-audience-upcoming-events` (`GET .../audience-builder/events`, 2026-11-27) is the one method
+here that reads nothing from HubSpot: it answers the events site's public upcoming-events listing
+for the event picker. Its result requires `events` and `stale`, so an empty listing is an empty
+array rather than an absent field and a caller can always say when the list may be out of date.
+Each row requires `id`, `name`, `url` and `virtual`; `start_date`, `end_date`, `city` and
+`country` are optional and absent rather than empty. Its only declared failures are the 401 and a
+503. The path is enumerated in the chart's HTTPRoute regex and RuleSet like every other leaf of
+this family ([httproute](../kubernetes/httproute.md)).
+
 `audience-compose-master-input` carries an optional `brief_id`, and supplying it makes the same
 call ALSO record the composed master as that brief's built audience — `recorded` (Required) and an
 optional slim `audience` object report that half. `recorded` is explicit so no caller infers

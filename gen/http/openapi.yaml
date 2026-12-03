@@ -699,6 +699,84 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/audience-builder/events:
+        get:
+            tags:
+                - lfx-v2-campaign-service-audience-builder
+            summary: list-audience-upcoming-events lfx-v2-campaign-service-audience-builder
+            description: List the Linux Foundation's upcoming events, soonest first, for the event picker. Read from the events site's public listing and cached for an hour, the same for every project. When the site cannot be reached and an earlier copy is held, that copy is returned with stale set; with no copy held the answer is a 503. Needs no HubSpot connection.
+            operationId: lfx-v2-campaign-service-audience-builder#list-audience-upcoming-events
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/LfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsResponseBody'
+                        required:
+                            - events
+                            - stale
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/audience-builder/existing-master-lists:
         get:
             tags:
@@ -14268,6 +14346,18 @@ definitions:
                 description: Edition (event name with year) whose current registrants the send also suppresses, through a list found or created by name
                 example: cro
                 maxLength: 200
+            current_registrants_events:
+                type: array
+                items:
+                    type: string
+                    example: 3vl
+                    maxLength: 200
+                description: Further editions (event names with year, e.g. a co-located event) whose current registrants the send also suppresses, one list found or created by name per edition
+                example:
+                    - 3vl
+                    - oo2
+                    - 5tx
+                maxItems: 20
             include_list_ids:
                 type: array
                 items:
@@ -14405,6 +14495,18 @@ definitions:
                 description: Edition (event name with year) whose current registrants the master also excludes, through a list found or created by name
                 example: 0tk
                 maxLength: 200
+            current_registrants_events:
+                type: array
+                items:
+                    type: string
+                    example: xvk
+                    maxLength: 200
+                description: Further editions (event names with year, e.g. a co-located event) whose current registrants the master also excludes, one list found or created by name per edition
+                example:
+                    - xvk
+                    - 4cx
+                    - ox3
+                maxItems: 20
             event_dates:
                 type: array
                 items:
@@ -14451,6 +14553,10 @@ definitions:
             brand_short: Qui voluptatem dolore.
             brief_id: c32fcca9-7994-4925-b99f-3faa2c231afe
             current_registrants_event: 0tk
+            current_registrants_events:
+                - xvk
+                - 4cx
+                - ox3
             event_dates:
                 - Temporibus nobis minus neque.
                 - Hic aut.
@@ -16434,6 +16540,56 @@ definitions:
             - name
             - category
             - hubspot_url
+    AudienceUpcomingEvent:
+        title: AudienceUpcomingEvent
+        type: object
+        properties:
+            city:
+                type: string
+                description: Host city; absent for a virtual event
+                example: Tokyo
+            country:
+                type: string
+                description: Host country; absent for a virtual event
+                example: Japan
+            end_date:
+                type: string
+                description: Last day, YYYY-MM-DD; absent when the site lists no date
+                example: "2026-12-09"
+            id:
+                type: string
+                description: The events site's id for the event
+                example: "31"
+            name:
+                type: string
+                description: Event name as the events site lists it, without a year
+                example: Open Source Summit Japan
+            start_date:
+                type: string
+                description: First day, YYYY-MM-DD; absent when the site lists no date
+                example: "2026-12-07"
+            url:
+                type: string
+                description: The event's page
+                example: https://events.linuxfoundation.org/open-source-summit-japan/
+            virtual:
+                type: boolean
+                description: Whether the site lists the event as virtual
+                example: true
+        example:
+            city: Tokyo
+            country: Japan
+            end_date: "2026-12-09"
+            id: "31"
+            name: Open Source Summit Japan
+            start_date: "2026-12-07"
+            url: https://events.linuxfoundation.org/open-source-summit-japan/
+            virtual: true
+        required:
+            - id
+            - name
+            - url
+            - virtual
     AudienceUpdateInput:
         title: AudienceUpdateInput
         type: object
@@ -20662,6 +20818,10 @@ definitions:
                 brand_short: Qui voluptatem dolore.
                 brief_id: c32fcca9-7994-4925-b99f-3faa2c231afe
                 current_registrants_event: 0tk
+                current_registrants_events:
+                    - xvk
+                    - 4cx
+                    - ox3
                 event_dates:
                     - Temporibus nobis minus neque.
                     - Hic aut.
@@ -21272,6 +21432,58 @@ definitions:
             request: b
         required:
             - request
+    LfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsResponseBody:
+        title: LfxV2CampaignServiceAudienceBuilderListAudienceUpcomingEventsResponseBody
+        type: object
+        properties:
+            events:
+                type: array
+                items:
+                    $ref: '#/definitions/AudienceUpcomingEvent'
+                description: Upcoming events, soonest first
+                example:
+                    - city: Tokyo
+                      country: Japan
+                      end_date: "2026-12-09"
+                      id: "31"
+                      name: Open Source Summit Japan
+                      start_date: "2026-12-07"
+                      url: https://events.linuxfoundation.org/open-source-summit-japan/
+                      virtual: true
+                    - city: Tokyo
+                      country: Japan
+                      end_date: "2026-12-09"
+                      id: "31"
+                      name: Open Source Summit Japan
+                      start_date: "2026-12-07"
+                      url: https://events.linuxfoundation.org/open-source-summit-japan/
+                      virtual: true
+            stale:
+                type: boolean
+                description: True when the events site could not be re-read and an earlier copy is returned
+                example: false
+        example:
+            events:
+                - city: Tokyo
+                  country: Japan
+                  end_date: "2026-12-09"
+                  id: "31"
+                  name: Open Source Summit Japan
+                  start_date: "2026-12-07"
+                  url: https://events.linuxfoundation.org/open-source-summit-japan/
+                  virtual: true
+                - city: Tokyo
+                  country: Japan
+                  end_date: "2026-12-09"
+                  id: "31"
+                  name: Open Source Summit Japan
+                  start_date: "2026-12-07"
+                  url: https://events.linuxfoundation.org/open-source-summit-japan/
+                  virtual: true
+            stale: false
+        required:
+            - events
+            - stale
     LfxV2CampaignServiceAudienceBuilderPreviewAudienceCountRequestBody:
         title: LfxV2CampaignServiceAudienceBuilderPreviewAudienceCountRequestBody
         type: object
