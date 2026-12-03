@@ -269,6 +269,32 @@ func TestListAccountCampaigns_PausedCampaignFetchFailed_IsNotDropped(t *testing.
 	}
 }
 
+// TestListAccountCampaigns_PausedNeverDelivered_IsListed pins #707: a PAUSED campaign with no
+// insights row (it never delivered) is listed with zero metrics, as the Reddit and LinkedIn
+// monitors list ACTIVE and PAUSED alike. Every campaign this service creates starts PAUSED at $0,
+// so the filter ported from getMetaAnalytics (`impressions>0 || status==='ACTIVE'`) hid all of
+// them from the project-scoped monitor. A zero-delivery campaign in any other status (ARCHIVED
+// here) is still left out.
+func TestListAccountCampaigns_PausedNeverDelivered_IsListed(t *testing.T) {
+	page := `{"data":[` +
+		`{"id":"111","name":"Created by LFX","status":"PAUSED","daily_budget":"1000","lifetime_budget":"","start_time":"2026-01-01T00:00:00-0800","stop_time":""},` +
+		`{"id":"222","name":"Archived","status":"ARCHIVED","daily_budget":"1000","lifetime_budget":"","start_time":"2026-01-01T00:00:00-0800","stop_time":""}` +
+		`],"paging":{}}`
+	srv, _ := monitorPageResponses(t, []string{page}, []string{`{"data":[],"paging":{}}`})
+	c := newMonitorClient(srv)
+
+	rows, err := c.ListAccountCampaigns(context.Background(), "act_123", 30)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	if len(rows) != 1 || rows[0].CampaignID != "111" {
+		t.Fatalf("rows = %+v, want only the PAUSED campaign 111", rows)
+	}
+	if rows[0].Status != StatusPaused || rows[0].FetchFailed || rows[0].Impressions != 0 || rows[0].SpendUSD != 0 {
+		t.Errorf("row = %+v, want PAUSED, measured, with zero delivery", rows[0])
+	}
+}
+
 // TestListAccountCampaigns_MalformedSpend_MarksFetchFailed pins a round-19 review fix:
 // spend used to be parsed with its error discarded (`strconv.ParseFloat(row.Spend, 64)`
 // followed by `_`), so a malformed spend value produced a fully-trusted $0 row instead of

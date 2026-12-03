@@ -721,7 +721,12 @@ confirmed under a different account never does, since Reddit and X ids are
 unique only within an account. Each record is classified by the dispatcher's
 `AccountMonitorProvenanceClassifier` (match / unknown / foreign), not inferred
 from its scoper's errors, and `service.RecordedProjectsByID` ranks them.
-Absent for a campaign created outside LFX. A
+Absent for a campaign created outside LFX. On Meta the account-wide read leaves
+out a PAUSED campaign with no impressions in the window (and no failed fetch),
+as the ported `getMetaAnalytics` filter did
+(`Orchestrator.dropUndeliveredPausedMetaRows`, #707): the Meta client now lists
+those rows for the project-scoped read, where every campaign this service
+creates starts PAUSED at $0. A
 failed label lookup fails the read rather than labelling every row
 "outside LFX". The precheck still runs.
 
