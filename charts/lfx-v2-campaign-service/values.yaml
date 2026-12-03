@@ -1390,8 +1390,9 @@ app:
     # environment, or a request still being applied is retried and can land after the
     # resource's next row. That is 48.2s at the indexer's defaults, which 50s covers; with
     # indexer audit enabled the indexer derives a much longer one (its ack wait plus 8s), so
-    # raise this past it. The relay's pass budget and claim lease grow with this value
-    # (capped at 10m). Used only when INDEXER_REQUEST_REPLY is "true".
+    # raise this past it. Values above 10m are capped at 10m. The relay's pass budget (this
+    # value plus 70s) and claim lease (the pass plus 60s) grow with it. Used only when
+    # INDEXER_REQUEST_REPLY is "true".
     INDEXER_REQUEST_TIMEOUT:
       value: "50s"
 

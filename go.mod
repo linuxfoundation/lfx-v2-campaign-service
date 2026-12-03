@@ -12,7 +12,7 @@ require (
 	github.com/golang-migrate/migrate/v4 v4.19.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.9.2
-	github.com/linuxfoundation/lfx-v2-indexer-service v0.5.6-0.20261201181535-fe79a6f9941a
+	github.com/linuxfoundation/lfx-v2-indexer-service v0.5.6
 	github.com/nats-io/nats-server/v2 v2.14.6
 	github.com/nats-io/nats.go v1.53.1
 	github.com/prometheus/client_golang v1.24.1

@@ -2,8 +2,8 @@
 
 **Update** — The index outbox relay can deliver to the indexer's request/reply subject
 `lfx.indexer.index.<object_type>` through the indexer's reference helper `types.SendIndexRequest`
-(`lfx-v2-indexer-service` `pkg/types`, pinned at a pseudo-version of `main` until the first
-release containing it is tagged). Off by default; with `INDEXER_REQUEST_REPLY` unset or anything
+(`lfx-v2-indexer-service` `pkg/types`, pinned at `v0.5.6`, the first release containing it).
+Off by default; with `INDEXER_REQUEST_REPLY` unset or anything
 but `"true"` the relay keeps today's subject, 3s wait and reply handling.
 
 - `PublishRaw` now takes the object type rather than a subject, and decodes the stamped payload

@@ -166,8 +166,8 @@ github.com/kylelemons/godebug v1.1.0 h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0
 github.com/kylelemons/godebug v1.1.0/go.mod h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw=
 github.com/lib/pq v1.10.9 h1:YXG7RB+JIjhP29X+OtkiDnYaXQwpS4JEWq7dtCCRUEw=
 github.com/lib/pq v1.10.9/go.mod h1:AlVN5x4E4T544tWzH6hKfbfQvm3HdbOxrmggDNAPY9o=
-github.com/linuxfoundation/lfx-v2-indexer-service v0.5.6-0.20261201181535-fe79a6f9941a h1:I50KNggC03AjsFLECG4lpXX8M3UKgXxy/4sKds0axDY=
-github.com/linuxfoundation/lfx-v2-indexer-service v0.5.6-0.20261201181535-fe79a6f9941a/go.mod h1:9e5sBV4AwgbDphzd7TAgBf3iq0fhmTHl3H8vaDMmb9w=
+github.com/linuxfoundation/lfx-v2-indexer-service v0.5.6 h1:lynxSonp2Ed7g/sPULwscOasUGlXMgt8jlBkEpMNMEk=
+github.com/linuxfoundation/lfx-v2-indexer-service v0.5.6/go.mod h1:9e5sBV4AwgbDphzd7TAgBf3iq0fhmTHl3H8vaDMmb9w=
 github.com/manveru/faker v0.0.0-20171103152722-9fbc68a78c4d h1:Zj+PHjnhRYWBK6RqCDBcAhLXoi3TzC27Zad/Vn+gnVQ=
 github.com/manveru/faker v0.0.0-20171103152722-9fbc68a78c4d/go.mod h1:WZy8Q5coAB1zhY9AOBJP0O6J4BuDfbupUDavKY+I3+s=
 github.com/manveru/gobdd v0.0.0-20131210092515-f1a17fdd710b h1:3E44bLeN8uKYdfQqVQycPnaVviZdBLbizFhU49mtbe4=

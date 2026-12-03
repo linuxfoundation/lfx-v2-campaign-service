@@ -244,7 +244,8 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 		// abandon the rest of the claimed batch. The failed row stays claimed with a live lease
 		// but will be retried next pass after the lease expires. Log it so it does not go
 		// unseen, but move to the next row rather than stalling the whole batch.
-		if rerr := r.settle(ctx, c, derr); rerr != nil {
+		failed, rerr := r.settle(ctx, c, derr)
+		if rerr != nil {
 			slog.WarnContext(ctx, "failed to settle index message (row will retry on next pass)",
 				"message_id", c.msg.ID, "error", rerr)
 			continue
@@ -252,7 +253,7 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 		switch {
 		case derr == nil:
 			published++
-		case errors.Is(derr, model.ErrIndexMessageRejected):
+		case failed:
 			rejected++
 		}
 	}
@@ -313,42 +314,44 @@ func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Durat
 // cancelled context would leave a delivered message pending — republished next pass. That is
 // safe but wasteful, and for a failure it would lose the attempt stamp that drives the backoff,
 // letting a poison row spin at full rate.
-func (r *OutboxRepo) settle(ctx context.Context, c claimedRow, deliverErr error) error {
+//
+// failed reports whether this settle moved the row to failed; a rejection settled after the
+// lease passed to a peer moves nothing.
+func (r *OutboxRepo) settle(ctx context.Context, c claimedRow, deliverErr error) (failed bool, err error) {
 	settleCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
 	defer cancel()
 
 	tx, err := r.db.Begin(settleCtx)
 	if err != nil {
-		return fmt.Errorf("settle index message %d: begin tx: %w", c.msg.ID, err)
+		return false, fmt.Errorf("settle index message %d: begin tx: %w", c.msg.ID, err)
 	}
 	defer func() { _ = tx.Rollback(settleCtx) }()
 
-	failed := false
 	switch {
 	case deliverErr == nil:
 		// A false here means the lease expired mid-publish and another pod owns the row now.
 		// Not an error: that pod republishes, and the indexer overwrites by object id.
 		if _, merr := markPublishedTx(settleCtx, tx, c.msg.ID, c.owner); merr != nil {
-			return fmt.Errorf("mark index message %d published: %w", c.msg.ID, merr)
+			return false, fmt.Errorf("mark index message %d published: %w", c.msg.ID, merr)
 		}
 	case errors.Is(deliverErr, model.ErrIndexMessageRejected):
 		var ferr error
 		if failed, ferr = markFailedTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); ferr != nil {
-			return fmt.Errorf("mark index message %d failed: %w", c.msg.ID, ferr)
+			return false, fmt.Errorf("mark index message %d failed: %w", c.msg.ID, ferr)
 		}
 	case errors.Is(deliverErr, model.ErrIndexDeliveryAbandoned):
 		if aerr := recordAbandonedTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); aerr != nil {
-			return fmt.Errorf("record index message %d abandoned: %w", c.msg.ID, aerr)
+			return false, fmt.Errorf("record index message %d abandoned: %w", c.msg.ID, aerr)
 		}
 	default:
 		if rerr := recordFailureTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); rerr != nil {
-			return fmt.Errorf("record index message %d failure: %w", c.msg.ID, rerr)
+			return false, fmt.Errorf("record index message %d failure: %w", c.msg.ID, rerr)
 		}
 	}
 	if cerr := tx.Commit(settleCtx); cerr != nil {
 		// A genuinely published message stays PENDING and republishes next pass. Safe: the
 		// indexer overwrites by object id, so a duplicate is a no-op.
-		return fmt.Errorf("settle index message %d: commit: %w", c.msg.ID, cerr)
+		return false, fmt.Errorf("settle index message %d: commit: %w", c.msg.ID, cerr)
 	}
 	if failed {
 		// The one signal for a failed row: there is no metric, so alerting keys on this line.
@@ -358,7 +361,7 @@ func (r *OutboxRepo) settle(ctx context.Context, c claimedRow, deliverErr error)
 			"message_id", c.msg.ID, "object_type", c.msg.ObjectType, "object_id", c.msg.ObjectID,
 			"error", truncateErr(deliverErr.Error()))
 	}
-	return nil
+	return failed, nil
 }
 
 // markPublishedSQL retires a row, but ONLY while this pod still holds the lease it claimed.

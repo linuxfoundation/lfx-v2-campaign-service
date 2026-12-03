@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -279,6 +280,42 @@ func TestLiveRejectedRowMovesToFailedAndUnblocksItsSuccessor(t *testing.T) {
 	}
 	if r := read(ids[0]); !r.failed {
 		t.Fatalf("failed row after prune = %+v, want kept", r)
+	}
+}
+
+// A rejection settled after this pod's lease passed to a peer moves nothing, so it must not be
+// counted: the count tells the relay to drain again at once.
+func TestLiveRejectionAfterLosingTheLeaseIsNotCounted(t *testing.T) {
+	ctx := context.Background()
+	pool := scratchOutboxPool(ctx, t)
+
+	objectID := dbtest.UniqueID(t, "brief")
+	payload, err := json.Marshal(indexer.NewTransaction(indexer.ActionUpdated, indexer.ObjectTypeBrief, objectID, "cncf", "Bearer t", map[string]any{"id": objectID}))
+	if err != nil {
+		t.Fatalf("payload: %v", err)
+	}
+	var id int64
+	if err := pool.QueryRow(ctx, `INSERT INTO index_outbox (object_type, object_id, payload) VALUES ($1, $2, $3) RETURNING id`,
+		indexer.ObjectTypeBrief, objectID, payload).Scan(&id); err != nil {
+		t.Fatalf("enqueue: %v", err)
+	}
+
+	repo := postgres.NewOutboxRepo(&postgres.Pool{Pool: pool})
+	n, rejected, err := repo.DrainPendingIndexMessages(ctx, 0, 0, func(ctx context.Context, m *model.OutboxMessage) error {
+		if _, err := pool.Exec(ctx, `UPDATE index_outbox SET leased_by = 'peer' WHERE id = $1`, m.ID); err != nil {
+			t.Fatalf("hand the lease to a peer: %v", err)
+		}
+		return fmt.Errorf("indexer: %w", model.ErrIndexMessageRejected)
+	})
+	if err != nil || n != 0 || rejected != 0 {
+		t.Fatalf("drain = (%d, %d, %v), want (0, 0, nil): this pod moved nothing", n, rejected, err)
+	}
+	var failed bool
+	if err := pool.QueryRow(ctx, `SELECT failed_at IS NOT NULL FROM index_outbox WHERE id = $1`, id).Scan(&failed); err != nil {
+		t.Fatalf("read row: %v", err)
+	}
+	if failed {
+		t.Fatal("the peer's row was moved to failed")
 	}
 }
 
