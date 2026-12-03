@@ -308,7 +308,8 @@ func TestRequestWait(t *testing.T) {
 func TestDefaultRequestTimeoutOutwaitsTheIndexer(t *testing.T) {
 	assert.Equal(t, 48200*time.Millisecond, indexerDefaultRequestTimeout)
 	assert.Greater(t, DefaultRequestTimeout, indexerDefaultRequestTimeout)
-	assert.Less(t, DefaultRequestTimeout, relayPassTimeout, "a pass must be able to start one request")
+	pass, _ := relaySizes(DefaultRequestTimeout)
+	assert.Less(t, DefaultRequestTimeout, pass, "a pass must be able to start one request")
 }
 
 // decodeUseNumber decodes JSON into a generic tree, keeping every number's literal.

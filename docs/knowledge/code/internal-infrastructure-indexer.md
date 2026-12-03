@@ -201,12 +201,14 @@ this pod's predecessor died mid-publish.
   pod recoverable: its rows return to the pool instead of wedging their resource forever.
   The lease must exceed the pass budget PLUS the settle budget (5s), or a lease dies mid-publish
   and a peer republishes behind the pod still working. The relay sizes both from the publisher's
-  request wait (`passTimeoutFor`, `leaseFor`): the pass is the wait plus 70s, the lease the pass
-  plus 60s, and never less than 120s and 180s (`relayPassTimeout`, and `leaseDuration`, the
-  floor `claimLease` applies; `relayPassBudget` mirrors the default pass in the postgres package).
-  The relay passes its lease to `DrainPendingIndexMessages`. The cost is recovery latency: a
-  crashed pod's rows, rows a pass claimed but had no budget left to start, and rows whose request
-  a shutdown abandoned, wait for the lease to expire (180s at the default sizes).
+  request wait (`relaySizes`). With the switch off the pass is 30s and the lease 60s, as before
+  request/reply (`relayPassTimeout`, `relayLease`; `leaseDuration` is the same 60s as the floor
+  `claimLease` applies, and `relayPassBudget` mirrors the 30s pass in the postgres package). With
+  it on, the pass is the wait plus 70s and the lease the pass plus 60s: 120s and 180s at the
+  default wait. The relay passes its lease to `DrainPendingIndexMessages`. The cost is recovery
+  latency: a crashed pod's rows, rows a pass claimed but had no budget left to start, and rows
+  whose request a shutdown abandoned, wait for the lease to expire (60s with the switch off,
+  180s with it on at the default wait).
 - **Both settle paths are guarded on still HOLDING the lease.** Retiring or stamping a failure on
   a row whose lease expired would race the peer that now legitimately owns it, or corrupt that
   peer's backoff accounting. The guard makes the write a no-op instead. Delivering twice is safe

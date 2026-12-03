@@ -121,7 +121,7 @@ type PublisherOption func(*NATSPublisher)
 
 // WithRequestReply switches the relay's deliveries to the indexer's request/reply subject
 // (INDEXER_REQUEST_REPLY). timeout is the per-request wait; zero or negative selects
-// DefaultRequestTimeout. The relay sizes its pass and lease from it (see passTimeoutFor).
+// DefaultRequestTimeout. The relay sizes its pass and lease from it (see relaySizes).
 //
 // A wait above maxRequestTimeout is capped, with a warning. A wait at or below the indexer's
 // default timeout is kept but warned about: it cannot outlast any indexer.

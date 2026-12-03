@@ -522,17 +522,17 @@ func TestRelay_StopsStartingRequestsWhenTheBudgetCannotCoverOne(t *testing.T) {
 	assert.Len(t, out.pending, 2)
 }
 
-// The pass and the lease grow with the request wait, because the wait must outlast the
-// indexer's own timeout, which audit raises well past the default. Up to the default wait the
-// sizes are today's 120s and 180s, so the switch-off relay is unchanged.
+// With request/reply on, the pass and the lease grow with the request wait, because the wait
+// must outlast the indexer's own timeout, which audit raises well past the default. With the
+// switch off they stay at the 30s and 60s the relay used before request/reply.
 func TestRelay_SizesItsPassAndLeaseFromTheRequestWait(t *testing.T) {
 	for name, tc := range map[string]struct {
 		pub         RawPublisher
 		pass, lease time.Duration
 	}{
-		"no publisher":                  {pub: nil, pass: 120 * time.Second, lease: 180 * time.Second},
-		"Noop":                          {pub: Noop{}, pass: 120 * time.Second, lease: 180 * time.Second},
-		"switch off":                    {pub: &NATSPublisher{}, pass: 120 * time.Second, lease: 180 * time.Second},
+		"no publisher":                  {pub: nil, pass: 30 * time.Second, lease: 60 * time.Second},
+		"Noop":                          {pub: Noop{}, pass: 30 * time.Second, lease: 60 * time.Second},
+		"switch off":                    {pub: &NATSPublisher{}, pass: 30 * time.Second, lease: 60 * time.Second},
 		"default wait":                  {pub: &capturingPublisher{wait: DefaultRequestTimeout}, pass: 120 * time.Second, lease: 180 * time.Second},
 		"an audited indexer's wait":     {pub: &capturingPublisher{wait: 250 * time.Second}, pass: 320 * time.Second, lease: 380 * time.Second},
 		"the longest configurable wait": {pub: &capturingPublisher{wait: maxRequestTimeout}, pass: maxRequestTimeout + 70*time.Second, lease: maxRequestTimeout + 130*time.Second},
@@ -548,10 +548,10 @@ func TestRelay_SizesItsPassAndLeaseFromTheRequestWait(t *testing.T) {
 // Every pass can start a request, and every lease outlives its pass plus the settle that
 // follows the last delivery (5s in the postgres package) with room to spare.
 func TestRelay_PassAndLeaseKeepTheirMargins(t *testing.T) {
-	for _, wait := range []time.Duration{0, publishTimeout, DefaultRequestTimeout, 250 * time.Second, maxRequestTimeout} {
-		pass := passTimeoutFor(wait)
-		assert.GreaterOrEqual(t, pass-wait, relayPassTimeout-DefaultRequestTimeout, "wait %s: start window", wait)
-		assert.GreaterOrEqual(t, leaseFor(pass)-pass, 30*time.Second, "wait %s: lease margin", wait)
+	for _, wait := range []time.Duration{0, publishTimeout, publishTimeout + time.Millisecond, DefaultRequestTimeout, 250 * time.Second, maxRequestTimeout} {
+		pass, lease := relaySizes(wait)
+		assert.GreaterOrEqual(t, pass-wait, relayPassTimeout-publishTimeout, "wait %s: start window", wait)
+		assert.GreaterOrEqual(t, lease-pass, 30*time.Second, "wait %s: lease margin", wait)
 	}
 }
 

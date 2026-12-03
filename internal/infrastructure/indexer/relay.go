@@ -74,26 +74,34 @@ const projectUIDFailureTTL = 30 * time.Second
 // index makes an empty pass nearly free.
 const relayInterval = 15 * time.Second
 
-// relayPassTimeout bounds one drain so a slow broker or database cannot wedge the goroutine.
-// It is the pass budget up to the default request wait; a longer wait grows the pass with it
-// (passTimeoutFor). The postgres package mirrors it as relayPassBudget, the pass its default
-// lease covers; change the two together.
-const relayPassTimeout = 120 * time.Second
+// relayPassTimeout bounds one switch-off drain so a slow broker or database cannot wedge the
+// goroutine. The postgres package mirrors it as relayPassBudget, the pass its floor lease
+// covers; change the two together.
+const relayPassTimeout = 30 * time.Second
 
-// relayLeaseMargin is how far a claim's lease outlasts the pass: room for the settle after the
-// last delivery (5s in the postgres package) and for clock skew between pods. Because the pass
-// ends at least one wait after the last request starts, a lease kept by an abandoned request
-// also outlasts the indexer's own timeout for it.
+// relayLease is the switch-off claim lease, the postgres package's floor (leaseDuration).
+const relayLease = 60 * time.Second
+
+// requestStartWindow is how long a request/reply pass keeps starting requests: the pass is one
+// request wait longer, so the last request started is waited out.
+const requestStartWindow = 70 * time.Second
+
+// relayLeaseMargin is how far a request/reply claim's lease outlasts the pass: room for the
+// settle after the last delivery (5s in the postgres package) and for clock skew between pods.
+// Because the pass ends at least one wait after the last request starts, a lease kept by an
+// abandoned request also outlasts the indexer's own timeout for it.
 const relayLeaseMargin = 60 * time.Second
 
-// passTimeoutFor sizes a pass for a request wait: the same start window the default wait gets
-// (70s), and never less than relayPassTimeout, which the switch-off relay also uses.
-func passTimeoutFor(wait time.Duration) time.Duration {
-	return max(relayPassTimeout, wait+relayPassTimeout-DefaultRequestTimeout)
+// relaySizes sizes a pass and its claim lease for a request wait. A wait no longer than a
+// legacy publish's (the switch off, or no publisher) keeps the sizes the relay used before
+// request/reply; a request/reply wait grows both with it.
+func relaySizes(wait time.Duration) (pass, lease time.Duration) {
+	if wait <= publishTimeout {
+		return relayPassTimeout, relayLease
+	}
+	pass = wait + requestStartWindow
+	return pass, pass + relayLeaseMargin
 }
-
-// leaseFor is the lease a pass claims its rows under.
-func leaseFor(pass time.Duration) time.Duration { return pass + relayLeaseMargin }
 
 // Relay drains the index outbox, publishing rows that the direct publish did not deliver.
 //
@@ -141,8 +149,8 @@ func NewRelay(outbox OutboxReader, pub RawPublisher, authorization string) *Rela
 	if pub != nil {
 		wait = pub.RequestWait()
 	}
-	pass := passTimeoutFor(wait)
-	return &Relay{outbox: outbox, pub: pub, authorization: authorization, passTimeout: pass, lease: leaseFor(pass)}
+	pass, lease := relaySizes(wait)
+	return &Relay{outbox: outbox, pub: pub, authorization: authorization, passTimeout: pass, lease: lease}
 }
 
 // WithProjectUIDResolver makes the relay key every message's FGA checks on the project UID

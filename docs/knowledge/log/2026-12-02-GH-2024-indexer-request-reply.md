@@ -25,9 +25,10 @@ but `"true"` the relay keeps today's subject, 3s wait and reply handling.
 - No reconnect buffer with the switch on (`nats.ReconnectBufSize(-1)`): a request sent while
   disconnected fails at once instead of being flushed on reconnect after its wait ran out.
 - Wait: `INDEXER_REQUEST_TIMEOUT`, default 50s, which must exceed the indexer's own timeout in the
-  same environment (48.2s at its defaults, far longer with indexer audit on). The relay sizes its
-  pass (wait + 70s) and lease (pass + 60s) from it, never below 120s and 180s; before this change
-  they were 30s and 60s. With the switch off the wait is still 3s and the sizes are 120s and 180s.
+  same environment (48.2s at its defaults, far longer with indexer audit on). With the switch on
+  the relay sizes its pass (wait + 70s) and lease (pass + 60s) from it: 120s and 180s at the
+  default. With the switch off they stay at 30s and 60s, the sizes before this change, so the
+  switch-off relay claims and leases exactly as before.
 - A pass stops starting requests when less than one wait remains, and `sendIndexRequest` checks
   again right before sending. A request cut short by shutdown, or by its connection closing,
   returns `model.ErrIndexDeliveryAbandoned`; the outbox records the attempt but keeps the lease,

@@ -189,8 +189,10 @@ func TestClaimStampsALeaseThatOutlastsAPass(t *testing.T) {
 
 // The relay passes a lease sized to its own pass. The repo never claims for less than
 // leaseDuration, so a caller that passes zero, or too little, still gets a lease that outlasts
-// the default pass and its settle.
+// the switch-off pass and its settle. The floor is the 60s every claim used before
+// request/reply, so the switch-off relay claims exactly as it did.
 func TestClaimLeaseHasAFloor(t *testing.T) {
+	assert.Equal(t, 60*time.Second, leaseDuration)
 	assert.Equal(t, leaseDuration, claimLease(0))
 	assert.Equal(t, leaseDuration, claimLease(time.Second))
 	assert.Equal(t, 380*time.Second, claimLease(380*time.Second))

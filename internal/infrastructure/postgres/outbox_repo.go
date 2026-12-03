@@ -132,31 +132,31 @@ const (
 const defaultOutboxBatch = 50
 
 // leaseDuration is the SHORTEST lease a claim stays exclusive for (see claimLease). The relay
-// passes a lease sized to its own pass, which grows with the request wait; this floor covers
-// the default pass.
+// passes a lease sized to its own pass, which grows with the request wait when request/reply is
+// on; this floor is the switch-off lease.
 //
 // It must COMFORTABLY EXCEED the worst-case publish of a whole batch, or a lease expires while
-// this pod is still working and a peer republishes rows behind it. The relay bounds its default
-// pass at its relayPassTimeout, mirrored below, and the settle after the last publish adds up to
-// settleTimeout; 180s covers both with room to spare. The number is duplicated rather than
+// this pod is still working and a peer republishes rows behind it. The relay bounds its
+// switch-off pass at its relayPassTimeout, mirrored below, and the settle after the last publish
+// adds up to settleTimeout; 60s covers both with room to spare. The number is duplicated rather than
 // imported because this package must not depend on indexer (the dependency runs the other way,
 // as TestIndexObjectTypesMatchTheIndexer records for the object types);
 // TestClaimStampsALeaseThatOutlastsAPass pins the relationship on this side.
 //
 // The cost of a longer lease is recovery latency: a CRASHED pod's rows, rows a pass claimed but
 // ran out of budget to start, and rows whose request a shutdown abandoned, sit until the lease
-// expires. Minutes against a 15s relay interval is a bounded delay, and it is strictly better
-// than the alternative failure — two pods publishing one resource out of order.
-const leaseDuration = 180 * time.Second
+// expires. A bounded delay against a 15s relay interval (minutes with request/reply on) is
+// strictly better than the alternative failure — two pods publishing one resource out of order.
+const leaseDuration = 60 * time.Second
 
 // claimLease is the lease a claim stamps: the caller's, but never less than leaseDuration.
 func claimLease(lease time.Duration) time.Duration { return max(lease, leaseDuration) }
 
-// relayPassBudget mirrors the indexer's relayPassTimeout — the longest a default drain pass can
-// run, and therefore the longest a row claimed under the floor lease can be mid-publish.
-// Duplicated for the reason given above; if the relay's default bound grows past this,
+// relayPassBudget mirrors the indexer's relayPassTimeout — the longest a switch-off drain pass
+// can run, and therefore the longest a row claimed under the floor lease can be mid-publish.
+// Duplicated for the reason given above; if the relay's switch-off bound grows past this,
 // leaseDuration must grow with it.
-const relayPassBudget = 120 * time.Second
+const relayPassBudget = 30 * time.Second
 
 // settleTimeout bounds the short transaction that records one publish outcome. It runs on a
 // context detached from the pass, so it needs its own bound: without one a wedged database at
@@ -223,7 +223,7 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 	// PHASE 2 — publish, with NO transaction and NO pool connection held.
 	//
 	// deliver is a NATS request/reply that waits on the indexer, and the pass budget allows up to
-	// relayPassTimeout (120s by default) across a batch. Doing this inside the claim transaction pinned a
+	// relayPassTimeout (30s; with request/reply on, one wait plus 70s) across a batch. Doing this inside the claim transaction pinned a
 	// pool connection for that whole time: with a small pool a slow indexer blocked every
 	// brief/campaign write and the readiness probe, converting the broker degradation this table
 	// exists to ISOLATE into a service outage. It also defeated the bounded Relay.Stop, because
