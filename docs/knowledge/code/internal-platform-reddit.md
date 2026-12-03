@@ -91,7 +91,13 @@ creating everything PAUSED with a lifetime budget and objective-aware bid params
 It normalizes geo targets once (trimmed, uppercased) so the ad-group label,
 targeting, and region derive from a single source of truth, and computes the
 start time up front so a same-day (past midnight-UTC) start is nudged to
-now+buffer before the campaign POST. Post URLs are validated by parsing the URL
+now+buffer before the campaign POST. On that same flight it applies Reddit's $5 daily
+minimum (`budget_floor.go`, #703) before any request: a lifetime budget must be at least
+$5 × the flight's length in days (start_time to end_time, fractional, end date exclusive) and
+a daily budget at least $5; anything less is a `PreflightRefusal` naming the smallest budget
+that passes. `ValidateBudgetFloorDates` derives the same flight from the request's dates for
+the dispatch preflight, which answers it as a synchronous 400. No separate lifetime minimum
+is enforced, since none is confirmed. Post URLs are validated by parsing the URL
 authority (`reddit.com`/`redd.it` and subdomains only) to prevent host spoofing,
 and UTM parameters are merged into the URL query while preserving any fragment.
 

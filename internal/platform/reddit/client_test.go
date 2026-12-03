@@ -2646,7 +2646,8 @@ func TestCreateCampaign_BudgetRoundsToZeroRejected(t *testing.T) {
 		t.Fatal("expected error for budget that rounds to zero micro-dollars")
 	}
 
-	// Boundary: 0.0000005 USD * 1e6 = 0.5 -> rounds to 1 micro-dollar (accepted).
+	// Boundary: 0.0000005 USD rounds to 1 micro-dollar, so it clears the rounding check, but
+	// Reddit's $5 daily minimum (#703) now refuses it before any request: 9 days need $45.
 	c, bodies, cleanup := newBodyCaptureServers(t)
 	defer cleanup()
 	_, err = c.CreateCampaign(context.Background(), CampaignInput{
@@ -2660,16 +2661,11 @@ func TestCreateCampaign_BudgetRoundsToZeroRejected(t *testing.T) {
 		Keywords:        []string{"k8s"},
 		Objective:       "traffic",
 	})
-	if err != nil {
-		t.Fatalf("smallest valid budget rejected: %v", err)
+	if msg, ok := domain.AsPreflightRefusal(err); !ok || !strings.Contains(msg, "below Reddit's minimum of $5 a day") {
+		t.Fatalf("err = %v, want the daily-minimum refusal", err)
 	}
-	campaignBody, _ := bodies()
-	if gv, _ := campaignBody["goal_value"].(int64); gv != 1 {
-		// goal_value is set directly as int64 from budgetMicros before JSON marshal,
-		// but the captured map decodes JSON back to float64 -- check via float too.
-		if gvf, _ := campaignBody["goal_value"].(float64); gvf != 1 {
-			t.Errorf("goal_value = %v, want 1 micro-dollar", campaignBody["goal_value"])
-		}
+	if campaignBody, _ := bodies(); campaignBody != nil {
+		t.Errorf("campaign POST sent despite the refusal: %v", campaignBody)
 	}
 }
 

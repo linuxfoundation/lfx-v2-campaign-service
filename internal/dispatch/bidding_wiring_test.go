@@ -127,7 +127,7 @@ func TestReddit_DispatchManualBiddingReachesTheAdGroup(t *testing.T) {
 	d := NewRedditDispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, identityEncryptor{},
 		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
 		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }))
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"bidding":{"strategy":"manual","bidAmount":0.75}}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"bidding":{"strategy":"manual","bidAmount":0.75}}}`)
 	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)

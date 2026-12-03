@@ -110,7 +110,7 @@ func TestRedditSharedAccountInputDetectionAgreesWithTheCreateGate(t *testing.T) 
 }
 
 func redditAudienceCfg(extra string) json.RawMessage {
-	return json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic"` + extra + `}}`)
+	return json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic"` + extra + `}}`)
 }
 
 func TestReddit_PreflightCreate_CustomAudiences(t *testing.T) {
