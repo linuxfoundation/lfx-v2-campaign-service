@@ -16,6 +16,14 @@ func TestSubject(t *testing.T) {
 	assert.Equal(t, "lfx.index.campaign", Subject(ObjectTypeCampaign))
 }
 
+// The request/reply subject comes from the indexer module, not a local prefix. It must not
+// fall under lfx.index.>, which the indexer's event stream captures.
+func TestRequestSubject(t *testing.T) {
+	assert.Equal(t, "lfx.indexer.index.campaign_brief", RequestSubject(ObjectTypeBrief))
+	assert.Equal(t, "lfx.indexer.index.campaign", RequestSubject(ObjectTypeCampaign))
+	assert.NotContains(t, RequestSubject(ObjectTypeBrief), subjectPrefix)
+}
+
 // TestTransaction_MatchesTheIndexerEnvelope pins the wire shape against
 // lfx-v2-indexer-service's LFXTransaction. Getting this wrong does not error anywhere in this
 // service: the indexer REJECTS the message ("missing or invalid action in message data") and
@@ -55,6 +63,7 @@ func TestTransaction_RoutesByObjectType(t *testing.T) {
 	tx := NewTransaction(ActionUpdated, ObjectTypeCampaign, "c1", "cncf", "Bearer t0ken", nil)
 	assert.Equal(t, ObjectTypeCampaign, tx.ObjectType())
 	assert.Equal(t, "lfx.index.campaign", Subject(tx.ObjectType()))
+	assert.Equal(t, "lfx.indexer.index.campaign", RequestSubject(tx.ObjectType()))
 
 	raw, err := json.Marshal(tx)
 	require.NoError(t, err)

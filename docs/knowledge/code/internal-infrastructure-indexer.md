@@ -22,9 +22,10 @@ The message is `lfx-v2-indexer-service`'s `LFXTransaction`
 | `data` | The resource snapshot for created/updated. For **deleted** it must be the bare object-id STRING — the indexer type-asserts it and rejects an object with "expected string", so a document there means the resource is never removed from search. |
 | `indexing_config` | `object_id` plus the FGA fields. Without it the resource cannot be authorized or found. Also carries the SEARCH metadata: the Query Service applies `name=` against top-level `name_and_aliases` and `parent=` against `parent_refs` — a value nested in `data` is NEVER consulted, so a resource with empty name metadata indexes cleanly and is then unfindable by name. Briefs publish their event slug; campaigns their campaign name. |
 
-**`object_type` is NOT in the payload.** The indexer derives it from the SUBJECT
-(`lfx.index.<object_type>`) — a service can only publish to subjects for its own resource types,
-which is how that boundary is enforced.
+**`object_type` is NOT in the payload.** The indexer derives it from the SUBJECT — the legacy
+`lfx.index.<object_type>`, or `lfx.indexer.index.<object_type>` with `INDEXER_REQUEST_REPLY` on
+(see "Request/reply delivery" below) — and a service can only publish to subjects for its own
+resource types, which is how that boundary is enforced.
 
 FGA values come from architecture **D2** (no new object types; only relations on `project`), so
 both the access and history checks are `campaign_manager` on `project:<projectId>` — this
@@ -188,7 +189,7 @@ this pod's predecessor died mid-publish.
 - **A drain is THREE short transactions, not one long one — and the publish is in none of them.**
   Claim (stamp a lease, commit), publish outside any transaction, then settle each outcome in its
   own transaction. An earlier revision held ONE transaction across the whole pass, which meant a
-  pool connection stayed checked out for up to the 30s pass budget while the relay waited on NATS.
+  pool connection stayed checked out for up to the whole pass budget while the relay waited on NATS.
   With a small pool that blocks every brief/campaign write and the readiness query — turning the
   broker degradation this table exists to ISOLATE into a service outage — and the `pgxpool.Close`
   at shutdown waits on that connection, defeating the bounded `Relay.Stop`.
@@ -198,8 +199,16 @@ this pod's predecessor died mid-publish.
   select-then-update would let two pods read one unleased row), and a row is claimable only when
   its lease is absent or EXPIRED. An expiry rather than a permanent flag is what makes a crashed
   pod recoverable: its rows return to the pool instead of wedging their resource forever.
-  `leaseDuration` (60s) must exceed the pass budget PLUS the settle budget, or a lease dies
-  mid-publish and a peer republishes behind the pod still working.
+  The lease must exceed the pass budget PLUS the settle budget (5s), or a lease dies mid-publish
+  and a peer republishes behind the pod still working. The relay sizes both from the publisher's
+  request wait (`relaySizes`). With the switch off the pass is 30s and the lease 60s, as before
+  request/reply (`relayPassTimeout`, `relayLease`; `leaseDuration` is the same 60s as the floor
+  `claimLease` applies, and `relayPassBudget` mirrors the 30s pass in the postgres package). With
+  it on, the pass is the wait plus 70s and the lease the pass plus 60s: 120s and 180s at the
+  default wait. The relay passes its lease to `DrainPendingIndexMessages`. The cost is recovery
+  latency: a crashed pod's rows, rows a pass claimed but had no budget left to start, and rows
+  whose request a shutdown abandoned, wait for the lease to expire (60s with the switch off,
+  180s with it on at the default wait).
 - **Both settle paths are guarded on still HOLDING the lease.** Retiring or stamping a failure on
   a row whose lease expired would race the peer that now legitimately owns it, or corrupt that
   peer's backoff accounting. The guard makes the write a no-op instead. Delivering twice is safe
@@ -220,10 +229,11 @@ this pod's predecessor died mid-publish.
 - **A publisher that did not send must not retire rows.** `Noop.PublishRaw` therefore reports
   FAILURE — otherwise a pod started with indexing disabled would silently drain every pending
   message as delivered, permanently defeating recovery for messages that never left the process.
-- **The ACK request is CONTEXT-AWARE** (`RequestWithContext`, not `Request`). The duration-only
-  form cannot be interrupted: at shutdown `Relay.Stop` returns after `relayStopTimeout` (250ms)
-  while an in-flight request would run its full `publishTimeout` (3s), overrunning the composed
-  shutdown bound. (The publish no longer holds a claim transaction — see the three-transaction
+- **The ACK request is CONTEXT-AWARE** (`RequestWithContext`, not `Request`; the indexer's
+  `types.SendIndexRequest` uses the same call). The duration-only form cannot be interrupted: at
+  shutdown `Relay.Stop` returns after `relayStopTimeout` (250ms) while an in-flight request would
+  run its full wait (`publishTimeout`, 3s, on the legacy subject; `INDEXER_REQUEST_TIMEOUT`, 50s
+  by default, with request/reply on), overrunning the composed shutdown bound. (The publish no longer holds a claim transaction — see the three-transaction
   drain above — so it can no longer block `pgxpool.Close` as well.) The deadline is a CHILD of the
   pass context, so whichever ends first wins. Verified live: cancellation ends the request in
   ~200ms.
@@ -238,12 +248,14 @@ this pod's predecessor died mid-publish.
   needs a query-service filter (or physical delete in the indexer); it CANNOT be fixed from this
   service, and it affects every platform resource type, not just briefs.
 - **A FLUSH IS NOT AN ACK.** `PublishRaw` uses NATS request/reply, not publish-and-flush: a flush
-  only confirms the bytes reached the BROKER. The indexer subscribes to `lfx.index.*` with reply
-  support and answers `"OK"` on success or `"ERROR: ..."` on any envelope/config/data rejection
-  (`IndexingMessageHandler.HandleWithReply`). Only a literal `OK` retires the row; a rejection or
-  a missing responder leaves it PENDING with the reason recorded on it. Treating a flush as
-  delivery silently retired rows for messages the indexer had REFUSED — the same drop the outbox
-  exists to prevent, but harder to see, because every row looked delivered.
+  only confirms the bytes reached the BROKER. On the legacy subject the indexer subscribes to
+  `lfx.index.*` with reply support and answers `"OK"` on success or `"ERROR: ..."` on any
+  envelope/config/data rejection (`IndexingMessageHandler.HandleWithReply`). Only a literal `OK`
+  retires the row; a rejection or a missing responder leaves it PENDING with the reason recorded
+  on it, because the legacy `ERROR:` carries no class. Treating a flush as delivery silently
+  retired rows for messages the indexer had REFUSED — the same drop the outbox exists to prevent,
+  but harder to see, because every row looked delivered. The request/reply subject's classified
+  replies are below.
 - **Nor may a publisher that never FLUSHED.** `conn.Publish` only buffers, so `PublishRaw`
   returns the context error when the context has already ended rather than reporting a delivery
   it never confirmed. Checked FIRST — before the connection guard and the per-object lock —
@@ -264,11 +276,112 @@ this pod's predecessor died mid-publish.
 - `PublishRaw` takes the same per-object lock as `Publish`, so a replayed message cannot
   interleave with a live one for the same resource.
 - Wired for **archiving a brief** — the terminal write with no "next write" to repair it, which
-  is the case that motivated this. The other write paths still publish directly; moving them
-  onto the outbox is mechanical follow-up now that the machinery exists.
+  is the case that motivated this. Every index write now goes through the outbox (brief and
+  campaign writes and `cmd/reindex`); nothing in production calls `Publisher.Publish`, so the
+  relay is the only sender on either subject.
 
 Publishes are also correct when they succeed, bounded so they cannot overrun shutdown, and
 serialized per resource so a late message cannot overwrite a newer one.
+
+## Request/reply delivery (GH-2024), behind `INDEXER_REQUEST_REPLY`
+
+With `INDEXER_REQUEST_REPLY` exactly `"true"` (`indexer.WithRequestReply`, wired in
+`newIndexPublisher`), `PublishRaw` sends each stamped row through the indexer's reference helper
+`types.SendIndexRequest` (`lfx-v2-indexer-service/pkg/types/delivery_client.go`) to
+`lfx.indexer.index.<object_type>`, the subject in the indexer contract
+(`docs/indexer-contract.md`). Nothing then reaches `lfx.index.*`. The call stays inside
+`PublishRaw`, under the per-object lock, and the object type still comes from the outbox row.
+Any other value keeps the legacy subject, wait and reply handling.
+
+- **The payload is decoded, not rebuilt.** The helper marshals a typed `types.IndexRequest`, so
+  `decodeIndexRequest` decodes the stamped row into one with `json.Decoder.UseNumber`: `data` is
+  `any`, and a plain decode would turn its numbers into `float64` and re-encode large or precise
+  values differently. `TestDecodeIndexRequest_KeepsEveryFieldOfTheStoredShapes` pins that the
+  brief, campaign and delete shapes keep every field and number literal, with and without the
+  project-UID rewrite.
+- **Reply classes** (`types.ClassifyIndexReply`): `OK` retires the row. `ERROR: transient: ...`,
+  any unexpected reply, no reply within the wait, and no responders are all `Retry`: the row stays
+  pending with the existing backoff. `ERROR: rejected: ...` is `Drop`: `PublishRaw` returns
+  `model.ErrIndexMessageRejected` and the outbox moves the row to FAILED.
+- **Failed rows** (`index_outbox.failed_at`, migration 000061). `markFailedSQL` stamps
+  `failed_at`, `last_error` and the attempt under the same lease guard as the other settle writes,
+  then logs ONE ERROR line ("index message rejected by the indexer; moved to failed ...") with
+  `message_id`, `object_type` and `object_id`. Alerting keys on that line; there is no metric.
+  The claim and the predecessor check both skip failed rows, in both modes, so the row is never
+  sent again and its resource's later rows proceed. `DrainPendingIndexMessages` reports failed
+  rows as `rejected`, apart from `published`, and `drain` keeps looping while either is above
+  zero, so the next row goes out in the same tick. `published_at` stays NULL, so the prune keeps
+  it. **Never re-queue one by clearing `failed_at`.** The indexer contract says never to retry a
+  rejected request, and a cleared row is claimable at once, even while a later row for the same
+  resource is in flight (claimed and sent, `published_at` still NULL): the older message could
+  then land after it. After fixing the cause, run `cmd/reindex -project <slug> -kind <kind>`
+  (dry run first, then `-apply -relay-ready`). It enqueues the resource's current state as a new
+  row behind any pending one, so ordering holds, and re-running it is safe.
+- **Wait longer than the indexer.** The per-request wait is `INDEXER_REQUEST_TIMEOUT` (default
+  `DefaultRequestTimeout`, 50s), which must exceed the `INDEXER_REQUEST_TIMEOUT` of the indexer
+  in the same environment (indexer `docs/indexer-contract.md`, "Timeouts"). That is 48.2s at the
+  indexer's defaults; with indexer audit enabled the indexer derives its ack wait plus 8s, far
+  longer, and this service's value must be raised past it. A shorter wait retries an update
+  while the first attempt may still be applying on another indexer replica, and the resource's
+  next row (a delete, say) can then land before it. An unset, unparseable or non-positive value
+  uses the default; a value at or below 48.2s is kept with a warning; one above 10m is capped.
+- **A pass never starts a request it cannot wait out.** `Relay.drain` claims and starts
+  deliveries under a context that ends one `RequestWait` before the pass deadline; the delivery
+  itself runs under the pass context. `sendIndexRequest` checks again right before sending, since
+  the project-UID lookup and the per-object lock run in between: with less than one wait left it
+  sends nothing and returns an ordinary failure (nothing is in flight, so the row is simply
+  retried). Rows claimed but not started keep their lease until it expires. Index-only requests
+  normally reply in milliseconds, so this only bites when the indexer is degraded.
+- **An abandoned request keeps its lease.** A request cut short by `Relay.Stop`, or by its
+  connection closing (`nats.ErrConnectionClosed` while the context is still live), may still be
+  applied by the indexer, so `PublishRaw` returns `model.ErrIndexDeliveryAbandoned` and
+  `recordAbandonedSQL` records the attempt WITHOUT releasing the lease. The lease ends at least
+  one wait plus 60s after the request started, and the wait outlasts the indexer's timeout, so
+  no pod resends the row, or lets the resource's next row through, until the indexer has given
+  up on the first attempt (indexer contract, "Ordering": wait for one reply before sending the
+  resource's next request). `TestLiveAbandonedRequestKeepsItsLease` pins it.
+- **No reconnect buffer.** With the switch on, `NewNATSPublisher` dials with
+  `nats.ReconnectBufSize(-1)`. nats.go otherwise buffers a request sent while the connection is
+  down and flushes it on reconnect; the request's timeout removes only the reply waiter, so the
+  indexer could receive it after its row was retried and the resource's next row applied.
+  Unbuffered, the request fails at once with `nats.ErrReconnectBufExceeded`, which the helper
+  reports as `Retry`. The access-check lookups share the connection and also fail at once while
+  it reconnects. `TestPublishRaw_RequestReplyIsNeverDeliveredAfterAReconnect` pins it. The
+  switch-off connection keeps the default buffer.
+- **Rollout.** Turn the switch on in an environment only after the first indexer release that
+  answers `lfx.indexer.index.*` is live there, with `INDEXER_REQUEST_TIMEOUT` set past that
+  indexer's timeout, and only after this service's rollout has finished (a pod from the
+  previous release does not skip failed rows). Before the indexer is there nothing answers,
+  the helper reports no responders as `Retry`, and rows stay pending (nothing is lost), but the
+  hourly-capped backoff can delay them up to an hour after the indexer arrives. A later change
+  removes the legacy path once every environment has the switch on.
+- **Cutover: legacy delivery must be drained first.** On `lfx.index.*` a row counts as published
+  once JetStream stores it in the indexer's `index-events` stream, not once it is applied, and
+  the indexer can still apply it, or redeliver it after a failure, after a request/reply row for
+  the same resource has landed. The indexer has no stale-write guard, so an old update could
+  overwrite a newer delete. The flip is a rolling restart, so old and new pods would also deliver
+  both ways at once. Turn the switch on in three steps, the same rule the indexer contract sets
+  for moving off `lfx.fga-sync.*` ("Moving from `lfx.fga-sync.*`"):
+  1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
+     finish. Every relay is then idle and rows stay pending; nothing is lost.
+  2. Wait until the indexer's `index-events` consumer has acknowledged everything stored before
+     the pause: its acknowledgement floor is at or past the stream's last sequence when step 1
+     finished.
+  3. In one rollout, set `INDEXER_REQUEST_REPLY` to `"true"` and restore the token.
+- **Rollback: retire failed rows first.** A binary that predates 000061 treats every row with
+  `published_at` NULL as pending, so it would retry a failed row for good and hold back every
+  later row for that resource, including a delete. Turning the switch off is safe on its own:
+  this release skips failed rows in both modes. The down migration stamps `published_at` from
+  `failed_at` before it drops the column. An image-only rollback leaves the column, so do it in
+  three steps:
+  1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
+     finish, so no new row is moved to failed.
+  2. Run the down migration's `UPDATE index_outbox SET published_at = failed_at WHERE failed_at
+     IS NOT NULL AND published_at IS NULL` against the service database.
+  3. Roll back the image with the token restored.
+- **No FGA operation is sent.** Nothing in this service publishes to `lfx.fga-sync.*`, so the
+  request carries no `fga` block; access stays gated on the owning project's `campaign_manager`
+  relation.
 
 What core NATS does buy is that indexing can never fail a write — the property the service
 actually depends on, since the database is the source of truth.

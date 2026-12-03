@@ -22,7 +22,9 @@ type fakeOutbox struct {
 	pending   []*model.OutboxMessage
 	published []int64
 	failed    []int64
+	rejected  []int64
 	drainErr  error
+	leases    []time.Duration
 
 	pruneCalls int
 	pruned     int64
@@ -36,10 +38,12 @@ type fakeOutbox struct {
 func (f *fakeOutbox) DrainPendingIndexMessages(
 	ctx context.Context,
 	_ int,
+	lease time.Duration,
 	deliver func(context.Context, *model.OutboxMessage) error,
-) (int, error) {
+) (int, int, error) {
+	f.leases = append(f.leases, lease)
 	if f.drainErr != nil {
-		return 0, f.drainErr
+		return 0, 0, f.drainErr
 	}
 	// Model the real claim query, both halves:
 	//
@@ -48,7 +52,7 @@ func (f *fakeOutbox) DrainPendingIndexMessages(
 	//   - At most ONE row per (object_type, object_id) per pass — the predecessor check. This
 	//     is what makes a multi-message backlog take multiple passes, so a fake that drained
 	//     everything at once could not tell a looping relay from a single-pass one.
-	published := 0
+	published, rejected := 0, 0
 	claimedObject := map[string]bool{}
 	var remaining []*model.OutboxMessage
 	for _, m := range f.pending {
@@ -62,7 +66,11 @@ func (f *fakeOutbox) DrainPendingIndexMessages(
 			remaining = append(remaining, m)
 			continue
 		}
-		if err := deliver(ctx, m); err != nil {
+		if err := deliver(ctx, m); errors.Is(err, model.ErrIndexMessageRejected) {
+			f.rejected = append(f.rejected, m.ID) // moved to failed: no longer pending or blocking
+			rejected++
+			continue
+		} else if err != nil {
 			f.failed = append(f.failed, m.ID)
 			remaining = append(remaining, m) // still pending, for a later pass
 			continue
@@ -71,7 +79,7 @@ func (f *fakeOutbox) DrainPendingIndexMessages(
 		published++
 	}
 	f.pending = remaining
-	return published, nil
+	return published, rejected, nil
 }
 
 // PrunePublishedIndexMessages records the prune call so a test can assert housekeeping runs
@@ -83,19 +91,25 @@ func (f *fakeOutbox) PrunePublishedIndexMessages(_ context.Context, _ time.Durat
 
 // capturingPublisher records what reached the wire.
 type capturingPublisher struct {
-	subjects []string
-	payloads [][]byte
-	err      error
+	objectTypes []string
+	payloads    [][]byte
+	err         error
+	// wait is what RequestWait reports; delay is how long each PublishRaw takes.
+	wait  time.Duration
+	delay time.Duration
 }
 
-func (c *capturingPublisher) PublishRaw(_ context.Context, subject, _ string, payload []byte) error {
+func (c *capturingPublisher) PublishRaw(_ context.Context, objectType, _ string, payload []byte) error {
+	time.Sleep(c.delay)
 	if c.err != nil {
 		return c.err
 	}
-	c.subjects = append(c.subjects, subject)
+	c.objectTypes = append(c.objectTypes, objectType)
 	c.payloads = append(c.payloads, payload)
 	return nil
 }
+
+func (c *capturingPublisher) RequestWait() time.Duration { return c.wait }
 
 func outboxMsg(id int64, objectType string) *model.OutboxMessage {
 	raw, _ := json.Marshal(NewTransaction(ActionDeleted, objectType, "b1", "cncf", "", "b1", "slug"))
@@ -135,7 +149,7 @@ func TestRelay_StampsTheServiceCredential(t *testing.T) {
 	assert.Contains(t, msg, "indexing_config")
 
 	// Routing comes from the ROW, not the payload (objectType is never serialized).
-	assert.Equal(t, "lfx.index.campaign_brief", pub.subjects[0])
+	assert.Equal(t, ObjectTypeBrief, pub.objectTypes[0])
 	assert.Equal(t, []int64{1}, out.published)
 }
 
@@ -154,7 +168,7 @@ func TestRelay_LeavesUnsentRowsPending(t *testing.T) {
 // TestNoopPublishRaw_ReportsFailure pins the same guarantee at the publisher. Noop sends
 // nothing, so reporting success would let the relay retire rows that never left the process.
 func TestNoopPublishRaw_ReportsFailure(t *testing.T) {
-	err := Noop{}.PublishRaw(context.Background(), "lfx.index.campaign_brief", "b1", []byte("{}"))
+	err := Noop{}.PublishRaw(context.Background(), ObjectTypeBrief, "b1", []byte("{}"))
 	require.Error(t, err, "a Noop publish must not be reported as delivered")
 }
 
@@ -225,6 +239,38 @@ func TestRelay_StopsWhenAPassPublishesNothing(t *testing.T) {
 	assert.Equal(t, []int64{1}, out.failed,
 		"a failed row must BLOCK its successor, not be skipped past")
 }
+
+// A rejected row moves to failed and stops blocking its resource, so the drain keeps going and
+// the next row is sent in the same tick rather than one relayInterval later.
+func TestRelay_RejectedRowDoesNotEndTheDrain(t *testing.T) {
+	out := &fakeOutbox{pending: []*model.OutboxMessage{
+		outboxMsg(1, ObjectTypeBrief),
+		outboxMsg(2, ObjectTypeBrief),
+	}}
+	pub := &rejectingPublisher{rejectCalls: 1}
+
+	NewRelay(out, pub, "Bearer service-token").drain(context.Background())
+
+	assert.Equal(t, []int64{1}, out.rejected)
+	assert.Equal(t, []int64{2}, out.published, "the successor is sent in the same tick")
+	assert.Empty(t, out.pending)
+}
+
+// rejectingPublisher rejects its first rejectCalls requests and accepts the rest.
+type rejectingPublisher struct {
+	rejectCalls int
+	calls       int
+}
+
+func (p *rejectingPublisher) PublishRaw(context.Context, string, string, []byte) error {
+	p.calls++
+	if p.calls <= p.rejectCalls {
+		return fmt.Errorf("%w: invalid message", model.ErrIndexMessageRejected)
+	}
+	return nil
+}
+
+func (p *rejectingPublisher) RequestWait() time.Duration { return 0 }
 
 // TestRelay_PrunesAfterDelivering pins the ordering and the independence of the two jobs.
 //
@@ -454,4 +500,68 @@ func TestRelay_UnknownProjectPublishesSlugKeyedAndUnblocksTheDelete(t *testing.T
 // entry is retired, so expiry cannot repair it (#590 review).
 func TestRelay_ProjectUIDCacheLastsAboutOnePass(t *testing.T) {
 	assert.LessOrEqual(t, projectUIDCacheTTL, relayPassTimeout)
+}
+
+// A pass must not start a request it cannot wait out: abandoning one on the pass deadline
+// would retry a request the indexer may still be applying, and the resource's next row could
+// then land before it. Rows the pass did not start stay pending without a recorded attempt.
+func TestRelay_StopsStartingRequestsWhenTheBudgetCannotCoverOne(t *testing.T) {
+	out := &fakeOutbox{pending: []*model.OutboxMessage{
+		campaignRow(1, "c1", "cncf"),
+		campaignRow(2, "c2", "cncf"),
+		campaignRow(3, "c3", "cncf"),
+	}}
+	pub := &capturingPublisher{wait: 200 * time.Millisecond, delay: 150 * time.Millisecond}
+	relay := NewRelay(out, pub, "Bearer t")
+	relay.passTimeout = 300 * time.Millisecond
+
+	relay.drain(context.Background())
+
+	assert.Equal(t, []int64{1}, out.published, "after the first request only 150ms remain, less than one 200ms wait")
+	assert.Empty(t, out.failed, "an unstarted row is not a failed attempt")
+	assert.Len(t, out.pending, 2)
+}
+
+// With request/reply on, the pass and the lease grow with the request wait, because the wait
+// must outlast the indexer's own timeout, which audit raises well past the default. With the
+// switch off they stay at the 30s and 60s the relay used before request/reply.
+func TestRelay_SizesItsPassAndLeaseFromTheRequestWait(t *testing.T) {
+	for name, tc := range map[string]struct {
+		pub         RawPublisher
+		pass, lease time.Duration
+	}{
+		"no publisher":                  {pub: nil, pass: 30 * time.Second, lease: 60 * time.Second},
+		"Noop":                          {pub: Noop{}, pass: 30 * time.Second, lease: 60 * time.Second},
+		"switch off":                    {pub: &NATSPublisher{}, pass: 30 * time.Second, lease: 60 * time.Second},
+		"default wait":                  {pub: &capturingPublisher{wait: DefaultRequestTimeout}, pass: 120 * time.Second, lease: 180 * time.Second},
+		"an audited indexer's wait":     {pub: &capturingPublisher{wait: 250 * time.Second}, pass: 320 * time.Second, lease: 380 * time.Second},
+		"the longest configurable wait": {pub: &capturingPublisher{wait: maxRequestTimeout}, pass: maxRequestTimeout + 70*time.Second, lease: maxRequestTimeout + 130*time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := NewRelay(nil, tc.pub, "")
+			assert.Equal(t, tc.pass, r.passTimeout)
+			assert.Equal(t, tc.lease, r.lease)
+		})
+	}
+}
+
+// Every pass can start a request, and every lease outlives its pass plus the settle that
+// follows the last delivery (5s in the postgres package) with room to spare.
+func TestRelay_PassAndLeaseKeepTheirMargins(t *testing.T) {
+	for _, wait := range []time.Duration{0, publishTimeout, publishTimeout + time.Millisecond, DefaultRequestTimeout, 250 * time.Second, maxRequestTimeout} {
+		pass, lease := relaySizes(wait)
+		assert.GreaterOrEqual(t, pass-wait, relayPassTimeout-publishTimeout, "wait %s: start window", wait)
+		assert.GreaterOrEqual(t, lease-pass, 30*time.Second, "wait %s: lease margin", wait)
+	}
+}
+
+// The relay hands its own lease to the claim, so a longer pass is never claimed under a
+// shorter lease.
+func TestRelay_ClaimsUnderItsOwnLease(t *testing.T) {
+	out := &fakeOutbox{pending: []*model.OutboxMessage{outboxMsg(1, ObjectTypeBrief)}}
+	NewRelay(out, &capturingPublisher{wait: 250 * time.Second}, "Bearer t").drain(context.Background())
+	require.NotEmpty(t, out.leases)
+	for _, lease := range out.leases {
+		assert.Equal(t, 380*time.Second, lease)
+	}
 }

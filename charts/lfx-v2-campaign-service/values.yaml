@@ -1355,6 +1355,47 @@ app:
     INDEXER_RESOLVE_PROJECT_UID:
       value: "false"
 
+    # INDEXER_REQUEST_REPLY, when exactly "true", makes the index relay deliver each outbox
+    # row to the indexer's request/reply subject lfx.indexer.index.<type> instead of
+    # lfx.index.<type>. The row is retired only on the indexer's OK; a transient error or no
+    # reply leaves it pending with backoff; a rejected row moves to failed (index_outbox
+    # failed_at), stops blocking the resource's later rows, and logs one ERROR line. Any
+    # other value is off, and the relay delivers on lfx.index.<type> as before.
+    #
+    # ROLLOUT ORDER: turn this on only AFTER the first lfx-v2-indexer-service release that
+    # answers lfx.indexer.index.* is live in the same environment, and after this service's
+    # own rollout has finished (a pod from the previous release still claims failed rows).
+    # Before the indexer is there nothing answers: rows stay pending (nothing is lost), but
+    # backoff can then delay them up to an hour after the indexer arrives. Set
+    # INDEXER_REQUEST_TIMEOUT for that environment's indexer first.
+    #
+    # CUTOVER: a legacy row is "published" once JetStream stores it, not once the indexer
+    # applies it, so a legacy update still queued or redelivered can land after a newer
+    # request/reply delete. Never flip this in one rolling restart. First roll out an empty
+    # INDEXER_SERVICE_TOKEN (the relay idles; rows stay pending), wait until the indexer's
+    # index-events consumer has acknowledged everything stored before that pause, then set
+    # this to "true" and restore the token in one rollout. Every index write goes through the
+    # outbox, so the relay is this service's only sender on either subject.
+    #
+    # ROLLBACK to an image before migration 000061: an older relay retries failed rows
+    # forever and blocks their resource. Pause the relay the same way, run
+    # UPDATE index_outbox SET published_at = failed_at
+    #   WHERE failed_at IS NOT NULL AND published_at IS NULL
+    # then roll back with the token restored. Turning this switch off needs no such step.
+    INDEXER_REQUEST_REPLY:
+      value: "false"
+
+    # INDEXER_REQUEST_TIMEOUT is how long one request/reply delivery waits for the indexer's
+    # reply. It MUST exceed the INDEXER_REQUEST_TIMEOUT of the indexer in the same
+    # environment, or a request still being applied is retried and can land after the
+    # resource's next row. That is 48.2s at the indexer's defaults, which 50s covers; with
+    # indexer audit enabled the indexer derives a much longer one (its ack wait plus 8s), so
+    # raise this past it. Values above 10m are capped at 10m. The relay's pass budget (this
+    # value plus 70s) and claim lease (the pass plus 60s) grow with it. Used only when
+    # INDEXER_REQUEST_REPLY is "true".
+    INDEXER_REQUEST_TIMEOUT:
+      value: "50s"
+
     # PostgreSQL connection settings from the ExternalSecret-managed secret
     # (keys: host, port, username, password, dbname, engine). The app composes
     # the DSN in-process so the password is not interpolated into the pod spec.

@@ -696,3 +696,28 @@ func TestLoadIndexerResolveProjectUIDFromEnv(t *testing.T) {
 		assert.Equal(t, want, loadConfig().IndexerResolveProjectUID, "value %q", value)
 	}
 }
+
+// INDEXER_REQUEST_REPLY follows the same rule: only the exact string "true" turns it on.
+// INDEXER_REQUEST_TIMEOUT is a Go duration; an unusable value leaves 0, which the indexer
+// package reads as its default.
+func TestLoadIndexerRequestReplyFromEnv(t *testing.T) {
+	loadConfig := func() *Config {
+		t.Helper()
+		orig := flag.CommandLine
+		origArgs := os.Args
+		flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+		os.Args = []string{origArgs[0]}
+		defer func() { flag.CommandLine, os.Args = orig, origArgs }()
+		return LoadConfig()
+	}
+	assert.Equal(t, "INDEXER_REQUEST_REPLY", constants.EnvIndexerRequestReply)
+	assert.Equal(t, "INDEXER_REQUEST_TIMEOUT", constants.EnvIndexerRequestTimeout)
+	for value, want := range map[string]bool{"true": true, "TRUE": false, "1": false, "": false, "false": false} {
+		t.Setenv(constants.EnvIndexerRequestReply, value)
+		assert.Equal(t, want, loadConfig().IndexerRequestReply, "value %q", value)
+	}
+	for value, want := range map[string]time.Duration{"55s": 55 * time.Second, "": 0, "50": 0, "-5s": 0, "0s": 0} {
+		t.Setenv(constants.EnvIndexerRequestTimeout, value)
+		assert.Equal(t, want, loadConfig().IndexerRequestTimeout, "value %q", value)
+	}
+}

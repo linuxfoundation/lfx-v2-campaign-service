@@ -44,6 +44,14 @@ const (
 	// message's FGA checks on the project UID instead of the slug (#590): OpenFGA keys
 	// projects by UID, so a slug-keyed document is readable by nobody. Default-off.
 	EnvIndexerResolveProjectUID = "INDEXER_RESOLVE_PROJECT_UID"
+	// EnvIndexerRequestReply, when exactly "true", makes the index relay deliver to the
+	// indexer's request/reply subject lfx.indexer.index.<type> instead of lfx.index.<type>,
+	// and move a row the indexer rejects to failed. Default-off; any other value is off.
+	EnvIndexerRequestReply = "INDEXER_REQUEST_REPLY"
+	// EnvIndexerRequestTimeout is how long one request/reply delivery waits for the indexer, a
+	// Go duration such as "50s". Optional: unset, unparseable or non-positive uses
+	// indexer.DefaultRequestTimeout. It must exceed the indexer's own INDEXER_REQUEST_TIMEOUT.
+	EnvIndexerRequestTimeout = "INDEXER_REQUEST_TIMEOUT"
 	// EnvDatabaseURL is an optional PostgreSQL connection string (DSN).
 	// Prefer composing from PG* variables when running in-cluster.
 	EnvDatabaseURL = "DATABASE_URL"
