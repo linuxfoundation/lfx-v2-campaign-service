@@ -25,7 +25,7 @@ import (
 // conversionEventCfg is a minimal valid redditConfig envelope plus extra fields (each starting
 // with a comma).
 func conversionEventCfg(extra string) json.RawMessage {
-	return json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","subreddits":["kubernetes"]` + extra + `}}`)
+	return json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","subreddits":["kubernetes"]` + extra + `}}`)
 }
 
 // requireConversionEventRefusal asserts a synchronous-400 refusal: ErrCreateConfigInvalid (the

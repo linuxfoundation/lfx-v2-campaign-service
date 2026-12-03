@@ -2153,6 +2153,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if eMs, ok2 := parseRedditTimestamp(campaignEndTime); ok2 && !eMs.After(sMs) {
 			return nil, domain.PreflightRefusalf("campaign end %s is not after the effective start %s (a past start date was nudged forward)", campaignEndTime, effectiveStart)
 		}
+		// Reddit's $5 daily minimum (#703), on the flight exactly as sent: Reddit answers a
+		// budget under it with a bare 400 on the campaign POST, after the post is authored.
+		if eMs, ok2 := parseRedditTimestamp(campaignEndTime); ok2 {
+			if err := ValidateBudgetFloor(in.BudgetUSD, goalType, sMs, eMs); err != nil {
+				return nil, domain.PreflightRefusalf("invalid budget: %s", err.Error())
+			}
+		}
 	}
 
 	// Step 1: Verify account (non-fatal, mirrors TS try/catch). A verification

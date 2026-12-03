@@ -428,7 +428,7 @@ func runPromoScenario(t *testing.T, sc promoScenario) (*model.Campaign, error) {
 	)
 
 	rc := map[string]any{
-		"budgetUsd": 50, "startDate": "2099-08-01", "endDate": "2099-08-31",
+		"budgetUsd": 150, "startDate": "2099-08-01", "endDate": "2099-08-31",
 		"objective": "traffic", "subreddits": []string{"kubernetes"},
 	}
 	switch sc.leg {

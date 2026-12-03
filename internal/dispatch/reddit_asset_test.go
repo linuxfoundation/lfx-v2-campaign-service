@@ -153,7 +153,7 @@ type redditHarnessContent struct {
 }
 
 func redditAssetCfg(extra string) json.RawMessage {
-	return json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"variants":[{"headline":"Join us"}]` + extra + `}}`)
+	return json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"variants":[{"headline":"Join us"}]` + extra + `}}`)
 }
 
 func ownedSizer() *fakeAssetSizer {

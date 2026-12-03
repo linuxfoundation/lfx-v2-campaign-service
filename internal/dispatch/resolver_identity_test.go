@@ -278,7 +278,7 @@ func TestResolverIdentity_LinkedIn(t *testing.T) {
 func TestResolverIdentity_Reddit(t *testing.T) {
 	const acct = "t2_sys"
 	blob := `{"accountId":"` + acct + `","campaignId":"1001","adGroupId":"2002","adId":"3003"}`
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
 	p := model.ProviderRedditAds
 	d := func(r connReader) *RedditDispatcher { return NewRedditDispatcher(r, identityEncryptor{}) }
 

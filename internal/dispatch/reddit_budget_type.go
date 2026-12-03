@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
@@ -53,6 +54,18 @@ func checkRedditBudgetType(config json.RawMessage) error {
 	}
 	if _, err := reddit.ResolveBudgetGoalType(budgetType); err != nil {
 		return redditBudgetTypeInvalid("%s", err.Error())
+	}
+	return nil
+}
+
+// checkRedditBudgetFloor refuses, before any job or request, a budget under Reddit's $5 daily
+// minimum for the flight (#703): Reddit answers it with a bare 400 on the campaign POST. The
+// flight is derived as reddit.ValidateBudgetFloorDates documents, the way CreateCampaign sends
+// it. A budgetType that checkRedditBudgetType refuses, and malformed amounts or dates, are left
+// to those checks and to the client's own refusals.
+func checkRedditBudgetFloor(cfg redditConfig, now time.Time) error {
+	if err := reddit.ValidateBudgetFloorDates(cfg.BudgetUSD, cfg.BudgetType, cfg.StartDate, cfg.EndDate, now); err != nil {
+		return domain.WrapPreflightRefusal(fmt.Errorf("%w: redditConfig.budgetUsd: %s", domain.ErrCreateConfigInvalid, err.Error()))
 	}
 	return nil
 }
