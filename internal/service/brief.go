@@ -2530,8 +2530,6 @@ func createdAtResult(t time.Time) *string {
 	return &v
 }
 
-// biddingStrategyResult renders the recorded create-time bidding strategy; nil (not recorded)
-// stays absent rather than becoming "".
 // budgetResult renders the recorded budget (#712) as a pair: both or neither. Every writer sets
 // the two columns together, but nothing in the schema ties them, and an amount without its pacing
 // (or a pacing without an amount) says nothing a caller can show — pacingFor refuses the same
@@ -2544,6 +2542,8 @@ func budgetResult(amount *float64, bt *model.BudgetType) (*float64, *string) {
 	return &a, &t
 }
 
+// biddingStrategyResult renders the recorded create-time bidding strategy; nil (not recorded)
+// stays absent rather than becoming "".
 func biddingStrategyResult(bs *model.BiddingStrategy) *string {
 	if bs == nil {
 		return nil
