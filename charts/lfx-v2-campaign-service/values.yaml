@@ -1381,7 +1381,14 @@ app:
     # forever and blocks their resource. Pause the relay the same way, run
     # UPDATE index_outbox SET published_at = failed_at
     #   WHERE failed_at IS NOT NULL AND published_at IS NULL
-    # then roll back with the token restored. Turning this switch off needs no such step.
+    # then roll back with the token restored.
+    #
+    # TURNING THIS OFF needs the same pause: in a rolling restart, a legacy update stored by
+    # an already-flipped pod can be applied after a newer request/reply delete. Roll out an
+    # empty INDEXER_SERVICE_TOKEN, wait at least INDEXER_REQUEST_TIMEOUT so a request a
+    # stopped pod abandoned has finished at the indexer, then set this to "false" and restore
+    # the token in one rollout. No consumer drain is needed: request/reply rows were applied
+    # when the indexer replied OK.
     INDEXER_REQUEST_REPLY:
       value: "false"
 

@@ -368,10 +368,20 @@ Any other value keeps the legacy subject, wait and reply handling.
      the pause: its acknowledgement floor is at or past the stream's last sequence when step 1
      finished.
   3. In one rollout, set `INDEXER_REQUEST_REPLY` to `"true"` and restore the token.
+- **Turning request/reply off needs the same pause.** A rolling restart would again deliver both
+  ways at once: a legacy update stored by an already-flipped pod can be applied after a newer
+  request/reply delete for the same resource. Turn it off in three steps:
+  1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
+     finish.
+  2. Wait at least `INDEXER_REQUEST_TIMEOUT`, so that a request a stopped pod abandoned has
+     finished at the indexer. No consumer drain is needed: every request/reply row was applied
+     when the indexer replied `OK`, and an abandoned row stays pending.
+  3. In one rollout, set `INDEXER_REQUEST_REPLY` to `"false"` and restore the token.
 - **Rollback: retire failed rows first.** A binary that predates 000061 treats every row with
   `published_at` NULL as pending, so it would retry a failed row for good and hold back every
-  later row for that resource, including a delete. Turning the switch off is safe on its own:
-  this release skips failed rows in both modes. The down migration stamps `published_at` from
+  later row for that resource, including a delete. Turning the switch off does not need this
+  step, because this release skips failed rows in both modes; it needs the pause above. The
+  down migration stamps `published_at` from
   `failed_at` before it drops the column. An image-only rollback leaves the column, so do it in
   three steps:
   1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
