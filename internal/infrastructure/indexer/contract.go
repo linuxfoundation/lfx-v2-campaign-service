@@ -261,6 +261,12 @@ type CampaignDoc struct {
 	// absent in exactly those cases.
 	BiddingStrategy *string  `json:"bidding_strategy,omitempty"`
 	MaxCPCBid       *float64 `json:"max_cpc_bid,omitempty"`
+	// BudgetAmount and BudgetType mirror the campaign resource's budget_amount and budget_type
+	// (#712): the budget this service last set, in whole units of the platform's budget
+	// currency, and its pacing (daily or lifetime). OMITTED together, never null, when not
+	// recorded, matching the API.
+	BudgetAmount *float64 `json:"budget_amount,omitempty"`
+	BudgetType   *string  `json:"budget_type,omitempty"`
 	// Adopted is true for a campaign bound by adopt-campaign rather than created here (the
 	// campaign result type's `adopted`, derived from model.CampaignAdopted). OMITTED, never
 	// false, otherwise: absence means "not recorded as adopted" — a row adopted before the

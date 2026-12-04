@@ -4695,6 +4695,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Quis eos est temporibus eveniet.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Dolores sapiente veniam consequatur omnis non praesentium.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -4866,6 +4868,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Est eveniet rerum consequatur minima delectus molestias.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Ut assumenda asperiores harum nostrum officiis.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -5076,6 +5080,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Voluptates error voluptatem.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Officiis aut eos.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -5286,6 +5292,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Sed ut eum ad odit.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Neque aut nihil nemo aut voluptas ab.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -7207,6 +7215,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Sit atque ex quis quaerat.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Earum nihil ad voluptate excepturi est.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -7430,6 +7440,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Quas corrupti aliquam aliquid.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Ut praesentium voluptatem quaerat.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -7634,6 +7646,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Id natus molestias quo.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Impedit eligendi nihil placeat temporibus aut eveniet.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -24427,6 +24441,18 @@ components:
                     type: string
                     description: Parent brief
                     example: Id natus molestias quo.
+                budget_amount:
+                    type: number
+                    description: 'The budget this service most recently set on the campaign, in WHOLE units of the currency the platform budgets in: the ad account''s own currency for Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for LinkedIn and Reddit. It is the budget the create sent, then whatever update-campaign-budget set. A request, never an observation: a budget changed in the platform''s own UI is not reflected (read the campaign''s settings for that). ABSENT when none is recorded — an email campaign, an adopted campaign whose budget this service has not set since, a create that sent no budget, or one too large for the column. Its pacing is `budget_type`.'
+                    example: 75.5
+                    format: double
+                budget_type:
+                    type: string
+                    description: 'How `budget_amount` is paced: `daily` is per day, `lifetime` is for the whole flight. Present exactly when `budget_amount` is.'
+                    example: daily
+                    enum:
+                        - daily
+                        - lifetime
                 campaign_name:
                     type: string
                     description: Campaign name
@@ -24499,6 +24525,8 @@ components:
                 adopted: true
                 bidding_strategy: manual
                 brief_id: Id natus molestias quo.
+                budget_amount: 75.5
+                budget_type: daily
                 campaign_name: Impedit eligendi nihil placeat temporibus aut eveniet.
                 created_at: "2026-11-02T18:04:05Z"
                 funnel_stage: top

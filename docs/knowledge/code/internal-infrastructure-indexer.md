@@ -509,6 +509,9 @@ See [internal/infrastructure/indexer](../../../internal/infrastructure/indexer).
 
 `CampaignDoc` also carries the campaign resource's optional `bidding_strategy` and `max_cpc_bid`
 (LFXV2-2665), both `omitempty`, so they are absent from the document exactly when the API omits them.
+Likewise `budget_amount` and `budget_type` (#712), the budget the row records, both `omitempty`
+and present together, so a list read from the Query Service can show what a reused campaign
+spends. Existing documents gain them on each campaign's next write or on a `cmd/reindex`.
 
 ## `CampaignDoc.adopted` (lfx-self-serve #3741)
 
