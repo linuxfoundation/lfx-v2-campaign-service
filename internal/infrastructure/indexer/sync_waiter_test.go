@@ -354,8 +354,8 @@ func TestWaitForIndex_AStuckStateReadDoesNotHoldTheRequest(t *testing.T) {
 	select {
 	case res := <-done:
 		assert.Equal(t, domain.IndexWaitPending, res.Outcome)
-	case <-time.After(300*time.Millisecond + syncStateReadTimeout + time.Second):
-		t.Fatal("WaitForIndex outlived its wait and the state read's own bound")
+	case <-time.After(300*time.Millisecond + syncStateReadTimeout + 500*time.Millisecond):
+		t.Fatal("WaitForIndex outlived its wait and one bounded state read: no read may start after the wait ends")
 	}
 }
 

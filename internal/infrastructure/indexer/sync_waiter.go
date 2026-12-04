@@ -109,6 +109,11 @@ func (r *Relay) WaitForIndex(ctx context.Context, ids []int64) domain.IndexWaitR
 		if remaining, res, done = w.step(ctx, remaining); done {
 			return res
 		}
+		// A step that ran past the wait leaves a tick pending as well, and select would pick
+		// between the two at random, running more steps after the wait has ended.
+		if ctx.Err() != nil {
+			return w.timedOut()
+		}
 		select {
 		case <-ctx.Done():
 			return w.timedOut()
