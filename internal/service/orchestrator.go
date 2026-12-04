@@ -3502,11 +3502,32 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 		read.Rows = filterMonitorRows(read.Rows, scopeIDs)
 	}
 	if accountWide {
+		if platform == model.ProviderMetaAds {
+			read.Rows = dropUndeliveredPausedMetaRows(read.Rows)
+		}
 		if err := o.labelRecordedProjects(ctx, platform, accountID, read.Rows); err != nil {
 			return nil, err
 		}
 	}
 	return read, nil
+}
+
+// dropUndeliveredPausedMetaRows keeps the account-wide Meta read (#672) as it was before #707: a
+// PAUSED campaign with no impressions in the window is left out, as the ported getMetaAnalytics
+// filter did, so the LF marketing team's view of the shared account is not filled with every
+// paused campaign it has ever held. The Meta client now admits those rows (#707), because the
+// project-scoped read needs them: every campaign this service creates starts PAUSED at $0, and
+// that read is already reduced to the project's own recorded campaigns. A row whose insights
+// fetch failed is kept, as before, so a failure surfaces as unmeasured. Filtered in place.
+func dropUndeliveredPausedMetaRows(rows []model.AccountCampaignMetrics) []model.AccountCampaignMetrics {
+	kept := rows[:0]
+	for _, r := range rows {
+		if r.Status == "PAUSED" && r.Impressions == 0 && !r.FetchFailed {
+			continue
+		}
+		kept = append(kept, r)
+	}
+	return kept
 }
 
 // monitorScope is scopeAccountMonitor for a project-scoped read. For an account-wide one (#672)

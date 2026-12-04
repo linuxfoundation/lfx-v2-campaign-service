@@ -757,6 +757,17 @@ client's injected clock, rather than the BFF's hardcoded `date_preset=last_30d`.
 departures, the credential rule (`credsSource.monitorResolver`, #615: the project's own row, or the LF system row for the system account only), and
 the ported rule engine (`internal/service/rules/monitor_meta.go`).
 
+**Which campaigns are listed (#707).** Every ACTIVE or PAUSED campaign, delivered or not, plus
+any campaign that delivered in the window or whose insights row failed (`FetchFailed`). The
+BFF's filter (`impressions>0 || status==='ACTIVE'`) dropped a PAUSED campaign that never
+delivered, so every campaign this service creates (PAUSED, $0) was invisible to the
+project-scoped monitor, while Reddit and LinkedIn list ACTIVE and PAUSED alike. The account-wide
+read (#672) still leaves those rows out in the orchestrator
+(`dropUndeliveredPausedMetaRows`), so its view of the shared account is unchanged. A
+zero-delivery campaign in any other status (ARCHIVED, for example) is still not listed. Only an
+ACTIVE campaign is sent to the ad-set budget fallback: it counts ACTIVE ad sets only, and under a
+PAUSED campaign every ad set is `CAMPAIGN_PAUSED`.
+
 **Read order and the campaign list (PR #316 review).** `ListAccountCampaigns` reads Insights
 FIRST, then the campaign list, then the account currency, then (only if needed) the ad sets. The
 campaign list is the budget and `updated_time` snapshot and must be the LATER read: taken before
