@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -179,6 +180,11 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	// The budget's pacing (#549 gap 9), checked on the raw key like conversionEvent, so a wrong
 	// type is the synchronous 400 even when it made the decode fail.
 	if err := checkRedditBudgetType(config); err != nil {
+		return err
+	}
+	// Reddit's $5 daily minimum for the flight (#703), on the best-effort decode: the pacing above
+	// was already refused if invalid, so the decoded budgetType is one the client would send.
+	if err := checkRedditBudgetFloor(cfg, time.Now()); err != nil {
 		return err
 	}
 	// The video post's gate and config rules (#549) run on the best-effort decode too, so a gated

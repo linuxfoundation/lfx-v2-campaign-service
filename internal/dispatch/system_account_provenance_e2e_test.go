@@ -78,7 +78,7 @@ func TestReddit_DispatchStampsProvenanceEndToEnd(t *testing.T) {
 	}))
 	defer tok.Close()
 
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
 
 	newDispatcher := func(apiURL string, fromSystem bool) *RedditDispatcher {
 		var repo connReader = fakeConnReader{conn: activeRedditConn(goodRedditCreds)}
@@ -331,7 +331,7 @@ func TestAllDispatchers_StampProvenanceOnEveryCampaignReturn(t *testing.T) {
 					reddit.WithBaseURL(redditSrv.URL+"/api/v3"), reddit.WithTokenURL(tokenSrv.URL),
 					reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }))
 			},
-			json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`),
+			json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`),
 			true,
 			"",
 		},

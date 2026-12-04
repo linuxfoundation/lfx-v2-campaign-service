@@ -576,10 +576,17 @@ type Service interface {
 	// (subreddit), the Reddit Ads API v3 report breakdowns GENDER, COUNTRY and
 	// COMMUNITY — for this project's own campaigns, live from POST
 	// /ad_accounts/{id}/reports on the connected ad account. Reddit offers no AGE
-	// breakdown, so there is no age dimension. Read from the project's OWN
-	// connection only (never the LF system account) and its bound ad account only,
-	// and scoped to the campaigns this service holds for the project: one report
-	// per campaign per breakdown, each filtered to that campaign
+	// breakdown, so there is no age dimension. The credential follows the account
+	// monitor's rule (#705), keyed on the ad account the project's campaigns
+	// record they were created under: the project's own connection when it is
+	// configured for that account, else the LF system connection when THAT is,
+	// else the project's own connection again (its campaigns are then 409 as
+	// created under another account); with no connection of its own and the LF
+	// system connection on another account, 404 before Reddit is contacted.
+	// Campaigns that record two or more ad accounts are 409 before any credential
+	// is looked up, whatever their order. The read uses that connection's bound ad
+	// account only, scoped to the campaigns this service holds for the project:
+	// one report per campaign per breakdown, each filtered to that campaign
 	// (campaign:id==<id>) with every returned row checked against it. A campaign
 	// that does not record which ad account it was created under is 409
 	// (re-dispatch it). At most 8 campaigns (more is 409). Every report request —
@@ -606,12 +613,14 @@ type Service interface {
 	// only — no keyword id, match type or status — so the rows are READ-ONLY; act
 	// on a keyword through get-keyword-targeting / remove-keyword-targeting. Same
 	// trust boundary, limits and failure behaviour as get-reddit-ads-audience: the
-	// project's OWN connection only and its bound ad account only, one report per
-	// campaign filtered to it (campaign:id==<id>) with every row checked against
-	// it, at most 8 campaigns (more is 409), nothing persisted, 503 with no
-	// partial rows on any untrustworthy response. A project with no Reddit
-	// campaigns of its own receives empty `rows` and Reddit is not contacted.
-	// Disabled (400 not supported) unless REDDIT_METRICS_ENABLED is "true".
+	// account monitor's credential rule (#705; campaigns recording two or more ad
+	// accounts are 409 before any credential is looked up) and that connection's
+	// bound ad account only, one report per campaign filtered to it
+	// (campaign:id==<id>) with every row checked against it, at most 8 campaigns
+	// (more is 409), nothing persisted, 503 with no partial rows on any
+	// untrustworthy response. A project with no Reddit campaigns of its own
+	// receives empty `rows` and Reddit is not contacted. Disabled (400 not
+	// supported) unless REDDIT_METRICS_ENABLED is "true".
 	GetRedditAdsKeywords(context.Context, *GetRedditAdsKeywordsPayload) (res *RedditAdsKeywords, err error)
 	// Resolve one Google Ads campaign id to this service's own campaign and brief.
 	// A caller holding a keyword row has the PLATFORM's numeric campaign id; every

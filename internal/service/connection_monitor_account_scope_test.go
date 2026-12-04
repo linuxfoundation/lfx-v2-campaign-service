@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
@@ -117,6 +118,53 @@ func TestMonitorAccount_AccountWideReturnsEveryCampaignLabeled(t *testing.T) {
 				t.Errorf("campaign_count = %d, want 2", got.Totals.CampaignCount)
 			}
 		})
+	}
+}
+
+// #707: the Meta client lists PAUSED campaigns that never delivered, which the project-scoped
+// read needs (every campaign this service creates starts PAUSED at $0). The account-wide read
+// still leaves them out, as before, so the LF marketing team's view of the shared account is not
+// filled with every paused campaign it has ever held; a delivered PAUSED row and a row whose
+// fetch failed stay.
+func TestMonitorAccount_AccountWideMetaDropsUndeliveredPaused(t *testing.T) {
+	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+	live := []model.AccountCampaignMetrics{
+		{PlatformCampaignID: "c1", Name: "own", Status: "ACTIVE", Spend: 5, Impressions: 100, Clicks: 2},
+		{PlatformCampaignID: "c2", Name: "paused, delivered", Status: "PAUSED", Spend: 1, Impressions: 10},
+		{PlatformCampaignID: "c3", Name: "paused, never delivered", Status: "PAUSED"},
+		{PlatformCampaignID: "c4", Name: "paused, fetch failed", Status: "PAUSED", FetchFailed: true, FailureClass: model.MonitorFailureDecode},
+	}
+	repo := scopeRepo([]string{"c1"}, nil)
+	repo.recordedProjects = map[string]string{"c1": "p"}
+	svc := liveScopeService(model.ProviderMetaAds,
+		&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: live}}, repo)
+	svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+
+	got, err := accountWideCall(t, model.ProviderMetaAds, svc, "act_1001")
+	if err != nil {
+		t.Fatalf("account-wide read: %v", err)
+	}
+	if ids := campaignIDs(got); !slices.Equal(ids, []string{"c1", "c2", "c4"}) {
+		t.Errorf("campaigns = %v, want [c1 c2 c4] (the undelivered PAUSED c3 left out)", ids)
+	}
+}
+
+// #707: the project-scoped Meta read keeps the project's own PAUSED campaign that never
+// delivered, which is how every campaign this service creates starts.
+func TestMonitorAccount_ProjectScopedMetaKeepsUndeliveredPaused(t *testing.T) {
+	tc := scopedLiveCases()[1] // meta
+	live := []model.AccountCampaignMetrics{
+		{PlatformCampaignID: "c1", Name: "own, created by LFX", Status: "PAUSED", BudgetDay: 10},
+		{PlatformCampaignID: "c2", Name: "other foundation", Status: "PAUSED"},
+	}
+	repo := scopeRepo([]string{"c1"}, nil)
+	got, err := tc.call(liveScopeService(tc.provider,
+		&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: live}}, repo), tc.account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := campaignIDs(got); !slices.Equal(ids, []string{"c1"}) {
+		t.Errorf("campaigns = %v, want [c1]", ids)
 	}
 }
 

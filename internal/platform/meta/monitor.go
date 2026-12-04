@@ -229,23 +229,30 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 		} else if _, failed := failedInsightIDs[cm.ID]; failed {
 			row.FetchFailed = true
 		}
-		// Campaign-list filter ported from getMetaAnalytics: `c.impressions>0 ||
-		// c.status==='ACTIVE'` — everything else (a PAUSED campaign that never delivered)
-		// is dropped from the monitor view entirely, exactly as upstream. A row marked
-		// FetchFailed is admitted regardless of that filter: round-15 review found the
-		// filter silently dropping a PAUSED campaign whose insights row failed to parse,
-		// making the fetch failure invisible instead of surfacing as unmeasured — the
-		// opposite of what FetchFailed exists to do.
+		// Admitted: every ACTIVE or PAUSED campaign, delivered or not, plus any campaign that
+		// delivered in the window or whose insights row failed. The filter ported from
+		// getMetaAnalytics (`c.impressions>0 || c.status==='ACTIVE'`) dropped a PAUSED campaign
+		// that never delivered, and so every campaign this service creates (created PAUSED, $0)
+		// was invisible to the project-scoped monitor (#707), while the Reddit and LinkedIn
+		// monitors list ACTIVE and PAUSED alike. The account-wide read (#672) still hides those
+		// rows: Orchestrator.readAccountCampaignMetrics drops them there
+		// (dropUndeliveredPausedMetaRows), so the LF marketing team's view of the shared account
+		// is unchanged. A row marked FetchFailed is admitted whatever its status (round-15 review:
+		// a failed fetch must surface as unmeasured, never vanish).
 		if row.FetchFailed {
 			row.FailureClass = model.MonitorFailureDecode
 		}
-		if row.Impressions > 0 || row.Status == StatusActive || row.FetchFailed {
+		if row.Impressions > 0 || row.Status == StatusActive || row.Status == StatusPaused || row.FetchFailed {
 			// The CAMPAIGN's own edit guard applies to the ad-set fallback too (PR #316 review):
 			// pausing and resuming only the campaign moves the campaign's updated_time but not
 			// its ad sets', which still read ACTIVE — so the paused days would be counted as days
 			// that should have spent (a false underspend). A campaign edited in the window has
-			// no ad-set budget either; it stays unknown.
-			if currencyKnown && !row.FetchFailed && !budgetEdited && !positiveMinor(cm.DailyMinor) && !positiveMinor(cm.LifetimeMinor) {
+			// no ad-set budget either; it stays unknown. Only an ACTIVE campaign is queued: the
+			// fallback counts ad sets whose effective_status is ACTIVE, and under a PAUSED
+			// campaign every ad set is CAMPAIGN_PAUSED, so it could never supply a budget. Queuing
+			// one would cost an ad-set read that can fail the whole monitor and gain nothing
+			// (#707 review: every campaign this service creates is PAUSED with ad-set budgets).
+			if row.Status == StatusActive && currencyKnown && !row.FetchFailed && !budgetEdited && !positiveMinor(cm.DailyMinor) && !positiveMinor(cm.LifetimeMinor) {
 				needAdSetBudget = append(needAdSetBudget, len(rows))
 			}
 			rows = append(rows, row)

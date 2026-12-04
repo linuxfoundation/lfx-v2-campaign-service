@@ -146,7 +146,7 @@ func TestLiveRedditMetaSecondCampaignThroughTheOrchestrator(t *testing.T) {
 		disp     func(*liveAdWire, *testing.T) service.PlatformDispatcher
 	}{
 		{model.ProviderRedditAds,
-			`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`,
+			`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`,
 			(*liveAdWire).redditDispatcher},
 		{model.ProviderMetaAds,
 			`{"metaConfig":{"budget":2500,"startDate":"2099-01-01","endDate":"2099-02-01","objective":"traffic","geoTargets":["US"],"currencyOffset":100,` +

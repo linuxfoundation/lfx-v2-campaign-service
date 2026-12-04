@@ -248,11 +248,13 @@ func TestListAccountCampaigns_MalformedInsightsRow_MarksFetchFailed(t *testing.T
 // (`impressions>0 || status==='ACTIVE'`) silently dropped a PAUSED campaign whose insights row
 // failed to parse, since FetchFailed leaves Impressions at 0 and the campaign is not ACTIVE.
 // That made the fetch failure invisible instead of surfacing it — the opposite of what
-// FetchFailed exists to do. The filter now also admits a row with FetchFailed=true.
+// FetchFailed exists to do. The filter now also admits a row with FetchFailed=true. Since #707
+// PAUSED is admitted on its status alone, so the campaign here is ARCHIVED, a status the filter
+// does not admit: only the FetchFailed clause can keep it.
 func TestListAccountCampaigns_PausedCampaignFetchFailed_IsNotDropped(t *testing.T) {
 	malformedInsights := `{"data":[{"campaign_id":"111","impressions":"not-a-number","clicks":"50","spend":"12.50"}],"paging":{}}`
 	srv, _ := monitorPageResponses(t,
-		[]string{campaignPage("111", "Campaign One", StatusPaused, false)},
+		[]string{campaignPage("111", "Campaign One", "ARCHIVED", false)},
 		[]string{malformedInsights},
 	)
 	c := newMonitorClient(srv)
@@ -262,10 +264,75 @@ func TestListAccountCampaigns_PausedCampaignFetchFailed_IsNotDropped(t *testing.
 		t.Fatalf("ListAccountCampaigns: %v", err)
 	}
 	if len(rows) != 1 {
-		t.Fatalf("got %d rows, want 1 (a PAUSED campaign with a failed fetch must still surface): %+v", len(rows), rows)
+		t.Fatalf("got %d rows, want 1 (a campaign with a failed fetch must still surface, whatever its status): %+v", len(rows), rows)
 	}
 	if !rows[0].FetchFailed {
 		t.Errorf("row for campaign 111 = %+v, want FetchFailed=true", rows[0])
+	}
+}
+
+// TestListAccountCampaigns_PausedNeverDelivered_IsListed pins #707: a PAUSED campaign with no
+// insights row (it never delivered) is listed with zero metrics, as the Reddit and LinkedIn
+// monitors list ACTIVE and PAUSED alike. Every campaign this service creates starts PAUSED at $0,
+// so the filter ported from getMetaAnalytics (`impressions>0 || status==='ACTIVE'`) hid all of
+// them from the project-scoped monitor. A zero-delivery campaign in any other status (ARCHIVED
+// here) is still left out.
+func TestListAccountCampaigns_PausedNeverDelivered_IsListed(t *testing.T) {
+	page := `{"data":[` +
+		`{"id":"111","name":"Created by LFX","status":"PAUSED","daily_budget":"1000","lifetime_budget":"","start_time":"2026-01-01T00:00:00-0800","stop_time":""},` +
+		`{"id":"222","name":"Archived","status":"ARCHIVED","daily_budget":"1000","lifetime_budget":"","start_time":"2026-01-01T00:00:00-0800","stop_time":""}` +
+		`],"paging":{}}`
+	srv, _ := monitorPageResponses(t, []string{page}, []string{`{"data":[],"paging":{}}`})
+	c := newMonitorClient(srv)
+
+	rows, err := c.ListAccountCampaigns(context.Background(), "act_123", 30)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	if len(rows) != 1 || rows[0].CampaignID != "111" {
+		t.Fatalf("rows = %+v, want only the PAUSED campaign 111", rows)
+	}
+	if rows[0].Status != StatusPaused || rows[0].FetchFailed || rows[0].Impressions != 0 || rows[0].SpendUSD != 0 {
+		t.Errorf("row = %+v, want PAUSED, measured, with zero delivery", rows[0])
+	}
+}
+
+// TestListAccountCampaigns_PausedWithoutCampaignBudget_SkipsAdSetRead pins the #707 review fix: a
+// PAUSED campaign whose budget lives on its ad sets (how this service creates them) is listed with
+// its budget unknown, and makes no ad-set read. That read counts only ad sets whose
+// effective_status is ACTIVE, which none is under a PAUSED campaign, so it could never supply a
+// budget and could only fail the monitor.
+//
+// The campaign carries a settled updated_time so the budget-edited guard does not already skip the
+// read; the ACTIVE twin proves the same fixture reaches the ad-set read, so only the status gate
+// keeps the PAUSED one from it.
+func TestListAccountCampaigns_PausedWithoutCampaignBudget_SkipsAdSetRead(t *testing.T) {
+	campaign := func(status string) string {
+		return `{"data":[{"id":"111","name":"Created by LFX","status":"` + status + `","daily_budget":"","lifetime_budget":"","start_time":"2026-01-01T00:00:00-0800","stop_time":"",` + settledUpdate + `}],"paging":{}}`
+	}
+	read := func(status string) []string {
+		t.Helper()
+		srv, rec := monitorServer(t, monitorFixture{
+			campaigns: []string{campaign(status)},
+			insights:  []string{`{"data":[],"paging":{}}`},
+			adSets:    []string{`{"data":[],"paging":{}}`},
+			currency:  `{"currency":"USD","id":"act_123"}`,
+		})
+		rows, err := newMonitorClient(srv).ListAccountCampaigns(context.Background(), "act_123", 30)
+		if err != nil {
+			t.Fatalf("ListAccountCampaigns(%s): %v", status, err)
+		}
+		if len(rows) != 1 || rows[0].DailyBudget != 0 || rows[0].LifetimeBudget != 0 {
+			t.Fatalf("rows = %+v, want the %s campaign with its budget unknown", rows, status)
+		}
+		return adSetRequests(rec)
+	}
+
+	if got := read("ACTIVE"); len(got) == 0 {
+		t.Fatalf("ACTIVE twin made no ad-set request: the fixture does not reach the ad-set read")
+	}
+	if got := read("PAUSED"); len(got) != 0 {
+		t.Errorf("ad-set requests = %v, want none for a PAUSED campaign", got)
 	}
 }
 

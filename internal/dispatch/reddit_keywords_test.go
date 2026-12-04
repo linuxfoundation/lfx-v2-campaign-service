@@ -53,7 +53,7 @@ func TestReddit_ReadRedditKeywordPerformance_RefusedBeforeAnyRequest(t *testing.
 		notWant error
 	}{
 		{"unsupported window", fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, model.MetricsWindowLast14Days, redditScope("t3_c"), domain.ErrMetricsWindowUnsupported, nil},
-		{"only the LF system connection", &scopedConnReader{rows: map[string]*model.Connection{model.SystemProjectID: activeRedditConn(goodRedditCreds)}}, model.MetricsWindowLast30Days, redditScope("t3_c"), domain.ErrNotFound, nil},
+		{"LF system connection on another account", &scopedConnReader{rows: map[string]*model.Connection{model.SystemProjectID: redditConnOn("t2_other")}}, model.MetricsWindowLast30Days, redditScope("t3_c"), domain.ErrNotFound, nil},
 		{"malformed stored id", fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, model.MetricsWindowLast30Days, redditScope("t3_c", "bad id"), domain.ErrKeywordReportScopeInvalid, domain.ErrAudienceScopeInvalid},
 		{"scope too large", fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, model.MetricsWindowLast30Days, redditScope(tooMany...), domain.ErrKeywordReportScopeTooLarge, domain.ErrAudienceScopeTooLarge},
 		{"campaign under another account", fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, model.MetricsWindowLast30Days, append(redditScope("t3_c"), foreign), domain.ErrCampaignAccountMismatch, nil},

@@ -129,7 +129,7 @@ func (w *adWire) metaDispatcher(t *testing.T) *MetaDispatcher {
 }
 
 var (
-	redditMultiCfg = json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
+	redditMultiCfg = json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
 	metaMultiCfg   = json.RawMessage(`{"metaConfig":{"budget":2500,"startDate":"2099-01-01","endDate":"2099-02-01","objective":"traffic","geoTargets":["US"],"currencyOffset":100,
 		"variants":[{"headline":"KubeCon 2099","primaryText":"Join us","description":"Cloud native event"}]}}`)
 )

@@ -254,7 +254,7 @@ func TestRedditCarousel_PreflightRefusesSynchronously(t *testing.T) {
 	// first: refused, while one variant is the one-ad carousel create.
 	t.Setenv(constants.EnvRedditAdPerVariantEnabled, "true")
 	requireConfigInvalid(t, d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds,
-		json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","variants":[{"headline":"A"},{"headline":"B"}]`+carouselExtra(rcCards...)+`}}`)),
+		json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","variants":[{"headline":"A"},{"headline":"B"}]`+carouselExtra(rcCards...)+`}}`)),
 		"one ad per variant applies to image posts only")
 	if err := pre(carouselExtra(rcCards...)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
 		t.Fatalf("one-variant carousel with ad-per-variant on: err = %v, want ErrPreflightNotApplicable", err)

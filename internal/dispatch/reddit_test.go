@@ -165,7 +165,7 @@ func TestReddit_AmbiguousCreateRetainsClaim(t *testing.T) {
 		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
 		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }),
 	)
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
 	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
 	if err == nil {
 		t.Fatal("expected an error from an ambiguous create")
@@ -219,7 +219,7 @@ func TestReddit_DispatchSuccessMapsResult(t *testing.T) {
 		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }),
 	)
 	// Per-platform config is nested under the platform key in the envelope.
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
 	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
@@ -240,8 +240,8 @@ func TestReddit_DispatchSuccessMapsResult(t *testing.T) {
 	}
 	// The persistence-contract columns (budget/schedule/config) must be populated from
 	// the config, not left NULL (UpsertCampaign writes them verbatim).
-	if camp.BudgetAmount == nil || *camp.BudgetAmount != 50 {
-		t.Errorf("BudgetAmount = %v, want 50", camp.BudgetAmount)
+	if camp.BudgetAmount == nil || *camp.BudgetAmount != 150 {
+		t.Errorf("BudgetAmount = %v, want 150", camp.BudgetAmount)
 	}
 	if camp.BudgetType == nil || *camp.BudgetType != model.BudgetLifetime {
 		t.Errorf("BudgetType = %v, want lifetime (reddit client uses goal_type LIFETIME_SPEND)", camp.BudgetType)
@@ -294,7 +294,7 @@ func TestReddit_ConfigHSTokenTakesPrecedence(t *testing.T) {
 	)
 	// hsToken is a TOP-LEVEL envelope field (sibling to redditConfig, per api-catalog).
 	// A postUrl/variant drives the ad step so the utm click_url is emitted.
-	cfg := json.RawMessage(`{"hsToken":"HS-FROM-CONFIG","redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"postUrl":"t3_abc123","variants":[{"headline":"Join us"}]}}`)
+	cfg := json.RawMessage(`{"hsToken":"HS-FROM-CONFIG","redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"postUrl":"t3_abc123","variants":[{"headline":"Join us"}]}}`)
 	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -337,7 +337,7 @@ func TestReddit_DegradedSuccessSetsCreatedDegraded(t *testing.T) {
 	)
 	// postUrl (a t3_-prefixed raw id is accepted) + a variant drive the ad step so the
 	// /ads failure produces an AdWarning.
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"postUrl":"t3_abc123","variants":[{"headline":"Join us"}]}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"postUrl":"t3_abc123","variants":[{"headline":"Join us"}]}}`)
 	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
 	if err != nil {
 		t.Fatalf("a degraded success (campaign created, ad failed) must NOT return an error: %v", err)
@@ -1070,7 +1070,7 @@ func TestReddit_DispatchStampsCreatingAccount(t *testing.T) {
 		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
 		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }),
 	)
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"]}}`)
 	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
@@ -1174,7 +1174,7 @@ func TestReddit_AuthorPostFailurePersistsCreatedDegraded(t *testing.T) {
 		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }),
 	)
 	// imageUrl WITHOUT a postUrl drives the author-a-post path.
-	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":50,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"imageUrl":"https://events.linuxfoundation.org/banner.jpg","variants":[{"headline":"Join us"}]}}`)
+	cfg := json.RawMessage(`{"redditConfig":{"budgetUsd":150,"startDate":"2099-08-01","endDate":"2099-08-31","objective":"traffic","subreddits":["kubernetes"],"imageUrl":"https://events.linuxfoundation.org/banner.jpg","variants":[{"headline":"Join us"}]}}`)
 	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
 	if err != nil {
 		t.Fatalf("the paid campaign WAS created, so this must not fail the job: %v", err)

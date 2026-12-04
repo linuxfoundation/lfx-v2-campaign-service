@@ -74,11 +74,12 @@ func BudgetAmountReason(err error) (string, bool) {
 }
 
 // BudgetMicros converts a budget in the account's currency to the integer micro-units Reddit's
-// goal_value carries, with EXACTLY the rules CreateCampaign applies: finite and positive, at most
-// redditMaxBudgetUSD (which keeps the ×1e6 conversion clear of int64 overflow), rounded
-// half-away-from-zero to the nearest micro by toMicrodollars, and refused if that rounds to zero.
-// Sharing the bound and the rounding means an amount this service would refuse to create with
-// cannot be reached by editing.
+// goal_value carries, with the same bound and rounding CreateCampaign applies: finite and
+// positive, at most redditMaxBudgetUSD (which keeps the ×1e6 conversion clear of int64 overflow),
+// rounded half-away-from-zero to the nearest micro by toMicrodollars, and refused if that rounds
+// to zero. It does NOT apply Reddit's $5 daily minimum (ValidateBudgetFloor, #703), which
+// CreateCampaign checks against the flight: an edit can still set a budget under it, and Reddit
+// answers that itself. Holding edits to the floor is open on #703.
 func BudgetMicros(amount float64) (int64, error) {
 	switch {
 	case math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0:
