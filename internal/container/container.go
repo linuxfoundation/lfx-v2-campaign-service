@@ -96,6 +96,11 @@ type briefBackendSetter interface {
 	// without a HubSpot reference block — a silent quality gap, not a failure, which is exactly
 	// the kind that hides from every existing test.
 	SetEmailReferenceSource(*service.EmailReferenceSource)
+
+	// SetIndexWaiter is on this interface for the same reason: the relay that honours X-Sync is
+	// built only once the database is reachable, and a cold-started pod that skipped it would
+	// accept the header and never wait.
+	SetIndexWaiter(domain.IndexWaiter)
 }
 
 // hubspotWizardResolver adapts the HubSpot dispatcher's credential resolution to the
@@ -1199,6 +1204,7 @@ func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, 
 	// landed. Without this a dropped message is lost, and a terminal write (archiving a
 	// brief) has no later write to repair the index.
 	c.setIndexRelay(c.newIndexRelay(cfg, pool))
+	briefSvc.SetIndexWaiter(c.getIndexRelay())
 
 	// The health service's readiness depends on the database pool (Readyz).
 	c.Service = service.NewCampaignService(pool)
@@ -1292,6 +1298,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			// Same relay as the fast path (see wireLiveBackends). Written under c.mu: this runs
 			// on the init goroutine while Close may be reading the field concurrently.
 			c.setIndexRelay(c.newIndexRelay(cfg, pool))
+			bb.SetIndexWaiter(c.getIndexRelay())
 			// Flip readiness LAST, so /readyz only reports healthy after the brief
 			// service is fully wired (avoids a window where /readyz is OK but brief
 			// routes still 503).
@@ -1584,7 +1591,8 @@ func (c *Container) newBriefService(briefs domain.BriefRepository, campaigns dom
 // NATS connection. Without a connection there is nothing to publish to either, so the flag is
 // moot and only logged.
 func (c *Container) newIndexRelay(cfg *config.Config, pool *postgres.Pool) *indexer.Relay {
-	relay := indexer.NewRelay(postgres.NewOutboxRepo(pool), c.rawPublisher(), cfg.IndexerServiceToken)
+	relay := indexer.NewRelay(postgres.NewOutboxRepo(pool), c.rawPublisher(), cfg.IndexerServiceToken).
+		WithSyncWait(cfg.IndexerSyncWait)
 	var conn accesscheck.Requester
 	if np, ok := c.indexPublisher.(*indexer.NATSPublisher); ok && np.Conn() != nil {
 		conn = np.Conn()

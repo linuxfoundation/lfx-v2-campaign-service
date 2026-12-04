@@ -277,8 +277,9 @@ this pod's predecessor died mid-publish.
   interleave with a live one for the same resource.
 - Wired for **archiving a brief** — the terminal write with no "next write" to repair it, which
   is the case that motivated this. Every index write now goes through the outbox (brief and
-  campaign writes and `cmd/reindex`); nothing in production calls `Publisher.Publish`, so the
-  relay is the only sender on either subject.
+  campaign writes and `cmd/reindex`); nothing in production calls `Publisher.Publish`. Outbox
+  rows are sent only by the relay and, for its own rows, an `X-Sync` request, which uses the
+  relay's claim and settle (see below); with request/reply off only the relay sends.
 
 Publishes are also correct when they succeed, bounded so they cannot overrun shutdown, and
 serialized per resource so a late message cannot overwrite a newer one.
@@ -392,6 +393,68 @@ Any other value keeps the legacy subject, wait and reply handling.
 - **No FGA operation is sent.** Nothing in this service publishes to `lfx.fga-sync.*`, so the
   request carries no `fga` block; access stays gated on the owning project's `campaign_manager`
   relation.
+
+## `X-Sync: true`: answer once the write is searchable (GH-2024)
+
+A brief or campaign write sent with `X-Sync: true` answers only after the indexer has replied
+`OK`, with refresh, to every outbox row the write queued. The header is on the eleven write
+methods (`design/brief.go`, `xSyncAttr` / `indexWaitErrors` / `indexWaitResponses`):
+`create-brief`, `update-brief`, `approve-brief`, `delete-brief`, `adopt-campaign`,
+`update-campaign`, `toggle-campaign-status`, `update-campaign-budget`, `update-campaign-bid`,
+`update-campaign-targeting`, `delete-campaign`. Without it, or with `false`, nothing changes.
+
+- **Where the ids come from.** `BriefService.withIndexSync` (`internal/service/index_sync.go`)
+  puts a `domain.IndexWait` on the request context; `enqueueIndexMessage` sees it, inserts with
+  `sync_requested = true` and `RETURNING id`, and records the id. Every indexed repository write
+  goes through that one helper, so the repositories' signatures do not change. An id from a
+  transaction that rolled back names no row and counts as done.
+- **Who sends.** `Relay.WaitForIndex` (`sync_waiter.go`) claims each of the request's rows with
+  the relay's own claim narrowed to the ids (`DeliverIndexMessagesByID`, `$4` in
+  `drainClaimQuery`), stamps it as the relay does, and sends it with `sync: true` and what is
+  left of the wait (`SendIndexRequestWithin`). It settles through the relay's settle, under the
+  relay's lease. A row it cannot claim (behind an older pending row for the same resource, or
+  leased by a peer) is polled every 200ms until it is claimable or someone else settles it. The
+  waiter never sends a row it did not queue, so a resource's rows reach the indexer in order
+  whichever pod sends them. The relay also sends a `sync_requested` row with `sync`, so a row the
+  wait did not reach in time keeps the flag. `sync` is set on the request and never stored in
+  the payload: the legacy `lfx.index.*` subject rejects it.
+- **The wait.** `INDEXER_SYNC_WAIT`, default 10s (the indexer-service demo's `WAIT_TIMEOUT`).
+  It is one total for all of the write's rows. Values above 30s, LFX One's API client timeout,
+  are held to 30s. It is separate from `INDEXER_REQUEST_TIMEOUT`, the relay's per-request wait.
+- **Answers.** Every row published: the normal success. Any row failed (by this request or a
+  peer): `502` `IndexRejected`. The wait ended, or this request's own send got a transient or
+  unexpected reply: `504` `IndexPending`, answered at once without retrying inside the wait. In
+  both cases the write is committed. The body is `{code, message, id, version}` (no `version`
+  for a delete), so a caller must not repeat a create, and may repeat an update with `version`
+  as `If-Match`. A rejection is logged once, by the settle; a pending result is logged at warn
+  with the outbox ids. The message carries only the indexer's own reply (from `ERROR: ` on); a
+  send that failed without one (no responder, a failed stamp) gets a fixed sentence, and its
+  error is logged instead.
+- **Bounded side calls.** The stamp runs detached from the request, because its project-UID
+  lookup is cached for the relay too and a cached cancellation would fail every row of the
+  project for 30s; the resolver bounds each lookup (5s). Each read of the rows' states is
+  detached and bounded at 1s (`syncStateReadTimeout`), so a stuck pool cannot hold the handler
+  past the wait.
+- **An inline timeout keeps the lease.** With a wait shorter than `INDEXER_REQUEST_TIMEOUT`, no
+  reply within it is `ErrIndexDeliveryAbandoned`, not a retry: the indexer has not given up on
+  the request, so the row keeps the relay's lease (`recordAbandonedSQL`; one request wait plus
+  130s, 180s at the 50s default). The cost: after a `504` the document normally appears as
+  soon as the indexer finishes, but if that attempt fails the relay resends only after the
+  lease expires.
+- **Not honoured.** The header is ignored, with one warn line naming the reason, when indexing is
+  disabled (`NATS_URL` empty), request/reply is off or the publisher is not connected, or
+  `INDEXER_SERVICE_TOKEN` is empty (the relay sends nothing then). The answer is then as without
+  the header, so a caller can treat success as confirmed only where request/reply is on.
+- **Shutdown.** The HTTP drain is about 2s (`HTTPShutdownTimeout` is
+  `DefaultShutdownTimeout` 25s minus `ContainerCloseTimeout` 23s, and
+  `HTTPShutdownTimeout - HandlerDrainTimeout` is 0, so `server.go` falls back to the full 2s),
+  well inside a 10s wait. A request cut off mid-send stops its send at once: the send's context
+  keeps the request's cancellation. It is settled as abandoned on the settle's detached context,
+  keeping the lease, and the relay delivers the row later.
+  `TestWaitForIndex_ARequestEndingMidSendIsPendingAndKeepsTheLease` pins it.
+- **Other writers.** The Meta ad-set and ad toggles (`meta_ad_sets.go`) and the orchestrator's
+  asynchronous dispatch also queue index rows. They do not declare the header and are not
+  waited for.
 
 What core NATS does buy is that indexing can never fail a write — the property the service
 actually depends on, since the database is the source of truth.

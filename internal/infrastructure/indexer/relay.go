@@ -51,6 +51,16 @@ type RawPublisher interface {
 	RequestWait() time.Duration
 }
 
+// IndexRequester is a publisher that can deliver over request/reply with a caller-chosen wait
+// and sync flag. NATSPublisher implements it; the relay checks for it rather than widening
+// RawPublisher, so a publisher without request/reply needs nothing new.
+type IndexRequester interface {
+	// RequestReplyEnabled reports whether deliveries use the request/reply subject.
+	RequestReplyEnabled() bool
+	// SendIndexRequestWithin delivers one stamped payload, waiting at most wait for the reply.
+	SendIndexRequestWithin(ctx context.Context, objectType, objectID string, payload []byte, wait time.Duration, sync bool) error
+}
+
 // ProjectUIDResolver resolves a project slug to its UID (lfx-v2-project-service's
 // lfx.projects-api.slug_to_uid). accesscheck.Checker satisfies it.
 type ProjectUIDResolver interface {
@@ -133,6 +143,9 @@ type Relay struct {
 	// shorten them.
 	passTimeout time.Duration
 	lease       time.Duration
+
+	// syncWait bounds an X-Sync request's wait (see WithSyncWait).
+	syncWait time.Duration
 }
 
 type cachedUID struct {
@@ -377,7 +390,8 @@ func (r *Relay) stamp(ctx context.Context, payload []byte) ([]byte, error) {
 // The publish runs INSIDE the outbox's claim transaction (as the deliver callback), so the row
 // locks are held across it and no other replica can process the same rows. That is what makes
 // per-object ordering hold across replicas: the publisher's per-object lock is process-local and
-// could never have provided it.
+// could never have provided it. An X-Sync request sending its own rows (WaitForIndex) claims
+// through the same query, so it is held to the same order.
 func (r *Relay) drain(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, r.passTimeout)
 	defer cancel()
@@ -470,6 +484,19 @@ func (r *Relay) drainOnce(pass, start context.Context) (published, rejected int,
 			// row and leaves it pending rather than retiring it.
 			return aerr
 		}
+		if rq := r.requester(); rq != nil && m.SyncRequested {
+			return rq.SendIndexRequestWithin(pass, m.ObjectType, m.ObjectID, payload, r.pub.RequestWait(), true)
+		}
 		return r.pub.PublishRaw(pass, m.ObjectType, m.ObjectID, payload)
 	})
+}
+
+// requester returns the publisher as an IndexRequester when it delivers over request/reply,
+// and nil otherwise: the legacy subject has no sync and no completion signal.
+func (r *Relay) requester() IndexRequester {
+	rq, ok := r.pub.(IndexRequester)
+	if !ok || !rq.RequestReplyEnabled() {
+		return nil
+	}
+	return rq
 }

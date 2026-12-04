@@ -60,12 +60,19 @@ func TestNamedErrorBodies_AreTheGeneratedBodies(t *testing.T) {
 		SuppressionName: &suppressionName,
 	}
 
+	// An X-Sync write that committed names the resource, and its version unless it was deleted.
+	syncVersion := int64(4)
+	indexPending := &briefsvc.IndexPendingError{Code: "504", Message: "saved, but the search index did not confirm the update within 10s; it will appear shortly", ID: "6f1c1c1e-3c55-4a8e-9a43-2f1d0f8b7a10", Version: &syncVersion}
+	indexRejected := &briefsvc.IndexRejectedError{Code: "502", Message: "saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried", ID: "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f"}
+
 	connEndpoints := connsvc.NewEndpoints(service.NewConnectionService(nil, nil))
 	connEndpoints.ResolveMicrosoftAdsCampaign = failingEndpoint(badRequest)
 	connEndpoints.MonitorTwitterAdsAccount = failingEndpoint(monitorConflict)
 	connEndpoints.GetMicrosoftAds = failingEndpoint(connUnavailable)
 	briefEndpoints := briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil))
 	briefEndpoints.AdoptCampaign = failingEndpoint(adoptConflict)
+	briefEndpoints.ApproveBrief = failingEndpoint(indexPending)
+	briefEndpoints.DeleteCampaign = failingEndpoint(indexRejected)
 	audienceEndpoints := audiencesvc.NewEndpoints(service.NewAudienceService(nil))
 	audienceEndpoints.GetAudience = failingEndpoint(notFound)
 	campaignEndpoints := svc.NewEndpoints(service.NewCampaignService(nil))
@@ -97,6 +104,10 @@ func TestNamedErrorBodies_AreTheGeneratedBodies(t *testing.T) {
 			http.StatusConflict, "Conflict", connsvcsvr.NewMonitorTwitterAdsAccountConflictResponseBody(monitorConflict)},
 		{"briefs adopt conflict reason", http.MethodPost, "/projects/cncf/briefs/" + briefID + "/campaigns/adopt", `{"platform":"microsoft_ads","platform_campaign_id":"123"}`,
 			http.StatusConflict, "Conflict", briefsvcsvr.NewAdoptCampaignConflictResponseBody(adoptConflict)},
+		{"briefs x-sync index pending", http.MethodPost, "/projects/cncf/briefs/" + briefID + "/approve", "",
+			http.StatusGatewayTimeout, "IndexPending", briefsvcsvr.NewApproveBriefIndexPendingResponseBody(indexPending)},
+		{"briefs x-sync index rejected", http.MethodDelete, "/projects/cncf/briefs/" + briefID + "/campaigns/" + audienceID, "",
+			http.StatusBadGateway, "IndexRejected", briefsvcsvr.NewDeleteCampaignIndexRejectedResponseBody(indexRejected)},
 		{"audiences not found", http.MethodGet, "/projects/cncf/briefs/" + briefID + "/audiences/" + audienceID, "",
 			http.StatusNotFound, "NotFound", audiencesvcsvr.NewGetAudienceNotFoundResponseBody(notFound)},
 		{"campaign svc service unavailable", http.MethodGet, "/readyz", "",
@@ -130,5 +141,70 @@ func TestNamedErrorBodies_AreTheGeneratedBodies(t *testing.T) {
 				t.Errorf("body is not the generated named-error body\n got: %s\nwant: %s", rec.Body.String(), want.Body.String())
 			}
 		})
+	}
+}
+
+// The X-Sync header reaches the payload through the real mux, absent means false, and a value
+// that is not a boolean is refused before the write runs.
+func TestXSyncHeader_IsDecodedAndValidated(t *testing.T) {
+	var got []bool
+	briefEndpoints := briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil))
+	briefEndpoints.ApproveBrief = func(_ context.Context, req any) (any, error) {
+		got = append(got, req.(*briefsvc.ApproveBriefPayload).XSync)
+		return nil, &briefsvc.IndexPendingError{Code: "504", Message: "m", ID: "b1"}
+	}
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)), connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefEndpoints, audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)), nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	approve := func(header string) int {
+		req := httptest.NewRequest(http.MethodPost, "/projects/cncf/briefs/6f1c1c1e-3c55-4a8e-9a43-2f1d0f8b7a10/approve", nil)
+		req.Header.Set("Authorization", "Bearer test-token")
+		if header != "" {
+			req.Header.Set("X-Sync", header)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	for _, h := range []string{"true", "false", ""} {
+		if code := approve(h); code != http.StatusGatewayTimeout {
+			t.Fatalf("X-Sync %q: status %d, want the endpoint's 504", h, code)
+		}
+	}
+	if want := []bool{true, false, false}; len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Errorf("decoded XSync = %v, want %v", got, want)
+	}
+	if code := approve("maybe"); code != http.StatusBadRequest {
+		t.Errorf("X-Sync maybe: status %d, want 400", code)
+	}
+	if len(got) != 3 {
+		t.Errorf("an invalid header must not reach the endpoint, got %v", got)
+	}
+}
+
+// The X-Sync bodies carry the resource id, and the version only when the write left one, so a
+// caller can tell a committed write from a failed one without reading the message.
+func TestNamedErrorBodies_IndexWaitBodiesNameTheResource(t *testing.T) {
+	version := int64(4)
+	rec := httptest.NewRecorder()
+	if err := goahttp.ResponseEncoder(context.Background(), rec).Encode(
+		briefsvcsvr.NewApproveBriefIndexPendingResponseBody(&briefsvc.IndexPendingError{Code: "504", Message: "m", ID: "b1", Version: &version})); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.TrimSpace(rec.Body.String()), `{"code":"504","message":"m","id":"b1","version":4}`; got != want {
+		t.Errorf("pending body = %s, want %s", got, want)
+	}
+	rec = httptest.NewRecorder()
+	if err := goahttp.ResponseEncoder(context.Background(), rec).Encode(
+		briefsvcsvr.NewDeleteCampaignIndexRejectedResponseBody(&briefsvc.IndexRejectedError{Code: "502", Message: "m", ID: "c1"})); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.TrimSpace(rec.Body.String()), `{"code":"502","message":"m","id":"c1"}`; got != want {
+		t.Errorf("rejected body = %s, want %s", got, want)
 	}
 }

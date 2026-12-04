@@ -52,6 +52,10 @@ const (
 	// Go duration such as "50s". Optional: unset, unparseable or non-positive uses
 	// indexer.DefaultRequestTimeout. It must exceed the indexer's own INDEXER_REQUEST_TIMEOUT.
 	EnvIndexerRequestTimeout = "INDEXER_REQUEST_TIMEOUT"
+	// EnvIndexerSyncWait is how long a write sent with X-Sync: true waits, in total, for the
+	// indexer to confirm its updates, a Go duration such as "10s". Optional: unset, unparseable
+	// or non-positive uses DefaultIndexerSyncWait; above MaxIndexerSyncWait uses the maximum.
+	EnvIndexerSyncWait = "INDEXER_SYNC_WAIT"
 	// EnvDatabaseURL is an optional PostgreSQL connection string (DSN).
 	// Prefer composing from PG* variables when running in-cluster.
 	EnvDatabaseURL = "DATABASE_URL"

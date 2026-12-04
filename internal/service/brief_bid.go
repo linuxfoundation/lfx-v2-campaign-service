@@ -37,6 +37,12 @@ const maxCampaignBid = 1_000_000.0
 // refused 409 by the adapter rather than having a bid written that the platform would ignore or
 // read as a strategy switch. See BidWriter.
 func (s *BriefService) UpdateCampaignBid(ctx context.Context, p *briefs.UpdateCampaignBidPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "update-campaign-bid")
+	res, err := s.updateCampaignBid(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) updateCampaignBid(ctx context.Context, p *briefs.UpdateCampaignBidPayload) (*briefs.Campaign, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err

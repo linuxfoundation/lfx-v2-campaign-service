@@ -597,9 +597,10 @@ func TestUpdateCampaignBidDecoder_AcceptsAnOmittedBidType(t *testing.T) {
 // applying the default. A body naming only the bid must build, leaving BidType nil for the
 // service to default to cpc.
 func TestBuildUpdateCampaignBidPayload_AcceptsAnOmittedBidType(t *testing.T) {
-	// The generated CLI builders take each flag as *string (nil = flag absent).
+	// The generated CLI builders take each flag as *string (nil = flag absent); a flag with a
+	// default, like x-sync, is a plain string.
 	p, err := briefsclient.BuildUpdateCampaignBidPayload(strPtr(`{"bid":2.5}`), strPtr("cncf"),
-		strPtr("11111111-1111-4111-8111-111111111111"), strPtr("22222222-2222-4222-8222-222222222222"), strPtr("token"), strPtr(`"3"`))
+		strPtr("11111111-1111-4111-8111-111111111111"), strPtr("22222222-2222-4222-8222-222222222222"), strPtr("token"), strPtr(`"3"`), "false")
 	if err != nil {
 		t.Fatalf("a body without bid_type must build: %v", err)
 	}

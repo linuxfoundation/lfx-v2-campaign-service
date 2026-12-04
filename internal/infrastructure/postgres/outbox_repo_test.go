@@ -286,6 +286,26 @@ func TestMigration000061_AddsANullableFailedAt(t *testing.T) {
 		read("000061_index_outbox_failed_at.down.sql"))
 }
 
+// TestMigration000062_AddsSyncRequestedWithADefault pins the expand-only shape: one column whose
+// constant default rewrites no row, and a down that drops only that column.
+func TestMigration000062_AddsSyncRequestedWithADefault(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join("migrations", name))
+		require.NoError(t, err)
+		var lines []string
+		for _, line := range strings.Split(string(b), "\n") {
+			if trimmed := strings.TrimSpace(line); trimmed != "" && !strings.HasPrefix(trimmed, "--") {
+				lines = append(lines, trimmed)
+			}
+		}
+		return strings.Join(lines, " ")
+	}
+	assert.Equal(t, "ALTER TABLE index_outbox ADD COLUMN IF NOT EXISTS sync_requested BOOLEAN NOT NULL DEFAULT false;",
+		read("000062_index_outbox_sync_requested.up.sql"))
+	assert.Equal(t, "ALTER TABLE index_outbox DROP COLUMN IF EXISTS sync_requested;",
+		read("000062_index_outbox_sync_requested.down.sql"))
+}
+
 // migrationVersions returns every migration's numeric version, sorted ascending.
 func migrationVersions(t *testing.T) ([]int, map[int]string) {
 	t.Helper()

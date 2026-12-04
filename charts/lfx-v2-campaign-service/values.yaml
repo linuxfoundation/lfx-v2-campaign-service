@@ -1375,7 +1375,9 @@ app:
     # INDEXER_SERVICE_TOKEN (the relay idles; rows stay pending), wait until the indexer's
     # index-events consumer has acknowledged everything stored before that pause, then set
     # this to "true" and restore the token in one rollout. Every index write goes through the
-    # outbox, so the relay is this service's only sender on either subject.
+    # outbox, so the relay is this service's only sender on either subject (an X-Sync request
+    # also sends its own rows, but only over request/reply and through the relay's claim, so the
+    # pause above stops it too: with an empty token the header is not honoured).
     #
     # ROLLBACK to an image before migration 000061: an older relay retries failed rows
     # forever and blocks their resource. Pause the relay the same way, run
@@ -1402,6 +1404,14 @@ app:
     # INDEXER_REQUEST_REPLY is "true".
     INDEXER_REQUEST_TIMEOUT:
       value: "50s"
+
+    # INDEXER_SYNC_WAIT is how long a write sent with the X-Sync: true header waits, in total,
+    # for the indexer to confirm the write's index updates before answering 504 (the write is
+    # saved either way, and the update is still delivered). Values above 30s, LFX One's client
+    # timeout, are capped at 30s. Used only when INDEXER_REQUEST_REPLY is "true" and
+    # INDEXER_SERVICE_TOKEN is set; otherwise, or with indexing disabled, the header is ignored.
+    INDEXER_SYNC_WAIT:
+      value: "10s"
 
     # PostgreSQL connection settings from the ExternalSecret-managed secret
     # (keys: host, port, username, password, dbname, engine). The app composes

@@ -2400,6 +2400,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Create a brief.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			// Slug-only on CREATE: project_id becomes the campaign-name attribution key,
 			// so a UUID here would break the slug-based join (projectSlugAttr rejects it).
 			projectSlugAttr()
@@ -2408,11 +2409,13 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Brief)
 		commonBriefErrors()
+		indexWaitErrors()
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs")
 			Header("bearer_token:Authorization")
 			Response(StatusCreated, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 		})
 	})
 
@@ -2493,6 +2496,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Replace a brief (requires If-Match).")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			ifMatchAttr()
@@ -2501,6 +2505,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Brief)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -2509,6 +2514,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
@@ -2518,6 +2524,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Approve a brief for campaign creation.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			// Reuse the shared If-Match attribute (carries Example("3")) so Goa
@@ -2528,6 +2535,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Brief)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -2536,6 +2544,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
@@ -2545,16 +2554,19 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Archive a brief (soft delete).")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			Required("project_id", "brief_id")
 		})
 		commonBriefErrors()
+		indexWaitErrors()
 		HTTP(func() {
 			DELETE("/projects/{project_id}/briefs/{brief_id}")
 			Header("bearer_token:Authorization")
 			Response(StatusNoContent)
 			briefErrorResponses()
+			indexWaitResponses()
 		})
 	})
 
@@ -3021,6 +3033,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Bind a campaign that ALREADY exists on the ad platform to this brief. The platform is read, never written: the campaign must already exist under the project's connection, and nothing is created upstream. Supported platforms: google-ads, microsoft-ads, meta-ads, reddit-ads, twitter-ads and linkedin-ads; every other platform answers 400. The read is one get-campaign-by-id under the project's OWN connection (never the shared LF system account), plus, on Reddit, X and LinkedIn only, one read of that connection's ad account after a campaign 404, and the campaign must belong to that connection's ad account. Returns 404 only when the platform PROVES it holds no such campaign (a deleted, removed or archived campaign counts as absent; on LinkedIn a CANCELED, PENDING_DELETION or REMOVED one), 503 when the campaign could not be verified (the platform was unreachable or throttled, answered with something untrustworthy, or gave a not-found that could equally be an access, auth or account problem - its existence is unknown), 409 when this brief already has a live campaign on that platform / that campaign is already bound to another brief (in any project, since several foundations share one upstream ad account) / the platform reports the campaign under a different ad account than the project's connection / the campaign is of a type that platform's slot cannot hold (Microsoft adopts Search campaigns only) / the brief lost approval during the read / the project has no ad-platform connection of its own, and 400 when the platform has no adoption capability wired or platform_campaign_id is malformed for that platform (checked before any connection work). An adopted campaign records only the campaign itself (id, name, account), never its children, and is returned, read back by get-campaign and indexed with `adopted: true`. The metrics read and the settings readback (on the platforms that support them), delete and pause work on it; activation is refused on every platform because adoption does not verify the targeting the activate guard requires (toggle-campaign-status answers 409 with reason=campaign_adopted); the bid lever is refused on Microsoft, Meta, Reddit and X (the bid lives on an ad group, ad set or line item the row does not record) and on LinkedIn (its bid is the campaign's own unitCost, but adoption verifies identity, not the bidding setup); the budget lever is refused on Meta (its budget lives on the ad set) and works on Microsoft, Reddit, X and LinkedIn, where the budget is the campaign's own. A LinkedIn PAUSE on an adopted campaign addresses the campaign alone, never its creatives. LINKEDIN FROM THE LF SYSTEM ACCOUNT (#581): with account_id, a linkedin-ads adoption reads that account through the LF system LinkedIn connection (its default account or a grant) instead of the project's own connection; it is restricted to global_marketing_ops and to deployments with LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED, the campaign must report that account, a campaign already bound anywhere is still the 409, a missing or unusable LF system LinkedIn connection (an expired or revoked LF token or a rejected LF application credential included), or the LF row's credential cannot be decrypted, is 500, an operator's fault rather than the 409 that asks for the project's connection to be repaired, and an exact repeat of an adoption that already succeeded returns the bound campaign (201) without contacting LinkedIn. list-linkedin-ads-adoptable-campaigns lists the candidates.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			// Slug-only, matching create-campaigns: project_id is the exact-match key for
 			// the connection lookup that scopes the platform read to this project's ad
 			// account. The lookup's safety property is that it runs under the project's OWN
@@ -3056,6 +3069,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Campaign)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("Forbidden", ForbiddenError, "The caller lacks the role an input requires")
 		HTTP(func() {
 			// POST to a sub-collection rather than PUT on the campaign: no campaign
@@ -3065,6 +3079,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("bearer_token:Authorization")
 			Response(StatusCreated, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("Forbidden", StatusForbidden)
 		})
 	})
@@ -3208,6 +3223,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Replace a campaign (requires If-Match). A request carrying a configuration is refused with 409 reason=campaign_dispatch_in_flight while the campaign's creation has not finished on the ad platform — its status is still 'pending' — because a dispatcher may still be resolving the configuration this request would overwrite. Retry once the status is no longer 'pending'. A name-only edit is NOT refused and stays available throughout. A configuration that NEWLY names a stored creative asset which no longer exists for the brief — typically one deleted between reading the campaign and sending this request — is refused with 409 reason=creative_asset_reference_missing, naming the ids that did not resolve; upload the asset again, or remove the reference, then retry. References already present on the stored configuration are carried through unchanged and are never refused by this check.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			campaignIDAttr()
@@ -3217,6 +3233,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Campaign)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -3225,6 +3242,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
@@ -3234,6 +3252,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Pause or resume a campaign on its ad platform (ACTIVE↔PAUSED), then persist the new status. Unlike update-campaign (which only writes the DB row), this dispatches the status change to the platform and updates the row only after the platform confirms. Support is per-platform: a campaign whose platform has no status-toggle dispatcher wired returns 400. Reddit, LinkedIn, Meta, X, Google Ads and Microsoft Ads are wired; HubSpot is not, because an email send has no run state to pause. ONE EXCEPTION to the persist: pausing a campaign in 'created_degraded' pauses it upstream and returns 200 with the status and ETag UNCHANGED. 'created_degraded' records that the campaign's wiring was never verified, and this schema has one status column, so writing 'paused' would spend the reconciliation marker to record a run state the platform already holds authoritatively. Resuming such a campaign is refused outright (409). ADOPTED campaigns (campaign `adopted: true`) can be paused but not resumed here: a resume is refused 409 with reason=campaign_adopted, distinct from the reason-less 409 for a campaign that is not fully provisioned, and the campaign is resumed in the ad platform's own UI. Read the pause's effect from the ad platform, not from this row. META: ACTIVE cascades to the campaign's recorded ad set and its ads, EXCEPT that a recorded ad set deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the campaign are still activated. That record is this service's, not Meta's, so the held ad set is READ first (GET /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-set-status first), and an unreadable one is 503 with the campaign not modified. Likewise every ad deliberately paused through toggle-meta-ad-status (list-meta-ads `deliberately_paused`) is left PAUSED while its siblings, the ad set and the campaign are activated; each held ad is READ first (GET /{ad_id}?fields=id,adset_id,campaign_id,account_id,status), an ad Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-status first), and an unreadable one is 503 with the campaign not modified.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			campaignIDAttr()
@@ -3243,6 +3262,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Campaign)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -3251,6 +3271,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
@@ -3314,6 +3335,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"re-applying the same amount converges on the same state, so a retry is safe.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			campaignIDAttr()
@@ -3359,6 +3381,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Campaign)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -3367,6 +3390,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
@@ -3450,6 +3474,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"converges, but verify the bid in the ad platform before retrying.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			campaignIDAttr()
@@ -3484,6 +3509,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Campaign)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -3492,6 +3518,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
@@ -3530,6 +3557,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"custom targeting leaves unread.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			// Slug-only, like create-campaigns and adopt-campaign: the segment facets' global_marketing_ops
 			// check is keyed by the project slug.
 			projectSlugAttr()
@@ -3549,6 +3577,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 		Result(Campaign)
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("Forbidden", ForbiddenError, "The caller lacks the role an input requires")
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
@@ -3558,6 +3587,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("Forbidden", StatusForbidden)
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
@@ -4005,6 +4035,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes the campaign from this service and frees its (brief, platform) slot so the brief can be re-dispatched to that platform. It does NOT delete, pause, or otherwise modify the campaign on the ad platform — a campaign already created upstream keeps running and spending until it is stopped there. Use the status-toggle endpoint to pause it first. A campaign that is mid-dispatch returns 409.")
 		Payload(func() {
 			bearerToken()
+			xSyncAttr()
 			projectIDAttr()
 			briefIDAttr()
 			campaignIDAttr()
@@ -4012,6 +4043,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Required("project_id", "brief_id", "campaign_id")
 		})
 		commonBriefErrors()
+		indexWaitErrors()
 		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
@@ -4020,6 +4052,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("if_match:If-Match")
 			Response(StatusNoContent)
 			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})
@@ -4174,4 +4207,51 @@ func briefErrorResponses() {
 	Response("InternalServerError", StatusInternalServerError)
 	Response("ServiceUnavailable", StatusServiceUnavailable)
 	Response("PayloadTooLarge", StatusRequestEntityTooLarge)
+}
+
+// indexNotConfirmedAttrs is the body of a write that committed but whose search-index update
+// the indexer did not confirm while an X-Sync request waited. The write stands either way, so
+// the body names the resource and its new version: a caller must not repeat a create, and may
+// repeat an update with the version as If-Match.
+func indexNotConfirmedAttrs(codeExample, msgExample string) {
+	errorAttrs(codeExample, msgExample)
+	Attribute("id", String, "The brief or campaign the write addressed; for a create, the new id", func() {
+		Example("7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f")
+	})
+	Attribute("version", Int64, "The resource's version after the write, the value a success ETag would carry. Absent for a delete.", func() {
+		Example(4)
+	})
+	Required("code", "message", "id")
+}
+
+var IndexRejectedError = Type("index-rejected-error", func() {
+	indexNotConfirmedAttrs("502", "saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried")
+})
+
+var IndexPendingError = Type("index-pending-error", func() {
+	indexNotConfirmedAttrs("504", "saved, but the search index did not confirm the update within 10s; it will appear shortly")
+})
+
+// xSyncAttr declares the X-Sync request header on a write's payload.
+func xSyncAttr() {
+	Attribute("x_sync", Boolean, "Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.", func() {
+		Default(false)
+		Example(true)
+	})
+}
+
+// indexWaitErrors declares the two answers an honoured X-Sync wait adds. Both mean the write
+// committed; only its index update is unconfirmed.
+func indexWaitErrors() {
+	Error("IndexRejected", IndexRejectedError, "Saved, but the search index rejected the update; it will not be retried")
+	Error("IndexPending", IndexPendingError, "Saved, but the search index did not confirm the update in time; it will appear later")
+}
+
+// indexWaitResponses maps the X-Sync header and the indexWaitErrors answers; every method that
+// calls indexWaitErrors calls this in its HTTP block, for the reason briefErrorResponses pairs
+// with commonBriefErrors.
+func indexWaitResponses() {
+	Header("x_sync:X-Sync")
+	Response("IndexRejected", StatusBadGateway)
+	Response("IndexPending", StatusGatewayTimeout)
 }

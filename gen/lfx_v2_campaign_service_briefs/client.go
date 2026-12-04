@@ -122,6 +122,8 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - error: internal error
 func (c *Client) CreateBrief(ctx context.Context, p *CreateBriefPayload) (res *Brief, err error) {
 	var ires any
@@ -182,6 +184,8 @@ func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *Brief, 
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
 //   - error: internal error
@@ -204,6 +208,8 @@ func (c *Client) UpdateBrief(ctx context.Context, p *UpdateBriefPayload) (res *B
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
 //   - error: internal error
@@ -226,6 +232,8 @@ func (c *Client) ApproveBrief(ctx context.Context, p *ApproveBriefPayload) (res 
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - error: internal error
 func (c *Client) DeleteBrief(ctx context.Context, p *DeleteBriefPayload) (err error) {
 	_, err = c.DeleteBriefEndpoint(ctx, p)
@@ -399,6 +407,8 @@ func (c *Client) CreateSendWorkflow(ctx context.Context, p *CreateSendWorkflowPa
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "Forbidden" (type *ForbiddenError): The caller lacks the role an input requires
 //   - error: internal error
 func (c *Client) AdoptCampaign(ctx context.Context, p *AdoptCampaignPayload) (res *Campaign, err error) {
@@ -520,6 +530,8 @@ func (c *Client) GenerateEmailCopy(ctx context.Context, p *GenerateEmailCopyPayl
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
 //   - error: internal error
@@ -542,6 +554,8 @@ func (c *Client) UpdateCampaign(ctx context.Context, p *UpdateCampaignPayload) (
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
 //   - error: internal error
@@ -564,6 +578,8 @@ func (c *Client) ToggleCampaignStatus(ctx context.Context, p *ToggleCampaignStat
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
 //   - error: internal error
@@ -586,6 +602,8 @@ func (c *Client) UpdateCampaignBudget(ctx context.Context, p *UpdateCampaignBudg
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
 //   - error: internal error
@@ -608,6 +626,8 @@ func (c *Client) UpdateCampaignBid(ctx context.Context, p *UpdateCampaignBidPayl
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "Forbidden" (type *ForbiddenError): The caller lacks the role an input requires
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
@@ -815,6 +835,8 @@ func (c *Client) ToggleMetaAdStatus(ctx context.Context, p *ToggleMetaAdStatusPa
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "IndexRejected" (type *IndexRejectedError): Saved, but the search index rejected the update; it will not be retried
+//   - "IndexPending" (type *IndexPendingError): Saved, but the search index did not confirm the update in time; it will appear later
 //   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
 //   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
 //   - error: internal error

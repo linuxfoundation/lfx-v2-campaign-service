@@ -1695,6 +1695,36 @@ type CreateBriefServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// CreateBriefIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-brief" endpoint HTTP
+// response body for the "IndexPending" error.
+type CreateBriefIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// CreateBriefIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "create-brief" endpoint HTTP
+// response body for the "IndexRejected" error.
+type CreateBriefIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
 // CreateBriefInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "create-brief" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -1914,6 +1944,36 @@ type UpdateBriefServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// UpdateBriefIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-brief" endpoint HTTP
+// response body for the "IndexPending" error.
+type UpdateBriefIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateBriefIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-brief" endpoint HTTP
+// response body for the "IndexRejected" error.
+type UpdateBriefIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
 // UpdateBriefInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-brief" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -2007,6 +2067,36 @@ type ApproveBriefServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ApproveBriefIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-brief" endpoint HTTP
+// response body for the "IndexPending" error.
+type ApproveBriefIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// ApproveBriefIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-brief" endpoint HTTP
+// response body for the "IndexRejected" error.
+type ApproveBriefIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
 // ApproveBriefInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "approve-brief" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -2098,6 +2188,36 @@ type DeleteBriefServiceUnavailableResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteBriefIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-brief" endpoint HTTP
+// response body for the "IndexPending" error.
+type DeleteBriefIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// DeleteBriefIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-brief" endpoint HTTP
+// response body for the "IndexRejected" error.
+type DeleteBriefIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // DeleteBriefInternalServerErrorResponseBody is the type of the
@@ -2777,6 +2897,36 @@ type AdoptCampaignForbiddenResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// AdoptCampaignIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "adopt-campaign" endpoint HTTP
+// response body for the "IndexPending" error.
+type AdoptCampaignIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// AdoptCampaignIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "adopt-campaign" endpoint HTTP
+// response body for the "IndexRejected" error.
+type AdoptCampaignIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
 // AdoptCampaignInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "adopt-campaign" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -3215,6 +3365,36 @@ type UpdateCampaignServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// UpdateCampaignIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign" endpoint HTTP
+// response body for the "IndexPending" error.
+type UpdateCampaignIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign" endpoint HTTP
+// response body for the "IndexRejected" error.
+type UpdateCampaignIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
 // UpdateCampaignInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-campaign" endpoint HTTP
 // response body for the "InternalServerError" error.
@@ -3306,6 +3486,36 @@ type ToggleCampaignStatusServiceUnavailableResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleCampaignStatusIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-campaign-status" endpoint
+// HTTP response body for the "IndexPending" error.
+type ToggleCampaignStatusIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// ToggleCampaignStatusIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-campaign-status" endpoint
+// HTTP response body for the "IndexRejected" error.
+type ToggleCampaignStatusIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // ToggleCampaignStatusInternalServerErrorResponseBody is the type of the
@@ -3401,6 +3611,36 @@ type UpdateCampaignBudgetServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// UpdateCampaignBudgetIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-budget" endpoint
+// HTTP response body for the "IndexPending" error.
+type UpdateCampaignBudgetIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignBudgetIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-budget" endpoint
+// HTTP response body for the "IndexRejected" error.
+type UpdateCampaignBudgetIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
 // UpdateCampaignBudgetInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-campaign-budget" endpoint
 // HTTP response body for the "InternalServerError" error.
@@ -3492,6 +3732,36 @@ type UpdateCampaignBidServiceUnavailableResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignBidIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-bid" endpoint HTTP
+// response body for the "IndexPending" error.
+type UpdateCampaignBidIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignBidIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-bid" endpoint HTTP
+// response body for the "IndexRejected" error.
+type UpdateCampaignBidIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // UpdateCampaignBidInternalServerErrorResponseBody is the type of the
@@ -3595,6 +3865,36 @@ type UpdateCampaignTargetingForbiddenResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignTargetingIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-targeting"
+// endpoint HTTP response body for the "IndexPending" error.
+type UpdateCampaignTargetingIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignTargetingIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-targeting"
+// endpoint HTTP response body for the "IndexRejected" error.
+type UpdateCampaignTargetingIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // UpdateCampaignTargetingInternalServerErrorResponseBody is the type of the
@@ -4385,6 +4685,36 @@ type DeleteCampaignServiceUnavailableResponseBody struct {
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DeleteCampaignIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-campaign" endpoint HTTP
+// response body for the "IndexPending" error.
+type DeleteCampaignIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// DeleteCampaignIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "delete-campaign" endpoint HTTP
+// response body for the "IndexRejected" error.
+type DeleteCampaignIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
 // DeleteCampaignInternalServerErrorResponseBody is the type of the
@@ -7644,6 +7974,32 @@ func NewCreateBriefServiceUnavailableResponseBody(res *lfxv2campaignservicebrief
 	return body
 }
 
+// NewCreateBriefIndexPendingResponseBody builds the HTTP response body from
+// the result of the "create-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateBriefIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *CreateBriefIndexPendingResponseBody {
+	body := &CreateBriefIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewCreateBriefIndexRejectedResponseBody builds the HTTP response body from
+// the result of the "create-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewCreateBriefIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *CreateBriefIndexRejectedResponseBody {
+	body := &CreateBriefIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
 // NewCreateBriefInternalServerErrorResponseBody builds the HTTP response body
 // from the result of the "create-brief" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -7878,6 +8234,32 @@ func NewUpdateBriefServiceUnavailableResponseBody(res *lfxv2campaignservicebrief
 	return body
 }
 
+// NewUpdateBriefIndexPendingResponseBody builds the HTTP response body from
+// the result of the "update-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateBriefIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *UpdateBriefIndexPendingResponseBody {
+	body := &UpdateBriefIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewUpdateBriefIndexRejectedResponseBody builds the HTTP response body from
+// the result of the "update-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateBriefIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *UpdateBriefIndexRejectedResponseBody {
+	body := &UpdateBriefIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
 // NewUpdateBriefInternalServerErrorResponseBody builds the HTTP response body
 // from the result of the "update-brief" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -7978,6 +8360,32 @@ func NewApproveBriefServiceUnavailableResponseBody(res *lfxv2campaignservicebrie
 	return body
 }
 
+// NewApproveBriefIndexPendingResponseBody builds the HTTP response body from
+// the result of the "approve-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewApproveBriefIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *ApproveBriefIndexPendingResponseBody {
+	body := &ApproveBriefIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewApproveBriefIndexRejectedResponseBody builds the HTTP response body from
+// the result of the "approve-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewApproveBriefIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *ApproveBriefIndexRejectedResponseBody {
+	body := &ApproveBriefIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
 // NewApproveBriefInternalServerErrorResponseBody builds the HTTP response body
 // from the result of the "approve-brief" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -8074,6 +8482,32 @@ func NewDeleteBriefServiceUnavailableResponseBody(res *lfxv2campaignservicebrief
 	body := &DeleteBriefServiceUnavailableResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
+	}
+	return body
+}
+
+// NewDeleteBriefIndexPendingResponseBody builds the HTTP response body from
+// the result of the "delete-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteBriefIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *DeleteBriefIndexPendingResponseBody {
+	body := &DeleteBriefIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewDeleteBriefIndexRejectedResponseBody builds the HTTP response body from
+// the result of the "delete-brief" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteBriefIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *DeleteBriefIndexRejectedResponseBody {
+	body := &DeleteBriefIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
 	}
 	return body
 }
@@ -8802,6 +9236,32 @@ func NewAdoptCampaignForbiddenResponseBody(res *lfxv2campaignservicebriefs.Forbi
 	return body
 }
 
+// NewAdoptCampaignIndexPendingResponseBody builds the HTTP response body from
+// the result of the "adopt-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAdoptCampaignIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *AdoptCampaignIndexPendingResponseBody {
+	body := &AdoptCampaignIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewAdoptCampaignIndexRejectedResponseBody builds the HTTP response body from
+// the result of the "adopt-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAdoptCampaignIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *AdoptCampaignIndexRejectedResponseBody {
+	body := &AdoptCampaignIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
 // NewAdoptCampaignInternalServerErrorResponseBody builds the HTTP response
 // body from the result of the "adopt-campaign" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -9270,6 +9730,32 @@ func NewUpdateCampaignServiceUnavailableResponseBody(res *lfxv2campaignservicebr
 	return body
 }
 
+// NewUpdateCampaignIndexPendingResponseBody builds the HTTP response body from
+// the result of the "update-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *UpdateCampaignIndexPendingResponseBody {
+	body := &UpdateCampaignIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewUpdateCampaignIndexRejectedResponseBody builds the HTTP response body
+// from the result of the "update-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *UpdateCampaignIndexRejectedResponseBody {
+	body := &UpdateCampaignIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
 // NewUpdateCampaignInternalServerErrorResponseBody builds the HTTP response
 // body from the result of the "update-campaign" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -9366,6 +9852,32 @@ func NewToggleCampaignStatusServiceUnavailableResponseBody(res *lfxv2campaignser
 	body := &ToggleCampaignStatusServiceUnavailableResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleCampaignStatusIndexPendingResponseBody builds the HTTP response
+// body from the result of the "toggle-campaign-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleCampaignStatusIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *ToggleCampaignStatusIndexPendingResponseBody {
+	body := &ToggleCampaignStatusIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewToggleCampaignStatusIndexRejectedResponseBody builds the HTTP response
+// body from the result of the "toggle-campaign-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleCampaignStatusIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *ToggleCampaignStatusIndexRejectedResponseBody {
+	body := &ToggleCampaignStatusIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
 	}
 	return body
 }
@@ -9470,6 +9982,32 @@ func NewUpdateCampaignBudgetServiceUnavailableResponseBody(res *lfxv2campaignser
 	return body
 }
 
+// NewUpdateCampaignBudgetIndexPendingResponseBody builds the HTTP response
+// body from the result of the "update-campaign-budget" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignBudgetIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *UpdateCampaignBudgetIndexPendingResponseBody {
+	body := &UpdateCampaignBudgetIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewUpdateCampaignBudgetIndexRejectedResponseBody builds the HTTP response
+// body from the result of the "update-campaign-budget" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignBudgetIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *UpdateCampaignBudgetIndexRejectedResponseBody {
+	body := &UpdateCampaignBudgetIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
 // NewUpdateCampaignBudgetInternalServerErrorResponseBody builds the HTTP
 // response body from the result of the "update-campaign-budget" endpoint of
 // the "lfx-v2-campaign-service-briefs" service.
@@ -9566,6 +10104,32 @@ func NewUpdateCampaignBidServiceUnavailableResponseBody(res *lfxv2campaignservic
 	body := &UpdateCampaignBidServiceUnavailableResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignBidIndexPendingResponseBody builds the HTTP response body
+// from the result of the "update-campaign-bid" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignBidIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *UpdateCampaignBidIndexPendingResponseBody {
+	body := &UpdateCampaignBidIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewUpdateCampaignBidIndexRejectedResponseBody builds the HTTP response body
+// from the result of the "update-campaign-bid" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignBidIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *UpdateCampaignBidIndexRejectedResponseBody {
+	body := &UpdateCampaignBidIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
 	}
 	return body
 }
@@ -9677,6 +10241,32 @@ func NewUpdateCampaignTargetingForbiddenResponseBody(res *lfxv2campaignservicebr
 	body := &UpdateCampaignTargetingForbiddenResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignTargetingIndexPendingResponseBody builds the HTTP response
+// body from the result of the "update-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignTargetingIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *UpdateCampaignTargetingIndexPendingResponseBody {
+	body := &UpdateCampaignTargetingIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewUpdateCampaignTargetingIndexRejectedResponseBody builds the HTTP response
+// body from the result of the "update-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignTargetingIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *UpdateCampaignTargetingIndexRejectedResponseBody {
+	body := &UpdateCampaignTargetingIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
 	}
 	return body
 }
@@ -10527,6 +11117,32 @@ func NewDeleteCampaignServiceUnavailableResponseBody(res *lfxv2campaignservicebr
 	return body
 }
 
+// NewDeleteCampaignIndexPendingResponseBody builds the HTTP response body from
+// the result of the "delete-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteCampaignIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *DeleteCampaignIndexPendingResponseBody {
+	body := &DeleteCampaignIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewDeleteCampaignIndexRejectedResponseBody builds the HTTP response body
+// from the result of the "delete-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewDeleteCampaignIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *DeleteCampaignIndexRejectedResponseBody {
+	body := &DeleteCampaignIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
 // NewDeleteCampaignInternalServerErrorResponseBody builds the HTTP response
 // body from the result of the "delete-campaign" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -11295,11 +11911,12 @@ func NewGetWizardSessionUnauthorizedResponseBody(res *lfxv2campaignservicebriefs
 
 // NewCreateBriefPayload builds a lfx-v2-campaign-service-briefs service
 // create-brief endpoint payload.
-func NewCreateBriefPayload(body *CreateBriefRequestBody, projectID string, bearerToken *string) *lfxv2campaignservicebriefs.CreateBriefPayload {
+func NewCreateBriefPayload(body *CreateBriefRequestBody, projectID string, bearerToken *string, xSync bool) *lfxv2campaignservicebriefs.CreateBriefPayload {
 	v := &lfxv2campaignservicebriefs.CreateBriefPayload{}
 	v.Brief = unmarshalBriefInputRequestBodyToLfxv2campaignservicebriefsBriefInput(body.Brief)
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
+	v.XSync = xSync
 
 	return v
 }
@@ -11330,36 +11947,39 @@ func NewGetBriefPayload(projectID string, briefID string, bearerToken *string) *
 
 // NewUpdateBriefPayload builds a lfx-v2-campaign-service-briefs service
 // update-brief endpoint payload.
-func NewUpdateBriefPayload(body *UpdateBriefRequestBody, projectID string, briefID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.UpdateBriefPayload {
+func NewUpdateBriefPayload(body *UpdateBriefRequestBody, projectID string, briefID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.UpdateBriefPayload {
 	v := &lfxv2campaignservicebriefs.UpdateBriefPayload{}
 	v.Brief = unmarshalBriefInputRequestBodyToLfxv2campaignservicebriefsBriefInput(body.Brief)
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }
 
 // NewApproveBriefPayload builds a lfx-v2-campaign-service-briefs service
 // approve-brief endpoint payload.
-func NewApproveBriefPayload(projectID string, briefID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ApproveBriefPayload {
+func NewApproveBriefPayload(projectID string, briefID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.ApproveBriefPayload {
 	v := &lfxv2campaignservicebriefs.ApproveBriefPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }
 
 // NewDeleteBriefPayload builds a lfx-v2-campaign-service-briefs service
 // delete-brief endpoint payload.
-func NewDeleteBriefPayload(projectID string, briefID string, bearerToken *string) *lfxv2campaignservicebriefs.DeleteBriefPayload {
+func NewDeleteBriefPayload(projectID string, briefID string, bearerToken *string, xSync bool) *lfxv2campaignservicebriefs.DeleteBriefPayload {
 	v := &lfxv2campaignservicebriefs.DeleteBriefPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
+	v.XSync = xSync
 
 	return v
 }
@@ -11462,7 +12082,7 @@ func NewCreateSendWorkflowPayload(body *CreateSendWorkflowRequestBody, projectID
 
 // NewAdoptCampaignPayload builds a lfx-v2-campaign-service-briefs service
 // adopt-campaign endpoint payload.
-func NewAdoptCampaignPayload(body *AdoptCampaignRequestBody, projectID string, briefID string, bearerToken *string) *lfxv2campaignservicebriefs.AdoptCampaignPayload {
+func NewAdoptCampaignPayload(body *AdoptCampaignRequestBody, projectID string, briefID string, bearerToken *string, xSync bool) *lfxv2campaignservicebriefs.AdoptCampaignPayload {
 	v := &lfxv2campaignservicebriefs.AdoptCampaignPayload{
 		Platform:           *body.Platform,
 		PlatformCampaignID: *body.PlatformCampaignID,
@@ -11471,6 +12091,7 @@ func NewAdoptCampaignPayload(body *AdoptCampaignRequestBody, projectID string, b
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
+	v.XSync = xSync
 
 	return v
 }
@@ -11540,7 +12161,7 @@ func NewGenerateEmailCopyPayload(projectID string, briefID string, stage *string
 
 // NewUpdateCampaignPayload builds a lfx-v2-campaign-service-briefs service
 // update-campaign endpoint payload.
-func NewUpdateCampaignPayload(body *UpdateCampaignRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.UpdateCampaignPayload {
+func NewUpdateCampaignPayload(body *UpdateCampaignRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.UpdateCampaignPayload {
 	v := &lfxv2campaignservicebriefs.UpdateCampaignPayload{}
 	v.Campaign = unmarshalCampaignUpdateInputRequestBodyToLfxv2campaignservicebriefsCampaignUpdateInput(body.Campaign)
 	v.ProjectID = projectID
@@ -11548,13 +12169,14 @@ func NewUpdateCampaignPayload(body *UpdateCampaignRequestBody, projectID string,
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }
 
 // NewToggleCampaignStatusPayload builds a lfx-v2-campaign-service-briefs
 // service toggle-campaign-status endpoint payload.
-func NewToggleCampaignStatusPayload(body *ToggleCampaignStatusRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleCampaignStatusPayload {
+func NewToggleCampaignStatusPayload(body *ToggleCampaignStatusRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.ToggleCampaignStatusPayload {
 	v := &lfxv2campaignservicebriefs.ToggleCampaignStatusPayload{
 		Status: *body.Status,
 	}
@@ -11563,13 +12185,14 @@ func NewToggleCampaignStatusPayload(body *ToggleCampaignStatusRequestBody, proje
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }
 
 // NewUpdateCampaignBudgetPayload builds a lfx-v2-campaign-service-briefs
 // service update-campaign-budget endpoint payload.
-func NewUpdateCampaignBudgetPayload(body *UpdateCampaignBudgetRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload {
+func NewUpdateCampaignBudgetPayload(body *UpdateCampaignBudgetRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload {
 	v := &lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload{
 		Budget:     *body.Budget,
 		BudgetType: *body.BudgetType,
@@ -11579,13 +12202,14 @@ func NewUpdateCampaignBudgetPayload(body *UpdateCampaignBudgetRequestBody, proje
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }
 
 // NewUpdateCampaignBidPayload builds a lfx-v2-campaign-service-briefs service
 // update-campaign-bid endpoint payload.
-func NewUpdateCampaignBidPayload(body *UpdateCampaignBidRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.UpdateCampaignBidPayload {
+func NewUpdateCampaignBidPayload(body *UpdateCampaignBidRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.UpdateCampaignBidPayload {
 	v := &lfxv2campaignservicebriefs.UpdateCampaignBidPayload{
 		Bid:     *body.Bid,
 		BidType: body.BidType,
@@ -11595,13 +12219,14 @@ func NewUpdateCampaignBidPayload(body *UpdateCampaignBidRequestBody, projectID s
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }
 
 // NewUpdateCampaignTargetingPayload builds a lfx-v2-campaign-service-briefs
 // service update-campaign-targeting endpoint payload.
-func NewUpdateCampaignTargetingPayload(body *UpdateCampaignTargetingRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.UpdateCampaignTargetingPayload {
+func NewUpdateCampaignTargetingPayload(body *UpdateCampaignTargetingRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.UpdateCampaignTargetingPayload {
 	v := &lfxv2campaignservicebriefs.UpdateCampaignTargetingPayload{}
 	v.Targeting = unmarshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLinkedinTargetingUpdate(body.Targeting)
 	v.GeoTargets = make([]string, len(body.GeoTargets))
@@ -11613,6 +12238,7 @@ func NewUpdateCampaignTargetingPayload(body *UpdateCampaignTargetingRequestBody,
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }
@@ -11771,13 +12397,14 @@ func NewToggleMetaAdStatusPayload(body *ToggleMetaAdStatusRequestBody, projectID
 
 // NewDeleteCampaignPayload builds a lfx-v2-campaign-service-briefs service
 // delete-campaign endpoint payload.
-func NewDeleteCampaignPayload(projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.DeleteCampaignPayload {
+func NewDeleteCampaignPayload(projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.DeleteCampaignPayload {
 	v := &lfxv2campaignservicebriefs.DeleteCampaignPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v
 }

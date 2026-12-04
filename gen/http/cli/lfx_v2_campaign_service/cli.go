@@ -42,7 +42,7 @@ func UsageExamples() string {
 	return os.Args[0] + " " + "lfx-v2-campaign-service-audiences create-audience --body '{\n      \"audience\": {\n         \"inclusion_summary\": \"Quia qui consequatur fuga earum eius labore.\",\n         \"platform\": \"hubspot\",\n         \"platform_master_list_id\": \"Repudiandae reprehenderit est corporis voluptatem.\",\n         \"status\": \"built\",\n         \"suppression_list_ids\": [\n            \"Iure in soluta incidunt vel enim fugiat.\",\n            \"Sint ducimus.\",\n            \"Recusandae eius possimus sint veniam molestiae.\"\n         ]\n      }\n   }' --project-id \"cncf\" --brief-id \"e575cb24-cfb6-4493-96e3-c9e7f5b21198\" --bearer-token \"eyJhbGci...\"" + "\n" +
 		os.Args[0] + " " + "lfx-v2-campaign-service-audience-builder get-audience-builder-capabilities --project-id \"cncf\" --bearer-token \"eyJhbGci...\"" + "\n" +
 		os.Args[0] + " " + "lfx-v2-campaign-service-svc readyz" + "\n" +
-		os.Args[0] + " " + "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"" + "\n" +
+		os.Args[0] + " " + "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\" --x-sync true" + "\n" +
 		os.Args[0] + " " + "lfx-v2-campaign-service-signed-assets get-signed-creative-asset --project-id \"Jw\" --brief-id \"97798b82-bae1-4ad6-9b5b-85133b148acc\" --asset-id \"438e2c0c-6b43-46f2-84bd-6120abc6e4cf\" --exp 1904781533029344288 --sig \"6hpfZYhHyKzCBrdl7Z8R67pG4plsWyYNH-IQPX62j70\" --kind \"video\"" + "\n" +
 		""
 }
@@ -210,6 +210,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsCreateBriefBodyFlag        = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsCreateBriefProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsCreateBriefBearerTokenFlag = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsCreateBriefXSyncFlag       = lfxV2CampaignServiceBriefsCreateBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsFindBriefFlags            = flag.NewFlagSet("find-brief", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsFindBriefProjectIDFlag    = new(cliStringFlag)
@@ -229,17 +230,20 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateBriefBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateBriefBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateBriefIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateBriefXSyncFlag       = lfxV2CampaignServiceBriefsUpdateBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsApproveBriefFlags           = flag.NewFlagSet("approve-brief", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsApproveBriefProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsApproveBriefBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsApproveBriefBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsApproveBriefIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsApproveBriefXSyncFlag       = lfxV2CampaignServiceBriefsApproveBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsDeleteBriefFlags           = flag.NewFlagSet("delete-brief", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsDeleteBriefProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteBriefBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteBriefBearerTokenFlag = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsDeleteBriefXSyncFlag       = lfxV2CampaignServiceBriefsDeleteBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsFetchEventURLFlags           = flag.NewFlagSet("fetch-event-url", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsFetchEventURLBodyFlag        = new(cliStringFlag)
@@ -291,6 +295,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsAdoptCampaignProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsAdoptCampaignBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsAdoptCampaignBearerTokenFlag = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsAdoptCampaignXSyncFlag       = lfxV2CampaignServiceBriefsAdoptCampaignFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsGetCampaignFlags           = flag.NewFlagSet("get-campaign", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsGetCampaignProjectIDFlag   = new(cliStringFlag)
@@ -332,6 +337,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsToggleCampaignStatusFlags           = flag.NewFlagSet("toggle-campaign-status", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsToggleCampaignStatusBodyFlag        = new(cliStringFlag)
@@ -340,6 +346,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsToggleCampaignStatusBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsToggleCampaignStatusXSyncFlag       = lfxV2CampaignServiceBriefsToggleCampaignStatusFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetFlags           = flag.NewFlagSet("update-campaign-budget", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetBodyFlag        = new(cliStringFlag)
@@ -348,6 +355,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignBudgetXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignBudgetFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsUpdateCampaignBidFlags           = flag.NewFlagSet("update-campaign-bid", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsUpdateCampaignBidBodyFlag        = new(cliStringFlag)
@@ -356,6 +364,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBidBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignBidXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignBidFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingFlags           = flag.NewFlagSet("update-campaign-targeting", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingBodyFlag        = new(cliStringFlag)
@@ -364,6 +373,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignTargetingXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignTargetingFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsApplyKeywordActionsFlags           = flag.NewFlagSet("apply-keyword-actions", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsApplyKeywordActionsBodyFlag        = new(cliStringFlag)
@@ -439,6 +449,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsDeleteCampaignCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteCampaignBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteCampaignIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsDeleteCampaignXSyncFlag       = lfxV2CampaignServiceBriefsDeleteCampaignFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsGetJobFlags           = flag.NewFlagSet("get-job", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsGetJobProjectIDFlag   = new(cliStringFlag)
@@ -2314,7 +2325,7 @@ func ParseEndpoint(
 			switch epn {
 			case "create-brief":
 				endpoint = c.CreateBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildCreateBriefPayload(lfxV2CampaignServiceBriefsCreateBriefBodyFlag.value, lfxV2CampaignServiceBriefsCreateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsCreateBriefBearerTokenFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildCreateBriefPayload(lfxV2CampaignServiceBriefsCreateBriefBodyFlag.value, lfxV2CampaignServiceBriefsCreateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsCreateBriefBearerTokenFlag.value, *lfxV2CampaignServiceBriefsCreateBriefXSyncFlag)
 			case "find-brief":
 				endpoint = c.FindBrief()
 				data, err = lfxv2campaignservicebriefsc.BuildFindBriefPayload(lfxV2CampaignServiceBriefsFindBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsFindBriefEventSlugFlag.value, *lfxV2CampaignServiceBriefsFindBriefDeliveryTypeFlag, *lfxV2CampaignServiceBriefsFindBriefStageFlag, lfxV2CampaignServiceBriefsFindBriefBearerTokenFlag.value)
@@ -2323,13 +2334,13 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildGetBriefPayload(lfxV2CampaignServiceBriefsGetBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsGetBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsGetBriefBearerTokenFlag.value)
 			case "update-brief":
 				endpoint = c.UpdateBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBodyFlag.value, lfxV2CampaignServiceBriefsUpdateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateBriefIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBodyFlag.value, lfxV2CampaignServiceBriefsUpdateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateBriefIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateBriefXSyncFlag)
 			case "approve-brief":
 				endpoint = c.ApproveBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildApproveBriefPayload(lfxV2CampaignServiceBriefsApproveBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsApproveBriefIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildApproveBriefPayload(lfxV2CampaignServiceBriefsApproveBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsApproveBriefIfMatchFlag.value, *lfxV2CampaignServiceBriefsApproveBriefXSyncFlag)
 			case "delete-brief":
 				endpoint = c.DeleteBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildDeleteBriefPayload(lfxV2CampaignServiceBriefsDeleteBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBearerTokenFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildDeleteBriefPayload(lfxV2CampaignServiceBriefsDeleteBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBearerTokenFlag.value, *lfxV2CampaignServiceBriefsDeleteBriefXSyncFlag)
 			case "fetch-event-url":
 				endpoint = c.FetchEventURL()
 				data, err = lfxv2campaignservicebriefsc.BuildFetchEventURLPayload(lfxV2CampaignServiceBriefsFetchEventURLBodyFlag.value, lfxV2CampaignServiceBriefsFetchEventURLProjectIDFlag.value, lfxV2CampaignServiceBriefsFetchEventURLBearerTokenFlag.value)
@@ -2356,7 +2367,7 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildCreateSendWorkflowPayload(lfxV2CampaignServiceBriefsCreateSendWorkflowBodyFlag.value, lfxV2CampaignServiceBriefsCreateSendWorkflowProjectIDFlag.value, lfxV2CampaignServiceBriefsCreateSendWorkflowBearerTokenFlag.value)
 			case "adopt-campaign":
 				endpoint = c.AdoptCampaign()
-				data, err = lfxv2campaignservicebriefsc.BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBodyFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBearerTokenFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBodyFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBearerTokenFlag.value, *lfxV2CampaignServiceBriefsAdoptCampaignXSyncFlag)
 			case "get-campaign":
 				endpoint = c.GetCampaign()
 				data, err = lfxv2campaignservicebriefsc.BuildGetCampaignPayload(lfxV2CampaignServiceBriefsGetCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignBearerTokenFlag.value)
@@ -2374,19 +2385,19 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildGenerateEmailCopyPayload(lfxV2CampaignServiceBriefsGenerateEmailCopyProjectIDFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyBriefIDFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyStageFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyVariantFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopySegmentFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyBearerTokenFlag.value)
 			case "update-campaign":
 				endpoint = c.UpdateCampaign()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignXSyncFlag)
 			case "toggle-campaign-status":
 				endpoint = c.ToggleCampaignStatus()
-				data, err = lfxv2campaignservicebriefsc.BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignStatusBodyFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusProjectIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBriefIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBearerTokenFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignStatusBodyFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusProjectIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBriefIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBearerTokenFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatchFlag.value, *lfxV2CampaignServiceBriefsToggleCampaignStatusXSyncFlag)
 			case "update-campaign-budget":
 				endpoint = c.UpdateCampaignBudget()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBudgetBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBudgetBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignBudgetXSyncFlag)
 			case "update-campaign-bid":
 				endpoint = c.UpdateCampaignBid()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignBidXSyncFlag)
 			case "update-campaign-targeting":
 				endpoint = c.UpdateCampaignTargeting()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaignTargetingBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaignTargetingBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignTargetingXSyncFlag)
 			case "apply-keyword-actions":
 				endpoint = c.ApplyKeywordActions()
 				data, err = lfxv2campaignservicebriefsc.BuildApplyKeywordActionsPayload(lfxV2CampaignServiceBriefsApplyKeywordActionsBodyFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsProjectIDFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsBriefIDFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsCampaignIDFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsBearerTokenFlag.value)
@@ -2416,7 +2427,7 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildToggleMetaAdStatusPayload(lfxV2CampaignServiceBriefsToggleMetaAdStatusBodyFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusProjectIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusBriefIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusCampaignIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusAdSetIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusAdIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusBearerTokenFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusIfMatchFlag.value)
 			case "delete-campaign":
 				endpoint = c.DeleteCampaign()
-				data, err = lfxv2campaignservicebriefsc.BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignIfMatchFlag.value, *lfxV2CampaignServiceBriefsDeleteCampaignXSyncFlag)
 			case "get-job":
 				endpoint = c.GetJob()
 				data, err = lfxv2campaignservicebriefsc.BuildGetJobPayload(lfxV2CampaignServiceBriefsGetJobProjectIDFlag.value, lfxV2CampaignServiceBriefsGetJobJobIDFlag.value, lfxV2CampaignServiceBriefsGetJobBearerTokenFlag.value)
@@ -3384,6 +3395,7 @@ func lfxV2CampaignServiceBriefsCreateBriefUsage() {
 	fmt.Fprint(os.Stderr, " -body JSON")
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3394,10 +3406,11 @@ func lfxV2CampaignServiceBriefsCreateBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsFindBriefUsage() {
@@ -3456,6 +3469,7 @@ func lfxV2CampaignServiceBriefsUpdateBriefUsage() {
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3468,10 +3482,11 @@ func lfxV2CampaignServiceBriefsUpdateBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"544e43c7-aa5c-4539-a341-bff19468fe0f\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"544e43c7-aa5c-4539-a341-bff19468fe0f\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsApproveBriefUsage() {
@@ -3481,6 +3496,7 @@ func lfxV2CampaignServiceBriefsApproveBriefUsage() {
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3492,10 +3508,11 @@ func lfxV2CampaignServiceBriefsApproveBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs approve-brief --project-id \"cncf\" --brief-id \"021691c1-ffcb-4a4f-bb26-83f0a72fb9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs approve-brief --project-id \"cncf\" --brief-id \"021691c1-ffcb-4a4f-bb26-83f0a72fb9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsDeleteBriefUsage() {
@@ -3504,6 +3521,7 @@ func lfxV2CampaignServiceBriefsDeleteBriefUsage() {
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3514,10 +3532,11 @@ func lfxV2CampaignServiceBriefsDeleteBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-brief --project-id \"cncf\" --brief-id \"42bd4da2-d483-4032-a556-813665ab72b3\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-brief --project-id \"cncf\" --brief-id \"42bd4da2-d483-4032-a556-813665ab72b3\" --bearer-token \"eyJhbGci...\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsFetchEventURLUsage() {
@@ -3713,6 +3732,7 @@ func lfxV2CampaignServiceBriefsAdoptCampaignUsage() {
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3724,10 +3744,11 @@ func lfxV2CampaignServiceBriefsAdoptCampaignUsage() {
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs adopt-campaign --body '{\n      \"account_id\": \"500928401\",\n      \"platform\": \"linkedin-ads\",\n      \"platform_campaign_id\": \"1234567890\"\n   }' --project-id \"cncf\" --brief-id \"df734257-8adc-42ce-a6e0-a3c264dbf650\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs adopt-campaign --body '{\n      \"account_id\": \"500928401\",\n      \"platform\": \"linkedin-ads\",\n      \"platform_campaign_id\": \"1234567890\"\n   }' --project-id \"cncf\" --brief-id \"df734257-8adc-42ce-a6e0-a3c264dbf650\" --bearer-token \"eyJhbGci...\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsGetCampaignUsage() {
@@ -3865,6 +3886,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3878,10 +3900,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign --body '{\n      \"campaign\": {\n         \"campaign_name\": \"Sit eligendi architecto error consequatur voluptas.\",\n         \"config\": \"Dolores tempore eos sint sunt nisi.\",\n         \"status\": \"Sunt atque modi quibusdam deleniti.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"a3dc3640-4892-4353-ac22-b86beec22b87\" --campaign-id \"5ca1304f-ab9e-4eda-ae15-e08cf0d33b55\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign --body '{\n      \"campaign\": {\n         \"campaign_name\": \"Sit eligendi architecto error consequatur voluptas.\",\n         \"config\": \"Dolores tempore eos sint sunt nisi.\",\n         \"status\": \"Sunt atque modi quibusdam deleniti.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"a3dc3640-4892-4353-ac22-b86beec22b87\" --campaign-id \"5ca1304f-ab9e-4eda-ae15-e08cf0d33b55\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsToggleCampaignStatusUsage() {
@@ -3893,6 +3916,7 @@ func lfxV2CampaignServiceBriefsToggleCampaignStatusUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3906,10 +3930,11 @@ func lfxV2CampaignServiceBriefsToggleCampaignStatusUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs toggle-campaign-status --body '{\n      \"status\": \"active\"\n   }' --project-id \"cncf\" --brief-id \"456da22d-c323-4191-bb56-7e5d318db390\" --campaign-id \"a158bb39-b04d-41f1-bc60-6922dea1f9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs toggle-campaign-status --body '{\n      \"status\": \"active\"\n   }' --project-id \"cncf\" --brief-id \"456da22d-c323-4191-bb56-7e5d318db390\" --campaign-id \"a158bb39-b04d-41f1-bc60-6922dea1f9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsUpdateCampaignBudgetUsage() {
@@ -3921,6 +3946,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBudgetUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3934,10 +3960,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBudgetUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-budget --body '{\n      \"budget\": 2500,\n      \"budget_type\": \"daily\"\n   }' --project-id \"cncf\" --brief-id \"f8c0c0a9-dabb-4611-9169-b0706095bbe6\" --campaign-id \"be17db76-739f-48d1-b690-ba05a3520efd\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-budget --body '{\n      \"budget\": 2500,\n      \"budget_type\": \"daily\"\n   }' --project-id \"cncf\" --brief-id \"f8c0c0a9-dabb-4611-9169-b0706095bbe6\" --campaign-id \"be17db76-739f-48d1-b690-ba05a3520efd\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsUpdateCampaignBidUsage() {
@@ -3949,6 +3976,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBidUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3962,10 +3990,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBidUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-bid --body '{\n      \"bid\": 2.5,\n      \"bid_type\": \"cpc\"\n   }' --project-id \"cncf\" --brief-id \"011e0ced-b25c-4256-b54d-c3b79b96be71\" --campaign-id \"31edbdd1-6ada-49ef-9141-9001cc27dc86\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-bid --body '{\n      \"bid\": 2.5,\n      \"bid_type\": \"cpc\"\n   }' --project-id \"cncf\" --brief-id \"011e0ced-b25c-4256-b54d-c3b79b96be71\" --campaign-id \"31edbdd1-6ada-49ef-9141-9001cc27dc86\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsUpdateCampaignTargetingUsage() {
@@ -3977,6 +4006,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignTargetingUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3990,10 +4020,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignTargetingUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-targeting --body '{\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:101282230\"\n      ],\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }' --project-id \"cncf\" --brief-id \"862c30f3-9784-45a5-ab89-711c920694ff\" --campaign-id \"72638348-2dd1-4486-add8-880bffae4d3c\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-targeting --body '{\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:101282230\"\n      ],\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }' --project-id \"cncf\" --brief-id \"862c30f3-9784-45a5-ab89-711c920694ff\" --campaign-id \"72638348-2dd1-4486-add8-880bffae4d3c\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsApplyKeywordActionsUsage() {
@@ -4248,6 +4279,7 @@ func lfxV2CampaignServiceBriefsDeleteCampaignUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -4260,10 +4292,11 @@ func lfxV2CampaignServiceBriefsDeleteCampaignUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-campaign --project-id \"cncf\" --brief-id \"c4e2aebd-73fa-48c2-8314-0d2cdc0bb5be\" --campaign-id \"e8c09af5-fe76-43e7-b958-0a319c152cc7\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-campaign --project-id \"cncf\" --brief-id \"c4e2aebd-73fa-48c2-8314-0d2cdc0bb5be\" --campaign-id \"e8c09af5-fe76-43e7-b958-0a319c152cc7\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsGetJobUsage() {

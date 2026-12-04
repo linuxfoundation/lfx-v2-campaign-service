@@ -31,4 +31,21 @@ type OutboxMessage struct {
 	ObjectID   string
 	Payload    json.RawMessage
 	Attempts   int
+	// SyncRequested is set when the write that queued the row was sent with X-Sync: true. A
+	// request/reply delivery then asks the indexer to refresh before replying. It is never part
+	// of Payload: the legacy subject rejects a sync field.
+	SyncRequested bool
 }
+
+// OutboxRowState is where one outbox row stands.
+type OutboxRowState int
+
+const (
+	// OutboxRowPending is neither published nor failed; a relay or an X-Sync handler may still
+	// send it.
+	OutboxRowPending OutboxRowState = iota
+	// OutboxRowPublished is confirmed: the indexer replied OK (or, on the legacy path, acked).
+	OutboxRowPublished
+	// OutboxRowFailed is terminal: the indexer rejected it.
+	OutboxRowFailed
+)
