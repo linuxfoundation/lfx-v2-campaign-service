@@ -309,10 +309,12 @@ func TestResolverIdentity_Reddit(t *testing.T) {
 			kws := []model.NegativeKeyword{{Text: "free", MatchType: negativeMatchBroad}}
 			_, _ = d(r).AddNegativeKeywords(riCtx, resolverIdentityProject, p, c, kws, "rev-1")
 		}},
-		{"ReadRedditAudienceInsights", idOwned, func(r connReader, _ *model.Campaign) {
+		// The report reads resolve by the account the scope records (#705), as the monitor does
+		// (credsSource.monitorResolver), so a project reads campaigns created on the LF system account.
+		{"ReadRedditAudienceInsights", idExisting, func(r connReader, _ *model.Campaign) {
 			_, _ = d(r).ReadRedditAudienceInsights(riCtx, resolverIdentityProject, p, model.MetricsWindowLast7Days, riScope(blob))
 		}},
-		{"ReadRedditKeywordPerformance", idOwned, func(r connReader, _ *model.Campaign) {
+		{"ReadRedditKeywordPerformance", idExisting, func(r connReader, _ *model.Campaign) {
 			_, _ = d(r).ReadRedditKeywordPerformance(riCtx, resolverIdentityProject, p, model.MetricsWindowLast7Days, riScope(blob))
 		}},
 		{"LookupCampaign (adopt)", idOwned, func(r connReader, _ *model.Campaign) {

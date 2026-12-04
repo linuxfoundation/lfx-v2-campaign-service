@@ -281,8 +281,9 @@ func (s *credsSource) existingResolver(creationAccountID string) credsResolver {
 	}
 }
 
-// monitorResolver is the credential rule for the account-monitor reads that are reduced to the
-// project's own recorded campaigns: Google Ads (#591), Meta and Reddit (#615). It resolves
+// monitorResolver is the credential rule for the reads that are reduced to the project's own
+// recorded campaigns: the Google Ads (#591), Meta and Reddit (#615) account-monitor reads, and the
+// Reddit audience and keyword reads (#705, redditReportClient). It resolves
 // through resolveExisting with the monitored accountID as the creation account — the project's
 // own row when it is configured for accountID, otherwise the LF system row when THAT is, and
 // otherwise the project's own row again, so its own guards answer as they did before.
@@ -293,11 +294,16 @@ func (s *credsSource) existingResolver(creationAccountID string) credsResolver {
 // created on the system account. That case is noOwnConnection (404), decided before any client
 // is built, so nothing is sent upstream.
 //
-// What makes lending the shared credential safe at all is the caller, not this function:
-// Orchestrator.ReadAccountCampaignMetrics reduces the read to the campaigns this service
+// What makes lending the shared credential safe at all is the caller, not this function. The
+// monitors: Orchestrator.ReadAccountCampaignMetrics reduces the read to the campaigns this service
 // recorded for the project (scopeAccountMonitor, filterMonitorRows), answers an empty scope
 // without calling the dispatcher, and refuses a campaign recorded under another account with a
-// 409. A monitor whose dispatcher is not an AccountMonitorScoper must not use this resolver.
+// 409. The Reddit report reads: the scope is this service's own rows for the project
+// (Orchestrator.projectCampaignScope, an empty one answered without calling the dispatcher),
+// redditScopeForAccount refuses any entry recorded under another account or under none before a
+// request, and every report is filtered to those campaign ids. A caller must reduce its read to
+// the project's own recorded campaigns and refuse foreign or unrecorded ones before any request;
+// one that does not must not use this resolver.
 func (s *credsSource) monitorResolver(accountID string) credsResolver {
 	return func(ctx context.Context, projectID string, provider model.Provider) (*resolved, error) {
 		res, err := s.resolveExisting(ctx, projectID, provider, accountID)

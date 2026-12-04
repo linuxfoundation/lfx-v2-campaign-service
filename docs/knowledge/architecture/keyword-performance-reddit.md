@@ -34,8 +34,8 @@ From Reddit's published Ads API v3 OpenAPI document (read as described in
   per-(campaign, breakdown) fan-out (3 in flight, 10 pages), the raw-body `identityjson.Check`, row
   validation through `reportRow.validate` (missing or `null` counter refused, foreign row refused),
   the breakdown-value read (absent key refused, `null` → unattributed) and the decode error class.
-  The dispatcher prelude (`redditReportClient`: gate, window, own connection, bound account,
-  provenance) is shared the same way; only the 409 sentinels differ — this read reports
+  The dispatcher prelude (`redditReportClient`: gate, window, the account monitor's credential rule
+  keyed on the scope's recorded account (#705), bound account, provenance) is shared the same way; only the 409 sentinels differ — this read reports
   `ErrKeywordReportScopeTooLarge` / `ErrKeywordReportScopeInvalid`.
 - **One report per campaign** (8 at most), for the audience read's reason: the single-term
   `campaign:id==<id>` filter is the only verified form. The cap bounds reports, not requests;
