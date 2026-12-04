@@ -124,6 +124,9 @@ func TestLinkedIn_EEAGroupsRefusal(t *testing.T) {
 			if !strings.Contains(logs, "linkedin_error_code="+tc.wantCode) || !strings.Contains(logs, "upstream_status=400") {
 				t.Errorf("refusal log lacks the code or status: %s", logs)
 			}
+			if !strings.Contains(logs, "project_id=cncf") || !strings.Contains(logs, "brief_id=brief-1") {
+				t.Errorf("refusal log does not name its project and brief: %s", logs)
+			}
 			if strings.Contains(logs, "secret-ish echo") {
 				t.Errorf("refusal log repeated LinkedIn's message: %s", logs)
 			}

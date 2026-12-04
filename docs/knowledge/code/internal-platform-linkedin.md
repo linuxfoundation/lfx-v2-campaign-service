@@ -1382,8 +1382,9 @@ resent: the caller chose its groups, so the refusal stays a definite failure.
 4xx, only when it is enum-shaped (`^[A-Z][A-Z0-9_]{2,79}$`), the body passes `identityjson` and
 any `status` in it matches the response. It never returns the message, which can echo request
 input. The LinkedIn dispatcher logs it with the status on every failed create (`linkedin create
-request refused`, `linkedin_error_code`), so a refusal names LinkedIn's reason instead of only the
-status.
+request refused`, `linkedin_error_code`), with the brief's `project_id` and `brief_id` because
+dispatch runs from the orchestrator's root context, so a refusal names LinkedIn's reason and the
+brief it belongs to instead of only the status.
 
 ## Picker lookups (`lookups.go`, #552)
 

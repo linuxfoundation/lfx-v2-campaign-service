@@ -11,7 +11,8 @@ profile's skills, job functions and exclusions and no groups (`eea_groups.go`), 
 naming the code. Caller targeting (#552) is not resent, and neither is a groups-only profile,
 which would otherwise go out with no interest facet. Separately, the LinkedIn dispatcher logs
 LinkedIn's error code (`UpstreamErrorCode`: the enum-shaped `code` only, never the message) on every
-failed create, so the next refusal is diagnosed from the logs instead of a hand probe.
+failed create, with the brief's `project_id` and `brief_id`, so the next refusal is diagnosed from the
+logs instead of a hand probe.
 
 Not in this change: reusing the group on retry after a definite campaign refusal, which the issue
 also asks for (its part 3), and archiving group 1259190536 and reconciling that brief's slot.

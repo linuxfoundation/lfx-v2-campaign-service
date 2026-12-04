@@ -1303,7 +1303,11 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		// by hand.
 		if code := linkedin.UpstreamErrorCode(cerr); code != "" {
 			status, _ := domain.UpstreamStatus(cerr)
-			slog.WarnContext(ctx, "linkedin create request refused", "upstream_status", status, "linkedin_error_code", code)
+			// Dispatch runs from the orchestrator's root context, which carries no request
+			// attributes, so the line names its project and brief itself.
+			slog.WarnContext(ctx, "linkedin create request refused",
+				"project_id", brief.ProjectID, "brief_id", brief.ID,
+				"upstream_status", status, "linkedin_error_code", code)
 		}
 		if result == nil {
 			if linkedinConnectionDefect(cerr) {
