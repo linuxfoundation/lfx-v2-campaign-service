@@ -25,9 +25,10 @@ import (
 // included locations can be any geo the location search returns (a region or a city as well as
 // a country), and only LinkedIn knows which of those lie in the EEA. A definite 400 creates
 // nothing, so the profile create resends the same POST once without groups
-// (createSponsoredCampaign). Caller-supplied custom targeting (#552) is not changed: the caller
-// chose those groups, so its refusal stays a definite failure, now with LinkedIn's code logged
-// (UpstreamErrorCode).
+// (createSponsoredCampaign), provided the profile has skills to keep. A groups-only profile is
+// not resent: it would go out with no interest facet at all. Caller-supplied custom targeting
+// (#552) is not changed either: the caller chose those groups. Both refusals stay definite
+// failures, now with LinkedIn's code logged (UpstreamErrorCode).
 const eeaGroupsRefusedCode = "TARGETING_EEA_GEO_FOR_FACET_NOT_ALLOWED"
 
 // upstreamErrorCodeRE is the only shape of LinkedIn error code this service repeats: an
@@ -73,13 +74,25 @@ func eeaGroupsRefused(err error) bool {
 // sendsGroups reports whether a built targeting block includes a non-empty groups facet: only
 // then can dropping groups change what LinkedIn is asked, so only then is a refused POST resent.
 func sendsGroups(targeting map[string]any) bool {
+	return includesFacet(targeting, "urn:li:adTargetingFacet:groups")
+}
+
+// sendsSkills reports whether a built targeting block includes a non-empty skills facet. The
+// resend without groups is sent only when it does, so the campaign keeps an interest facet.
+func sendsSkills(targeting map[string]any) bool {
+	return includesFacet(targeting, "urn:li:adTargetingFacet:skills")
+}
+
+// includesFacet reports whether the include clause of a profile targeting block (as
+// buildProfileTargeting builds it) carries a non-empty value list for facet.
+func includesFacet(targeting map[string]any, facet string) bool {
 	criteria, _ := targeting["targetingCriteria"].(map[string]any)
 	include, _ := criteria["include"].(map[string]any)
 	and, _ := include["and"].([]any)
 	for _, clause := range and {
 		m, _ := clause.(map[string]any)
 		or, _ := m["or"].(map[string]any)
-		if groups, ok := or["urn:li:adTargetingFacet:groups"].([]string); ok && len(groups) > 0 {
+		if values, ok := or[facet].([]string); ok && len(values) > 0 {
 			return true
 		}
 	}

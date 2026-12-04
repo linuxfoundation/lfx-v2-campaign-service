@@ -8,7 +8,8 @@ was created first, so the failure left an empty group behind.
 
 `createSponsoredCampaign` now resends a profile create refused with that code once, with the
 profile's skills, job functions and exclusions and no groups (`eea_groups.go`), and records a step
-naming the code. Caller targeting (#552) is not resent. Separately, the LinkedIn dispatcher logs
+naming the code. Caller targeting (#552) is not resent, and neither is a groups-only profile,
+which would otherwise go out with no interest facet. Separately, the LinkedIn dispatcher logs
 LinkedIn's error code (`UpstreamErrorCode`: the enum-shaped `code` only, never the message) on every
 failed create, so the next refusal is diagnosed from the logs instead of a hand probe.
 

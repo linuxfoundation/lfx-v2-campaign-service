@@ -35,8 +35,8 @@ func linkedInGermanyConfig() json.RawMessage {
 }
 
 // TestLinkedIn_EEAGroupsRefusal drives #696 through Dispatch: a create refused for groups beside
-// an EEA geo is created on the resend without groups, and a create that stays refused logs
-// LinkedIn's error code — never its message.
+// an EEA geo is created on the resend without groups and its stored steps say so, and a create
+// that stays refused logs LinkedIn's error code — never its message.
 //
 // slog.SetDefault is process-global, so the cases run in sequence and the default is restored.
 func TestLinkedIn_EEAGroupsRefusal(t *testing.T) {
@@ -99,7 +99,7 @@ func TestLinkedIn_EEAGroupsRefusal(t *testing.T) {
 			d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{},
 				linkedin.WithBaseURL(srv.URL), linkedin.WithClock(clock))
 
-			_, err := d.Dispatch(context.Background(), testBrief(), model.ProviderLinkedInAds, linkedInGermanyConfig())
+			camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderLinkedInAds, linkedInGermanyConfig())
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("Dispatch err = %v, wantErr %v", err, tc.wantErr)
 			}
@@ -111,7 +111,12 @@ func TestLinkedIn_EEAGroupsRefusal(t *testing.T) {
 			}
 			logs := buf.String()
 			if tc.wantCode == "" {
-				if strings.Contains(logs, "linkedin campaign create refused") {
+				// The stored result's steps are the only record that the campaign went out with a
+				// broader audience than its profile names.
+				if camp == nil || !strings.Contains(string(camp.Result), "TARGETING_EEA_GEO_FOR_FACET_NOT_ALLOWED") {
+					t.Errorf("result steps do not record the resend without groups: %v", camp)
+				}
+				if strings.Contains(logs, "linkedin create request refused") {
 					t.Errorf("a create that succeeded logged a refusal: %s", logs)
 				}
 				return

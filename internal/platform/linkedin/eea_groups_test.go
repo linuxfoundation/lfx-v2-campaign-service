@@ -126,30 +126,42 @@ func answerCreated(id string) func(w http.ResponseWriter) {
 // TestCreateSponsoredCampaign_EEAGroupsRefusal covers the #696 resend: a profile create refused
 // for groups beside an EEA geo is sent once more without groups; custom targeting and any other
 // refusal are not resent.
+//
+// The no-groups and groups-only rows pin the two guards on the resend: a body that sent no groups
+// cannot change by dropping them, and a groups-only profile would go out with no interest facet.
 func TestCreateSponsoredCampaign_EEAGroupsRefusal(t *testing.T) {
 	customGroups := &Targeting{Include: []map[string][]string{{"groups": {"urn:li:group:5"}}}}
+	cfg := testConfig()
+	cfg.TargetingProfiles = append(cfg.TargetingProfiles,
+		TargetingProfileConfig{ID: "skills-only", Skills: []string{"urn:li:skill:1"}},
+		TargetingProfileConfig{ID: "groups-only", Groups: []string{"urn:li:group:100"}},
+	)
+	refused := []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody)}
 	cases := []struct {
 		name        string
+		profile     string
 		custom      *Targeting
 		answers     []func(w http.ResponseWriter)
 		wantID      string
 		wantOmitted bool
 		wantPosts   int
 	}{
-		{"profile resent without groups", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerCreated("200")}, "200", true, 2},
-		{"resend refused too", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", true, 2},
-		{"custom targeting not resent", customGroups, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody)}, "", false, 1},
-		{"other refusal not resent", nil, []func(http.ResponseWriter){answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", false, 1},
+		{"profile resent without groups", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerCreated("200")}, "200", true, 2},
+		{"resend refused too", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", true, 2},
+		{"custom targeting not resent", "cloud-native", customGroups, refused, "", false, 1},
+		{"other refusal not resent", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", false, 1},
+		{"profile without groups not resent", "skills-only", nil, refused, "", false, 1},
+		{"groups-only profile not resent", "groups-only", nil, refused, "", false, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, posts := eeaCampaignServer(t, tc.answers...)
-			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
+			c := NewClient(Credentials{AccessToken: "t"}, cfg, WithBaseURL(srv.URL), WithClock(fixedClock()))
 			_, endMs := testScheduleMs(t, c)
 			id, _, omitted, err := c.createSponsoredCampaign(
 				context.Background(),
 				"123456789", "100", "Name", "2099-01-01", endMs,
-				100, []string{"urn:li:geo:101282230"}, "cloud-native", nil, tc.custom,
+				100, []string{"urn:li:geo:101282230"}, tc.profile, nil, tc.custom,
 				false, campaignBiddingPlan{}, "", campaignTypeSponsoredUpdates, "", DeliveryOptions{},
 			)
 			if id != tc.wantID || omitted != tc.wantOmitted || (err == nil) != (tc.wantID != "") {
@@ -159,8 +171,8 @@ func TestCreateSponsoredCampaign_EEAGroupsRefusal(t *testing.T) {
 			if len(got) != tc.wantPosts {
 				t.Fatalf("campaign POSTs = %d, want %d", len(got), tc.wantPosts)
 			}
-			if !strings.Contains(got[0], "adTargetingFacet:groups") {
-				t.Errorf("first POST did not carry groups: %s", got[0])
+			if sentGroups := strings.Contains(got[0], `"urn:li:adTargetingFacet:groups":["`); sentGroups != (tc.profile != "skills-only") {
+				t.Errorf("first POST groups = %v for profile %s: %s", sentGroups, tc.profile, got[0])
 			}
 			if tc.wantPosts == 2 {
 				if strings.Contains(got[1], "adTargetingFacet:groups") || !strings.Contains(got[1], "urn:li:skill:1") {

@@ -2495,15 +2495,20 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 		// definite 400 created nothing, so the same POST is resent once with the profile's
 		// skills, job functions and exclusions but no groups. Custom targeting never gets here:
 		// the caller chose its groups, so its refusal stays a definite failure.
-		var retry map[string]any
-		if retry, err = c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, true); err != nil {
-			return "", false, false, err
+		// The resend needs the profile's skills: without them a groups-only profile would go out
+		// with no interest facet at all, a far broader paid audience than the profile names. That
+		// profile keeps the definite failure, as caller targeting does.
+		retry, rerr := c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, true)
+		if rerr != nil {
+			return "", false, false, rerr
 		}
-		for k, v := range retry {
-			body[k] = v
+		if sendsSkills(retry) {
+			for k, v := range retry {
+				body[k] = v
+			}
+			groupsOmitted = true
+			resp, err = c.doRequest(ctx, http.MethodPost, campaignsPath, body, nil, nil)
 		}
-		groupsOmitted = true
-		resp, err = c.doRequest(ctx, http.MethodPost, campaignsPath, body, nil, nil)
 	}
 	if err != nil {
 		return "", false, groupsOmitted, err
