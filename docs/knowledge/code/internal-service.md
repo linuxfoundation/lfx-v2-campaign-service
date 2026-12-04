@@ -2615,7 +2615,8 @@ LinkedIn not contacted). No `AudienceEnabled` gate — LinkedIn has no metrics f
 silently dropped by the Google decoder (no Google code changed). The lane platforms' own
 `bidding` refusals arrive through `Orchestrator.PreflightCreate` as `ErrCreateConfigInvalid` (400).
 `campaignResult` returns the row's `bidding_strategy` and `max_cpc_bid` (absent when not
-recorded). `UpdateCampaignBid` is unchanged: it still decides on what the platform reports, so a
+recorded), and since #712 its `budget_amount` and `budget_type` as a pair (`budgetResult`: both,
+or neither when either column is NULL). `UpdateCampaignBid` is unchanged: it still decides on what the platform reports, so a
 campaign created manual passes its adapter's guard and one created automatic is refused 409.
 
 ## Omitting a stored config field is refused (issue #300)

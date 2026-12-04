@@ -1376,6 +1376,19 @@ type Campaign struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,

@@ -717,6 +717,19 @@ type AdoptCampaignResponseBody struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -787,6 +800,19 @@ type GetCampaignResponseBody struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -1022,6 +1048,19 @@ type UpdateCampaignResponseBody struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -1093,6 +1132,19 @@ type ToggleCampaignStatusResponseBody struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -1164,6 +1216,19 @@ type UpdateCampaignBudgetResponseBody struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -1235,6 +1300,19 @@ type UpdateCampaignBidResponseBody struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -1306,6 +1384,19 @@ type UpdateCampaignTargetingResponseBody struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -8898,6 +8989,8 @@ func NewAdoptCampaignCampaignCreated(body *AdoptCampaignResponseBody, etag *stri
 		CreatedAt:          body.CreatedAt,
 		BiddingStrategy:    body.BiddingStrategy,
 		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
 		Adopted:            body.Adopted,
 		Version:            *body.Version,
 	}
@@ -9040,6 +9133,8 @@ func NewGetCampaignCampaignOK(body *GetCampaignResponseBody, etag *string) *lfxv
 		CreatedAt:          body.CreatedAt,
 		BiddingStrategy:    body.BiddingStrategy,
 		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
 		Adopted:            body.Adopted,
 		Version:            *body.Version,
 	}
@@ -9564,6 +9659,8 @@ func NewUpdateCampaignCampaignOK(body *UpdateCampaignResponseBody, etag *string)
 		CreatedAt:          body.CreatedAt,
 		BiddingStrategy:    body.BiddingStrategy,
 		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
 		Adopted:            body.Adopted,
 		Version:            *body.Version,
 	}
@@ -9718,6 +9815,8 @@ func NewToggleCampaignStatusCampaignOK(body *ToggleCampaignStatusResponseBody, e
 		CreatedAt:          body.CreatedAt,
 		BiddingStrategy:    body.BiddingStrategy,
 		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
 		Adopted:            body.Adopted,
 		Version:            *body.Version,
 	}
@@ -9876,6 +9975,8 @@ func NewUpdateCampaignBudgetCampaignOK(body *UpdateCampaignBudgetResponseBody, e
 		CreatedAt:          body.CreatedAt,
 		BiddingStrategy:    body.BiddingStrategy,
 		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
 		Adopted:            body.Adopted,
 		Version:            *body.Version,
 	}
@@ -10034,6 +10135,8 @@ func NewUpdateCampaignBidCampaignOK(body *UpdateCampaignBidResponseBody, etag *s
 		CreatedAt:          body.CreatedAt,
 		BiddingStrategy:    body.BiddingStrategy,
 		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
 		Adopted:            body.Adopted,
 		Version:            *body.Version,
 	}
@@ -10192,6 +10295,8 @@ func NewUpdateCampaignTargetingCampaignOK(body *UpdateCampaignTargetingResponseB
 		CreatedAt:          body.CreatedAt,
 		BiddingStrategy:    body.BiddingStrategy,
 		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
 		Adopted:            body.Adopted,
 		Version:            *body.Version,
 	}
@@ -12915,6 +13020,11 @@ func ValidateAdoptCampaignResponseBody(body *AdoptCampaignResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
 		}
 	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
+		}
+	}
 	return
 }
 
@@ -12966,6 +13076,11 @@ func ValidateGetCampaignResponseBody(body *GetCampaignResponseBody) (err error) 
 	if body.BiddingStrategy != nil {
 		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
+	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
 		}
 	}
 	return
@@ -13175,6 +13290,11 @@ func ValidateUpdateCampaignResponseBody(body *UpdateCampaignResponseBody) (err e
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
 		}
 	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
+		}
+	}
 	return
 }
 
@@ -13226,6 +13346,11 @@ func ValidateToggleCampaignStatusResponseBody(body *ToggleCampaignStatusResponse
 	if body.BiddingStrategy != nil {
 		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
+	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
 		}
 	}
 	return
@@ -13281,6 +13406,11 @@ func ValidateUpdateCampaignBudgetResponseBody(body *UpdateCampaignBudgetResponse
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
 		}
 	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
+		}
+	}
 	return
 }
 
@@ -13334,6 +13464,11 @@ func ValidateUpdateCampaignBidResponseBody(body *UpdateCampaignBidResponseBody) 
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
 		}
 	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
+		}
+	}
 	return
 }
 
@@ -13385,6 +13520,11 @@ func ValidateUpdateCampaignTargetingResponseBody(body *UpdateCampaignTargetingRe
 	if body.BiddingStrategy != nil {
 		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
+	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
 		}
 	}
 	return

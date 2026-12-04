@@ -246,7 +246,11 @@ func campaignDoc(c *briefs.Campaign) indexer.CampaignDoc {
 		// too. Both pointers pass through: nil stays absent in the document.
 		BiddingStrategy: c.BiddingStrategy,
 		MaxCPCBid:       c.MaxCpcBid,
-		Adopted:         c.Adopted != nil && *c.Adopted,
+		// The recorded budget (#712), so a list read from the Query Service can show what a
+		// reused campaign spends. Both pointers pass through: nil stays absent in the document.
+		BudgetAmount: c.BudgetAmount,
+		BudgetType:   c.BudgetType,
+		Adopted:      c.Adopted != nil && *c.Adopted,
 		// Which of the brief's campaigns on this platform it is (cs-1), as the API returns it.
 		Variant:     derefStr(c.Variant),
 		FunnelStage: c.FunnelStage,
@@ -2475,6 +2479,7 @@ func campaignLabels(stage, tactic *string, platforms []model.Provider) (model.Ca
 }
 
 func campaignResult(c *model.Campaign) *briefs.Campaign {
+	budgetAmount, budgetType := budgetResult(c.BudgetAmount, c.BudgetType)
 	return &briefs.Campaign{
 		ID:                 c.ID,
 		ProjectID:          c.ProjectID,
@@ -2490,6 +2495,8 @@ func campaignResult(c *model.Campaign) *briefs.Campaign {
 		CreatedAt:          createdAtResult(c.CreatedAt),
 		BiddingStrategy:    biddingStrategyResult(c.BiddingStrategy),
 		MaxCpcBid:          c.MaxCPCBid,
+		BudgetAmount:       budgetAmount,
+		BudgetType:         budgetType,
 		Adopted:            adoptedFlag(c),
 		Version:            c.Version,
 		Etag:               optStr(briefETag(c.Version)),
@@ -2525,6 +2532,18 @@ func createdAtResult(t time.Time) *string {
 
 // biddingStrategyResult renders the recorded create-time bidding strategy; nil (not recorded)
 // stays absent rather than becoming "".
+// budgetResult renders the recorded budget (#712) as a pair: both or neither. Every writer sets
+// the two columns together, but nothing in the schema ties them, and an amount without its pacing
+// (or a pacing without an amount) says nothing a caller can show — pacingFor refuses the same
+// half-recorded row for the same reason.
+func budgetResult(amount *float64, bt *model.BudgetType) (*float64, *string) {
+	if amount == nil || bt == nil {
+		return nil, nil
+	}
+	a, t := *amount, string(*bt)
+	return &a, &t
+}
+
 func biddingStrategyResult(bs *model.BiddingStrategy) *string {
 	if bs == nil {
 		return nil
