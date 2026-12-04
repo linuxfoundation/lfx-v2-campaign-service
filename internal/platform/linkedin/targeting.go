@@ -281,6 +281,15 @@ func (c *Client) resolveAccountID(override string) (string, error) {
 // The profile "custom" is treated as an alias for "cloud-native" (matching the
 // TypeScript fallback). Any other profile must exist in the runtime config.
 func (c *Client) buildTargetingCriteria(profile string, geoURNs, jobFns []string) (map[string]any, error) {
+	return c.buildProfileTargeting(profile, geoURNs, jobFns, false)
+}
+
+// buildProfileTargeting is buildTargetingCriteria with one option: omitGroups leaves the profile's
+// groups facet out of the include clause, keeping its skills. createSponsoredCampaign sets it only
+// to resend a POST LinkedIn refused with TARGETING_EEA_GEO_FOR_FACET_NOT_ALLOWED (#696,
+// eea_groups.go). The profile's groups are still validated, so a bad config fails the same way
+// with or without the option.
+func (c *Client) buildProfileTargeting(profile string, geoURNs, jobFns []string, omitGroups bool) (map[string]any, error) {
 	var skills, groups []string
 
 	lookup := profile
@@ -344,7 +353,15 @@ func (c *Client) buildTargetingCriteria(profile string, geoURNs, jobFns []string
 			},
 		},
 	}
-	if len(skills) > 0 || len(groups) > 0 {
+	if omitGroups {
+		if len(skills) > 0 {
+			and = append(and, map[string]any{
+				"or": map[string]any{
+					"urn:li:adTargetingFacet:skills": skills,
+				},
+			})
+		}
+	} else if len(skills) > 0 || len(groups) > 0 {
 		and = append(and, map[string]any{
 			"or": map[string]any{
 				"urn:li:adTargetingFacet:skills": skills,

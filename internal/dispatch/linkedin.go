@@ -1297,6 +1297,18 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	// the claim so a retry doesn't duplicate the group/campaign.
 	result, cerr := client.CreateCampaign(ctx, in)
 	if cerr != nil {
+		// Name LinkedIn's reason for a definite refusal (#696): its error code only, an enum-shaped
+		// token, never the message or body, which can echo request input. Before this, a 400 left
+		// nothing in the logs but the status, and its cause had to be found by repeating the call
+		// by hand.
+		if code := linkedin.UpstreamErrorCode(cerr); code != "" {
+			status, _ := domain.UpstreamStatus(cerr)
+			// Dispatch runs from the orchestrator's root context, which carries no request
+			// attributes, so the line names its project and brief itself.
+			slog.WarnContext(ctx, "linkedin create request refused",
+				"project_id", brief.ProjectID, "brief_id", brief.ID,
+				"upstream_status", status, "linkedin_error_code", code)
+		}
 		if result == nil {
 			if linkedinConnectionDefect(cerr) {
 				// Nothing was created, which is what result==nil already established — either
