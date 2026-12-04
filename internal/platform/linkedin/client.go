@@ -2373,7 +2373,7 @@ func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string)
 // format is the campaign's ad format: empty (LinkedIn sets it from the first creative, the
 // behaviour every image campaign has always had) or campaignFormatSingleVideo for a video
 // campaign, which LinkedIn requires to be set at creation (#586).
-func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused bool, err error) {
+func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused bool, groupsOmitted bool, err error) {
 	campaignsPath := fmt.Sprintf("adAccounts/%s/adCampaigns", accountID)
 
 	// Scope the idempotency lookup to the resolved campaign group: the campaign
@@ -2384,10 +2384,10 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// silently run the other bidding strategy.
 	existing, err := c.findCampaignByNameInGroup(ctx, campaignsPath, name, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignType, format)
 	if err != nil {
-		return "", false, err
+		return "", false, false, err
 	}
 	if existing != "" {
-		return existing, true, nil
+		return existing, true, false, nil
 	}
 
 	// Re-derive the campaign's start JUST BEFORE this mutating POST, rather than
@@ -2402,14 +2402,14 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// a fixed calendar instant that does not drift) and threaded through unchanged.
 	startMs, err := c.toMs(startDate, false)
 	if err != nil {
-		return "", false, err
+		return "", false, false, err
 	}
 	// Guard the recomputed start against the (fixed) end: a start nudged forward by
 	// the buffer must still precede the end, or LinkedIn would reject the schedule
 	// only after the group already exists. This can only trip for an end date very
 	// close to now, but fail closed rather than POST an invalid schedule.
 	if endMs <= startMs {
-		return "", false, fmt.Errorf("campaign start (now+%s buffer) is not before the end date — the run window is too short", startTimeBuffer)
+		return "", false, false, fmt.Errorf("campaign start (now+%s buffer) is not before the end date — the run window is too short", startTimeBuffer)
 	}
 
 	var targeting map[string]any
@@ -2419,7 +2419,7 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 		targeting, err = c.buildTargetingCriteria(targetingProfile, geoURNs, jobFns)
 	}
 	if err != nil {
-		return "", false, err
+		return "", false, false, err
 	}
 
 	// Budget as a decimal string, e.g. "100.00" — not micros. Mirrors toFixed(2).
@@ -2490,14 +2490,29 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	}
 
 	resp, err := c.doRequest(ctx, http.MethodPost, campaignsPath, body, nil, nil)
+	if err != nil && custom == nil && eeaGroupsRefused(err) && sendsGroups(targeting) {
+		// LinkedIn refused the profile's groups beside an EEA location (#696, eea_groups.go). A
+		// definite 400 created nothing, so the same POST is resent once with the profile's
+		// skills, job functions and exclusions but no groups. Custom targeting never gets here:
+		// the caller chose its groups, so its refusal stays a definite failure.
+		var retry map[string]any
+		if retry, err = c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, true); err != nil {
+			return "", false, false, err
+		}
+		for k, v := range retry {
+			body[k] = v
+		}
+		groupsOmitted = true
+		resp, err = c.doRequest(ctx, http.MethodPost, campaignsPath, body, nil, nil)
+	}
 	if err != nil {
-		return "", false, err
+		return "", false, groupsOmitted, err
 	}
 	if resp.ID == "" {
 		// A 2xx with no id is a malformed SUCCESS: the campaign may exist but its id is
 		// unreadable. Wrap as transportError so the caller classifies it as "may exist"
 		// (UNCONFIRMED) rather than a definite failure. Mirrors the Meta client.
-		return "", false, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned no ID")}
+		return "", false, groupsOmitted, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned no ID")}
 	}
 	// Validate the EXTRACTED id, not just the raw field: a create response like
 	// "urn:li:sponsoredCampaign:" passes the non-empty check above yet trailingID
@@ -2508,9 +2523,9 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// "may exist") for the same reason as the no-id case above.
 	campaignID := trailingID(resp.ID.String())
 	if campaignID == "" {
-		return "", false, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned an ID %q with an empty trailing segment", resp.ID.String())}
+		return "", false, groupsOmitted, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned an ID %q with an empty trailing segment", resp.ID.String())}
 	}
-	return campaignID, false, nil
+	return campaignID, false, groupsOmitted, nil
 }
 
 // createDarkPost creates an unpublished-to-feed sponsored post
@@ -3681,7 +3696,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	campaignID, campaignReused, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
+	campaignID, campaignReused, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
+	if groupsOmitted {
+		steps = append(steps, fmt.Sprintf("LinkedIn refused targeting profile %s's groups beside a European Economic Area location (%s); sent the campaign again with the profile's skills and job functions and no groups", domain.CallerValue(in.TargetingProfile), eeaGroupsRefusedCode))
+	}
 	if format != FormatBoost {
 		unlockGroup() // a boost releases it when CreateCampaign returns (the deferred unlock)
 	}

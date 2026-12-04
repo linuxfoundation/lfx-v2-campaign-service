@@ -1364,6 +1364,25 @@ as a pre-flight refusal, and the dispatcher refuses it, and a wrong JSON type
 (`checkJobFunctionsShape`), as a synchronous 400. A campaign reused by name with `JobFunctions` set
 stops before its creatives, as with `Targeting` (see Caller targeting).
 
+**Groups beside an EEA location (`eea_groups.go`, #696).** LinkedIn refuses the groups facet when
+the included locations hold any European Economic Area geo: the campaign POST answers 400
+`TARGETING_EEA_GEO_FOR_FACET_NOT_ALLOWED`. Skills, job functions and the exclusions are accepted
+with the same geos. Every LFX profile carries groups, so a brief recommending Germany failed after
+its campaign group existed. `createSponsoredCampaign` now resends a profile create refused with
+that code once, built by `buildProfileTargeting(..., omitGroups=true)`: the same body without the
+groups key. It resends only when the first body sent groups (`sendsGroups`) and the refusal is a
+definite 400 on the POST (`eeaGroupsRefused`), which created nothing. `CreateCampaign` records a
+step naming the code. The EEA test is LinkedIn's, not a geo-id list kept here, because the
+locations can be any region or city the location search returns. Caller targeting (#552) is never
+resent: the caller chose its groups, so the refusal stays a definite failure.
+
+`UpstreamErrorCode(err)` returns the top-level `code` of LinkedIn's error envelope on a definite
+4xx, only when it is enum-shaped (`^[A-Z][A-Z0-9_]{2,79}$`), the body passes `identityjson` and
+any `status` in it matches the response. It never returns the message, which can echo request
+input. The LinkedIn dispatcher logs it with the status on every failed create (`linkedin campaign
+create refused`, `linkedin_error_code`), so a refusal names LinkedIn's reason instead of only the
+status.
+
 ## Picker lookups (`lookups.go`, #552)
 
 `ListAdSegments` and `ListConversionRules` read the ad segments and conversion rules on the
