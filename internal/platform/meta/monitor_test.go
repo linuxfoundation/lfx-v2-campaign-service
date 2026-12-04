@@ -302,19 +302,36 @@ func TestListAccountCampaigns_PausedNeverDelivered_IsListed(t *testing.T) {
 // its budget unknown, and makes no ad-set read. That read counts only ad sets whose
 // effective_status is ACTIVE, which none is under a PAUSED campaign, so it could never supply a
 // budget and could only fail the monitor.
+//
+// The campaign carries a settled updated_time so the budget-edited guard does not already skip the
+// read; the ACTIVE twin proves the same fixture reaches the ad-set read, so only the status gate
+// keeps the PAUSED one from it.
 func TestListAccountCampaigns_PausedWithoutCampaignBudget_SkipsAdSetRead(t *testing.T) {
-	page := `{"data":[{"id":"111","name":"Created by LFX","status":"PAUSED","daily_budget":"","lifetime_budget":"","start_time":"2026-01-01T00:00:00-0800","stop_time":""}],"paging":{}}`
-	srv, rec := monitorPageResponses(t, []string{page}, []string{`{"data":[],"paging":{}}`})
-	c := newMonitorClient(srv)
+	campaign := func(status string) string {
+		return `{"data":[{"id":"111","name":"Created by LFX","status":"` + status + `","daily_budget":"","lifetime_budget":"","start_time":"2026-01-01T00:00:00-0800","stop_time":"",` + settledUpdate + `}],"paging":{}}`
+	}
+	read := func(status string) []string {
+		t.Helper()
+		srv, rec := monitorServer(t, monitorFixture{
+			campaigns: []string{campaign(status)},
+			insights:  []string{`{"data":[],"paging":{}}`},
+			adSets:    []string{`{"data":[],"paging":{}}`},
+			currency:  `{"currency":"USD","id":"act_123"}`,
+		})
+		rows, err := newMonitorClient(srv).ListAccountCampaigns(context.Background(), "act_123", 30)
+		if err != nil {
+			t.Fatalf("ListAccountCampaigns(%s): %v", status, err)
+		}
+		if len(rows) != 1 || rows[0].DailyBudget != 0 || rows[0].LifetimeBudget != 0 {
+			t.Fatalf("rows = %+v, want the %s campaign with its budget unknown", rows, status)
+		}
+		return adSetRequests(rec)
+	}
 
-	rows, err := c.ListAccountCampaigns(context.Background(), "act_123", 30)
-	if err != nil {
-		t.Fatalf("ListAccountCampaigns: %v", err)
+	if got := read("ACTIVE"); len(got) == 0 {
+		t.Fatalf("ACTIVE twin made no ad-set request: the fixture does not reach the ad-set read")
 	}
-	if len(rows) != 1 || rows[0].DailyBudget != 0 || rows[0].LifetimeBudget != 0 {
-		t.Fatalf("rows = %+v, want the PAUSED campaign with its budget unknown", rows)
-	}
-	if got := adSetRequests(rec); len(got) != 0 {
+	if got := read("PAUSED"); len(got) != 0 {
 		t.Errorf("ad-set requests = %v, want none for a PAUSED campaign", got)
 	}
 }
