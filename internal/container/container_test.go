@@ -1839,6 +1839,10 @@ func (r *orderRecordingBriefSetter) SetEmailReferenceSource(*service.EmailRefere
 	r.calls = append(r.calls, "reference")
 }
 
+func (r *orderRecordingBriefSetter) SetIndexWaiter(domain.IndexWaiter) {
+	r.calls = append(r.calls, "index-waiter")
+}
+
 // TestBindBriefLiveBackends_PublishesTheBoundBeforeTheGate pins the ORDER of two independently
 // locked setters, which on the cold-start retry path decides whether a memory bound can be
 // bypassed.

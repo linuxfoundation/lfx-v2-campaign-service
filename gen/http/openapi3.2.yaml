@@ -2740,6 +2740,15 @@ paths:
                     pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
                     maxLength: 35
                   example: cncf
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for create-brief.
                 required: true
@@ -2856,6 +2865,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -2865,6 +2885,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}:
@@ -2894,6 +2925,15 @@ paths:
                     example: 42bd4da2-d483-4032-a556-813665ab72b3
                     format: uuid
                   example: 42bd4da2-d483-4032-a556-813665ab72b3
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             responses:
                 "204":
                     description: No Content response.
@@ -2960,6 +3000,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -2969,6 +3020,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
         get:
@@ -3138,6 +3200,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-brief.
                 required: true
@@ -3274,6 +3345,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -3283,6 +3365,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/approve:
@@ -3320,6 +3413,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -3435,6 +3537,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -3444,6 +3557,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/audiences:
@@ -4390,6 +4514,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             responses:
                 "204":
                     description: No Content response.
@@ -4474,6 +4607,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -4483,6 +4627,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
         get:
@@ -4671,6 +4826,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign.
                 required: true
@@ -4796,6 +4960,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -4805,6 +4980,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/bid:
@@ -4852,6 +5038,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign-bid.
                 required: true
@@ -4975,6 +5170,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -4984,6 +5190,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/budget:
@@ -5031,6 +5248,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign-budget.
                 required: true
@@ -5154,6 +5380,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -5163,6 +5400,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-actions:
@@ -6922,6 +7170,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for toggle-campaign-status.
                 required: true
@@ -7044,6 +7301,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -7053,6 +7321,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting:
@@ -7102,6 +7381,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign-targeting.
                 required: true
@@ -7245,6 +7533,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -7254,6 +7553,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/adopt:
@@ -7285,6 +7595,15 @@ paths:
                     example: df734257-8adc-42ce-a6e0-a3c264dbf650
                     format: uuid
                   example: df734257-8adc-42ce-a6e0-a3c264dbf650
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for adopt-campaign.
                 required: true
@@ -7400,6 +7719,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -7409,6 +7739,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/creative-assets:
@@ -27631,6 +27972,64 @@ components:
                 - bounces
                 - unsubscribes
                 - spam_reports
+        IndexPendingError:
+            type: object
+            properties:
+                code:
+                    type: string
+                    description: HTTP status code
+                    example: "504"
+                id:
+                    type: string
+                    description: The brief or campaign the write addressed; for a create, the new id
+                    example: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message:
+                    type: string
+                    description: Error message
+                    example: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                version:
+                    type: integer
+                    description: The resource's version after the write, the value a success ETag would carry. Absent for a delete.
+                    example: 4
+                    format: int64
+            example:
+                code: "504"
+                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                version: 4
+            required:
+                - code
+                - message
+                - id
+        IndexRejectedError:
+            type: object
+            properties:
+                code:
+                    type: string
+                    description: HTTP status code
+                    example: "502"
+                id:
+                    type: string
+                    description: The brief or campaign the write addressed; for a create, the new id
+                    example: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message:
+                    type: string
+                    description: Error message
+                    example: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                version:
+                    type: integer
+                    description: The resource's version after the write, the value a success ETag would carry. Absent for a delete.
+                    example: 4
+                    format: int64
+            example:
+                code: "502"
+                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                version: 4
+            required:
+                - code
+                - message
+                - id
         InternalServerError:
             type: object
             properties:

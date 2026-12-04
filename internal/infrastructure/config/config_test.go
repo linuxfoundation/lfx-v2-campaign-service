@@ -721,3 +721,23 @@ func TestLoadIndexerRequestReplyFromEnv(t *testing.T) {
 		assert.Equal(t, want, loadConfig().IndexerRequestTimeout, "value %q", value)
 	}
 }
+
+// INDEXER_SYNC_WAIT is a Go duration held to at most 30s, LFX One's client timeout; an unusable
+// value leaves 0, which means the 10s default.
+func TestLoadIndexerSyncWaitFromEnv(t *testing.T) {
+	assert.Equal(t, "INDEXER_SYNC_WAIT", constants.EnvIndexerSyncWait)
+	assert.Equal(t, 10*time.Second, constants.DefaultIndexerSyncWait)
+	assert.Equal(t, 30*time.Second, constants.MaxIndexerSyncWait)
+	for value, want := range map[string]time.Duration{
+		"": 0, "5s": 5 * time.Second, "30s": 30 * time.Second, "45s": 30 * time.Second,
+		"0": 0, "0s": 0, "-1s": 0, "abc": 0, "10": 0,
+	} {
+		assert.Equal(t, want, parseIndexerSyncWait(value), "value %q", value)
+	}
+	t.Setenv(constants.EnvIndexerSyncWait, " 12s ")
+	orig, origArgs := flag.CommandLine, os.Args
+	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+	os.Args = []string{origArgs[0]}
+	defer func() { flag.CommandLine, os.Args = orig, origArgs }()
+	assert.Equal(t, 12*time.Second, LoadConfig().IndexerSyncWait)
+}

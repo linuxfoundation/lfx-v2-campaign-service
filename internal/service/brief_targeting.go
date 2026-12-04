@@ -48,6 +48,12 @@ func TargetingUpdateMarketingOpsInputs(t *briefs.LinkedinTargetingUpdate) []stri
 // persist split and error mapping — with the targeting sentinels and the global_marketing_ops
 // check the segment facets need. Read UpdateCampaignBudget for the reasoning behind each step.
 func (s *BriefService) UpdateCampaignTargeting(ctx context.Context, p *briefs.UpdateCampaignTargetingPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "update-campaign-targeting")
+	res, err := s.updateCampaignTargeting(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.UpdateCampaignTargetingPayload) (*briefs.Campaign, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err

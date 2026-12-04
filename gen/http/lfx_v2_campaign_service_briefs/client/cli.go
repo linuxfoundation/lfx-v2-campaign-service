@@ -10,6 +10,7 @@ package client
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"unicode/utf8"
 
 	lfxv2campaignservicebriefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
@@ -18,7 +19,7 @@ import (
 
 // BuildCreateBriefPayload builds the payload for the
 // lfx-v2-campaign-service-briefs create-brief endpoint from CLI flags.
-func BuildCreateBriefPayload(lfxV2CampaignServiceBriefsCreateBriefBody *string, lfxV2CampaignServiceBriefsCreateBriefProjectID *string, lfxV2CampaignServiceBriefsCreateBriefBearerToken *string) (*lfxv2campaignservicebriefs.CreateBriefPayload, error) {
+func BuildCreateBriefPayload(lfxV2CampaignServiceBriefsCreateBriefBody *string, lfxV2CampaignServiceBriefsCreateBriefProjectID *string, lfxV2CampaignServiceBriefsCreateBriefBearerToken *string, lfxV2CampaignServiceBriefsCreateBriefXSync string) (*lfxv2campaignservicebriefs.CreateBriefPayload, error) {
 	var err error
 	var body CreateBriefRequestBody
 	{
@@ -61,12 +62,20 @@ func BuildCreateBriefPayload(lfxV2CampaignServiceBriefsCreateBriefBody *string, 
 			bearerToken = lfxV2CampaignServiceBriefsCreateBriefBearerToken
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsCreateBriefXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.CreateBriefPayload{}
 	if body.Brief != nil {
 		v.Brief = marshalBriefInputRequestBodyToLfxv2campaignservicebriefsBriefInput(body.Brief)
 	}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
+	v.XSync = xSync
 
 	return v, nil
 }
@@ -169,7 +178,7 @@ func BuildGetBriefPayload(lfxV2CampaignServiceBriefsGetBriefProjectID *string, l
 
 // BuildUpdateBriefPayload builds the payload for the
 // lfx-v2-campaign-service-briefs update-brief endpoint from CLI flags.
-func BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBody *string, lfxV2CampaignServiceBriefsUpdateBriefProjectID *string, lfxV2CampaignServiceBriefsUpdateBriefBriefID *string, lfxV2CampaignServiceBriefsUpdateBriefBearerToken *string, lfxV2CampaignServiceBriefsUpdateBriefIfMatch *string) (*lfxv2campaignservicebriefs.UpdateBriefPayload, error) {
+func BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBody *string, lfxV2CampaignServiceBriefsUpdateBriefProjectID *string, lfxV2CampaignServiceBriefsUpdateBriefBriefID *string, lfxV2CampaignServiceBriefsUpdateBriefBearerToken *string, lfxV2CampaignServiceBriefsUpdateBriefIfMatch *string, lfxV2CampaignServiceBriefsUpdateBriefXSync string) (*lfxv2campaignservicebriefs.UpdateBriefPayload, error) {
 	var err error
 	var body UpdateBriefRequestBody
 	{
@@ -222,6 +231,13 @@ func BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBody *string, 
 			ifMatch = lfxV2CampaignServiceBriefsUpdateBriefIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsUpdateBriefXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.UpdateBriefPayload{}
 	if body.Brief != nil {
 		v.Brief = marshalBriefInputRequestBodyToLfxv2campaignservicebriefsBriefInput(body.Brief)
@@ -230,13 +246,14 @@ func BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBody *string, 
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }
 
 // BuildApproveBriefPayload builds the payload for the
 // lfx-v2-campaign-service-briefs approve-brief endpoint from CLI flags.
-func BuildApproveBriefPayload(lfxV2CampaignServiceBriefsApproveBriefProjectID *string, lfxV2CampaignServiceBriefsApproveBriefBriefID *string, lfxV2CampaignServiceBriefsApproveBriefBearerToken *string, lfxV2CampaignServiceBriefsApproveBriefIfMatch *string) (*lfxv2campaignservicebriefs.ApproveBriefPayload, error) {
+func BuildApproveBriefPayload(lfxV2CampaignServiceBriefsApproveBriefProjectID *string, lfxV2CampaignServiceBriefsApproveBriefBriefID *string, lfxV2CampaignServiceBriefsApproveBriefBearerToken *string, lfxV2CampaignServiceBriefsApproveBriefIfMatch *string, lfxV2CampaignServiceBriefsApproveBriefXSync string) (*lfxv2campaignservicebriefs.ApproveBriefPayload, error) {
 	var err error
 	var projectID string
 	{
@@ -268,18 +285,26 @@ func BuildApproveBriefPayload(lfxV2CampaignServiceBriefsApproveBriefProjectID *s
 			ifMatch = lfxV2CampaignServiceBriefsApproveBriefIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsApproveBriefXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.ApproveBriefPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }
 
 // BuildDeleteBriefPayload builds the payload for the
 // lfx-v2-campaign-service-briefs delete-brief endpoint from CLI flags.
-func BuildDeleteBriefPayload(lfxV2CampaignServiceBriefsDeleteBriefProjectID *string, lfxV2CampaignServiceBriefsDeleteBriefBriefID *string, lfxV2CampaignServiceBriefsDeleteBriefBearerToken *string) (*lfxv2campaignservicebriefs.DeleteBriefPayload, error) {
+func BuildDeleteBriefPayload(lfxV2CampaignServiceBriefsDeleteBriefProjectID *string, lfxV2CampaignServiceBriefsDeleteBriefBriefID *string, lfxV2CampaignServiceBriefsDeleteBriefBearerToken *string, lfxV2CampaignServiceBriefsDeleteBriefXSync string) (*lfxv2campaignservicebriefs.DeleteBriefPayload, error) {
 	var err error
 	var projectID string
 	{
@@ -305,10 +330,18 @@ func BuildDeleteBriefPayload(lfxV2CampaignServiceBriefsDeleteBriefProjectID *str
 			bearerToken = lfxV2CampaignServiceBriefsDeleteBriefBearerToken
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsDeleteBriefXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.DeleteBriefPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
+	v.XSync = xSync
 
 	return v, nil
 }
@@ -719,7 +752,7 @@ func BuildCreateSendWorkflowPayload(lfxV2CampaignServiceBriefsCreateSendWorkflow
 
 // BuildAdoptCampaignPayload builds the payload for the
 // lfx-v2-campaign-service-briefs adopt-campaign endpoint from CLI flags.
-func BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBody *string, lfxV2CampaignServiceBriefsAdoptCampaignProjectID *string, lfxV2CampaignServiceBriefsAdoptCampaignBriefID *string, lfxV2CampaignServiceBriefsAdoptCampaignBearerToken *string) (*lfxv2campaignservicebriefs.AdoptCampaignPayload, error) {
+func BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBody *string, lfxV2CampaignServiceBriefsAdoptCampaignProjectID *string, lfxV2CampaignServiceBriefsAdoptCampaignBriefID *string, lfxV2CampaignServiceBriefsAdoptCampaignBearerToken *string, lfxV2CampaignServiceBriefsAdoptCampaignXSync string) (*lfxv2campaignservicebriefs.AdoptCampaignPayload, error) {
 	var err error
 	var body AdoptCampaignRequestBody
 	{
@@ -777,6 +810,13 @@ func BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBody *stri
 			bearerToken = lfxV2CampaignServiceBriefsAdoptCampaignBearerToken
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsAdoptCampaignXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.AdoptCampaignPayload{
 		Platform:           body.Platform,
 		PlatformCampaignID: body.PlatformCampaignID,
@@ -785,6 +825,7 @@ func BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBody *stri
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.BearerToken = bearerToken
+	v.XSync = xSync
 
 	return v, nil
 }
@@ -1054,7 +1095,7 @@ func BuildGenerateEmailCopyPayload(lfxV2CampaignServiceBriefsGenerateEmailCopyPr
 
 // BuildUpdateCampaignPayload builds the payload for the
 // lfx-v2-campaign-service-briefs update-campaign endpoint from CLI flags.
-func BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBody *string, lfxV2CampaignServiceBriefsUpdateCampaignProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignIfMatch *string) (*lfxv2campaignservicebriefs.UpdateCampaignPayload, error) {
+func BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBody *string, lfxV2CampaignServiceBriefsUpdateCampaignProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignIfMatch *string, lfxV2CampaignServiceBriefsUpdateCampaignXSync string) (*lfxv2campaignservicebriefs.UpdateCampaignPayload, error) {
 	var err error
 	var body UpdateCampaignRequestBody
 	{
@@ -1113,6 +1154,13 @@ func BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBody *st
 			ifMatch = lfxV2CampaignServiceBriefsUpdateCampaignIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsUpdateCampaignXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.UpdateCampaignPayload{}
 	if body.Campaign != nil {
 		v.Campaign = marshalCampaignUpdateInputRequestBodyToLfxv2campaignservicebriefsCampaignUpdateInput(body.Campaign)
@@ -1122,6 +1170,7 @@ func BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBody *st
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }
@@ -1129,7 +1178,7 @@ func BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBody *st
 // BuildToggleCampaignStatusPayload builds the payload for the
 // lfx-v2-campaign-service-briefs toggle-campaign-status endpoint from CLI
 // flags.
-func BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignStatusBody *string, lfxV2CampaignServiceBriefsToggleCampaignStatusProjectID *string, lfxV2CampaignServiceBriefsToggleCampaignStatusBriefID *string, lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleCampaignStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatch *string) (*lfxv2campaignservicebriefs.ToggleCampaignStatusPayload, error) {
+func BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignStatusBody *string, lfxV2CampaignServiceBriefsToggleCampaignStatusProjectID *string, lfxV2CampaignServiceBriefsToggleCampaignStatusBriefID *string, lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleCampaignStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatch *string, lfxV2CampaignServiceBriefsToggleCampaignStatusXSync string) (*lfxv2campaignservicebriefs.ToggleCampaignStatusPayload, error) {
 	var err error
 	var body ToggleCampaignStatusRequestBody
 	{
@@ -1188,6 +1237,13 @@ func BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignSt
 			ifMatch = lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsToggleCampaignStatusXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.ToggleCampaignStatusPayload{
 		Status: body.Status,
 	}
@@ -1196,6 +1252,7 @@ func BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignSt
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }
@@ -1203,7 +1260,7 @@ func BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignSt
 // BuildUpdateCampaignBudgetPayload builds the payload for the
 // lfx-v2-campaign-service-briefs update-campaign-budget endpoint from CLI
 // flags.
-func BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBudgetBody *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatch *string) (*lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload, error) {
+func BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBudgetBody *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatch *string, lfxV2CampaignServiceBriefsUpdateCampaignBudgetXSync string) (*lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload, error) {
 	var err error
 	var body UpdateCampaignBudgetRequestBody
 	{
@@ -1268,6 +1325,13 @@ func BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBu
 			ifMatch = lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsUpdateCampaignBudgetXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload{
 		Budget:     body.Budget,
 		BudgetType: body.BudgetType,
@@ -1277,13 +1341,14 @@ func BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBu
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }
 
 // BuildUpdateCampaignBidPayload builds the payload for the
 // lfx-v2-campaign-service-briefs update-campaign-bid endpoint from CLI flags.
-func BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBody *string, lfxV2CampaignServiceBriefsUpdateCampaignBidProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignBidBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignBidBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatch *string) (*lfxv2campaignservicebriefs.UpdateCampaignBidPayload, error) {
+func BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBody *string, lfxV2CampaignServiceBriefsUpdateCampaignBidProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignBidBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignBidBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatch *string, lfxV2CampaignServiceBriefsUpdateCampaignBidXSync string) (*lfxv2campaignservicebriefs.UpdateCampaignBidPayload, error) {
 	var err error
 	var body UpdateCampaignBidRequestBody
 	{
@@ -1350,6 +1415,13 @@ func BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBo
 			ifMatch = lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsUpdateCampaignBidXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.UpdateCampaignBidPayload{
 		Bid:     body.Bid,
 		BidType: body.BidType,
@@ -1359,6 +1431,7 @@ func BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBo
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }
@@ -1366,7 +1439,7 @@ func BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBo
 // BuildUpdateCampaignTargetingPayload builds the payload for the
 // lfx-v2-campaign-service-briefs update-campaign-targeting endpoint from CLI
 // flags.
-func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaignTargetingBody *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatch *string) (*lfxv2campaignservicebriefs.UpdateCampaignTargetingPayload, error) {
+func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaignTargetingBody *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatch *string, lfxV2CampaignServiceBriefsUpdateCampaignTargetingXSync string) (*lfxv2campaignservicebriefs.UpdateCampaignTargetingPayload, error) {
 	var err error
 	var body UpdateCampaignTargetingRequestBody
 	{
@@ -1449,6 +1522,13 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 			ifMatch = lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsUpdateCampaignTargetingXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.UpdateCampaignTargetingPayload{}
 	if body.Targeting != nil {
 		v.Targeting = marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLinkedinTargetingUpdate(body.Targeting)
@@ -1466,6 +1546,7 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }
@@ -2217,7 +2298,7 @@ func BuildToggleMetaAdStatusPayload(lfxV2CampaignServiceBriefsToggleMetaAdStatus
 
 // BuildDeleteCampaignPayload builds the payload for the
 // lfx-v2-campaign-service-briefs delete-campaign endpoint from CLI flags.
-func BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectID *string, lfxV2CampaignServiceBriefsDeleteCampaignBriefID *string, lfxV2CampaignServiceBriefsDeleteCampaignCampaignID *string, lfxV2CampaignServiceBriefsDeleteCampaignBearerToken *string, lfxV2CampaignServiceBriefsDeleteCampaignIfMatch *string) (*lfxv2campaignservicebriefs.DeleteCampaignPayload, error) {
+func BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectID *string, lfxV2CampaignServiceBriefsDeleteCampaignBriefID *string, lfxV2CampaignServiceBriefsDeleteCampaignCampaignID *string, lfxV2CampaignServiceBriefsDeleteCampaignBearerToken *string, lfxV2CampaignServiceBriefsDeleteCampaignIfMatch *string, lfxV2CampaignServiceBriefsDeleteCampaignXSync string) (*lfxv2campaignservicebriefs.DeleteCampaignPayload, error) {
 	var err error
 	var projectID string
 	{
@@ -2260,12 +2341,20 @@ func BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectI
 			ifMatch = lfxV2CampaignServiceBriefsDeleteCampaignIfMatch
 		}
 	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsDeleteCampaignXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
 	v := &lfxv2campaignservicebriefs.DeleteCampaignPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+	v.XSync = xSync
 
 	return v, nil
 }

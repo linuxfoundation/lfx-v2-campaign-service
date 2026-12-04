@@ -54,6 +54,8 @@ type BriefService struct {
 	// indexingDisabled is a CONFIGURATION fact (NATS_URL empty), not an observation of the
 	// publisher: a Noop also appears when the broker is merely unreachable. See DisableIndexing.
 	indexingDisabled bool
+	// indexWaiter honours the X-Sync header (SetIndexWaiter). Nil ignores it.
+	indexWaiter domain.IndexWaiter
 	// eventFetcher and eventParser back FetchEventURL only. Nil in every construction that
 	// does not call SetEventURL, which is why that handler checks them rather than ready().
 	eventFetcher EventFetcher
@@ -382,6 +384,12 @@ func validateProjectSlug(projectID string) error {
 // ─── Briefs ───
 
 func (s *BriefService) CreateBrief(ctx context.Context, p *briefs.CreateBriefPayload) (*briefs.Brief, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "create-brief")
+	res, err := s.createBrief(ctx, p)
+	return xs.finishBrief(ctx, res, err)
+}
+
+func (s *BriefService) createBrief(ctx context.Context, p *briefs.CreateBriefPayload) (*briefs.Brief, error) {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -537,6 +545,12 @@ func (s *BriefService) GetBrief(ctx context.Context, p *briefs.GetBriefPayload) 
 }
 
 func (s *BriefService) UpdateBrief(ctx context.Context, p *briefs.UpdateBriefPayload) (*briefs.Brief, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "update-brief")
+	res, err := s.updateBrief(ctx, p)
+	return xs.finishBrief(ctx, res, err)
+}
+
+func (s *BriefService) updateBrief(ctx context.Context, p *briefs.UpdateBriefPayload) (*briefs.Brief, error) {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -584,6 +598,12 @@ func (s *BriefService) UpdateBrief(ctx context.Context, p *briefs.UpdateBriefPay
 }
 
 func (s *BriefService) ApproveBrief(ctx context.Context, p *briefs.ApproveBriefPayload) (*briefs.Brief, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "approve-brief")
+	res, err := s.approveBrief(ctx, p)
+	return xs.finishBrief(ctx, res, err)
+}
+
+func (s *BriefService) approveBrief(ctx context.Context, p *briefs.ApproveBriefPayload) (*briefs.Brief, error) {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -600,6 +620,14 @@ func (s *BriefService) ApproveBrief(ctx context.Context, p *briefs.ApproveBriefP
 }
 
 func (s *BriefService) DeleteBrief(ctx context.Context, p *briefs.DeleteBriefPayload) error {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "delete-brief")
+	if err := s.deleteBrief(ctx, p); err != nil || xs == nil {
+		return err
+	}
+	return xs.finish(ctx, nil, p.BriefID, nil)
+}
+
+func (s *BriefService) deleteBrief(ctx context.Context, p *briefs.DeleteBriefPayload) error {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return err
@@ -810,6 +838,12 @@ func (s *BriefService) GetCampaign(ctx context.Context, p *briefs.GetCampaignPay
 // the deleter retires it. Binding an unverified id aims all three at whatever campaign happens
 // to carry it, which on an ad platform is somebody's live paid spend.
 func (s *BriefService) AdoptCampaign(ctx context.Context, p *briefs.AdoptCampaignPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "adopt-campaign")
+	res, err := s.adoptCampaign(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) adoptCampaign(ctx context.Context, p *briefs.AdoptCampaignPayload) (*briefs.Campaign, error) {
 	briefRepo, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -1497,6 +1531,12 @@ func defaultMetricsWindowFor(platform model.Provider) model.MetricsWindow {
 }
 
 func (s *BriefService) UpdateCampaign(ctx context.Context, p *briefs.UpdateCampaignPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "update-campaign")
+	res, err := s.updateCampaign(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) updateCampaign(ctx context.Context, p *briefs.UpdateCampaignPayload) (*briefs.Campaign, error) {
 	_, campaignRepo, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -1662,6 +1702,12 @@ const conflictReasonCreativeAssetReferenceMissing = "creative_asset_reference_mi
 // status. Unlike UpdateCampaign (DB-only), the platform call happens FIRST — the row is
 // updated only after the platform confirms, so a persisted "paused" always reflects reality.
 func (s *BriefService) ToggleCampaignStatus(ctx context.Context, p *briefs.ToggleCampaignStatusPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "toggle-campaign-status")
+	res, err := s.toggleCampaignStatus(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.ToggleCampaignStatusPayload) (*briefs.Campaign, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -2112,6 +2158,14 @@ func (s *BriefService) ToggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 // but destroy the sole record needed to find and stop the campaign that is still
 // spending — the audit trail matters most in exactly the case that motivates deleting.
 func (s *BriefService) DeleteCampaign(ctx context.Context, p *briefs.DeleteCampaignPayload) error {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "delete-campaign")
+	if err := s.deleteCampaign(ctx, p); err != nil || xs == nil {
+		return err
+	}
+	return xs.finish(ctx, nil, p.CampaignID, nil)
+}
+
+func (s *BriefService) deleteCampaign(ctx context.Context, p *briefs.DeleteCampaignPayload) error {
 	_, campaignRepo, _, _, err := s.ready()
 	if err != nil {
 		return err

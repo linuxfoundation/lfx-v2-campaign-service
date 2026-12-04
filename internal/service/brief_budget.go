@@ -63,6 +63,12 @@ const microsPerCurrencyUnit = 1_000_000.0
 // from the campaign's current upstream pacing is refused (409), not translated. See the
 // dispatcher's WriteBudget for why.
 func (s *BriefService) UpdateCampaignBudget(ctx context.Context, p *briefs.UpdateCampaignBudgetPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "update-campaign-budget")
+	res, err := s.updateCampaignBudget(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.UpdateCampaignBudgetPayload) (*briefs.Campaign, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err

@@ -1145,6 +1145,11 @@ type AddNegativeKeywordsPayload struct {
 type AdoptCampaignPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
@@ -1187,6 +1192,11 @@ type ApplyKeywordActionsPayload struct {
 type ApproveBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -2414,6 +2424,11 @@ type ConnServiceUnavailableError struct {
 type CreateBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	Brief     *BriefInput
@@ -2578,6 +2593,11 @@ type CreativeSlotGap struct {
 type DeleteBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -2589,6 +2609,11 @@ type DeleteBriefPayload struct {
 type DeleteCampaignPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -2900,6 +2925,30 @@ type GetWizardSessionPayload struct {
 	BriefID string
 	// Wizard session UUID, as returned by plan-start
 	SessionID string
+}
+
+type IndexPendingError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64
+}
+
+type IndexRejectedError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64
 }
 
 type InternalServerError struct {
@@ -3644,6 +3693,11 @@ type StartEmailWizardPlanPayload struct {
 type ToggleCampaignStatusPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3710,6 +3764,11 @@ type UnauthorizedError struct {
 type UpdateBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3724,6 +3783,11 @@ type UpdateBriefPayload struct {
 type UpdateCampaignBidPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3746,6 +3810,11 @@ type UpdateCampaignBidPayload struct {
 type UpdateCampaignBudgetPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3770,6 +3839,11 @@ type UpdateCampaignBudgetPayload struct {
 type UpdateCampaignPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3786,6 +3860,11 @@ type UpdateCampaignPayload struct {
 type UpdateCampaignTargetingPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
@@ -4067,6 +4146,40 @@ func (e *ForbiddenError) ErrorName() string {
 // GoaErrorName returns the error name.
 func (e *ForbiddenError) GoaErrorName() string {
 	return "Forbidden"
+}
+
+// Error returns an error description.
+func (e *IndexPendingError) Error() string {
+	return ""
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *IndexPendingError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *IndexPendingError) GoaErrorName() string {
+	return "IndexPending"
+}
+
+// Error returns an error description.
+func (e *IndexRejectedError) Error() string {
+	return ""
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *IndexRejectedError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *IndexRejectedError) GoaErrorName() string {
+	return "IndexRejected"
 }
 
 // Error returns an error description.

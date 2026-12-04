@@ -1607,6 +1607,12 @@ paths:
                   type: string
                   maxLength: 35
                   pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Create-BriefRequestBody
                   in: body
                   required: true
@@ -1678,6 +1684,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -1685,6 +1699,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -1806,6 +1828,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Update-BriefRequestBody
                   in: body
                   required: true
@@ -1891,6 +1919,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -1898,6 +1934,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -1920,6 +1964,12 @@ paths:
                   required: true
                   type: string
                   format: uuid
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
             responses:
                 "204":
                     description: No Content response.
@@ -1969,6 +2019,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -1976,6 +2034,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -2004,6 +2070,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
             responses:
                 "200":
                     description: OK response.
@@ -2082,6 +2154,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -2089,6 +2169,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -2817,6 +2905,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Update-CampaignRequestBody
                   in: body
                   required: true
@@ -2902,6 +2996,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -2909,6 +3011,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -2942,6 +3052,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
             responses:
                 "204":
                     description: No Content response.
@@ -3005,6 +3121,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -3012,6 +3136,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -3046,6 +3178,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Update-Campaign-BidRequestBody
                   in: body
                   required: true
@@ -3131,6 +3269,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -3138,6 +3284,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -3172,6 +3326,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Update-Campaign-BudgetRequestBody
                   in: body
                   required: true
@@ -3258,6 +3418,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -3265,6 +3433,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -4478,6 +4654,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Toggle-Campaign-StatusRequestBody
                   in: body
                   required: true
@@ -4563,6 +4745,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -4570,6 +4760,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -4606,6 +4804,12 @@ paths:
                   description: If-Match header carrying the current ETag/version
                   required: false
                   type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Update-Campaign-TargetingRequestBody
                   in: body
                   required: true
@@ -4699,6 +4903,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -4706,6 +4918,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -4731,6 +4951,12 @@ paths:
                   required: true
                   type: string
                   format: uuid
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
                 - name: Adopt-CampaignRequestBody
                   in: body
                   required: true
@@ -4810,6 +5036,14 @@ paths:
                         required:
                             - code
                             - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     schema:
@@ -4817,6 +5051,14 @@ paths:
                         required:
                             - code
                             - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
             schemes:
                 - http
             security:
@@ -19980,6 +20222,66 @@ definitions:
             - bounces
             - unsubscribes
             - spam_reports
+    IndexPendingError:
+        title: IndexPendingError
+        type: object
+        properties:
+            code:
+                type: string
+                description: HTTP status code
+                example: "504"
+            id:
+                type: string
+                description: The brief or campaign the write addressed; for a create, the new id
+                example: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+            message:
+                type: string
+                description: Error message
+                example: saved, but the search index did not confirm the update within 10s; it will appear shortly
+            version:
+                type: integer
+                description: The resource's version after the write, the value a success ETag would carry. Absent for a delete.
+                example: 4
+                format: int64
+        example:
+            code: "504"
+            id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+            message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+            version: 4
+        required:
+            - code
+            - message
+            - id
+    IndexRejectedError:
+        title: IndexRejectedError
+        type: object
+        properties:
+            code:
+                type: string
+                description: HTTP status code
+                example: "502"
+            id:
+                type: string
+                description: The brief or campaign the write addressed; for a create, the new id
+                example: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+            message:
+                type: string
+                description: Error message
+                example: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+            version:
+                type: integer
+                description: The resource's version after the write, the value a success ETag would carry. Absent for a delete.
+                example: 4
+                format: int64
+        example:
+            code: "502"
+            id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+            message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+            version: 4
+        required:
+            - code
+            - message
+            - id
     InternalServerError:
         title: InternalServerError
         type: object
