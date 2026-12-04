@@ -223,7 +223,7 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 	if err != nil {
 		return 0, 0, err
 	}
-	published, rejected = r.deliverClaimed(ctx, claimed, deliver)
+	published, rejected, _ = r.deliverClaimed(ctx, claimed, deliver)
 	return published, rejected, nil
 }
 
@@ -235,7 +235,10 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 // row for the same resource, or leased by a peer, is not claimed, and the caller waits for it
 // instead. That is what keeps a resource's updates in order whichever sender delivers them.
 //
-// claimed is how many rows were claimed and delivered.
+// A row still claimed when ctx ends is released unsent rather than left to its lease: nothing
+// reached the indexer, and a held lease would hold back the resource's later rows for all of it.
+//
+// claimed is how many rows were claimed.
 func (r *OutboxRepo) DeliverIndexMessagesByID(
 	ctx context.Context,
 	ids []int64,
@@ -249,16 +252,23 @@ func (r *OutboxRepo) DeliverIndexMessagesByID(
 	if err != nil {
 		return 0, err
 	}
-	r.deliverClaimed(ctx, rows, deliver)
+	_, _, reached := r.deliverClaimed(ctx, rows, deliver)
+	for _, c := range rows[reached:] {
+		if _, serr := r.settle(ctx, c, model.ErrIndexDeliveryNotSent); serr != nil {
+			slog.WarnContext(ctx, "failed to release an unsent index message (its lease expires on its own)",
+				"message_id", c.msg.ID, "error", serr)
+		}
+	}
 	return len(rows), nil
 }
 
-// deliverClaimed delivers claimed rows in order and settles each one.
+// deliverClaimed delivers claimed rows in order and settles each one. reached is how many rows
+// it got to before ctx ended; the rest are still claimed.
 func (r *OutboxRepo) deliverClaimed(
 	ctx context.Context,
 	claimed []claimedRow,
 	deliver func(context.Context, *model.OutboxMessage) error,
-) (published, rejected int) {
+) (published, rejected, reached int) {
 	// PHASE 2 — publish, with NO transaction and NO pool connection held.
 	//
 	// deliver is a NATS request/reply that waits on the indexer, and the pass budget allows up to
@@ -273,6 +283,7 @@ func (r *OutboxRepo) deliverClaimed(
 		if ctx.Err() != nil {
 			break
 		}
+		reached++
 		derr := deliver(ctx, c.msg)
 
 		// PHASE 3 — retire, in its own short transaction, guarded on still holding the lease.
@@ -296,7 +307,7 @@ func (r *OutboxRepo) deliverClaimed(
 			rejected++
 		}
 	}
-	return published, rejected
+	return published, rejected, reached
 }
 
 // claimedRow pairs a claimed message with the lease token that authorises retiring it.
@@ -381,6 +392,10 @@ func (r *OutboxRepo) settle(ctx context.Context, c claimedRow, deliverErr error)
 	case errors.Is(deliverErr, model.ErrIndexDeliveryAbandoned):
 		if aerr := recordAbandonedTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); aerr != nil {
 			return false, fmt.Errorf("record index message %d abandoned: %w", c.msg.ID, aerr)
+		}
+	case errors.Is(deliverErr, model.ErrIndexDeliveryNotSent):
+		if _, rerr := tx.Exec(settleCtx, releaseUnsentSQL, c.msg.ID, c.owner); rerr != nil {
+			return false, fmt.Errorf("release unsent index message %d: %w", c.msg.ID, rerr)
 		}
 	default:
 		if rerr := recordFailureTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); rerr != nil {
@@ -478,6 +493,19 @@ func recordAbandonedTx(ctx context.Context, tx pgx.Tx, id int64, cause, leaseOwn
 	_, err := tx.Exec(ctx, recordAbandonedSQL, id, truncateErr(cause), leaseOwner)
 	return err
 }
+
+// releaseUnsentSQL hands back a claimed row that was never sent. Unlike recordFailureSQL it
+// counts no attempt and stamps no attempt time, so the row serves no backoff: nothing reached the
+// indexer, and the row is claimable again at once.
+//
+// Guarded on the lease like the other settle writes, for the same reason.
+const releaseUnsentSQL = `UPDATE index_outbox
+	SET leased_until = NULL,
+	    leased_by = NULL
+	WHERE id = $1
+	  AND published_at IS NULL
+	  AND leased_by = $2
+	  AND leased_until > clock_timestamp()`
 
 // markFailedSQL moves a row the indexer REJECTED to failed. The claim and the predecessor check
 // both skip failed rows (see drainClaimQuery), so it is never sent again and no longer holds back

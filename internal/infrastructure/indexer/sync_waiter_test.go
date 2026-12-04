@@ -100,6 +100,8 @@ func (o *waitOutbox) DeliverIndexMessagesByID(ctx context.Context, ids []int64, 
 			r.state, r.settledAs = model.OutboxRowFailed, "rejected"
 		case errors.Is(err, model.ErrIndexDeliveryAbandoned):
 			r.settledAs, r.peerLeased = "abandoned", true // the lease is kept
+		case errors.Is(err, model.ErrIndexDeliveryNotSent):
+			r.settledAs = "released"
 		default:
 			r.settledAs = "retry"
 		}
@@ -335,7 +337,7 @@ func TestWaitForIndex_ARequestEndingDuringTheProjectLookupLeavesNoFailureCached(
 	time.AfterFunc(50*time.Millisecond, cancel)
 
 	assert.Equal(t, domain.IndexWaitPending, r.WaitForIndex(ctx, []int64{1}).Outcome)
-	out.requireSettledAs(t, 1, "retry")
+	out.requireSettledAs(t, 1, "released")
 	assert.Zero(t, got.count(), "nothing is sent for a request that has ended")
 
 	uid, err := r.projectUID(context.Background(), "cncf")
@@ -345,7 +347,7 @@ func TestWaitForIndex_ARequestEndingDuringTheProjectLookupLeavesNoFailureCached(
 }
 
 // The stamp is detached and bounded only by the resolver, so a slow project lookup must not hold
-// the answer past the wait. The row is settled once the lookup returns, and nothing is sent.
+// the answer past the wait. The row is released unsent once the lookup returns.
 func TestWaitForIndex_ASlowProjectLookupDoesNotHoldTheAnswerPastTheWait(t *testing.T) {
 	row := campaignRow(1, "c1", "cncf")
 	row.SyncRequested = true
@@ -359,8 +361,61 @@ func TestWaitForIndex_ASlowProjectLookupDoesNotHoldTheAnswerPastTheWait(t *testi
 	assert.Equal(t, domain.IndexWaitPending, res.Outcome)
 	assert.Contains(t, res.Reason, "500ms")
 	assert.Less(t, time.Since(start), 800*time.Millisecond, "the answer must come when the wait ends")
-	out.requireSettledAs(t, 1, "retry")
+	out.requireSettledAs(t, 1, "released")
 	assert.Zero(t, got.count(), "a row stamped after the wait ended is not sent")
+}
+
+// A lookup that leaves less than syncMinSend of the wait is not followed by a send: the request
+// could not get its reply in time, and a cut-short send would keep the row's lease.
+func TestWaitForIndex_AStampLeavingTooLittleWaitReleasesTheRowUnsent(t *testing.T) {
+	row := campaignRow(1, "c1", "cncf")
+	row.SyncRequested = true
+	out := &waitOutbox{rows: []*waitRow{{msg: row}}}
+	r, got := waitRelay(t, out, "OK", 600*time.Millisecond)
+	r.WithProjectUIDResolver(&slowResolver{delay: 450 * time.Millisecond})
+
+	res := r.WaitForIndex(context.Background(), []int64{1})
+
+	assert.Equal(t, domain.IndexWaitPending, res.Outcome)
+	assert.Equal(t, "the search index did not confirm the update within 600ms", res.Reason,
+		"an unsent row is the wait running out, not a failed send")
+	out.requireSettledAs(t, 1, "released")
+	assert.Zero(t, got.count())
+}
+
+// The wait is cut so the write as a whole answers within the budget: time the write spent
+// before its rows were queued (an ad platform call) comes out of the wait.
+func TestWaitForIndex_TimeSpentBeforeTheWaitComesOutOfTheBudget(t *testing.T) {
+	out := &waitOutbox{}
+	out.add(1, ObjectTypeBrief, "b1").peerLeased = true
+	r, _ := waitRelay(t, out, "OK", 5*time.Second)
+	r.syncBudget = 700 * time.Millisecond
+	ctx, _ := domain.WithIndexWait(context.Background())
+	time.Sleep(400 * time.Millisecond)
+
+	start := time.Now()
+	res := r.WaitForIndex(ctx, []int64{1})
+
+	assert.Equal(t, domain.IndexWaitPending, res.Outcome)
+	assert.InDelta(t, 300*time.Millisecond, time.Since(start), float64(150*time.Millisecond))
+	assert.Equal(t, "the search index did not confirm the update within 300ms", res.Reason)
+}
+
+// A write that used the whole budget before its rows were queued answers at once.
+func TestWaitForIndex_AWriteThatUsedTheBudgetAnswersAtOnce(t *testing.T) {
+	out := &waitOutbox{}
+	out.add(1, ObjectTypeBrief, "b1").peerLeased = true
+	r, got := waitRelay(t, out, "OK", 5*time.Second)
+	r.syncBudget = 100 * time.Millisecond
+	ctx, _ := domain.WithIndexWait(context.Background())
+	time.Sleep(150 * time.Millisecond)
+
+	start := time.Now()
+	res := r.WaitForIndex(ctx, []int64{1})
+
+	assert.Equal(t, domain.IndexWaitPending, res.Outcome)
+	assert.Less(t, time.Since(start), 100*time.Millisecond)
+	assert.Zero(t, got.count())
 }
 
 // stuckStatesOutbox never answers a state read until its context ends.

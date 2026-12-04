@@ -18,6 +18,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/accesscheck"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // OutboxReader is the outbox slice the relay needs. An interface so the relay is testable
@@ -146,6 +147,9 @@ type Relay struct {
 
 	// syncWait bounds an X-Sync request's wait (see WithSyncWait).
 	syncWait time.Duration
+	// syncBudget bounds an X-Sync write from its start to its answer: constants.MaxIndexerSyncWait,
+	// a field so a test can shorten it.
+	syncBudget time.Duration
 }
 
 type cachedUID struct {
@@ -163,7 +167,8 @@ func NewRelay(outbox OutboxReader, pub RawPublisher, authorization string) *Rela
 		wait = pub.RequestWait()
 	}
 	pass, lease := relaySizes(wait)
-	return &Relay{outbox: outbox, pub: pub, authorization: authorization, passTimeout: pass, lease: lease}
+	return &Relay{outbox: outbox, pub: pub, authorization: authorization, passTimeout: pass, lease: lease,
+		syncBudget: constants.MaxIndexerSyncWait}
 }
 
 // WithProjectUIDResolver makes the relay key every message's FGA checks on the project UID

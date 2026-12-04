@@ -420,7 +420,10 @@ methods (`design/brief.go`, `xSyncAttr` / `indexWaitErrors` / `indexWaitResponse
   the payload: the legacy `lfx.index.*` subject rejects it.
 - **The wait.** `INDEXER_SYNC_WAIT`, default 10s (the indexer-service demo's `WAIT_TIMEOUT`).
   It is one total for all of the write's rows. Values above 30s, LFX One's API client timeout,
-  are held to 30s. It is separate from `INDEXER_REQUEST_TIMEOUT`, the relay's per-request wait.
+  are held to 30s. The 30s also bounds the whole write: the wait is cut so the request answers
+  within 30s of the service method starting (`IndexWait.Started`), because the four campaign
+  updates that call an ad platform first can spend seconds there. It is separate from
+  `INDEXER_REQUEST_TIMEOUT`, the relay's per-request wait.
 - **Answers.** Every row published: the normal success. Any row failed (by this request or a
   peer): `502` `IndexRejected`. The wait ended, or this request's own send got a transient or
   unexpected reply: `504` `IndexPending`, answered at once without retrying inside the wait. In
@@ -439,6 +442,12 @@ methods (`design/brief.go`, `xSyncAttr` / `indexWaitErrors` / `indexWaitResponse
   the background under its own bounds. Without this, the stamp (5s), settle (5s) and read (1s)
   could hold a 30s wait about 11s past LFX One's 30s client timeout.
   `TestWaitForIndex_ASlowProjectLookupDoesNotHoldTheAnswerPastTheWait` pins it.
+- **A claimed row that is not sent is released.** A row is claimed only with at least 250ms
+  (`syncMinSend`) left, and sent only if that much is still left after the stamp. A row given
+  up in between, or still claimed when the wait ends, is settled with
+  `model.ErrIndexDeliveryNotSent` (`releaseUnsentSQL`): the lease is released and no attempt
+  or backoff is charged, so neither the row nor its resource's later rows wait out a lease
+  for a request that never went out. `TestLiveDeliverByIDReleasesRowsItDidNotSend` pins it.
 - **Rolling upgrades.** A pod on the previous release does not know `sync_requested`, so it can
   send a waiting request's row without `sync`. The indexer still replies `OK` before the row is
   marked published, so the answer still waits for the indexer, but the document may become

@@ -7,6 +7,7 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"time"
 )
 
 // IndexWait collects the outbox rows one X-Sync request writes, so the request can wait for the
@@ -17,17 +18,21 @@ import (
 // methods that queue index updates need no change. An id from a transaction that later rolled
 // back names no row; the waiter ignores it.
 type IndexWait struct {
-	mu  sync.Mutex
-	ids []int64
+	started time.Time
+	mu      sync.Mutex
+	ids     []int64
 }
 
 type indexWaitKey struct{}
 
-// WithIndexWait returns ctx carrying a new, empty IndexWait.
+// WithIndexWait returns ctx carrying a new, empty IndexWait started now.
 func WithIndexWait(ctx context.Context) (context.Context, *IndexWait) {
-	w := &IndexWait{}
+	w := &IndexWait{started: time.Now()}
 	return context.WithValue(ctx, indexWaitKey{}, w), w
 }
+
+// Started is when the write began, which bounds how long its wait may run.
+func (w *IndexWait) Started() time.Time { return w.started }
 
 // IndexWaitFrom returns the IndexWait on ctx, or nil when the request did not ask to wait.
 func IndexWaitFrom(ctx context.Context) *IndexWait {

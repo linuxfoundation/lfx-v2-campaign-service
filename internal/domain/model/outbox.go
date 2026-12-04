@@ -20,6 +20,11 @@ var ErrIndexMessageRejected = errors.New("index message rejected by the indexer"
 // it.
 var ErrIndexDeliveryAbandoned = errors.New("index request abandoned before its wait ran out")
 
+// ErrIndexDeliveryNotSent marks a claimed row given up before its request was sent (an X-Sync
+// wait that ended, or had too little left to send). Nothing reached the indexer, so the outbox
+// releases the lease without counting an attempt.
+var ErrIndexDeliveryNotSent = errors.New("index request not sent")
+
 // OutboxMessage is a pending Query Service index message.
 //
 // It carries the fully-marshalled Payload rather than the resource, so the relay never

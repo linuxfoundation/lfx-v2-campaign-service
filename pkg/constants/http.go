@@ -314,6 +314,7 @@ const UploadHandlerHeadroom = 30 * time.Second
 // indexer-service demo's WAIT_TIMEOUT.
 const DefaultIndexerSyncWait = 10 * time.Second
 
-// MaxIndexerSyncWait bounds INDEXER_SYNC_WAIT. LFX One's API client gives up after 30s, so a
-// longer wait would answer nobody.
+// MaxIndexerSyncWait bounds INDEXER_SYNC_WAIT, and also the write as a whole: a wait is cut so
+// the request answers within this long of the write starting. LFX One's API client gives up
+// after 30s, so a later answer would reach nobody.
 const MaxIndexerSyncWait = 30 * time.Second

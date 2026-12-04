@@ -33,8 +33,9 @@ type IndexWaitOutbox interface {
 const syncPollInterval = 200 * time.Millisecond
 
 // syncMinSend is the least wait worth starting a request with. A row is claimed only when at
-// least this much is left, so every row the waiter claims is sent: a claimed row that was not
-// sent would be charged a failed attempt and its backoff.
+// least this much is left, and sent only when this much is still left after its stamp, whose
+// project lookup is bounded by the resolver rather than by the wait. A row given up between the
+// two is released unsent (model.ErrIndexDeliveryNotSent), with no attempt or backoff charged.
 const syncMinSend = 250 * time.Millisecond
 
 // syncStateReadTimeout bounds one read of a wait's rows. The read is detached from the request,
@@ -94,6 +95,9 @@ func (r *Relay) IndexWaitEnabled() (bool, string) {
 // so waiting for them would hold a 30s wait past a caller's 30s timeout. The step finishes in
 // the background and settles the row as it would have; a process that exits first leaves the
 // row pending or leased, and the relay delivers it.
+//
+// When ctx carries the request's domain.IndexWait, the wait is also cut so the request answers
+// within constants.MaxIndexerSyncWait of the write starting.
 func (r *Relay) WaitForIndex(ctx context.Context, ids []int64) domain.IndexWaitResult {
 	if len(ids) == 0 {
 		return domain.IndexWaitResult{Outcome: domain.IndexWaitPublished}
@@ -102,6 +106,11 @@ func (r *Relay) WaitForIndex(ctx context.Context, ids []int64) domain.IndexWaitR
 		return domain.IndexWaitResult{Outcome: domain.IndexWaitPending, Reason: reason}
 	}
 	wait := r.effectiveSyncWait()
+	if iw := domain.IndexWaitFrom(ctx); iw != nil {
+		// The cap is the caller's whole timeout, and a write can spend seconds on an ad platform
+		// before its rows are queued.
+		wait = max(0, min(wait, r.syncBudget-time.Since(iw.Started())))
+	}
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	w := &syncWait{relay: r, outbox: r.outbox.(IndexWaitOutbox), rq: r.requester(), wait: wait}
@@ -221,8 +230,8 @@ func (w *syncWait) deliver(ctx context.Context, m *model.OutboxMessage) error {
 		w.noteSendErr(err)
 		return err
 	}
-	if err := ctx.Err(); err != nil {
-		return err
+	if !w.hasTimeToSend(ctx) {
+		return model.ErrIndexDeliveryNotSent
 	}
 	deadline, _ := ctx.Deadline()
 	sendCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
@@ -236,7 +245,7 @@ func (w *syncWait) deliver(ctx context.Context, m *model.OutboxMessage) error {
 
 func (w *syncWait) noteSendErr(err error) {
 	switch {
-	case err == nil, errors.Is(err, model.ErrIndexDeliveryAbandoned):
+	case err == nil, errors.Is(err, model.ErrIndexDeliveryAbandoned), errors.Is(err, model.ErrIndexDeliveryNotSent):
 	case errors.Is(err, model.ErrIndexMessageRejected):
 		if w.rejectErr == nil {
 			w.rejectErr = err
@@ -266,7 +275,7 @@ func (w *syncWait) rejected() domain.IndexWaitResult {
 }
 
 func (w *syncWait) timedOut() domain.IndexWaitResult {
-	return w.pending(fmt.Sprintf("the search index did not confirm the update within %s", w.wait))
+	return w.pending(fmt.Sprintf("the search index did not confirm the update within %s", w.wait.Round(100*time.Millisecond)))
 }
 
 func (w *syncWait) pending(reason string) domain.IndexWaitResult {

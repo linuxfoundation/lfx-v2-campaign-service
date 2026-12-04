@@ -211,6 +211,45 @@ func TestLiveDeliverByIDSettlesLikeTheRelay(t *testing.T) {
 	}
 }
 
+// A row the deliverer gives up unsent, and a row still claimed when the request ends, are both
+// released with no attempt counted: nothing reached the indexer, so neither the row nor its
+// resource's later rows may wait out the lease or a backoff.
+func TestLiveDeliverByIDReleasesRowsItDidNotSend(t *testing.T) {
+	pool := scratchOutboxPool(context.Background(), t)
+	repo := postgres.NewOutboxRepo(&postgres.Pool{Pool: pool})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	givenUp := insertOutboxRow(ctx, t, pool, dbtest.UniqueID(t, "given-up"), indexer.ActionUpdated)
+	unreached := insertOutboxRow(ctx, t, pool, dbtest.UniqueID(t, "unreached"), indexer.ActionUpdated)
+
+	var delivered []int64
+	n, err := repo.DeliverIndexMessagesByID(ctx, []int64{givenUp, unreached}, 300*time.Second,
+		func(_ context.Context, m *model.OutboxMessage) error {
+			delivered = append(delivered, m.ID)
+			cancel()
+			return model.ErrIndexDeliveryNotSent
+		})
+	if err != nil || n != 2 {
+		t.Fatalf("deliver by id = (%d, %v), want two rows claimed", n, err)
+	}
+	if len(delivered) != 1 || delivered[0] != givenUp {
+		t.Fatalf("delivered %v, want only %d before the request ended", delivered, givenUp)
+	}
+
+	for _, id := range []int64{givenUp, unreached} {
+		var leased, attempted bool
+		var attempts int
+		if err := pool.QueryRow(context.Background(), `SELECT leased_by IS NOT NULL, last_attempt_at IS NOT NULL, attempts
+			FROM index_outbox WHERE id = $1`, id).Scan(&leased, &attempted, &attempts); err != nil {
+			t.Fatalf("read row %d: %v", id, err)
+		}
+		if leased || attempted || attempts != 0 {
+			t.Errorf("row %d: leased=%v attempted=%v attempts=%d, want released with no attempt", id, leased, attempted, attempts)
+		}
+	}
+}
+
 // An id with no row (its transaction rolled back) is absent from the states, and an empty list
 // asks nothing.
 func TestLiveIndexMessageStatesOmitsMissingRows(t *testing.T) {
