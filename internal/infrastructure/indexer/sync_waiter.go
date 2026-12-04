@@ -88,6 +88,12 @@ func (r *Relay) IndexWaitEnabled() (bool, string) {
 // Rejected means at least one row is failed, by this waiter or a peer. Pending means the wait
 // ended, or this waiter's own send got a reply other than OK or rejected; the row stays queued
 // and the relay delivers it.
+//
+// The answer comes when the wait ends even if a step is still running. A step's stamp, settle
+// and state read are detached from the request and bounded on their own (together about 11s),
+// so waiting for them would hold a 30s wait past a caller's 30s timeout. The step finishes in
+// the background and settles the row as it would have; a process that exits first leaves the
+// row pending or leased, and the relay delivers it.
 func (r *Relay) WaitForIndex(ctx context.Context, ids []int64) domain.IndexWaitResult {
 	if len(ids) == 0 {
 		return domain.IndexWaitResult{Outcome: domain.IndexWaitPublished}
@@ -100,9 +106,26 @@ func (r *Relay) WaitForIndex(ctx context.Context, ids []int64) domain.IndexWaitR
 	defer cancel()
 	w := &syncWait{relay: r, outbox: r.outbox.(IndexWaitOutbox), rq: r.requester(), wait: wait}
 
+	result := make(chan domain.IndexWaitResult, 1)
+	go func() { result <- w.run(ctx, slices.Clone(ids)) }()
+	select {
+	case res := <-result:
+		return res
+	case <-ctx.Done():
+		select {
+		case res := <-result:
+			return res
+		default:
+			return w.timedOut()
+		}
+	}
+}
+
+// run polls until the rows have an answer or the wait ends. Only its goroutine touches w's
+// send results.
+func (w *syncWait) run(ctx context.Context, remaining []int64) domain.IndexWaitResult {
 	ticker := time.NewTicker(syncPollInterval)
 	defer ticker.Stop()
-	remaining := slices.Clone(ids)
 	for {
 		var res domain.IndexWaitResult
 		var done bool

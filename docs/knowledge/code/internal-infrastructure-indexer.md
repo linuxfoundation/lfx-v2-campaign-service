@@ -434,7 +434,16 @@ methods (`design/brief.go`, `xSyncAttr` / `indexWaitErrors` / `indexWaitResponse
   lookup is cached for the relay too and a cached cancellation would fail every row of the
   project for 30s; the resolver bounds each lookup (5s). Each read of the rows' states is
   detached and bounded at 1s (`syncStateReadTimeout`), so a stuck pool cannot hold the handler
-  past the wait.
+  past the wait. The polling runs in its own goroutine, and `WaitForIndex` answers `504` when
+  the wait ends even if a stamp, send, settle or read is still running; that step finishes in
+  the background under its own bounds. Without this, the stamp (5s), settle (5s) and read (1s)
+  could hold a 30s wait about 11s past LFX One's 30s client timeout.
+  `TestWaitForIndex_ASlowProjectLookupDoesNotHoldTheAnswerPastTheWait` pins it.
+- **Rolling upgrades.** A pod on the previous release does not know `sync_requested`, so it can
+  send a waiting request's row without `sync`. The indexer still replies `OK` before the row is
+  marked published, so the answer still waits for the indexer, but the document may become
+  searchable only after OpenSearch's next refresh rather than at once. Callers should start
+  sending `X-Sync` only once every pod runs this release.
 - **An inline timeout keeps the lease.** With a wait shorter than `INDEXER_REQUEST_TIMEOUT`, no
   reply within it is `ErrIndexDeliveryAbandoned`, not a retry: the indexer has not given up on
   the request, so the row keeps the relay's lease (`recordAbandonedSQL`; one request wait plus

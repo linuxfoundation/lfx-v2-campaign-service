@@ -56,6 +56,17 @@ func (o *waitOutbox) row(id int64) *waitRow {
 	return nil
 }
 
+// requireSettledAs waits for row id to be settled as want: a step still running when the wait
+// ends settles its row after WaitForIndex has answered.
+func (o *waitOutbox) requireSettledAs(t *testing.T, id int64, want string) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		return o.row(id).settledAs == want
+	}, 3*time.Second, 10*time.Millisecond, "row %d is never settled as %s", id, want)
+}
+
 func (o *waitOutbox) claimable(r *waitRow) bool {
 	if r.state != model.OutboxRowPending || r.peerLeased {
 		return false
@@ -258,8 +269,8 @@ func TestWaitForIndex_NoReplyIsPendingAndKeepsTheLease(t *testing.T) {
 	assert.Equal(t, domain.IndexWaitPending, res.Outcome)
 	assert.Contains(t, res.Reason, "600ms")
 	assert.Less(t, time.Since(start), 1500*time.Millisecond)
+	out.requireSettledAs(t, 1, "abandoned")
 	assert.Equal(t, 1, got.count())
-	assert.Equal(t, "abandoned", out.row(1).settledAs)
 }
 
 // A request that ends mid-send, as one does when shutdown closes its connection (the HTTP drain
@@ -277,8 +288,8 @@ func TestWaitForIndex_ARequestEndingMidSendIsPendingAndKeepsTheLease(t *testing.
 
 	assert.Equal(t, domain.IndexWaitPending, res.Outcome)
 	assert.Less(t, time.Since(start), 1500*time.Millisecond, "the send must not outlive the request")
+	out.requireSettledAs(t, 1, "abandoned")
 	assert.Equal(t, 1, got.count())
-	assert.Equal(t, "abandoned", out.row(1).settledAs)
 }
 
 // With nothing claimable and nothing settling, the wait ends on time without sending.
@@ -324,13 +335,32 @@ func TestWaitForIndex_ARequestEndingDuringTheProjectLookupLeavesNoFailureCached(
 	time.AfterFunc(50*time.Millisecond, cancel)
 
 	assert.Equal(t, domain.IndexWaitPending, r.WaitForIndex(ctx, []int64{1}).Outcome)
+	out.requireSettledAs(t, 1, "retry")
 	assert.Zero(t, got.count(), "nothing is sent for a request that has ended")
-	assert.Equal(t, "retry", out.row(1).settledAs)
 
 	uid, err := r.projectUID(context.Background(), "cncf")
 	require.NoError(t, err, "the relay's next lookup must not be answered with the request's cancellation")
 	assert.Equal(t, relayTestUID, uid)
 	assert.Equal(t, 1, res.calls, "the completed lookup is cached")
+}
+
+// The stamp is detached and bounded only by the resolver, so a slow project lookup must not hold
+// the answer past the wait. The row is settled once the lookup returns, and nothing is sent.
+func TestWaitForIndex_ASlowProjectLookupDoesNotHoldTheAnswerPastTheWait(t *testing.T) {
+	row := campaignRow(1, "c1", "cncf")
+	row.SyncRequested = true
+	out := &waitOutbox{rows: []*waitRow{{msg: row}}}
+	r, got := waitRelay(t, out, "OK", 500*time.Millisecond)
+	r.WithProjectUIDResolver(&slowResolver{delay: 2 * time.Second})
+
+	start := time.Now()
+	res := r.WaitForIndex(context.Background(), []int64{1})
+
+	assert.Equal(t, domain.IndexWaitPending, res.Outcome)
+	assert.Contains(t, res.Reason, "500ms")
+	assert.Less(t, time.Since(start), 800*time.Millisecond, "the answer must come when the wait ends")
+	out.requireSettledAs(t, 1, "retry")
+	assert.Zero(t, got.count(), "a row stamped after the wait ended is not sent")
 }
 
 // stuckStatesOutbox never answers a state read until its context ends.
