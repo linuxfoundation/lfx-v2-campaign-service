@@ -321,9 +321,15 @@ func (s *credsSource) monitorResolver(accountID string) credsResolver {
 		}
 		if res.fromSystem && !matchesAccount(res.accountID, accountID) {
 			if defect := storedAccountIDDefect(provider, res.accountID); defect != nil {
+				// The reason sentinel is the one the adapters use for the same stored state: no
+				// account id at all is ErrAccountNotSelected, a malformed one ErrProviderConfigInvalid.
+				reason := domain.ErrProviderConfigInvalid
+				if errors.Is(defect, errEmptyStoredAccountID) {
+					reason = domain.ErrAccountNotSelected
+				}
 				return nil, systemOrigin(res.systemScoped(fmt.Errorf(
 					"%w: %w: %s connection for project %s: the LF system row's stored account id cannot address a request: %w",
-					domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, provider, projectID, defect)))
+					domain.ErrConnectionNotUsable, reason, provider, projectID, defect)))
 			}
 			return nil, noOwnConnection(projectID, provider)
 		}
@@ -336,16 +342,25 @@ func (s *credsSource) monitorResolver(accountID string) credsResolver {
 // that does not own the row it describes.
 var errMalformedStoredAccountID = errors.New("the stored account id does not have the provider's account id shape")
 
+// errEmptyStoredAccountID is what storedAccountIDDefect reports for a blank stored id.
+var errEmptyStoredAccountID = errors.New("the stored account id is empty")
+
 // storedAccountIDDefect reports whether a stored, non-empty account id fails the validator its
 // provider applies before addressing a request with it, for the providers whose reads use
 // monitorResolver: Google Ads (googleads.ValidateCustomerID), Meta (meta.ValidateAccountID) and
-// Reddit (reddit.ValidateAccountID). An empty id is left to the adapters, which already report
-// it as ErrAccountNotSelected, and any other provider answers nil, which keeps the 404. Meta is
-// checked in its canonical act_ form, so a bare-digit Meta row is not a defect.
+// Reddit (reddit.ValidateAccountID). A blank id is a defect too (errEmptyStoredAccountID): every
+// caller names a non-empty account, so a blank system row never matches and would otherwise take
+// the 404 before any adapter could report it. Any other provider answers nil, which keeps the
+// 404. Meta is checked in its canonical act_ form, so a bare-digit Meta row is not a defect.
 func storedAccountIDDefect(provider model.Provider, accountID string) error {
+	switch provider {
+	case model.ProviderGoogleAds, model.ProviderMetaAds, model.ProviderRedditAds:
+	default:
+		return nil
+	}
 	id := strings.TrimSpace(accountID)
 	if id == "" {
-		return nil
+		return errEmptyStoredAccountID
 	}
 	var err error
 	switch provider {

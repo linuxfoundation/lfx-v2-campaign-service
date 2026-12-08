@@ -92,7 +92,8 @@ credential reaches several foundations' accounts through its grants (#581),
   Google, Meta and Reddit siblings). On Google Ads, Meta and Reddit, a system row
   whose stored account id fails the provider's validator is not that 404: it is
   the stored-connection defect (`ErrConnectionNotUsable` +
-  `ErrProviderConfigInvalid`, system-scoped), also before any upstream call
+  `ErrProviderConfigInvalid`, system-scoped; `ErrAccountNotSelected` instead when
+  the id is blank), also before any upstream call
   (#709, `TestMonitorResolver_MalformedSystemAccountIsAStoredDefect`).
   Reddit checked this first (round-18 review); LinkedIn and Meta followed,
   and Microsoft and X were built with it, since the property is the shared

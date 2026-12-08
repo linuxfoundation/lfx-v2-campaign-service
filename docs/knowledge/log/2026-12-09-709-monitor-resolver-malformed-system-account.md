@@ -12,8 +12,9 @@ defect on the stored system row (#709, raised on #706).
   (`reddit.ValidateAccountID`). A failing id returns `ErrConnectionNotUsable` +
   `ErrProviderConfigInvalid`, system-scoped (`ErrSystemConnectionNotUsable`,
   `ErrSystemConnectionOrigin`). The message leaves the stored value out.
-- A well-formed id for another account keeps the 404. An empty id is left to the
-  adapters (`ErrAccountNotSelected`).
+- A well-formed id for another account keeps the 404. A blank stored id is the same
+  defect with the adapters' reason for it, `ErrAccountNotSelected` instead of
+  `ErrProviderConfigInvalid` (Cursor Bugbot on #718).
 - Affected reads: the Google Ads (#591), Meta and Reddit (#615) account monitors
   and the Reddit audience and keyword reads (#705). One regression case each, in
   both fallback modes: `TestMonitorResolver_MalformedSystemAccountIsAStoredDefect`.
