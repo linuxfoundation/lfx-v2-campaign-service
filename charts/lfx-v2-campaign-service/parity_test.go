@@ -163,6 +163,11 @@ const googleAudiencesPath = "/projects/:projectId/google-ads/audiences"
 // TestUserListsIsAMarketingOpsRead pins that.
 const userListsPath = "/projects/:projectId/google-ads/user-lists"
 
+// sharedNegativeKeywordListsPath is the Google shared negative keyword list picker (#714). It
+// lists every foundation's ENABLED NEGATIVE_KEYWORDS shared sets on the shared customer, so it is
+// ruled by marketing-ops-api only, and TestSharedNegativeKeywordListsIsAMarketingOpsRead pins that.
+const sharedNegativeKeywordListsPath = "/projects/:projectId/google-ads/shared-negative-keyword-lists"
+
 // TestMetaTargetingSearchIsACampaignManagerRead pins the Meta targeting search (#550) to
 // project-api (campaign_manager): it answers Meta's own taxonomy, identical for every token, so
 // marketing-ops-api must not take it over from the foundation campaign managers who build Meta
@@ -264,7 +269,7 @@ const (
 )
 
 // marketingOpsPaths is every path the marketing-ops-api rule must hold, in order, and nothing else.
-var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath}
+var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath}
 
 // ruleBlock isolates one rendered Heimdall rule (from its `- id: "<id>"` line up to
 // the next `- id:` or EOF) so path/authorizer extraction is scoped to a SINGLE rule.
@@ -402,6 +407,13 @@ func TestLinkedInAdoptableCampaignsIsAMarketingOpsRead(t *testing.T) {
 // campaign_manager (executive_director included) must not reach it.
 func TestUserListsIsAMarketingOpsRead(t *testing.T) {
 	assertMarketingOpsRead(t, userListsPath, "/projects/p1/google-ads/user-lists")
+}
+
+// TestSharedNegativeKeywordListsIsAMarketingOpsRead pins the same for the Google shared negative
+// keyword list picker (#714): on the shared customer it answers every foundation's negative keyword
+// lists, so a campaign_manager (executive_director included) must not reach it.
+func TestSharedNegativeKeywordListsIsAMarketingOpsRead(t *testing.T) {
+	assertMarketingOpsRead(t, sharedNegativeKeywordListsPath, "/projects/p1/google-ads/shared-negative-keyword-lists")
 }
 
 // TestTwitterCustomAudiencesIsAMarketingOpsRead pins the same for the X custom-audience list
@@ -963,6 +975,11 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/reddit-ads/pixels/x", false},
 		{"/projects/p1/google-ads/pixels", false},
 		{"/projects/p1/google-ads/conversion-actions/x", false},
+		// The shared negative keyword list picker (#714): a marketing-ops read at the base path
+		// only, and only for google-ads.
+		{"/projects/p1/google-ads/shared-negative-keyword-lists", true},
+		{"/projects/p1/google-ads/shared-negative-keyword-lists/x", false},
+		{"/projects/p1/microsoft-ads/shared-negative-keyword-lists", false},
 		{"/projects/p1/microsoft-ads/conversion-actions", false},
 		{"/projects/p1/connection-google-ads/conversion-actions", false},
 		{"/projects/p1/microsoft-ads/keywords", true},
