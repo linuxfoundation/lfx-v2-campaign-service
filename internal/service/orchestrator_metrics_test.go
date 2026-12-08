@@ -1436,6 +1436,9 @@ func TestProbeLocalRefusalsCoverTheResolverVocabulary(t *testing.T) {
 		// Never returned alone: noOwnConnection wraps it ALONGSIDE domain.ErrNotFound, which the
 		// gate lists, so every error carrying it is already classified as a local refusal.
 		"ErrConnectionAbsent": "always wrapped together with ErrNotFound, which the gate lists",
+		// Never returned alone: monitorResolver's malformed-system-account defect (#709) wraps it
+		// ALONGSIDE domain.ErrConnectionNotUsable, which the gate lists.
+		"ErrProviderConfigInvalid": "always wrapped together with ErrConnectionNotUsable, which the gate lists",
 	}
 
 	src, err := os.ReadFile(filepath.Join("..", "dispatch", "creds.go"))
