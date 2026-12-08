@@ -140,6 +140,12 @@ func TestDispatchFailureMessage_Classes(t *testing.T) {
 			want:      "reddit-ads refused the request (HTTP 400) before anything was created; nothing was created",
 		},
 		{
+			name:      "5xx with a reason keeps the sentence whole",
+			err:       &preCreateWrap{fmt.Errorf("create: %w", &reasonErr{statusErr{status: 503, body: secretCause}, "reddit error code 503"})},
+			preCreate: true,
+			want:      "reddit-ads answered HTTP 503 (reddit error code 503) before anything was created (a retry may succeed); nothing was created",
+		},
+		{
 			name:      "5xx before anything was created is retryable, not a refusal",
 			err:       &preCreateWrap{fmt.Errorf("geo resolve: %w", &statusErr{status: 503, body: secretCause})},
 			preCreate: true,

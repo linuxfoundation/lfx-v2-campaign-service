@@ -115,9 +115,14 @@ func DispatchFailureMessage(p model.Provider, derr error, preCreate bool) string
 		// the create was refused. 5xx and 429 are the platform declining to answer, which a
 		// retry can clear; any other status is the platform refusing the request.
 		// The platform's own reason, when its client exposes one (domain.UpstreamReason: codes and
-		// field names only, shape-checked), follows the status inside the parentheses.
+		// field names only, shape-checked), is parenthesised after the status: alone on the 5xx/429
+		// sentence, beside the status inside the 4xx sentence's existing parentheses.
 		if status >= 500 || status == http.StatusTooManyRequests {
-			return fmt.Sprintf("%s answered HTTP %d%s before anything was created (a retry may succeed); nothing was created", p, status, upstreamReasonSuffix(derr))
+			reason := ""
+			if r, ok := domain.UpstreamReason(derr); ok {
+				reason = " (" + r + ")"
+			}
+			return fmt.Sprintf("%s answered HTTP %d%s before anything was created (a retry may succeed); nothing was created", p, status, reason)
 		}
 		return fmt.Sprintf("%s refused the request (HTTP %d%s) before anything was created; nothing was created", p, status, upstreamReasonSuffix(derr))
 	}
