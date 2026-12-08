@@ -2722,7 +2722,9 @@ calls `DispatchFailureMessage(p, derr, preCreate)`, which says WHY without quoti
   status (`domain.UpstreamStatusCarrier`, status only): "refused the request (HTTP n) before
   anything was created" for a 4xx, or "answered HTTP n before anything was created (a retry
   may succeed)" for a 5xx or 429. The status may come from a read that preceded the create,
-  so neither sentence says the create was refused → the generic string.
+  so neither sentence says the create was refused. When the client also implements
+  `domain.UpstreamReasonCarrier` (Reddit's `apiError`, #703), `; <reason>` follows the status
+  inside the parentheses, only if `domain.UpstreamReason`'s shape check passes → the generic string.
 - The connection arms precede the refusal arm so that a chain carrying credential-derived text
   can never be echoed, even if someone wraps it as a refusal.
 

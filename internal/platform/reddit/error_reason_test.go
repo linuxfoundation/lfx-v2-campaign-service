@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
 
 // #703: the part of Reddit's error envelope that may leave the process is the code and the
@@ -76,5 +78,9 @@ func TestRequest_4xxErrorCarriesTheSafeReason(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "s3cret") {
 		t.Errorf("err.Error() = %q leaks the response message", err.Error())
+	}
+	// The same reason reaches the async job message through the domain carrier.
+	if got, ok := domain.UpstreamReason(err); !ok || got != "reddit error code 400; refused fields: goal_value" {
+		t.Errorf("domain.UpstreamReason = %q, %v; want the safe reason", got, ok)
 	}
 }

@@ -29,6 +29,15 @@ type statusErr struct {
 func (e *statusErr) Error() string       { return fmt.Sprintf("POST /campaigns -> %d: %s", e.status, e.body) }
 func (e *statusErr) UpstreamStatus() int { return e.status }
 
+// reasonErr is a statusErr whose client also names the platform's reason (domain.UpstreamReasonCarrier),
+// the way Reddit's apiError does (#703).
+type reasonErr struct {
+	statusErr
+	reason string
+}
+
+func (e *reasonErr) UpstreamReason() string { return e.reason }
+
 // preCreateWrap mirrors the dispatchers' notCreated: the orchestrator releases the claim on it.
 type preCreateWrap struct{ err error }
 
@@ -115,6 +124,18 @@ func TestDispatchFailureMessage_Classes(t *testing.T) {
 		{
 			name:      "definite 4xx before anything was created: status only",
 			err:       &preCreateWrap{fmt.Errorf("create: %w", &statusErr{status: 400, body: secretCause})},
+			preCreate: true,
+			want:      "reddit-ads refused the request (HTTP 400) before anything was created; nothing was created",
+		},
+		{
+			name:      "definite 4xx names the platform's reason when its client exposes one (#703)",
+			err:       &preCreateWrap{fmt.Errorf("create: %w", &reasonErr{statusErr{status: 400, body: secretCause}, "reddit error code 400; refused fields: goal_value"})},
+			preCreate: true,
+			want:      "reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) before anything was created; nothing was created",
+		},
+		{
+			name:      "a reason that is not identifier-shaped is dropped",
+			err:       &preCreateWrap{fmt.Errorf("create: %w", &reasonErr{statusErr{status: 400, body: secretCause}, "refused https://api.example/v1?access_token=SECRET"})},
 			preCreate: true,
 			want:      "reddit-ads refused the request (HTTP 400) before anything was created; nothing was created",
 		},

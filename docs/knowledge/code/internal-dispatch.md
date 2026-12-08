@@ -5823,6 +5823,9 @@ same plan (`TestConfigSnapshot_BiddingRoundTripsThroughTheValidator`).
   stays the caller's promise: no caller value formatted unquoted, no upstream text, nothing raised
   after the first upstream write. The google-ads
   client is its one user (see `code/internal-platform-googleads.md` § Pre-flight refusals).
+- `domain.UpstreamReasonCarrier`: `UpstreamReason() string`, the platform's reason built only from
+  vendor error codes and refused field names (Reddit's `apiError.Reason`, #703); read through
+  `domain.UpstreamReason`, which re-checks the shape before `DispatchFailureMessage` renders it.
 - `domain.UpstreamStatusCarrier`: `UpstreamStatus() int` on every client's HTTP error type
   (reddit, linkedin, meta `APIError`, twitter, microsoft, hubspot, and — since the
   dispatch-failure classification fix — google-ads `*apiError`). It exposes the status and

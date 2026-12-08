@@ -1259,6 +1259,10 @@ func safeErrorReason(body string) string {
 // (issue #208) without any path that could reach the body.
 func (e *apiError) UpstreamStatus() int { return e.StatusCode }
 
+// UpstreamReason implements domain.UpstreamReasonCarrier with Reason, so the async create job can
+// say which field Reddit refused (#703) without any path that could reach the body.
+func (e *apiError) UpstreamReason() string { return e.Reason }
+
 func (e *apiError) Error() string {
 	// Deliberately DO NOT include e.Body: the upstream response body is untrusted
 	// and can reflect request material (e.g. the click_url's secret query, or a

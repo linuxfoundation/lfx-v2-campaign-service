@@ -621,7 +621,10 @@ when Reddit's error envelope has them, by `(reddit error code <code>; refused fi
 shape (`redditErrorCodeRe`, `redditErrorFieldRe`); anything else is dropped, at most
 `redditErrorMaxFields` (8) names are kept, and no message is ever included, because Reddit's
 messages can echo request values such as a `destination_url` query. So a refused campaign POST now
-says which field Reddit refused without exposing the body.
+says which field Reddit refused without exposing the body. `apiError` also implements
+`domain.UpstreamReasonCarrier`, so `DispatchFailureMessage` puts the same reason in the async job
+error: `reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) …`
+(`domain.UpstreamReason` checks its shape again before it is rendered).
 
 **Scope audit (2026-10-05, LFXV2-2665 Track M3).** The read's only scope filter
 (`configured_status` ACTIVE/PAUSED) matches the BFF, so there is no Google-class scope
