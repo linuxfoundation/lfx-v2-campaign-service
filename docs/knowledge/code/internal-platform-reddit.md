@@ -615,6 +615,14 @@ were throttled`, with `reddit_429`, `budget_refused` and the first 429's `rate_l
 are `Retry-After` and `X-Ratelimit-*` only, numeric values only (`rateLimitHeaders`, kept on
 `apiError.RateLimit` for a 429). The response body is still never logged.
 
+**Error reason (#703).** `apiError.Error()` is `reddit API <method> <path> -> <status>`, followed,
+when Reddit's error envelope has them, by `(reddit error code <code>; refused fields: <f1>, <f2>)`
+(`apiError.Reason`, `safeErrorReason`). The code and each field name must match an identifier
+shape (`redditErrorCodeRe`, `redditErrorFieldRe`); anything else is dropped, at most
+`redditErrorMaxFields` (8) names are kept, and no message is ever included, because Reddit's
+messages can echo request values such as a `destination_url` query. So a refused campaign POST now
+says which field Reddit refused without exposing the body.
+
 **Scope audit (2026-10-05, LFXV2-2665 Track M3).** The read's only scope filter
 (`configured_status` ACTIVE/PAUSED) matches the BFF, so there is no Google-class scope
 defect; five other defects were fixed:
