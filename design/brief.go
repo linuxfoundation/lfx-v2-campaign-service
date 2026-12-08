@@ -2726,7 +2726,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			// TWO success statuses, selected by the `created` Tag, because this upload is
 			// idempotent on (brief_id, checksum) and the two outcomes are genuinely different
 			// events: 201 when this request stored the asset, 200 when an identical upload
-			// already existed and the stored row was returned unchanged. An unconditional 201
+			// already existed and the stored row was returned (unchanged, except that an unset role
+			// is filled from this request, #716). An unconditional 201
 			// told a retrying client it had created a resource when nothing was created.
 			//
 			// The body is the same CreativeAsset in both arms. The `created` attribute IS

@@ -146,7 +146,7 @@ every method, not just the body-bearing ones, because the cap is global middlewa
 the enum only constrains the DECLARED value — the handler re-sniffs the bytes and stores the
 verified type (see [internal/service](internal-service.md)). It responds `201` when THIS request
 stored the asset and `200` when an identical upload already existed and the stored row was
-returned unchanged — the upload is idempotent on `(brief_id, checksum)`, and an unconditional
+returned, unchanged except that an unset `role` is filled from the request (#716) — the upload is idempotent on `(brief_id, checksum)`, and an unconditional
 `201` told a retrying client it had created something when nothing was created. The two statuses
 are selected by the `created` attribute via `Response(StatusCreated, Tag("created","true"))` plus
 a default `Response(StatusOK)`; both share one body shape. The 201 arm also declares

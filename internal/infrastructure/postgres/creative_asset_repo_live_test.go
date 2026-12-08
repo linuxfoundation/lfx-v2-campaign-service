@@ -1218,8 +1218,8 @@ func TestCreativeAssetRepo_DeleteAsset_FreesTheBriefsQuota(t *testing.T) {
 }
 
 // TestCreativeAssetRepo_CreateAsset_StoresRole covers the two first-upload cases (#716): a role
-// is stored and returned as given, and an absent role is stored as NULL (not ”) and read back
-// as the model's empty "unset" by every read.
+// is stored and returned as given, and an absent role is stored as NULL (not the empty string)
+// and read back as the model's empty "unset" by every read.
 func TestCreativeAssetRepo_CreateAsset_StoresRole(t *testing.T) {
 	pool := creativeAssetTestPool(t)
 	ctx := context.Background()
