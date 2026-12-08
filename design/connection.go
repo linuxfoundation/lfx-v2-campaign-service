@@ -1791,8 +1791,8 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 		})
 	})
 
-	// Create-form lookups (design/google_ads_lookups.go): the geo target, user-list and
-	// conversion-action pickers.
+	// Create-form lookups (design/google_ads_lookups.go): the geo target, user-list,
+	// conversion-action, audience and shared negative keyword list pickers.
 	googleAdsLookupMethods()
 	metaAdsLookupMethods()
 	redditAdsLookupMethods()

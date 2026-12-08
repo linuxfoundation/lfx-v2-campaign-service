@@ -3081,6 +3081,19 @@ which is a fact about every row. **Creating** a conversion action is deliberatel
 not offered: it is half a measurement setup, and one created without its site tag
 reports as configured while recording nothing.
 
+`shared_negative_lists_read.go` is the shared negative keyword list picker read (#714), also
+strictly read-only: `ListSharedNegativeKeywordLists(limit)` is one GAQL search on `shared_set`
+filtered in the WHERE clause to `type = 'NEGATIVE_KEYWORDS'` and `status = 'ENABLED'`, ordered by
+name with `LIMIT limit`. The dispatcher passes `MaxSharedNegativeKeywordListRows` (500) + 1 so the
+service can report `truncated`, as `ListUserLists`' callers do. `member_count` (int64, a JSON
+string) is parsed like `sizeForSearch` and left nil when absent. Like `ListConversionActions`, a
+row that cannot be offered fails the whole read: a missing id or resource name, a resource name
+that is not `customers/<this account>/sharedSets/<the row's canonical id>`, or a type or status
+the WHERE clause excluded. So every name it returns passes `validateSharedNegativeKeywordLists`
+and `checkSharedNegativeKeywordListTypes` as of the read. Served as
+`GET /projects/{project_id}/google-ads/shared-negative-keyword-lists` (see the Google Ads
+Targeting Lookups architecture concept).
+
 `audiences.go` is the audience-picker read (#496), also strictly read-only:
 `ListAudiences(kind)` is one GAQL search on `custom_audience`, `combined_audience`,
 `audience` (CUSTOMER scope), `user_interest` (AFFINITY and IN_MARKET) or `custom_interest`

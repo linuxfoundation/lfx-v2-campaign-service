@@ -71,6 +71,7 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    `:projectId` slug (see "Slug-to-UID resolution" below). A single rule covers
    all families because they share the identical authorization. The exceptions are
    `google-ads/conversion-actions`, `google-ads/audiences`, `google-ads/user-lists`,
+   `google-ads/shared-negative-keyword-lists`,
    `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`,
    `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`, `linkedin-ads/audiences`,
    `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences` and
@@ -85,6 +86,7 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
 4. **`marketing-ops-api`** — `GET /projects/:projectId/google-ads/conversion-actions` (#458),
    `GET /projects/:projectId/google-ads/audiences` (#496),
    `GET /projects/:projectId/google-ads/user-lists`,
+   `GET /projects/:projectId/google-ads/shared-negative-keyword-lists` (#714),
    `GET /projects/:projectId/reddit-ads/custom-audiences` (#549),
    `GET /projects/:projectId/reddit-ads/pixels` (#549 gap 10),
    `GET /projects/:projectId/twitter-ads/custom-audiences` (#564),
@@ -94,8 +96,9 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    `GET /projects/:projectId/linkedin-ads/conversions` (#552),
    `GET /projects/:projectId/linkedin-ads/lead-forms` (#664),
    `GET /projects/:projectId/meta-ads/custom-audiences` (#550) and
-   `GET /projects/:projectId/meta-ads/lead-forms` (#550) only. The Google three list every
-   foundation's conversion actions, audiences and user lists on the shared Google Ads customer,
+   `GET /projects/:projectId/meta-ads/lead-forms` (#550) only. The Google four list every
+   foundation's conversion actions, audiences, user lists and shared negative keyword lists on the
+   shared Google Ads customer,
    the Reddit, X and Meta ones every foundation's custom audiences on the shared Reddit, X or
    Meta ad account, and the Microsoft two every foundation's remarketing lists and conversion goals
    on the shared Microsoft Advertising account; the LinkedIn three read the account a LinkedIn create uses, which is the LF system
@@ -114,6 +117,8 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    the singular `google-ads/audience` performance read stays on `project-api`),
    `TestUserListsIsAMarketingOpsRead` does the same for `google-ads/user-lists` (a
    `project-api` read the service refused with 409 on the shared account until 2026-11-05),
+   `TestSharedNegativeKeywordListsIsAMarketingOpsRead` does the same for
+   `google-ads/shared-negative-keyword-lists` (#714),
    `TestLinkedInPickersAreMarketingOpsReads` does the same for the LinkedIn ad-segment and
    conversion-rule pickers `linkedin-ads/audiences` and `linkedin-ads/conversions` (#552) and the
    Lead Gen Form picker `linkedin-ads/lead-forms` (#664: they

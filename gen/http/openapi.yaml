@@ -11830,6 +11830,79 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/google-ads/shared-negative-keyword-lists:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: list-google-ads-shared-negative-keyword-lists lfx-v2-campaign-service-connections
+            description: 'List the ENABLED shared negative keyword lists (shared sets of type NEGATIVE_KEYWORDS) on the Google Ads customer a Google create for this project uses, live from GAQL on shared_set, for picking googleAdsConfig.sharedNegativeKeywordLists (#714). Each resource_name is in exactly the form that field accepts; the field is honoured on Search creates only. Credentials resolve as for a create: the project''s own connection, or the shared LF system credential when it has none (or when the deployment forces the LF account). The Google Ads customer is shared by every foundation, so the response lists EVERY foundation''s negative keyword lists, not only this project''s; like list-google-ads-conversion-actions it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation''s executive director. Sorted by name, capped at 500 with `truncated` set when the customer holds more. A pure read: the only upstream call is googleAds:search, and nothing is persisted.'
+            operationId: lfx-v2-campaign-service-connections#list-google-ads-shared-negative-keyword-lists
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleAdsSharedNegativeKeywordLists'
+                        required:
+                            - account_id
+                            - lists
+                            - list_count
+                            - truncated
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/google-ads/user-lists:
         get:
             tags:
@@ -19575,6 +19648,106 @@ definitions:
             - window
             - rows
             - row_count
+            - truncated
+    GoogleAdsSharedNegativeKeywordList:
+        title: GoogleAdsSharedNegativeKeywordList
+        type: object
+        properties:
+            id:
+                type: string
+                description: The shared set id
+                example: "11223344"
+            member_count:
+                type: integer
+                description: How many keywords the list holds, as Google reports it. Absent when Google sent none.
+                example: 177
+                format: int64
+            name:
+                type: string
+                description: The list's display name. Not an identifier.
+                example: KubeCon brand negatives
+            resource_name:
+                type: string
+                description: customers/{customerId}/sharedSets/{id}, in exactly the form googleAdsConfig.sharedNegativeKeywordLists accepts (Search only). A list attaches only to campaigns on its own customer, which is the account a Google create for this project uses.
+                example: customers/8666746580/sharedSets/11223344
+                pattern: ^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$
+            status:
+                type: string
+                description: 'Always ENABLED: only enabled lists are listed'
+                example: ENABLED
+        example:
+            id: "11223344"
+            member_count: 177
+            name: KubeCon brand negatives
+            resource_name: customers/8666746580/sharedSets/11223344
+            status: ENABLED
+        required:
+            - resource_name
+            - id
+            - name
+            - status
+    GoogleAdsSharedNegativeKeywordLists:
+        title: GoogleAdsSharedNegativeKeywordLists
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The Google Ads customer the lists were read from: the account a Google create for this project uses'
+                example: "8666746580"
+            list_count:
+                type: integer
+                description: How many lists are in `lists`
+                example: 1
+                format: int64
+            lists:
+                type: array
+                items:
+                    $ref: '#/definitions/GoogleAdsSharedNegativeKeywordList'
+                description: The customer's ENABLED NEGATIVE_KEYWORDS shared sets, sorted by name, capped at 500 (see `truncated`). Each resource_name is in exactly the form googleAdsConfig.sharedNegativeKeywordLists accepts (Search only).
+                example:
+                    - id: "11223344"
+                      member_count: 177
+                      name: KubeCon brand negatives
+                      resource_name: customers/8666746580/sharedSets/11223344
+                      status: ENABLED
+                    - id: "11223344"
+                      member_count: 177
+                      name: KubeCon brand negatives
+                      resource_name: customers/8666746580/sharedSets/11223344
+                      status: ENABLED
+                    - id: "11223344"
+                      member_count: 177
+                      name: KubeCon brand negatives
+                      resource_name: customers/8666746580/sharedSets/11223344
+                      status: ENABLED
+            truncated:
+                type: boolean
+                description: True when the customer holds more enabled negative keyword lists than were returned
+                example: false
+        example:
+            account_id: "8666746580"
+            list_count: 1
+            lists:
+                - id: "11223344"
+                  member_count: 177
+                  name: KubeCon brand negatives
+                  resource_name: customers/8666746580/sharedSets/11223344
+                  status: ENABLED
+                - id: "11223344"
+                  member_count: 177
+                  name: KubeCon brand negatives
+                  resource_name: customers/8666746580/sharedSets/11223344
+                  status: ENABLED
+                - id: "11223344"
+                  member_count: 177
+                  name: KubeCon brand negatives
+                  resource_name: customers/8666746580/sharedSets/11223344
+                  status: ENABLED
+            truncated: false
+        required:
+            - account_id
+            - lists
+            - list_count
             - truncated
     GoogleAdsUserList:
         title: GoogleAdsUserList

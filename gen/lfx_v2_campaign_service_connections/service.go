@@ -202,6 +202,22 @@ type Service interface {
 	// endpoint publishes. A pure read: the only upstream call is googleAds:search,
 	// and nothing is persisted.
 	ListGoogleAdsConversionActions(context.Context, *ListGoogleAdsConversionActionsPayload) (res *GoogleAdsConversionActions, err error)
+	// List the ENABLED shared negative keyword lists (shared sets of type
+	// NEGATIVE_KEYWORDS) on the Google Ads customer a Google create for this
+	// project uses, live from GAQL on shared_set, for picking
+	// googleAdsConfig.sharedNegativeKeywordLists (#714). Each resource_name is in
+	// exactly the form that field accepts; the field is honoured on Search creates
+	// only. Credentials resolve as for a create: the project's own connection, or
+	// the shared LF system credential when it has none (or when the deployment
+	// forces the LF account). The Google Ads customer is shared by every
+	// foundation, so the response lists EVERY foundation's negative keyword lists,
+	// not only this project's; like list-google-ads-conversion-actions it is
+	// therefore gated on global_marketing_ops of {project_id} (the LF marketing
+	// team), not campaign_manager, which also admits a foundation's executive
+	// director. Sorted by name, capped at 500 with `truncated` set when the
+	// customer holds more. A pure read: the only upstream call is
+	// googleAds:search, and nothing is persisted.
+	ListGoogleAdsSharedNegativeKeywordLists(context.Context, *ListGoogleAdsSharedNegativeKeywordListsPayload) (res *GoogleAdsSharedNegativeKeywordLists, err error)
 	// List the custom audiences, combined audiences, Audience resources, user
 	// interests or custom interests (one type per call) on the Google Ads customer
 	// a Google create for this project uses, live from GAQL on custom_audience,
@@ -1064,7 +1080,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [91]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [92]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1950,6 +1966,41 @@ type GoogleAdsKeywords struct {
 	Truncated bool
 }
 
+type GoogleAdsSharedNegativeKeywordList struct {
+	// customers/{customerId}/sharedSets/{id}, in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only). A list
+	// attaches only to campaigns on its own customer, which is the account a
+	// Google create for this project uses.
+	ResourceName string
+	// The shared set id
+	ID string
+	// The list's display name. Not an identifier.
+	Name string
+	// How many keywords the list holds, as Google reports it. Absent when Google
+	// sent none.
+	MemberCount *int64
+	// Always ENABLED: only enabled lists are listed
+	Status string
+}
+
+// GoogleAdsSharedNegativeKeywordLists is the result type of the
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists method.
+type GoogleAdsSharedNegativeKeywordLists struct {
+	// The Google Ads customer the lists were read from: the account a Google
+	// create for this project uses
+	AccountID string
+	// The customer's ENABLED NEGATIVE_KEYWORDS shared sets, sorted by name, capped
+	// at 500 (see `truncated`). Each resource_name is in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only).
+	Lists []*GoogleAdsSharedNegativeKeywordList
+	// How many lists are in `lists`
+	ListCount int
+	// True when the customer holds more enabled negative keyword lists than were
+	// returned
+	Truncated bool
+}
+
 type GoogleAdsUserList struct {
 	// customers/{customerId}/userLists/{id}, in exactly the form
 	// googleAdsConfig.audienceSegments accepts (Search and Display). A list
@@ -2535,6 +2586,16 @@ type ListGoogleAdsAudiencesPayload struct {
 // lfx-v2-campaign-service-connections service
 // list-google-ads-conversion-actions method.
 type ListGoogleAdsConversionActionsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists method.
+type ListGoogleAdsSharedNegativeKeywordListsPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
