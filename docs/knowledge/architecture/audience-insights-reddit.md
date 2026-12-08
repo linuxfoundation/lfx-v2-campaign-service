@@ -88,7 +88,9 @@ blocks are Reddit's own.
   project's own connection when it is configured for that account, otherwise the LF system row when
   THAT is, so campaigns created on the LF system account are readable by the project that owns them,
   as its Monitor tab already reads them (#615). The system credential reads only its own account;
-  any other is `ErrNotFound` (404) before a client is built. A scope that records two or more
+  any other is `ErrNotFound` (404) before a client is built, unless the system row's stored account
+  id fails `reddit.ValidateAccountID`: that is the stored-connection defect (`ErrConnectionNotUsable`
+  + `ErrProviderConfigInvalid`, system-scoped), also before a client is built (#709). A scope that records two or more
   accounts gets the 409 below before any credential is looked up, so the answer does not depend on
   the campaigns' order or the connection's state; one that records a single account plus
   unrecorded campaigns resolves by that account and gets the 409 too; one that records no account

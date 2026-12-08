@@ -1032,7 +1032,9 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 // the service (scopeAccountMonitor, filterMonitorRows), and MonitorScopeForAccount refuses a
 // campaign recorded under another account, or under none, with a 409. The rule kept from the
 // refusal: the LF system credential reads only the account the LF system row is configured for;
-// any other account is a 404 (noOwnConnection) before any client is built or request is sent.
+// any other account is a 404 (noOwnConnection) before any client is built or request is sent,
+// unless the system row's stored account id is malformed, which is the system-row defect (#709,
+// credsSource.monitorResolver).
 func (d *RedditDispatcher) resolveMonitorClient(ctx context.Context, projectID string, platform model.Provider, accountID string) (*reddit.Client, error) {
 	client, res, err := d.resolveRedditClientWithCreds(ctx, projectID, platform, d.creds.monitorResolver(accountID))
 	if err != nil {

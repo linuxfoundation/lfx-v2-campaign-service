@@ -340,7 +340,8 @@ var errMalformedStoredAccountID = errors.New("the stored account id does not hav
 // provider applies before addressing a request with it, for the providers whose reads use
 // monitorResolver: Google Ads (googleads.ValidateCustomerID), Meta (meta.ValidateAccountID) and
 // Reddit (reddit.ValidateAccountID). An empty id is left to the adapters, which already report
-// it as ErrAccountNotSelected, and any other provider answers nil, which keeps the 404.
+// it as ErrAccountNotSelected, and any other provider answers nil, which keeps the 404. Meta is
+// checked in its canonical act_ form, so a bare-digit Meta row is not a defect.
 func storedAccountIDDefect(provider model.Provider, accountID string) error {
 	id := strings.TrimSpace(accountID)
 	if id == "" {
@@ -351,7 +352,10 @@ func storedAccountIDDefect(provider model.Provider, accountID string) error {
 	case model.ProviderGoogleAds:
 		err = googleads.ValidateCustomerID(id)
 	case model.ProviderMetaAds:
-		err = meta.ValidateAccountID(id)
+		// The canonical act_ form, because matchesAccount and requireMetaManagedAccount read a
+		// bare-digit row as that account rather than refusing it; only a value that is not an
+		// account id in either spelling is a defect here.
+		err = meta.ValidateAccountID("act_" + trimAccountPrefix(id))
 	case model.ProviderRedditAds:
 		err = reddit.ValidateAccountID(id)
 	}

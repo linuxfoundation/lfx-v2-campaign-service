@@ -1720,7 +1720,8 @@ func (d *MetaDispatcher) resolveMetaDiscoveryClient(ctx context.Context, project
 // filterMonitorRows), and MonitorScopeForAccount refuses one recorded under another account with
 // a 409. The rule kept from the refusal: the LF system credential reads only the account the LF
 // system row is configured for; any other account is a 404 (noOwnConnection) with no upstream
-// call.
+// call, unless the system row's stored account id is malformed, which is the system-row defect
+// (#709, credsSource.monitorResolver).
 func (d *MetaDispatcher) resolveMetaMonitorClient(ctx context.Context, projectID string, platform model.Provider, accountID string) (*meta.Client, *resolved, error) {
 	res, creds, err := d.resolveMetaCredentials(ctx, projectID, platform, d.creds.monitorResolver(accountID))
 	if err != nil {

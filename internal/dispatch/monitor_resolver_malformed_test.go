@@ -93,3 +93,28 @@ func TestMonitorResolver_MalformedSystemAccountIsAStoredDefect(t *testing.T) {
 		})
 	}
 }
+
+// storedAccountIDDefect is a defect only for a non-empty id its provider's validator refuses.
+// Empty ids, providers outside the monitor reads, and a bare-digit Meta id (read elsewhere as
+// act_<digits>) keep the resolver's existing answers.
+func TestStoredAccountIDDefect(t *testing.T) {
+	for _, tc := range []struct {
+		provider model.Provider
+		id       string
+		defect   bool
+	}{
+		{model.ProviderGoogleAds, "8666746580", false},
+		{model.ProviderGoogleAds, "866-674-6580", true},
+		{model.ProviderMetaAds, "act_777", false},
+		{model.ProviderMetaAds, "777", false},
+		{model.ProviderMetaAds, "act_abc", true},
+		{model.ProviderRedditAds, "t2_acct", false},
+		{model.ProviderRedditAds, "bad id", true},
+		{model.ProviderRedditAds, "  ", false},
+		{model.ProviderLinkedInAds, "bad id", false},
+	} {
+		if got := storedAccountIDDefect(tc.provider, tc.id) != nil; got != tc.defect {
+			t.Errorf("storedAccountIDDefect(%s, %q) defect = %v, want %v", tc.provider, tc.id, got, tc.defect)
+		}
+	}
+}

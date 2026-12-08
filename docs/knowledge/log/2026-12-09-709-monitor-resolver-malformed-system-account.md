@@ -7,7 +7,8 @@ matches, so every read on the resolver answered "no connection" for what is a
 defect on the stored system row (#709, raised on #706).
 
 - The mismatch branch now asks `storedAccountIDDefect` first: Google Ads
-  (`googleads.ValidateCustomerID`), Meta (`meta.ValidateAccountID`) and Reddit
+  (`googleads.ValidateCustomerID`), Meta (`meta.ValidateAccountID` on the canonical
+  `act_` form, so a bare-digit row keeps the 404, as `matchesAccount` reads it) and Reddit
   (`reddit.ValidateAccountID`). A failing id returns `ErrConnectionNotUsable` +
   `ErrProviderConfigInvalid`, system-scoped (`ErrSystemConnectionNotUsable`,
   `ErrSystemConnectionOrigin`). The message leaves the stored value out.
