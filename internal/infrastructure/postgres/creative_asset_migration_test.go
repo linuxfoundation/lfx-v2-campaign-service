@@ -113,3 +113,48 @@ func TestDimensionsCheckRejectsAHalfKnownPair(t *testing.T) {
 	assert.Contains(t, stmts, "(width IS NULL AND height IS NULL) OR (width IS NOT NULL AND height IS NOT NULL AND width > 0 AND height > 0)",
 		"without the explicit NOT NULLs the positive arm evaluates to NULL for (1200, NULL), which a CHECK accepts")
 }
+
+// TestMigration000063_IsExpandOnly pins 000063's DDL (#716) the way TestMigration000047 pins
+// 000047's: role is nullable with no default (an N-1 INSERT names it not and must keep working),
+// the CHECK is the named allow-list the model and the upload Enum share, the migration touches
+// creative_assets only, and the down drops only what the up added.
+func TestMigration000063_IsExpandOnly(t *testing.T) {
+	up, err := fs.ReadFile(migrations.FS, "000063_creative_assets_role.up.sql")
+	require.NoError(t, err)
+	stmts := normalizeWS(stripSQLComments(string(up)))
+
+	assert.NotRegexp(t, regexp.MustCompile(`(?i)NOT\s+NULL|DEFAULT`), stmts,
+		"role must stay nullable with no default — NULL is 'unset', and every pre-000063 row is unset")
+	assert.Contains(t, stmts, "ADD COLUMN IF NOT EXISTS role TEXT")
+	assert.Contains(t, stmts, "ADD CONSTRAINT creative_assets_role_check CHECK (role IN ('logo', 'image'))",
+		"the CHECK must be the named allow-list model.IsCreativeAssetRole and the upload Enum share")
+	for _, m := range regexp.MustCompile(`(?i)ALTER\s+TABLE\s+(\w+)`).FindAllStringSubmatch(stmts, -1) {
+		assert.Equal(t, "creative_assets", m[1], "000063 must touch creative_assets only, not %s", m[1])
+	}
+	assert.NotRegexp(t, regexp.MustCompile(`(?i)CREATE\s+(?:UNIQUE\s+)?INDEX`), stmts,
+		"000063 must not add an index; role is never a search predicate")
+
+	down, err := fs.ReadFile(migrations.FS, "000063_creative_assets_role.down.sql")
+	require.NoError(t, err)
+	downStmts := normalizeWS(stripSQLComments(string(down)))
+	assert.Contains(t, downStmts, "DROP CONSTRAINT IF EXISTS creative_assets_role_check")
+	assert.Contains(t, downStmts, "DROP COLUMN IF EXISTS role")
+	assert.NotRegexp(t, regexp.MustCompile(`(?i)DROP\s+TABLE`), downStmts,
+		"the down must not drop creative_assets — the bytes exist nowhere else in this service")
+}
+
+// TestCreativeAssetUpsertOnlyFillsAnUnsetRole pins the one write the conflict arm makes (#716):
+// a re-upload fills role while it is NULL and never replaces a stored one. A plain
+// `role = EXCLUDED.role` would let a second upload of the same file re-label a logo, and would
+// CLEAR a set role whenever the re-upload carried none. The behaviour itself is covered against
+// a real database by TestCreativeAssetRepo_CreateAsset_RoleFillsButNeverOverwrites.
+func TestCreativeAssetUpsertOnlyFillsAnUnsetRole(t *testing.T) {
+	insert := normalizeWS(createCreativeAssetQuery)
+	assert.Contains(t, insert, "role = COALESCE(creative_assets.role, EXCLUDED.role)")
+	assert.Contains(t, insert, "NULLIF($10::text, '')",
+		"the model's empty Role must be stored as NULL, which 000063's CHECK admits, not as ''")
+	assert.Contains(t, creativeAssetCols, "COALESCE(role, '')")
+	// role sits between the dimensions and created_by, the order every scanner binds.
+	assert.Less(t, strings.Index(creativeAssetCols, "COALESCE(height, 0)"), strings.Index(creativeAssetCols, "COALESCE(role, '')"))
+	assert.Less(t, strings.Index(creativeAssetCols, "COALESCE(role, '')"), strings.Index(creativeAssetCols, "created_by"))
+}

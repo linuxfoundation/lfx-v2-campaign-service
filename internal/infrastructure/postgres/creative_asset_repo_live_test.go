@@ -1216,3 +1216,120 @@ func TestCreativeAssetRepo_DeleteAsset_FreesTheBriefsQuota(t *testing.T) {
 		t.Fatalf("CreateAsset after freeing one slot: %v — the 409's remedy must actually work", err)
 	}
 }
+
+// TestCreativeAssetRepo_CreateAsset_StoresRole covers the two first-upload cases (#716): a role
+// is stored and returned as given, and an absent role is stored as NULL (not ”) and read back
+// as the model's empty "unset" by every read.
+func TestCreativeAssetRepo_CreateAsset_StoresRole(t *testing.T) {
+	pool := creativeAssetTestPool(t)
+	ctx := context.Background()
+	repo := NewCreativeAssetRepo(pool)
+	briefID, projectID := insertCreativeAssetTestBrief(ctx, t, pool, "approved")
+
+	for _, role := range []string{model.CreativeAssetRoleLogo, model.CreativeAssetRoleImage, ""} {
+		t.Run("role="+role, func(t *testing.T) {
+			asset := newTestAsset(t, projectID, briefID)
+			asset.Role = role
+			stored, created, err := repo.CreateAsset(ctx, asset)
+			if err != nil {
+				t.Fatalf("CreateAsset: %v", err)
+			}
+			if !created || stored.Role != role {
+				t.Errorf("created=%v role=%q, want created with role %q", created, stored.Role, role)
+			}
+			var isNull bool
+			if err := pool.QueryRow(ctx, `SELECT role IS NULL FROM creative_assets WHERE id = $1`, stored.ID).Scan(&isNull); err != nil {
+				t.Fatalf("read back role: %v", err)
+			}
+			if isNull != (role == "") {
+				t.Errorf("role IS NULL = %v for role %q; unset must be NULL and a set role must not be", isNull, role)
+			}
+			meta, err := repo.GetAssetMetadata(ctx, projectID, briefID, stored.ID)
+			if err != nil {
+				t.Fatalf("GetAssetMetadata: %v", err)
+			}
+			if meta.Role != role {
+				t.Errorf("GetAssetMetadata role = %q, want %q", meta.Role, role)
+			}
+		})
+	}
+
+	assets, _, _, err := repo.ListAssets(ctx, projectID, briefID)
+	if err != nil {
+		t.Fatalf("ListAssets: %v", err)
+	}
+	got := map[string]int{}
+	for _, a := range assets {
+		got[a.Role]++
+	}
+	if got[model.CreativeAssetRoleLogo] != 1 || got[model.CreativeAssetRoleImage] != 1 || got[""] != 1 {
+		t.Errorf("ListAssets roles = %v, want one each of logo, image and unset", got)
+	}
+}
+
+// TestCreativeAssetRepo_CreateAsset_RoleFillsButNeverOverwrites covers the conflict arm's one
+// write (#716): a re-upload of the same bytes fills a role that is unset, never replaces a set
+// one with a different role, and never clears one when it carries none. Each step is still the
+// idempotent path (created=false, same id).
+func TestCreativeAssetRepo_CreateAsset_RoleFillsButNeverOverwrites(t *testing.T) {
+	pool := creativeAssetTestPool(t)
+	ctx := context.Background()
+	repo := NewCreativeAssetRepo(pool)
+	briefID, projectID := insertCreativeAssetTestBrief(ctx, t, pool, "approved")
+
+	asset := newTestAsset(t, projectID, briefID)
+	first, _, err := repo.CreateAsset(ctx, asset)
+	if err != nil {
+		t.Fatalf("first CreateAsset: %v", err)
+	}
+	if first.Role != "" {
+		t.Fatalf("first role = %q, want unset", first.Role)
+	}
+
+	reupload := func(role, want string) {
+		t.Helper()
+		again := *asset
+		again.Role = role
+		got, created, err := repo.CreateAsset(ctx, &again)
+		if err != nil {
+			t.Fatalf("re-upload with role %q: %v", role, err)
+		}
+		if created || got.ID != first.ID {
+			t.Fatalf("re-upload with role %q: created=%v id=%s, want the existing %s", role, created, got.ID, first.ID)
+		}
+		if got.Role != want {
+			t.Errorf("re-upload with role %q returned role %q, want %q", role, got.Role, want)
+		}
+		var stored *string
+		if err := pool.QueryRow(ctx, `SELECT role FROM creative_assets WHERE id = $1`, first.ID).Scan(&stored); err != nil {
+			t.Fatalf("read back role: %v", err)
+		}
+		if stored == nil || *stored != want {
+			t.Errorf("stored role = %v after a re-upload with role %q, want %q", stored, role, want)
+		}
+	}
+
+	reupload(model.CreativeAssetRoleLogo, model.CreativeAssetRoleLogo)  // fills the unset role
+	reupload(model.CreativeAssetRoleImage, model.CreativeAssetRoleLogo) // never overwrites it
+	reupload("", model.CreativeAssetRoleLogo)                           // never clears it
+}
+
+// TestCreativeAssets_RoleCheckRejectsUnknown pins 000063's allow-list at the table: a value
+// outside ('logo', 'image') is refused with a check_violation, and an empty string is refused
+// too, which is why the writer stores "unset" as NULL.
+func TestCreativeAssets_RoleCheckRejectsUnknown(t *testing.T) {
+	pool := creativeAssetTestPool(t)
+	ctx := context.Background()
+	briefID, projectID := insertCreativeAssetTestBrief(ctx, t, pool, "approved")
+
+	for _, role := range []string{"banner", ""} {
+		_, err := pool.Exec(ctx, `
+			INSERT INTO creative_assets (project_id, brief_id, mime_type, byte_size, checksum, bytes, role)
+			VALUES ($1, $2, 'image/png', 4, $3, '\x89504e47'::bytea, $4)`,
+			projectID, briefID, creativeAssetUniqueID(t, "sum"), role)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23514" || pgErr.ConstraintName != "creative_assets_role_check" {
+			t.Errorf("role %q: err = %v, want a check_violation on creative_assets_role_check", role, err)
+		}
+	}
+}

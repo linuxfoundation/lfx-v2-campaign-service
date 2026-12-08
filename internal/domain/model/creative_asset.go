@@ -50,6 +50,24 @@ func AssetKindPhrase(mimeType string) string {
 	return "of an unsupported type"
 }
 
+// Creative-asset roles (#716). A role says what an uploaded image is FOR, so the asset plan
+// (internal/creative) keeps a logo in logo slots and an ad image out of them. These mirror the
+// CHECK constraint on creative_assets.role (migration 000063) and the upload contract's Enum.
+// The empty string is UNSET (NULL in the table): the asset is placed by shape alone, exactly as
+// every asset was before roles existed.
+const (
+	// CreativeAssetRoleLogo marks a logo: eligible only for a slot the catalog marks Logo.
+	CreativeAssetRoleLogo = "logo"
+	// CreativeAssetRoleImage marks an ad image: never eligible for a logo slot.
+	CreativeAssetRoleImage = "image"
+)
+
+// IsCreativeAssetRole reports whether role is a value creative_assets.role accepts. The empty
+// string (unset) is not a role; callers that allow "unset" test for it before calling this.
+func IsCreativeAssetRole(role string) bool {
+	return role == CreativeAssetRoleLogo || role == CreativeAssetRoleImage
+}
+
 // Per-brief creative-asset quota. Both ceilings apply, and neither is redundant: a count
 // cap alone still admits that many maximum-sized images (100 × 30 MiB = 3 GiB of BYTEA in
 // one brief), and a byte cap alone still admits unboundedly many tiny ones, each of which
@@ -77,10 +95,12 @@ const (
 // is per-ad-account and only resolvable at dispatch, so the bytes must survive the gap
 // between upload and campaign create. A brief may accumulate several assets over time.
 //
-// It is INSERT-ONLY. The bytes are immutable once stored, so there is no Version or
-// Updated* field (unlike Brief / Campaign / CampaignAudience). A re-upload of identical
-// bytes to the same brief is resolved by the (BriefID, Checksum) uniqueness — the store
-// returns the existing asset — rather than by mutating a row.
+// It is INSERT-ONLY, with ONE exception. The bytes are immutable once stored, so there is no
+// Version or Updated* field (unlike Brief / Campaign / CampaignAudience). A re-upload of
+// identical bytes to the same brief is resolved by the (BriefID, Checksum) uniqueness — the
+// store returns the existing asset — rather than by mutating a row. The exception is Role: a
+// re-upload that carries a role FILLS a role that is still unset, and never changes one that is
+// set (#716). No other column of a stored asset ever changes.
 type CreativeAsset struct {
 	ID        string
 	ProjectID string
@@ -106,6 +126,11 @@ type CreativeAsset struct {
 	// report every pre-existing asset as failing every slot minimum.
 	Width  int
 	Height int
+	// Role is CreativeAssetRoleLogo, CreativeAssetRoleImage or empty for UNSET (NULL in the
+	// table). The asset plan reads it: a logo fills only logo slots, an image never fills one,
+	// and an unset asset is placed by shape alone. It is the one column a re-upload may write,
+	// and only while it is unset — see the type doc.
+	Role string
 	// Bytes is the raw image. It is not a secret (unlike connection credentials) and is
 	// stored in Postgres as BYTEA in plaintext.
 	Bytes []byte

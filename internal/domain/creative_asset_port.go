@@ -13,9 +13,10 @@ import (
 // All operations are tenant-scoped by projectID.
 //
 // An asset is INSERT-ONLY: its bytes are immutable once stored (see model.CreativeAsset), so
-// there is no update method here and never will be — a changed image is a NEW asset with a new
-// checksum, and re-uploading identical bytes is resolved by returning the existing row rather
-// than mutating one.
+// there is no update method here — a changed image is a NEW asset with a new checksum, and
+// re-uploading identical bytes is resolved by returning the existing row rather than mutating
+// one. The single exception is Role (#716): that re-upload fills a role still unset and never
+// changes a set one.
 type CreativeAssetRepository interface {
 	// CreateAsset stores an uploaded image under an ACTIVE parent brief and returns the stored
 	// row (with its generated id/created_at).
@@ -58,6 +59,11 @@ type CreativeAssetRepository interface {
 	// has to tell them apart to answer 201 (created) rather than 200 (already existed). Without
 	// it the transport can only report creation unconditionally, which tells a retrying client it
 	// created something it did not.
+	//
+	// On the idempotent path a.Role is the one value that may reach the stored row: it fills a
+	// role that is still unset and never replaces one that is set, so the returned asset carries
+	// the stored role, which may differ from a.Role. Every other stored value is left as the
+	// first upload wrote it.
 	CreateAsset(ctx context.Context, a *model.CreativeAsset) (asset *model.CreativeAsset, created bool, err error)
 
 	// GetAsset loads a single stored asset — INCLUDING its Bytes — by id, scoped to
