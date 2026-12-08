@@ -21,6 +21,9 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/redact"
 )
@@ -304,6 +307,12 @@ func (s *credsSource) existingResolver(creationAccountID string) credsResolver {
 // request, and every report is filtered to those campaign ids. A caller must reduce its read to
 // the project's own recorded campaigns and refuse foreign or unrecorded ones before any request;
 // one that does not must not use this resolver.
+//
+// The account-match refusal asks first whether the system row's stored account id is one the
+// provider's validator accepts (#709). A malformed one ("bad id") never equals a requested
+// account, so without that check it took the 404 branch and reported "no connection" for what is
+// a defect on the stored LF system row. It is reported as that defect instead, system-scoped, so
+// the project is not sent to set up a connection it was never meant to own.
 func (s *credsSource) monitorResolver(accountID string) credsResolver {
 	return func(ctx context.Context, projectID string, provider model.Provider) (*resolved, error) {
 		res, err := s.resolveExisting(ctx, projectID, provider, accountID)
@@ -311,10 +320,45 @@ func (s *credsSource) monitorResolver(accountID string) credsResolver {
 			return nil, err
 		}
 		if res.fromSystem && !matchesAccount(res.accountID, accountID) {
+			if defect := storedAccountIDDefect(provider, res.accountID); defect != nil {
+				return nil, systemOrigin(res.systemScoped(fmt.Errorf(
+					"%w: %w: %s connection for project %s: the LF system row's stored account id cannot address a request: %w",
+					domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, provider, projectID, defect)))
+			}
 			return nil, noOwnConnection(projectID, provider)
 		}
 		return res, nil
 	}
+}
+
+// errMalformedStoredAccountID is what storedAccountIDDefect reports. It carries no value: the
+// platform validators quote the id they refuse, and this error reaches the caller of a project
+// that does not own the row it describes.
+var errMalformedStoredAccountID = errors.New("the stored account id does not have the provider's account id shape")
+
+// storedAccountIDDefect reports whether a stored, non-empty account id fails the validator its
+// provider applies before addressing a request with it, for the providers whose reads use
+// monitorResolver: Google Ads (googleads.ValidateCustomerID), Meta (meta.ValidateAccountID) and
+// Reddit (reddit.ValidateAccountID). An empty id is left to the adapters, which already report
+// it as ErrAccountNotSelected, and any other provider answers nil, which keeps the 404.
+func storedAccountIDDefect(provider model.Provider, accountID string) error {
+	id := strings.TrimSpace(accountID)
+	if id == "" {
+		return nil
+	}
+	var err error
+	switch provider {
+	case model.ProviderGoogleAds:
+		err = googleads.ValidateCustomerID(id)
+	case model.ProviderMetaAds:
+		err = meta.ValidateAccountID(id)
+	case model.ProviderRedditAds:
+		err = reddit.ValidateAccountID(id)
+	}
+	if err != nil {
+		return errMalformedStoredAccountID
+	}
+	return nil
 }
 
 // resolveExisting resolves credentials for an operation on an ALREADY-CREATED campaign —

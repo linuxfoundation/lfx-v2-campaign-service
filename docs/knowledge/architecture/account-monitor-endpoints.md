@@ -89,7 +89,11 @@ credential reaches several foundations' accounts through its grants (#581),
   is present but unusable keeps its own error (400) whenever the system row does
   not serve the account
   (`TestLinkedIn_AccountMonitor_SystemFallbackRefusesOtherAccounts` and its
-  Google, Meta and Reddit siblings).
+  Google, Meta and Reddit siblings). On Google Ads, Meta and Reddit, a system row
+  whose stored account id fails the provider's validator is not that 404: it is
+  the stored-connection defect (`ErrConnectionNotUsable` +
+  `ErrProviderConfigInvalid`, system-scoped), also before any upstream call
+  (#709, `TestMonitorResolver_MalformedSystemAccountIsAStoredDefect`).
   Reddit checked this first (round-18 review); LinkedIn and Meta followed,
   and Microsoft and X were built with it, since the property is the shared
   schema's and not a Reddit quirk. Google
