@@ -1222,7 +1222,13 @@ func safeErrorReason(body string) string {
 		return ""
 	}
 	var parts []string
+	// Only a JSON number or string is a code. null, true and false are identifier-shaped too,
+	// and would otherwise render as "reddit error code null".
 	code := strings.TrimSpace(string(parsed.Error.Code))
+	switch code {
+	case "null", "true", "false":
+		code = ""
+	}
 	if unq, err := strconv.Unquote(code); err == nil {
 		code = strings.TrimSpace(unq)
 	}

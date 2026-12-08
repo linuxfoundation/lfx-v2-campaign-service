@@ -29,6 +29,8 @@ func TestSafeErrorReason(t *testing.T) {
 		{"message only", `{"error":{"message":"bad destination_url s3cret-token-9f8a7b"}}`, ""},
 		{"request material where a field name belongs", `{"error":{"fields":[{"field":"https://e.example/?token=s3cret"},{"field":"a b"}]}}`, ""},
 		{"request material where the code belongs", `{"error":{"code":"s3cret token=9f8a7b"}}`, ""},
+		{"null code", `{"error":{"code":null,"fields":[{"field":"x"}]}}`, "refused fields: x"},
+		{"boolean code", `{"error":{"code":true}}`, ""},
 		{"not the envelope", `<html>bad gateway</html>`, ""},
 		{"empty error", `{"error":{}}`, ""},
 	} {
