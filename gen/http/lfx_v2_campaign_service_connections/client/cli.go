@@ -1892,6 +1892,30 @@ func BuildListGoogleAdsConversionActionsPayload(lfxV2CampaignServiceConnectionsL
 	return v, nil
 }
 
+// BuildListGoogleAdsSharedNegativeKeywordListsPayload builds the payload for
+// the lfx-v2-campaign-service-connections
+// list-google-ads-shared-negative-keyword-lists endpoint from CLI flags.
+func BuildListGoogleAdsSharedNegativeKeywordListsPayload(lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsProjectID *string, lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsBearerToken *string) (*lfxv2campaignserviceconnections.ListGoogleAdsSharedNegativeKeywordListsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListGoogleAdsSharedNegativeKeywordListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListGoogleAdsAudiencesPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-google-ads-audiences endpoint from
 // CLI flags.

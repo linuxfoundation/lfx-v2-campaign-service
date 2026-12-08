@@ -97,6 +97,35 @@ func TestConversionActionsRoute_IsGetOnly(t *testing.T) {
 	}
 }
 
+// The shared negative keyword list picker (#714) is mounted for GET only, as the
+// conversion-action picker is, and the generated decoder takes the project from the path.
+func TestSharedNegativeKeywordListsRoute_IsGetOnly(t *testing.T) {
+	mux := goahttp.NewMuxer()
+	var routed []*http.Request
+	connserver.MountListGoogleAdsSharedNegativeKeywordListsHandler(mux, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		routed = append(routed, r)
+	}))
+	for _, m := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
+		req := httptest.NewRequest(m, "/projects/cncf/google-ads/shared-negative-keyword-lists", nil)
+		req.Header.Set("Authorization", "Bearer t")
+		mux.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if len(routed) != 1 || routed[0].Method != http.MethodGet {
+		methods := make([]string, 0, len(routed))
+		for _, r := range routed {
+			methods = append(methods, r.Method)
+		}
+		t.Fatalf("methods routed = %v, want GET only", methods)
+	}
+	p, err := connserver.DecodeListGoogleAdsSharedNegativeKeywordListsRequest(mux, goahttp.RequestDecoder)(routed[0])
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if p.ProjectID != "cncf" {
+		t.Errorf("project_id = %q, want cncf", p.ProjectID)
+	}
+}
+
 // decodeAudiences runs a real audiences request through the generated HTTP decoder. routed
 // reports whether the handler was reached at all for method.
 func decodeAudiences(t *testing.T, method string, query url.Values) (routed bool, typ string, q *string, err error) {

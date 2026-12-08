@@ -16,13 +16,14 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-// mockLookupDispatcher implements the four create-form lookup capabilities.
+// mockLookupDispatcher implements the five create-form lookup capabilities.
 type mockLookupDispatcher struct {
 	geo        []model.GeoTargetSuggestion
 	notCalled  bool // SuggestGeoTargets and ListConversionActions report Google was not reached
 	lists      *model.AudienceUserLists
 	actions    *model.ConversionActions
 	audiences  *model.AudienceResources
+	negLists   *model.SharedNegativeKeywordLists
 	err        error
 	gotKind    string
 	gotQuery   model.GeoTargetQuery
@@ -53,6 +54,11 @@ func (m *mockLookupDispatcher) ListConversionActions(ctx context.Context, _ stri
 	m.calls++
 	m.gotPickerAccount = model.PickerAccount(ctx)
 	return m.actions, !m.notCalled, m.err
+}
+
+func (m *mockLookupDispatcher) ListSharedNegativeKeywordLists(context.Context, string, model.Provider) (*model.SharedNegativeKeywordLists, bool, error) {
+	m.calls++
+	return m.negLists, !m.notCalled, m.err
 }
 
 func (m *mockLookupDispatcher) ListAudiences(ctx context.Context, _ string, _ model.Provider, kind string) (*model.AudienceResources, bool, error) {
@@ -151,7 +157,8 @@ func TestGoogleAdsLookups_RejectTheReservedSystemScope(t *testing.T) {
 	_, lerr := svc.ListGoogleAdsUserLists(context.Background(), &conn.ListGoogleAdsUserListsPayload{ProjectID: model.SystemProjectID})
 	_, cerr := svc.ListGoogleAdsConversionActions(context.Background(), &conn.ListGoogleAdsConversionActionsPayload{ProjectID: model.SystemProjectID})
 	_, aerr := svc.ListGoogleAdsAudiences(context.Background(), &conn.ListGoogleAdsAudiencesPayload{ProjectID: model.SystemProjectID, Type: "audience"})
-	for name, err := range map[string]error{"geo": gerr, "user lists": lerr, "conversion actions": cerr, "audiences": aerr} {
+	_, nerr := svc.ListGoogleAdsSharedNegativeKeywordLists(context.Background(), &conn.ListGoogleAdsSharedNegativeKeywordListsPayload{ProjectID: model.SystemProjectID})
+	for name, err := range map[string]error{"geo": gerr, "user lists": lerr, "conversion actions": cerr, "audiences": aerr, "shared negative keyword lists": nerr} {
 		var nf *conn.NotFoundError
 		if !errors.As(err, &nf) {
 			t.Errorf("%s: err = %T %v, want 404", name, err, err)
@@ -179,7 +186,8 @@ func TestGoogleAdsLookups_ErrorMapping(t *testing.T) {
 			_, lerr := lookupService(d).ListGoogleAdsUserLists(context.Background(), &conn.ListGoogleAdsUserListsPayload{ProjectID: "cncf"})
 			_, cerr := lookupService(d).ListGoogleAdsConversionActions(context.Background(), &conn.ListGoogleAdsConversionActionsPayload{ProjectID: "cncf"})
 			_, aerr := lookupService(d).ListGoogleAdsAudiences(context.Background(), &conn.ListGoogleAdsAudiencesPayload{ProjectID: "cncf", Type: "custom_audience"})
-			for name, err := range map[string]error{"geo": gerr, "user lists": lerr, "conversion actions": cerr, "audiences": aerr} {
+			_, nerr := lookupService(d).ListGoogleAdsSharedNegativeKeywordLists(context.Background(), &conn.ListGoogleAdsSharedNegativeKeywordListsPayload{ProjectID: "cncf"})
+			for name, err := range map[string]error{"geo": gerr, "user lists": lerr, "conversion actions": cerr, "audiences": aerr, "shared negative keyword lists": nerr} {
 				if got := errCode(err); got != tc.want {
 					t.Errorf("%s: code = %q (%T %v), want %s", name, got, err, err, tc.want)
 				}
@@ -214,8 +222,9 @@ func TestGoogleAdsLookups_UnsupportedDispatcherIs400(t *testing.T) {
 	_, lerr := svc.ListGoogleAdsUserLists(context.Background(), &conn.ListGoogleAdsUserListsPayload{ProjectID: "cncf"})
 	_, cerr := svc.ListGoogleAdsConversionActions(context.Background(), &conn.ListGoogleAdsConversionActionsPayload{ProjectID: "cncf"})
 	_, aerr := svc.ListGoogleAdsAudiences(context.Background(), &conn.ListGoogleAdsAudiencesPayload{ProjectID: "cncf", Type: "audience"})
-	if errCode(gerr) != "400" || errCode(lerr) != "400" || errCode(cerr) != "400" || errCode(aerr) != "400" {
-		t.Errorf("geo=%v lists=%v conversion actions=%v audiences=%v, want 400 for all four", gerr, lerr, cerr, aerr)
+	_, nerr := svc.ListGoogleAdsSharedNegativeKeywordLists(context.Background(), &conn.ListGoogleAdsSharedNegativeKeywordListsPayload{ProjectID: "cncf"})
+	if errCode(gerr) != "400" || errCode(lerr) != "400" || errCode(cerr) != "400" || errCode(aerr) != "400" || errCode(nerr) != "400" {
+		t.Errorf("geo=%v lists=%v conversion actions=%v audiences=%v shared negative keyword lists=%v, want 400 for all five", gerr, lerr, cerr, aerr, nerr)
 	}
 }
 
@@ -664,6 +673,102 @@ func TestReadAudiences_RecordsOnlyCallsThatReachedGoogle(t *testing.T) {
 			o := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: tc.d})
 			o.SetMetrics(rec)
 			_, _ = o.ReadAudiences(context.Background(), "cncf", model.ProviderGoogleAds, "audience")
+			if got := len(rec.upstreamCalls()); got != tc.want {
+				t.Errorf("%d upstream calls recorded, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// Every field maps through (#714), and a member count Google did not send stays absent.
+func TestListGoogleAdsSharedNegativeKeywordLists_MapsEveryField(t *testing.T) {
+	members := int64(177)
+	d := &mockLookupDispatcher{negLists: &model.SharedNegativeKeywordLists{AccountID: "8666746580", Lists: []model.SharedNegativeKeywordList{
+		{ResourceName: "customers/8666746580/sharedSets/111", ID: "111", Name: "Brand negatives", MemberCount: &members, Status: "ENABLED"},
+		{ResourceName: "customers/8666746580/sharedSets/222", ID: "222", Name: "Jobs", Status: "ENABLED"},
+	}}}
+	res, err := lookupService(d).ListGoogleAdsSharedNegativeKeywordLists(context.Background(), &conn.ListGoogleAdsSharedNegativeKeywordListsPayload{ProjectID: "cncf"})
+	if err != nil {
+		t.Fatalf("ListGoogleAdsSharedNegativeKeywordLists: %v", err)
+	}
+	if res.AccountID != "8666746580" || res.ListCount != 2 || len(res.Lists) != 2 || res.Truncated {
+		t.Fatalf("res = %+v", res)
+	}
+	b, _ := json.Marshal(res.Lists)
+	const want = `[{"ResourceName":"customers/8666746580/sharedSets/111","ID":"111","Name":"Brand negatives","MemberCount":177,"Status":"ENABLED"},` +
+		`{"ResourceName":"customers/8666746580/sharedSets/222","ID":"222","Name":"Jobs","MemberCount":null,"Status":"ENABLED"}]`
+	if string(b) != want {
+		t.Errorf("lists = %s\nwant    %s", b, want)
+	}
+}
+
+// The response is capped at the published 500, truncated is set only when the dispatcher read
+// more, and an empty account is an empty array.
+func TestListGoogleAdsSharedNegativeKeywordLists_CapsAndReportsTruncation(t *testing.T) {
+	lists := func(n int) []model.SharedNegativeKeywordList {
+		out := make([]model.SharedNegativeKeywordList, n)
+		for i := range out {
+			out[i] = model.SharedNegativeKeywordList{ResourceName: fmt.Sprintf("customers/1/sharedSets/%d", i+1), ID: fmt.Sprint(i + 1), Status: "ENABLED"}
+		}
+		return out
+	}
+	cases := []struct {
+		name          string
+		read          int
+		wantCount     int
+		wantTruncated bool
+	}{
+		{"empty", 0, 0, false},
+		{"exactly the cap", googleAdsSharedNegativeKeywordListMax, googleAdsSharedNegativeKeywordListMax, false},
+		{"one past the cap", googleAdsSharedNegativeKeywordListMax + 1, googleAdsSharedNegativeKeywordListMax, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := &mockLookupDispatcher{negLists: &model.SharedNegativeKeywordLists{AccountID: "1", Lists: lists(tc.read)}}
+			res, err := lookupService(d).ListGoogleAdsSharedNegativeKeywordLists(context.Background(), &conn.ListGoogleAdsSharedNegativeKeywordListsPayload{ProjectID: "cncf"})
+			if err != nil {
+				t.Fatalf("ListGoogleAdsSharedNegativeKeywordLists: %v", err)
+			}
+			if res.ListCount != tc.wantCount || len(res.Lists) != tc.wantCount || res.Truncated != tc.wantTruncated {
+				t.Errorf("count=%d len=%d truncated=%v, want %d and %v", res.ListCount, len(res.Lists), res.Truncated, tc.wantCount, tc.wantTruncated)
+			}
+			if tc.read == 0 {
+				if b, _ := json.Marshal(res.Lists); string(b) != "[]" {
+					t.Errorf("lists = %s, want []", b)
+				}
+			}
+		})
+	}
+}
+
+func TestReadSharedNegativeKeywordLists_NilResultIsAnError(t *testing.T) {
+	for name, res := range map[string]*model.SharedNegativeKeywordLists{"nil result": nil, "nil lists": {AccountID: "1234567890"}} {
+		o := &Orchestrator{dispatchers: map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: &mockLookupDispatcher{negLists: res}}}
+		if _, err := o.ReadSharedNegativeKeywordLists(context.Background(), "cncf", model.ProviderGoogleAds); err == nil {
+			t.Errorf("%s: must not be reported as an empty answer", name)
+		}
+	}
+}
+
+// Only a read that reached Google is recorded, as for the conversion-action read.
+func TestReadSharedNegativeKeywordLists_RecordsOnlyCallsThatReachedGoogle(t *testing.T) {
+	empty := &model.SharedNegativeKeywordLists{AccountID: "1234567890", Lists: []model.SharedNegativeKeywordList{}}
+	cases := []struct {
+		name string
+		d    *mockLookupDispatcher
+		want int
+	}{
+		{"no connection", &mockLookupDispatcher{err: domain.ErrNotFound, notCalled: true}, 0},
+		{"unusable connection", &mockLookupDispatcher{err: fmt.Errorf("%w: x", domain.ErrConnectionNotUsable), notCalled: true}, 0},
+		{"success", &mockLookupDispatcher{negLists: empty}, 1},
+		{"upstream failure", &mockLookupDispatcher{err: errors.New("google 500")}, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := &recordingMetrics{}
+			o := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: tc.d})
+			o.SetMetrics(rec)
+			_, _ = o.ReadSharedNegativeKeywordLists(context.Background(), "cncf", model.ProviderGoogleAds)
 			if got := len(rec.upstreamCalls()); got != tc.want {
 				t.Errorf("%d upstream calls recorded, want %d", got, tc.want)
 			}

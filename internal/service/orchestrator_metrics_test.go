@@ -416,6 +416,13 @@ func (d upstreamCapableDispatcher) ListConversionActions(context.Context, string
 	return &model.ConversionActions{Actions: []model.ConversionAction{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListSharedNegativeKeywordLists(context.Context, string, model.Provider) (*model.SharedNegativeKeywordLists, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.SharedNegativeKeywordLists{Lists: []model.SharedNegativeKeywordList{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListAudiences(context.Context, string, model.Provider, string) (*model.AudienceResources, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -764,6 +771,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListConversionActions,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadConversionActions(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list shared negative keyword lists",
+			op:   opListSharedNegativeKeywordLists,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadSharedNegativeKeywordLists(ctx, "p1", platform)
 				return err
 			},
 		},

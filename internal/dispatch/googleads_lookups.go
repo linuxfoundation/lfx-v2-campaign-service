@@ -175,6 +175,43 @@ func (d *GoogleAdsDispatcher) ListConversionActions(ctx context.Context, project
 	return &model.ConversionActions{AccountID: accountID, Actions: actions}, true, nil
 }
 
+// ListSharedNegativeKeywordLists implements service.SharedNegativeKeywordListReader for Google
+// Ads (#714): the ENABLED NEGATIVE_KEYWORDS shared sets on the customer a campaign create for this
+// project uses, read with one GAQL search (googleads.ListSharedNegativeKeywordLists), at most
+// MaxSharedNegativeKeywordListRows+1 so the service can report truncation. Nothing is written.
+//
+// It resolves exactly as ListConversionActions does (createAccountClient), for the same reason:
+// the resource names it returns are only useful if the create accepts them, and
+// validateSharedNegativeKeywordLists refuses a shared set owned by another customer.
+//
+// TENANCY: as for ListConversionActions, the shared customer holds every foundation's lists, so
+// the gateway admits only global_marketing_ops of the project to this route.
+//
+// called reports whether Google was contacted: false for every local refusal before the search
+// (no connection, an unusable one, a stored account id that is not digits only).
+func (d *GoogleAdsDispatcher) ListSharedNegativeKeywordLists(ctx context.Context, projectID string, platform model.Provider) (_ *model.SharedNegativeKeywordLists, called bool, _ error) {
+	client, accountID, _, err := d.createAccountClient(ctx, projectID, platform)
+	if err != nil {
+		return nil, false, err
+	}
+	rows, lerr := client.ListSharedNegativeKeywordLists(ctx, googleads.MaxSharedNegativeKeywordListRows+1)
+	if lerr != nil {
+		return nil, true, lerr
+	}
+	// make, not var: an account with no enabled list is a real, empty answer.
+	lists := make([]model.SharedNegativeKeywordList, 0, len(rows))
+	for _, r := range rows {
+		lists = append(lists, model.SharedNegativeKeywordList{
+			ResourceName: r.ResourceName,
+			ID:           r.ID,
+			Name:         r.Name,
+			MemberCount:  r.MemberCount,
+			Status:       r.Status,
+		})
+	}
+	return &model.SharedNegativeKeywordLists{AccountID: accountID, Lists: lists}, true, nil
+}
+
 // createAccountClient resolves the client a campaign create for the project would use, and its
 // account: creds.resolve, the CREATE path's resolution (the project's own connection, the LF
 // system fallback when it has none, and the forced-system redirect). Nothing is sent to Google.

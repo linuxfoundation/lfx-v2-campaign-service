@@ -871,6 +871,24 @@ type ListGoogleAdsConversionActionsResponseBody struct {
 	ConversionActionCount *int `form:"conversion_action_count,omitempty" json:"conversion_action_count,omitempty" xml:"conversion_action_count,omitempty"`
 }
 
+// ListGoogleAdsSharedNegativeKeywordListsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body.
+type ListGoogleAdsSharedNegativeKeywordListsResponseBody struct {
+	// The Google Ads customer the lists were read from: the account a Google
+	// create for this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// The customer's ENABLED NEGATIVE_KEYWORDS shared sets, sorted by name, capped
+	// at 500 (see `truncated`). Each resource_name is in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only).
+	Lists []*GoogleAdsSharedNegativeKeywordListResponseBody `form:"lists,omitempty" json:"lists,omitempty" xml:"lists,omitempty"`
+	// How many lists are in `lists`
+	ListCount *int `form:"list_count,omitempty" json:"list_count,omitempty" xml:"list_count,omitempty"`
+	// True when the customer holds more enabled negative keyword lists than were
+	// returned
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
 // ListGoogleAdsAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "list-google-ads-audiences"
 // endpoint HTTP response body.
@@ -4628,6 +4646,72 @@ type ListGoogleAdsConversionActionsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "BadRequest" error.
+type ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody is the
+// type of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "ServiceUnavailable" error.
+type ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody is
+// the type of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "InternalServerError" error.
+type ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "NotFound" error.
+type ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody is the
+// type of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "PayloadTooLarge" error.
+type ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody is the type
+// of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "Unauthorized" error.
+type ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ListGoogleAdsAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "list-google-ads-audiences"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -7674,6 +7758,25 @@ type GoogleAdsConversionActionResponseBody struct {
 	// Whether the action counts toward the account's Conversions column and so
 	// drives bidding by default. A secondary action is still selectable.
 	PrimaryForGoal *bool `form:"primary_for_goal,omitempty" json:"primary_for_goal,omitempty" xml:"primary_for_goal,omitempty"`
+}
+
+// GoogleAdsSharedNegativeKeywordListResponseBody is used to define fields on
+// response body types.
+type GoogleAdsSharedNegativeKeywordListResponseBody struct {
+	// customers/{customerId}/sharedSets/{id}, in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only). A list
+	// attaches only to campaigns on its own customer, which is the account a
+	// Google create for this project uses.
+	ResourceName *string `form:"resource_name,omitempty" json:"resource_name,omitempty" xml:"resource_name,omitempty"`
+	// The shared set id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The list's display name. Not an identifier.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// How many keywords the list holds, as Google reports it. Absent when Google
+	// sent none.
+	MemberCount *int64 `form:"member_count,omitempty" json:"member_count,omitempty" xml:"member_count,omitempty"`
+	// Always ENABLED: only enabled lists are listed
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
 // GoogleAdsAudienceResourceResponseBody is used to define fields on response
@@ -13459,6 +13562,103 @@ func NewListGoogleAdsConversionActionsUnauthorized(body *ListGoogleAdsConversion
 	return v
 }
 
+// NewListGoogleAdsSharedNegativeKeywordListsGoogleAdsSharedNegativeKeywordListsOK
+// builds a "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint result from a HTTP
+// "OK" response.
+func NewListGoogleAdsSharedNegativeKeywordListsGoogleAdsSharedNegativeKeywordListsOK(body *ListGoogleAdsSharedNegativeKeywordListsResponseBody) *lfxv2campaignserviceconnections.GoogleAdsSharedNegativeKeywordLists {
+	v := &lfxv2campaignserviceconnections.GoogleAdsSharedNegativeKeywordLists{
+		AccountID: *body.AccountID,
+		ListCount: *body.ListCount,
+		Truncated: *body.Truncated,
+	}
+	v.Lists = make([]*lfxv2campaignserviceconnections.GoogleAdsSharedNegativeKeywordList, len(body.Lists))
+	for i, val := range body.Lists {
+		if val == nil {
+			v.Lists[i] = nil
+			continue
+		}
+		v.Lists[i] = unmarshalGoogleAdsSharedNegativeKeywordListResponseBodyToLfxv2campaignserviceconnectionsGoogleAdsSharedNegativeKeywordList(val)
+	}
+
+	return v
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsBadRequest builds a
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists endpoint BadRequest error.
+func NewListGoogleAdsSharedNegativeKeywordListsBadRequest(body *ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists endpoint ServiceUnavailable
+// error.
+func NewListGoogleAdsSharedNegativeKeywordListsServiceUnavailable(body *ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsInternalServerError builds a
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists endpoint InternalServerError
+// error.
+func NewListGoogleAdsSharedNegativeKeywordListsInternalServerError(body *ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsNotFound builds a
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists endpoint NotFound error.
+func NewListGoogleAdsSharedNegativeKeywordListsNotFound(body *ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists endpoint PayloadTooLarge error.
+func NewListGoogleAdsSharedNegativeKeywordListsPayloadTooLarge(body *ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsUnauthorized builds a
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists endpoint Unauthorized error.
+func NewListGoogleAdsSharedNegativeKeywordListsUnauthorized(body *ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewListGoogleAdsAudiencesGoogleAdsAudienceResourcesOK builds a
 // "lfx-v2-campaign-service-connections" service "list-google-ads-audiences"
 // endpoint result from a HTTP "OK" response.
@@ -18577,6 +18777,31 @@ func ValidateListGoogleAdsConversionActionsResponseBody(body *ListGoogleAdsConve
 	return
 }
 
+// ValidateListGoogleAdsSharedNegativeKeywordListsResponseBody runs the
+// validations defined on ListGoogleAdsSharedNegativeKeywordListsResponseBody
+func ValidateListGoogleAdsSharedNegativeKeywordListsResponseBody(body *ListGoogleAdsSharedNegativeKeywordListsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.Lists == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("lists", "body"))
+	}
+	if body.ListCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("list_count", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	for _, e := range body.Lists {
+		if e != nil {
+			if err2 := validateGoogleAdsSharedNegativeKeywordListResponseBody(e, "body.lists[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateListGoogleAdsAudiencesResponseBody runs the validations defined on
 // ListGoogleAdsAudiencesResponseBody
 func ValidateListGoogleAdsAudiencesResponseBody(body *ListGoogleAdsAudiencesResponseBody) (err error) {
@@ -23518,6 +23743,84 @@ func ValidateListGoogleAdsConversionActionsUnauthorizedResponseBody(body *ListGo
 	return
 }
 
+// ValidateListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody runs
+// the validations defined on
+// ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody
+func ValidateListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody(body *ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody
+// runs the validations defined on
+// ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody
+func ValidateListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody(body *ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody
+// runs the validations defined on
+// ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody
+func ValidateListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody(body *ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody runs the
+// validations defined on
+// ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody
+func ValidateListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody(body *ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody
+// runs the validations defined on
+// ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody
+func ValidateListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody(body *ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody runs
+// the validations defined on
+// ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody
+func ValidateListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody(body *ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateListGoogleAdsAudiencesBadRequestResponseBody runs the validations
 // defined on ListGoogleAdsAudiencesBadRequestResponseBody
 func ValidateListGoogleAdsAudiencesBadRequestResponseBody(body *ListGoogleAdsAudiencesBadRequestResponseBody) (err error) {
@@ -27308,6 +27611,49 @@ func validateGoogleAdsConversionActionResponseBody(body *GoogleAdsConversionActi
 	}
 	if body.PrimaryForGoal == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("primary_for_goal", path))
+	}
+	return
+}
+
+// ValidateGoogleAdsSharedNegativeKeywordListResponseBody runs the validations
+// defined on google-ads-shared-negative-keyword-list
+func ValidateGoogleAdsSharedNegativeKeywordListResponseBody(body *GoogleAdsSharedNegativeKeywordListResponseBody) (err error) {
+	if body.ResourceName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.ResourceName != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.resource_name", *body.ResourceName, "^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// validateGoogleAdsSharedNegativeKeywordListResponseBody checks
+// google-ads-shared-negative-keyword-list and reports errors using the path
+// supplied by its caller
+func validateGoogleAdsSharedNegativeKeywordListResponseBody(body *GoogleAdsSharedNegativeKeywordListResponseBody, path string) (err error) {
+	if body.ResourceName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_name", path))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.ResourceName != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".resource_name", *body.ResourceName, "^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$"))
 	}
 	return
 }
