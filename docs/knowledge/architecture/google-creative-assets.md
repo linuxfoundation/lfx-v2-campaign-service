@@ -186,3 +186,27 @@ wording, which on those platforms names a genuine vendor cap. It was previously 
 `maxDemandGenImageBytes`, which was a misnomer: `fetchSlotImages`, `fetchOneImage` and
 `validateImageBytes` are shared by Demand Gen, Display and Performance Max alike, so the cap was
 never Demand Gen's. Exporting it as `MaxImageBytes` matches the three siblings deliberately.
+
+## Logo and image roles in the asset plan (#716)
+
+The asset plan (`get-asset-plan`) matches a brief's library against `ImageSlotCatalog`, and it
+ranks by shape alone. Several Google logo slots share a shape with an ad-image slot: a square
+logo fits Demand Gen and Display `squareMarketingImages`, Performance Max
+`SQUARE_MARKETING_IMAGE` and Search `adImages` just as well as it fits a logo slot. Self Serve
+could only warn about it, because nothing recorded which asset was a logo.
+
+An upload may now carry `role` (`logo` | `image`), stored in `creative_assets.role` (migration
+`000063`). The plan reads it against the logo mark on the catalog rows:
+
+- a `logo` asset is eligible only for a logo slot: Performance Max `LOGO` and `LANDSCAPE_LOGO`,
+  Demand Gen `logoImages`, Display `logoImages` and `squareLogoImages`, Search
+  `businessLogoImages`;
+- an `image` asset is never eligible for one of those;
+- an asset with no role is placed by shape alone, exactly as before.
+
+The role affects only the plan. Dispatch does not read it: an `imageAssetId` a caller puts in a
+logo field is still accepted on shape, as it was. A re-upload of the same bytes fills a role that
+is unset and never changes one that is set, so an asset stored before `000063` gets a role the
+next time Self Serve uploads it into a slot. See
+[internal/creative](../code/internal-creative.md) for the classifier rule and
+[internal/infrastructure/postgres](../code/internal-infrastructure-postgres.md) for the upsert.
