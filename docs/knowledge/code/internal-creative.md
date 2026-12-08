@@ -1,7 +1,7 @@
 ---
 type: "Code Concept"
 title: "Creative Slot Classifier (internal/creative)"
-description: "Platform-agnostic matching of a brief's stored images against the slots an ad platform publishes: a shape/floor/ceiling spec language including either-or requirements no per-slot count can express, and a deterministic classifier that returns assignments, gaps naming the shape and the pixel floor, and the assets it could not place. Depends on no platform package, so each platform publishes its own catalog."
+description: "Platform-agnostic matching of a brief's stored images against the slots an ad platform publishes: a shape/floor/ceiling spec language including either-or requirements no per-slot count can express and an explicit logo-slot mark an asset's logo or image role is checked against, and a deterministic classifier that returns assignments, gaps naming the shape and the pixel floor, and the assets it could not place. Depends on no platform package, so each platform publishes its own catalog."
 resource: "internal/creative"
 ---
 
@@ -59,6 +59,13 @@ Two rules are worth stating because they are easy to get backwards:
   *unclassified* — never as *the wrong shape*. The two are different answers and only one of
   them is fixed by a designer; telling an operator their whole existing library is mis-sized
   would send them to redo work a dimension backfill does for free.
+- **A role narrows eligibility; no role changes nothing (#716).** `SlotSpec.Logo` marks a slot
+  that takes a logo, set explicitly by the platform on its own rows and never inferred from a
+  name. `Asset.Role` is `RoleLogo`, `RoleImage` or empty. `Eligible` checks it before shape: a
+  `RoleLogo` asset is refused by every slot that is not `Logo`, a `RoleImage` asset by every slot
+  that is, and an unset (or unrecognised) role is judged on shape and bytes alone, exactly as
+  before. So a square logo no longer fills Demand Gen's `squareMarketingImages` or Search's
+  `adImages` just because it is square, and a square ad image no longer fills a logo slot.
 - **`MaxCount` is a per-slot ceiling; `GroupMax` is a shared one.** Google's marketing-image
   fields share a single budget across several slots, so the group ceiling is spent in catalog
   order and a slot can come up short because a sibling already spent it. The gap says so
@@ -93,7 +100,9 @@ multi-platform request's shared-ceiling allocation reproducible.
 folder upload. It is **not placed**, which is wider than *not eligible*: a slot is filled to its
 minimum and a group ceiling is shared, so a perfectly acceptable image lands here once the places
 it qualified for are taken. The two readings are told apart by `Gaps` — nothing missing means what
-is listed is surplus, not unusable.
+is listed is surplus, not unusable. A role does not change these semantics: an asset its role keeps
+out of every slot it fits is `Unused`, and it counts toward no slot's qualifying total in a gap
+reason (`TestClassify_RoleRefusedAssetIsUnusedAndCountsForNothing`).
 
 **Ranking is closest-ratio, then larger, then stable.** The last tie-break is the asset's
 `Ordinal`, which the service fills from the repository's oldest-first list index rather than a

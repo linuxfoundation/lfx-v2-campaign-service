@@ -2265,7 +2265,8 @@ var CampaignUpdateInput = Type("campaign-update-input", func() {
 // CreativeAsset is an uploaded image asset a Meta ad creative can reference by id.
 // It is insert-only (no version/ETag): the bytes are immutable once stored, and the
 // upload is idempotent per (brief, content checksum) — re-uploading identical bytes
-// returns the existing asset rather than creating a second row.
+// returns the existing asset rather than creating a second row. The one value a re-upload
+// may write is role, and only to fill one that is unset (#716).
 var CreativeAsset = Type("creative-asset", func() {
 	Attribute("id", String, "Creative asset UUID", func() { Format(FormatUUID) })
 	Attribute("project_id", String, "Owning project")
@@ -2287,6 +2288,11 @@ var CreativeAsset = Type("creative-asset", func() {
 	})
 	Attribute("height", Int, "Pixel height, as read from the image header at upload. Absent for an asset stored before the service recorded dimensions.", func() {
 		Minimum(1)
+	})
+	// role is OPTIONAL for the reason width/height are: absent is a real answer ("unset"), and
+	// the asset plan treats an unset asset exactly as it treated every asset before #716.
+	Attribute("role", String, creativeAssetRoleDescription, func() {
+		Enum("logo", "image")
 	})
 	// created SELECTS the upload response status and is deliberately NOT Required, so it stays
 	// out of every other representation of this type (get/list responses never set it).
@@ -2313,6 +2319,10 @@ var CreativeAsset = Type("creative-asset", func() {
 	})
 	Required("id", "project_id", "brief_id", "mime_type", "byte_size", "checksum")
 })
+
+// creativeAssetRoleDescription is shared by the upload payload and the CreativeAsset result so
+// the two can never describe the rule differently.
+const creativeAssetRoleDescription = "What the asset is for (#716): \"logo\" or \"image\". It marks the asset so the asset plan (get-asset-plan) keeps a logo in logo slots and an image out of them: a logo is eligible only for a logo slot, and an image never fills one. Absent means unset, today's behaviour: the asset is placed by shape alone. A re-upload of the same bytes fills an unset role and never changes a set one."
 
 // CreativeSlotAssignment is one platform image slot and the stored assets that fill it.
 //
@@ -2703,6 +2713,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 				MaxLength(41943040)
 				Example("aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=")
 			})
+			Attribute("role", String, creativeAssetRoleDescription, func() {
+				Enum("logo", "image")
+			})
 			Required("project_id", "brief_id", "content_type", "bytes")
 		})
 		Result(CreativeAsset)
@@ -2713,7 +2726,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			// TWO success statuses, selected by the `created` Tag, because this upload is
 			// idempotent on (brief_id, checksum) and the two outcomes are genuinely different
 			// events: 201 when this request stored the asset, 200 when an identical upload
-			// already existed and the stored row was returned unchanged. An unconditional 201
+			// already existed and the stored row was returned (unchanged, except that an unset role
+			// is filled from this request, #716). An unconditional 201
 			// told a retrying client it had created a resource when nothing was created.
 			//
 			// The body is the same CreativeAsset in both arms. The `created` attribute IS
@@ -2778,7 +2792,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	})
 
 	Method("get-asset-plan", func() {
-		Description("Match the brief's stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot's own rule — aspect ratio within the platform's documented tolerance, the pixel floor, and the slot's byte cap — and among eligible assets the closest fit to the slot's target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `unclassified` rather than being judged against a shape they never declared. An archived brief returns 404, matching every other read of a brief's children.")
+		Description("Match the brief's stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot's own rule — aspect ratio within the platform's documented tolerance, the pixel floor, and the slot's byte cap — and among eligible assets the closest fit to the slot's target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `unclassified` rather than being judged against a shape they never declared. An asset's role (#716) narrows eligibility before shape is considered: a `logo` asset is eligible only for a logo slot (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages, Display logoImages and squareLogoImages, Search businessLogoImages), an `image` asset is never eligible for a logo slot, and an asset with no role is placed by shape alone, as before; an asset its role keeps out of every slot it fits is reported under `unused`. An archived brief returns 404, matching every other read of a brief's children.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()

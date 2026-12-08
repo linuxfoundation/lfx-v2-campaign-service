@@ -43,6 +43,12 @@ type UploadCreativeAssetRequestBody struct {
 	// The image or video, base64-encoded (RFC 4648 standard alphabet, padded).
 	// Decoded server-side; the decoded file must not exceed 30 MiB.
 	Bytes string `form:"bytes" json:"bytes" xml:"bytes"`
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 }
 
 // CreateCampaignsRequestBody is the type of the
@@ -534,6 +540,12 @@ type UploadCreativeAssetOKResponseBody struct {
 	// Pixel height, as read from the image header at upload. Absent for an asset
 	// stored before the service recorded dimensions.
 	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// "true" when this request stored the asset; "false" when an identical upload
 	// already existed. Set only on the upload response, where it selects 201 vs
 	// 200.
@@ -586,6 +598,12 @@ type GetCreativeAssetResponseBody struct {
 	// Pixel height, as read from the image header at upload. Absent for an asset
 	// stored before the service recorded dimensions.
 	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// "true" when this request stored the asset; "false" when an identical upload
 	// already existed. Set only on the upload response, where it selects 201 vs
 	// 200.
@@ -5547,6 +5565,12 @@ type CreativeAssetResponseBody struct {
 	// Pixel height, as read from the image header at upload. Absent for an asset
 	// stored before the service recorded dimensions.
 	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// "true" when this request stored the asset; "false" when an identical upload
 	// already existed. Set only on the upload response, where it selects 201 vs
 	// 200.
@@ -7069,6 +7093,7 @@ func NewUploadCreativeAssetRequestBody(p *lfxv2campaignservicebriefs.UploadCreat
 	body := &UploadCreativeAssetRequestBody{
 		ContentType: p.ContentType,
 		Bytes:       p.Bytes,
+		Role:        p.Role,
 	}
 	return body
 }
@@ -8251,6 +8276,7 @@ func NewUploadCreativeAssetCreativeAssetCreated(body *UploadCreativeAssetCreated
 		Checksum:  *body.Checksum,
 		Width:     body.Width,
 		Height:    body.Height,
+		Role:      body.Role,
 		Created:   body.Created,
 	}
 
@@ -8270,6 +8296,7 @@ func NewUploadCreativeAssetCreativeAssetOK(body *UploadCreativeAssetOKResponseBo
 		Checksum:  *body.Checksum,
 		Width:     body.Width,
 		Height:    body.Height,
+		Role:      body.Role,
 		Created:   body.Created,
 	}
 
@@ -8473,6 +8500,7 @@ func NewGetCreativeAssetCreativeAssetOK(body *GetCreativeAssetResponseBody) *lfx
 		Checksum:  *body.Checksum,
 		Width:     body.Width,
 		Height:    body.Height,
+		Role:      body.Role,
 		Created:   body.Created,
 	}
 
@@ -12746,6 +12774,11 @@ func ValidateUploadCreativeAssetCreatedResponseBody(body *UploadCreativeAssetCre
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.height", *body.Height, 1, true))
 		}
 	}
+	if body.Role != nil {
+		if !(*body.Role == "logo" || *body.Role == "image") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"logo", "image"}))
+		}
+	}
 	if body.Created != nil {
 		if !(*body.Created == "true" || *body.Created == "false") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.created", *body.Created, []any{"true", "false"}))
@@ -12791,6 +12824,11 @@ func ValidateUploadCreativeAssetOKResponseBody(body *UploadCreativeAssetOKRespon
 	if body.Height != nil {
 		if *body.Height < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.height", *body.Height, 1, true))
+		}
+	}
+	if body.Role != nil {
+		if !(*body.Role == "logo" || *body.Role == "image") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"logo", "image"}))
 		}
 	}
 	if body.Created != nil {
@@ -12866,6 +12904,11 @@ func ValidateGetCreativeAssetResponseBody(body *GetCreativeAssetResponseBody) (e
 	if body.Height != nil {
 		if *body.Height < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.height", *body.Height, 1, true))
+		}
+	}
+	if body.Role != nil {
+		if !(*body.Role == "logo" || *body.Role == "image") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"logo", "image"}))
 		}
 	}
 	if body.Created != nil {
@@ -18587,6 +18630,11 @@ func ValidateCreativeAssetResponseBody(body *CreativeAssetResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.height", *body.Height, 1, true))
 		}
 	}
+	if body.Role != nil {
+		if !(*body.Role == "logo" || *body.Role == "image") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"logo", "image"}))
+		}
+	}
 	if body.Created != nil {
 		if !(*body.Created == "true" || *body.Created == "false") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.created", *body.Created, []any{"true", "false"}))
@@ -18632,6 +18680,11 @@ func validateCreativeAssetResponseBody(body *CreativeAssetResponseBody, path str
 	if body.Height != nil {
 		if *body.Height < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".height", *body.Height, 1, true))
+		}
+	}
+	if body.Role != nil {
+		if !(*body.Role == "logo" || *body.Role == "image") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".role", *body.Role, []any{"logo", "image"}))
 		}
 	}
 	if body.Created != nil {

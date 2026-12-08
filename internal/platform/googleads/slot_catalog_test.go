@@ -394,3 +394,35 @@ func TestImageSlotCatalog_DescribesEachSlotOnce(t *testing.T) {
 		}
 	}
 }
+
+// TestImageSlotCatalog_LogoSlotsArePinned pins EXACTLY which slots are logo slots (#716). The
+// mark is a hand-set flag on the channel table rows, not a name match, so this list is the
+// specification: a new logo row that forgets the flag would let an image-role asset fill it,
+// and a flag on an ad-image row would keep every logo-role asset out of a slot it should never
+// have been near in the first place. Both directions fail here.
+func TestImageSlotCatalog_LogoSlotsArePinned(t *testing.T) {
+	want := map[string]bool{
+		"google-ads/PERFORMANCE_MAX/LOGO":           true,
+		"google-ads/PERFORMANCE_MAX/LANDSCAPE_LOGO": true,
+		"google-ads/DEMAND_GEN/logoImages":          true,
+		"google-ads/DISPLAY/logoImages":             true,
+		"google-ads/DISPLAY/squareLogoImages":       true,
+		"google-ads/SEARCH/businessLogoImages":      true,
+	}
+	got := map[string]bool{}
+	for _, spec := range ImageSlotCatalog().Slots {
+		if spec.Logo {
+			got[spec.Key()] = true
+		}
+	}
+	for key := range want {
+		if !got[key] {
+			t.Errorf("%s is a logo slot but the catalog does not mark it Logo", key)
+		}
+	}
+	for key := range got {
+		if !want[key] {
+			t.Errorf("%s is marked Logo but is not one of Google's logo slots", key)
+		}
+	}
+}

@@ -493,7 +493,18 @@ asset to compare two numbers would be the entire cost of the endpoint. `Ordinal`
 LIST INDEX — the repository's oldest-first order — because it is the classifier's last ranking
 tie-break and therefore what makes a reloaded plan identical to the one the operator was looking
 at; an index rather than a `created_at`, because two files uploaded in one batch can share a
-timestamp and an index cannot.
+timestamp and an index cannot. `classifierAssets` also copies the stored `Role` (#716) unchanged:
+`model.CreativeAssetRole*` and `creative.Role*` are the same strings, pinned together by
+`TestCreativeAssetRoles_MatchTheClassifier`, and the empty "unset" stays unset so that asset is
+placed by shape alone. `TestGetAssetPlan_RoleReachesThePlan` pins the pass-through end to end.
+
+**The upload carries the role (#716).** `UploadCreativeAsset` maps the optional `role` through
+`creativeAssetRole` before any decode: absent is unset, and a value outside
+`model.IsCreativeAssetRole` is a `400`. The generated decoder already refuses such a value from
+the design's Enum (`TestUploadCreativeAssetRole_DecoderMatchesTheModel` in
+`internal/apivalidation`), so the service check only covers an in-process caller, which would
+otherwise reach `000063`'s CHECK as a `500`. `creativeAssetResult` publishes an unset role as an
+absent field, never `""`, because the Enum has no empty member.
 
 `requestedCatalog` resolves the `platforms` filter. An **empty** filter means every registered
 platform. An **unknown** one is dropped rather than refused: it publishes no slots, so it can

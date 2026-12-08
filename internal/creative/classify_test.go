@@ -470,3 +470,89 @@ func TestMerge_KeepsOrderAndRules(t *testing.T) {
 		t.Errorf("merge must carry every rule, got %+v", got.AnyOf)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// roles (#716)
+// ---------------------------------------------------------------------------
+
+func logoSlot() SlotSpec {
+	return SlotSpec{
+		Platform: "google-ads", Channel: "DEMAND_GEN", Slot: "logoImages",
+		Label:    "Demand Gen logo image",
+		Shapes:   []ShapeRule{{RatioW: 1, RatioH: 1, RatioTolerance: 0.01, MinWidth: 128, MinHeight: 128}},
+		MinCount: 1, MaxCount: 5,
+		Logo: true,
+	}
+}
+
+func withRole(a Asset, role string) Asset {
+	a.Role = role
+	return a
+}
+
+// A square fits the square ad-image slot and the square logo slot alike, so shape alone puts a
+// logo in an ad-image slot (the bug #716 fixes). The role decides between them; no role keeps
+// today's shape-only placement in both.
+func TestClassify_RoleKeepsLogosAndImagesApart(t *testing.T) {
+	catalog := Catalog{Slots: []SlotSpec{squareSlot(), logoSlot()}}
+	square, logo := squareSlot().Key(), logoSlot().Key()
+	cases := []struct {
+		name       string
+		role       string
+		wantSquare bool
+		wantLogo   bool
+	}{
+		{"a logo-role square never lands in the square ad-image slot but does fill the logo slot", RoleLogo, false, true},
+		{"an image-role square never fills the logo slot", RoleImage, true, false},
+		{"no role is unchanged: placed by shape in both", "", true, true},
+		{"an unknown role is treated as unset", "banner", true, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			plan := Classify(catalog, []Asset{withRole(asset("sq", 1200, 1200, 0), c.role)})
+			if got := len(assignedTo(plan, square)) == 1; got != c.wantSquare {
+				t.Errorf("in square ad-image slot = %v, want %v", got, c.wantSquare)
+			}
+			if got := len(assignedTo(plan, logo)) == 1; got != c.wantLogo {
+				t.Errorf("in logo slot = %v, want %v", got, c.wantLogo)
+			}
+			if len(plan.Unused) != 0 {
+				t.Errorf("the asset was placed somewhere, so it is not unused: %v", plan.Unused)
+			}
+		})
+	}
+}
+
+// Role narrows eligibility, it never widens it: a logo-role landscape fits no logo slot here and
+// is refused by the landscape ad-image slot, so it is Unused, exactly as an unplaceable asset
+// always was. The logo slot's gap counts no qualifying asset.
+func TestClassify_RoleRefusedAssetIsUnusedAndCountsForNothing(t *testing.T) {
+	catalog := Catalog{Slots: []SlotSpec{landscapeSlot(), logoSlot()}}
+	plan := Classify(catalog, []Asset{withRole(asset("wide", 1910, 1000, 0), RoleLogo)})
+
+	if len(plan.Unused) != 1 || plan.Unused[0] != "wide" {
+		t.Fatalf("unused = %v, want [wide]", plan.Unused)
+	}
+	if g := gapFor(plan, landscapeSlot().Label); g == nil || !strings.Contains(g.Reason, "nothing in this brief's library qualifies") {
+		t.Errorf("landscape gap = %+v, want one saying nothing qualifies — a logo is not an ad image", g)
+	}
+	if g := gapFor(plan, logoSlot().Label); g == nil {
+		t.Error("the logo slot is required and empty, so it must report a gap")
+	}
+}
+
+// With a logo and an image of the same square shape, each goes only where its role sends it,
+// so neither slot is filled with the other's asset even though both fit both by shape.
+func TestClassify_RoleSplitsSameShapedAssets(t *testing.T) {
+	catalog := Catalog{Slots: []SlotSpec{squareSlot(), logoSlot()}}
+	plan := Classify(catalog, []Asset{
+		withRole(asset("logo", 1200, 1200, 0), RoleLogo),
+		withRole(asset("photo", 1200, 1200, 1), RoleImage),
+	})
+	if got := assignedTo(plan, squareSlot().Key()); len(got) != 1 || got[0] != "photo" {
+		t.Errorf("square ad-image slot = %v, want [photo]", got)
+	}
+	if got := assignedTo(plan, logoSlot().Key()); len(got) != 1 || got[0] != "logo" {
+		t.Errorf("logo slot = %v, want [logo]", got)
+	}
+}

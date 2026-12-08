@@ -5439,7 +5439,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: get-asset-plan lfx-v2-campaign-service-briefs
-            description: 'Match the brief''s stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot''s own rule — aspect ratio within the platform''s documented tolerance, the pixel floor, and the slot''s byte cap — and among eligible assets the closest fit to the slot''s target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `unclassified` rather than being judged against a shape they never declared. An archived brief returns 404, matching every other read of a brief''s children.'
+            description: 'Match the brief''s stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot''s own rule — aspect ratio within the platform''s documented tolerance, the pixel floor, and the slot''s byte cap — and among eligible assets the closest fit to the slot''s target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `unclassified` rather than being judged against a shape they never declared. An asset''s role (#716) narrows eligibility before shape is considered: a `logo` asset is eligible only for a logo slot (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages, Display logoImages and squareLogoImages, Search businessLogoImages), an `image` asset is never eligible for a logo slot, and an asset with no role is placed by shape alone, as before; an asset its role keeps out of every slot it fits is reported under `unused`. An archived brief returns 404, matching every other read of a brief''s children.'
             operationId: lfx-v2-campaign-service-briefs#get-asset-plan
             parameters:
                 - name: platforms
@@ -18099,6 +18099,13 @@ definitions:
                 type: string
                 description: Owning project
                 example: Qui aliquam ea quam dolore est.
+            role:
+                type: string
+                description: 'What the asset is for (#716): "logo" or "image". It marks the asset so the asset plan (get-asset-plan) keeps a logo in logo slots and an image out of them: a logo is eligible only for a logo slot, and an image never fills one. Absent means unset, today''s behaviour: the asset is placed by shape alone. A re-upload of the same bytes fills an unset role and never changes a set one.'
+                example: image
+                enum:
+                    - logo
+                    - image
             width:
                 type: integer
                 description: Pixel width, as read from the image header at upload. Absent for an asset stored before the service recorded dimensions.
@@ -18114,6 +18121,7 @@ definitions:
             id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
             mime_type: application/pdf
             project_id: Qui aliquam ea quam dolore est.
+            role: image
             width: 1297412450570756896
         required:
             - id
@@ -18140,6 +18148,7 @@ definitions:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
                     - brief_id: Praesentium dolore aut labore qui debitis.
                       byte_size: 4945546068272182131
@@ -18149,6 +18158,7 @@ definitions:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
                     - brief_id: Praesentium dolore aut labore qui debitis.
                       byte_size: 4945546068272182131
@@ -18158,6 +18168,7 @@ definitions:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
                     - brief_id: Praesentium dolore aut labore qui debitis.
                       byte_size: 4945546068272182131
@@ -18167,6 +18178,7 @@ definitions:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
             bytes_limit:
                 type: integer
@@ -18198,6 +18210,7 @@ definitions:
                   id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                   mime_type: application/pdf
                   project_id: Qui aliquam ea quam dolore est.
+                  role: image
                   width: 1297412450570756896
                 - brief_id: Praesentium dolore aut labore qui debitis.
                   byte_size: 4945546068272182131
@@ -18207,6 +18220,7 @@ definitions:
                   id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                   mime_type: application/pdf
                   project_id: Qui aliquam ea quam dolore est.
+                  role: image
                   width: 1297412450570756896
                 - brief_id: Praesentium dolore aut labore qui debitis.
                   byte_size: 4945546068272182131
@@ -18216,6 +18230,7 @@ definitions:
                   id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                   mime_type: application/pdf
                   project_id: Qui aliquam ea quam dolore est.
+                  role: image
                   width: 1297412450570756896
                 - brief_id: Praesentium dolore aut labore qui debitis.
                   byte_size: 4945546068272182131
@@ -18225,6 +18240,7 @@ definitions:
                   id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                   mime_type: application/pdf
                   project_id: Qui aliquam ea quam dolore est.
+                  role: image
                   width: 1297412450570756896
             bytes_limit: 7549547776033087914
             bytes_used: 4713769312342199349
@@ -22823,9 +22839,17 @@ definitions:
                     - image/jpeg
                     - video/mp4
                     - application/pdf
+            role:
+                type: string
+                description: 'What the asset is for (#716): "logo" or "image". It marks the asset so the asset plan (get-asset-plan) keeps a logo in logo slots and an image out of them: a logo is eligible only for a logo slot, and an image never fills one. Absent means unset, today''s behaviour: the asset is placed by shape alone. A re-upload of the same bytes fills an unset role and never changes a set one.'
+                example: image
+                enum:
+                    - logo
+                    - image
         example:
             bytes: aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=
             content_type: video/mp4
+            role: image
         required:
             - content_type
             - bytes

@@ -137,7 +137,7 @@ var searchImageSlots = []imageSlot{
 	{label: "Search landscape ad image", jsonKey: "landscapeAdImages",
 		ratioW: 191, ratioH: 100, minW: 600, minH: 314},
 	{label: "Search business logo", jsonKey: "businessLogoImages",
-		ratioW: 1, ratioH: 1, minW: 128, minH: 128},
+		ratioW: 1, ratioH: 1, minW: 128, minH: 128, logo: true},
 }
 
 // Indices into searchImageSlots, so the rules naming a slot address it by position rather than

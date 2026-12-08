@@ -598,6 +598,14 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   refuses while any PDF row is stored. `snapshotAssetIDs` also extracts ids under a `documentAssetId`
   key (`snapshotDocumentAssetIDKey`), so a LinkedIn document ad's PDF is guarded like an image.
 
+- `000063` — nullable `creative_assets.role` TEXT (#716) with the named allow-list
+  `creative_assets_role_check CHECK (role IN ('logo', 'image'))`. NULL is "unset" and the CHECK
+  admits it. Expand-only, safe in one release: no default, so no row is rewritten, and an N-1
+  binary's INSERT, which does not name the column, stores NULL. The down drops the constraint
+  then the column, so a rollback discards every recorded role and the plan places every asset
+  by shape alone. Pinned by `TestMigration000063_IsExpandOnly` and, live,
+  `TestCreativeAssets_RoleCheckRejectsUnknown`.
+
 ## Terminal-job retention (`JobRepo.PruneTerminalJobs`)
 
 `campaign_jobs` is append-only — nothing else in the service deletes a row — so it
@@ -2453,6 +2461,18 @@ transaction. Seven things are doing work here and each has a failure mode if cha
   new to write, and the FIRST uploader's `created_by` must survive — a re-sender does not
   re-author the asset. `TestCreativeAssetRepo_CreateAsset_IsIdempotentOnChecksum` pins that by
   re-uploading as a second principal and reading `created_by` back.
+- **`role` is the one exception, and it only FILLS (#716).** The conflict arm also sets
+  `role = COALESCE(creative_assets.role, EXCLUDED.role)`: a re-upload of the same bytes fills a
+  role still NULL, never replaces a set one, and never clears one when it carries none. A role is
+  not derived from the bytes, and there is no update endpoint, so this is the only way an asset
+  stored without one gets one; keeping the first set role authoritative stops a second upload of
+  the same file into another slot from re-labelling a logo. The insert stores the model's empty
+  `Role` as NULL (`NULLIF($10::text, '')`), and every read returns `COALESCE(role, '')`, the
+  column sitting between `height` and `created_by` in `creativeAssetCols`. Pinned by
+  `TestCreativeAssetUpsertOnlyFillsAnUnsetRole` (source) and, live,
+  `TestCreativeAssetRepo_CreateAsset_StoresRole` and
+  `TestCreativeAssetRepo_CreateAsset_RoleFillsButNeverOverwrites`. Nothing caches asset
+  metadata or issues an ETag for it, so the fill invalidates nothing.
 - **The parent FK is COMPOSITE, and it is not redundant with the `WHERE EXISTS` gate.** The
   gate protects the API path; `FOREIGN KEY (brief_id, project_id) REFERENCES campaign_briefs
   (id, project_id)` protects the TABLE, from every writer — a worker, a backfill, a psql

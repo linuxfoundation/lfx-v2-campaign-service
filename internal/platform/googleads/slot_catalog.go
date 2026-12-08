@@ -62,7 +62,8 @@ func shapeOf(s imageSlot) creative.ShapeRule {
 }
 
 // slotFrom builds a spec from a table row plus the counts that row's channel states.
-// Taking label, wire key and geometry from the row keeps every one of them single-sourced.
+// Taking label, wire key, geometry and the logo mark from the row keeps every one of them
+// single-sourced.
 func slotFrom(channel string, s imageSlot, minCount, maxCount int, group string, groupMax int) creative.SlotSpec {
 	return creative.SlotSpec{
 		Platform: platformGoogleAds,
@@ -75,6 +76,7 @@ func slotFrom(channel string, s imageSlot, minCount, maxCount int, group string,
 		MaxCount: maxCount,
 		Group:    group,
 		GroupMax: groupMax,
+		Logo:     s.logo,
 	}
 }
 

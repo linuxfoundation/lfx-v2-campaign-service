@@ -4331,3 +4331,10 @@ Three details the conversion has to get right:
 - **The shape carries no label.** Every Google slot has exactly one shape and the slot's label
   already names its channel, so labelling both renders the operator's sentence with its subject
   twice over. `TestImageSlotCatalog_DescribesEachSlotOnce` pins it.
+- **Logo slots are marked on the row (#716).** `imageSlot.logo` is set by hand on exactly six
+  rows — Performance Max `LOGO` and `LANDSCAPE_LOGO`, Demand Gen `logoImages`, Display
+  `logoImages` and `squareLogoImages`, Search `businessLogoImages` — and `slotFrom` publishes it
+  as `creative.SlotSpec.Logo`. It is never inferred from the wire key or label. The create path
+  does not read it; only the asset plan does, to keep a logo-role asset in these slots and an
+  image-role asset out of them. `TestImageSlotCatalog_LogoSlotsArePinned` pins the exact set in
+  both directions.

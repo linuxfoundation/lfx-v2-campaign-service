@@ -107,8 +107,14 @@ type Service interface {
 	// earlier upload. An asset may fill slots on several platforms at once but
 	// never appears twice in one slot. Assets stored before the service recorded
 	// dimensions come back under `unclassified` rather than being judged against a
-	// shape they never declared. An archived brief returns 404, matching every
-	// other read of a brief's children.
+	// shape they never declared. An asset's role (#716) narrows eligibility before
+	// shape is considered: a `logo` asset is eligible only for a logo slot
+	// (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages,
+	// Display logoImages and squareLogoImages, Search businessLogoImages), an
+	// `image` asset is never eligible for a logo slot, and an asset with no role
+	// is placed by shape alone, as before; an asset its role keeps out of every
+	// slot it fits is reported under `unused`. An archived brief returns 404,
+	// matching every other read of a brief's children.
 	GetAssetPlan(context.Context, *GetAssetPlanPayload) (res *CreativeAssetPlan, err error)
 	// Permanently delete a stored creative asset, freeing its bytes against the
 	// brief's quota. Refused with 409 reason=creative_asset_in_use when any live
@@ -2492,6 +2498,12 @@ type CreativeAsset struct {
 	// Pixel height, as read from the image header at upload. Absent for an asset
 	// stored before the service recorded dimensions.
 	Height *int
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string
 	// "true" when this request stored the asset; "false" when an identical upload
 	// already existed. Set only on the upload response, where it selects 201 vs
 	// 200.
@@ -3923,6 +3935,12 @@ type UploadCreativeAssetPayload struct {
 	// The image or video, base64-encoded (RFC 4648 standard alphabet, padded).
 	// Decoded server-side; the decoded file must not exceed 30 MiB.
 	Bytes string
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string
 }
 
 // WizardChat is the result type of the lfx-v2-campaign-service-briefs service

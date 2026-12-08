@@ -70,7 +70,11 @@ type Plan struct {
 //
 //   - ELIGIBILITY is the slot's own: the asset satisfies one of the slot's shape rules
 //     and the slot's byte cap. A gate failure is never silent — the slot either fills or
-//     produces a gap naming what it wanted.
+//     produces a gap naming what it wanted. An asset's Role narrows it first (#716): a
+//     logo is eligible only for a Logo slot, an image never for one, and an asset with no
+//     role is judged on shape alone. A role-refused asset is simply not eligible, so it
+//     counts toward neither a slot's qualifying total nor its placement, and an asset its
+//     role keeps out of every slot lands in Unused like any other unplaced asset.
 //   - RANKING among eligible assets prefers the closest fit to the slot's target ratio,
 //     breaks ties by larger pixel area, and breaks remaining ties by the library's own
 //     order, so an unchanged library yields an unchanged plan.
