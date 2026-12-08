@@ -260,6 +260,32 @@ type UpstreamStatusCarrier interface {
 	UpstreamStatus() int
 }
 
+// UpstreamReasonCarrier is implemented by a platform client's HTTP error type that can name WHY
+// the platform refused a request without exposing what the response carried: vendor error codes
+// and the names of the fields it refused, never a message or a value (#703, Reddit's
+// apiError.Reason). Implementers build it only from identifier-shaped values; UpstreamReason
+// checks the whole string's shape again before anyone renders it.
+type UpstreamReasonCarrier interface {
+	UpstreamReason() string
+}
+
+// upstreamReasonRE is the backstop shape for an UpstreamReason: identifiers joined by the
+// separators the carriers use. No '/', '?', '=', '@' or quote can pass, so a URL, a query or a
+// key=value pair is refused even if a carrier let one through.
+var upstreamReasonRE = regexp.MustCompile(`^[A-Za-z0-9_.,;: \[\]-]{1,600}$`)
+
+// UpstreamReason returns the reason of the first UpstreamReasonCarrier in err's chain, when it
+// is non-empty and passes upstreamReasonRE.
+func UpstreamReason(err error) (string, bool) {
+	var c UpstreamReasonCarrier
+	if errors.As(err, &c) {
+		if r := strings.TrimSpace(c.UpstreamReason()); upstreamReasonRE.MatchString(r) {
+			return r, true
+		}
+	}
+	return "", false
+}
+
 // UpstreamStatus returns the HTTP status of the first UpstreamStatusCarrier in err's chain.
 func UpstreamStatus(err error) (int, bool) {
 	var c UpstreamStatusCarrier

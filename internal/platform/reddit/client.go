@@ -1187,6 +1187,71 @@ type apiError struct {
 	// RateLimit is set on a 429 only: the response's rate-limit headers, numeric values only
 	// (rateLimitHeaders). Unlike Body it is safe to log, and the account monitor does (#659).
 	RateLimit map[string]string
+	// Reason is the part of Reddit's structured error body that is safe to log and return
+	// (#703): the error code and the names of the fields it refused, each held to an
+	// identifier shape (safeErrorReason). Never a message: Reddit's messages can echo request
+	// values, a destination_url's secret query among them. Empty when the body has neither.
+	Reason string
+}
+
+// redditErrorCodeRe and redditErrorFieldRe are the shapes a code and a field name must have to
+// leave the process. A value of any other shape is dropped, not escaped, so a body that puts
+// request material where a code or field name belongs adds nothing to the error.
+var (
+	redditErrorCodeRe  = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
+	redditErrorFieldRe = regexp.MustCompile(`^[A-Za-z0-9_.\[\]]{1,64}$`)
+)
+
+// redditErrorMaxFields caps the field names Reason lists, so one body cannot grow every error.
+const redditErrorMaxFields = 8
+
+// safeErrorReason reads Reddit's error envelope, {"error":{"code":400,"message":"…",
+// "fields":[{"field":"bid_strategy","message":"…"}]}}, and keeps only the code and the field
+// names that pass their shape, in body order without duplicates. It answers "" for a body that
+// is not that envelope, or that names neither.
+func safeErrorReason(body string) string {
+	var parsed struct {
+		Error struct {
+			Code   json.RawMessage `json:"code"`
+			Fields []struct {
+				Field string `json:"field"`
+			} `json:"fields"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(body), &parsed); err != nil {
+		return ""
+	}
+	var parts []string
+	// Only a JSON number or string is a code. null, true and false are identifier-shaped too,
+	// and would otherwise render as "reddit error code null".
+	code := strings.TrimSpace(string(parsed.Error.Code))
+	switch code {
+	case "null", "true", "false":
+		code = ""
+	}
+	if unq, err := strconv.Unquote(code); err == nil {
+		code = strings.TrimSpace(unq)
+	}
+	if redditErrorCodeRe.MatchString(code) {
+		parts = append(parts, "reddit error code "+code)
+	}
+	seen := map[string]bool{}
+	var fields []string
+	for _, f := range parsed.Error.Fields {
+		name := strings.TrimSpace(f.Field)
+		if seen[name] || !redditErrorFieldRe.MatchString(name) {
+			continue
+		}
+		seen[name] = true
+		fields = append(fields, name)
+		if len(fields) == redditErrorMaxFields {
+			break
+		}
+	}
+	if len(fields) > 0 {
+		parts = append(parts, "refused fields: "+strings.Join(fields, ", "))
+	}
+	return strings.Join(parts, "; ")
 }
 
 // UpstreamStatus implements domain.UpstreamStatusCarrier: the HTTP status the platform
@@ -1194,13 +1259,21 @@ type apiError struct {
 // (issue #208) without any path that could reach the body.
 func (e *apiError) UpstreamStatus() int { return e.StatusCode }
 
+// UpstreamReason implements domain.UpstreamReasonCarrier with Reason, so the async create job can
+// say which field Reddit refused (#703) without any path that could reach the body.
+func (e *apiError) UpstreamReason() string { return e.Reason }
+
 func (e *apiError) Error() string {
 	// Deliberately DO NOT include e.Body: the upstream response body is untrusted
 	// and can reflect request material (e.g. the click_url's secret query, or a
 	// bearer token in a proxy diagnostic). Body is retained on the struct for
 	// internal classification (e.g. the "invalid communities" 400 match) but is
 	// never surfaced when the error is stringified into Steps / returned to a
-	// caller / logged. Report only the method, path, and status.
+	// caller / logged. Report only the method, path, and status, plus Reason, which holds
+	// only identifier-shaped values taken from the body (#703).
+	if e.Reason != "" {
+		return fmt.Sprintf("reddit API %s %s -> %d (%s)", e.Method, e.Path, e.StatusCode, e.Reason)
+	}
 	return fmt.Sprintf("reddit API %s %s -> %d", e.Method, e.Path, e.StatusCode)
 }
 
@@ -1618,6 +1691,9 @@ func (c *Client) requestWithThrottleRetryCounted(ctx context.Context, method, pa
 				body = fmt.Sprintf("%s (body read error: %v)", body, readErr)
 			}
 			ae := &apiError{Method: method, Path: path, StatusCode: resp.StatusCode, Body: body}
+			if readErr == nil {
+				ae.Reason = safeErrorReason(string(raw))
+			}
 			if resp.StatusCode == http.StatusTooManyRequests {
 				ae.RateLimit = rateLimitHeaders(resp.Header)
 			}
