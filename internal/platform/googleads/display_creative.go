@@ -123,8 +123,8 @@ func (d DisplayCreative) empty() bool {
 var displayImageSlots = []imageSlot{
 	{label: "Display marketing image", jsonKey: "marketingImages", ratioW: 191, ratioH: 100, minW: 600, minH: 314},
 	{label: "Display square marketing image", jsonKey: "squareMarketingImages", ratioW: 1, ratioH: 1, minW: 300, minH: 300},
-	{label: "Display logo image", jsonKey: "logoImages", ratioW: 4, ratioH: 1, minW: 512, minH: 128},
-	{label: "Display square logo image", jsonKey: "squareLogoImages", ratioW: 1, ratioH: 1, minW: 128, minH: 128},
+	{label: "Display logo image", jsonKey: "logoImages", ratioW: 4, ratioH: 1, minW: 512, minH: 128, logo: true},
+	{label: "Display square logo image", jsonKey: "squareLogoImages", ratioW: 1, ratioH: 1, minW: 128, minH: 128, logo: true},
 }
 
 // Indices into displayImageSlots. The rules that name specific slots — the combined

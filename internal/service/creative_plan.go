@@ -122,6 +122,9 @@ func requestedCatalog(requested []string) ([]string, creative.Catalog) {
 // Width and Height are copied as they are, including the zero pair an asset stored before
 // migration 000047 carries. Zero means UNKNOWN to the classifier, which reports those assets as
 // unclassified instead of judging them against a shape they never declared.
+//
+// Role is copied as stored (#716): model.CreativeAssetRole* and creative.Role* are the same
+// strings, so the empty "unset" stays unset and the classifier places that asset by shape alone.
 func classifierAssets(assets []*model.CreativeAsset) []creative.Asset {
 	out := make([]creative.Asset, 0, len(assets))
 	for i, a := range assets {
@@ -130,6 +133,7 @@ func classifierAssets(assets []*model.CreativeAsset) []creative.Asset {
 			Width:    a.Width,
 			Height:   a.Height,
 			ByteSize: a.ByteSize,
+			Role:     a.Role,
 			Ordinal:  i,
 		})
 	}

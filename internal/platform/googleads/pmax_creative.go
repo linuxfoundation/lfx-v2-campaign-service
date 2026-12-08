@@ -217,8 +217,8 @@ var performanceMaxImageSlots = []imageSlot{
 	{label: "Performance Max marketing image", jsonKey: assetFieldMarketingImage, ratioW: 191, ratioH: 100, minW: 600, minH: 314},
 	{label: "Performance Max square marketing image", jsonKey: assetFieldSquareMarketingImage, ratioW: 1, ratioH: 1, minW: 300, minH: 300},
 	{label: "Performance Max portrait marketing image", jsonKey: assetFieldPortraitMarketingImg, ratioW: 4, ratioH: 5, minW: 480, minH: 600},
-	{label: "Performance Max logo", jsonKey: assetFieldLogo, ratioW: 1, ratioH: 1, minW: 128, minH: 128},
-	{label: "Performance Max landscape logo", jsonKey: assetFieldLandscapeLogo, ratioW: 4, ratioH: 1, minW: 512, minH: 128},
+	{label: "Performance Max logo", jsonKey: assetFieldLogo, ratioW: 1, ratioH: 1, minW: 128, minH: 128, logo: true},
+	{label: "Performance Max landscape logo", jsonKey: assetFieldLandscapeLogo, ratioW: 4, ratioH: 1, minW: 512, minH: 128, logo: true},
 }
 
 // Indices into performanceMaxImageSlots. The three rules that name a specific slot —

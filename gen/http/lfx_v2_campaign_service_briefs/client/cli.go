@@ -400,7 +400,7 @@ func BuildUploadCreativeAssetPayload(lfxV2CampaignServiceBriefsUploadCreativeAss
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUploadCreativeAssetBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bytes\": \"aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=\",\n      \"content_type\": \"video/mp4\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bytes\": \"aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=\",\n      \"content_type\": \"video/mp4\",\n      \"role\": \"image\"\n   }'")
 		}
 		if !(body.ContentType == "image/png" || body.ContentType == "image/jpeg" || body.ContentType == "video/mp4" || body.ContentType == "application/pdf") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content_type", body.ContentType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
@@ -410,6 +410,11 @@ func BuildUploadCreativeAssetPayload(lfxV2CampaignServiceBriefsUploadCreativeAss
 		}
 		if utf8.RuneCountInString(body.Bytes) > 41943040 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.bytes", body.Bytes, utf8.RuneCountInString(body.Bytes), 41943040, false))
+		}
+		if body.Role != nil {
+			if !(*body.Role == "logo" || *body.Role == "image") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"logo", "image"}))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -442,6 +447,7 @@ func BuildUploadCreativeAssetPayload(lfxV2CampaignServiceBriefsUploadCreativeAss
 	v := &lfxv2campaignservicebriefs.UploadCreativeAssetPayload{
 		ContentType: body.ContentType,
 		Bytes:       body.Bytes,
+		Role:        body.Role,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID

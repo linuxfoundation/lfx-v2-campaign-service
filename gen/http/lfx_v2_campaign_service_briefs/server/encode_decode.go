@@ -8421,6 +8421,7 @@ func marshalLfxv2campaignservicebriefsCreativeAssetToCreativeAssetResponseBody(v
 		Checksum:  v.Checksum,
 		Width:     v.Width,
 		Height:    v.Height,
+		Role:      v.Role,
 		Created:   v.Created,
 	}
 

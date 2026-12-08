@@ -96,6 +96,15 @@ func (s *BriefService) UploadCreativeAsset(ctx context.Context, p *briefs.Upload
 	// predicate — never an attribution or lookup key — so it stays UUID-or-slug like the other
 	// nested brief routes (GetBrief, CreateAudience).
 
+	// The role is checked before any decode work. The generated decoder already refuses a value
+	// outside the design's Enum; this repeats that allow-list against the model's constants so a
+	// caller that builds the payload directly (a test, a future in-process caller) cannot reach
+	// 000063's CHECK and surface it as a 500.
+	role, roleErr := creativeAssetRole(p.Role)
+	if roleErr != nil {
+		return nil, roleErr
+	}
+
 	// Stage 0 — decode the base64 payload and apply the STORED-FILE ceiling to the result.
 	// decodeCreativeBytes owns both, plus releasing the encoded string; see its doc for why the
 	// three belong together.
@@ -152,7 +161,10 @@ func (s *BriefService) UploadCreativeAsset(ctx context.Context, p *briefs.Upload
 		// already validated; the decoded image is discarded, so cfg is the only source left.
 		Width:  width,
 		Height: height,
-		Bytes:  decoded,
+		// What the uploader says the asset is for (#716); empty is unset. On an idempotent
+		// re-upload the repo uses it only to fill a role that is still unset.
+		Role:  role,
+		Bytes: decoded,
 		// Same nil handling as CreateBrief: a request with no decodable actor stores NULL rather
 		// than refusing the write. On an idempotent re-upload the repo preserves the FIRST
 		// uploader, so this attributes creation, not re-sending.
@@ -526,7 +538,24 @@ func creativeAssetResult(a *model.CreativeAsset) *briefs.CreativeAsset {
 		w, h := a.Width, a.Height
 		res.Width, res.Height = &w, &h
 	}
+	if a.Role != "" {
+		// Absent, not "", for an unset role: the contract's Enum has no empty member.
+		r := a.Role
+		res.Role = &r
+	}
 	return res
+}
+
+// creativeAssetRole maps the upload's optional role onto the model: absent is unset (""), and a
+// present value must be one of the model's roles.
+func creativeAssetRole(role *string) (string, error) {
+	if role == nil {
+		return "", nil
+	}
+	if !model.IsCreativeAssetRole(*role) {
+		return "", &briefs.BadRequestError{Code: "400", Message: `role must be "logo" or "image"`}
+	}
+	return *role, nil
 }
 
 // decodeCreativeBytes turns the upload payload's base64 string into the image bytes every stage
