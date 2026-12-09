@@ -5026,9 +5026,12 @@ reusedCampaign?: { status?, budgetAmount?, budgetType?, createdAt? }
                           ...); budgetAmount is whole USD with budgetType daily or lifetime
                           (lifetime when the campaign has a total budget), both absent for a
                           budget in another currency; createdAt is RFC 3339. Each is absent when
-                          LinkedIn did not report it. The campaign keeps its own bid, budget and
-                          settings; nothing the request set was applied to it. JSON keys are
-                          snake_case on the wire (reused_campaign, budget_amount, ...).
+                          LinkedIn did not report it. Returned again on every later reuse of
+                          the campaign, as found then. The campaign keeps its own bid, budget,
+                          schedule, targeting and delivery settings, which are set only on a
+                          campaign the create makes; the create still associated the requested
+                          conversions and added its creatives to it. JSON keys are snake_case
+                          on the wire (reused_campaign, budget_amount, ...).
 ```
 
 Per-platform errors are carried inside each `result` entry rather than in a

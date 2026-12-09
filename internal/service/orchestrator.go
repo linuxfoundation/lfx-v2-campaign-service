@@ -1545,8 +1545,9 @@ type platformResult struct {
 	Reused        bool   `json:"reused,omitempty"`
 	// ReusedCampaign is set beside Reused when the PLATFORM found the campaign by name and kept it
 	// (#722, LinkedIn's same-name reuse in the campaign group), read back from the dispatch's Result
-	// blob (see platformReuseFromResult): what the platform reported about that campaign. Nil for
-	// this service's own row reuse, whose row already describes the campaign.
+	// blob (see platformReuseFromResult): what the platform reported about that campaign when the
+	// dispatch found it. Set on the fresh dispatch and on every later reuse of that row
+	// (reuseResult); nil for a row whose campaign this service created, which the row describes.
 	ReusedCampaign *reusedCampaignFacts `json:"reused_campaign,omitempty"`
 	// HubspotURL is set only for the HubSpot email channel, read back out of the
 	// campaign's own persisted Result blob (see hubspotURLFromResult) — nothing
@@ -2743,6 +2744,10 @@ func reuseResult(res *platformResult, c *model.Campaign) {
 	res.CampaignID = c.PlatformCampaignID
 	res.HubspotURL = hubspotURLFromResult(c.Result)
 	res.Warnings = hubspotWarningsFromResult(c.Result)
+	// A row whose own dispatch found the platform campaign by name (#722) still describes this
+	// service's record, not that older campaign, so a repeat create keeps returning the facts the
+	// platform reported when the campaign was found.
+	_, res.ReusedCampaign = platformReuseFromResult(c.Result)
 	identifyRow(res, c)
 }
 

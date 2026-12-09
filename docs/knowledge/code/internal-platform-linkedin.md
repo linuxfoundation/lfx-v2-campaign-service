@@ -1153,7 +1153,9 @@ lifetime, else `dailyBudget` as daily; left out in another currency or unreadabl
 `changeAuditStamps.created` as RFC 3339. Every result built after the campaign exists (and the
 targeting stop's partial) carries the persisted `campaignReused` and `reusedCampaign`, so the
 orchestrator's `platformReuseFromResult` sets the job result's `reused` and `reused_campaign` on a
-fresh dispatch instead of reporting the campaign as created. Pinned by
+fresh dispatch instead of reporting the campaign as created, and `reuseResult` returns the same
+facts on every later reuse of that row (a repeat create, a claim conflict). Conversions and
+creatives are still added to the found campaign; only its create-time settings are its own. Pinned by
 `TestCreateCampaign_ReportsACampaignReusedByName`, `TestPlatformReuseFromResult` and
 `TestOrchestrator_PlatformNameReuseIsReportedReused`.
 

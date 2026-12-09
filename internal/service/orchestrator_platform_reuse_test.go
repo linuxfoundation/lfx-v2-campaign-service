@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 )
@@ -116,5 +117,57 @@ func TestReusedCampaignResponse(t *testing.T) {
 	got := reusedCampaignResponse(&reusedCampaignFacts{Status: "paused", BudgetAmount: 10, CreatedAt: "2026-03-02T09:15:00Z"})
 	if got == nil || got.BudgetAmount != nil || got.BudgetType != nil || got.Status == nil || got.CreatedAt == nil {
 		t.Errorf("budget without pacing = %+v, want status and created_at only", got)
+	}
+}
+
+// TestOrchestrator_RowReuseKeepsThePlatformFacts: once a LinkedIn row's dispatch found its campaign
+// by name, every later reuse of that row (the fast path and the claim conflict) returns the facts
+// the platform reported then, since the row itself describes this service's record, not that older
+// campaign (Copilot on #725).
+func TestOrchestrator_RowReuseKeepsThePlatformFacts(t *testing.T) {
+	blob, err := json.Marshal(linkedin.CampaignResult{
+		Platform: "linkedin-ads", CampaignID: "777", CampaignReused: true,
+		ReusedCampaign: &linkedin.ReusedCampaign{Status: "paused", BudgetAmount: 2500, BudgetType: "lifetime"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name          string
+		byPlatformErr error
+	}{
+		{"fast path", nil},
+		{"claim conflict", domain.ErrNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			jobs := newFakeJobRepo()
+			camps := &fakeCampaignRepo{
+				byPlatformErr: tc.byPlatformErr,
+				existing: map[string]*model.Campaign{
+					"b1|" + string(model.ProviderLinkedInAds): {ID: "existing-li", PlatformCampaignID: "777", Result: blob},
+				},
+			}
+			disp := &countingDispatcher{}
+			orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderLinkedInAds: disp})
+			brief := &model.CampaignBrief{ID: "b1", ProjectID: "cncf"}
+			id, err := orch.Start(context.Background(), brief, brief.Version, []model.Provider{model.ProviderLinkedInAds}, nil)
+			if err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+			j := waitForTerminal(t, jobs, id)
+			var stored []platformResult
+			if err := json.Unmarshal(j.Result, &stored); err != nil || len(stored) != 1 {
+				t.Fatalf("job result %s: %v", j.Result, err)
+			}
+			want := reusedCampaignFacts{Status: "paused", BudgetAmount: 2500, BudgetType: "lifetime"}
+			if got := stored[0]; !got.Reused || got.ReusedCampaign == nil || *got.ReusedCampaign != want {
+				t.Errorf("result = %+v, want reused with %+v", got, want)
+			}
+			disp.mu.Lock()
+			defer disp.mu.Unlock()
+			if disp.calls != 0 {
+				t.Errorf("Dispatch called %d times, want 0 (the row is reused)", disp.calls)
+			}
+		})
 	}
 }
