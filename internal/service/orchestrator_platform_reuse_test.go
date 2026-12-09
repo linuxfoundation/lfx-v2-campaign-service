@@ -34,7 +34,7 @@ func TestPlatformReuseFromResult(t *testing.T) {
 		want       *reusedCampaignFacts
 	}{
 		{"a LinkedIn campaign found by name", reused, true, &reusedCampaignFacts{Status: "paused", BudgetAmount: 500, BudgetType: "lifetime", CreatedAt: "2026-03-02T09:15:00Z"}},
-		{"found with nothing reported about it", bare, true, nil},
+		{"found with nothing reported about it: still an (empty) object", bare, true, &reusedCampaignFacts{}},
 		{"a LinkedIn campaign this run created", created, false, nil},
 		{"another platform's blob", json.RawMessage(`{"hubspotUrl":"https://app.hubspot.com/x"}`), false, nil},
 		{"malformed json", json.RawMessage(`{not json`), false, nil},
@@ -111,8 +111,9 @@ func TestReusedCampaignResponse(t *testing.T) {
 	if got := reusedCampaignResponse(nil); got != nil {
 		t.Errorf("nil facts = %+v, want nil", got)
 	}
-	if got := reusedCampaignResponse(&reusedCampaignFacts{BudgetAmount: 10, BudgetType: "weekly", CreatedAt: "yesterday"}); got != nil {
-		t.Errorf("facts outside the contract = %+v, want nil", got)
+	// Facts that all fall outside the contract still say the platform found the campaign: an empty object.
+	if got := reusedCampaignResponse(&reusedCampaignFacts{BudgetAmount: 10, BudgetType: "weekly", CreatedAt: "yesterday"}); got == nil || got.Status != nil || got.BudgetAmount != nil || got.BudgetType != nil || got.CreatedAt != nil {
+		t.Errorf("facts outside the contract = %+v, want an empty object", got)
 	}
 	got := reusedCampaignResponse(&reusedCampaignFacts{Status: "paused", BudgetAmount: 10, CreatedAt: "2026-03-02T09:15:00Z"})
 	if got == nil || got.BudgetAmount != nil || got.BudgetType != nil || got.Status == nil || got.CreatedAt == nil {

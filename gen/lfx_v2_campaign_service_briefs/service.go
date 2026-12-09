@@ -3576,13 +3576,14 @@ type PlatformResult struct {
 	// attempt's or a hand-made one, which this request found and kept instead of
 	// creating one. Absent when the campaign was created by this request.
 	Reused *bool
-	// Present only with reused, when the campaign's dispatch found it on the
-	// platform by name rather than creating it (today linkedin-ads, #722): what
-	// the platform reported about that campaign when it was found, returned again
-	// on every later reuse of it. It keeps its own bid, budget, schedule,
-	// targeting and delivery settings, which are set only when a campaign is
-	// created; the create still associated the requested conversions and added its
-	// creatives to it.
+	// Present only with reused, and always when the campaign's dispatch found it
+	// on the platform by name rather than creating it (today linkedin-ads, #722),
+	// as an empty object when the platform reported none of its fields: what the
+	// platform reported about that campaign when it was found, returned again on
+	// every later reuse of it. It keeps its own bid, budget, schedule, targeting
+	// and delivery settings, which are set only when a campaign is created; the
+	// create still associated the requested conversions and added its creatives to
+	// it.
 	ReusedCampaign *ReusedCampaign
 }
 

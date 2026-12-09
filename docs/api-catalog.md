@@ -5020,9 +5020,9 @@ reused?: boolean        — true when this request did NOT create the campaign: 
                           composed name LinkedIn already held in the campaign group, which the
                           create found and kept. Absent when this request created it.
 reusedCampaign?: { status?, budgetAmount?, budgetType?, createdAt? }
-                        — Only with reused, when the platform found the campaign by name
-                          (linkedin-ads, #722): what LinkedIn reported about it when it was
-                          found. status is LinkedIn's status lower-cased (active, paused, draft,
+                        — Only with reused, and always when the platform found the campaign by
+                          name (linkedin-ads, #722), empty when LinkedIn reported none of
+                          these: what LinkedIn reported about it when it was found. status is LinkedIn's status lower-cased (active, paused, draft,
                           ...); budgetAmount is whole USD with budgetType daily or lifetime
                           (lifetime when the campaign has a total budget), both absent for a
                           budget in another currency; createdAt is RFC 3339. Each is absent when

@@ -3511,7 +3511,9 @@ func (s *BriefService) GetCampaignSettings(ctx context.Context, p *briefs.GetCam
 }
 
 // reusedCampaignResponse is PlatformResult.reused_campaign from the facts a job recorded (#722), or
-// nil when there are none. A field outside the published contract is left out rather than returned:
+// nil when there are none (this service reused its own row). Recorded facts always give an object,
+// empty when no field survives, because its presence says the platform found the campaign by name.
+// A field outside the published contract is left out rather than returned:
 // a budget without a known pacing (budget_type is daily or lifetime, present exactly with the
 // amount), or a creation time that is not RFC 3339.
 func reusedCampaignResponse(f *reusedCampaignFacts) *briefs.ReusedCampaign {
@@ -3525,9 +3527,6 @@ func reusedCampaignResponse(f *reusedCampaignFacts) *briefs.ReusedCampaign {
 	}
 	if _, err := time.Parse(time.RFC3339, f.CreatedAt); err == nil {
 		out.CreatedAt = optStr(f.CreatedAt)
-	}
-	if out.Status == nil && out.BudgetAmount == nil && out.CreatedAt == nil {
-		return nil
 	}
 	return out
 }

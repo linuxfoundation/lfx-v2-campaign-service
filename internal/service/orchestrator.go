@@ -1597,7 +1597,9 @@ type reusedCampaignFacts struct {
 // the campaign by name and reused it (#722): LinkedIn's `campaignReused`, with the facts it recorded
 // under `reusedCampaign`. Every other platform's blob has neither key and reports false. A blob that
 // does not decode reports false too: the row is still the campaign, and calling it created is what
-// every result did before #722.
+// every result did before #722. A reuse always comes with non-nil facts, empty when the platform
+// reported none, because their presence is what tells a caller the platform found the campaign
+// (whose record describes this service's row, not it) rather than this service reusing its own row.
 func platformReuseFromResult(result json.RawMessage) (bool, *reusedCampaignFacts) {
 	if len(result) == 0 {
 		return false, nil
@@ -1615,18 +1617,14 @@ func platformReuseFromResult(result json.RawMessage) (bool, *reusedCampaignFacts
 		return false, nil
 	}
 	if probe.ReusedCampaign == nil {
-		return true, nil
+		return true, &reusedCampaignFacts{}
 	}
-	facts := &reusedCampaignFacts{
+	return true, &reusedCampaignFacts{
 		Status:       probe.ReusedCampaign.Status,
 		BudgetAmount: probe.ReusedCampaign.BudgetAmount,
 		BudgetType:   probe.ReusedCampaign.BudgetType,
 		CreatedAt:    probe.ReusedCampaign.CreatedAt,
 	}
-	if *facts == (reusedCampaignFacts{}) {
-		return true, nil
-	}
-	return true, facts
 }
 
 // hubspotWarningsFromResult reads the warnings a HubSpot dispatch stashed in the campaign's
