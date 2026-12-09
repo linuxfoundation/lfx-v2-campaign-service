@@ -14,7 +14,9 @@ import (
 )
 
 func TestReusedCampaignFrom(t *testing.T) {
-	money := func(amount, currency string) *searchMoney { return &searchMoney{Amount: amount, CurrencyCode: currency} }
+	money := func(amount, currency string) *searchMoney {
+		return &searchMoney{Amount: amount, CurrencyCode: currency}
+	}
 	created := func(ms int64) *struct {
 		Created struct {
 			Time int64 `json:"time"`
