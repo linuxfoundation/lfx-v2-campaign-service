@@ -397,6 +397,9 @@ func TestLinkedInX_OverlongLabelledNameIsRefusedBeforeAnyRequest(t *testing.T) {
 			}},
 	} {
 		brief := testBrief()
+		// No edition year: the LinkedIn names would append it to this year-less event name (#721),
+		// and the lengths here count the event name alone.
+		brief.EventSlug = "kubecon-na"
 		brief.EventDetails = json.RawMessage(`{"eventName":"` + strings.Repeat("E", tc.event) + `","registrationUrl":"https://events.example/kc"}`)
 
 		t.Run(string(tc.provider)+"/control: unlabelled slot 1 at the limit still dispatches", func(t *testing.T) {

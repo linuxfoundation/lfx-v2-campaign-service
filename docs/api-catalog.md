@@ -462,6 +462,24 @@ The **`Project`** segment must be the project's **canonical LFX slug** (the same
 
 > **Slug correctness caveat.** The correct slug is not always obvious from the display name — notably the Linux Foundation itself is `tlf`, *not* `LF` or `the-linux-foundation`. Campaigns are named by humans today, so historical/in-flight campaigns may carry an incorrect segment. Two mitigations: (1) when this service creates a campaign it should stamp the `Project` segment from the authenticated `{projectId}` rather than trusting free-text input, and (2) existing campaigns should be audited for slug drift before the naming segment is used as a hard join key. Until (2) is done, treat the segment as best-effort for legacy data.
 
+### LinkedIn group and campaign names per edition (#721)
+
+A LinkedIn create finds or creates its campaign group by name, then finds or creates the campaign by
+its full name inside that group; the names are the retry key. Since #721 both are tied to the brief,
+so one edition of an event never reuses another edition's group or campaign:
+
+- The group is `Events | <event> | <project> | <brief id>`, where `<brief id>` is the brief's first 12
+  hex characters (the short id #697 gave Google's names). Each brief, one per edition, has its own
+  group, and the campaign lookup is scoped to the group.
+- When the event name names no year, the edition year is appended to the event in both names
+  (`Events | KubeCon Europe 2027 | EMEA | Traffic | Prospecting | Static | cncf | MoFU`). The year is
+  the year segment of the brief's `event_slug`, else the first year in `event_details.dates`; with
+  neither, no year is added. The campaign name keeps the 8 segments lf-dbt parses.
+- Both come from the stored brief, not the request, so a retry of an in-flight create composes the
+  same names and finds its own group and campaign.
+- Campaigns and groups created before #721 keep their names. A later slot (`new_version`) of a brief
+  created before #721 is created in a new group named the new way.
+
 ---
 
 ## Data Structures
