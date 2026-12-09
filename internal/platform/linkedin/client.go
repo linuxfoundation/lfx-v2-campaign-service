@@ -2673,8 +2673,9 @@ func isValidPostURN(raw string) bool {
 //
 // The stage, tactic and slot tokens still change only the Targeting and Funnel segments; they
 // never become a segment of their own, and never touch the Event (2) or Project (7) segments the
-// pipeline joins on. A campaign created under the earlier shape is still found on a retry:
-// CreateCampaign falls back to legacyCampaignName.
+// pipeline joins on (the Event segment carries the edition year since #721, as the convention's
+// base name already does, "KubeCon NA 2025"). A campaign created under the earlier shape is still
+// found on a retry: CreateCampaign falls back to legacyCampaignName.
 //
 // Since #721 the Event segment carries the edition year when the event name names none
 // (editionEventName), so two editions of one event never share a campaign name.

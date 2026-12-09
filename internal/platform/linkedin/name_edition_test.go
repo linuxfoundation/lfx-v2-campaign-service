@@ -198,7 +198,7 @@ func TestCreateCampaign_EditionsGetTheirOwnNames(t *testing.T) {
 	if first.CampaignID == second.CampaignID || first.CampaignGroupID == second.CampaignGroupID {
 		t.Errorf("2028 bound group %s / campaign %s, 2027 is %s / %s: want its own", second.CampaignGroupID, second.CampaignID, first.CampaignGroupID, first.CampaignID)
 	}
-	if second.CampaignCreated != true || second.BidApplied != true {
+	if !second.CampaignCreated || !second.BidApplied {
 		t.Errorf("2028 result reports a reused campaign (created %v, bid applied %v), want one it created", second.CampaignCreated, second.BidApplied)
 	}
 }

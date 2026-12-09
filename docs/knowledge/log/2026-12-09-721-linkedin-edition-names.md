@@ -13,3 +13,9 @@ bid, budget and settings (#721, LinkedIn gap L3).
   keeps lf-dbt's 8 segments.
 - Both come from the stored brief, so a retry composes the same names and finds its own
   group and campaign. Existing groups and campaigns keep their names.
+- No fallback lookup of the pre-#721 group name: finding `Events | <event> | <project>`
+  is exactly how another edition's group was picked up. A create left partial before the
+  deploy (group created, unconfirmed or pending) keeps its claim and answers
+  "reconciliation required" instead of dispatching again, so it does not reach the new
+  names on its own; reconcile it by hand. lf-dbt stores the campaign group name but does
+  not parse it, so the extra segment is safe there.

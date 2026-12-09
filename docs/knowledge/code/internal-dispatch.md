@@ -629,14 +629,19 @@ LinkedIn `Events | <event> | <region> | <Objective> | Prospecting | Static | <pr
 place of the legacy `MoFU` (a tactic-only row keeps `MoFU`) and compose the Targeting segment as
 `Retargeting` for the retargeting tactic, else `Prospecting <tactic>`, plus `#<n>` (#587; e.g.
 `Retargeting #2`); an unlabelled slot-1 X row composes the same name as before (LinkedIn's region
-segment changed for every row in #587, with a legacy-name fallback on reuse), and the group name (`Events | <event> | <project>`) and
-X's line-item name carry no token. The difference from Reddit and Meta is that both clients REUSE
+segment changed for every row in #587, with a legacy-name fallback on reuse), and the group name (`Events | <event [year]> | <project> | <brief id>` since #721) and
+X's line-item name carry no slot token. The difference from Reddit and Meta is that both clients REUSE
 a campaign by that composed name on create: LinkedIn's `findCampaignByNameInGroup` (inside the
-event's shared campaign group) and X's `findCampaignByName`, which runs on every create. Because
+brief's campaign group, which every slot of the brief shares) and X's `findCampaignByName`, which runs on every create. Because
 the lookup key is the row-derived name, slot 2 never finds slot 1's live campaign, so it creates
 its own, and its children follow it: LinkedIn creatives are created under slot 2's campaign, X's
 line item is created (and found by name) under slot 2's campaign and the promoted tweet attaches
 to that line item. A retry of the same row composes the same name and reuses its own campaign.
+`LinkedInDispatcher` also passes the stored brief's `ID` and `linkedinEditionYear(brief)` (the year
+segment of `event_slug`, else the first year in `event_details.dates`; `linkedin_edition.go`) as
+`CampaignInput.BriefID` and `EditionYear` (#721), from the brief and never the request, so the group
+is the brief's own and a year-less event name carries its edition year; pinned by
+`TestLinkedinEditionYear` and `TestLinkedIn_NamesCarryTheEdition`.
 Length: both clients' existing 255-character campaign-name checks (`maxNameLen`,
 `validateEntityName`) run on the composed, labelled name before the first request, so an
 over-long labelled or later-slot name is a `PreflightRefusal`, the client returns `(nil, err)`
