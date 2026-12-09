@@ -1199,6 +1199,19 @@ event-level. Pinned by `TestBuildCampaignName_LabelTokens`,
 `TestCreateCampaign_OverlongLabelledNameRefusedBeforeAnyRequest` and
 `TestBuildUTMURL_SlotTokenIsEscaped`; see the dispatch concept for the dispatcher side.
 
+**#721 edition in the names.** `CampaignInput.BriefID` and `EditionYear`, which the dispatcher reads
+from the stored brief (`linkedinEditionYear`: the year segment of `event_slug`, else the first year
+in `event_details.dates`), tie the names to one edition (`name_edition.go`). `campaignGroupName` is
+`Events | <event> | <project> | <brief id>`, the brief id's first 12 hex characters as #697 shortens
+it for Google (`briefShortID`; a non-hex id is left out), so every brief has its own group and the
+group-scoped campaign lookup never returns another edition's campaign. `editionEventName` appends
+the edition year to the Event segment of the group and campaign names when the event name names no
+19xx/20xx year, keeping the 8 campaign segments. Both empty keeps the earlier names byte for byte.
+A retry composes the same names from the same brief and finds its own group and campaign, even
+after an in-flight campaign POST answered 500 (`TestCreateCampaign_RetryFindsItsOwnEditionCampaign`);
+the 2027 and 2028 editions get different names (`TestCreateCampaign_EditionsGetTheirOwnNames`). A
+`new_version` slot of a brief created before #721 lands in a new group named the new way.
+
 A reused group's schedule is widened before the campaign POST. `findOrCreateCampaignGroup`
 reports whether the group already existed, and for a reused one `CreateCampaign` calls
 `ensureCampaignGroupCoversEnd`: an identity-checked single-entity GET of the group

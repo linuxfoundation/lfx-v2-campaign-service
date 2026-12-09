@@ -331,6 +331,18 @@ type CampaignInput struct {
 	StageToken string
 	Tactic     string
 	SlotToken  string
+	// BriefID and EditionYear tie the names to one edition of an event (#721), which the dispatcher
+	// reads from the stored brief, never from a request, so a retry composes the same names:
+	//   - BriefID's first 12 hex characters end the campaign GROUP name (campaignGroupName), the
+	//     short id #697 gave Google's names. Every brief (one per edition) gets its own group, and
+	//     the campaign lookup is scoped to the group, so another edition's campaign is never reused.
+	//   - EditionYear (a 19xx or 20xx year) is appended to the Event segment of the group and
+	//     campaign names when the event name names no year (editionEventName), so the 2027 and 2028
+	//     editions of "KubeCon Europe" are told apart in reports too.
+	//
+	// Both empty keeps every name byte for byte as before #721.
+	BriefID     string
+	EditionYear string
 	// Conversions are conversion rule ids (#552) associated with the campaign once it exists,
 	// through Campaign Conversions (conversions.go). CreateCampaign runs ValidateConversions on
 	// them before any request. A failed association does not stop the create.
@@ -2663,12 +2675,15 @@ func isValidPostURN(raw string) bool {
 // never become a segment of their own, and never touch the Event (2) or Project (7) segments the
 // pipeline joins on. A campaign created under the earlier shape is still found on a retry:
 // CreateCampaign falls back to legacyCampaignName.
+//
+// Since #721 the Event segment carries the edition year when the event name names none
+// (editionEventName), so two editions of one event never share a campaign name.
 func buildCampaignName(eventName, nameObjective, project string, in CampaignInput) string {
 	funnel := "MoFU"
 	if st := nameToken(in.StageToken); st != "" {
 		funnel = st
 	}
-	return fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", eventName, linkedinRegion(in.GeoTargets), nameObjective, targetingSegment(in.Tactic, in.SlotToken), adFormatNameSegment(in), project, funnel)
+	return fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", editionEventName(eventName, in.EditionYear), linkedinRegion(in.GeoTargets), nameObjective, targetingSegment(in.Tactic, in.SlotToken), adFormatNameSegment(in), project, funnel)
 }
 
 // legacyCampaignName is the name buildCampaignName composed before #587, byte for byte: Region
@@ -3518,7 +3533,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	groupName := fmt.Sprintf("Events | %s | %s", eventName, project)
+	groupName := campaignGroupName(eventName, project, in)
 	// The Objective segment follows the bidding plan (LFXV2-2665): "Conversions" for a
 	// WEBSITE_CONVERSION campaign, manual — the name every campaign had before — or automatic
 	// MAX_CONVERSION (#582), and "Traffic" for a WEBSITE_VISIT one, automatic or (#675) manual. A retry of one can
