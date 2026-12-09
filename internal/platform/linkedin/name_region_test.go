@@ -67,7 +67,7 @@ func TestLinkedinRegion_FromLocationName(t *testing.T) {
 	}{
 		{"Spain", []GeoTarget{{URN: "urn:li:geo:105646813", Label: "Spain"}}, "EMEA"},
 		{"a Madrid city target", []GeoTarget{{URN: "urn:li:geo:103374081", Label: "Madrid, Community of Madrid, Spain"}}, "EMEA"},
-		{"France, then Germany: the first decides", []GeoTarget{{URN: "urn:li:geo:105015875", Label: "France"}, {URN: "urn:li:geo:103644278", Label: "United States"}}, "EMEA"},
+		{"France, then the United States: the first decides", []GeoTarget{{URN: "urn:li:geo:105015875", Label: "France"}, {URN: "urn:li:geo:103644278", Label: "United States"}}, "EMEA"},
 		{"Canada", []GeoTarget{{URN: "urn:li:geo:101174742", Label: "Canada"}}, "NA"},
 		{"Brazil", []GeoTarget{{URN: "urn:li:geo:106057199", Label: "Brazil"}}, "LATAM"},
 		{"Malaysia", []GeoTarget{{URN: "urn:li:geo:106808692", Label: "Malaysia"}}, "APAC"},

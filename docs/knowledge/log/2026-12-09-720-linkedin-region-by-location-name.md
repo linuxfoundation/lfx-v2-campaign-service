@@ -15,4 +15,8 @@ Madrid event targeting Spain was reported as Global (#720, LinkedIn gap L4).
 - A metropolitan area, a region name or no label stays `Global`.
 - As before, the region comes from the request's geo targets, so a create whose
   first target was named Global and is now named by its region composes a
-  different name; the claim still stops a blind re-dispatch of an in-flight create.
+  different name. No fallback lookup of the Global name is added: a create left
+  partial (group created, unconfirmed or pending) keeps its claim and answers
+  "reconciliation required" rather than dispatching again, and looking the Global
+  name up in an existing event group could bind another edition's campaign there,
+  the reuse #721 removes.
