@@ -203,6 +203,34 @@ func TestCreateCampaign_EditionsGetTheirOwnNames(t *testing.T) {
 	}
 }
 
+// TestCreateCampaign_BriefsWithoutAYearStayApart: with no edition year to tell them apart (a slug
+// and dates naming none), two briefs for one event still get their own groups through the brief
+// id alone, so the second never reuses the first's campaign, whose name is the same.
+func TestCreateCampaign_BriefsWithoutAYearStayApart(t *testing.T) {
+	a, srv := newEditionAccount(t)
+	c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
+
+	first, err := c.CreateCampaign(context.Background(), editionInput(brief2027, ""))
+	if err != nil {
+		t.Fatalf("first brief: %v", err)
+	}
+	second, err := c.CreateCampaign(context.Background(), editionInput(brief2028, ""))
+	if err != nil {
+		t.Fatalf("second brief: %v", err)
+	}
+	if first.CampaignName != second.CampaignName {
+		t.Fatalf("campaign names %q and %q differ; this test is about briefs whose names match", first.CampaignName, second.CampaignName)
+	}
+	if want := "Events | KubeCon Europe | tlf | 8c0d4e2f1a3b"; second.CampaignGroupName != want {
+		t.Errorf("second group = %q, want %q", second.CampaignGroupName, want)
+	}
+	groups, campaigns := a.posts()
+	if len(groups) != 2 || len(campaigns) != 2 || first.CampaignGroupID == second.CampaignGroupID || first.CampaignID == second.CampaignID {
+		t.Errorf("group POSTs %q, campaign POSTs %q, groups %s/%s, campaigns %s/%s; want each brief its own group and campaign",
+			groups, campaigns, first.CampaignGroupID, second.CampaignGroupID, first.CampaignID, second.CampaignID)
+	}
+}
+
 // TestCreateCampaign_RetryFindsItsOwnEditionCampaign: the names are the retry key, and they come
 // from the brief, so a retry of an in-flight create composes the same group and campaign names and
 // finds its own: the first attempt's campaign POST is committed but answered 500 (ambiguous), and
