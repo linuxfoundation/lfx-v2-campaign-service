@@ -6167,11 +6167,19 @@ type PlatformResultResponseBody struct {
 	// request's. Absent on an unlabelled campaign.
 	Tactic *string `form:"tactic,omitempty" json:"tactic,omitempty" xml:"tactic,omitempty"`
 	// true when this request did NOT create the campaign and is returning an
-	// existing one: an idempotent retry, or a new_version request whose
+	// existing one: an idempotent retry, a new_version request whose
 	// expected_slot_versions was stale (someone — usually this same caller —
-	// already created the next campaign). Absent when the campaign was created by
-	// this request.
+	// already created the next campaign), or (linkedin-ads, #722) a campaign of
+	// the composed name LinkedIn already held in the campaign group, an earlier
+	// attempt's or a hand-made one, which this request found and kept instead of
+	// creating one. Absent when the campaign was created by this request.
 	Reused *bool `form:"reused,omitempty" json:"reused,omitempty" xml:"reused,omitempty"`
+	// Present only with reused, when the platform found the campaign by name
+	// rather than this service returning its own row (today linkedin-ads, #722):
+	// what the platform reported about that campaign when this request found it.
+	// It keeps its own bid, budget and settings; nothing this request set was
+	// applied to it.
+	ReusedCampaign *ReusedCampaignResponseBody `form:"reused_campaign,omitempty" json:"reused_campaign,omitempty" xml:"reused_campaign,omitempty"`
 }
 
 // ReconcileIdentifierResponseBody is used to define fields on response body
@@ -6189,6 +6197,23 @@ type ReconcileIdentifierResponseBody struct {
 	Entries map[string]string `form:"entries,omitempty" json:"entries,omitempty" xml:"entries,omitempty"`
 	// True when a value was longer than the 1024-character cap and was cut
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
+// ReusedCampaignResponseBody is used to define fields on response body types.
+type ReusedCampaignResponseBody struct {
+	// The campaign's status on the platform when it was found, lower-cased: on
+	// LinkedIn active, paused, draft and so on. Absent when the platform did not
+	// report one.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Its budget when it was found, in WHOLE units of USD (LinkedIn budgets in
+	// USD). Absent when the platform reported no budget or one in another
+	// currency. Its pacing is budget_type.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How budget_amount is paced: daily is per day, lifetime is for the whole
+	// flight. Present exactly when budget_amount is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
+	// When the platform created the campaign, RFC 3339. Absent when it did not say.
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
 }
 
 // WizardSourceEmailResponseBody is used to define fields on response body

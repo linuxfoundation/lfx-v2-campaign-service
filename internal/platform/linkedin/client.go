@@ -441,6 +441,13 @@ type CampaignResult struct {
 	// results too (every result built after the campaign exists). Not persisted: the dispatcher
 	// reads it to decide whether to record EmployerExclusions.
 	CampaignCreated bool `json:"-"`
+	// CampaignReused reports that the campaign was found by name in the campaign group rather than
+	// created by this run (#722): an earlier attempt's or a hand-made campaign, which keeps its own
+	// bid, budget and settings. Set wherever CampaignCreated is, and persisted, so the orchestrator
+	// reports the job result as reused (platformResult.Reused) instead of created. ReusedCampaign is
+	// what LinkedIn reported about that campaign when it was found; nil when this run created it.
+	CampaignReused bool            `json:"campaignReused,omitempty"`
+	ReusedCampaign *ReusedCampaign `json:"reusedCampaign,omitempty"`
 	// ConversionsAssociated and ConversionsFailed split CampaignInput.Conversions (#552) by
 	// whether this run's Campaign Conversions PUT succeeded. Omitted when none were requested.
 	// A non-empty ConversionsFailed makes the dispatcher report the campaign created_degraded.
@@ -613,6 +620,21 @@ type responseElement struct {
 	Owner *struct {
 		SponsoredAccount string `json:"sponsoredAccount"`
 	} `json:"owner"`
+	// TotalBudget, DailyBudget and ChangeAuditStamps are a campaign search result's budgets and
+	// creation time, read only to describe a campaign reused by name (#722, reusedCampaignFrom).
+	TotalBudget       *searchMoney `json:"totalBudget"`
+	DailyBudget       *searchMoney `json:"dailyBudget"`
+	ChangeAuditStamps *struct {
+		Created struct {
+			Time int64 `json:"time"`
+		} `json:"created"`
+	} `json:"changeAuditStamps"`
+}
+
+// searchMoney is a money amount as LinkedIn reports it: a decimal string and its currency.
+type searchMoney struct {
+	Amount       string `json:"amount"`
+	CurrencyCode string `json:"currencyCode"`
 }
 
 // pathValidRE allow-lists the characters a built request path may contain. `%` is included
@@ -1686,7 +1708,18 @@ func (c *Client) findByName(ctx context.Context, nestedPath, name string) (strin
 // DUPLICATE. So this case returns an error to abort, consistent with the
 // fail-closed handling for matched-but-id-less elements inside findMatch.
 func (c *Client) findCampaignByNameInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat string) (string, error) {
-	return c.findMatch(ctx, campaignsPath, name, func(el responseElement) (bool, error) {
+	id, _, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat)
+	return id, err
+}
+
+// findCampaignInGroup is findCampaignByNameInGroup that also returns what LinkedIn reported about
+// the campaign it found (#722): its status, budget and creation time, where the search result
+// carries them. The facts are nil exactly when the id is "".
+func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat string) (string, *ReusedCampaign, error) {
+	// findMatch returns on the first element the matcher accepts, so the one recorded here is the
+	// one whose id it returns.
+	var found responseElement
+	id, err := c.findMatch(ctx, campaignsPath, name, func(el responseElement) (bool, error) {
 		if el.Name != name {
 			return false, nil
 		}
@@ -1756,8 +1789,13 @@ func (c *Client) findCampaignByNameInGroup(ctx context.Context, campaignsPath, n
 			}
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with format %s, not %s — aborting rather than reuse it or create a duplicate", el.Name, el.Format, want)
 		}
+		found = el
 		return true, nil
 	})
+	if err != nil || id == "" {
+		return id, nil, err
+	}
+	return id, reusedCampaignFrom(found), nil
 }
 
 // findMatch runs the cursor-paginated search-by-name walk shared by findByName
@@ -2373,7 +2411,7 @@ func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string)
 // format is the campaign's ad format: empty (LinkedIn sets it from the first creative, the
 // behaviour every image campaign has always had) or campaignFormatSingleVideo for a video
 // campaign, which LinkedIn requires to be set at creation (#586).
-func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused bool, groupsOmitted bool, err error) {
+func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused *ReusedCampaign, groupsOmitted bool, err error) {
 	campaignsPath := fmt.Sprintf("adAccounts/%s/adCampaigns", accountID)
 
 	// Scope the idempotency lookup to the resolved campaign group: the campaign
@@ -2382,12 +2420,14 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// new campaign is never created under the correct group. The lookup also refuses a
 	// same-name campaign reporting a DIFFERENT objectiveType (LFXV2-2665): reusing it would
 	// silently run the other bidding strategy.
-	existing, err := c.findCampaignByNameInGroup(ctx, campaignsPath, name, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignType, format)
+	// A campaign found here is reused, and what LinkedIn reported about it (#722) is returned so the
+	// result can say so: non-nil exactly when the campaign was found rather than created.
+	existing, found, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignType, format)
 	if err != nil {
-		return "", false, false, err
+		return "", nil, false, err
 	}
 	if existing != "" {
-		return existing, true, false, nil
+		return existing, found, false, nil
 	}
 
 	// Re-derive the campaign's start JUST BEFORE this mutating POST, rather than
@@ -2402,14 +2442,14 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// a fixed calendar instant that does not drift) and threaded through unchanged.
 	startMs, err := c.toMs(startDate, false)
 	if err != nil {
-		return "", false, false, err
+		return "", nil, false, err
 	}
 	// Guard the recomputed start against the (fixed) end: a start nudged forward by
 	// the buffer must still precede the end, or LinkedIn would reject the schedule
 	// only after the group already exists. This can only trip for an end date very
 	// close to now, but fail closed rather than POST an invalid schedule.
 	if endMs <= startMs {
-		return "", false, false, fmt.Errorf("campaign start (now+%s buffer) is not before the end date — the run window is too short", startTimeBuffer)
+		return "", nil, false, fmt.Errorf("campaign start (now+%s buffer) is not before the end date — the run window is too short", startTimeBuffer)
 	}
 
 	var targeting map[string]any
@@ -2419,7 +2459,7 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 		targeting, err = c.buildTargetingCriteria(targetingProfile, geoURNs, jobFns)
 	}
 	if err != nil {
-		return "", false, false, err
+		return "", nil, false, err
 	}
 
 	// Budget as a decimal string, e.g. "100.00" — not micros. Mirrors toFixed(2).
@@ -2500,7 +2540,7 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 		// profile keeps the definite failure, as caller targeting does.
 		retry, rerr := c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, true)
 		if rerr != nil {
-			return "", false, false, rerr
+			return "", nil, false, rerr
 		}
 		if sendsSkills(retry) {
 			for k, v := range retry {
@@ -2511,13 +2551,13 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 		}
 	}
 	if err != nil {
-		return "", false, groupsOmitted, err
+		return "", nil, groupsOmitted, err
 	}
 	if resp.ID == "" {
 		// A 2xx with no id is a malformed SUCCESS: the campaign may exist but its id is
 		// unreadable. Wrap as transportError so the caller classifies it as "may exist"
 		// (UNCONFIRMED) rather than a definite failure. Mirrors the Meta client.
-		return "", false, groupsOmitted, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned no ID")}
+		return "", nil, groupsOmitted, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned no ID")}
 	}
 	// Validate the EXTRACTED id, not just the raw field: a create response like
 	// "urn:li:sponsoredCampaign:" passes the non-empty check above yet trailingID
@@ -2528,9 +2568,9 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// "may exist") for the same reason as the no-id case above.
 	campaignID := trailingID(resp.ID.String())
 	if campaignID == "" {
-		return "", false, groupsOmitted, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned an ID %q with an empty trailing segment", resp.ID.String())}
+		return "", nil, groupsOmitted, &transportError{Method: http.MethodPost, Path: campaignsPath, Err: fmt.Errorf("campaign creation returned an ID %q with an empty trailing segment", resp.ID.String())}
 	}
-	return campaignID, false, groupsOmitted, nil
+	return campaignID, nil, groupsOmitted, nil
 }
 
 // createDarkPost creates an unpublished-to-feed sponsored post
@@ -3701,7 +3741,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	campaignID, campaignReused, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
+	campaignID, reusedCampaign, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
+	// A campaign found by name (#722) is reused, never created: reusedCampaign carries what LinkedIn
+	// reported about it.
+	campaignReused := reusedCampaign != nil
 	if groupsOmitted {
 		steps = append(steps, fmt.Sprintf("LinkedIn refused targeting profile %s's groups beside a European Economic Area location (%s); sent the campaign again with the profile's skills and job functions and no groups", domain.CallerValue(in.TargetingProfile), eeaGroupsRefusedCode))
 	}
@@ -3784,6 +3827,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		steps = append(steps, fmt.Sprintf("Stopped before the creatives: campaign %s was found by name (an earlier attempt or an operator made it), and %s is applied only to a campaign this run creates; check its targeting in Campaign Manager and finish the campaign there", campaignID, field))
 		r := c.buildResult(accountID, groupName, groupID, campaignName, campaignID, 0, steps)
 		r.TargetingNotApplied = true
+		r.CampaignReused, r.ReusedCampaign = true, reusedCampaign
 		return r, fmt.Errorf("linkedin targeting NOT applied to reused campaign %s (%s is set only on a campaign this run creates; no conversion, image, dark post or creative was added): verify the campaign's targeting in Campaign Manager", campaignID, field)
 	}
 
@@ -3815,6 +3859,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// it, and so sent its targeting (with the configured employer exclusions), on the partial
 		// paths too (#666).
 		r.CampaignCreated = !campaignReused
+		// And whether it was found by name instead, with what LinkedIn said about it (#722), so the
+		// job result reports a reused campaign rather than a created one.
+		r.CampaignReused, r.ReusedCampaign = campaignReused, reusedCampaign
 		if len(imageURNs) > 0 {
 			r.ImageURNs = imageURNs
 		}

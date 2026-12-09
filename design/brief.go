@@ -929,8 +929,27 @@ var PlatformResult = Type("platform-result", func() {
 	Attribute("tactic", String, "The tactic the campaign was CREATED with — the stored label, not this request's. Absent on an unlabelled campaign.", func() {
 		Enum("prospecting", "retargeting", "lookalike", "keyword", "competitor", "content-promotion")
 	})
-	Attribute("reused", Boolean, "true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, or a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign). Absent when the campaign was created by this request.")
+	Attribute("reused", Boolean, "true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign), or (linkedin-ads, #722) a campaign of the composed name LinkedIn already held in the campaign group, an earlier attempt's or a hand-made one, which this request found and kept instead of creating one. Absent when the campaign was created by this request.")
+	Attribute("reused_campaign", ReusedCampaign, "Present only with reused, when the platform found the campaign by name rather than this service returning its own row (today linkedin-ads, #722): what the platform reported about that campaign when this request found it. It keeps its own bid, budget and settings; nothing this request set was applied to it.")
 	Required("platform", "ok")
+})
+
+// ReusedCampaign describes a campaign a create found on the platform by name and kept (#722).
+var ReusedCampaign = Type("reused-campaign", func() {
+	Attribute("status", String, "The campaign's status on the platform when it was found, lower-cased: on LinkedIn active, paused, draft and so on. Absent when the platform did not report one.", func() {
+		Example("paused")
+	})
+	Attribute("budget_amount", Float64, "Its budget when it was found, in WHOLE units of USD (LinkedIn budgets in USD). Absent when the platform reported no budget or one in another currency. Its pacing is budget_type.", func() {
+		Example(500)
+	})
+	Attribute("budget_type", String, "How budget_amount is paced: daily is per day, lifetime is for the whole flight. Present exactly when budget_amount is.", func() {
+		Enum("daily", "lifetime")
+		Example("lifetime")
+	})
+	Attribute("created_at", String, "When the platform created the campaign, RFC 3339. Absent when it did not say.", func() {
+		Format(FormatDateTime)
+		Example("2026-03-02T09:15:00Z")
+	})
 })
 
 // JobPollResponse is returned from GET .../jobs/{jobId}.

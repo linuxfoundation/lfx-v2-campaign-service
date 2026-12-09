@@ -5015,6 +5015,20 @@ reconcileTruncated?: boolean
                           may carry (256 strings / 32,768 characters), so reconcile is
                           incomplete: top-level identifiers are always kept, and only the
                           most deeply nested or latest entries are cut.
+reused?: boolean        — true when this request did NOT create the campaign: an idempotent
+                          retry, a stale new_version, or (linkedin-ads, #722) a campaign of the
+                          composed name LinkedIn already held in the campaign group, which the
+                          create found and kept. Absent when this request created it.
+reusedCampaign?: { status?, budgetAmount?, budgetType?, createdAt? }
+                        — Only with reused, when the platform found the campaign by name
+                          (linkedin-ads, #722): what LinkedIn reported about it when it was
+                          found. status is LinkedIn's status lower-cased (active, paused, draft,
+                          ...); budgetAmount is whole USD with budgetType daily or lifetime
+                          (lifetime when the campaign has a total budget), both absent for a
+                          budget in another currency; createdAt is RFC 3339. Each is absent when
+                          LinkedIn did not report it. The campaign keeps its own bid, budget and
+                          settings; nothing the request set was applied to it. JSON keys are
+                          snake_case on the wire (reused_campaign, budget_amount, ...).
 ```
 
 Per-platform errors are carried inside each `result` entry rather than in a

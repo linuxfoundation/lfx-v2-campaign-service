@@ -17876,6 +17876,11 @@ paths:
                                             - Labore dolorem cupiditate vero.
                                       reconcile_truncated: false
                                       reused: false
+                                      reused_campaign:
+                                        budget_amount: 500
+                                        budget_type: lifetime
+                                        created_at: "2026-03-02T09:15:00Z"
+                                        status: paused
                                       slot_version: 2
                                       tactic: lookalike
                                       variant: Nam voluptatem magnam vero veritatis.
@@ -17929,6 +17934,11 @@ paths:
                                             - Labore dolorem cupiditate vero.
                                       reconcile_truncated: false
                                       reused: false
+                                      reused_campaign:
+                                        budget_amount: 500
+                                        budget_type: lifetime
+                                        created_at: "2026-03-02T09:15:00Z"
+                                        status: paused
                                       slot_version: 2
                                       tactic: lookalike
                                       variant: Nam voluptatem magnam vero veritatis.
@@ -17982,6 +17992,11 @@ paths:
                                             - Labore dolorem cupiditate vero.
                                       reconcile_truncated: false
                                       reused: false
+                                      reused_campaign:
+                                        budget_amount: 500
+                                        budget_type: lifetime
+                                        created_at: "2026-03-02T09:15:00Z"
+                                        status: paused
                                       slot_version: 2
                                       tactic: lookalike
                                       variant: Nam voluptatem magnam vero veritatis.
@@ -28447,6 +28462,11 @@ components:
                                 - Labore dolorem cupiditate vero.
                           reconcile_truncated: false
                           reused: false
+                          reused_campaign:
+                            budget_amount: 500
+                            budget_type: lifetime
+                            created_at: "2026-03-02T09:15:00Z"
+                            status: paused
                           slot_version: 2
                           tactic: lookalike
                           variant: Nam voluptatem magnam vero veritatis.
@@ -28500,6 +28520,11 @@ components:
                                 - Labore dolorem cupiditate vero.
                           reconcile_truncated: false
                           reused: false
+                          reused_campaign:
+                            budget_amount: 500
+                            budget_type: lifetime
+                            created_at: "2026-03-02T09:15:00Z"
+                            status: paused
                           slot_version: 2
                           tactic: lookalike
                           variant: Nam voluptatem magnam vero veritatis.
@@ -28553,6 +28578,11 @@ components:
                                 - Labore dolorem cupiditate vero.
                           reconcile_truncated: false
                           reused: false
+                          reused_campaign:
+                            budget_amount: 500
+                            budget_type: lifetime
+                            created_at: "2026-03-02T09:15:00Z"
+                            status: paused
                           slot_version: 2
                           tactic: lookalike
                           variant: Nam voluptatem magnam vero veritatis.
@@ -28620,6 +28650,11 @@ components:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -28673,6 +28708,11 @@ components:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -28726,6 +28766,11 @@ components:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -32297,8 +32342,10 @@ components:
                     example: false
                 reused:
                     type: boolean
-                    description: 'true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, or a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign). Absent when the campaign was created by this request.'
+                    description: 'true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign), or (linkedin-ads, #722) a campaign of the composed name LinkedIn already held in the campaign group, an earlier attempt''s or a hand-made one, which this request found and kept instead of creating one. Absent when the campaign was created by this request.'
                     example: false
+                reused_campaign:
+                    $ref: '#/components/schemas/ReusedCampaign'
                 slot_version:
                     type: integer
                     description: 'Which campaign on this platform and channel the result is: 1 for the first, 2 for the next created with new_version, and so on. Present with campaign_row_id.'
@@ -32378,6 +32425,11 @@ components:
                         - Labore dolorem cupiditate vero.
                 reconcile_truncated: false
                 reused: false
+                reused_campaign:
+                    budget_amount: 500
+                    budget_type: lifetime
+                    created_at: "2026-03-02T09:15:00Z"
+                    status: paused
                 slot_version: 2
                 tactic: lookalike
                 variant: Nam voluptatem magnam vero veritatis.
@@ -33040,6 +33092,35 @@ components:
                 revision: sha256:5e1b7f0c2a9d4e3b8c6a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c
             required:
                 - keywords
+        ReusedCampaign:
+            type: object
+            properties:
+                budget_amount:
+                    type: number
+                    description: Its budget when it was found, in WHOLE units of USD (LinkedIn budgets in USD). Absent when the platform reported no budget or one in another currency. Its pacing is budget_type.
+                    example: 500
+                    format: double
+                budget_type:
+                    type: string
+                    description: 'How budget_amount is paced: daily is per day, lifetime is for the whole flight. Present exactly when budget_amount is.'
+                    example: lifetime
+                    enum:
+                        - daily
+                        - lifetime
+                created_at:
+                    type: string
+                    description: When the platform created the campaign, RFC 3339. Absent when it did not say.
+                    example: "2026-03-02T09:15:00Z"
+                    format: date-time
+                status:
+                    type: string
+                    description: 'The campaign''s status on the platform when it was found, lower-cased: on LinkedIn active, paused, draft and so on. Absent when the platform did not report one.'
+                    example: paused
+            example:
+                budget_amount: 500
+                budget_type: lifetime
+                created_at: "2026-03-02T09:15:00Z"
+                status: paused
         RunAudienceQaRequestBody:
             type: object
             properties:

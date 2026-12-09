@@ -1145,6 +1145,18 @@ probed live from this service.
 `CampaignResult.BidApplied` is false when `createSponsoredCampaign` reused a campaign found by name
 in the group (it now returns `(id, reused, err)`), with a "bid NOT applied to reused campaign" step.
 
+**#722 reuse reported.** `createSponsoredCampaign` now returns `(id, *ReusedCampaign, groupsOmitted,
+err)`: non-nil exactly when the campaign was found by name (`findCampaignInGroup`, which
+`findCampaignByNameInGroup` wraps, records the matched search element). `reusedCampaignFrom` reads
+what LinkedIn reported about it: status lower-cased, the budget in whole USD (`totalBudget` as
+lifetime, else `dailyBudget` as daily; left out in another currency or unreadable) and
+`changeAuditStamps.created` as RFC 3339. Every result built after the campaign exists (and the
+targeting stop's partial) carries the persisted `campaignReused` and `reusedCampaign`, so the
+orchestrator's `platformReuseFromResult` sets the job result's `reused` and `reused_campaign` on a
+fresh dispatch instead of reporting the campaign as created. Pinned by
+`TestCreateCampaign_ReportsACampaignReusedByName`, `TestPlatformReuseFromResult` and
+`TestOrchestrator_PlatformNameReuseIsReportedReused`.
+
 **Automatic target cost (#674)**: `CampaignInput.TargetCost` (USD, 0 = none) is applied after
 `campaignBidding` by `withTargetCost`, which adds `unitCost {amount, currencyCode USD}` to a copy of
 the plan's fields and leaves `optimizationTargetType` (`MAX_CLICK` or `MAX_CONVERSION`) and

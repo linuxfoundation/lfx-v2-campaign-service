@@ -8886,6 +8886,9 @@ func marshalLfxv2campaignservicebriefsPlatformResultToPlatformResultResponseBody
 			res.Reconcile[i] = marshalLfxv2campaignservicebriefsReconcileIdentifierToReconcileIdentifierResponseBody(val)
 		}
 	}
+	if v.ReusedCampaign != nil {
+		res.ReusedCampaign = marshalLfxv2campaignservicebriefsReusedCampaignToReusedCampaignResponseBody(v.ReusedCampaign)
+	}
 
 	return res
 }
@@ -8911,6 +8914,20 @@ func marshalLfxv2campaignservicebriefsReconcileIdentifierToReconcileIdentifierRe
 			tv := val
 			res.Entries[tk] = tv
 		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsReusedCampaignToReusedCampaignResponseBody
+// builds a value of type *ReusedCampaignResponseBody from a value of type
+// *lfxv2campaignservicebriefs.ReusedCampaign.
+func marshalLfxv2campaignservicebriefsReusedCampaignToReusedCampaignResponseBody(v *lfxv2campaignservicebriefs.ReusedCampaign) *ReusedCampaignResponseBody {
+	res := &ReusedCampaignResponseBody{
+		Status:       v.Status,
+		BudgetAmount: v.BudgetAmount,
+		BudgetType:   v.BudgetType,
+		CreatedAt:    v.CreatedAt,
 	}
 
 	return res
