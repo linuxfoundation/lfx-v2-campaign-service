@@ -2225,6 +2225,8 @@ func (s *BriefService) GetJob(ctx context.Context, p *briefs.GetJobPayload) (*br
 			FunnelStage   string `json:"funnel_stage"`
 			Tactic        string `json:"tactic"`
 			Reused        bool   `json:"reused"`
+			// What the platform reported about a campaign it found by name and kept (#722).
+			ReusedCampaign *reusedCampaignFacts `json:"reused_campaign"`
 		}
 		if err := json.Unmarshal(j.Result, &stored); err != nil {
 			// A persisted result that won't decode is corruption, not a valid empty
@@ -2258,6 +2260,7 @@ func (s *BriefService) GetJob(ctx context.Context, p *briefs.GetJobPayload) (*br
 			if r.Reused {
 				reused := true
 				pr.Reused = &reused
+				pr.ReusedCampaign = reusedCampaignResponse(r.ReusedCampaign)
 			}
 			if r.CampaignID != "" {
 				id := r.CampaignID
@@ -3505,4 +3508,25 @@ func (s *BriefService) GetCampaignSettings(ctx context.Context, p *briefs.GetCam
 		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's settings could not be read from its channel"}
 	}
 	return settingsReadbackResult(rb), nil
+}
+
+// reusedCampaignResponse is PlatformResult.reused_campaign from the facts a job recorded (#722), or
+// nil when there are none (this service reused its own row). Recorded facts always give an object,
+// empty when no field survives, because its presence says the platform found the campaign by name.
+// A field outside the published contract is left out rather than returned:
+// a budget without a known pacing (budget_type is daily or lifetime, present exactly with the
+// amount), or a creation time that is not RFC 3339.
+func reusedCampaignResponse(f *reusedCampaignFacts) *briefs.ReusedCampaign {
+	if f == nil {
+		return nil
+	}
+	out := &briefs.ReusedCampaign{Status: optStr(f.Status)}
+	if f.BudgetAmount > 0 && (f.BudgetType == "daily" || f.BudgetType == "lifetime") {
+		amount, pacing := f.BudgetAmount, f.BudgetType
+		out.BudgetAmount, out.BudgetType = &amount, &pacing
+	}
+	if _, err := time.Parse(time.RFC3339, f.CreatedAt); err == nil {
+		out.CreatedAt = optStr(f.CreatedAt)
+	}
+	return out
 }

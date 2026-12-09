@@ -1543,6 +1543,12 @@ type platformResult struct {
 	FunnelStage   string `json:"funnel_stage,omitempty"`
 	Tactic        string `json:"tactic,omitempty"`
 	Reused        bool   `json:"reused,omitempty"`
+	// ReusedCampaign is set beside Reused when the PLATFORM found the campaign by name and kept it
+	// (#722, LinkedIn's same-name reuse in the campaign group), read back from the dispatch's Result
+	// blob (see platformReuseFromResult): what the platform reported about that campaign when the
+	// dispatch found it. Set on the fresh dispatch and on every later reuse of that row
+	// (reuseResult); nil for a row whose campaign this service created, which the row describes.
+	ReusedCampaign *reusedCampaignFacts `json:"reused_campaign,omitempty"`
 	// HubspotURL is set only for the HubSpot email channel, read back out of the
 	// campaign's own persisted Result blob (see hubspotURLFromResult) — nothing
 	// upstream of the campaign row carries it.
@@ -1576,6 +1582,49 @@ func hubspotURLFromResult(result json.RawMessage) string {
 		return ""
 	}
 	return probe.HubspotURL
+}
+
+// reusedCampaignFacts is what a platform reported about a campaign it found by name and reused
+// instead of creating one (#722). GetJob returns it as PlatformResult.reused_campaign.
+type reusedCampaignFacts struct {
+	Status       string  `json:"status,omitempty"`
+	BudgetAmount float64 `json:"budget_amount,omitempty"`
+	BudgetType   string  `json:"budget_type,omitempty"`
+	CreatedAt    string  `json:"created_at,omitempty"`
+}
+
+// platformReuseFromResult reads whether a dispatch's Result blob reports that the platform found
+// the campaign by name and reused it (#722): LinkedIn's `campaignReused`, with the facts it recorded
+// under `reusedCampaign`. Every other platform's blob has neither key and reports false. A blob that
+// does not decode reports false too: the row is still the campaign, and calling it created is what
+// every result did before #722. A reuse always comes with non-nil facts, empty when the platform
+// reported none, because their presence is what tells a caller the platform found the campaign
+// (whose record describes this service's row, not it) rather than this service reusing its own row.
+func platformReuseFromResult(result json.RawMessage) (bool, *reusedCampaignFacts) {
+	if len(result) == 0 {
+		return false, nil
+	}
+	var probe struct {
+		CampaignReused bool `json:"campaignReused"`
+		ReusedCampaign *struct {
+			Status       string  `json:"status"`
+			BudgetAmount float64 `json:"budgetAmount"`
+			BudgetType   string  `json:"budgetType"`
+			CreatedAt    string  `json:"createdAt"`
+		} `json:"reusedCampaign"`
+	}
+	if err := json.Unmarshal(result, &probe); err != nil || !probe.CampaignReused {
+		return false, nil
+	}
+	if probe.ReusedCampaign == nil {
+		return true, &reusedCampaignFacts{}
+	}
+	return true, &reusedCampaignFacts{
+		Status:       probe.ReusedCampaign.Status,
+		BudgetAmount: probe.ReusedCampaign.BudgetAmount,
+		BudgetType:   probe.ReusedCampaign.BudgetType,
+		CreatedAt:    probe.ReusedCampaign.CreatedAt,
+	}
 }
 
 // hubspotWarningsFromResult reads the warnings a HubSpot dispatch stashed in the campaign's
@@ -2576,6 +2625,10 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	res.CampaignID = campaign.PlatformCampaignID
 	res.HubspotURL = hubspotURLFromResult(campaign.Result)
 	res.Warnings = hubspotWarningsFromResult(campaign.Result)
+	// The platform may have found a campaign of this name and kept it rather than create one (#722,
+	// LinkedIn): this request did not create it, so the result says reused, as the row reuse does,
+	// and carries what the platform reported about it.
+	res.Reused, res.ReusedCampaign = platformReuseFromResult(campaign.Result)
 	// The persisted row, not the dispatcher's struct: the row carries the id, slot version and
 	// labels the claim stored. A repository that returns no row still leaves the claimed row's
 	// identity, which is the same campaign.
@@ -2689,6 +2742,10 @@ func reuseResult(res *platformResult, c *model.Campaign) {
 	res.CampaignID = c.PlatformCampaignID
 	res.HubspotURL = hubspotURLFromResult(c.Result)
 	res.Warnings = hubspotWarningsFromResult(c.Result)
+	// A row whose own dispatch found the platform campaign by name (#722) still describes this
+	// service's record, not that older campaign, so a repeat create keeps returning the facts the
+	// platform reported when the campaign was found.
+	_, res.ReusedCampaign = platformReuseFromResult(c.Result)
 	identifyRow(res, c)
 }
 

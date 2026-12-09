@@ -6167,11 +6167,22 @@ type PlatformResultResponseBody struct {
 	// request's. Absent on an unlabelled campaign.
 	Tactic *string `form:"tactic,omitempty" json:"tactic,omitempty" xml:"tactic,omitempty"`
 	// true when this request did NOT create the campaign and is returning an
-	// existing one: an idempotent retry, or a new_version request whose
+	// existing one: an idempotent retry, a new_version request whose
 	// expected_slot_versions was stale (someone — usually this same caller —
-	// already created the next campaign). Absent when the campaign was created by
-	// this request.
+	// already created the next campaign), or (linkedin-ads, #722) a campaign of
+	// the composed name LinkedIn already held in the campaign group, an earlier
+	// attempt's or a hand-made one, which this request found and kept instead of
+	// creating one. Absent when the campaign was created by this request.
 	Reused *bool `form:"reused,omitempty" json:"reused,omitempty" xml:"reused,omitempty"`
+	// Present only with reused, and always when the campaign's dispatch found it
+	// on the platform by name rather than creating it (today linkedin-ads, #722),
+	// as an empty object when the platform reported none of its fields: what the
+	// platform reported about that campaign when it was found, returned again on
+	// every later reuse of it. It keeps its own bid, budget, schedule, targeting
+	// and delivery settings, which are set only when a campaign is created; the
+	// create still associated the requested conversions and added its creatives to
+	// it.
+	ReusedCampaign *ReusedCampaignResponseBody `form:"reused_campaign,omitempty" json:"reused_campaign,omitempty" xml:"reused_campaign,omitempty"`
 }
 
 // ReconcileIdentifierResponseBody is used to define fields on response body
@@ -6189,6 +6200,23 @@ type ReconcileIdentifierResponseBody struct {
 	Entries map[string]string `form:"entries,omitempty" json:"entries,omitempty" xml:"entries,omitempty"`
 	// True when a value was longer than the 1024-character cap and was cut
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
+// ReusedCampaignResponseBody is used to define fields on response body types.
+type ReusedCampaignResponseBody struct {
+	// The campaign's status on the platform when it was found, lower-cased: on
+	// LinkedIn active, paused, draft and so on. Absent when the platform did not
+	// report one.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Its budget when it was found, in WHOLE units of USD (LinkedIn budgets in
+	// USD). Absent when the platform reported no budget or one in another
+	// currency. Its pacing is budget_type.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How budget_amount is paced: daily is per day, lifetime is for the whole
+	// flight. Present exactly when budget_amount is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
+	// When the platform created the campaign, RFC 3339. Absent when it did not say.
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
 }
 
 // WizardSourceEmailResponseBody is used to define fields on response body
@@ -19531,6 +19559,11 @@ func ValidatePlatformResultResponseBody(body *PlatformResultResponseBody) (err e
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.tactic", *body.Tactic, []any{"prospecting", "retargeting", "lookalike", "keyword", "competitor", "content-promotion"}))
 		}
 	}
+	if body.ReusedCampaign != nil {
+		if err2 := validateReusedCampaignResponseBody(body.ReusedCampaign, "body.reused_campaign"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -19568,6 +19601,11 @@ func validatePlatformResultResponseBody(body *PlatformResultResponseBody, path s
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".tactic", *body.Tactic, []any{"prospecting", "retargeting", "lookalike", "keyword", "competitor", "content-promotion"}))
 		}
 	}
+	if body.ReusedCampaign != nil {
+		if err2 := validateReusedCampaignResponseBody(body.ReusedCampaign, path+".reused_campaign"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -19585,6 +19623,34 @@ func ValidateReconcileIdentifierResponseBody(body *ReconcileIdentifierResponseBo
 func validateReconcileIdentifierResponseBody(body *ReconcileIdentifierResponseBody, path string) (err error) {
 	if body.Key == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
+	}
+	return
+}
+
+// ValidateReusedCampaignResponseBody runs the validations defined on
+// reused-campaign
+func ValidateReusedCampaignResponseBody(body *ReusedCampaignResponseBody) (err error) {
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
+		}
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateReusedCampaignResponseBody checks reused-campaign and reports errors
+// using the path supplied by its caller
+func validateReusedCampaignResponseBody(body *ReusedCampaignResponseBody, path string) (err error) {
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
+		}
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".created_at", *body.CreatedAt, goa.FormatDateTime))
 	}
 	return
 }
