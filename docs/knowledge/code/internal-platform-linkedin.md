@@ -1176,7 +1176,13 @@ tactic, else `Prospecting <tactic>`, plus the slot token, e.g. `Retargeting #2`)
 
 **#587 region and targeting.** The Region segment is `linkedinRegion`: the first geo target's region
 from `linkedinGeoRegion` (every `geoResolveMap` URN mapped to Meta's and Reddit's NA / EMEA / APAC /
-India vocabulary) of the first target carrying a URN, else `Global`. lf-dbt reads an 8-segment name
+India vocabulary) of the first target carrying a URN. Since #720 a URN outside that map (any country
+or city picked from LinkedIn's location search) is named from the target's LinkedIn location name
+instead (`linkedinLabelRegion`, `name_region.go`): the whole name, else its last comma-separated part,
+looked up in `linkedinCountryRegion`, the countries of self-serve's `BRIEF_GEO_REGION` folded into
+NA / EMEA / APAC / India / LATAM. `Spain` and `Madrid, Community of Madrid, Spain` are EMEA. A name
+naming no listed country (a metropolitan area, a region) and a target with no URN-bearing entry stay
+`Global`. lf-dbt reads an 8-segment name
 by position and stores each segment as-is, so the literal `LinkedIn` was stored as the region and
 `Prospecting retargeting` as the targeting value; both segments now carry vocabulary words. The
 Region comes from the REQUEST's geo targets, not the claimed row: a retry whose first resolved geo

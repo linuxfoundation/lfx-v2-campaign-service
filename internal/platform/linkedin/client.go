@@ -2724,7 +2724,10 @@ var linkedinGeoRegion = map[string]string{
 // linkedinRegion is the Region segment (#587): the region of the first geo target that carries a
 // URN — the first one the campaign actually targets, since CreateCampaign drops a target the
 // resolver left without one — as Meta's and Reddit's resolveRegion take the primary country.
-// "Global" when there is none or its URN is not in linkedinGeoRegion.
+// Its URN is looked up in linkedinGeoRegion first; a URN outside it (any country or city picked
+// from LinkedIn's location search) is named from its LinkedIn location name instead (#720,
+// linkedinLabelRegion), so a Spain or Madrid target is EMEA rather than Global. "Global" when
+// there is no such target or neither lookup knows it.
 func linkedinRegion(geo []GeoTarget) string {
 	for _, g := range geo {
 		urn := strings.TrimSpace(g.URN)
@@ -2734,9 +2737,9 @@ func linkedinRegion(geo []GeoTarget) string {
 		if r, ok := linkedinGeoRegion[urn]; ok {
 			return r
 		}
-		return "Global"
+		return linkedinLabelRegion(g.Label)
 	}
-	return "Global"
+	return regionGlobal
 }
 
 // nameToken trims and pipe-strips one label token, so it can never add a name segment.

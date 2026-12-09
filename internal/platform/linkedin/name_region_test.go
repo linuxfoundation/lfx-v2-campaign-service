@@ -56,6 +56,51 @@ func TestLinkedinRegion(t *testing.T) {
 	}
 }
 
+// TestLinkedinRegion_FromLocationName pins #720: a first target whose URN is not in
+// linkedinGeoRegion (any country or city from LinkedIn's location search) is named from its
+// LinkedIn location name, so a Madrid event targeting Spain is EMEA, not Global.
+func TestLinkedinRegion_FromLocationName(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		geo  []GeoTarget
+		want string
+	}{
+		{"Spain", []GeoTarget{{URN: "urn:li:geo:105646813", Label: "Spain"}}, "EMEA"},
+		{"a Madrid city target", []GeoTarget{{URN: "urn:li:geo:103374081", Label: "Madrid, Community of Madrid, Spain"}}, "EMEA"},
+		{"France, then Germany: the first decides", []GeoTarget{{URN: "urn:li:geo:105015875", Label: "France"}, {URN: "urn:li:geo:103644278", Label: "United States"}}, "EMEA"},
+		{"Canada", []GeoTarget{{URN: "urn:li:geo:101174742", Label: "Canada"}}, "NA"},
+		{"Brazil", []GeoTarget{{URN: "urn:li:geo:106057199", Label: "Brazil"}}, "LATAM"},
+		{"Malaysia", []GeoTarget{{URN: "urn:li:geo:106808692", Label: "Malaysia"}}, "APAC"},
+		{"Israel", []GeoTarget{{URN: "urn:li:geo:101620260", Label: "Israel"}}, "EMEA"},
+		{"case and space are ignored", []GeoTarget{{URN: "urn:li:geo:102890719", Label: "  the NETHERLANDS "}}, "EMEA"},
+		{"a mapped URN wins over its label", []GeoTarget{{URN: "urn:li:geo:101355337", Label: "Spain"}}, "APAC"},
+		{"a metro area names no country", []GeoTarget{{URN: "urn:li:geo:90009790", Label: "Greater Madrid Metropolitan Area"}}, "Global"},
+		{"a region name is not guessed", []GeoTarget{{URN: "urn:li:geo:100506914", Label: "Europe"}}, "Global"},
+		{"no label", []GeoTarget{{URN: "urn:li:geo:999"}}, "Global"},
+		// The label of an unresolved (URN-less) target is not read: that target is not targeted.
+		{"an unresolved first entry's label is skipped", []GeoTarget{{Label: "Spain"}, {URN: "urn:li:geo:101174742", Label: "Canada"}}, "NA"},
+	} {
+		if got := linkedinRegion(tc.geo); got != tc.want {
+			t.Errorf("%s: linkedinRegion = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// Every country linkedinGeoRegion names by URN carries the same region by name, so a label
+	// never contradicts its URN.
+	for _, g := range geoResolveMap {
+		if got, want := linkedinLabelRegion(g.Label), linkedinGeoRegion[g.URN]; got != want {
+			t.Errorf("%s: region by name %q, by URN %q", g.Label, got, want)
+		}
+	}
+}
+
+func TestBuildCampaignName_MadridEventIsEMEA(t *testing.T) {
+	in := CampaignInput{GeoTargets: []GeoTarget{{URN: "urn:li:geo:105646813", Label: "Spain"}, {URN: "urn:li:geo:105015875", Label: "France"}}}
+	const want = "Events | KubeCon Europe | EMEA | Traffic | Prospecting | Static | cncf | MoFU"
+	if got := buildCampaignName("KubeCon Europe", "Traffic", "cncf", in); got != want {
+		t.Fatalf("name = %q\nwant   %q", got, want)
+	}
+}
+
 // TestTargetingSegment pins #587's Targeting segment: "Retargeting" for the retargeting tactic,
 // the vocabulary word lf-dbt stores as-is (it reads an 8-segment name by position); every other
 // tactic keeps the "Prospecting <tactic>" shape.
