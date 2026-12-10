@@ -34,6 +34,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
 )
 
 // ---------------------------------------------------------------------------
@@ -797,16 +798,6 @@ var redditObjectiveLabels = map[string]string{
 	"traffic":     "Traffic",
 	"conversions": "Conversions",
 	"video_views": "Video Views",
-}
-
-// geoToRegion maps a primary geo (ISO country code) to a marketing region.
-var geoToRegion = map[string]string{
-	"US": "NA", "CA": "NA", "MX": "NA",
-	"GB": "EMEA", "DE": "EMEA", "FR": "EMEA", "NL": "EMEA", "SE": "EMEA",
-	"CH": "EMEA", "ES": "EMEA", "IT": "EMEA", "AT": "EMEA", "BE": "EMEA", "IL": "EMEA",
-	"IN": "India",
-	"JP": "APAC", "KR": "APAC", "SG": "APAC", "AU": "APAC", "CN": "APAC", "TW": "APAC", "HK": "APAC",
-	"BR": "LATAM",
 }
 
 // ---------------------------------------------------------------------------
@@ -2139,8 +2130,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(geos) == 0 && len(subCountry) == 0 {
 		geos = []string{"US"}
 	}
-	// The campaign's Region segment comes from the first country, or, with none, from the
-	// country of the first sub-country location.
+	// The campaign's Region segment comes from the first country nameregion lists (#726), or,
+	// with no country, from the country of the first sub-country location.
 	regionGeos := geos
 	if len(regionGeos) == 0 {
 		regionGeos = []string{subCountry[0].Country}
@@ -2181,7 +2172,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	//
 	// campaignName is also the handle an ambiguous partial carries when no id exists yet, so
 	// composing it here serves both purposes.
-	campaignName := buildRedditCampaignName(in, objective, resolveRegion(regionGeos))
+	campaignName := buildRedditCampaignName(in, objective, nameregion.OfCodes(regionGeos))
 	geoLabel := redditGeoLabel(geos, subCountry)
 	adGroupName := fmt.Sprintf("Events | %s | %s | Intent | Communities + Keywords", replacePipes(in.EventName), geoLabel)
 	if n := utf8.RuneCountInString(campaignName); n > redditMaxNameRunes {
@@ -3365,18 +3356,6 @@ func parseRedditTimestamp(ts string) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return t, true
-}
-
-// resolveRegion mirrors resolveRegion.
-func resolveRegion(geoTargets []string) string {
-	if len(geoTargets) == 0 {
-		return "Global"
-	}
-	primary := strings.ToUpper(strings.TrimSpace(geoTargets[0]))
-	if region, ok := geoToRegion[primary]; ok {
-		return region
-	}
-	return "Global"
 }
 
 // buildRedditCampaignName composes the 8-segment campaign name the data pipeline parses

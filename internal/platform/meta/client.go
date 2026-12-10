@@ -34,6 +34,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
 )
 
 // ---------------------------------------------------------------------------
@@ -2255,27 +2256,6 @@ var metaIneligibleCountries = map[string]bool{
 // and are excluded from API targeting (mirrors REGULATED_COUNTRIES).
 var regulatedCountries = map[string]bool{"SG": true, "TW": true, "KR": true}
 
-// geoToRegion mirrors GEO_TO_REGION.
-var geoToRegion = map[string]string{
-	"US": "NA", "CA": "NA", "MX": "NA",
-	"GB": "EMEA", "DE": "EMEA", "FR": "EMEA", "NL": "EMEA", "SE": "EMEA",
-	"CH": "EMEA", "ES": "EMEA", "IT": "EMEA", "AT": "EMEA", "BE": "EMEA", "IL": "EMEA",
-	"IN": "India",
-	"JP": "APAC", "KR": "APAC", "SG": "APAC", "AU": "APAC", "CN": "APAC", "TW": "APAC", "HK": "APAC",
-	"BR": "LATAM",
-}
-
-func resolveRegion(geoTargets []string) string {
-	if len(geoTargets) == 0 {
-		return "Global"
-	}
-	primary := strings.ToUpper(geoTargets[0])
-	if r, ok := geoToRegion[primary]; ok {
-		return r
-	}
-	return "Global"
-}
-
 // ---------------------------------------------------------------------------
 // Objective / placement / name / UTM builders
 // ---------------------------------------------------------------------------
@@ -2388,13 +2368,15 @@ func objectiveLabel(objective string) string {
 // Tactic or SlotToken) composes the legacy name byte for byte — Targeting "Intent", Funnel "MoFU".
 // A labelled or later-slot input changes only the Targeting segment (tactic and slot token
 // appended) and the Funnel segment (the stage token); neither becomes a segment of its own, and
-// neither touches the Event (2) or Project (7) segments the pipeline joins on.
+// neither touches the Event (2) or Project (7) segments the pipeline joins on. The Region (3)
+// segment is the region of the first country in geoTargets that nameregion lists (#726), Global
+// when none is.
 func buildCampaignName(in CampaignInput, geoTargets []string) string {
 	// Segments are trimmed as well as pipe-stripped: validation TrimSpaces its
 	// checks, so " cncf " passes validation — but the attribution pipeline joins
 	// the Project segment exactly, and a padded slug would not match.
 	event := strings.ReplaceAll(strings.TrimSpace(in.EventName), "|", "-")
-	region := resolveRegion(geoTargets)
+	region := nameregion.OfCodes(geoTargets)
 	objective := objectiveLabel(defaultObjective(strings.ToLower(strings.TrimSpace(in.Objective))))
 	project := strings.ReplaceAll(strings.TrimSpace(in.Project), "|", "-")
 	funnel := "MoFU"

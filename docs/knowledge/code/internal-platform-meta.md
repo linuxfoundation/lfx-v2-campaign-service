@@ -343,7 +343,8 @@ same two ways.
 
 Both names are deterministic, but they are composed differently and carry different
 uniqueness guarantees. The CAMPAIGN name is the attribution name (`Events | event |
-region | objective | Intent | Social | project | MoFU`; a labelled or later-slot campaign
+region | objective | Intent | Social | project | MoFU`, the region being that of the first country
+`nameregion` lists, #726, so Spain, Portugal or Ireland is EMEA and `Global` only when none is; a labelled or later-slot campaign
 — multi-campaign cs-3 — carries its stage token in place of `MoFU` and its tactic and
 `#<slot>` token appended to `Intent`, always 8 segments, read from the claimed row via
 `CampaignInput.StageToken` / `Tactic` / `SlotToken`; such a name over 255 runes,
