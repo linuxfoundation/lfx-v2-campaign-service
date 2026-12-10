@@ -109,11 +109,12 @@ const deletedSlotVersionExistsQuery = `SELECT
 	AND NOT EXISTS (SELECT 1 FROM campaigns
 	  WHERE brief_id=$1 AND platform=$2 AND project_id=$3 AND variant=$4 AND slot_version=$5 AND status <> 'deleted')`
 
-// slotLatestOtherLiveQuery reads the latest live row of a slot at any version but one. Only a claim
-// with a domain.SlotSeen asks, under the slot lock: a row there that is not the one the request read
-// was adopted or created after the read (#740).
-var slotLatestOtherLiveQuery = `SELECT ` + campaignCols + ` FROM campaigns
+// slotUnseenLiveQuery reads the latest live row of a slot, at any version but the claimed one, that
+// is not among the ids the request's read saw. Only a claim with a domain.SlotSeen asks, under the
+// slot lock: such a row was adopted or created after the read (#740).
+var slotUnseenLiveQuery = `SELECT ` + campaignCols + ` FROM campaigns
 	WHERE brief_id=$1 AND platform=$2 AND project_id=$3 AND variant=$4 AND slot_version <> $5 AND status <> 'deleted'
+	  AND NOT (id::text = ANY($6::text[]))
 	ORDER BY slot_version DESC LIMIT 1`
 
 // lockCampaignSlotQuery takes the per-slot advisory lock: transaction-scoped, keyed by
@@ -305,7 +306,7 @@ func (r *CampaignRepo) ClaimCampaignDispatch(ctx context.Context, projectID, bri
 
 // ClaimNewCampaignVersion is ClaimCampaignDispatch that also refuses, under the slot lock, a
 // slot version a soft-deleted row already holds (domain.ErrSlotVersionUsed), and, with a non-nil
-// seen, a slot whose latest live row elsewhere is not the one the request read
+// seen, a slot with a live row elsewhere that the request's read did not see
 // (domain.ErrSlotChangedSinceRead). See the port.
 func (r *CampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
 	return r.claimDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels, true, seen)
@@ -396,15 +397,19 @@ func (r *CampaignRepo) insertDispatchClaim(ctx context.Context, projectID, brief
 		// Under the lock too: an adopt takes it, so one that bound the slot after this request's read
 		// has committed by now and shows here, and one that comes later sees this claim's row and
 		// refuses (#740).
-		latest, qerr := scanCampaign(tx.QueryRow(ctx, slotLatestOtherLiveQuery, briefID, string(platform), projectID, variant, slotVersion))
+		seenIDs := seen.LiveIDs
+		if seenIDs == nil {
+			seenIDs = []string{}
+		}
+		unseen, qerr := scanCampaign(tx.QueryRow(ctx, slotUnseenLiveQuery, briefID, string(platform), projectID, variant, slotVersion, seenIDs))
 		switch {
 		case errors.Is(qerr, pgx.ErrNoRows):
-			// Nothing live elsewhere on the slot, so the claim cannot add a second live campaign,
-			// even when the row the request read has been deleted since.
+			// Every live row elsewhere on the slot is one the read saw. A seen row deleted since
+			// refuses nothing: the claim cannot add a campaign the request did not know about.
 		case qerr != nil:
-			return false, nil, fmt.Errorf("check the slot's latest live campaign: %w", qerr)
-		case latest.ID != seen.LatestLiveID:
-			return false, latest, domain.ErrSlotChangedSinceRead
+			return false, nil, fmt.Errorf("check the slot for a live campaign the read did not see: %w", qerr)
+		default:
+			return false, unseen, domain.ErrSlotChangedSinceRead
 		}
 	}
 	tag, err := tx.Exec(ctx, claimCampaignDispatchQuery, projectID, briefID, jobID, string(platform), variant, createdBy, slotVersion,
@@ -564,10 +569,15 @@ const getCampaignByPlatformQuery = `SELECT ` + campaignCols + ` FROM campaigns
 // latest one, falling back to the latest DELETED row, flagged by is_live. When every version on
 // the slot is deleted there is still a row to carry the maximum; filtering would return none,
 // and a new_version would restart at version 1 and recompose the deleted campaign's name.
+//
+// live_ids, a third subquery in the same statement, lists every live row on the slot for a
+// claim's domain.SlotSeen (#740).
 const getCampaignByPlatformWithMaxSlotVersionQuery = `SELECT ` + campaignCols + `,
 	(SELECT COALESCE(MAX(h.slot_version), 0) FROM campaigns h
 	  WHERE h.brief_id=$1 AND h.platform=$2 AND h.project_id=$3 AND h.variant=$4) AS max_slot_version,
-	status <> 'deleted' AS is_live
+	status <> 'deleted' AS is_live,
+	(SELECT COALESCE(array_agg(l.id::text), '{}') FROM campaigns l
+	  WHERE l.brief_id=$1 AND l.platform=$2 AND l.project_id=$3 AND l.variant=$4 AND l.status <> 'deleted') AS live_ids
 	FROM campaigns
 	WHERE brief_id=$1 AND platform=$2 AND project_id=$3 AND variant=$4
 	ORDER BY (status <> 'deleted') DESC, slot_version DESC
@@ -921,24 +931,26 @@ func (r *CampaignRepo) GetCampaignByPlatform(ctx context.Context, projectID, bri
 // GetCampaignByPlatformWithMaxSlotVersion returns the slot's latest live campaign and the
 // highest slot version it has ever used, deleted rows included, from one statement. When the
 // slot has no live campaign it returns ErrNotFound WITH that maximum (0 for a slot never used):
-// a new_version on a slot whose campaigns were all deleted must still number past them.
-func (r *CampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string) (*model.Campaign, int, error) {
+// a new_version on a slot whose campaigns were all deleted must still number past them. liveIDs
+// are every live row's id on the slot, from the same statement.
+func (r *CampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string) (*model.Campaign, int, []string, error) {
 	var (
 		maxUsed int
 		live    bool
+		liveIDs []string
 	)
 	row := r.db.QueryRow(ctx, getCampaignByPlatformWithMaxSlotVersionQuery, briefID, string(platform), projectID, model.NormalizeVariant(variant))
-	c, err := scanCampaign(trailingScanRow{row: row, extra: []any{&maxUsed, &live}})
+	c, err := scanCampaign(trailingScanRow{row: row, extra: []any{&maxUsed, &live, &liveIDs}})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, 0, domain.ErrNotFound
+			return nil, 0, nil, domain.ErrNotFound
 		}
-		return nil, 0, fmt.Errorf("get campaign by platform with max slot version: %w", err)
+		return nil, 0, nil, fmt.Errorf("get campaign by platform with max slot version: %w", err)
 	}
 	if !live {
-		return nil, maxUsed, domain.ErrNotFound
+		return nil, maxUsed, nil, domain.ErrNotFound
 	}
-	return c, maxUsed, nil
+	return c, maxUsed, liveIDs, nil
 }
 
 // trailingScanRow lets scanCampaign read a row that carries extra columns after campaignCols:

@@ -233,9 +233,10 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   only the unserialized race the lock exists to close).
   The adopt's check covers an adopt that comes second. For an adopt that comes FIRST, between a
   create's slot read and its claim of a higher version, `ClaimNewCampaignVersion` takes a
-  `domain.SlotSeen` and, under the lock, compares the slot's latest live row at any other
-  version (`slotLatestOtherLiveQuery`) with the one the read saw; a different row refuses the
-  claim with `domain.ErrSlotChangedSinceRead` and is handed back (#740).
+  `domain.SlotSeen` (the live ids the slot read returned, `live_ids` in
+  `getCampaignByPlatformWithMaxSlotVersionQuery`) and, under the lock, looks for a live row at
+  any other version outside that set (`slotUnseenLiveQuery`); one refuses the claim with
+  `domain.ErrSlotChangedSinceRead` and is handed back (#740).
   The two-int lock form keeps these keys out of the bigint space `hashCampaignID`'s session
   locks use; a hash collision between two slots only serializes them. Nothing does platform I/O
   under the lock.

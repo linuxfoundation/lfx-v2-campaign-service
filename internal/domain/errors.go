@@ -1393,8 +1393,8 @@ var (
 	ErrSlotVersionUsed = errors.New("a concurrent new_version request already used this campaign slot version")
 
 	// ErrSlotChangedSinceRead indicates a claim made with a SlotSeen found, under the slot lock, a
-	// different latest live campaign on the slot (at any version but the claimed one) from the one
-	// the request read. A campaign was adopted or created on the slot between the read and the
+	// live campaign on the slot (at any version but the claimed one) that the request's read did
+	// not see. A campaign was adopted or created on the slot between the read and the
 	// claim, most often an adopt binding slot 1 of a slot the request read as empty, and claiming
 	// would put a second live campaign beside it (#740). The claim writes nothing and hands that
 	// campaign back: the caller reuses it when it is complete, as a stale new_version request does.

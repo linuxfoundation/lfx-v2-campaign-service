@@ -134,7 +134,10 @@ type CampaignReader interface {
 	// its maximum and pick a DIFFERENT next version, so the claim could no longer dedupe them.
 	// With no live campaign it returns ErrNotFound and STILL reports the maximum, so a slot
 	// whose campaigns were all deleted is numbered past them too.
-	GetCampaignByPlatformWithMaxSlotVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string) (*model.Campaign, int, error)
+	//
+	// liveIDs lists every live campaign on the slot at any version, from the same snapshot, for a
+	// claim's SlotSeen (#740). It is empty with ErrNotFound.
+	GetCampaignByPlatformWithMaxSlotVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string) (latest *model.Campaign, maxUsed int, liveIDs []string, err error)
 	// ListCampaignsForBrief returns every live campaign under a brief, ordered so a
 	// consumer's rows are stable across reads. Soft-deleted rows are excluded, matching
 	// GetCampaign — a deleted campaign is invisible to reads.
@@ -253,9 +256,10 @@ type CampaignReader interface {
 	// recomposing the deleted campaign's upstream name. A live row at the version is handed back as
 	// ClaimCampaignDispatch does. A plain create keeps ClaimCampaignDispatch.
 	//
-	// seen, when non-nil, adds a second check under the lock: the latest live row at any version
-	// other than slotVersion must be seen.LatestLiveID ("" for none). Otherwise the claim writes
-	// nothing and returns that row with ErrSlotChangedSinceRead (#740). nil skips the check.
+	// seen, when non-nil, adds a second check under the lock: every live row at a version other
+	// than slotVersion must be one of seen.LiveIDs. Otherwise the claim writes nothing and returns
+	// the latest such row with ErrSlotChangedSinceRead (#740). A seen row deleted since the read
+	// refuses nothing. nil skips the check.
 	ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *SlotSeen) (claimed bool, row *model.Campaign, err error)
 	// DeleteDispatchClaim removes the still-'pending' claim row jobID took on (brief,
 	// platform, variant, slot version) so the slot can be retried after a dispatch fails
@@ -445,11 +449,11 @@ type CampaignWriter interface {
 }
 
 // SlotSeen is what a create read of its campaign slot before it claimed a version there, for
-// ClaimNewCampaignVersion to check under the slot lock (#740). LatestLiveID is the id of the latest
-// live campaign the read returned at a version other than the one being claimed, or "" when the
-// read found none.
+// ClaimNewCampaignVersion to check under the slot lock (#740). LiveIDs are the ids of every live
+// campaign the read found on the slot (GetCampaignByPlatformWithMaxSlotVersion's liveIDs), empty
+// when it found none.
 type SlotSeen struct {
-	LatestLiveID string
+	LiveIDs []string
 }
 
 // CampaignRepository is the full persistence port for campaigns.

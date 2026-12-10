@@ -6,10 +6,12 @@ whose campaigns were all deleted) checked only its own target version under the 
 adopt that bound slot 1 between the create's slot read and its claim conflicted with nothing, so
 both succeeded and the slot held two live campaigns (#740, raised by Copilot on #739).
 
-- `ClaimNewCampaignVersion` takes a `domain.SlotSeen`: the latest live row the read found at
-  another version. Under the slot lock it refuses with `domain.ErrSlotChangedSinceRead` when the
-  slot's latest live row elsewhere is a different one, writes nothing, and hands that row back.
-  A seen row that was deleted with nothing live in its place does not refuse.
+- `GetCampaignByPlatformWithMaxSlotVersion` also returns the ids of every live campaign on the
+  slot, from the same statement.
+- `ClaimNewCampaignVersion` takes them as a `domain.SlotSeen`. Under the slot lock it refuses
+  with `domain.ErrSlotChangedSinceRead` when a live row at another version is not among them,
+  writes nothing, and hands that row back. A seen campaign deleted since the read refuses
+  nothing, so a slot with several live campaigns is not refused for its older ones.
 - The orchestrator sets the expectation on those three paths only. It reuses a complete unseen
   campaign (an adopt) and reports an unfinished one as still being created, or as needing
   reconciliation when it recorded something upstream.

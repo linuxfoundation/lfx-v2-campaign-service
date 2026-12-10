@@ -2081,20 +2081,21 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	var (
 		existing *model.Campaign
 		maxUsed  int
+		liveIDs  []string
 		lerr     error
 		// retiredForNewVersion: the claim below takes a version past every used one the way a
 		// new_version request does, and so refuses one a concurrent request used and deleted since
 		// this read. Set for a versioned slot whose latest campaign was just retired as gone
 		// upstream, and for a plain create on a versioned slot whose every campaign was deleted.
 		retiredForNewVersion bool
-		// seen: what this read found on the slot, for the claim to recheck under the slot lock, so an
-		// adopt that binds slot 1 after this read refuses the claim instead of landing beside it
-		// (#740). Set on the paths that claim a version past every used one; nil elsewhere, where the
+		// seen: the live campaigns this read found on the slot, for the claim to recheck under the
+		// slot lock, so an adopt that binds slot 1 after this read refuses the claim instead of
+		// landing beside it (#740). Set on the paths that claim a version past every used one; nil elsewhere, where the
 		// claimed version is the one an adopt would take, or one this read saw live.
 		seen *domain.SlotSeen
 	)
 	if opts.NewVersion || model.ProviderSupportsSlotVersions(p) {
-		existing, maxUsed, lerr = o.campaigns.GetCampaignByPlatformWithMaxSlotVersion(ctx, brief.ProjectID, brief.ID, p, variant)
+		existing, maxUsed, liveIDs, lerr = o.campaigns.GetCampaignByPlatformWithMaxSlotVersion(ctx, brief.ProjectID, brief.ID, p, variant)
 	} else {
 		existing, lerr = o.campaigns.GetCampaignByPlatform(ctx, brief.ProjectID, brief.ID, p, variant)
 	}
@@ -2127,7 +2128,7 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		// deleted campaign keeps its upstream name, so reusing its version would compose that
 		// name again and a name-based lookup would return the deleted campaign as this one.
 		slotVersion = max(existing.SlotVersion, maxUsed) + 1
-		seen = &domain.SlotSeen{LatestLiveID: existing.ID}
+		seen = &domain.SlotSeen{LiveIDs: liveIDs}
 	case lerr == nil && isReusableCampaign(existing):
 		// A COMPLETED campaign (created / created_degraded — both terminal, since a
 		// re-dispatch can't repair a degraded sub-step). Reuse it idempotently. A
@@ -2166,13 +2167,13 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		// name, so reusing its version would compose that name again. The claim below is then
 		// the new_version claim, which refuses a version a concurrent request used and deleted
 		// since this read.
-		next, latestLiveID, done := o.nextVersionAfterRetire(ctx, jobID, brief, p, variant, existing, by, &res)
+		next, liveAfterRetire, done := o.nextVersionAfterRetire(ctx, jobID, brief, p, variant, existing, by, &res)
 		if done {
 			return res
 		}
 		slotVersion = next
 		retiredForNewVersion = true
-		seen = &domain.SlotSeen{LatestLiveID: latestLiveID}
+		seen = &domain.SlotSeen{LiveIDs: liveAfterRetire}
 	case lerr == nil && opts.NewVersion:
 		// A new_version request whose latest campaign is UNFINISHED claims NOTHING. A plain
 		// retry claims the unfinished version (below), but a new_version request cannot: the
@@ -2831,19 +2832,19 @@ const maxOlderVersionChecks = 8
 //     as a plain create reuses the slot's live campaign; gone too, it is retired and the walk goes
 //     on. An older UNFINISHED row is passed over, as a new_version claim passes over it.
 //
-// latestLiveID is the live row the last read found ("" for none), for the claim to recheck under
-// the slot lock (#740). done reports that res already holds this request's answer.
-func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string, brief *model.CampaignBrief, p model.Provider, variant string, retired *model.Campaign, by *model.Actor, res *platformResult) (next int, latestLiveID string, done bool) {
+// liveIDs are the live rows the last read found, for the claim to recheck under the slot lock
+// (#740). done reports that res already holds this request's answer.
+func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string, brief *model.CampaignBrief, p model.Provider, variant string, retired *model.Campaign, by *model.Actor, res *platformResult) (next int, liveIDs []string, done bool) {
 	retiredVersion := model.NormalizeSlotVersion(retired.SlotVersion)
 	for checked := 0; ; checked++ {
-		latest, maxUsed, err := o.campaigns.GetCampaignByPlatformWithMaxSlotVersion(ctx, brief.ProjectID, brief.ID, p, variant)
+		latest, maxUsed, live, err := o.campaigns.GetCampaignByPlatformWithMaxSlotVersion(ctx, brief.ProjectID, brief.ID, p, variant)
 		switch {
 		case errors.Is(err, domain.ErrNotFound):
-			return max(retiredVersion, maxUsed) + 1, "", false
+			return max(retiredVersion, maxUsed) + 1, nil, false
 		case err != nil || latest == nil:
 			slog.ErrorContext(ctx, "slot read after retiring a campaign gone upstream failed", "platform", p, "job_id", jobID, "error", err)
 			res.Error = "could not check for an existing campaign"
-			return 0, "", true
+			return 0, nil, true
 		}
 		latestVersion := model.NormalizeSlotVersion(latest.SlotVersion)
 		// A concurrent request's row: above the retired version, or a DIFFERENT row on it (a claim
@@ -2852,12 +2853,12 @@ func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string,
 		switch {
 		case concurrent && isReusableCampaign(latest):
 			reuseResult(res, latest)
-			return 0, "", true
+			return 0, nil, true
 		case concurrent:
 			replacementInFlight(res, latest)
-			return 0, "", true
+			return 0, nil, true
 		case !isReusableCampaign(latest):
-			return max(retiredVersion, maxUsed) + 1, latest.ID, false
+			return max(retiredVersion, maxUsed) + 1, live, false
 		case checked >= maxOlderVersionChecks:
 			// Not a reuse: this version was never checked, and on a slot with a long history of
 			// removed campaigns it may be removed too. The versions checked so far are retired, so a
@@ -2866,7 +2867,7 @@ func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string,
 				"platform", p, "job_id", jobID, "campaign_row_id", latest.ID, "platform_campaign_id", latest.PlatformCampaignID)
 			identifyRow(res, latest)
 			res.Error = "older campaigns on this slot are still being checked against the platform; retry the create"
-			return 0, "", true
+			return 0, nil, true
 		}
 		outcome, replacement := o.retireIfGoneUpstream(ctx, jobID, brief, p, variant, latest, by)
 		switch outcome {
@@ -2874,13 +2875,13 @@ func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string,
 			// The older campaign was gone too and is retired: read the slot again.
 		case retireReplaced:
 			reuseResult(res, replacement)
-			return 0, "", true
+			return 0, nil, true
 		case retireInFlight:
 			replacementInFlight(res, replacement)
-			return 0, "", true
+			return 0, nil, true
 		default:
 			reuseResult(res, latest)
-			return 0, "", true
+			return 0, nil, true
 		}
 	}
 }

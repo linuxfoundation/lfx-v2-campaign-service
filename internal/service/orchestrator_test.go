@@ -478,23 +478,27 @@ func (r *fakeCampaignRepo) latestLiveLocked(briefID string, platform model.Provi
 // row and every version the slot has used — live (existing, upserted) or soft-deleted
 // (deletedSlotVersions) — read under ONE lock, as Postgres reads them from one snapshot.
 // afterSlotRead then runs, standing in for a concurrent request whose claim lands right after.
-func (r *fakeCampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(_ context.Context, _ string, briefID string, platform model.Provider, variant string) (*model.Campaign, int, error) {
+func (r *fakeCampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(_ context.Context, _ string, briefID string, platform model.Provider, variant string) (*model.Campaign, int, []string, error) {
 	if r.beforeSlotRead != nil {
 		r.beforeSlotRead()
 	}
-	c, n, err := r.slotRead(briefID, platform, variant)
+	c, n, ids, err := r.slotRead(briefID, platform, variant)
 	if r.afterSlotRead != nil {
 		r.afterSlotRead()
 	}
-	return c, n, err
+	return c, n, ids, err
 }
 
-func (r *fakeCampaignRepo) slotRead(briefID string, platform model.Provider, variant string) (*model.Campaign, int, error) {
+func (r *fakeCampaignRepo) slotRead(briefID string, platform model.Provider, variant string) (*model.Campaign, int, []string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, err := r.latestLiveLocked(briefID, platform, variant)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
-		return nil, 0, err
+		return nil, 0, nil, err
+	}
+	var ids []string
+	for _, l := range r.liveRowsLocked(briefID, platform, variant) {
+		ids = append(ids, l.ID)
 	}
 	key := slotKey(briefID, platform, variant)
 	n := r.deletedSlotVersions[key]
@@ -509,7 +513,23 @@ func (r *fakeCampaignRepo) slotRead(briefID string, platform model.Provider, var
 		}
 	}
 	// Like the real read, no live row is ErrNotFound that still carries the maximum.
-	return c, n, err
+	return c, n, ids, err
+}
+
+// liveRowsLocked is every live row the fake holds on a slot: the latest, and the earlier versions
+// in superseded. r.mu must be held.
+func (r *fakeCampaignRepo) liveRowsLocked(briefID string, platform model.Provider, variant string) []*model.Campaign {
+	var out []*model.Campaign
+	if cur, err := r.latestLiveLocked(briefID, platform, variant); err == nil && cur.Status != model.CampaignStatusDeleted {
+		out = append(out, cur)
+	}
+	prefix := slotKey(briefID, platform, variant) + "#"
+	for k, c := range r.superseded {
+		if strings.HasPrefix(k, prefix) && c != nil && c.Status != model.CampaignStatusDeleted {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func (r *fakeCampaignRepo) storeRow(c *model.Campaign) {
@@ -560,21 +580,20 @@ func (r *fakeCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectI
 	return r.ClaimCampaignDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels)
 }
 
-// unseenLiveRow is ClaimNewCampaignVersion's #740 refusal: with a seen, the slot's latest live row
-// at another version must be the one seen names. The fake holds only the latest live row per slot,
-// which is the one the real check compares.
+// unseenLiveRow is ClaimNewCampaignVersion's #740 refusal: with a seen, a live row at another
+// version that is not among seen.LiveIDs refuses the claim and is handed back.
 func (r *fakeCampaignRepo) unseenLiveRow(briefID string, platform model.Provider, variant string, slotVersion int, seen *domain.SlotSeen) *model.Campaign {
 	if seen == nil {
 		return nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	cur, err := r.latestLiveLocked(briefID, platform, variant)
-	if err != nil || cur.Status == model.CampaignStatusDeleted ||
-		model.NormalizeSlotVersion(cur.SlotVersion) == model.NormalizeSlotVersion(slotVersion) || cur.ID == seen.LatestLiveID {
-		return nil
+	for _, c := range r.liveRowsLocked(briefID, platform, variant) {
+		if model.NormalizeSlotVersion(c.SlotVersion) != model.NormalizeSlotVersion(slotVersion) && !slices.Contains(seen.LiveIDs, c.ID) {
+			return c
+		}
 	}
-	return cur
+	return nil
 }
 
 // slotVersionUsed is ClaimNewCampaignVersion's refusal: a version a deleted row holds and no live
