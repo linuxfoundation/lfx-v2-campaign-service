@@ -243,3 +243,80 @@ func TestHubSpot_EventEmailIgnoresBodyImages(t *testing.T) {
 		t.Error("the event email must be staged")
 	}
 }
+
+// seedFooterlessNewsletterWithPhoto is seedNewsletterWithPhoto on a clone with no footer this
+// service recognises: its content is written by the full rebuild.
+func seedFooterlessNewsletterWithPhoto(rec *hubspotRec) {
+	seedNewsletterWithPhoto(rec)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	rec.layout = []string{"logo", "old_item", "old_photo"}
+}
+
+// TestHubSpot_FooterlessNewsletterWritesItsSlotImagesInline: the full rebuild has no previous
+// issue's image modules to keep, so a slot line with an image of this issue's own is written as
+// that image, and the literal "[Image N]" never reaches the draft.
+func TestHubSpot_FooterlessNewsletterWritesItsSlotImagesInline(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedFooterlessNewsletterWithPhoto(rec)
+	assets := storedHeaderImage(t)
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+	d.SetCreativeAssetRepo(assets)
+
+	cfg := bodyImageCfgPrefix + `,"bodyImages":[{"assetId":"` + headerAssetID + `","alt":"The November team"}]}}`
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	uploads := rec.FileUploads()
+	if len(uploads) != 1 {
+		t.Fatalf("file uploads = %v, want the slot image hosted once", uploads)
+	}
+	_, bodies := draftState(rec)
+	all := ""
+	for _, b := range bodies {
+		all += b
+	}
+	if strings.Contains(all, "[Image") {
+		t.Errorf("a slot line reached the rebuilt draft as text: %v", bodies)
+	}
+	if !strings.Contains(all, "/email-staging/"+uploads[0]) || !strings.Contains(all, `alt="The November team"`) {
+		t.Errorf("the slot's own image is not in the rebuilt body: %v", bodies)
+	}
+	for _, w := range resultWarnings(t, camp) {
+		if strings.Contains(w, "image slot") {
+			t.Errorf("every slot had an image, want no slots-left-out warning, got %q", w)
+		}
+	}
+}
+
+// TestHubSpot_FooterlessNewsletterSaysWhichSlotsWereLeftOut: with no image of its own, a slot
+// line in a rebuilt draft is removed (the previous issue's image cannot be carried over) and the
+// operator is told.
+func TestHubSpot_FooterlessNewsletterSaysWhichSlotsWereLeftOut(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedFooterlessNewsletterWithPhoto(rec)
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(bodyImageCfgPrefix+`}}`))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	_, bodies := draftState(rec)
+	for key, b := range bodies {
+		if strings.Contains(b, "[Image") {
+			t.Errorf("module %s carries the literal slot line: %q", key, b)
+		}
+	}
+	found := false
+	for _, w := range resultWarnings(t, camp) {
+		if w == newsletterSlotsNotKeptWarning(1) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("warnings = %v, want the slots-left-out warning", resultWarnings(t, camp))
+	}
+}

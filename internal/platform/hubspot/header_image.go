@@ -43,8 +43,14 @@ func (c *Client) LeadingHeaderImage(ctx context.Context, id string) (HeaderImage
 	return img, ok, nil
 }
 
+// leadingHeaderImage draws the header boundary headerEndIndex does: a slot image this service
+// placed (isSlotImageKey) is content, wherever it sits, so a headerless issue that opens with
+// [Image 1] reports no header rather than offering that photo as both the header and slot 1.
 func (ec emailContent) leadingHeaderImage() (HeaderImage, bool) {
 	for _, key := range ec.layoutOrder() {
+		if isSlotImageKey(key) {
+			return HeaderImage{}, false
+		}
 		rawWidget, ok := ec.Content.Widgets[key]
 		if !ok {
 			continue

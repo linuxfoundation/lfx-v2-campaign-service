@@ -800,8 +800,12 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 				own[k] = true
 			}
 			if newsletterVariant != nil {
-				for _, k := range createNewsletterABVariant(ctx, client, newsletterVariant, email.ID, cfg, hostedHeroURL, hostedBodyImages) {
+				variantKeys, finished := createNewsletterABVariant(ctx, client, newsletterVariant, email.ID, cfg, hostedHeroURL, hostedBodyImages)
+				for _, k := range variantKeys {
 					own[k] = true
+				}
+				if !finished {
+					warnings = append(warnings, newsletterVariantUnfinishedWarning)
 				}
 				abVariant = newsletterVariant
 			}
@@ -831,7 +835,17 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 				hostedHeroURL, heroLinkURL, heroImageAlt = header.Src, header.Link, header.Alt
 			}
 		}
-		contentStaged = applyEmailContentWithHero(ctx, client, email.ID, cfg.Subject, cfg.BodyHTML, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, cfg.PreviewText, layout)
+		bodyHTML := cfg.BodyHTML
+		if isNewsletter {
+			// The rebuild has no previous issue's image modules to keep: slot lines are written
+			// as this issue's own images, or removed, never staged as "[Image N]" text.
+			var unplaced int
+			bodyHTML, unplaced = hubspot.RenderImageSlotsInline(bodyHTML, hostedBodyImages)
+			if unplaced > 0 {
+				warnings = append(warnings, newsletterSlotsNotKeptWarning(unplaced))
+			}
+		}
+		contentStaged = applyEmailContentWithHero(ctx, client, email.ID, cfg.Subject, bodyHTML, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, cfg.PreviewText, layout)
 	}
 
 	// STEP 3B (mutating, BEST-EFFORT, OPT-IN): create a native A/B test variant of the clone and
@@ -851,8 +865,13 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	case cfg.ABTestEnabled && newsletterVariant != nil:
 		// A newsletter whose previous issue has no footer to keep: the variant was created before
 		// the content too, so it is a copy of the previous issue, not of the rebuilt issue. It gets
-		// the same full rebuild, with B's subject, and B's body and preview text where set.
-		_ = applyEmailContentWithHero(ctx, client, newsletterVariant.ID, cfg.SubjectB, firstNonBlank(cfg.BodyHTMLB, cfg.BodyHTML), hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, firstNonBlank(cfg.PreviewTextB, cfg.PreviewText), layout)
+		// the same full rebuild, with B's subject (the issue's when B sets none), and B's body and
+		// preview text where set. Its slot lines are rendered as the issue's are; their warning
+		// was already given for the issue, and B's own body names the same slots or fewer.
+		variantBody, _ := hubspot.RenderImageSlotsInline(firstNonBlank(cfg.BodyHTMLB, cfg.BodyHTML), hostedBodyImages)
+		if !applyEmailContentWithHero(ctx, client, newsletterVariant.ID, firstNonBlank(cfg.SubjectB, cfg.Subject), variantBody, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, firstNonBlank(cfg.PreviewTextB, cfg.PreviewText), layout) {
+			warnings = append(warnings, newsletterVariantUnfinishedWarning)
+		}
 		abVariant = newsletterVariant
 	case cfg.ABTestEnabled:
 		abVariant = createABTestVariantWithHero(ctx, client, email.ID, cloneName, cfg.SubjectB, cfg.BodyHTMLB, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, cfg.PreviewTextB, layout)

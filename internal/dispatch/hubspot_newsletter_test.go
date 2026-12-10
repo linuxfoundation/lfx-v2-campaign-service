@@ -536,3 +536,69 @@ func TestHubSpot_NewsletterWithoutCopyLeavesTheCloneAlone(t *testing.T) {
 		t.Errorf("warnings = %v, want the one saying the draft is last issue's", warnings)
 	}
 }
+
+// TestHubSpot_NewsletterABVariantThatCannotBeFinishedIsReported: the variant is created from the
+// previous issue before the issue's content, so a variant whose own write fails may still carry
+// last issue's copy. It is kept (the operator can repair it) and the operator is told.
+func TestHubSpot_NewsletterABVariantThatCannotBeFinishedIsReported(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	rec.variantContentFails = true
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B",`, 1)
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("a variant that could not be finished must not fail the dispatch: %v", err)
+	}
+	var blob struct {
+		ABTestVariant struct {
+			ID string `json:"id"`
+		} `json:"abTestVariant"`
+	}
+	if err := json.Unmarshal(camp.Result, &blob); err != nil {
+		t.Fatalf("result blob is not valid JSON: %v", err)
+	}
+	if blob.ABTestVariant.ID != "998" {
+		t.Errorf("result abTestVariant.id = %q, want the variant's id kept for repair", blob.ABTestVariant.ID)
+	}
+	if !resultContentStaged(t, camp) {
+		t.Error("the issue itself was staged; contentStaged must stay true")
+	}
+	warnings := resultWarnings(t, camp)
+	found := false
+	for _, w := range warnings {
+		if w == newsletterVariantUnfinishedWarning {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("warnings = %v, want the variant-unfinished warning", warnings)
+	}
+}
+
+// TestHubSpot_NewsletterABVariantWithoutSubjectBTakesTheIssuesSubject: a preview-text-only test.
+// The variant starts as the previous issue, so without this it would go out under last issue's
+// subject while A has the new one.
+func TestHubSpot_NewsletterABVariantWithoutSubjectBTakesTheIssuesSubject(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"previewTextB":"November, the other way round",`, 1)
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if got := rec.VariantSubject(); got != "Acme Newsletter: November" {
+		t.Errorf("variant subject = %q, want the issue's subject when subjectB is blank", got)
+	}
+	if got := rec.VariantPreviewText(); got != "November, the other way round" {
+		t.Errorf("variant preview text = %q, want previewTextB", got)
+	}
+	if w := resultWarnings(t, camp); len(w) != 0 {
+		t.Errorf("warnings = %v, want none", w)
+	}
+}

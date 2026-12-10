@@ -716,7 +716,13 @@ so when that issue dropped or reordered slots the plain key can belong to a kept
 gets a letter suffix (`staging_image_2_a`), and the section ids follow the key, so no two sections
 place one widget. `headerEndIndex` reads a `staging_image_` module (`isSlotImageKey`) as content,
 never header: an issue with no header whose body opened with `[Image 1]` would otherwise hand that
-image to the next issue as its header.
+image to the next issue as its header. The reader draws the same boundary: `leadingHeaderImage`
+(behind `LeadingHeaderImage` and `NewestIssueHints`) stops at a slot image, so the picker never
+offers one photo as both "last issue's header" and slot 1. A KEPT image under a key this service
+did not write (a hand-built issue's module) that the body places above every text block of a draft
+with no header image is re-keyed into the slot family (`imageSlotSection`, `aboveText`), for the
+same reason; anywhere else a kept image keeps its key. `RenderImageSlotsInline` writes slot lines as
+inline images (or removes them) for a body that goes through the full rebuild instead.
 `NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:
 the image and its `Position`, 0..1 among the text blocks) for the surface to draw the slot lines
 at the same places. Tests: `content_images_test.go`.

@@ -220,11 +220,69 @@ func TestBrandNewsletters_AFailedReadStillMarksTheRow(t *testing.T) {
 	assert.True(t, rows[1].ListsUnavailable, "a failed list read must be reported, not hidden as a send that targeted nothing")
 }
 
-// TestNewsletterShortlist pins the arithmetic.
+// TestNewsletterShortlist pins the selection: the dated head (limit plus headroom) and every
+// undated candidate, taken separately and capped together at maxSendDateReads.
 func TestNewsletterShortlist(t *testing.T) {
-	assert.Equal(t, 5, newsletterShortlist(3, 0))
-	assert.Equal(t, 9, newsletterShortlist(3, 4))
-	assert.Equal(t, maxSendDateReads, newsletterShortlist(10, 40))
+	at := func(d int) ranked {
+		return ranked{sentAt: time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -d)}
+	}
+	cands := func(dated, undated int) []ranked {
+		out := make([]ranked, 0, dated+undated)
+		for i := 0; i < dated; i++ {
+			out = append(out, at(i))
+		}
+		for i := 0; i < undated; i++ {
+			out = append(out, ranked{})
+		}
+		return out
+	}
+	count := func(rs []ranked) (dated, undated int) {
+		for _, r := range rs {
+			if r.sentAt.IsZero() {
+				undated++
+			} else {
+				dated++
+			}
+		}
+		return
+	}
+
+	d, u := count(newsletterShortlist(cands(10, 0), 3))
+	assert.Equal(t, []int{5, 0}, []int{d, u})
+	d, u = count(newsletterShortlist(cands(10, 1), 3))
+	assert.Equal(t, []int{5, 1}, []int{d, u}, "the undated candidate was cut behind the dated head")
+	d, u = count(newsletterShortlist(cands(10, 40), 3))
+	assert.Equal(t, []int{5, maxSendDateReads - 5}, []int{d, u})
+	d, u = count(newsletterShortlist(cands(0, 40), 3))
+	assert.Equal(t, []int{0, maxSendDateReads}, []int{d, u})
+}
+
+// TestBrandNewsletters_ReadsAnUndatedNewestIssueAmongDatedOnes pins the mixed case: ten issues
+// the walk dated and one it could not, which is in fact the newest send. Cutting one prefix of
+// the projected order dropped the undated row before its send date was read, and the listing
+// then offered an older issue as the one the next is cloned from.
+func TestBrandNewsletters_ReadsAnUndatedNewestIssueAmongDatedOnes(t *testing.T) {
+	rows := make([]string, 0, 11)
+	detail := map[string]string{}
+	for i := 0; i < 10; i++ {
+		id := fmt.Sprintf("issue-%02d", i+1)
+		sent := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC).AddDate(0, 0, -i).Format(time.RFC3339)
+		detail[id] = sent
+		rows = append(rows, fmt.Sprintf(
+			`{"id":%q,"name":"26Q4 - Acme - Newsletter - Issue %d","state":"PUBLISHED","updatedAt":%q,"publishDate":%q}`,
+			id, i+1, sent, sent))
+	}
+	newest := time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	detail["issue-00"] = newest
+	rows = append(rows, fmt.Sprintf(
+		`{"id":"issue-00","name":"26Q4 - Acme - Newsletter - Issue 0","state":"PUBLISHED","updatedAt":%q}`, newest))
+	x, counts := newsletterPortal(t, `{"results":[`+strings.Join(rows, ",")+`]}`, detail, "", 0)
+
+	got, err := x.BrandNewsletters(context.Background(), "proj-1", "Acme", 3)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"issue-00", "issue-01", "issue-02"}, sentIDs(got),
+		"the undated issue is the newest send and must lead the listing")
+	assert.Equal(t, int64(3+newsletterShortlistHeadroom+1), counts.detailReads.Load())
 }
 
 // TestBrandNewsletters_RereadsAWalkOlderThanItsMaxAge: the brand dropdown's walk may be served for

@@ -4143,8 +4143,11 @@ abTestEnabled: boolean           — OPTIONAL. Creates a native HubSpot A/B vari
                                   clone before the issue's content is written and is then given the
                                   issue's own write between the previous issue's header and footer,
                                   so it keeps the brand's chrome and its `[Image N]` slots resolve
-                                  as the issue's do; where `bodyHtmlB` or `previewTextB` is unset
-                                  the variant takes the issue's.
+                                  as the issue's do; where `subjectB`, `bodyHtmlB` or
+                                  `previewTextB` is unset the variant takes the issue's. A newsletter
+                                  variant that is created but cannot be finished stays in the
+                                  result (`abTestVariant`) with a warning that it may still hold
+                                  the previous issue's content.
 ```
 
 The connection supplies the HubSpot private-app token (credentials) and `portal_id` (provider

@@ -136,6 +136,9 @@ type hubspotRec struct {
 	// abVariantFails makes the ab-test/create-variation endpoint return 429, exercising the
 	// best-effort contract: a failed variant must not fail the dispatch.
 	abVariantFails bool
+	// variantContentFails makes a content write to the variant (id "998") answer 500: the
+	// variant exists but could not be finished.
+	variantContentFails bool
 	// sawCreateVariation / createVariationBody / variantWidgets record what the fake variant
 	// (id "998") saw, independent of the clone's own rec state above.
 	sawCreateVariation  bool
@@ -640,6 +643,14 @@ func hubspotServer(t *testing.T) (*httptest.Server, *hubspotRec) {
 			raw, _ := io.ReadAll(r.Body)
 			var body map[string]any
 			_ = json.Unmarshal(raw, &body)
+			rec.mu.Lock()
+			contentFails := rec.variantContentFails
+			rec.mu.Unlock()
+			if contentFails && body["content"] != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = io.WriteString(w, `{"message":"internal error"}`)
+				return
+			}
 			switch {
 			case body["content"] != nil:
 				content, _ := body["content"].(map[string]any)

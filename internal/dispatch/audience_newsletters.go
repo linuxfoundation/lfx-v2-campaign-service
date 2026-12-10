@@ -117,7 +117,6 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 	// false-absence error on a portal past the scan bound.
 	seen := map[string]struct{}{}
 	candidates := make([]ranked, 0, 8)
-	zeroDated := 0
 	for _, email := range walk.rows {
 		if !IsBrandNewsletter(email.Name, brand) {
 			continue
@@ -130,9 +129,6 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 			continue
 		}
 		sentAt := hubspot.ParseEmailTime(string(email.PublishDate))
-		if sentAt.IsZero() {
-			zeroDated++
-		}
 		candidates = append(candidates, ranked{email: email, sentAt: sentAt})
 	}
 	if searchBounded && len(candidates) == 0 {
@@ -140,9 +136,7 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 	}
 
 	sort.SliceStable(candidates, func(i, j int) bool { return beforeInSendOrder(candidates[i], candidates[j]) })
-	if shortlist := newsletterShortlist(limit, zeroDated); len(candidates) > shortlist {
-		candidates = candidates[:shortlist]
-	}
+	candidates = newsletterShortlist(candidates, limit)
 
 	shortlisted := readSendDates(ctx, client, candidates, now, func(id string, lerr error) {
 		slog.WarnContext(ctx, "could not read a brand newsletter's lists",
@@ -198,16 +192,34 @@ const brandNewslettersDeadline = 90 * time.Second
 // when that date was missing -- and every undated candidate is read anyway (newsletterShortlist).
 const newsletterShortlistHeadroom = 2
 
-// newsletterShortlist is how many candidates BrandNewsletters reads the send date of: the limit,
-// a little headroom, and every candidate the walk could not date (those sort last on the
-// projected order and are the only ones the authoritative date can move). Capped at
-// maxSendDateReads, which is also the cap on a portal that dates nothing.
-func newsletterShortlist(limit, zeroDated int) int {
-	n := limit + newsletterShortlistHeadroom + zeroDated
-	if n > maxSendDateReads {
-		return maxSendDateReads
+// newsletterShortlist is the candidates BrandNewsletters reads the send date of: the newest
+// `limit` dated candidates plus a little headroom, and every candidate the walk could not date,
+// capped together at maxSendDateReads (also the cap on a portal that dates nothing).
+//
+// `candidates` is in projected send order, which puts every undated candidate after every
+// dated one. The two groups are taken separately: cutting one prefix of the joined list keeps
+// the dated head and drops the undated tail whenever the dated rows outnumber the cut, and an
+// undated row is exactly the one whose authoritative date can make it the newest send.
+func newsletterShortlist(candidates []ranked, limit int) []ranked {
+	split := len(candidates)
+	for i, c := range candidates {
+		if c.sentAt.IsZero() {
+			split = i
+			break
+		}
 	}
-	return n
+	dated, undated := candidates[:split], candidates[split:]
+	if head := limit + newsletterShortlistHeadroom; len(dated) > head {
+		dated = dated[:head]
+	}
+	if len(dated) > maxSendDateReads {
+		dated = dated[:maxSendDateReads]
+	}
+	if room := maxSendDateReads - len(dated); len(undated) > room {
+		undated = undated[:room]
+	}
+	out := make([]ranked, 0, len(dated)+len(undated))
+	return append(append(out, dated...), undated...)
 }
 
 // newsletterRow is one returned issue with its list names resolved. listBriefs is sequential

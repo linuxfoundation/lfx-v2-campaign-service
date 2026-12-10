@@ -361,3 +361,41 @@ func slotSectionIDs(key string) (sectionID, columnID string) {
 	rest := strings.ReplaceAll(strings.TrimPrefix(key, "staging_image_"), "_", "-")
 	return "section-staging-image-" + rest, "col-image-" + rest
 }
+
+// RenderImageSlotsInline is the newsletter's slot lines for a body that is written by the full
+// rebuild (RebuildEmailContent) rather than between a kept header and footer: the rebuild has no
+// previous issue's image modules to keep or replace, so a slot line would otherwise reach the
+// draft as the literal text "[Image N]" and this issue's own images would be lost.
+//
+// Each slot line whose slot has an image of this issue's own (supplied, by slot, with a Src) is
+// written as that image in its place, linked when it has a link; every other slot line is
+// removed. Returns the body and how many slot lines were removed for want of an image: the
+// previous issue's images in those slots cannot be carried over by the rebuild.
+func RenderImageSlotsInline(body string, supplied []HeaderImage) (out string, unplaced int) {
+	pieces := splitAtImageSlots(body)
+	if len(pieces) == 0 {
+		return body, 0
+	}
+	var b strings.Builder
+	for _, p := range pieces {
+		if p.slot == 0 {
+			b.WriteString(p.html)
+			continue
+		}
+		if p.slot > len(supplied) || strings.TrimSpace(supplied[p.slot-1].Src) == "" {
+			unplaced++
+			continue
+		}
+		img := supplied[p.slot-1]
+		alt := strings.TrimSpace(img.Alt)
+		if alt == "" {
+			alt = "Newsletter image"
+		}
+		tag := `<img src="` + html.EscapeString(strings.TrimSpace(img.Src)) + `" alt="` + html.EscapeString(alt) + `" style="max-width:100%;height:auto;">`
+		if link := strings.TrimSpace(img.Link); link != "" {
+			tag = `<a href="` + html.EscapeString(link) + `">` + tag + `</a>`
+		}
+		b.WriteString("<p>" + tag + "</p>")
+	}
+	return b.String(), unplaced
+}

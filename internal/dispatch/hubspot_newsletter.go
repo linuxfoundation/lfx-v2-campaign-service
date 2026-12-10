@@ -6,6 +6,7 @@ package dispatch
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"path"
@@ -27,6 +28,22 @@ func firstNonBlank(a, b string) string {
 
 // newsletterStandardFooterWarning tells the operator the one case a newsletter draft does NOT
 // carry its brand's own footer.
+// newsletterVariantUnfinishedWarning is told when a newsletter's A/B variant exists but its own
+// subject or content could not be written. The variant is created from the previous issue
+// (createNewsletterABVariant), so an unfinished one can carry last issue's copy into the test.
+const newsletterVariantUnfinishedWarning = "Variant B could not be finished and may still hold the previous issue's content. Check variant B in the HubSpot editor, or turn the A/B test off there, before sending."
+
+// newsletterSlotsNotKeptWarning is told when a newsletter is written by the full rebuild (its
+// previous issue has no footer to keep) and some of its [Image N] slot lines had no image of this
+// issue's own: the rebuild cannot carry the previous issue's images over, so those slots are
+// left out (hubspot.RenderImageSlotsInline).
+func newsletterSlotsNotKeptWarning(n int) string {
+	if n == 1 {
+		return "One image slot had no image of this issue's own and was left out: the previous issue's layout could not be kept, so its image could not be carried over. Add it in the HubSpot editor if it is needed."
+	}
+	return fmt.Sprintf("%d image slots had no image of this issue's own and were left out: the previous issue's layout could not be kept, so its images could not be carried over. Add them in the HubSpot editor if they are needed.", n)
+}
+
 const newsletterStandardFooterWarning = "The previous issue has no footer this service recognises, so the draft carries the standard Linux Foundation footer instead of the brand's own. Check the footer, the social links and the \"sent by\" line in the HubSpot editor before sending."
 
 // The two things an operator is told when a newsletter draft may not carry its previous issue's
@@ -177,11 +194,18 @@ func createABVariantOf(ctx context.Context, client *hubspot.Client, parentID, pa
 // them, the issue's otherwise. So the two halves differ only by what the config makes them differ
 // by. Never the full rebuild, which would give variant B the standard footer the issue was spared.
 //
+// A blank subjectB is the issue's subject: the variant starts as the previous issue, so a test
+// that differs only by preview text or body would otherwise send B under last issue's subject.
+//
 // Best-effort, as createABTestVariantWithHero is and for the same reason: the issue is a complete
 // draft by now, so a variant that could not be finished is a missed test, not a failed dispatch.
-// Returns the widget keys the write put in the variant (for UTM tagging), nil when it failed.
-func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, variant *hubspot.Email, parentID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) []string {
-	subjectStaged := patchEmailSubject(ctx, client, variant.ID, cfg.SubjectB)
+// Returns the widget keys the write put in the variant (for UTM tagging), nil when it failed, and
+// whether the variant was finished: its subject (when there is one) and its content both landed.
+// An unfinished variant still exists and may hold the previous issue's content; the caller tells
+// the operator (newsletterVariantUnfinishedWarning).
+func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, variant *hubspot.Email, parentID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) (keys []string, finished bool) {
+	subject := firstNonBlank(cfg.SubjectB, cfg.Subject)
+	subjectStaged := subject == "" || patchEmailSubject(ctx, client, variant.ID, subject)
 	in := newsletterBodyInput(cfg, hostedHeaderURL, bodyImages)
 	in.BodyHTML = firstNonBlank(cfg.BodyHTMLB, cfg.BodyHTML)
 	in.PreviewText = firstNonBlank(cfg.PreviewTextB, cfg.PreviewText)
@@ -189,12 +213,12 @@ func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, vari
 	if err != nil {
 		slog.WarnContext(ctx, "could not write the newsletter issue's A/B variant between the kept header and footer; the variant may still hold the previous issue's content",
 			"email_id", parentID, "variant_id", variant.ID, "error", err)
-		return nil
+		return nil, false
 	}
 	slog.InfoContext(ctx, "created a HubSpot A/B test variant of the newsletter issue under the kept header and footer",
 		"email_id", parentID, "variant_id", variant.ID, "variant_state", variant.State,
 		"subject_staged", subjectStaged, "own_preview_text", strings.TrimSpace(cfg.PreviewTextB) != "", "own_body", strings.TrimSpace(cfg.BodyHTMLB) != "")
-	return kept.ContentKeys
+	return kept.ContentKeys, subjectStaged
 }
 
 // patchEmailSubject sets a draft's subject line and reports whether it landed. A blank subject is

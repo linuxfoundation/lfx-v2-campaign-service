@@ -3441,7 +3441,12 @@ Six things follow from that, each decided in `Dispatch`:
   the previous issue, exactly what the issue's own write starts from. `createNewsletterABVariant`
   (`hubspot_newsletter.go`) then gives it the issue's write (`newsletterBodyInput`: the same header
   image, slot images and button) between the kept header and footer, with `subjectB` as one
-  settings patch, and `bodyHtmlB` / `previewTextB` where set, the issue's otherwise. Created after
+  settings patch (the issue's subject when `subjectB` is blank: the variant starts as the previous
+  issue, so a preview-text-only or body-only test would otherwise keep last issue's subject), and
+  `bodyHtmlB` / `previewTextB` where set, the issue's otherwise. A variant whose subject or content
+  write fails still exists, may hold the previous issue's copy, and is kept in the result for
+  repair with `newsletterVariantUnfinishedWarning`; the footerless fallback's rebuild of the
+  variant reports the same way. Created after
   the issue, it was a copy of the staged issue, whose slots the issue's body had already dropped
   or reordered, so `[Image N]` resolved to other images and variant B could lose or swap images
   variant A had, even when only the preview text differed. Never the full rebuild, which would
@@ -3517,9 +3522,11 @@ walk cannot say, side by side rather than one row at a time (`readSendDates` and
 `newsletterRow` in `audience_fanout.go` / `audience_newsletters.go`, an `errgroup` of
 `hubspotFanout` = 4, each slot written by one goroutine; order is kept, a failed list read still
 marks its row `ListsUnavailable`, a future authoritative date still drops it). The authoritative
-send-date read covers `newsletterShortlist(limit, zeroDated)` candidates: the limit, two of
-headroom, and every candidate the walk left undated (those are the only rows that read can move),
-capped at `maxSendDateReads` -- not LastSent's twelve of headroom, which read fifteen issues to
+send-date read covers the `newsletterShortlist(candidates, limit)` candidates: the newest dated
+`limit` plus two of headroom, and every candidate the walk left undated (those are the only rows
+that read can move), taken as two groups and capped together at `maxSendDateReads`. One prefix of
+the projected order did not do it: undated rows sort last, so the cut kept the dated head and
+dropped an undated row that was in fact the newest send, and an older issue became the clone source -- not LastSent's twelve of headroom, which read fifteen issues to
 return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
 its `SourceURL` (the brand's site or blog, from its links), its `HeaderImage` (the image above
 its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
@@ -6236,3 +6243,12 @@ sentence), resolves the connection, checks the account and status LinkedIn repor
 `employerExclusions` (known
 labels kept; `targetingProfile`, `targetingProfiles` and `jobFunctions` dropped since a custom
 targeting leaves them unread; other keys untouched), which the service persists.
+
+### Newsletter slot lines under the full rebuild
+
+A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
+no previous issue's image modules to keep or replace. Its `[Image N]` slot lines are rendered by
+`hubspot.RenderImageSlotsInline` before the rebuild, for the issue and for its A/B variant: a slot
+with an image of this issue's own (`bodyImages`, hosted) becomes that image in place, linked when
+it has a link; every other slot line is removed, and the operator is told how many
+(`newsletterSlotsNotKeptWarning`). Never the literal "[Image N]" text in the draft.

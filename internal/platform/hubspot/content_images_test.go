@@ -289,3 +289,93 @@ func TestReplaceEmailBodyKeepingChrome_TopSlotImageIsNotTheHeader(t *testing.T) 
 		t.Errorf("kept.BodyImages = %+v, want slot 1 (last issue's top image) replaced by the supplied one", kept.BodyImages)
 	}
 }
+
+// headerlessDraft is newsletterDraft without its logo section: the issue opens with text.
+func headerlessDraft() map[string]any {
+	draft := newsletterDraft()
+	widgets, _ := draft["widgets"].(map[string]any)
+	delete(widgets, "logo")
+	main, _ := draft["flexAreas"].(map[string]any)["main"].(map[string]any)
+	sections, _ := main["sections"].([]any)
+	main["sections"] = append([]any{}, sections[1:]...)
+	return draft
+}
+
+// TestNewestIssueHints_TopSlotImageIsNotTheHeader: the reader draws the header boundary the
+// writer does. A headerless issue that opens with a slot image this service placed reports no
+// header, so the picker never offers that photo as both "last issue's header" and slot 1.
+func TestNewestIssueHints_TopSlotImageIsNotTheHeader(t *testing.T) {
+	draft := headerlessDraft()
+	widgets, _ := draft["widgets"].(map[string]any)
+	widgets["staging_image_1"] = map[string]any{"body": map[string]any{"module_id": 1367093, "img": map[string]any{"src": "https://f.example/nov-photo.png", "alt": "November photo"}}}
+	main, _ := draft["flexAreas"].(map[string]any)["main"].(map[string]any)
+	sections, _ := main["sections"].([]any)
+	top := map[string]any{"id": "s-top", "columns": []any{map[string]any{"id": "s-top-col", "width": 12, "widgets": []string{"staging_image_1"}}}}
+	main["sections"] = append([]any{top}, sections...)
+	c, _ := rebuildTestServer(t, draft)
+
+	issue, err := c.NewestIssueHints(context.Background(), "email-1")
+	if err != nil {
+		t.Fatalf("NewestIssueHints: %v", err)
+	}
+	if issue.HasHeader {
+		t.Errorf("header = %+v; a slot image above the text is content, not the header", issue.Header)
+	}
+	if len(issue.BodyImages) == 0 || issue.BodyImages[0].Image.Src != "https://f.example/nov-photo.png" {
+		t.Errorf("body images = %+v, want the top slot image as slot 1", issue.BodyImages)
+	}
+}
+
+// TestReplaceEmailBodyKeepingChrome_KeptLegacyImageMovedToTheTopStaysASlot: a hand-built issue's
+// image (a key this service did not write) that the body moves above every text block of a
+// headerless issue is re-keyed into the slot family. Kept under its old key, the next issue would
+// read it as the header and lose it from the slots.
+func TestReplaceEmailBodyKeepingChrome_KeptLegacyImageMovedToTheTopStaysASlot(t *testing.T) {
+	c, _ := rebuildTestServer(t, headerlessDraft())
+
+	_, kept, err := c.ReplaceEmailBodyKeepingChrome(context.Background(), "email-1", ReplaceEmailBodyInput{
+		BodyHTML: `<p>[Image 1]</p><h2>December</h2><p>Lead-in.</p>`,
+	})
+	if err != nil {
+		t.Fatalf("first issue: %v", err)
+	}
+	if len(kept.BodyImages) != 1 || !isSlotImageKey(kept.BodyImages[0].Key) || kept.BodyImages[0].Replaced {
+		t.Fatalf("kept.BodyImages = %+v, want last issue's image kept under a slot key", kept.BodyImages)
+	}
+
+	issue, err := c.NewestIssueHints(context.Background(), "email-1")
+	if err != nil {
+		t.Fatalf("NewestIssueHints: %v", err)
+	}
+	if issue.HasHeader || len(issue.BodyImages) != 1 || issue.BodyImages[0].Image.Src != "https://f.example/october.png" {
+		t.Fatalf("next issue reads header %v (%+v) and slots %+v; the moved image must stay slot 1", issue.HasHeader, issue.Header, issue.BodyImages)
+	}
+
+	_, kept, err = c.ReplaceEmailBodyKeepingChrome(context.Background(), "email-1", ReplaceEmailBodyInput{
+		BodyHTML: `<h2>January</h2><p>Lead-in.</p><p>[Image 1]</p>`,
+	})
+	if err != nil {
+		t.Fatalf("second issue: %v", err)
+	}
+	if kept.HeaderImage != nil || len(kept.BodyImages) != 1 || kept.BodyImages[0].Image.Src != "https://f.example/october.png" {
+		t.Errorf("second issue: header %+v, images %+v; the image must still be slot 1", kept.HeaderImage, kept.BodyImages)
+	}
+}
+
+func TestRenderImageSlotsInline(t *testing.T) {
+	supplied := []HeaderImage{{Src: "https://f.example/one.png", Alt: `A "quoted" photo`, Link: "https://acme.example/one?a=1&b=2"}, {}}
+	got, unplaced := RenderImageSlotsInline(`<p>Lead</p><p>[Image 1]</p><p>[Image 2: the old promo]</p><p>[Image 3]</p><p>End</p>`, supplied)
+	want := `<p>Lead</p><p><a href="https://acme.example/one?a=1&amp;b=2"><img src="https://f.example/one.png" alt="A &#34;quoted&#34; photo" style="max-width:100%;height:auto;"></a></p><p>End</p>`
+	if got != want {
+		t.Errorf("body =\n%s\nwant\n%s", got, want)
+	}
+	if unplaced != 2 {
+		t.Errorf("unplaced = %d, want 2 (slot 2 has no Src, slot 3 has no entry)", unplaced)
+	}
+	if strings.Contains(got, "[Image") {
+		t.Errorf("a slot line reached the body as text: %s", got)
+	}
+	if body, n := RenderImageSlotsInline(`<p>No slots</p>`, nil); body != `<p>No slots</p>` || n != 0 {
+		t.Errorf("a body without slot lines changed: %q, %d", body, n)
+	}
+}

@@ -319,9 +319,13 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 		return used
 	}
 	bodyToken := ""
+	// An image above the first text block of a draft with no header image is the one the next
+	// issue's headerEndIndex would take for the header: it is where a kept legacy key must not go.
+	opensHeaderless := headerImage == nil
+	textWritten := false
 	for _, it := range items {
 		if it.image != nil {
-			sec, outcome, ierr := c.imageSlotSection(it.image, rawWidgets, sectionStyle, taken)
+			sec, outcome, ierr := c.imageSlotSection(it.image, rawWidgets, sectionStyle, taken, opensHeaderless && !textWritten)
 			if ierr != nil {
 				return nil, kept, fmt.Errorf("hubspot: build email %s image slot %d: %w", id, it.image.slot, ierr)
 			}
@@ -334,6 +338,7 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 			newSections = append(newSections, sec.section)
 			continue
 		}
+		textWritten = true
 		i, chunk := it.chunk, chunks[it.chunk]
 		key, sectionID, columnID := bodyWidgetKey, "section-staging-body", "col-body-0"
 		if i > 0 {
@@ -483,10 +488,12 @@ type slotSection struct {
 // imageSlotSection writes one image slot: the supplied image into the previous issue's module
 // (replaceImageWidget, so the module keeps its settings) or as a new module when the previous
 // issue had none for the slot; else the previous issue's module, kept as it was, in its own
-// section when that section held nothing else.
+// section when that section held nothing else. A kept module placed above the first text block
+// of a draft with no header image (aboveText) whose key is not a slot key is re-keyed into the slot family (isSlotImageKey), so
+// the next issue does not read it as the header.
 //
 // taken reports a key already placed or held by a kept image; a written slot's key avoids it.
-func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.RawMessage, contentStyle json.RawMessage, taken func(string) bool) (slotSection, BodyImageOutcome, error) {
+func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.RawMessage, contentStyle json.RawMessage, taken func(string) bool, aboveText bool) (slotSection, BodyImageOutcome, error) {
 	var key string
 	if fill.supplied != nil {
 		key = imageSlotKey(fill.slot, taken)
@@ -505,9 +512,18 @@ func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.Raw
 	default:
 		key = fill.prev.key
 		out.widget, written = rawWidgets[key], fill.prev.image
-		if fill.prev.alone {
+		switch {
+		case aboveText && !isSlotImageKey(key):
+			// A kept image under a key this service did not write (a hand-built issue's module),
+			// placed above every text block, is re-keyed into the slot family: there a legacy key
+			// would read as the header on the next issue (headerEndIndex) and drop out of the
+			// slots. Below the first text block nothing can misread it, so it keeps its key. Its
+			// own section names the old key, so it is placed in a new one with that section's style.
+			key = imageSlotKey(fill.slot, taken)
+			style = fill.prev.section.style
+		case fill.prev.alone:
 			out.section = fill.prev.section.raw
-		} else {
+		default:
 			style = fill.prev.section.style
 		}
 	}
