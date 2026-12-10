@@ -2758,8 +2758,13 @@ func (o *Orchestrator) retireIfGoneUpstream(ctx context.Context, jobID string, b
 
 // upstreamCheckErrAttr is the log attribute for a failed upstream presence check. A connection
 // failure is logged by its fixed reason token, as dispatchPlatform logs one, never by its error
-// text: resolving a connection wraps credential-processing causes this service must not log.
+// text: resolving a connection wraps credential-processing causes this service must not log. A
+// decryption failure is not a connection-not-usable error but carries the encryptor's own cause,
+// so it gets a fixed token too, as brief.go's decrypt arm logs no cause.
 func upstreamCheckErrAttr(err error) slog.Attr {
+	if errors.Is(err, domain.ErrCredentialDecryptionFailed) {
+		return slog.String("reason", "credential_decryption_failed")
+	}
 	if errors.Is(err, domain.ErrConnectionNotUsable) || errors.Is(err, domain.ErrSystemConnectionNotUsable) ||
 		errors.Is(err, domain.ErrSystemConnectionMissing) || errors.Is(err, domain.ErrServiceDefect) {
 		return slog.String("reason", unusableConnectionReason(err))

@@ -722,6 +722,40 @@ func TestOrchestrator_AFailedGoogleUpstreamCheckLogsNoCredentialCause(t *testing
 	}
 }
 
+// A decryption failure carries the encryptor's own cause and is not a connection-not-usable error,
+// so it is logged by a fixed token too (Copilot on #739, round 3).
+func TestOrchestrator_AGoogleUpstreamCheckDecryptFailureLogsNoCause(t *testing.T) {
+	h := &capturingHandler{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(h))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	disp := &presenceDispatcher{err: fmt.Errorf("resolving google-ads connection: %w: %w",
+		domain.ErrCredentialDecryptionFailed, errors.New("cipher: message authentication failed near "+credentialCanary))}
+	runCreate(t, googleRow(), disp, true)
+
+	found := false
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, rec := range h.recs {
+		if strings.Contains(rec.Message, credentialCanary) {
+			t.Fatalf("the log message carries the canary: %q", rec.Message)
+		}
+		rec.Attrs(func(a slog.Attr) bool {
+			if strings.Contains(a.Value.String(), credentialCanary) {
+				t.Errorf("attribute %q carries the credential canary", a.Key)
+			}
+			if a.Key == "reason" && a.Value.String() == "credential_decryption_failed" {
+				found = true
+			}
+			return true
+		})
+	}
+	if !found {
+		t.Errorf("no record logged reason=credential_decryption_failed")
+	}
+}
+
 // A plain create that read a never-used Google slot claims with the deleted-version guard too: if
 // version 1 was created and deleted since the read, it is refused instead of composing that
 // campaign's name again (Copilot on #739; the plain counterpart of
