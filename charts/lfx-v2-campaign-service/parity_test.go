@@ -651,13 +651,16 @@ func assertProjectAPIAuthz(t *testing.T, ruleset string) {
 }
 
 // assertAccountScopeAuthz pins that project-api adds NOTHING to campaign_manager for the
-// account monitors' scope=account read (#748): no openfga_check entry guarded on the request's
-// query. Before #748 two such entries required global_marketing_ops. It returns the block as is.
+// account monitors' scope=account read (#748): every openfga_check entry in the block checks
+// campaign_manager, and none is conditioned on the request's query or on an /account-monitor
+// path. Before #748 two such entries required global_marketing_ops. It returns the block as is,
+// for assertRuleBlockAuthz's own pinning of the two campaign_manager entries.
 func assertAccountScopeAuthz(t *testing.T, block string) string {
 	t.Helper()
 	for _, e := range openfgaCheckEntries(t, block) {
-		if strings.Contains(e, "Request.URL.Query()") {
-			t.Errorf("project-api must not gate scope=account on a further relation (#748):\n%s", e)
+		if !strings.Contains(e, "relation: campaign_manager\n") || strings.Contains(e, "Request.URL.Query") ||
+			strings.Contains(e, "Request.URL.RawQuery") || strings.Contains(e, "account-monitor") {
+			t.Errorf("project-api must check only campaign_manager, with no scope or account-monitor condition (#748):\n%s", e)
 		}
 	}
 	return block

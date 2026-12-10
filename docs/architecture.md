@@ -322,7 +322,8 @@ data. The account-monitor reads close that inside the service rather than at the
 Ads, Meta, Reddit and X they return only the campaigns this service recorded for the `{projectId}`
 in the path, for every caller, ROOT included. So a direct call by a single-project
 `campaign_manager`, bypassing the BFF, sees that project's own campaigns and nothing else
-(lfx-self-serve-ops#897, ask 2).
+(lfx-self-serve-ops#897, ask 2), unless it asks for `scope=account` on a deployment with
+`ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` on (see below, #748).
 
 ### Indexer Resource Type Names
 
@@ -502,7 +503,7 @@ resolving which credential serves the read is an error, and omitting `account_id
 account is still a 409. Implementing it is how a platform is recorded as shared in code: if a platform's
 tenancy changes, change its dispatcher in the same change as the tables here.
 
-**Account-wide read for the LF marketing team (#672, OFF).** The five scoped monitors also take an
+**Account-wide read (#672; every campaign manager since #748; OFF).** The five scoped monitors also take an
 opt-in `scope=account`, which skips the project scope and returns every campaign the account read
 returns, whoever created it, with the same rules and totals over those rows (so Google Ads still
 hides the operator's "zz" scratch campaigns, as on every read). Each row carries
@@ -512,13 +513,13 @@ labels it; failing that, the first that records no account (written before accou
 an LFX record of that id, and the label grants nothing, unlike the scoping above, which fails closed
 on it); one confirmed under a different account never does (Reddit and X ids are unique only within
 an account). It is absent when none qualifies, so a caller can mark campaigns created outside LFX. It is
-admitted only for `global_marketing_ops` of the project, which `campaign_manager` alone does not
-give (it also admits a foundation's executive director): the project-api gateway rule adds that
-check to any `/account-monitor` request carrying a `scope` key, and the service checks it again
-(`ConnectionService.admitAccountWideMonitor`: 403 on a denial, 503 when it cannot be checked). It
-changes the scoping above for that role, so it is behind `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED`
-(400 while off), which stays off until Misha and David agree on the scope change; every other
-caller, and every request without `scope`, keeps the project-scoped read unchanged.
+admitted for any caller the project-api gateway rule admits on the project (`campaign_manager`,
+which also admits a foundation's executive director). Until #748 it also required
+`global_marketing_ops`, at the gateway and in `ConnectionService.admitAccountWideMonitor`; on 11 Dec
+2026 the product decision was that every campaign manager sees every campaign on the ad account
+they pick, since foundations and ad accounts do not map one-to-one. It changes the scoping above,
+so it is behind `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` (400 while off), the switch that withdraws
+it; every request without `scope` keeps the project-scoped read unchanged.
 
 **Requested-account guards.** Five platforms carry one —
 `requireLinkedInManagedAccount`, `requireMetaManagedAccount`, Reddit's `resolveMonitorClient`,
