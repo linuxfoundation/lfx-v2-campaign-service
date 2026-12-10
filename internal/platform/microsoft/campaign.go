@@ -668,7 +668,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// up-front checks prevent.
 	finalURL := buildAdFinalURL(in)
 	if n := utf8.RuneCountInString(finalURL); n > maxFinalURLRunes {
-		return nil, domain.PreflightRefusalf("microsoft-ads composed ad final URL is %d characters, exceeding the %d limit (shorten the registration URL)", n, maxFinalURLRunes)
+		// The HubSpot token (#730) is part of the composed URL, so name it when one is set.
+		fix := "shorten the registration URL"
+		if hsTokenQueryValue(in.HSToken) != "" {
+			fix = "shorten the registration URL or the hsToken"
+		}
+		return nil, domain.PreflightRefusalf("microsoft-ads composed ad final URL is %d characters, exceeding the %d limit (%s)", n, maxFinalURLRunes, fix)
 	}
 	// Microsoft also derives the ad's DISPLAY domain from the FinalUrls host and caps it at
 	// maxDisplayDomainRunes. A host longer than that passes the FinalUrls length check above

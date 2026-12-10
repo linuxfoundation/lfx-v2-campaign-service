@@ -5,6 +5,8 @@ package microsoft
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -74,20 +76,29 @@ func TestCreateCampaign_HSTokenAdReuse(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rin := validInput()
 			rin.HSToken = tc.token
-			var posted createAdsRequest
 			api := &campaignsAPI{
 				adGroupGetBody: `{"AdGroups":[{"Id":111,"Name":` + jsonString(composeAdGroupName(rin)) + `}]}`,
 				adGetBody:      tc.existing,
-				adSeen:         &posted,
 			}
+			// The handler runs on the server goroutine, so what it records is read under mu.
 			var mu sync.Mutex
-			lookups := 0
+			lookups, posted := 0, ""
 			base := api.handler(t)
 			c := newAPIClient(t, func(w http.ResponseWriter, r *http.Request) {
-				if strings.HasSuffix(r.URL.Path, "/Ads/QueryByAdGroupId") {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/Ads/QueryByAdGroupId"):
 					mu.Lock()
 					lookups++
 					mu.Unlock()
+				case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/Ads"):
+					b, _ := io.ReadAll(r.Body)
+					var req createAdsRequest
+					if err := json.Unmarshal(b, &req); err == nil && len(req.Ads) > 0 && len(req.Ads[0].FinalUrls) > 0 {
+						mu.Lock()
+						posted = req.Ads[0].FinalUrls[0]
+						mu.Unlock()
+					}
+					r.Body = io.NopCloser(strings.NewReader(string(b)))
 				}
 				base(w, r)
 			})
@@ -98,15 +109,14 @@ func TestCreateCampaign_HSTokenAdReuse(t *testing.T) {
 			if res.AdID != tc.wantID {
 				t.Errorf("AdID = %q, want %q", res.AdID, tc.wantID)
 			}
-			var gotPost string
-			if len(posted.Ads) > 0 && len(posted.Ads[0].FinalUrls) > 0 {
-				gotPost = posted.Ads[0].FinalUrls[0]
-			}
+			mu.Lock()
+			gotPost, gotLookups := posted, lookups
+			mu.Unlock()
 			if gotPost != tc.wantPost {
 				t.Errorf("posted FinalUrl = %q, want %q", gotPost, tc.wantPost)
 			}
-			if lookups != 1 {
-				t.Errorf("ad lookups = %d, want 1", lookups)
+			if gotLookups != 1 {
+				t.Errorf("ad lookups = %d, want 1", gotLookups)
 			}
 		})
 	}
