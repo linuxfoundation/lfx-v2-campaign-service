@@ -212,8 +212,10 @@ the Event segment when the event name names no year (`nameedition.EventName`) an
 `nameregion.OfCodes(GeoTargets)` as the LAST segment, so no earlier segment moves; a name only those
 two additions push past 128 characters keeps the pre-#731 shape (`preEditionName`). The find-first
 checks `campaignLookupNames` in ONE QueryByAccountId read (`findCampaignByNames`, priority order):
-the current name, the same name under every other region (`nameregion.All` order; the region comes
-from the request's `geoTargets`, which a retry may change), then `preEditionName`. A campaign found
+the current name, the same name under every other region that fits 128 characters
+(`nameregion.All` order; the region comes from the request's `geoTargets`, which a retry may
+change; checked even when the current name fell back to the pre-#731 shape for length), then
+`preEditionName`. A campaign found
 under another name is reused under that name, so neither a create in flight across the deploy nor a
 retry whose first country moved region is duplicated; the exact-set geo reconcile then holds a
 reused campaign to the requested countries. Pinned by `TestComposeName_EditionAndRegion`,

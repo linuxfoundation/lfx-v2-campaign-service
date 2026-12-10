@@ -4,11 +4,14 @@
 package microsoft
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"unicode/utf8"
 )
@@ -81,6 +84,14 @@ func TestCreateCampaign_EarlierNameReused(t *testing.T) {
 	if current != "LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | Global" || earlier != "LFX | Search Campaign | CNCF | KubeCon | brief-1" {
 		t.Fatalf("fixture names: current %q, earlier %q", current, earlier)
 	}
+	// boundaryEvent makes the Global name 130 characters and the NA name 125.
+	boundaryEvent := strings.Repeat("E", 76)
+	boundaryIn := base
+	boundaryIn.EventName = boundaryEvent
+	boundaryNA := composeNameWith(boundaryIn, "2027", "NA")
+	if n, g := utf8.RuneCountInString(boundaryNA), utf8.RuneCountInString(composeNameWith(boundaryIn, "2027", "Global")); n > maxCampaignNameRunes || g <= maxCampaignNameRunes {
+		t.Fatalf("boundary fixture: NA %d, Global %d characters", n, g)
+	}
 	list := func(names ...string) string {
 		var rows []string
 		for i, n := range names {
@@ -94,6 +105,8 @@ func TestCreateCampaign_EarlierNameReused(t *testing.T) {
 		wantPosted         bool
 		wantID, wantName   string
 		wantEarlierStepMsg bool
+		// event replaces base's event name when set (the length-boundary row).
+		event string
 	}{
 		{name: "neither exists: created under the current name", wantPosted: true, wantID: "321", wantName: current},
 		{name: "created under the current name before: reused", upstream: []string{current}, wantID: "500", wantName: current},
@@ -108,32 +121,60 @@ func TestCreateCampaign_EarlierNameReused(t *testing.T) {
 			wantID: "500", wantName: "LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | EMEA", wantEarlierStepMsg: true},
 		{name: "another region and the pre-#731 name exist: the other region wins", upstream: []string{earlier, "LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | APAC"},
 			wantID: "501", wantName: "LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | APAC", wantEarlierStepMsg: true},
+		// At the 128-character boundary: with no country the Global name is over the limit and the
+		// retry falls back to the pre-#731 shape, while an earlier attempt's NA name fit. It is
+		// still found.
+		{name: "the current name fell back for length, an earlier attempt's NA name fit: reused", event: boundaryEvent,
+			upstream: []string{boundaryNA}, wantID: "500", wantName: boundaryNA, wantEarlierStepMsg: true},
 		{name: "another brief's campaign in another region is not reused", upstream: []string{"LFX | Search Campaign | CNCF | KubeCon 2027 | brief-2 | EMEA"},
 			wantPosted: true, wantID: "321", wantName: current},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var lookups atomic.Int32
-			var posted createCampaignsRequest
-			api := &campaignsAPI{getBody: list(tc.upstream...), postSeen: &posted}
-			inner := api.handler(t)
+			// The handler runs on the server's goroutine, so it hands what it saw over under mu.
+			var (
+				mu      sync.Mutex
+				lookups int
+				posted  []string
+			)
+			inner := (&campaignsAPI{getBody: list(tc.upstream...)}).handler(t)
 			c := newAPIClient(t, func(w http.ResponseWriter, r *http.Request) {
-				if strings.HasSuffix(r.URL.Path, "/Campaigns/QueryByAccountId") {
-					lookups.Add(1)
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/Campaigns/QueryByAccountId"):
+					mu.Lock()
+					lookups++
+					mu.Unlock()
+				case strings.HasSuffix(r.URL.Path, "/Campaigns"):
+					var req createCampaignsRequest
+					body, _ := io.ReadAll(r.Body)
+					_ = json.Unmarshal(body, &req)
+					r.Body = io.NopCloser(bytes.NewReader(body))
+					mu.Lock()
+					for _, cmp := range req.Campaigns {
+						posted = append(posted, cmp.Name)
+					}
+					mu.Unlock()
 				}
 				inner(w, r)
 			})
-			res, err := c.CreateCampaign(context.Background(), base)
+			in := base
+			if tc.event != "" {
+				in.EventName = tc.event
+			}
+			res, err := c.CreateCampaign(context.Background(), in)
+			mu.Lock()
+			gotLookups, gotPosted := lookups, append([]string(nil), posted...)
+			mu.Unlock()
 			if err != nil {
 				t.Fatalf("CreateCampaign: %v", err)
 			}
-			if n := lookups.Load(); n != 1 {
-				t.Errorf("campaign lookups = %d, want 1 (both names checked in one read)", n)
+			if gotLookups != 1 {
+				t.Errorf("campaign lookups = %d, want 1 (every name checked in one read)", gotLookups)
 			}
-			if got := len(posted.Campaigns) == 1; got != tc.wantPosted {
-				t.Fatalf("campaign POSTed = %v, want %v", got, tc.wantPosted)
+			if got := len(gotPosted) == 1; got != tc.wantPosted {
+				t.Fatalf("campaign POSTed = %q, want a POST %v", gotPosted, tc.wantPosted)
 			}
-			if tc.wantPosted && posted.Campaigns[0].Name != current {
-				t.Errorf("POSTed name %q, want %q", posted.Campaigns[0].Name, current)
+			if tc.wantPosted && gotPosted[0] != composeName(in) {
+				t.Errorf("POSTed name %q, want %q", gotPosted[0], composeName(in))
 			}
 			if res.CampaignID != tc.wantID || res.CampaignName != tc.wantName {
 				t.Errorf("campaign = %q %q, want %q %q", res.CampaignID, res.CampaignName, tc.wantID, tc.wantName)
@@ -176,8 +217,12 @@ func TestCampaignLookupNames(t *testing.T) {
 	if got := campaignLookupNames(in, composeName(in)); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("campaignLookupNames = %q\nwant %q", got, want)
 	}
-	in.EventName = strings.Repeat("E", 80) // over the limit with the year and region, not without
-	if got := campaignLookupNames(in, composeName(in)); len(got) != 1 || got[0] != preEditionName(in) {
-		t.Errorf("over-long: campaignLookupNames = %q, want only the pre-#731 name", got)
+	// At the boundary: the EMEA name is over 128 characters, so the current name falls back to the
+	// pre-#731 shape, but the NA name fits and an earlier attempt may hold it; the longer region
+	// names are left out, since no campaign can carry them.
+	in.EventName = strings.Repeat("E", 77)
+	na := composeNameWith(in, in.EditionYear, "NA")
+	if got, want := campaignLookupNames(in, composeName(in)), []string{preEditionName(in), na}; strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("at the boundary: campaignLookupNames = %q\nwant %q", got, want)
 	}
 }

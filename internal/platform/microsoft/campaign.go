@@ -1621,9 +1621,11 @@ func composeName(in CampaignInput) string {
 }
 
 // campaignLookupNames lists, in priority order, the names CreateCampaign's find-first checks
-// (#731): current, then the current name's shape under every other region (nameregion.All order),
-// then preEditionName. A name equal (case-insensitively, as Microsoft compares) to one already
-// listed is left out. The extra names cost nothing: findCampaignByNames checks them all against
+// (#731): current, then the current name's shape under every other region (nameregion.All order)
+// that fits maxCampaignNameRunes, then preEditionName. A name equal (case-insensitively, as
+// Microsoft compares) to one already listed is left out. The other-region names are checked even
+// when current fell back to preEditionName for length: a retry whose first country moved to a
+// longer region word can fall back while an earlier attempt's shorter-region name fit. The extra names cost nothing: findCampaignByNames checks them all against
 // one account read.
 func campaignLookupNames(in CampaignInput, current string) []string {
 	names := []string{current}
@@ -1635,11 +1637,10 @@ func campaignLookupNames(in CampaignInput, current string) []string {
 		}
 		names = append(names, n)
 	}
-	// An over-long name falls back to preEditionName (composeName), so the other-region shapes
-	// are only checked when the current name carries a region.
-	if current != preEditionName(in) {
-		for _, r := range nameregion.All() {
-			add(composeNameWith(in, in.EditionYear, r))
+	for _, r := range nameregion.All() {
+		// A shape over the limit can never have been created, so it is not looked up.
+		if n := composeNameWith(in, in.EditionYear, r); utf8.RuneCountInString(n) <= maxCampaignNameRunes {
+			add(n)
 		}
 	}
 	add(preEditionName(in))
