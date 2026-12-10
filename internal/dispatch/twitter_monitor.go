@@ -175,10 +175,16 @@ func (d *TwitterDispatcher) SubmitAccountReport(ctx context.Context, projectID s
 	if err != nil {
 		return nil, err
 	}
-	// Any pod may submit. What bounds the account's monitor jobs is the saved report, in
-	// Postgres: the orchestrator submits only when no report is pending for the key, and a
-	// pending report is collected by its persisted id (CheckAccountReport) on whichever pod
-	// serves the next read — so no job state lives in this process.
+	// Any pod may submit, and these jobs take no slot in the audience read's ledger. What bounds
+	// the account's monitor jobs is the saved report, in Postgres: the orchestrator submits only
+	// when no report is pending for the key (project, account, days), and a pending report is
+	// collected by its persisted id (CheckAccountReport) on whichever pod serves the next read —
+	// so no job state lives in this process. The check and the mark are not one transaction:
+	// concurrent reads of one key that both find nothing pending both submit, and the one whose
+	// mark loses leaves up to maxStatsJobsPerReport (10) jobs uncollected until X expires them
+	// ("at most one per race", refreshAccountReport). That race existed on the lease's single
+	// owner pod too; with every pod submitting it can occur between pods as well, so it is
+	// bounded by how many reads of one key arrive together, not by a ledger.
 	reportID, start, end, err := client.SubmitAccountCampaignReport(ctx, days)
 	if errors.Is(err, twitter.ErrStatsJobBudget) {
 		// Declined before any job was created; the orchestrator logs it as a skip.

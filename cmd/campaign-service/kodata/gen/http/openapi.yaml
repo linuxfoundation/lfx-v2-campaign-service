@@ -14052,7 +14052,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: get-twitter-ads-audience lfx-v2-campaign-service-connections
-            description: 'Read X (Twitter) Ads audience insights — age, gender and device platform — for this project''s own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `buckets` array and X is not contacted. The window NAMES are the X metrics read''s — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT''s calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time, because each read holds stats-job slots on an account shared across foundations; these limits are per service process, so only the instance holding a per-account database lease runs X stats jobs and any other instance answers 503 (retry). `all_counters_null` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account''s own currency (`account_currency`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.'
+            description: 'Read X (Twitter) Ads audience insights — age, gender and device platform — for this project''s own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `buckets` array and X is not contacted. The window NAMES are the X metrics read''s — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT''s calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time per service instance, because each read holds stats-job slots on an account shared across foundations; the account''s budget of outstanding stats jobs is shared by every instance through the database, so any instance serves the read, and a read the database cannot budget is refused (503, retry) before X is contacted. `all_counters_null` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account''s own currency (`account_currency`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.'
             operationId: lfx-v2-campaign-service-connections#get-twitter-ads-audience
             parameters:
                 - name: window
@@ -20602,6 +20602,11 @@ definitions:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -20655,6 +20660,11 @@ definitions:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -20708,6 +20718,11 @@ definitions:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -20775,6 +20790,11 @@ definitions:
                         - Labore dolorem cupiditate vero.
                   reconcile_truncated: false
                   reused: false
+                  reused_campaign:
+                    budget_amount: 500
+                    budget_type: lifetime
+                    created_at: "2026-03-02T09:15:00Z"
+                    status: paused
                   slot_version: 2
                   tactic: lookalike
                   variant: Nam voluptatem magnam vero veritatis.
@@ -20828,6 +20848,11 @@ definitions:
                         - Labore dolorem cupiditate vero.
                   reconcile_truncated: false
                   reused: false
+                  reused_campaign:
+                    budget_amount: 500
+                    budget_type: lifetime
+                    created_at: "2026-03-02T09:15:00Z"
+                    status: paused
                   slot_version: 2
                   tactic: lookalike
                   variant: Nam voluptatem magnam vero veritatis.
@@ -20881,6 +20906,11 @@ definitions:
                         - Labore dolorem cupiditate vero.
                   reconcile_truncated: false
                   reused: false
+                  reused_campaign:
+                    budget_amount: 500
+                    budget_type: lifetime
+                    created_at: "2026-03-02T09:15:00Z"
+                    status: paused
                   slot_version: 2
                   tactic: lookalike
                   variant: Nam voluptatem magnam vero veritatis.
@@ -26413,8 +26443,10 @@ definitions:
                 example: false
             reused:
                 type: boolean
-                description: 'true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, or a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign). Absent when the campaign was created by this request.'
+                description: 'true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign), or (linkedin-ads, #722) a campaign of the composed name LinkedIn already held in the campaign group, an earlier attempt''s or a hand-made one, which this request found and kept instead of creating one. Absent when the campaign was created by this request.'
                 example: false
+            reused_campaign:
+                $ref: '#/definitions/ReusedCampaign'
             slot_version:
                 type: integer
                 description: 'Which campaign on this platform and channel the result is: 1 for the first, 2 for the next created with new_version, and so on. Present with campaign_row_id.'
@@ -26494,6 +26526,11 @@ definitions:
                     - Labore dolorem cupiditate vero.
             reconcile_truncated: false
             reused: false
+            reused_campaign:
+                budget_amount: 500
+                budget_type: lifetime
+                created_at: "2026-03-02T09:15:00Z"
+                status: paused
             slot_version: 2
             tactic: lookalike
             variant: Nam voluptatem magnam vero veritatis.
@@ -27111,6 +27148,36 @@ definitions:
             - pixels
             - pixel_count
             - truncated
+    ReusedCampaign:
+        title: ReusedCampaign
+        type: object
+        properties:
+            budget_amount:
+                type: number
+                description: Its budget when it was found, in WHOLE units of USD (LinkedIn budgets in USD). Absent when the platform reported no budget or one in another currency. Its pacing is budget_type.
+                example: 500
+                format: double
+            budget_type:
+                type: string
+                description: 'How budget_amount is paced: daily is per day, lifetime is for the whole flight. Present exactly when budget_amount is.'
+                example: lifetime
+                enum:
+                    - daily
+                    - lifetime
+            created_at:
+                type: string
+                description: When the platform created the campaign, RFC 3339. Absent when it did not say.
+                example: "2026-03-02T09:15:00Z"
+                format: date-time
+            status:
+                type: string
+                description: 'The campaign''s status on the platform when it was found, lower-cased: on LinkedIn active, paused, draft and so on. Absent when the platform did not report one.'
+                example: paused
+        example:
+            budget_amount: 500
+            budget_type: lifetime
+            created_at: "2026-03-02T09:15:00Z"
+            status: paused
     SendWorkflowInput:
         title: SendWorkflowInput
         type: object

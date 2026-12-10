@@ -375,7 +375,8 @@ ledger's design, #380), so any pod serves the read and the account-wide total ho
 closed (503, `domain.ErrXStatsJobLedgerUnavailable`) when Postgres cannot be asked. The account
 monitor's jobs are bounded by its saved report in Postgres (one pending report per key), collected
 by its persisted id on whichever pod serves the next read, so it never needed a single owner
-either. The per-pod write pacer still spaces each pod's stats-job POSTs; a cross-replica burst is
+either; the check-then-mark race (two concurrent reads of one key both submit, the loser's up to
+10 jobs left for X to expire) can now occur across pods as well as within one. The per-pod write pacer still spaces each pod's stats-job POSTs; a cross-replica burst is
 answered by X with a 429 that fails that read (a stats-job POST is not retried), never by
 over-spending the job budget.
 

@@ -1152,8 +1152,10 @@ app:
     # any pod serves the read and the account-wide total holds; it fails
     # closed (503) when Postgres cannot be asked. The monitor's jobs are bounded
     # by its saved report in Postgres, collected by id on whichever pod serves
-    # the next read. The per-pod lease and the multi-replica NOTES.txt warning
-    # (#381) that preceded the ledger are gone.
+    # the next read; two reads of one monitor key that race the pending mark
+    # can each submit (up to 10 jobs left for X to expire per lost race), now
+    # across pods as well as within one. The per-pod lease and the
+    # multi-replica NOTES.txt warning (#381) that preceded the ledger are gone.
     TWITTER_METRICS_ENABLED:
       value: "false"
 

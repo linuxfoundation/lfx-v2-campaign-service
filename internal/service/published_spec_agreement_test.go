@@ -110,7 +110,7 @@ func TestPublishedSpecsAgree_CatchesAV3OnlyDrift(t *testing.T) {
 			t.Fatalf("read %s: %v", f, err)
 		}
 		if strings.HasPrefix(f, "openapi3") {
-			const from, to = "limits are per service process", "limits are per pod"
+			const from, to = "at a time per service instance", "at a time per pod"
 			if !strings.Contains(string(raw), from) {
 				t.Fatalf("%s does not carry the sentence this test perturbs", f)
 			}
