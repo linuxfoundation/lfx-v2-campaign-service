@@ -3529,8 +3529,8 @@ send-date read covers the `newsletterShortlist(candidates, limit)` candidates: t
 `limit` plus two of headroom, and every candidate the walk left undated (those are the only rows
 that read can move), taken as two groups and capped together at `maxSendDateReads`. One prefix of
 the projected order did not do it: undated rows sort last, so the cut kept the dated head and
-dropped an undated row that was in fact the newest send, and an older issue became the clone source -- not LastSent's twelve of headroom, which read fifteen issues to
-return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
+dropped an undated row that was in fact the newest send, and an older issue became the clone source. The headroom is two, not LastSent's twelve, which read
+fifteen issues to return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
 its `SourceURL` (the brand's site or blog, from its links), its `HeaderImage` (the image above
 its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
 images between header and footer with their position among the text blocks: the next issue's

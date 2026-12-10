@@ -29,3 +29,9 @@ not only the instance, and each test fails with its fix reverted.
   beside text in a row and a slot image are content on both sides. Test: `TestDraftHeaderImage`.
 
 Concepts updated: `code/internal-dispatch.md`, `code/internal-platform-hubspot.md`.
+
+Follow-up (lfx-one, same round): the footerless A/B variant path is now pinned by
+`TestHubSpot_FooterlessNewsletterVariantGetsTheIssuesSlotImages` and
+`TestHubSpot_FooterlessNewsletterVariantThatCannotBeFinishedIsReported`. Two doc nits are also
+fixed: the footer warning's comment is back above its const, and the shortlist paragraph's
+headroom sentence is split out.

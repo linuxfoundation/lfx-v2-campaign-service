@@ -453,3 +453,77 @@ func TestHubSpot_NewsletterVariantCreationRefusedOutrightIsNotRetried(t *testing
 		}
 	}
 }
+
+// TestHubSpot_FooterlessNewsletterVariantGetsTheIssuesSlotImages: on a clone with no footer to
+// keep, variant B is rebuilt like the issue, so its [Image N] lines become the slot's own image as
+// an image module of the slot family, never the literal text.
+func TestHubSpot_FooterlessNewsletterVariantGetsTheIssuesSlotImages(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedFooterlessNewsletterWithPhoto(rec)
+	assets := storedHeaderImage(t)
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+	d.SetCreativeAssetRepo(assets)
+
+	cfg := bodyImageCfgPrefix + `,"abTestEnabled":true,"subjectB":"B","bodyImages":[{"assetId":"` + headerAssetID + `","alt":"The November team"}]}}`
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	layout, bodies := rec.variantDraftState()
+	if !strings.Contains(strings.Join(layout, ","), "staging_body,staging_image_1,staging_body_2") {
+		t.Fatalf("variant layout = %v, want the slot image as its own module between the text modules", layout)
+	}
+	for key, b := range bodies {
+		if strings.Contains(b, "[Image") {
+			t.Errorf("variant module %s carries the literal slot line: %q", key, b)
+		}
+	}
+	var blob struct {
+		ABTestVariant struct {
+			ID string `json:"id"`
+		} `json:"abTestVariant"`
+	}
+	if err := json.Unmarshal(camp.Result, &blob); err != nil || blob.ABTestVariant.ID != "998" {
+		t.Errorf("result abTestVariant = %+v (%v), want the variant's id", blob.ABTestVariant, err)
+	}
+	for _, w := range resultWarnings(t, camp) {
+		if w == newsletterVariantUnfinishedWarning {
+			t.Errorf("variant B was finished; got %q", w)
+		}
+	}
+}
+
+// TestHubSpot_FooterlessNewsletterVariantThatCannotBeFinishedIsReported: the rebuild path's half
+// of the unfinished-B contract. B is a copy of the previous issue, so a failed rebuild of it may
+// leave last issue's copy in the test: its id is kept for repair and the operator is told.
+func TestHubSpot_FooterlessNewsletterVariantThatCannotBeFinishedIsReported(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedFooterlessNewsletterWithPhoto(rec)
+	rec.variantContentFails = true
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B",`, 1)
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("an unfinished variant must not fail the dispatch: %v", err)
+	}
+	var blob struct {
+		ABTestVariant struct {
+			ID string `json:"id"`
+		} `json:"abTestVariant"`
+	}
+	if err := json.Unmarshal(camp.Result, &blob); err != nil || blob.ABTestVariant.ID != "998" {
+		t.Errorf("result abTestVariant = %+v (%v), want the variant's id kept for repair", blob.ABTestVariant, err)
+	}
+	found := false
+	for _, w := range resultWarnings(t, camp) {
+		if w == newsletterVariantUnfinishedWarning {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("warnings = %v, want the variant-unfinished warning", resultWarnings(t, camp))
+	}
+}

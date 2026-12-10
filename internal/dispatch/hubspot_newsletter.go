@@ -26,8 +26,6 @@ func firstNonBlank(a, b string) string {
 	return b
 }
 
-// newsletterStandardFooterWarning tells the operator the one case a newsletter draft does NOT
-// carry its brand's own footer.
 // newsletterVariantUnfinishedWarning is told when a newsletter's A/B variant exists but its own
 // subject or content could not be written. The variant is created from the previous issue
 // (createNewsletterABVariant), so an unfinished one can carry last issue's copy into the test.
@@ -53,6 +51,8 @@ func newsletterSlotsNotKeptWarning(n int, variant bool) string {
 // that this result cannot name, and it must not be sent unreviewed.
 const abVariantUnconfirmedWarning = "HubSpot did not confirm whether variant B of the A/B test was created. Open the draft in the HubSpot editor before sending: if a variant B exists, finish it or turn the A/B test off."
 
+// newsletterStandardFooterWarning tells the operator the one case a newsletter draft does NOT
+// carry its brand's own footer.
 const newsletterStandardFooterWarning = "The previous issue has no footer this service recognises, so the draft carries the standard Linux Foundation footer instead of the brand's own. Check the footer, the social links and the \"sent by\" line in the HubSpot editor before sending."
 
 // The two things an operator is told when a newsletter draft may not carry its previous issue's
