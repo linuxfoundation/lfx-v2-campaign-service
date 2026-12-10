@@ -531,7 +531,7 @@ func (d *TwitterDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	// a request-supplied token takes precedence over the brief blobs so it drives the
 	// promoted-tweet utm_campaign instead of being silently ignored (matches the other
 	// dispatchers via the shared envelopeHSToken helper).
-	hsToken, err := twitterHSToken(config, bf)
+	hsToken, err := requestHSToken(config, bf)
 	if err != nil {
 		return nil, notCreated(err) // a wrong-typed hsToken is a caller error (pre-create)
 	}

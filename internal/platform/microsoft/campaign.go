@@ -100,6 +100,11 @@ type CampaignInput struct {
 	// EventSlug is the URL-safe event identifier used to build the UTM click-through params
 	// appended to the created ad's final URL (utm_campaign), matching the sibling clients.
 	EventSlug string
+	// HSToken is the edition's HubSpot UTM token. When set it is the final URL's utm_campaign in
+	// place of the slug, so HubSpot attributes the click; it is HubSpot's already-encoded form, so
+	// it is appended as it is (hsTokenQueryValue). Empty keeps the slug, and the URL every ad
+	// carried before the token was sent.
+	HSToken string
 	// Project is folded into the composed name alongside EventName. It is the canonical
 	// attribution key the data pipeline parses out of the campaign name.
 	Project string
@@ -130,7 +135,7 @@ type CampaignInput struct {
 	// RegistrationURL is the landing page the created Ad points to (its FinalUrls). It
 	// is REQUIRED to create the Ad: Microsoft rejects a responsive search ad with no final
 	// URL. Validated (https/http only, no embedded userinfo) before any create. UTM params
-	// for attribution are appended from EventSlug/Project.
+	// for attribution are appended from HSToken (or EventSlug)/Project.
 	RegistrationURL string
 	// Headlines / Descriptions override the auto-composed responsive-search-ad copy. A
 	// Microsoft responsive search ad REQUIRES 3-15 unique headlines and 2-4 unique

@@ -446,7 +446,7 @@ func (c *Client) createAdGroupAndAd(
 	headlines, descriptions := composeAdCopy(in)
 	finalURL := buildAdFinalURL(in)
 
-	adID, existed, err := c.findOrCreateResponsiveSearchAd(ctx, adGroupID, headlines, descriptions, in.Path1, in.Path2, finalURL)
+	adID, existed, err := c.findOrCreateResponsiveSearchAd(ctx, adGroupID, headlines, descriptions, in.Path1, in.Path2, finalURL, earlierAdFinalURLs(in, finalURL))
 	if err != nil {
 		// Same ordered classification as the ad group (ambiguous transport/errNoID first, so a
 		// mid-flight ctx-cancel stays UNCONFIRMED; a bare context error from the lookup is a
@@ -959,8 +959,12 @@ func finishObject(dec *json.Decoder) error {
 // platform clients, concurrent dispatch for one campaign brief is serialized upstream by
 // the orchestrator's claim contract (a single in-flight dispatch per campaign), so this
 // path is never entered concurrently for the same destination.
-func (c *Client) findOrCreateResponsiveSearchAd(ctx context.Context, adGroupID string, headlines, descriptions []string, path1, path2, finalURL string) (id string, existed bool, err error) {
-	if existingID, ferr := c.findAdByFinalURL(ctx, adGroupID, finalURL); ferr != nil {
+//
+// earlierURLs are the destinations an earlier build of this client gave the same ad
+// (earlierAdFinalURLs). When nothing matches finalURL, an ad under one of them is reused, so a
+// retry of a create that started before the change does not stack a second ad.
+func (c *Client) findOrCreateResponsiveSearchAd(ctx context.Context, adGroupID string, headlines, descriptions []string, path1, path2, finalURL string, earlierURLs []string) (id string, existed bool, err error) {
+	if existingID, ferr := c.findAdByFinalURL(ctx, adGroupID, finalURL, earlierURLs...); ferr != nil {
 		return "", false, unconfirmedLookupErr(ctx, ferr)
 	} else if existingID != "" {
 		return existingID, true, nil
@@ -1005,7 +1009,9 @@ func textAssetLinks(texts []string) []msAssetLink {
 }
 
 // findAdByFinalURL returns the id of an ad in the group whose FinalUrls contains
-// finalURL, or "" if none. It POSTs /Ads/QueryByAdGroupId with the AdGroupId in the body
+// finalURL, or "" if none. When no ad matches finalURL, each of earlierURLs is tried in order
+// against the SAME response (one read: the query returns every responsive search ad in the
+// group), and the first match is returned. It POSTs /Ads/QueryByAdGroupId with the AdGroupId in the body
 // (the v13 GetAdsByAdGroupId REST operation is a POST-with-body, not a GET). A READ
 // (idempotent). Matching on the destination keeps a retry from stacking duplicate ads
 // (ads have no stable name to key on, and v13 permits duplicate responsive search ads).
@@ -1015,12 +1021,23 @@ func textAssetLinks(texts []string) []msAssetLink {
 // is unreadable, so returning "" would let the caller create a SECOND ad for the same
 // destination (v13 permits duplicate RSAs). That is reported as errNoID (UNCONFIRMED) so
 // the caller verifies before retrying rather than blindly duplicating.
-func (c *Client) findAdByFinalURL(ctx context.Context, adGroupID, finalURL string) (string, error) {
+func (c *Client) findAdByFinalURL(ctx context.Context, adGroupID, finalURL string, earlierURLs ...string) (string, error) {
 	req := queryAdsRequest{AdGroupId: json.Number(adGroupID), AdTypes: []string{adTypeResponsiveSearch}}
 	body, err := c.doRequest(ctx, http.MethodPost, "Ads/QueryByAdGroupId", req, true)
 	if err != nil {
 		return "", err
 	}
+	for _, u := range append([]string{finalURL}, earlierURLs...) {
+		if id, ferr := matchAdByFinalURL(body, u); ferr != nil || id != "" {
+			return id, ferr
+		}
+	}
+	return "", nil
+}
+
+// matchAdByFinalURL is findAdByFinalURL's check of one destination against the read body: the
+// matching ad's id, "" when none matches, or an error when the body cannot confirm either.
+func matchAdByFinalURL(body []byte, finalURL string) (string, error) {
 	// STREAM the Ads array matching on the destination, rather than Unmarshaling the whole set:
 	// a malformed up-to-8-MiB body packed with `{}` entries would otherwise amplify into tens of
 	// MiB per concurrent create. The omitted/null-vs-present distinction is preserved+validated
@@ -1457,6 +1474,12 @@ func truncateRunes(s string, n int) string {
 // utm_* attribution params SET (replacing only those keys, preserving every other
 // query param). Falls back to the raw URL if it can't be parsed (validateAdURL has
 // already rejected a genuinely malformed URL, so this is defensive).
+//
+// utm_campaign is the HubSpot token when one is set, else the slug (else the event name). The
+// token is appended after the encoded query rather than through q.Set, because Encode would
+// escape the token's own escapes a second time (`%20` would be sent as `%2520`, a value HubSpot
+// does not know). Without a token the URL is byte for byte the one built before tokens were
+// sent, which earlierAdFinalURLs relies on.
 func buildAdFinalURL(in CampaignInput) string {
 	base := strings.TrimSpace(in.RegistrationURL)
 	u, err := url.Parse(base)
@@ -1466,7 +1489,10 @@ func buildAdFinalURL(in CampaignInput) string {
 	q := u.Query()
 	q.Set("utm_source", "microsoft")
 	q.Set("utm_medium", "cpc")
-	if slug := sanitizeNamePart(in.EventSlug); slug != "" {
+	token := hsTokenQueryValue(in.HSToken)
+	if token != "" {
+		q.Del("utm_campaign")
+	} else if slug := sanitizeNamePart(in.EventSlug); slug != "" {
 		q.Set("utm_campaign", slug)
 	} else if e := sanitizeNamePart(in.EventName); e != "" {
 		q.Set("utm_campaign", e)
@@ -1475,7 +1501,51 @@ func buildAdFinalURL(in CampaignInput) string {
 		q.Set("utm_content", p)
 	}
 	u.RawQuery = q.Encode()
+	if token != "" {
+		// q always holds utm_source, so the encoded query is never empty here.
+		u.RawQuery += "&utm_campaign=" + token
+	}
 	return u.String()
+}
+
+// earlierAdFinalURLs lists the destinations an earlier build of this client gave the ad that
+// finalURL now names, for findOrCreateResponsiveSearchAd's retry fallback. Before the HubSpot
+// token was sent, utm_campaign was always the slug, so a create that reached the ad step then
+// left an ad under the slug URL; a retry after the change composes the token URL and would miss
+// it. Empty when there is no token, or when the token URL keys the same as the slug URL.
+func earlierAdFinalURLs(in CampaignInput, finalURL string) []string {
+	if hsTokenQueryValue(in.HSToken) == "" {
+		return nil
+	}
+	in.HSToken = ""
+	slugURL := buildAdFinalURL(in)
+	if canonicalFinalURL(slugURL) == canonicalFinalURL(finalURL) {
+		return nil
+	}
+	return []string{slugURL}
+}
+
+// hsTokenQueryValue is the HubSpot token as it is written into the query: trimmed, with its
+// bytes kept as they are wherever a query value may hold them (RFC 3986 unreserved bytes, `+`,
+// and a well-formed %XX escape), so an already-encoded token such as `KubeCon%20EU%202027`
+// reaches HubSpot unchanged. Any other byte (a space, `&`, `#`, `=`, a bare `%`, non-ASCII) is
+// percent-escaped, so a raw token cannot end or split the parameter.
+func hsTokenQueryValue(token string) string {
+	token = strings.TrimSpace(token)
+	var b strings.Builder
+	for i := 0; i < len(token); i++ {
+		ch := token[i]
+		switch {
+		case isUnreservedByte(ch) || ch == '+':
+			b.WriteByte(ch)
+		case ch == '%' && i+2 < len(token) && isHexDigit(token[i+1]) && isHexDigit(token[i+2]):
+			b.WriteString(token[i : i+3])
+			i += 2
+		default:
+			fmt.Fprintf(&b, "%%%02X", ch)
+		}
+	}
+	return b.String()
 }
 
 // canonicalFinalURL reduces a final URL to a representation-independent key so two URLs
