@@ -825,14 +825,14 @@ func TestMicrosoft_ToggleStatus_MatchingOrUnknownAccountStillToggles(t *testing.
 // Microsoft enforces case-insensitive campaign-name uniqueness and its client REUSES an
 // existing campaign it finds by name, so a second campaign on the same slot composing the
 // first one's name would be handed back the first. Slot 2 must extend the suffix; slot 1 must
-// keep the bare brief id.
+// keep the bare brief id. The Region segment follows the suffix (#731).
 func TestMicrosoft_SlotVersionExtendsTheNameSuffix(t *testing.T) {
 	for _, tc := range []struct {
 		slot int
 		want string
 	}{
-		{model.FirstSlotVersion, "brief-1"},
-		{2, "brief-1-2"},
+		{model.FirstSlotVersion, "brief-1 | Global"},
+		{2, "brief-1-2 | Global"},
 	} {
 		opts, _ := microsoftServers(t)
 		d := NewMicrosoftDispatcher(fakeConnReader{conn: activeMicrosoftConn(goodMicrosoftCreds)}, identityEncryptor{}, opts...)
@@ -849,8 +849,9 @@ func TestMicrosoft_SlotVersionExtendsTheNameSuffix(t *testing.T) {
 
 // Golden names for the funnel-stage token (cs-1, AC 11 and AC 19). The stage comes from the
 // CLAIMED ROW (model.DispatchLabels), and:
-//   - an unlabelled (legacy) row composes EXACTLY the name every campaign had before stages —
-//     no stage segment, byte for byte, on slot 1 and slot 2 alike;
+//   - an unlabelled (legacy) row composes the name every campaign had before stages — no stage
+//     segment, on slot 1 and slot 2 alike — plus the Region segment #731 appends last (Global:
+//     the brief targets no country);
 //   - a labelled row carries ToFU / MoFU / BoFU as its own segment before the suffix, and a
 //     retry of that row (same stored stage) composes the same name again;
 //   - a tactic never reaches the Microsoft name.
@@ -858,22 +859,23 @@ func TestMicrosoft_StageTokenComesFromTheClaimedRow(t *testing.T) {
 	stage := func(s model.FunnelStage) *model.FunnelStage { return &s }
 	tactic := model.TacticRetargeting
 	const legacy = "LFX | Search Campaign | cncf | KubeCon NA 2026 | brief-1"
+	const region = " | Global"
 	for _, tc := range []struct {
 		name string
 		slot int
 		row  *model.Campaign
 		want string
 	}{
-		{"legacy row, slot 1: the pre-stage name, byte for byte", model.FirstSlotVersion, &model.Campaign{}, legacy},
-		{"no labels on the context at all: the same legacy name", model.FirstSlotVersion, nil, legacy},
-		{"legacy row, slot 2: only the slot suffix changes", 2, &model.Campaign{}, legacy + "-2"},
+		{"legacy row, slot 1: the pre-stage name", model.FirstSlotVersion, &model.Campaign{}, legacy + region},
+		{"no labels on the context at all: the same legacy name", model.FirstSlotVersion, nil, legacy + region},
+		{"legacy row, slot 2: only the slot suffix changes", 2, &model.Campaign{}, legacy + "-2" + region},
 		{"top-funnel row, slot 1", model.FirstSlotVersion, &model.Campaign{FunnelStage: stage(model.FunnelStageTop)},
-			"LFX | Search Campaign | cncf | KubeCon NA 2026 | ToFU | brief-1"},
+			"LFX | Search Campaign | cncf | KubeCon NA 2026 | ToFU | brief-1" + region},
 		{"mid-funnel row with a tactic, slot 2: the tactic is not in the name", 2,
 			&model.Campaign{FunnelStage: stage(model.FunnelStageMid), Tactic: &tactic},
-			"LFX | Search Campaign | cncf | KubeCon NA 2026 | MoFU | brief-1-2"},
+			"LFX | Search Campaign | cncf | KubeCon NA 2026 | MoFU | brief-1-2" + region},
 		{"lower-funnel row, slot 3", 3, &model.Campaign{FunnelStage: stage(model.FunnelStageLower)},
-			"LFX | Search Campaign | cncf | KubeCon NA 2026 | BoFU | brief-1-3"},
+			"LFX | Search Campaign | cncf | KubeCon NA 2026 | BoFU | brief-1-3" + region},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			opts, _ := microsoftServers(t)

@@ -1290,7 +1290,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		// another edition's group and campaign are never reused, while a retry of this brief
 		// composes the same names and finds its own.
 		BriefID:     brief.ID,
-		EditionYear: linkedinEditionYear(brief),
+		EditionYear: briefEditionYear(brief),
 	}
 
 	client := linkedin.NewClient(linkedinCredentials(creds, linkedinConnectionLabel(res), linkedinConnID(res)), runtime, d.opts...)

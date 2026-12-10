@@ -4,8 +4,9 @@
 package linkedin
 
 import (
-	"regexp"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameedition"
 )
 
 // briefShortIDLen is how much of the brief id a campaign group name carries (#721): twelve hex
@@ -13,22 +14,12 @@ import (
 // keep two briefs' groups apart in one ad account.
 const briefShortIDLen = 12
 
-// editionYearRE is a year an event name or edition can carry: 19xx or 20xx, as a whole word.
-var editionYearRE = regexp.MustCompile(`(?:^|[^0-9])(?:19|20)[0-9]{2}(?:[^0-9]|$)`)
-
-// validEditionYearRE is the whole of an EditionYear the names accept.
-var validEditionYearRE = regexp.MustCompile(`^(?:19|20)[0-9]{2}$`)
-
 // editionEventName is the Event segment of the group and campaign names (#721): the event name with
 // the edition year appended, unless the name already names a year ("KubeCon Europe 2027") or the
-// year is unknown or not a 19xx/20xx year. eventName arrives trimmed and pipe-stripped from
-// CreateCampaign; year is trimmed here, and being digits only it cannot add a segment.
+// year is unknown or not a 19xx/20xx year. The rule is the one Microsoft Ads and X names share
+// (nameedition.EventName, #731). eventName arrives trimmed and pipe-stripped from CreateCampaign.
 func editionEventName(eventName, year string) string {
-	year = strings.TrimSpace(year)
-	if !validEditionYearRE.MatchString(year) || editionYearRE.MatchString(eventName) {
-		return eventName
-	}
-	return eventName + " " + year
+	return nameedition.EventName(eventName, year)
 }
 
 // briefShortID is the brief id's first briefShortIDLen hex characters, lower-cased without its

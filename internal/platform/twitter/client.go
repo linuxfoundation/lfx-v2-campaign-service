@@ -38,6 +38,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameedition"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/redact"
 )
@@ -1949,35 +1950,75 @@ func (c *Client) findByNameChecked(ctx context.Context, path, name string, check
 // lists (nameregion.OfCodes), as on Meta and Reddit; Global when no country is targeted or none is
 // listed. Before, it was always Global.
 //
+// Since #731 the Event segment carries the edition year when the event name names none
+// (nameedition.EventName, EditionYear), and the Objective segment follows the line item's goal
+// (twitterNameObjective: Traffic, or Conversions for WEBSITE_CONVERSIONS) instead of a fixed
+// Awareness. No segment moves.
+//
 // The name is also the key CreateCampaign reuses a campaign by, so a campaign created under an
 // earlier shape is still found on a retry: CreateCampaign falls back to the names
 // twitterCampaignNameFallbacks lists.
 func buildTwitterCampaignName(in CampaignInput) string {
-	return composeTwitterCampaignName(in, nameregion.OfCodes(in.GeoTargets), targetingSegment(in.Tactic, in.SlotToken))
+	name := composeTwitterCampaignName(in, in.EditionYear, nameregion.OfCodes(in.GeoTargets), twitterNameObjective(in.Goal), targetingSegment(in.Tactic, in.SlotToken))
+	// The year and the objective word make a name up to 7 runes longer than before #731. A name
+	// that only they would push past X's limit keeps the shape it had before, which passed, so no
+	// create that went through before is now refused.
+	if len([]rune(name)) > maxEntityNameLen {
+		if earlier := preEditionTwitterCampaignName(in); len([]rune(earlier)) <= maxEntityNameLen {
+			return earlier
+		}
+	}
+	return name
 }
 
-// composeTwitterCampaignName writes the name from its region and Targeting segments; the other
-// segments come from in.
-func composeTwitterCampaignName(in CampaignInput, region, targeting string) string {
-	event := strings.ReplaceAll(in.EventName, "|", "-")
+// Objective segment words (#731), the vocabulary LinkedIn, Meta and Reddit names already use.
+const (
+	nameObjectiveTraffic     = "Traffic"
+	nameObjectiveConversions = "Conversions"
+	// nameObjectiveAwareness is the word every X name carried before #731, whatever the goal.
+	nameObjectiveAwareness = "Awareness"
+)
+
+// twitterNameObjective is the Objective segment for the line item's goal (#731): Conversions for
+// WEBSITE_CONVERSIONS (#564 gap 5), else Traffic, since the line item's objective is always
+// WEBSITE_CLICKS and X's default goal for it is link clicks. goal reaches the name only after
+// NormalizeConversionGoal accepted it, so it is "" or WEBSITE_CONVERSIONS in any case.
+func twitterNameObjective(goal string) string {
+	if strings.EqualFold(strings.TrimSpace(goal), GoalWebsiteConversions) {
+		return nameObjectiveConversions
+	}
+	return nameObjectiveTraffic
+}
+
+// composeTwitterCampaignName writes the name from its edition year, region, objective and
+// Targeting segments; the other segments come from in. An empty year leaves the event name as it
+// is (nameedition.EventName).
+func composeTwitterCampaignName(in CampaignInput, year, region, objective, targeting string) string {
+	event := nameedition.EventName(strings.ReplaceAll(in.EventName, "|", "-"), year)
 	project := boundProject(in.Project)
 	project = strings.ReplaceAll(project, "|", "-")
 	funnel := "MoFU"
 	if st := nameToken(in.StageToken); st != "" {
 		funnel = st
 	}
-	return fmt.Sprintf("Events | %s | %s | Awareness | %s | Promoted Post | %s | %s", event, region, targeting, project, funnel)
+	return fmt.Sprintf("Events | %s | %s | %s | %s | Promoted Post | %s | %s", event, region, objective, targeting, project, funnel)
+}
+
+// preEditionTwitterCampaignName is the name buildTwitterCampaignName composed before #731, byte for
+// byte: no edition year, and the Objective segment always Awareness.
+func preEditionTwitterCampaignName(in CampaignInput) string {
+	return composeTwitterCampaignName(in, "", nameregion.OfCodes(in.GeoTargets), nameObjectiveAwareness, targetingSegment(in.Tactic, in.SlotToken))
 }
 
 // globalRegionTwitterCampaignName is the name buildTwitterCampaignName composed before #728, byte
-// for byte: the current shape with the Region segment always Global.
+// for byte: the pre-#731 shape with the Region segment always Global.
 func globalRegionTwitterCampaignName(in CampaignInput) string {
-	return composeTwitterCampaignName(in, nameregion.Global, targetingSegment(in.Tactic, in.SlotToken))
+	return composeTwitterCampaignName(in, "", nameregion.Global, nameObjectiveAwareness, targetingSegment(in.Tactic, in.SlotToken))
 }
 
 // legacyTwitterCampaignName is the name buildTwitterCampaignName composed before #587, byte for
-// byte: the tactic appended to "Prospecting", and the Region segment always Global (#728 came
-// later).
+// byte: the tactic appended to "Prospecting", the Region segment always Global (#728 came later),
+// no edition year and the Objective segment Awareness (#731 came later).
 func legacyTwitterCampaignName(in CampaignInput) string {
 	targeting := "Prospecting"
 	for _, p := range []string{in.Tactic, in.SlotToken} {
@@ -1985,17 +2026,23 @@ func legacyTwitterCampaignName(in CampaignInput) string {
 			targeting += " " + p
 		}
 	}
-	return composeTwitterCampaignName(in, nameregion.Global, targeting)
+	return composeTwitterCampaignName(in, "", nameregion.Global, nameObjectiveAwareness, targeting)
 }
 
-// twitterCampaignNameFallbacks lists, newest first, the earlier names a campaign for in may carry
-// (before #728, then before #587), leaving out any that equal current or an earlier entry.
-// CreateCampaign looks each up when current finds nothing, so a retry spanning either change
-// reuses the campaign an earlier attempt created instead of creating a second one.
+// twitterCampaignNameFallbacks lists the other names a campaign for in may carry, leaving out any
+// that equal current or an earlier entry: first the current shape under the other objective word
+// (the goal comes from the request, so a retry may change it, #731), then, newest first, the names
+// composed before #731, #728 and #587. CreateCampaign looks each up when current finds nothing, so
+// such a retry reuses the campaign an earlier attempt created instead of creating a second one.
 func twitterCampaignNameFallbacks(in CampaignInput, current string) []string {
+	other := nameObjectiveConversions
+	if twitterNameObjective(in.Goal) == nameObjectiveConversions {
+		other = nameObjectiveTraffic
+	}
+	otherObjective := composeTwitterCampaignName(in, in.EditionYear, nameregion.OfCodes(in.GeoTargets), other, targetingSegment(in.Tactic, in.SlotToken))
 	var out []string
 	seen := map[string]bool{current: true}
-	for _, n := range []string{globalRegionTwitterCampaignName(in), legacyTwitterCampaignName(in)} {
+	for _, n := range []string{otherObjective, preEditionTwitterCampaignName(in), globalRegionTwitterCampaignName(in), legacyTwitterCampaignName(in)} {
 		if !seen[n] {
 			seen[n] = true
 			out = append(out, n)
@@ -3424,6 +3471,11 @@ type CampaignInput struct {
 	StageToken string
 	Tactic     string
 	SlotToken  string
+	// EditionYear (a 19xx or 20xx year) is appended to the campaign name's Event segment when the
+	// event name names no year (#731, nameedition.EventName), so the 2027 and 2028 editions of an
+	// event named without a year never share a name. The dispatcher reads it from the stored brief
+	// (briefEditionYear), so a retry composes the same name. Empty, or not a year, adds nothing.
+	EditionYear string
 	// GeoTargets (ISO 3166-1 alpha-2 country codes) and Languages (X language values) target the
 	// line item THIS call creates (#564; create_targeting.go). Both are normalized by
 	// NormalizeCreateTargeting and resolved against X's targeting_criteria lookups before anything
@@ -3478,7 +3530,8 @@ type CampaignInput struct {
 	// (WEBSITE_CONVERSIONS) and primary_web_event_tag, checked together by NormalizeConversionGoal
 	// before any request. Both empty sends neither: X's default optimization for WEBSITE_CLICKS, as
 	// before. Only a line item THIS call creates carries them; a reused one keeps its own, and a
-	// step says so.
+	// step says so. The goal also names the campaign's Objective segment (#731,
+	// twitterNameObjective): Conversions for WEBSITE_CONVERSIONS, else Traffic.
 	Goal               string
 	PrimaryWebEventTag string
 	// FollowerLookalikeUserIDs (#564 gap 4c) add SIMILAR_TO_FOLLOWERS_OF_USER criteria (EQ) after
@@ -4017,11 +4070,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, err
 	}
-	// A campaign created before #728 carries Global in the Region segment, and one created before
+	// A campaign created before #731 carries no edition year and Awareness in the Objective
+	// segment, one created before #728 also Global in the Region segment, and one created before
 	// #587 also the legacy Targeting segment (the tactic appended to "Prospecting"). When the
 	// current name finds nothing, look those names up too, newest first, and keep using the first
-	// that exists, so a retry spanning either change reuses that campaign instead of creating a
-	// second one. Nothing has been created yet, so a failed lookup is a plain (nil, err).
+	// that exists, so a retry spanning any of those changes reuses that campaign instead of
+	// creating a second one. Nothing has been created yet, so a failed lookup is a plain (nil, err).
 	if campaignID == "" {
 		for _, earlier := range twitterCampaignNameFallbacks(in, campaignName) {
 			found, err := c.findCampaignByName(ctx, earlier)

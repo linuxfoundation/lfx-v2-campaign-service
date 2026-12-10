@@ -21,7 +21,7 @@ import (
 // replaces the Funnel segment, so every name keeps the data pipeline's exact 8 segments. Tokens
 // are trimmed and pipe-stripped like every other segment, so none can inject a field.
 func TestBuildTwitterCampaignName_LabelTokens(t *testing.T) {
-	const head = "Events | KubeCon | Global | Awareness | "
+	const head = "Events | KubeCon | Global | Traffic | "
 	for _, tc := range []struct {
 		name                     string
 		stage, tactic, slotToken string

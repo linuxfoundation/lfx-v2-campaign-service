@@ -200,7 +200,7 @@ func TestLiveLinkedInXSecondCampaignThroughTheOrchestrator(t *testing.T) {
 		{model.ProviderTwitterAds,
 			`{"twitterConfig":{"budgetAmount":500,"startDate":"2099-03-01","endDate":"2099-03-10","tweetId":"1234567890"}}`,
 			(*liveNamedWire).twitterDispatcher,
-			"Events | KubeCon NA 2026 | Global | Awareness | ", " | Promoted Post | "},
+			"Events | KubeCon NA 2026 | Global | Traffic | ", " | Promoted Post | "},
 	} {
 		// Labelled, where slot 1 and slot 2 also differ by stage and tactic; and unlabelled,
 		// where ONLY the "#2" slot token separates slot 2's name from slot 1's live campaign.

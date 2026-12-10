@@ -576,7 +576,8 @@ func TestDispatch_XComposedNameOverflowIsARefusal(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected the composed-name refusal")
 	}
-	name := "Events | " + event + " | Global | Awareness | Prospecting | Promoted Post | cncf | MoFU"
+	// The brief's slug (kubecon-na-2026) names the edition, which joins the year-less event (#731).
+	name := "Events | " + event + " 2026 | Global | Traffic | Prospecting | Promoted Post | cncf | MoFU"
 	want := fmt.Sprintf("invalid campaign name: composed name is %d characters, exceeds X's 255-character limit", len([]rune(name)))
 	if got := service.DispatchFailureMessage(model.ProviderTwitterAds, err, true); got != want {
 		t.Errorf("job result error = %q\nwant               %q", got, want)

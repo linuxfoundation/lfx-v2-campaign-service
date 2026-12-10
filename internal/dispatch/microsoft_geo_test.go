@@ -55,7 +55,8 @@ func msGeoServers(t *testing.T) ([]microsoft.Option, *msGeoCapture) {
 			"Location Id,Bing Display Name,Location Type,Replaces,Status,AdWords Location Id\n"+
 				"200,United Kingdom,Country,,Active,2826\n"+
 				"172,India,Country,,Active,2356\n"+
-				"190,United States,Country,,Active,2840\n")
+				"190,United States,Country,,Active,2840\n"+
+				"164,Spain,Country,,Active,2724\n")
 	}))
 	t.Cleanup(fileSrv.Close)
 
@@ -254,5 +255,25 @@ func TestMicrosoft_UnresolvableGeoTargetCreatesNothing(t *testing.T) {
 	defer mu.Unlock()
 	if len(mutating) != 0 {
 		t.Fatalf("NO mutating call may be issued when a geo target cannot be resolved; got %v", mutating)
+	}
+}
+
+// TestMicrosoft_MadridNameCarriesTheEditionAndRegion (#731): a Madrid edition whose event name has
+// no year is named with the brief's edition year in the Event segment and the region of its first
+// country as the LAST segment, every earlier segment where it was.
+func TestMicrosoft_MadridNameCarriesTheEditionAndRegion(t *testing.T) {
+	opts, _ := msGeoServers(t)
+	d := NewMicrosoftDispatcher(fakeConnReader{conn: activeMicrosoftConn(goodMicrosoftCreds)}, identityEncryptor{}, opts...)
+	brief := testBrief()
+	brief.EventSlug = "kubecon-europe-2027"
+	brief.EventDetails = json.RawMessage(`{"eventName":"KubeCon Europe","registrationUrl":"https://events.example/kc","project":"cncf"}`)
+	cfg := json.RawMessage(`{"microsoftConfig":{"budget":50,"keywords":[{"text":"kubernetes","matchType":"Exact"}],"geoTargets":["ES"]}}`)
+
+	camp, err := d.Dispatch(context.Background(), brief, model.ProviderMicrosoftAds, cfg)
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if want := "LFX | Search Campaign | cncf | KubeCon Europe 2027 | brief-1 | EMEA"; camp.CampaignName != want {
+		t.Errorf("campaign name %q, want %q", camp.CampaignName, want)
 	}
 }
