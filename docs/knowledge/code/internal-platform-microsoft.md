@@ -211,11 +211,13 @@ CHARACTERS, stage segment included. Since #731 `composeName` puts `CampaignInput
 the Event segment when the event name names no year (`nameedition.EventName`) and appends
 `nameregion.OfCodes(GeoTargets)` as the LAST segment, so no earlier segment moves; a name only those
 two additions push past 128 characters keeps the pre-#731 shape (`preEditionName`). The find-first
-looks up the current name and then `preEditionName` in ONE QueryByAccountId read
-(`findCampaignByNames`, priority order), and reuses a campaign found under the earlier name under
-that name, so a create in flight across the deploy is not duplicated. The region comes from the
-request's `geoTargets`, so a retry whose first listed country is in another region composes a
-different name and creates a new campaign. Pinned by `TestComposeName_EditionAndRegion`,
+checks `campaignLookupNames` in ONE QueryByAccountId read (`findCampaignByNames`, priority order):
+the current name, the same name under every other region (`nameregion.All` order; the region comes
+from the request's `geoTargets`, which a retry may change), then `preEditionName`. A campaign found
+under another name is reused under that name, so neither a create in flight across the deploy nor a
+retry whose first country moved region is duplicated; the exact-set geo reconcile then holds a
+reused campaign to the requested countries. Pinned by `TestComposeName_EditionAndRegion`,
+`TestCampaignLookupNames`,
 `TestComposeName_OverTheLimitKeepsTheEarlierShape`, `TestCreateCampaign_EarlierNameReused` and
 `TestCreateCampaign_EarlierNameWithNoIDIsUnconfirmed`. `CampaignInput.StageToken` (ToFU / MoFU / BoFU, from the claimed campaign row's
 funnel stage via the dispatcher — cs-1, migration `000054`) adds the stage segment only for a

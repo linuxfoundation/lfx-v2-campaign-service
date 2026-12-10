@@ -576,8 +576,9 @@ func (d *TwitterDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		// lookup never binds it to slot 1's campaign. The name's Region and Objective segments are
 		// the inputs taken from the request: since #728 the region of GeoTargets' first listed
 		// country, and since #731 the word for the conversion goal (below), so a retry composes the
-		// same name only while both are unchanged. An earlier campaign named Global, or Awareness
-		// without the edition year, is still reused (the client's name fallbacks).
+		// same name only while both are unchanged. A campaign named with the other goal word, or
+		// an earlier one named Global, or Awareness without the edition year, is still reused (the
+		// client's name fallbacks).
 		StageToken: stageToken,
 		Tactic:     tacticToken,
 		SlotToken:  model.SlotNameToken(model.DispatchSlotVersion(ctx)),

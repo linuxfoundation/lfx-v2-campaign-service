@@ -851,15 +851,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// Step 1: idempotency lookup by the deterministic (case-insensitively unique) name,
 	// so a retry returns the existing campaign instead of hitting the duplicate-name
-	// rejection on the create. A campaign an attempt created before #731 carries the earlier
-	// name (preEditionName: no edition year, no Region segment), so that name is checked too,
-	// after the current one and in the same read, and a retry spanning the change reuses that
-	// campaign instead of creating a second one.
-	lookupNames := []string{campaignName}
-	if earlier := preEditionName(in); !strings.EqualFold(earlier, campaignName) {
-		lookupNames = append(lookupNames, earlier)
-	}
-	existingID, matchedName, err := c.findCampaignByNames(ctx, lookupNames)
+	// rejection on the create. Two other names are checked after the current one, in the same
+	// read (campaignLookupNames), so a retry does not create a second paid campaign when its name
+	// differs from the one an earlier attempt composed: the same name under every other region
+	// (the region comes from the request's first listed country, which a retry may change), then
+	// the name an attempt before #731 composed (preEditionName). A campaign found under another
+	// region is then held to the requested countries by the exact-set geo reconcile below.
+	existingID, matchedName, err := c.findCampaignByNames(ctx, campaignLookupNames(in, campaignName))
 	if err != nil {
 		// A CALLER context cancellation/deadline is a clean ABORT: the lookup is a read that
 		// creates nothing, and the create step below never runs, so nothing exists to
@@ -1622,6 +1620,32 @@ func composeName(in CampaignInput) string {
 	return name
 }
 
+// campaignLookupNames lists, in priority order, the names CreateCampaign's find-first checks
+// (#731): current, then the current name's shape under every other region (nameregion.All order),
+// then preEditionName. A name equal (case-insensitively, as Microsoft compares) to one already
+// listed is left out. The extra names cost nothing: findCampaignByNames checks them all against
+// one account read.
+func campaignLookupNames(in CampaignInput, current string) []string {
+	names := []string{current}
+	add := func(n string) {
+		for _, have := range names {
+			if strings.EqualFold(have, n) {
+				return
+			}
+		}
+		names = append(names, n)
+	}
+	// An over-long name falls back to preEditionName (composeName), so the other-region shapes
+	// are only checked when the current name carries a region.
+	if current != preEditionName(in) {
+		for _, r := range nameregion.All() {
+			add(composeNameWith(in, in.EditionYear, r))
+		}
+	}
+	add(preEditionName(in))
+	return names
+}
+
 // preEditionName is the name composeName composed before #731, byte for byte: no edition year and
 // no Region segment.
 func preEditionName(in CampaignInput) string {
@@ -1639,7 +1663,8 @@ func composeNameWith(in CampaignInput, year, region string) string {
 		parts = append(parts, nameedition.EventName(e, year))
 	}
 	// The funnel-stage segment of a labelled campaign (cs-1), between the event and the
-	// suffix. Absent on an unlabelled campaign, so its name keeps the exact legacy shape.
+	// suffix. Absent on an unlabelled campaign; the edition year and the Region segment (#731)
+	// apply to every campaign, labelled or not.
 	if st := sanitizeNamePart(in.StageToken); st != "" {
 		parts = append(parts, st)
 	}

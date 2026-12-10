@@ -1594,10 +1594,10 @@ composes a different name and is not reused by it, as on LinkedIn. Since #731 th
 carries `CampaignInput.EditionYear` when the event name names no year (`nameedition.EventName`,
 the rule LinkedIn uses; the dispatcher reads the year from the stored brief), and the Objective
 segment is `twitterNameObjective(Goal)`: `Conversions` for `WEBSITE_CONVERSIONS`, else `Traffic`,
-instead of a fixed `Awareness`. The first fallback is now `preEditionTwitterCampaignName` (the
-pre-#731 shape: no year, `Awareness`), before the #728 and #587 ones. The objective comes from the
-request's conversion goal, so a retry that changes the goal composes a different name and creates a
-new campaign. A name only the year and objective push past 255 runes keeps the pre-#731 shape. The composed name is also the key `findCampaignByName` reuses a
+instead of a fixed `Awareness`. The fallbacks now start with the current shape under the other
+objective word (the goal comes from the request, so a retry may change it), then
+`preEditionTwitterCampaignName` (the pre-#731 shape: no year, `Awareness`), before the #728 and
+#587 ones. Pinned also by `TestBuildTwitterCampaignName_OverTheLimit`. A name only the year and objective push past 255 runes keeps the pre-#731 shape. The composed name is also the key `findCampaignByName` reuses a
 campaign by on EVERY create: slot 2's name differs from slot 1's, so it never finds slot 1's
 campaign; its line item is then created (and looked up by name) under slot 2's own campaign, and
 the promoted tweet attaches to that line item. The line-item name carries no token: it is scoped

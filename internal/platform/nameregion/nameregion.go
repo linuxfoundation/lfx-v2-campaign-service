@@ -131,6 +131,13 @@ var byCode, byName = func() (map[string]string, map[string]string) {
 	return codes, names
 }()
 
+// All returns the Region segment's vocabulary in a fixed order (a fresh slice each call). Microsoft
+// Ads' create checks a campaign's name under every region in this order when its current name finds
+// nothing (#731), so a retry whose first country moved to another region still finds its campaign.
+func All() []string {
+	return []string{NA, EMEA, APAC, India, LATAM, Global}
+}
+
 // OfCode is the region of an ISO 3166-1 alpha-2 country code; case and surrounding space are
 // ignored. ok is false for a code the table does not list.
 func OfCode(code string) (region string, ok bool) {

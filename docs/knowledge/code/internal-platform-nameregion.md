@@ -18,7 +18,8 @@ The Region segment (3) of the 8-segment campaign name lf-dbt parses by position 
 - `OfCodes(codes)` is the segment for Meta, Reddit and, since #728, X, which receive ISO 3166-1 alpha-2 codes: the
   region of the first code the table lists, `Global` when no country is targeted or none is listed.
   Since #731 Microsoft Ads uses it too, as the LAST segment of its differently shaped name
-  (`LFX | Search Campaign | … | <region>`), so no earlier segment of that name moves.
+  (`LFX | Search Campaign | … | <region>`), so no earlier segment of that name moves. `All()` lists
+  the vocabulary in a fixed order, for Microsoft's find-first to check a name under every region.
 - `OfCode(code)` and `OfName(name)` look one country up by code or by name (case and surrounding
   space ignored). LinkedIn maps its ten resolved URNs to codes (`linkedinGeoCountry`) and any other
   target by its LinkedIn location name (`linkedinLabelRegion`, #720). Unlike `OfCodes`, LinkedIn's

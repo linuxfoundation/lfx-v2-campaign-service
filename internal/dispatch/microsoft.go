@@ -487,13 +487,14 @@ func (d *MicrosoftDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		NameSuffix: model.SlotNameSuffix(brief.ID, model.DispatchSlotVersion(ctx)),
 		// The funnel-stage token of a LABELLED campaign (cs-1), read from the claimed row's
 		// stored stage (model.DispatchLabels), never from the request: a retry of that row
-		// composes the same name, and an unlabelled (legacy) row composes the name it always
-		// had, with no stage segment at all.
+		// composes the same name, and an unlabelled (legacy) row composes no stage segment at
+		// all (the edition year and Region segment below apply to every row, #731).
 		StageToken: microsoftStageToken(model.DispatchLabels(ctx)),
 		// The edition year joins the name's Event segment when the event name has none (#731),
 		// read from the stored brief so a retry composes the same name. The name's Region segment
-		// is the one input taken from the request (GeoTargets above), so a retry composes the
-		// same name only while the first listed country's region is unchanged.
+		// is the one input taken from the request (GeoTargets above); a retry whose first listed
+		// country moved to another region still finds its campaign, because the client's
+		// find-first checks the name under every region.
 		EditionYear: briefEditionYear(brief),
 	}
 

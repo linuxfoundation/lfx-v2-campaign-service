@@ -101,6 +101,15 @@ func TestCreateCampaign_EarlierNameReused(t *testing.T) {
 		{name: "the earlier name differs only in case: reused", upstream: []string{strings.ToUpper(earlier)}, wantID: "500", wantName: earlier, wantEarlierStepMsg: true},
 		{name: "both exist: the current one wins", upstream: []string{earlier, current}, wantID: "501", wantName: current},
 		{name: "an unrelated campaign is not reused", upstream: []string{"LFX | Search Campaign | CNCF | KubeCon | brief-2"}, wantPosted: true, wantID: "321", wantName: current},
+		// The region comes from the request: a retry whose first country moved to another region
+		// still finds the campaign an earlier attempt created (the geo reconcile then holds it to
+		// the requested countries).
+		{name: "created under another region: reused under it", upstream: []string{"LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | EMEA"},
+			wantID: "500", wantName: "LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | EMEA", wantEarlierStepMsg: true},
+		{name: "another region and the pre-#731 name exist: the other region wins", upstream: []string{earlier, "LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | APAC"},
+			wantID: "501", wantName: "LFX | Search Campaign | CNCF | KubeCon 2027 | brief-1 | APAC", wantEarlierStepMsg: true},
+		{name: "another brief's campaign in another region is not reused", upstream: []string{"LFX | Search Campaign | CNCF | KubeCon 2027 | brief-2 | EMEA"},
+			wantPosted: true, wantID: "321", wantName: current},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var lookups atomic.Int32
@@ -154,5 +163,21 @@ func TestCreateCampaign_EarlierNameWithNoIDIsUnconfirmed(t *testing.T) {
 	}
 	if len(posted.Campaigns) != 0 {
 		t.Errorf("a campaign was POSTed: %+v", posted.Campaigns)
+	}
+}
+
+// campaignLookupNames: the current name first, every other region's shape in a fixed order, then the
+// pre-#731 name, with no name listed twice; an over-long name that fell back to the pre-#731 shape
+// checks only itself.
+func TestCampaignLookupNames(t *testing.T) {
+	in := CampaignInput{EventName: "KubeCon", Project: "cncf", NameSuffix: "brief-1", EditionYear: "2027", GeoTargets: []string{"ES"}}
+	const head = "LFX | Search Campaign | cncf | KubeCon 2027 | brief-1 | "
+	want := []string{head + "EMEA", head + "NA", head + "APAC", head + "India", head + "LATAM", head + "Global", "LFX | Search Campaign | cncf | KubeCon | brief-1"}
+	if got := campaignLookupNames(in, composeName(in)); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("campaignLookupNames = %q\nwant %q", got, want)
+	}
+	in.EventName = strings.Repeat("E", 80) // over the limit with the year and region, not without
+	if got := campaignLookupNames(in, composeName(in)); len(got) != 1 || got[0] != preEditionName(in) {
+		t.Errorf("over-long: campaignLookupNames = %q, want only the pre-#731 name", got)
 	}
 }

@@ -2029,15 +2029,20 @@ func legacyTwitterCampaignName(in CampaignInput) string {
 	return composeTwitterCampaignName(in, "", nameregion.Global, nameObjectiveAwareness, targeting)
 }
 
-// twitterCampaignNameFallbacks lists, newest first, the earlier names a campaign for in may carry
-// (before #731, then before #728, then before #587), leaving out any that equal current or an
-// earlier entry. CreateCampaign looks each up when current finds nothing, so a retry spanning any
-// of those changes reuses the campaign an earlier attempt created instead of creating a second
-// one.
+// twitterCampaignNameFallbacks lists the other names a campaign for in may carry, leaving out any
+// that equal current or an earlier entry: first the current shape under the other objective word
+// (the goal comes from the request, so a retry may change it, #731), then, newest first, the names
+// composed before #731, #728 and #587. CreateCampaign looks each up when current finds nothing, so
+// such a retry reuses the campaign an earlier attempt created instead of creating a second one.
 func twitterCampaignNameFallbacks(in CampaignInput, current string) []string {
+	other := nameObjectiveConversions
+	if twitterNameObjective(in.Goal) == nameObjectiveConversions {
+		other = nameObjectiveTraffic
+	}
+	otherObjective := composeTwitterCampaignName(in, in.EditionYear, nameregion.OfCodes(in.GeoTargets), other, targetingSegment(in.Tactic, in.SlotToken))
 	var out []string
 	seen := map[string]bool{current: true}
-	for _, n := range []string{preEditionTwitterCampaignName(in), globalRegionTwitterCampaignName(in), legacyTwitterCampaignName(in)} {
+	for _, n := range []string{otherObjective, preEditionTwitterCampaignName(in), globalRegionTwitterCampaignName(in), legacyTwitterCampaignName(in)} {
 		if !seen[n] {
 			seen[n] = true
 			out = append(out, n)
