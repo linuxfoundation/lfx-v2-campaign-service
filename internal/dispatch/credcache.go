@@ -412,8 +412,8 @@ func isComparable(v any) bool {
 // X's pacer no longer depends on this cache: it is per AD ACCOUNT within the process
 // (twitter.AccountPacers, shared by every client the dispatcher builds), so two projects pointing
 // at the same X ad account, and a client replaced by rotation/TTL/LRU while a caller still holds
-// its predecessor, pace together. Separate replicas do not; see twitter.Client.pace, and the
-// stats-job lease that keeps X's stats jobs to one pod.
+// its predecessor, pace together. Separate replicas do not; see twitter.Client.pace. X's
+// stats-job COUNT is bounded across replicas by the shared ledger (domain.XStatsJobLedger).
 // Other comments point AT this list rather than restating it, so wiring the next provider is a
 // one-site edit.
 //

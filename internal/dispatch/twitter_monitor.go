@@ -175,12 +175,10 @@ func (d *TwitterDispatcher) SubmitAccountReport(ctx context.Context, projectID s
 	if err != nil {
 		return nil, err
 	}
-	// Only the pod owning the account's stats-job lease submits (creates jobs); another pod's
-	// submission fails in the orchestrator's transient class — logged, the saved report still
-	// served, retried on a later read — before contacting X.
-	if lerr := d.ownStatsJobs(ctx, accountID); lerr != nil {
-		return nil, fmt.Errorf("submit x ads account report: %w", lerr)
-	}
+	// Any pod may submit. What bounds the account's monitor jobs is the saved report, in
+	// Postgres: the orchestrator submits only when no report is pending for the key, and a
+	// pending report is collected by its persisted id (CheckAccountReport) on whichever pod
+	// serves the next read — so no job state lives in this process.
 	reportID, start, end, err := client.SubmitAccountCampaignReport(ctx, days)
 	if errors.Is(err, twitter.ErrStatsJobBudget) {
 		// Declined before any job was created; the orchestrator logs it as a skip.

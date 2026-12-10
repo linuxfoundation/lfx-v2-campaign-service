@@ -835,8 +835,8 @@ var _ domain.ArchivedCreativeAssetPruner = (*CreativeAssetRepo)(nil)
 // archivedAssetPruneLockClass is the first key of the two-int advisory lock one prune batch
 // takes: "CAPR". The two-int form is a separate key space from the one-bigint form
 // ClaimCampaignVersion uses, and the class differs from every other two-int class in this package
-// — campaignSlotLockNamespace ("slot"), keywordTargetingLockClass ("RKTW") and statsJobLeaseClass
-// ("XSTJ") — so none of them can collide.
+// — campaignSlotLockNamespace ("slot"), keywordTargetingLockClass ("RKTW"), redditReportLedgerClass
+// ("RRPT") and xStatsJobLedgerClass ("XSJB") — so none of them can collide.
 const archivedAssetPruneLockClass int32 = 0x43415052
 
 // archivedAssetPruneLockKey is the second key: there is one prune lock for the whole cluster.

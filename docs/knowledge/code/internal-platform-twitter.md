@@ -1453,8 +1453,10 @@ batches (`pace`, `reserveStatsJobSlots`) against its account's pacer, so two pro
 connections to the shared LF account — or a cache replacement — cannot interleave writes or
 split a batch. A client without a registry, or without an account id (discovery), paces
 privately. The dispatcher owns the registry, so the scope is the PROCESS; replicas do not share
-it, which is why only the pod holding the per-account stats-job lease (`postgres.StatsJobLease`)
-creates stats jobs; the chart only warns (`NOTES.txt`, #381) above one replica with the flag on.
+it. Any pod may create stats jobs: their number outstanding per account is bounded across
+replicas by the dispatcher's shared ledger (`domain.XStatsJobLedger`), not by the pacer; a
+stats-job POST is not retried on a 429, so a cross-replica burst fails the read (the create
+charged as an unknown job) rather than over-spending.
 `createAudienceJob` reports `maybeCreated` for a failed create that may have committed
 (`createOutcomeAmbiguous`, or any unusable 2xx), and `GetAudienceInsights` counts those as
 `AudienceJobsAbandonedError.Unknown` — also when no job was created before — so the dispatcher

@@ -20,7 +20,7 @@ import (
 // keywordTargetingLockClass is the first key of the two-int advisory lock a keyword-targeting
 // write takes: "RKTW". The two-int form is a separate key space from the one-bigint form
 // ClaimCampaignVersion and the binding lock use, and the class keeps it apart from the X
-// stats-job lease ("XSTJ"), so none of them can collide.
+// stats-job ledger ("XSJB") and the Reddit report ledger ("RRPT"), so none of them can collide.
 const keywordTargetingLockClass int32 = 0x524B5457
 
 const (
@@ -63,11 +63,11 @@ const (
 // behind a default-off flag (REDDIT_KEYWORD_TARGETING_WRITES_ENABLED); it is not bounded
 // structurally.
 //
-// WHY NOT A DEDICATED SESSION, as StatsJobLease uses. That lease holds a few long-lived locks on
-// ONE session outside the pool; here locks are short and per request. Sharing one session means
+// WHY NOT A DEDICATED SESSION (as the retired X stats-job lease used: a few long-lived locks on
+// ONE session outside the pool). Here locks are short and per request. Sharing one session means
 // every lock, poll and unlock across all in-flight writes serializes through it (a pgx.Conn is not
-// safe for concurrent use), and losing it drops every holder's lock at once — the lease's whole
-// recovery machinery for a lock that lives for seconds. A session opened per write instead adds a
+// safe for concurrent use), and losing it drops every holder's lock at once — a whole recovery
+// machinery for a lock that lives for seconds. A session opened per write instead adds a
 // connect (and TLS handshake) to every write and an UNBOUNDED number of connections beyond the
 // pool, outside pool_max_conns, against the server's connection limit. Both trade a bounded,
 // visible pool cost for an unbounded or shared one, so the claim's pooled-connection design is
