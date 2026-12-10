@@ -362,20 +362,54 @@ func TestReplaceEmailBodyKeepingChrome_KeptLegacyImageMovedToTheTopStaysASlot(t 
 	}
 }
 
-func TestRenderImageSlotsInline(t *testing.T) {
-	supplied := []HeaderImage{{Src: "https://f.example/one.png", Alt: `A "quoted" photo`, Link: "https://acme.example/one?a=1&b=2"}, {}}
-	got, unplaced := RenderImageSlotsInline(`<p>Lead</p><p>[Image 1]</p><p>[Image 2: the old promo]</p><p>[Image 3]</p><p>End</p>`, supplied)
-	want := `<p>Lead</p><p><a href="https://acme.example/one?a=1&amp;b=2"><img src="https://f.example/one.png" alt="A &#34;quoted&#34; photo" style="max-width:100%;height:auto;"></a></p><p>End</p>`
-	if got != want {
-		t.Errorf("body =\n%s\nwant\n%s", got, want)
+func TestUnfilledImageSlots(t *testing.T) {
+	supplied := []HeaderImage{{Src: "https://f.example/one.png"}, {}}
+	body := `<p>Lead</p><p>[Image 1]</p><p>[Image 2: the old promo]</p><p>[Image 3]</p><p>[Image 3]</p><p>End</p>`
+	if n := UnfilledImageSlots(body, supplied); n != 2 {
+		t.Errorf("unfilled = %d, want 2 (slot 2 has no Src, slot 3 has no entry; slot 3 named twice counts once)", n)
 	}
-	if unplaced != 2 {
-		t.Errorf("unplaced = %d, want 2 (slot 2 has no Src, slot 3 has no entry)", unplaced)
+	if n := UnfilledImageSlots(`<p>No slots</p>`, nil); n != 0 {
+		t.Errorf("a body without slot lines has %d unfilled slots", n)
 	}
-	if strings.Contains(got, "[Image") {
-		t.Errorf("a slot line reached the body as text: %s", got)
+}
+
+// TestRebuildEmailContent_SlotImagesAreModulesTheNextIssueReads: the full rebuild of a
+// newsletter writes each slot's image as an image module of its own, between the text modules
+// in the slot lines' order, with a supplied image no line names after the content and before the
+// button, and a slot line with no image left out. The round trip holds: reading the rebuilt draft
+// as the previous issue reports those modules as its slots, in order.
+func TestRebuildEmailContent_SlotImagesAreModulesTheNextIssueReads(t *testing.T) {
+	c, _ := rebuildTestServer(t, newsletterDraft())
+	images := []HeaderImage{
+		{Src: "https://f.example/hubfs/email-staging/team.png", Alt: "The team", Link: "https://acme.example/team"},
+		{},
+		{Src: "https://f.example/hubfs/email-staging/extra.png"},
 	}
-	if body, n := RenderImageSlotsInline(`<p>No slots</p>`, nil); body != `<p>No slots</p>` || n != 0 {
-		t.Errorf("a body without slot lines changed: %q, %d", body, n)
+	if _, err := c.RebuildEmailContent(context.Background(), "email-1", RebuildEmailContentInput{
+		BodyHTML:   `<h1>December</h1><p>Lead-in.</p><p>[Image 1]</p><h2>Item</h2><p>About it.</p><p>[Image 2]</p>`,
+		ButtonText: "Read more",
+		ButtonURL:  "https://acme.example/december",
+		ImageSlots: true,
+		BodyImages: images,
+	}); err != nil {
+		t.Fatalf("RebuildEmailContent: %v", err)
+	}
+	widgets, order, _ := savedDraft(t, c)
+	got := strings.Join(order, ",")
+	if !strings.HasPrefix(got, "staging_body,staging_image_1,staging_body_2,staging_image_3,staging_button,") {
+		t.Fatalf("layout = %s\nwant text, slot 1, text, the unnamed slot 3, then the button", got)
+	}
+	for key, w := range widgets {
+		if raw, _ := json.Marshal(w); strings.Contains(string(raw), "[Image") {
+			t.Errorf("module %s carries a slot line as text: %s", key, raw)
+		}
+	}
+
+	issue, err := c.NewestIssueHints(context.Background(), "email-1")
+	if err != nil {
+		t.Fatalf("NewestIssueHints: %v", err)
+	}
+	if len(issue.BodyImages) != 2 || issue.BodyImages[0].Image.Src != images[0].Src || issue.BodyImages[0].Image.Link != images[0].Link || issue.BodyImages[1].Image.Src != images[2].Src {
+		t.Errorf("next issue's slots = %+v, want the two rebuilt image modules in order", issue.BodyImages)
 	}
 }

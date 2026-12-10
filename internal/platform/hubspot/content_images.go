@@ -362,40 +362,98 @@ func slotSectionIDs(key string) (sectionID, columnID string) {
 	return "section-staging-image-" + rest, "col-image-" + rest
 }
 
-// RenderImageSlotsInline is the newsletter's slot lines for a body that is written by the full
-// rebuild (RebuildEmailContent) rather than between a kept header and footer: the rebuild has no
-// previous issue's image modules to keep or replace, so a slot line would otherwise reach the
-// draft as the literal text "[Image N]" and this issue's own images would be lost.
-//
-// Each slot line whose slot has an image of this issue's own (supplied, by slot, with a Src) is
-// written as that image in its place, linked when it has a link; every other slot line is
-// removed. Returns the body and how many slot lines were removed for want of an image: the
-// previous issue's images in those slots cannot be carried over by the rebuild.
-func RenderImageSlotsInline(body string, supplied []HeaderImage) (out string, unplaced int) {
-	pieces := splitAtImageSlots(body)
-	if len(pieces) == 0 {
-		return body, 0
-	}
-	var b strings.Builder
-	for _, p := range pieces {
-		if p.slot == 0 {
-			b.WriteString(p.html)
+// UnfilledImageSlots counts the slots a body's slot lines name that have no image of this
+// issue's own (supplied, by slot, with a Src), each slot once. Under the full rebuild
+// (RebuildEmailContentInput.ImageSlots) those lines are left out, because the rebuild has no
+// previous issue's image to keep in them; the caller tells the operator how many.
+func UnfilledImageSlots(body string, supplied []HeaderImage) int {
+	seen := map[int]bool{}
+	n := 0
+	for _, p := range splitAtImageSlots(body) {
+		if p.slot == 0 || seen[p.slot] {
 			continue
 		}
+		seen[p.slot] = true
 		if p.slot > len(supplied) || strings.TrimSpace(supplied[p.slot-1].Src) == "" {
-			unplaced++
+			n++
+		}
+	}
+	return n
+}
+
+// addSlottedBodySections writes a newsletter body for the full rebuild, slot lines included: each
+// stretch of text between slot lines is its own rich-text module, and each slot line whose slot
+// has an image of this issue's own is that image as its own image module, keyed in the slot
+// family (imageSlotKey), exactly as ReplaceEmailBodyKeepingChrome writes one. Separate modules,
+// not images inside the text: the next issue reads its slots from the image modules between
+// header and footer (contentImagesOf), so an image written into rich text would vanish from it.
+//
+// A slot line with no image is left out (UnfilledImageSlots counts them), and a slot named twice
+// is placed once. A supplied image whose slot no line names follows the content, before the
+// button, as planContentLayout places one. The marker rides the first text module, under
+// bodyWidgetKey, where verifyContentSaved reads it; a body that is only slot lines gets a module
+// holding the marker alone.
+func addSlottedBodySections(widgets map[string]any, sections *[]map[string]any, bodyHTML string, images []HeaderImage) (token string, err error) {
+	bodyHTML = strings.TrimRight(stripStagedMarkers(bodyHTML), " \t\r\n")
+	marker := stagedBodyMarker(bodyHTML)
+	token = strings.TrimSuffix(strings.TrimPrefix(marker, "<!-- "), " -->")
+	taken := func(key string) bool { _, ok := widgets[key]; return ok }
+
+	texts := 0
+	addText := func(html string) {
+		key, sectionID, columnID := bodyWidgetKey, "section-staging-body", "col-body-0"
+		if texts > 0 {
+			key = fmt.Sprintf("%s_%d", bodyWidgetKey, texts+1)
+			sectionID = fmt.Sprintf("section-staging-body-%d", texts+1)
+			columnID = fmt.Sprintf("col-body-%d", texts)
+		}
+		if texts == 0 {
+			html = strings.TrimRight(html, " \t\r\n") + "\n" + marker
+		}
+		texts++
+		widgets[key] = richTextWidget(html, "15px", "20px", "10px", "20px")
+		*sections = append(*sections, makeSection(sectionID, []widgetColumn{{id: columnID, widgets: []string{key}, width: 12}}, defaultSectionStyle))
+	}
+	used := map[int]bool{}
+	addImage := func(slot int) error {
+		used[slot] = true
+		widget, _, werr := bodyImageWidget(images[slot-1])
+		if werr != nil {
+			return werr
+		}
+		key := imageSlotKey(slot, taken)
+		widgets[key] = widget
+		sectionID, columnID := slotSectionIDs(key)
+		*sections = append(*sections, makeSection(sectionID, []widgetColumn{{id: columnID, widgets: []string{key}, width: 12}}, defaultSectionStyle))
+		return nil
+	}
+	hasImage := func(slot int) bool {
+		return slot >= 1 && slot <= len(images) && strings.TrimSpace(images[slot-1].Src) != ""
+	}
+
+	for _, p := range splitAtImageSlots(bodyHTML) {
+		if p.slot == 0 {
+			if strings.TrimSpace(p.html) != "" {
+				addText(p.html)
+			}
 			continue
 		}
-		img := supplied[p.slot-1]
-		alt := strings.TrimSpace(img.Alt)
-		if alt == "" {
-			alt = "Newsletter image"
+		if !hasImage(p.slot) || used[p.slot] {
+			continue
 		}
-		tag := `<img src="` + html.EscapeString(strings.TrimSpace(img.Src)) + `" alt="` + html.EscapeString(alt) + `" style="max-width:100%;height:auto;">`
-		if link := strings.TrimSpace(img.Link); link != "" {
-			tag = `<a href="` + html.EscapeString(link) + `">` + tag + `</a>`
+		if err := addImage(p.slot); err != nil {
+			return "", err
 		}
-		b.WriteString("<p>" + tag + "</p>")
 	}
-	return b.String(), unplaced
+	if texts == 0 {
+		addText("")
+	}
+	for slot := 1; slot <= len(images); slot++ {
+		if hasImage(slot) && !used[slot] {
+			if err := addImage(slot); err != nil {
+				return "", err
+			}
+		}
+	}
+	return token, nil
 }

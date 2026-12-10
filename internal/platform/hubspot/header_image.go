@@ -35,51 +35,33 @@ func (c *Client) LeadingHeaderImage(ctx context.Context, id string) (HeaderImage
 	if err != nil {
 		return HeaderImage{}, false, err
 	}
-	var ec emailContent
-	if uerr := json.Unmarshal(raw, &ec); uerr != nil {
+	var doc rawEmailContent
+	if uerr := json.Unmarshal(raw, &doc); uerr != nil {
 		return HeaderImage{}, false, fmt.Errorf("hubspot: decode email %s draft content: %w", id, uerr)
 	}
-	img, ok := ec.leadingHeaderImage()
+	img, ok := draftHeaderImage(doc.Content)
 	return img, ok, nil
 }
 
-// leadingHeaderImage draws the header boundary headerEndIndex does: a slot image this service
-// placed (isSlotImageKey) is content, wherever it sits, so a headerless issue that opens with
-// [Image 1] reports no header rather than offering that photo as both the header and slot 1.
-func (ec emailContent) leadingHeaderImage() (HeaderImage, bool) {
-	for _, key := range ec.layoutOrder() {
-		if isSlotImageKey(key) {
-			return HeaderImage{}, false
-		}
-		rawWidget, ok := ec.Content.Widgets[key]
-		if !ok {
-			continue
-		}
-		var w widgetBody
-		if json.Unmarshal(rawWidget, &w) != nil {
-			continue
-		}
-		if _, isRichText := w.html(); isRichText {
-			return HeaderImage{}, false
-		}
-		rawImg, hasImg := w.Body["img"]
-		if !hasImg {
-			continue
-		}
-		var img struct {
-			Src string `json:"src"`
-			Alt string `json:"alt"`
-		}
-		if json.Unmarshal(rawImg, &img) != nil || strings.TrimSpace(img.Src) == "" {
-			continue
-		}
-		link := ""
-		if rawLink, hasLink := w.Body["link"]; hasLink {
-			_ = json.Unmarshal(rawLink, &link)
-		}
-		return HeaderImage{Src: strings.TrimSpace(img.Src), Alt: strings.TrimSpace(img.Alt), Link: strings.TrimSpace(link)}, true
+// draftHeaderImage is the header image a draft opens with, by the WRITER's boundary: the
+// image headerEndIndex reports for the sections above the footer run (all of them when there is
+// none). One rule for both sides, so what the picker offers as "last issue's header" is exactly
+// what ReplaceEmailBodyKeepingChrome keeps as the header: a slot image, an image sharing its
+// section with text, a two-column row and a second image are content, never header.
+func draftHeaderImage(content map[string]json.RawMessage) (HeaderImage, bool) {
+	layout, err := decodeChromeLayout(content)
+	if err != nil {
+		return HeaderImage{}, false
 	}
-	return HeaderImage{}, false
+	end := footerStartIndex(layout.sections, layout.widgets)
+	if end < 0 {
+		end = len(layout.sections)
+	}
+	_, img := headerEndIndex(layout.sections[:end], layout.widgets)
+	if img == nil || img.Src == "" {
+		return HeaderImage{}, false
+	}
+	return *img, true
 }
 
 // NewestIssue is what one read of a brand's newest issue tells the newsletter surface.
@@ -117,6 +99,6 @@ func (c *Client) NewestIssueHints(ctx context.Context, id string) (NewestIssue, 
 	var doc rawEmailContent
 	_ = json.Unmarshal(raw, &doc)
 	out := NewestIssue{Blocks: ec.htmlBlocks(), BodyImages: contentImageHints(doc.Content)}
-	out.Header, out.HasHeader = ec.leadingHeaderImage()
+	out.Header, out.HasHeader = draftHeaderImage(doc.Content)
 	return out, nil
 }

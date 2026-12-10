@@ -136,6 +136,11 @@ type hubspotRec struct {
 	// abVariantFails makes the ab-test/create-variation endpoint return 429, exercising the
 	// best-effort contract: a failed variant must not fail the dispatch.
 	abVariantFails bool
+	// abVariantRefused makes ab-test/create-variation answer a DEFINITE 400 (nothing created),
+	// where abVariantFails's 429 is ambiguous (hubspot.IsUnconfirmed). createVariationCalls
+	// counts the creation requests.
+	abVariantRefused     bool
+	createVariationCalls int
 	// variantContentFails makes a content write to the variant (id "998") answer 500: the
 	// variant exists but could not be finished.
 	variantContentFails bool
@@ -605,8 +610,16 @@ func hubspotServer(t *testing.T) (*httptest.Server, *hubspotRec) {
 			_ = json.Unmarshal(raw, &body)
 			rec.mu.Lock()
 			rec.sawCreateVariation = true
+			rec.createVariationCalls++
 			rec.createVariationBody = body
 			fails := rec.abVariantFails
+			refused := rec.abVariantRefused
+			if refused {
+				rec.mu.Unlock()
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, `{"status":"error","message":"this email cannot have a variation"}`)
+				return
+			}
 			if !fails {
 				// HubSpot makes the variant as a copy of the parent as it stands: the clone's
 				// widgets and layout after its own content apply, chrome included.
@@ -2593,4 +2606,11 @@ func TestHubSpot_AFailedSubjectIsNotRecordedAsStagedCopy(t *testing.T) {
 	if resultContentStaged(t, camp) {
 		t.Error("result contentStaged = true although the subject write failed")
 	}
+}
+
+// CreateVariationCalls counts the A/B variant creation requests, under the lock.
+func (r *hubspotRec) CreateVariationCalls() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.createVariationCalls
 }

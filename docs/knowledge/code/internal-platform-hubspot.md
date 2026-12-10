@@ -716,13 +716,17 @@ so when that issue dropped or reordered slots the plain key can belong to a kept
 gets a letter suffix (`staging_image_2_a`), and the section ids follow the key, so no two sections
 place one widget. `headerEndIndex` reads a `staging_image_` module (`isSlotImageKey`) as content,
 never header: an issue with no header whose body opened with `[Image 1]` would otherwise hand that
-image to the next issue as its header. The reader draws the same boundary: `leadingHeaderImage`
-(behind `LeadingHeaderImage` and `NewestIssueHints`) stops at a slot image, so the picker never
-offers one photo as both "last issue's header" and slot 1. A KEPT image under a key this service
+image to the next issue as its header. The reader uses the SAME function: `draftHeaderImage`
+(behind `LeadingHeaderImage` and `NewestIssueHints`) is the image `headerEndIndex` reports for the
+sections above the footer run, so a slot image, an image sharing its section with text, an image
+beside text in a two-column row and a second image are content on both sides, and the picker can
+never offer as "last issue's header" anything the writer would not keep as the header. A KEPT image under a key this service
 did not write (a hand-built issue's module) that the body places above every text block of a draft
 with no header image is re-keyed into the slot family (`imageSlotSection`, `aboveText`), for the
-same reason; anywhere else a kept image keeps its key. `RenderImageSlotsInline` writes slot lines as
-inline images (or removes them) for a body that goes through the full rebuild instead.
+same reason; anywhere else a kept image keeps its key. A body that goes through the full rebuild
+instead (`RebuildEmailContentInput.ImageSlots`) has its slots written as image modules of the same
+family (`addSlottedBodySections`), so the next issue reads them as slots too; `UnfilledImageSlots`
+counts the slot lines it had to leave out.
 `NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:
 the image and its `Position`, 0..1 among the text blocks) for the surface to draw the slot lines
 at the same places. Tests: `content_images_test.go`.

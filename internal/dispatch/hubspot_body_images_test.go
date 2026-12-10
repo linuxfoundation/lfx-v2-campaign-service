@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -253,10 +254,11 @@ func seedFooterlessNewsletterWithPhoto(rec *hubspotRec) {
 	rec.layout = []string{"logo", "old_item", "old_photo"}
 }
 
-// TestHubSpot_FooterlessNewsletterWritesItsSlotImagesInline: the full rebuild has no previous
+// TestHubSpot_FooterlessNewsletterWritesItsSlotImagesAsModules: the full rebuild has no previous
 // issue's image modules to keep, so a slot line with an image of this issue's own is written as
-// that image, and the literal "[Image N]" never reaches the draft.
-func TestHubSpot_FooterlessNewsletterWritesItsSlotImagesInline(t *testing.T) {
+// that image in an image module of its own, where the next issue reads its slots from. Never the
+// literal "[Image N]", and never an image buried in the text.
+func TestHubSpot_FooterlessNewsletterWritesItsSlotImagesAsModules(t *testing.T) {
 	srv, rec := hubspotServer(t)
 	seedFooterlessNewsletterWithPhoto(rec)
 	assets := storedHeaderImage(t)
@@ -264,7 +266,7 @@ func TestHubSpot_FooterlessNewsletterWritesItsSlotImagesInline(t *testing.T) {
 	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
 	d.SetCreativeAssetRepo(assets)
 
-	cfg := bodyImageCfgPrefix + `,"bodyImages":[{"assetId":"` + headerAssetID + `","alt":"The November team"}]}}`
+	cfg := bodyImageCfgPrefix + `,"bodyImages":[{"assetId":"` + headerAssetID + `","alt":"The November team","link":"https://acme.example/team"}]}}`
 	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
@@ -273,16 +275,19 @@ func TestHubSpot_FooterlessNewsletterWritesItsSlotImagesInline(t *testing.T) {
 	if len(uploads) != 1 {
 		t.Fatalf("file uploads = %v, want the slot image hosted once", uploads)
 	}
-	_, bodies := draftState(rec)
-	all := ""
-	for _, b := range bodies {
-		all += b
+	layout, bodies := draftState(rec)
+	joined := strings.Join(layout, ",")
+	if !strings.Contains(joined, "staging_body,staging_image_1,staging_body_2") {
+		t.Fatalf("layout = %s, want the slot image as its own module between the text modules", joined)
 	}
-	if strings.Contains(all, "[Image") {
-		t.Errorf("a slot line reached the rebuilt draft as text: %v", bodies)
+	src, alt, link := headerImageOf(t, rec, "staging_image_1")
+	if !strings.Contains(src, "/email-staging/"+uploads[0]) || alt != "The November team" || link != "https://acme.example/team" {
+		t.Errorf("slot 1 = %q / %q / %q, want the hosted upload with its alt and link", src, alt, link)
 	}
-	if !strings.Contains(all, "/email-staging/"+uploads[0]) || !strings.Contains(all, `alt="The November team"`) {
-		t.Errorf("the slot's own image is not in the rebuilt body: %v", bodies)
+	for key, b := range bodies {
+		if strings.Contains(b, "[Image") || strings.Contains(b, "<img") {
+			t.Errorf("module %s carries the slot in its text: %q", key, b)
+		}
 	}
 	for _, w := range resultWarnings(t, camp) {
 		if strings.Contains(w, "image slot") {
@@ -312,11 +317,139 @@ func TestHubSpot_FooterlessNewsletterSaysWhichSlotsWereLeftOut(t *testing.T) {
 	}
 	found := false
 	for _, w := range resultWarnings(t, camp) {
-		if w == newsletterSlotsNotKeptWarning(1) {
+		if w == newsletterSlotsNotKeptWarning(1, false) {
 			found = true
 		}
 	}
 	if !found {
 		t.Errorf("warnings = %v, want the slots-left-out warning", resultWarnings(t, camp))
+	}
+}
+
+// TestHubSpot_NewsletterResolvesOneAssetOnceAcrossSlotsAndHero: one stored photo named by the
+// hero and by all ten slots, in four of uuid.Parse's spellings, is read, held and charged against
+// the memory budget once, and uploaded once. The budget here holds that photo once and not twice,
+// so charging it per slot refuses the stage.
+func TestHubSpot_NewsletterResolvesOneAssetOnceAcrossSlotsAndHero(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletterWithTwoPhotos(rec)
+	assets := storedHeaderImage(t)
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+	d.SetCreativeAssetRepo(assets)
+	d.SetAssetReserver(NewAssetReserver(assets.asset.ByteSize+assets.asset.ByteSize/2, 50*time.Millisecond))
+
+	lower := strings.ToLower(headerAssetID)
+	spellings := []string{headerAssetID, lower, "{" + lower + "}", "urn:uuid:" + lower, strings.ReplaceAll(lower, "-", "")}
+	entries := make([]string, 0, maxBodyImages)
+	for i := 0; i < maxBodyImages; i++ {
+		entries = append(entries, `{"assetId":"`+spellings[i%len(spellings)]+`"}`)
+	}
+	cfg := bodyImageCfgPrefix + `,"heroAssetId":"` + headerAssetID + `","bodyImages":[` + strings.Join(entries, ",") + `]}}`
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("one image named eleven times must fit a budget that holds it once: %v", err)
+	}
+	if !resultContentStaged(t, camp) {
+		t.Error("contentStaged = false")
+	}
+	if n := len(assets.calls); n != 1 {
+		t.Errorf("asset reads = %d (%v), want the one asset read once", n, assets.calls)
+	}
+	if uploads := rec.FileUploads(); len(uploads) != 1 {
+		t.Errorf("file uploads = %v, want the one asset uploaded once and shared by the hero and every slot", uploads)
+	}
+}
+
+// TestHubSpot_FooterlessNewsletterVariantSaysWhichOfItsSlotsWereLeftOut: variant B's own body
+// can name a slot the issue's does not; under the rebuild that slot is left out of B too, and
+// the operator is told about B, not only about A.
+func TestHubSpot_FooterlessNewsletterVariantSaysWhichOfItsSlotsWereLeftOut(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedFooterlessNewsletterWithPhoto(rec)
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := `{"hubspotConfig":{"sourceEmailId":"555","subject":"Acme Newsletter: November","previewText":"November preview",` +
+		`"bodyHtml":"<h1>Acme Newsletter: November</h1><p>Lead-in.</p>","abTestEnabled":true,` +
+		`"bodyHtmlB":"<h1>November at Acme</h1><p>[Image 1]</p><p>[Image 2]</p><p>Lead-in.</p>"}}`
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	want := newsletterSlotsNotKeptWarning(2, true)
+	found := false
+	for _, w := range resultWarnings(t, camp) {
+		if w == want {
+			found = true
+		}
+		if w == newsletterSlotsNotKeptWarning(2, false) || w == newsletterSlotsNotKeptWarning(1, false) {
+			t.Errorf("the issue's own body names no slot, so no issue warning is due: %q", w)
+		}
+	}
+	if !found {
+		t.Errorf("warnings = %v, want %q", resultWarnings(t, camp), want)
+	}
+}
+
+// TestHubSpot_NewsletterVariantCreationThatIsNotConfirmedIsReportedOnce: HubSpot's answer to
+// the variant creation is ambiguous (a 429 on a mutating request), so a variant may exist that the
+// result cannot name. The operator is told to check before sending, and the creation is not
+// attempted again by the fallback, which would make a second variant. Both paths: a footerless
+// clone (the rebuild) and a clone with chrome.
+func TestHubSpot_NewsletterVariantCreationThatIsNotConfirmedIsReportedOnce(t *testing.T) {
+	for name, seed := range map[string]func(*hubspotRec){
+		"footerless":  seedFooterlessNewsletterWithPhoto,
+		"kept chrome": func(rec *hubspotRec) { seedNewsletter(rec, "Acme Foundation") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, rec := hubspotServer(t)
+			seed(rec)
+			rec.abVariantFails = true
+			aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+			d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+			cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B",`, 1)
+			camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+			if err != nil {
+				t.Fatalf("an unconfirmed variant must not fail the dispatch: %v", err)
+			}
+			if n := rec.CreateVariationCalls(); n != 1 {
+				t.Errorf("variant creation requests = %d, want 1: a second attempt could make a second variant", n)
+			}
+			n := 0
+			for _, w := range resultWarnings(t, camp) {
+				if w == abVariantUnconfirmedWarning {
+					n++
+				}
+			}
+			if n != 1 {
+				t.Errorf("warnings = %v, want the unconfirmed-variant warning once", resultWarnings(t, camp))
+			}
+		})
+	}
+}
+
+// TestHubSpot_NewsletterVariantCreationRefusedOutrightIsNotRetried: a definite refusal created
+// nothing, so it needs no warning, and the fallback does not try the creation again.
+func TestHubSpot_NewsletterVariantCreationRefusedOutrightIsNotRetried(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedFooterlessNewsletterWithPhoto(rec)
+	rec.abVariantRefused = true
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B",`, 1)
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if n := rec.CreateVariationCalls(); n != 1 {
+		t.Errorf("variant creation requests = %d, want 1", n)
+	}
+	for _, w := range resultWarnings(t, camp) {
+		if w == abVariantUnconfirmedWarning {
+			t.Errorf("a definite refusal created nothing; got %q", w)
+		}
 	}
 }

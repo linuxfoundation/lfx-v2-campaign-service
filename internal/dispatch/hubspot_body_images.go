@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
@@ -25,7 +27,13 @@ const maxBodyImages = 10
 // resolveImageAsset's rules, so a wrong id refuses the dispatch with nothing cloned. Each
 // entry's AssetID is replaced with the canonical uuid. The returned release func releases every
 // reservation taken; on failure they are released here and it is a no-op.
-func (d *HubSpotDispatcher) resolveBodyImageAssets(ctx context.Context, brief *model.CampaignBrief, cfg *hubspotConfig) ([]*model.CreativeAsset, func(), error) {
+//
+// One asset is resolved, held and charged against the shared memory budget ONCE, however many
+// slots name it and whichever of uuid.Parse's spellings each uses, as meta.go's variants are:
+// ten slots naming one 3 MB photo hold 3 MB, not 30, and a config cannot be refused for
+// "exceeding" the budget with one image. hero is the stored hero asset already resolved for
+// this dispatch, or nil; a slot naming it shares that resolution too.
+func (d *HubSpotDispatcher) resolveBodyImageAssets(ctx context.Context, brief *model.CampaignBrief, cfg *hubspotConfig, hero *model.CreativeAsset) ([]*model.CreativeAsset, func(), error) {
 	noop := func() {}
 	if len(cfg.BodyImages) == 0 {
 		return nil, noop, nil
@@ -40,7 +48,20 @@ func (d *HubSpotDispatcher) resolveBodyImageAssets(ctx context.Context, brief *m
 			r()
 		}
 	}
+	byID := map[string]*model.CreativeAsset{}
+	if hero != nil {
+		byID[hero.ID] = hero
+	}
 	for i := range cfg.BodyImages {
+		// Canonical before it is a cache key: an unparseable id falls through to
+		// resolveImageAsset, which refuses it with the field's name.
+		if parsed, perr := uuid.Parse(strings.TrimSpace(cfg.BodyImages[i].AssetID)); perr == nil {
+			if known, seen := byID[parsed.String()]; seen {
+				assets[i] = known
+				cfg.BodyImages[i].AssetID = known.ID
+				continue
+			}
+		}
 		field := fmt.Sprintf("hubspotConfig.bodyImages[%d].assetId", i)
 		asset, release, err := d.resolveImageAsset(ctx, brief, field, cfg.BodyImages[i].AssetID)
 		if err != nil {
@@ -52,6 +73,7 @@ func (d *HubSpotDispatcher) resolveBodyImageAssets(ctx context.Context, brief *m
 		}
 		releases = append(releases, release)
 		assets[i] = asset
+		byID[asset.ID] = asset
 		cfg.BodyImages[i].AssetID = asset.ID
 	}
 	return assets, releaseAll, nil
@@ -64,9 +86,16 @@ func (d *HubSpotDispatcher) resolveBodyImageAssets(ctx context.Context, brief *m
 //
 // Best-effort, as uploadHeroImage is: a slot whose image could not be hosted keeps the previous
 // issue's image, and the operator is told which one and why.
-func hostBodyImages(ctx context.Context, client *hubspot.Client, images []hubspotBodyImage, assets []*model.CreativeAsset) ([]hubspot.HeaderImage, []string) {
+//
+// One stored asset is uploaded ONCE: slots naming the same asset share its hosted copy, and so
+// does a slot naming the hero's asset (hostedByAsset, seeded by the caller with the hero's
+// hosted URL). Ten slots of one photo are one file in the portal, not ten.
+func hostBodyImages(ctx context.Context, client *hubspot.Client, images []hubspotBodyImage, assets []*model.CreativeAsset, hostedByAsset map[string]string) ([]hubspot.HeaderImage, []string) {
 	if len(images) == 0 {
 		return nil, nil
+	}
+	if hostedByAsset == nil {
+		hostedByAsset = map[string]string{}
 	}
 	out := make([]hubspot.HeaderImage, len(images))
 	var warnings []string
@@ -78,6 +107,8 @@ func hostBodyImages(ctx context.Context, client *hubspot.Client, images []hubspo
 		}
 		imageURL := strings.TrimSpace(entry.ImageURL)
 		switch {
+		case asset != nil && hostedByAsset[asset.ID] != "":
+			out[i].Src = hostedByAsset[asset.ID]
 		case asset != nil:
 			stem := fmt.Sprintf("newsletter-image-%d", i+1)
 			if len(asset.Checksum) >= 12 {
@@ -91,6 +122,7 @@ func hostBodyImages(ctx context.Context, client *hubspot.Client, images []hubspo
 				continue
 			}
 			out[i].Src = hosted
+			hostedByAsset[asset.ID] = hosted
 		case imageURL != "":
 			hosted, err := client.UploadImage(ctx, imageURL)
 			if err != nil {

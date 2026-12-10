@@ -36,13 +36,22 @@ const newsletterVariantUnfinishedWarning = "Variant B could not be finished and 
 // newsletterSlotsNotKeptWarning is told when a newsletter is written by the full rebuild (its
 // previous issue has no footer to keep) and some of its [Image N] slot lines had no image of this
 // issue's own: the rebuild cannot carry the previous issue's images over, so those slots are
-// left out (hubspot.RenderImageSlotsInline).
-func newsletterSlotsNotKeptWarning(n int) string {
-	if n == 1 {
-		return "One image slot had no image of this issue's own and was left out: the previous issue's layout could not be kept, so its image could not be carried over. Add it in the HubSpot editor if it is needed."
+// left out (hubspot.UnfilledImageSlots). variant names variant B's own body.
+func newsletterSlotsNotKeptWarning(n int, variant bool) string {
+	where := ""
+	if variant {
+		where = "In variant B, "
 	}
-	return fmt.Sprintf("%d image slots had no image of this issue's own and were left out: the previous issue's layout could not be kept, so its images could not be carried over. Add them in the HubSpot editor if they are needed.", n)
+	if n == 1 {
+		return where + "one image slot had no image of this issue's own and was left out: the previous issue's layout could not be kept, so its image could not be carried over. Add it in the HubSpot editor if it is needed."
+	}
+	return where + fmt.Sprintf("%d image slots had no image of this issue's own and were left out: the previous issue's layout could not be kept, so its images could not be carried over. Add them in the HubSpot editor if they are needed.", n)
 }
+
+// abVariantUnconfirmedWarning is told when HubSpot's answer to an A/B variant creation was
+// ambiguous (hubspot.IsUnconfirmed: a timeout, a 5xx, a 2xx with no id): a variant may exist
+// that this result cannot name, and it must not be sent unreviewed.
+const abVariantUnconfirmedWarning = "HubSpot did not confirm whether variant B of the A/B test was created. Open the draft in the HubSpot editor before sending: if a variant B exists, finish it or turn the A/B test off."
 
 const newsletterStandardFooterWarning = "The previous issue has no footer this service recognises, so the draft carries the standard Linux Foundation footer instead of the brand's own. Check the footer, the social links and the \"sent by\" line in the HubSpot editor before sending."
 
@@ -171,15 +180,22 @@ func newsletterBodyInput(cfg hubspotConfig, hostedHeaderURL string, bodyImages [
 }
 
 // createABVariantOf creates a native HubSpot A/B test variant of a draft, or returns nil (logged)
-// when HubSpot refuses: the issue then proceeds as a single email.
-func createABVariantOf(ctx context.Context, client *hubspot.Client, parentID, parentName string) *hubspot.Email {
+// when HubSpot refuses: the email then proceeds as a single email. When the refusal is not
+// definite (hubspot.IsUnconfirmed) a variant may exist anyway, so the warning says to check the
+// draft before sending (abVariantUnconfirmedWarning); a definite refusal needs none.
+func createABVariantOf(ctx context.Context, client *hubspot.Client, parentID, parentName string) (*hubspot.Email, string) {
 	variant, err := client.CreateABTestVariant(ctx, parentID, parentName+abVariantNameSuffix)
 	if err != nil {
-		slog.WarnContext(ctx, "could not create a HubSpot A/B test variant of the newsletter issue; it proceeds as a single email",
+		if hubspot.IsUnconfirmed(err) {
+			slog.WarnContext(ctx, "the HubSpot A/B test variant creation was not confirmed; a variant may exist and the operator is told to check",
+				"email_id", parentID, "error", err)
+			return nil, abVariantUnconfirmedWarning
+		}
+		slog.WarnContext(ctx, "could not create a HubSpot A/B test variant; it proceeds as a single email",
 			"email_id", parentID, "error", err)
-		return nil
+		return nil, ""
 	}
-	return variant
+	return variant, ""
 }
 
 // createNewsletterABVariant writes a newsletter issue's A/B variant, which createABVariantOf made

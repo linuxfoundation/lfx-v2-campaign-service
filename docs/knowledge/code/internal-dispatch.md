@@ -3419,8 +3419,11 @@ Six things follow from that, each decided in `Dispatch`:
   `maxBodyImages`, newsletter only) names this issue's own image per slot. For a newsletter with
   `bodyHtml` (the only write that has slots), stored assets are
   resolved PRE-CREATE by `resolveBodyImageAssets` (`hubspot_body_images.go`), under
-  `resolveImageAsset`'s rules, the same ones `heroAssetId` takes; `hostBodyImages` then uploads
-  each (bytes through `UploadImageBytes`, a URL through `UploadImage`) and
+  `resolveImageAsset`'s rules, the same ones `heroAssetId` takes. One asset is resolved, held and
+  charged against the shared memory budget ONCE, keyed by its canonical uuid, however many slots
+  name it (in whichever spelling) and whether or not the hero names it too, as `meta.go`'s
+  variants are; `hostBodyImages` then uploads each asset once (bytes through `UploadImageBytes`,
+  a URL through `UploadImage`; a slot naming the hero's asset reuses the hero's hosted copy) and
   `applyNewsletterContent` passes the hosted images as `ReplaceEmailBodyInput.BodyImages`, so
   the chrome writer keeps every slot's previous image unless this issue supplied one
   (`internal/platform/hubspot/content_images.go`). A slot whose image could not be hosted keeps
@@ -6247,8 +6250,22 @@ targeting leaves them unread; other keys untouched), which the service persists.
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
-no previous issue's image modules to keep or replace. Its `[Image N]` slot lines are rendered by
-`hubspot.RenderImageSlotsInline` before the rebuild, for the issue and for its A/B variant: a slot
-with an image of this issue's own (`bodyImages`, hosted) becomes that image in place, linked when
-it has a link; every other slot line is removed, and the operator is told how many
-(`newsletterSlotsNotKeptWarning`). Never the literal "[Image N]" text in the draft.
+no previous issue's image modules to keep or replace. `applyEmailContentWithHero` takes the slots
+(`rebuildSlots`) and the rebuild writes the body slot-aware (`RebuildEmailContentInput.ImageSlots`,
+`addSlottedBodySections`), for the issue and for its A/B variant: each stretch of text is its own
+rich-text module, and a slot with an image of this issue's own (`bodyImages`, hosted) is that image
+as an image module of its own, keyed in the slot family, in the slot line's place; a supplied image
+no line names follows the content, before the button. Separate modules, not images inside the text:
+the next issue reads its slots from the image modules between header and footer, so the round trip
+holds. A slot line with no image is left out and the operator is told how many
+(`hubspot.UnfilledImageSlots`, `newsletterSlotsNotKeptWarning`), for variant B's own body as well
+as the issue's. Never the literal "[Image N]" text in the draft.
+
+### A/B variant creation outcomes
+
+`createABVariantOf` (both the newsletter and the event path) tells a definite refusal, which
+created nothing and is logged only, from an ambiguous one (`hubspot.IsUnconfirmed`: a timeout, a
+5xx or 429, a 2xx with no id), after which a variant may exist that the result cannot name: that
+adds `abVariantUnconfirmedWarning`, telling the operator to check the draft before sending. A
+newsletter's variant creation is attempted once (`newsletterVariantTried`); a failed or unconfirmed
+one is not retried by the event path, which would make a second variant from the issue.
