@@ -147,8 +147,8 @@ func OfName(name string) (region string, ok bool) {
 }
 
 // OfCodes is the Region segment for a campaign targeting codes, in order: the region of the first
-// code the table lists, so the primary country decides. Global when no country is targeted or none
-// is listed.
+// code the table lists: a code the table does not list is passed over, so the first LISTED country
+// decides. Global when no country is targeted or none is listed.
 func OfCodes(codes []string) string {
 	for _, c := range codes {
 		if r, ok := OfCode(c); ok {

@@ -19,7 +19,9 @@ The Region segment (3) of the 8-segment campaign name lf-dbt parses by position 
   region of the first code the table lists, `Global` when no country is targeted or none is listed.
 - `OfCode(code)` and `OfName(name)` look one country up by code or by name (case and surrounding
   space ignored). LinkedIn maps its ten resolved URNs to codes (`linkedinGeoCountry`) and any other
-  target by its LinkedIn location name (`linkedinLabelRegion`, #720).
+  target by its LinkedIn location name (`linkedinLabelRegion`, #720). Unlike `OfCodes`, LinkedIn's
+  `linkedinRegion` reads only its first target with a URN, so an unlisted first target is `Global`
+  there even when a later one is listed; that is #720's behaviour, kept unchanged.
 
 The table covers every country self-serve's `BRIEF_GEO_REGION` (lfx-self-serve#6865) may suggest,
 its regions folded into the name vocabulary self-serve's Google convention name writes

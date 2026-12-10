@@ -2781,7 +2781,8 @@ var linkedinGeoCountry = map[string]string{
 
 // linkedinRegion is the Region segment (#587): the region of the first geo target that carries a
 // URN — the first one the campaign actually targets, since CreateCampaign drops a target the
-// resolver left without one — as Meta and Reddit take the primary country.
+// resolver left without one. Unlike Meta and Reddit, which since #726 pass over a country the
+// nameregion table does not list (nameregion.OfCodes), only that first target decides, as since #720.
 // Its URN is looked up in linkedinGeoCountry first; a URN outside it (any country or city picked
 // from LinkedIn's location search) is named from its LinkedIn location name instead (#720,
 // linkedinLabelRegion), so a Spain or Madrid target is EMEA rather than Global. "Global" when
