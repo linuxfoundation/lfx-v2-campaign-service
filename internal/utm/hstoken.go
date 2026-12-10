@@ -49,7 +49,7 @@ func EncodeQuery(q url.Values, hsToken string) string {
 	if tok == "" {
 		return q.Encode()
 	}
-	keys := make([]string, 0, len(q)+1)
+	keys := make([]string, 0, len(q))
 	for k := range q {
 		if k != "utm_campaign" {
 			keys = append(keys, k)
