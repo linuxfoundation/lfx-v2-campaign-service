@@ -1,7 +1,7 @@
 ---
 type: "Go Package"
 title: "internal/platform/nameregion"
-description: "The one country-to-region table behind the Region segment of the Meta, Reddit and LinkedIn campaign names: an ISO code or a country name to NA, EMEA, APAC, India or LATAM, and Global when no targeted country is listed."
+description: "The one country-to-region table behind the Region segment of the Meta, Reddit, LinkedIn and X campaign names: an ISO code or a country name to NA, EMEA, APAC, India or LATAM, and Global when no targeted country is listed."
 resource: "internal/platform/nameregion"
 tags:
   - platform-client
@@ -15,7 +15,7 @@ timestamp: "2026-12-09T00:00:00Z"
 The Region segment (3) of the 8-segment campaign name lf-dbt parses by position comes from one table
 (#726), so every platform reports a country under one region:
 
-- `OfCodes(codes)` is the segment for Meta and Reddit, which receive ISO 3166-1 alpha-2 codes: the
+- `OfCodes(codes)` is the segment for Meta, Reddit and, since #728, X, which receive ISO 3166-1 alpha-2 codes: the
   region of the first code the table lists, `Global` when no country is targeted or none is listed.
 - `OfCode(code)` and `OfName(name)` look one country up by code or by name (case and surrounding
   space ignored). LinkedIn maps its ten resolved URNs to codes (`linkedinGeoCountry`) and any other
@@ -34,3 +34,7 @@ Before #726 Meta and Reddit each kept a 22-country `geoToRegion`, so Portugal, P
 most other countries were named `Global`. A country those maps listed keeps its region, so only names
 that read `Global` change. Neither platform looks a campaign up by this name on create (Reddit never
 does; Meta only with `ReconcileByName`, which no caller sets), so the change cannot split a retry.
+
+X joined in #728: before, its names always read `Global`. Unlike Meta and Reddit, X reuses a
+campaign by this name on every create (`findCampaignByName`), so its create also looks the
+pre-#728 `Global` name up when the new name finds nothing, and reuses that campaign under it.
