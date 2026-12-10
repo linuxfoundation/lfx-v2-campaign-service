@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -146,7 +147,7 @@ func TestLiveNewVersionClaimRefusesAVersionAConcurrentRequestUsedAndDeleted(t *t
 		t.Fatalf("soft-delete the winner's campaign: %v", err)
 	}
 
-	claimed, row, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 2, uuid.NewString(), nil, model.CampaignLabels{})
+	claimed, row, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 2, uuid.NewString(), nil, model.CampaignLabels{}, nil)
 	if !errors.Is(err, domain.ErrSlotVersionUsed) || claimed || row != nil {
 		t.Fatalf("new-version claim of a deleted version: claimed=%v row=%v err=%v, want ErrSlotVersionUsed and nothing claimed", claimed, row, err)
 	}
@@ -154,7 +155,7 @@ func TestLiveNewVersionClaimRefusesAVersionAConcurrentRequestUsedAndDeleted(t *t
 		t.Fatalf("live campaigns on the slot = %d, want 1: the refused claim must write nothing", live)
 	}
 
-	claimed, _, err = repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 3, uuid.NewString(), nil, model.CampaignLabels{})
+	claimed, _, err = repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 3, uuid.NewString(), nil, model.CampaignLabels{}, nil)
 	if err != nil || !claimed {
 		t.Fatalf("new-version claim of an unused version: claimed=%v err=%v, want it claimed", claimed, err)
 	}
@@ -176,7 +177,7 @@ func TestLiveNewVersionClaimHandsBackALiveRowBesideADeletedOne(t *testing.T) {
 	}
 	again := createSlotVersion(ctx, t, repo, project, briefID, p, model.FirstSlotVersion)
 
-	claimed, row, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, model.FirstSlotVersion, uuid.NewString(), nil, model.CampaignLabels{})
+	claimed, row, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, model.FirstSlotVersion, uuid.NewString(), nil, model.CampaignLabels{}, nil)
 	if err != nil || claimed || row == nil || row.ID != again.ID {
 		t.Fatalf("new-version claim of a version with a live row: claimed=%v row=%v err=%v, want the live row %s handed back", claimed, row, err, again.ID)
 	}
@@ -633,5 +634,141 @@ func waitForBackendsBlockedBy(ctx context.Context, t *testing.T, pool *pgxpool.P
 				"are not waiting on the per-slot advisory lock", blocked, want)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// readSeen reads the slot the way dispatchPlatform does and returns what a claim's SlotSeen carries.
+func readSeen(ctx context.Context, t *testing.T, repo *postgres.CampaignRepo, project, briefID string, p model.Provider) *domain.SlotSeen {
+	t.Helper()
+	_, _, ids, err := repo.GetCampaignByPlatformWithMaxSlotVersion(ctx, project, briefID, p, model.VariantDefault)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("read the slot: %v", err)
+	}
+	return &domain.SlotSeen{LiveIDs: ids}
+}
+
+// TestLiveClaimWithSeenRefusesASlotAnAdoptBoundAfterTheRead pins #740's adoption-wins race. A
+// plain create reads a slot whose only campaign was deleted and picks version 2; an adopt binds
+// slot 1 before the create claims. Version 2 conflicts with nothing, so without the recheck the
+// claim would succeed and the slot would hold two live campaigns. With the read's SlotSeen the claim
+// refuses under the slot lock, writes nothing and hands back the adopted campaign.
+func TestLiveClaimWithSeenRefusesASlotAnAdoptBoundAfterTheRead(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	repo := postgres.NewCampaignRepo(&postgres.Pool{Pool: pool})
+	briefID, project := insertApprovedBrief(ctx, t, pool)
+	p := model.ProviderGoogleAds
+
+	first := createSlotVersion(ctx, t, repo, project, briefID, p, model.FirstSlotVersion)
+	if _, err := pool.Exec(ctx, `UPDATE campaigns SET status='deleted' WHERE id=$1`, first.ID); err != nil {
+		t.Fatalf("soft-delete slot 1: %v", err)
+	}
+	// The create's read: no live campaign, so it will claim version 2 having seen none.
+	seen := readSeen(ctx, t, repo, project, briefID, p)
+	if len(seen.LiveIDs) != 0 {
+		t.Fatalf("read of the emptied slot: live ids %v, want none", seen.LiveIDs)
+	}
+
+	adopted, err := adoptInto(ctx, t, repo, project, briefID, p)
+	if err != nil {
+		t.Fatalf("adopt into the emptied slot: %v", err)
+	}
+
+	claimed, row, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 2, uuid.NewString(), nil, model.CampaignLabels{}, seen)
+	if !errors.Is(err, domain.ErrSlotChangedSinceRead) || claimed || row == nil || row.ID != adopted.ID {
+		t.Fatalf("claim after the adopt: claimed=%v row=%v err=%v, want ErrSlotChangedSinceRead with the adopted campaign %s", claimed, row, err, adopted.ID)
+	}
+	if live := countLive(ctx, t, pool, briefID, p, model.VariantDefault); live != 1 {
+		t.Fatalf("live campaigns on the slot = %d, want 1: the refused claim must write nothing", live)
+	}
+
+	// A request that read the adopted campaign claims past it as before.
+	claimed, _, err = repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 2, uuid.NewString(), nil, model.CampaignLabels{}, readSeen(ctx, t, repo, project, briefID, p))
+	if err != nil || !claimed {
+		t.Fatalf("claim having seen the adopted campaign: claimed=%v err=%v, want it claimed", claimed, err)
+	}
+}
+
+// TestLiveNewVersionClaimWithSeenRefusesAnAdoptAfterTheSeenCampaignWasDeleted pins the new_version
+// window of #740: the request saw slot 1's campaign, which is deleted and replaced by an adopt
+// before the request claims version 2.
+func TestLiveNewVersionClaimWithSeenRefusesAnAdoptAfterTheSeenCampaignWasDeleted(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	repo := postgres.NewCampaignRepo(&postgres.Pool{Pool: pool})
+	briefID, project := insertApprovedBrief(ctx, t, pool)
+	p := model.ProviderGoogleAds
+
+	first := createSlotVersion(ctx, t, repo, project, briefID, p, model.FirstSlotVersion)
+	seen := readSeen(ctx, t, repo, project, briefID, p)
+	if _, err := pool.Exec(ctx, `UPDATE campaigns SET status='deleted' WHERE id=$1`, first.ID); err != nil {
+		t.Fatalf("soft-delete slot 1: %v", err)
+	}
+	adopted, err := adoptInto(ctx, t, repo, project, briefID, p)
+	if err != nil {
+		t.Fatalf("adopt into the emptied slot: %v", err)
+	}
+
+	claimed, row, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 2, uuid.NewString(), nil, model.CampaignLabels{}, seen)
+	if !errors.Is(err, domain.ErrSlotChangedSinceRead) || claimed || row == nil || row.ID != adopted.ID {
+		t.Fatalf("new_version claim after the adopt: claimed=%v row=%v err=%v, want ErrSlotChangedSinceRead with the adopted campaign %s", claimed, row, err, adopted.ID)
+	}
+	if live := countLive(ctx, t, pool, briefID, p, model.VariantDefault); live != 1 {
+		t.Fatalf("live campaigns on the slot = %d, want 1", live)
+	}
+}
+
+// TestLiveClaimWithSeenGoesAheadWhenTheSeenCampaignIsGoneAndNothingReplacedIt: the recheck refuses
+// only a live campaign the read did not see. A deleted one with nothing live in its place cannot
+// make a second live campaign, so the claim goes ahead; and an adopt after the claim is refused as
+// before, because the slot is no longer empty.
+func TestLiveClaimWithSeenGoesAheadWhenTheSeenCampaignIsGoneAndNothingReplacedIt(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	repo := postgres.NewCampaignRepo(&postgres.Pool{Pool: pool})
+	briefID, project := insertApprovedBrief(ctx, t, pool)
+	p := model.ProviderGoogleAds
+
+	first := createSlotVersion(ctx, t, repo, project, briefID, p, model.FirstSlotVersion)
+	seen := readSeen(ctx, t, repo, project, briefID, p)
+	if _, err := pool.Exec(ctx, `UPDATE campaigns SET status='deleted' WHERE id=$1`, first.ID); err != nil {
+		t.Fatalf("soft-delete slot 1: %v", err)
+	}
+
+	claimed, _, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 2, uuid.NewString(), nil, model.CampaignLabels{}, seen)
+	if err != nil || !claimed {
+		t.Fatalf("claim with the seen campaign deleted: claimed=%v err=%v, want it claimed", claimed, err)
+	}
+	if _, err := adoptInto(ctx, t, repo, project, briefID, p); err == nil {
+		t.Fatal("adopt after the claim: got nil error, want a refusal (the slot holds the claim)")
+	}
+	if live := countLive(ctx, t, pool, briefID, p, model.VariantDefault); live != 1 {
+		t.Fatalf("live campaigns on the slot = %d, want 1", live)
+	}
+}
+
+// TestLiveClaimWithSeenAllowsAnOlderLiveCampaignTheReadSaw: on a slot with two live campaigns, the
+// latest one the read saw is deleted before the claim. The older one was live at the read, so it is
+// not a campaign the request did not know about, and the claim goes ahead (review on #740).
+func TestLiveClaimWithSeenAllowsAnOlderLiveCampaignTheReadSaw(t *testing.T) {
+	ctx := context.Background()
+	pool := dbtest.Pool(t)
+	repo := postgres.NewCampaignRepo(&postgres.Pool{Pool: pool})
+	briefID, project := insertApprovedBrief(ctx, t, pool)
+	p := model.ProviderGoogleAds
+
+	first := createSlotVersion(ctx, t, repo, project, briefID, p, model.FirstSlotVersion)
+	second := createSlotVersion(ctx, t, repo, project, briefID, p, 2)
+	seen := readSeen(ctx, t, repo, project, briefID, p)
+	if !slices.Contains(seen.LiveIDs, first.ID) || !slices.Contains(seen.LiveIDs, second.ID) || len(seen.LiveIDs) != 2 {
+		t.Fatalf("read of a two-campaign slot: live ids %v, want %s and %s", seen.LiveIDs, first.ID, second.ID)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE campaigns SET status='deleted' WHERE id=$1`, second.ID); err != nil {
+		t.Fatalf("soft-delete slot 2: %v", err)
+	}
+
+	claimed, _, err := repo.ClaimNewCampaignVersion(ctx, project, briefID, p, model.VariantDefault, 3, uuid.NewString(), nil, model.CampaignLabels{}, seen)
+	if err != nil || !claimed {
+		t.Fatalf("claim of version 3 beside the seen slot 1: claimed=%v err=%v, want it claimed", claimed, err)
 	}
 }

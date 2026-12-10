@@ -176,7 +176,15 @@ which also refuses, under the slot lock, a version held by a soft-deleted row an
 (`domain.ErrSlotVersionUsed`, reported as skipped): a concurrent request completed and deleted it
 between this request's read and its claim, and the live-row index alone would admit a second row
 there. A live row at the version is handed back as usual. `DeleteCampaign` takes the same slot
-lock, so no delete lands between that check and the INSERT. An UNFINISHED latest campaign is never built on — a retry's
+lock, so no delete lands between that check and the INSERT. The claims that number past every
+used version (a `new_version` past a complete campaign, a replacement after a retirement, a plain
+create past deleted versions) also pass a `domain.SlotSeen`: the ids of every live campaign the
+read found, which `GetCampaignByPlatformWithMaxSlotVersion` returns from the same snapshot. Under
+the same lock the claim refuses with `domain.ErrSlotChangedSinceRead` when a live row at another
+version is not among them, which is how an adopt that bound slot 1 after the read shows (#740). A
+seen campaign deleted since the read refuses nothing, even with older live ones beside it. The orchestrator reuses the row it hands back when it is complete,
+and otherwise reports it as still being created or as needing reconciliation
+(`slotChangedInFlight`). An UNFINISHED latest campaign is never built on — a retry's
 claim targets its own slot version and gets the skip / reconciliation-required answer (a
 new_version request answers the same from the row without claiming; see cs-1 below), because a second campaign beside an unresolved one would spend twice. The slot version
 reaches the dispatcher on the context (`model.WithDispatchSlotVersion`). Since `000051` dropped

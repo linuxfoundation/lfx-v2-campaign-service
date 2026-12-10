@@ -231,6 +231,12 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   deadlocks (Postgres aborts one with `40P01` — observed live when the adopt took the slot lock
   AFTER its brief `FOR UPDATE`; with no adopt lock at all there is no wait edge and no cycle,
   only the unserialized race the lock exists to close).
+  The adopt's check covers an adopt that comes second. For an adopt that comes FIRST, between a
+  create's slot read and its claim of a higher version, `ClaimNewCampaignVersion` takes a
+  `domain.SlotSeen` (the live ids the slot read returned, `live_ids` in
+  `getCampaignByPlatformWithMaxSlotVersionQuery`) and, under the lock, looks for a live row at
+  any other version outside that set (`slotUnseenLiveQuery`); one refuses the claim with
+  `domain.ErrSlotChangedSinceRead` and is handed back (#740).
   The two-int lock form keeps these keys out of the bigint space `hashCampaignID`'s session
   locks use; a hash collision between two slots only serializes them. Nothing does platform I/O
   under the lock.
@@ -286,10 +292,12 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   can run against the contracted schema, including the one a rollback returns to, already takes
   the lock and boots without the index. `000051`'s down re-creates the index with `000022`'s name,
   keys and predicate (no `IF NOT EXISTS`, for `000024`'s down reason) and FAILS, correctly, once a
-  slot holds two live campaigns — which campaign stays live is a data decision. Residual, by
-  design: an adopt that commits FIRST on a slot whose only campaign was just deleted, followed by
-  a `new_version` claim computed from the pre-delete read, leaves the adopted version 1 plus
-  version 2 — ordered, distinct versions, which is what `new_version` asks for. Pinned live by
+  slot holds two live campaigns — which campaign stays live is a data decision. An adopt that
+  commits FIRST on a slot whose only campaign was just deleted, followed by a `new_version` claim
+  computed from the pre-delete read, no longer leaves the adopted version 1 beside version 2: the
+  claim's `SlotSeen` does not hold the adopted row, so it is refused with
+  `domain.ErrSlotChangedSinceRead` (#740, pinned by
+  `TestLiveNewVersionClaimWithSeenRefusesAnAdoptAfterTheSeenCampaignWasDeleted`). Pinned live by
   `TestLiveNewVersionCreatesSlotVersion2` (slot 2 beside slot 1; the latest is what
   `GetCampaignByPlatform` returns), `TestLiveConcurrentSlot1ClaimsHaveOneWinnerAndNoError`,
   `TestLiveConcurrentNewVersionClaims` (a same-version race has one winner and no error; slots

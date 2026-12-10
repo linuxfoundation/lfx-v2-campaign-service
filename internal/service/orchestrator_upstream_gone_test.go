@@ -779,3 +779,112 @@ func TestOrchestrator_APlainCreateOnAnEmptySlotDoesNotReclaimAConcurrentlyDelete
 		t.Errorf("result = %s, want it reported as skipped", j.Result)
 	}
 }
+
+// A live campaign that lands on the slot after a create read it is that create's answer, on each
+// path that claims past every used version: the claim refuses under the slot lock and nothing is
+// dispatched beside it (#740). A complete campaign (an adopt) is reused; an unfinished one is
+// skipped while it is being created, or reported for reconciliation when it recorded something
+// upstream.
+func TestOrchestrator_ACampaignThatLandsAfterTheReadIsNeverDuplicated(t *testing.T) {
+	key := slotKey("b1", model.ProviderGoogleAds, model.VariantDefault)
+	landed := func(status, upstreamID string) *model.Campaign {
+		return &model.Campaign{
+			ID: "landed-row", BriefID: "b1", ProjectID: "cncf", Platform: model.ProviderGoogleAds,
+			Variant: model.VariantDefault, SlotVersion: model.FirstSlotVersion,
+			Status: status, PlatformCampaignID: upstreamID,
+		}
+	}
+	cases := []struct {
+		name string
+		// setup returns the repo, the dispatcher and the options for the create.
+		setup func() (*fakeCampaignRepo, *presenceDispatcher, StartOptions)
+		// landAfterRead is which slot read the landed row follows (1 = the create's first read).
+		landAfterRead int
+		row           *model.Campaign
+		wantInResult  []string
+	}{
+		{
+			name: "plain create on an emptied slot, adopt lands",
+			setup: func() (*fakeCampaignRepo, *presenceDispatcher, StartOptions) {
+				return &fakeCampaignRepo{deletedSlotVersions: map[string]int{key: 1}}, &presenceDispatcher{}, StartOptions{}
+			},
+			landAfterRead: 1,
+			row:           landed(model.CampaignStatusCreated, "740740"),
+			wantInResult:  []string{`"reused":true`, `"campaign_id":"740740"`},
+		},
+		{
+			name: "plain create on an emptied slot, another claim lands",
+			setup: func() (*fakeCampaignRepo, *presenceDispatcher, StartOptions) {
+				return &fakeCampaignRepo{deletedSlotVersions: map[string]int{key: 1}}, &presenceDispatcher{}, StartOptions{}
+			},
+			landAfterRead: 1,
+			row:           landed("pending", ""),
+			wantInResult:  []string{`"skipped":true`, "another campaign on this platform is still being created"},
+		},
+		{
+			name: "plain create on an emptied slot, an orphan lands",
+			setup: func() (*fakeCampaignRepo, *presenceDispatcher, StartOptions) {
+				return &fakeCampaignRepo{deletedSlotVersions: map[string]int{key: 1}}, &presenceDispatcher{}, StartOptions{}
+			},
+			landAfterRead: 1,
+			row:           landed("pending", "740741"),
+			wantInResult:  []string{"reconciliation required", `"campaign_id":"740741"`},
+		},
+		{
+			name: "new_version past a complete campaign deleted and replaced by an adopt",
+			setup: func() (*fakeCampaignRepo, *presenceDispatcher, StartOptions) {
+				row := googleRow()
+				return &fakeCampaignRepo{
+					existing: map[string]*model.Campaign{key: row},
+					byID:     map[string]*model.Campaign{row.ID: row},
+				}, &presenceDispatcher{}, newVersionSaw(model.FirstSlotVersion)
+			},
+			landAfterRead: 1,
+			row:           landed(model.CampaignStatusCreated, "740742"),
+			wantInResult:  []string{`"reused":true`, `"campaign_id":"740742"`},
+		},
+		{
+			name: "replacement of a campaign removed upstream, adopt lands after the retirement",
+			setup: func() (*fakeCampaignRepo, *presenceDispatcher, StartOptions) {
+				row := googleRow()
+				return &fakeCampaignRepo{
+					existing: map[string]*model.Campaign{key: row},
+					byID:     map[string]*model.Campaign{row.ID: row},
+				}, &presenceDispatcher{gone: true}, StartOptions{}
+			},
+			landAfterRead: 2,
+			row:           landed(model.CampaignStatusCreated, "740743"),
+			wantInResult:  []string{`"reused":true`, `"campaign_id":"740743"`},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			camps, disp, opts := tc.setup()
+			reads := 0
+			camps.afterSlotRead = func() {
+				if reads++; reads != tc.landAfterRead {
+					return
+				}
+				camps.mu.Lock()
+				defer camps.mu.Unlock()
+				camps.existing[key] = tc.row
+			}
+			if camps.existing == nil {
+				camps.existing = map[string]*model.Campaign{}
+			}
+			jobs := newFakeJobRepo()
+			orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+
+			result := string(startAndWait(t, orch, jobs, opts).Result)
+
+			if got := disp.dispatches(); got != 0 {
+				t.Fatalf("dispatched %d times, want 0: a campaign landed on the slot after the read (result %s)", got, result)
+			}
+			for _, want := range tc.wantInResult {
+				if !strings.Contains(result, want) {
+					t.Errorf("result = %s, want it to contain %s", result, want)
+				}
+			}
+		})
+	}
+}
