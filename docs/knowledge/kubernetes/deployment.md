@@ -367,39 +367,32 @@ their asynchronous stats-jobs contract
 published documentation and has NOT been exercised against a live X Ads account. Only exactly
 `"true"` enables it, read per call (`twitterMonitorEnabled` in
 `internal/dispatch/twitter_monitor.go`); off, the monitor and the audience read answer the same
-400 as a platform without them. X's per-campaign metrics read is not behind it. Because those
-features' limits (the audience read's per-account job budget, the account-keyed write pacer)
-are per PROCESS, the binding guarantee is at RUNTIME: only the pod holding the per-account
-Postgres advisory lease (`postgres.StatsJobLease`) creates X stats jobs; any other answers the
-audience read 503 and skips monitor submissions. The chart does NOT refuse a multi-replica render
-with the flag on (#381): `templates/NOTES.txt` prints a warning instead, computed by
-`lfx-v2-campaign-service.xStatsMultiReplica` in `templates/_helpers.tpl` when the EFFECTIVE flag
-is on together with `replicaCount` > 1 or `autoscaling.enabled` with `maxReplicas` > 1.
-"Effective" because the env list renders `app.environment` first and `app.extraEnv` after it and
-Kubernetes keeps a repeated name's LAST occurrence: the last `app.extraEnv` entry wins, an
-`app.environment` entry counts its `value` when the key is present and its `valueFrom` otherwise,
-and a `valueFrom` on the effective entry (unreadable at render time) counts as on
-(`TestDeploymentWarnsOnXStatsJobsWithMultipleReplicas`, which also pins that every such render
-succeeds and carries the requested `spec.replicas`). ArgoCD does not show `NOTES.txt`; the warning
-reaches a `helm install`/`upgrade` or a dry run, and the lease is what actually holds. The cost of
-running the flag above one replica is availability, not the account's job limit: behind a load
-balancer most X audience reads land on a pod that does not own the account's lease and answer 503,
-so run one replica while the flag is on.
+400 as a platform without them. X's per-campaign metrics read is not behind it. The flag is safe
+at ANY replica count. The audience read's per-account budget of outstanding stats jobs (12 of X's
+100 concurrent jobs per account) is kept in a Postgres ledger every replica shares
+(`postgres.XStatsJobLedger`, table `x_stats_job_slots`, migration 000064 — the Reddit reporting
+ledger's design, #380), so any pod serves the read and the account-wide total holds; it fails
+closed (503, `domain.ErrXStatsJobLedgerUnavailable`) when Postgres cannot be asked. The account
+monitor's jobs are bounded by its saved report in Postgres (one pending report per key), collected
+by its persisted id on whichever pod serves the next read, so it never needed a single owner
+either; the check-then-mark race (two concurrent reads of one key both submit, the loser's up to
+10 jobs left for X to expire) can now occur across pods as well as within one. The per-pod write pacer still spaces each pod's stats-job POSTs; a cross-replica burst is
+answered by X with a 429 that fails that read (a stats-job POST is not retried), never by
+over-spending the job budget.
 
-It used to be a render-time `fail`, and was downgraded for the reason the Reddit guard below was
-retired: deployments run three replicas, so turning the flag on would have stopped ArgoCD
-generating the manifest at all. The poller audit that justified it (#381): the lease covers BOTH
-stats-job paths — the audience read and the account monitor's report submission
-(`TwitterDispatcher.SubmitAccountReport` calls `ownStatsJobs` before contacting X) — and nothing
-polls either. No ticker, cron or subscriber in `internal/` or `cmd/` reaches
-`ConnectionService.MonitorTwitterAdsAccount` or the audience read (the service's tickers are the
-dispatch recovery, stuck-claim, job-retention, archived-asset and indexer-relay sweeps, the
-shutdown in-flight wait and the wizard progress stream); the
-`lfx-self-serve` Monitoring tab reads the X panel only on a user action (platform switch, date
-range, its Refresh button) and, when a report is still building, tells the user to refresh rather
-than re-reading on a timer; and `lfx-v2-argocd` defines no CronJob for this service. The one
-loop is `cmd/verify-metrics -poll-interval`, an operator CLI that runs its own in-process
-orchestrator against a live account for a bounded `-timeout`, not a deployed poller.
+History: the X stats-job features first carried a render-time `fail` above one replica, then
+(#381) a `templates/NOTES.txt` warning (`lfx-v2-campaign-service.xStatsMultiReplica` in
+`templates/_helpers.tpl`), because their budget was per process and a per-account Postgres
+advisory LEASE (`postgres.StatsJobLease`) let only one pod create stats jobs — the others answered
+the audience read 503 and skipped monitor submissions, about two thirds of requests at three
+replicas. The ledger replaced the lease, and the warning and its helper were removed with it; the
+chart pins that every multi-replica render with the flag on succeeds, carries the requested
+`spec.replicas`, and that no template carries the old warning
+(`TestDeploymentAllowsMultipleReplicasForXStatsJobs`). Nothing polls either X stats-job path (the
+#381 audit still holds: no ticker, cron or subscriber in `internal/` or `cmd/` reaches
+`ConnectionService.MonitorTwitterAdsAccount` or the audience read, the `lfx-self-serve`
+Monitoring tab reads the X panel only on a user action, and `lfx-v2-argocd` defines no CronJob
+for this service; the one loop is `cmd/verify-metrics -poll-interval`, an operator CLI).
 
 The chart therefore has NO replica guard. A second one, refusing more than one replica
 unconditionally over the Reddit reporting budget, was added and then retired; the chart pins the
@@ -425,9 +418,9 @@ reachable only by concurrent user traffic, never a sustained rate.
 
 The shared ledger is a sliding window of slot rows, not a refilling token bucket: a bucket of 45
 refilled at 45 a minute admits up to 90 inside one 60 s window, past Reddit's 60. Two shortcuts
-that were considered before it do not work and should not be proposed: a lease like the X stats jobs'
-makes non-owner pods REFUSE (`domain.ErrStatsJobLeaseNotHeld`), tolerable for flag-gated
-background jobs but not for a user-facing monitor endpoint; and dividing the 45 by the replica
+that were considered before it do not work and should not be proposed: a per-account lease (as the X stats
+jobs once used) makes non-owner pods REFUSE, which is not tolerable on a user-facing endpoint — X
+later replaced its lease with a shared ledger too; and dividing the 45 by the replica
 count leaves 15 at three replicas, below the 24 a single audience read
 (`MaxReportCampaigns` 8 × 3 breakdowns) already needs.
 

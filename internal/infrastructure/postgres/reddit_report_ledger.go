@@ -17,7 +17,7 @@ import (
 
 // redditReportLedgerClass is the first key of the two-int transaction advisory lock a Take holds:
 // "RRPT". The class keeps it apart from every other two-int lock in this package — the X
-// stats-job lease ("XSTJ"), the keyword-targeting lock ("RKTW"), the campaign slot lock
+// stats-job ledger ("XSJB"), the keyword-targeting lock ("RKTW"), the campaign slot lock
 // (campaignSlotLockNamespace) and the archived-asset prune ("CAPR") — and the two-int form is a
 // separate key space from the one-bigint form.
 const redditReportLedgerClass int32 = 0x52525054

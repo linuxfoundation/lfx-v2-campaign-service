@@ -219,6 +219,14 @@ func waitInflight(t *testing.T, g *twitterAudienceGuard, key string) {
 	}
 }
 
+// newClockedGuard returns a guard bound to a process-local ledger on clock, so a test can move
+// past the abandoned-job hold.
+func newClockedGuard(clock func() time.Time) *twitterAudienceGuard {
+	g := newTwitterAudienceGuard()
+	g.bindLedger(newLocalXStatsJobLedger(clock))
+	return g
+}
+
 // guardClock is a settable clock safe to read from the guard's goroutines.
 type guardClock struct {
 	mu sync.Mutex
@@ -298,7 +306,7 @@ func TestTwitterAudienceGuard_AbandonedJobsBudget(t *testing.T) {
 			return running, err
 		}
 	}
-	g := newTwitterAudienceGuard()
+	g := newClockedGuard(clock.now)
 	// Two failed six-job reads: 12 outstanding, exactly the budget.
 	for i, prefix := range []string{"1", "2"} {
 		if _, err := g.read(context.Background(), "acc1", "k"+prefix, 6, clock.now, stillRunning(nil, errors.New("unused")), abandonedFetch(prefix, 6, &fetches)); !errors.Is(err, twitter.ErrAudienceJobsUnfinished) {
@@ -327,7 +335,7 @@ func TestTwitterAudienceGuard_AbandonedJobsBudget(t *testing.T) {
 	}
 	// Past the hold, the remaining abandoned jobs stop counting without asking X.
 	statusReads.Store(0)
-	g2 := newTwitterAudienceGuard()
+	g2 := newClockedGuard(clock.now)
 	for _, prefix := range []string{"1", "2"} {
 		_, _ = g2.read(context.Background(), "acc2", "k"+prefix, 6, clock.now, nil, abandonedFetch(prefix, 6, &fetches))
 	}
@@ -340,9 +348,12 @@ func TestTwitterAudienceGuard_AbandonedJobsBudget(t *testing.T) {
 	}
 }
 
-// Per-account state is dropped when the account is idle: reading many accounts leaves no slots.
+// Per-account state is dropped when the account is idle: reading many accounts leaves no slots
+// in the guard, and every successful read hands its reservation back to the ledger.
 func TestTwitterAudienceGuard_SlotsDoNotGrowWithAccounts(t *testing.T) {
 	g := newTwitterAudienceGuard()
+	ledger := newLocalXStatsJobLedger(guardNow)
+	g.bindLedger(ledger)
 	for i := 0; i < 50; i++ {
 		acc := "acc" + strconv.Itoa(i)
 		if _, err := g.read(context.Background(), acc, acc+"k", 3, guardNow, nil, func(context.Context) (*twitter.AudienceInsights, error) {
@@ -353,8 +364,8 @@ func TestTwitterAudienceGuard_SlotsDoNotGrowWithAccounts(t *testing.T) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if len(g.slots) != 0 || len(g.abandoned) != 0 {
-		t.Errorf("%d slots and %d abandoned-job entries left after idle accounts, want none", len(g.slots), len(g.abandoned))
+	if len(g.slots) != 0 || ledger.accounts() != 0 {
+		t.Errorf("%d slots and %d ledger accounts left after idle accounts, want none", len(g.slots), ledger.accounts())
 	}
 }
 
@@ -362,7 +373,7 @@ func TestTwitterAudienceGuard_SlotsDoNotGrowWithAccounts(t *testing.T) {
 // sent to X for reconciliation, and are released only when their hold expires.
 func TestTwitterAudienceGuard_AnonymousJobsOnlyExpire(t *testing.T) {
 	clock := &guardClock{t: guardNow()}
-	g := newTwitterAudienceGuard()
+	g := newClockedGuard(clock.now)
 	failAnon := func(context.Context) (*twitter.AudienceInsights, error) {
 		return nil, &twitter.AudienceJobsAbandonedError{Unknown: 1, Err: errors.New("create x stats job: 503")}
 	}
@@ -393,7 +404,7 @@ func TestTwitterAudienceGuard_AnonymousJobsOnlyExpire(t *testing.T) {
 // finished, but six anonymous ones still count until their hold expires.
 func TestTwitterAudienceGuard_ReconciliationKeepsAnonymousJobs(t *testing.T) {
 	clock := &guardClock{t: guardNow()}
-	g := newTwitterAudienceGuard()
+	g := newClockedGuard(clock.now)
 	_, _ = g.read(context.Background(), "acc1", "a", 6, clock.now, nil, func(context.Context) (*twitter.AudienceInsights, error) {
 		return nil, &twitter.AudienceJobsAbandonedError{JobIDs: []string{"1", "2", "3", "4", "5", "6"}, Unknown: 6, Err: errors.New("unfinished")}
 	})

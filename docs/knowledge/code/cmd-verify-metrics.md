@@ -113,13 +113,13 @@ to another host.
 - The database pool is the command's own. Every session starts with the
   `default_transaction_read_only=on` startup parameter and also runs `SET SESSION
   CHARACTERISTICS AS TRANSACTION READ ONLY` (pinned by a live-database test). The startup
-  parameter is carried in the connection config, so it also covers the X stats-job lease's
-  session, which is opened outside the pool from a copy of that config.
-- The X dispatcher is bound to the service's own stats-job lease (`postgres.NewStatsJobLease`,
-  a session-level advisory lock that a READ ONLY session may take). A run therefore creates X
-  stats jobs only when no service pod, and no other run, owns the account, and fails before
-  contacting X otherwise. The lease is released at exit. Its errors pass through `postgres.SafeDSNErr`,
-  so a failure on the lease's own session cannot print a DSN identifier.
+  parameter is carried in the connection config, so it also covers any session opened outside
+  the pool from a copy of that config.
+- The X dispatcher's audience budget is a PROCESS-LOCAL stats-job ledger
+  (`dispatch.NewLocalXStatsJobLedger`): the read-only session cannot write the service's shared
+  `x_stats_job_slots`, as it keeps a local Reddit reporting budget for the same reason. A run's
+  X stats jobs are therefore not counted by the service — at most one audience budget (12) more
+  on the account, far inside X's 100 concurrent jobs — so run it off-peak.
 - The dispatcher gets a connection reader with only `Get` and `Disconnected`, and an encryptor
   whose `Encrypt` is refused. The orchestrator gets a campaign repository whose every write
   returns `errReadOnly`, and in-memory report stores in place of the saved-report tables.

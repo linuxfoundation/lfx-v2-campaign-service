@@ -170,13 +170,14 @@ contract's typed `503` and an honest `capabilities` answer, instead of a nil der
 first request. The model client stays optional on purpose: it recovers a brand token and nothing
 an operator acts on depends on it.
 
-`bindStatsJobLease` (both wiring paths) builds one `postgres.StatsJobLease` from the pool's
-config, binds it into the X dispatcher (`SetStatsJobLease`) and records it; `Close` closes its
-dedicated session (one connection outside the pool, opened on first use) under its own reserved
-slice of the shutdown budget, `statsLeaseCloseTimeout` (250ms), which `ContainerCloseTimeout`
-includes (`TestShutdownBudgetComposes`). See [internal/infrastructure/postgres](internal-infrastructure-postgres.md).
+`bindXStatsJobLedger` (both wiring paths) binds a `postgres.XStatsJobLedger` on the pool into
+the X dispatcher (`SetXStatsJobLedger`), so the X audience read's outstanding-job budget is
+shared by every replica; until it runs the dispatcher refuses every audience read that would
+create stats jobs (fail closed). It opens nothing of its own and needs no `Close` (it replaced the
+per-account stats-job lease, whose dedicated session `Close` used to close under a
+`statsLeaseCloseTimeout` slice of the shutdown budget). See [internal/infrastructure/postgres](internal-infrastructure-postgres.md).
 
-`bindKeywordTargetingWriteLock` (both wiring paths, next to `bindStatsJobLease`) binds a
+`bindKeywordTargetingWriteLock` (both wiring paths, next to `bindXStatsJobLedger`) binds a
 `postgres.KeywordTargetingWriteLock` on the pool into the Reddit dispatcher
 (`SetKeywordTargetingWriteLock`), so its whole-targeting keyword writes serialize per ad group
 across replicas. It opens nothing of its own and needs no `Close`: each held lock rides a pooled

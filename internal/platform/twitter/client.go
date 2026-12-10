@@ -1538,11 +1538,13 @@ func (c *Client) resetHeaderDelay(v string) time.Duration {
 // that account, whose lifetime is independent of the client cache. A client built
 // without a registry paces privately (tests, and nothing else).
 //
-// Separate REPLICAS still pace independently. For the stats-job features, only the pod
-// holding the per-account stats-job lease (domain.StatsJobLease) creates jobs (the
-// chart only warns, in NOTES.txt, at more than one replica with TWITTER_METRICS_ENABLED on); for ordinary
-// writes the residue is left to the 429 exponential-backoff retry in doRequestAbs,
-// which remains the backstop. Cross-replica coordination is tracked by LFXV2-2665
+// Separate REPLICAS still pace independently, stats-job creation included: any pod may
+// create stats jobs, and the number OUTSTANDING on an account is bounded across replicas by
+// the shared ledger (domain.XStatsJobLedger), not by this pacer. For ordinary writes the
+// residue is left to the 429 exponential-backoff retry in doRequestAbs, which remains the
+// backstop. A stats-job POST is not retried on a 429 (a throttled create may have
+// committed): the read fails, the create is charged to the ledger as an unknown job, and
+// the user retries. Cross-replica coordination is tracked by LFXV2-2665
 // (durable dispatch).
 //
 // LIMIT -- this spaces ADMISSIONS, not sends. pacer.mu is released when pace returns,
