@@ -621,7 +621,7 @@ segments, segment 8 ∈ {ToFU, MoFU, BoFU}), `TestRedditMeta_Slot2NeverBindsSlot
 
 **LinkedIn and X (cs-4).** Both names are the same 8-segment contract —
 LinkedIn `Events | <event> | <region> | <Objective> | Prospecting | Static | <project> | MoFU`, X
-`Events | <event> | Global | Awareness | Prospecting | Promoted Post | <project> | MoFU` — and
+`Events | <event [year]> | <region> | <objective> | Prospecting | Promoted Post | <project> | MoFU` — and
 `LinkedInDispatcher` and `TwitterDispatcher` set `CampaignInput.StageToken`, `Tactic` and
 `SlotToken` exactly as Reddit and Meta do (claimed row's labels via
 `model.CampaignLabels.NameTokens`, slot via `model.SlotNameToken`). The client builders
@@ -637,11 +637,15 @@ the lookup key is the row-derived name, slot 2 never finds slot 1's live campaig
 its own, and its children follow it: LinkedIn creatives are created under slot 2's campaign, X's
 line item is created (and found by name) under slot 2's campaign and the promoted tweet attaches
 to that line item. A retry of the same row composes the same name and reuses its own campaign.
-`LinkedInDispatcher` also passes the stored brief's `ID` and `linkedinEditionYear(brief)` (the year
+`LinkedInDispatcher` also passes the stored brief's `ID` and `briefEditionYear(brief)` (the year
 segment of `event_slug`, else the first year in `event_details.dates`; `linkedin_edition.go`) as
 `CampaignInput.BriefID` and `EditionYear` (#721), from the brief and never the request, so the group
 is the brief's own and a year-less event name carries its edition year; pinned by
-`TestLinkedinEditionYear` and `TestLinkedIn_NamesCarryTheEdition`.
+`TestBriefEditionYear` and `TestLinkedIn_NamesCarryTheEdition`. Since #731 `MicrosoftDispatcher`
+and `TwitterDispatcher` pass the same `briefEditionYear(brief)` as their `CampaignInput.EditionYear`,
+so Microsoft and X names carry the edition too; pinned by
+`TestMicrosoft_MadridNameCarriesTheEditionAndRegion` (`LFX | Search Campaign | cncf | KubeCon Europe
+2027 | brief-1 | EMEA`) and `TestDispatch_XComposedNameOverflowIsARefusal`.
 Length: both clients' existing 255-character campaign-name checks (`maxNameLen`,
 `validateEntityName`) run on the composed, labelled name before the first request, so an
 over-long labelled or later-slot name is a `PreflightRefusal`, the client returns `(nil, err)`

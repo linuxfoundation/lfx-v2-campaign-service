@@ -1220,7 +1220,7 @@ event-level. Pinned by `TestBuildCampaignName_LabelTokens`,
 `TestBuildUTMURL_SlotTokenIsEscaped`; see the dispatch concept for the dispatcher side.
 
 **#721 edition in the names.** `CampaignInput.BriefID` and `EditionYear`, which the dispatcher reads
-from the stored brief (`linkedinEditionYear`: the year segment of `event_slug`, else the first year
+from the stored brief (`briefEditionYear`: the year segment of `event_slug`, else the first year
 in `event_details.dates`), tie the names to one edition (`name_edition.go`). `campaignGroupName` is
 `Events | <event> | <project> | <brief id>`, the brief id's first 12 hex characters as #697 shortens
 it for Google (`briefShortID`; a non-hex id is left out), so every brief has its own group and the

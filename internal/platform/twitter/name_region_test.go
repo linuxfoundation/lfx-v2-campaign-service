@@ -35,7 +35,7 @@ func TestBuildTwitterCampaignName_Region(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := CampaignInput{EventName: "KubeCon", Project: "cncf", GeoTargets: tc.geo}
-			want := "Events | KubeCon | " + tc.want + " | Awareness | Prospecting | Promoted Post | cncf | MoFU"
+			want := "Events | KubeCon | " + tc.want + " | Traffic | Prospecting | Promoted Post | cncf | MoFU"
 			if got := buildTwitterCampaignName(in); got != want {
 				t.Errorf("name = %q, want %q", got, want)
 			}
@@ -44,10 +44,14 @@ func TestBuildTwitterCampaignName_Region(t *testing.T) {
 }
 
 // TestCreateCampaign_RegionNameAndEarlierNames runs the create path: a Spain campaign is created
-// under its EMEA name, and a retry spanning #728 (or #587) reuses the campaign an earlier attempt
-// created under the name it composed then, rather than creating a second one.
+// under its EMEA name (with the edition year and the goal's objective since #731), and a retry
+// spanning #731, #728 or #587 reuses the campaign an earlier attempt created under the name it
+// composed then, rather than creating a second one.
 func TestCreateCampaign_RegionNameAndEarlierNames(t *testing.T) {
+	// tail is the pre-#731 shape (Awareness, no year); current the one composed now.
 	const tail = " | Awareness | Prospecting | Promoted Post | CNCF | MoFU"
+	const current = " | Traffic | Prospecting | Promoted Post | CNCF | MoFU"
+	const conversions = " | Conversions | Prospecting | Promoted Post | CNCF | MoFU"
 	const (
 		retargetingGlobal = "Events | KubeCon | Global | Awareness | Retargeting #2 | Promoted Post | CNCF | MoFU"
 		retargetingLegacy = "Events | KubeCon | Global | Awareness | Prospecting retargeting #2 | Promoted Post | CNCF | MoFU"
@@ -56,27 +60,40 @@ func TestCreateCampaign_RegionNameAndEarlierNames(t *testing.T) {
 		name             string
 		geo              []string
 		tactic, slot     string
+		year, goal       string
 		upstream         []string // the campaign names X already holds, listed as cmp7, cmp8, ...
 		wantPosted       string   // the campaign POST's name ("" = no POST, reused)
 		wantName, wantID string
 		wantLookups      int // campaign name lookups (GET campaigns)
 	}{
 		{name: "Spain, new: created as EMEA", geo: []string{"ES"},
-			wantPosted: "Events | KubeCon | EMEA" + tail, wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp1", wantLookups: 2},
-		{name: "no countries, new: created as Global, no fallback lookup",
-			wantPosted: "Events | KubeCon | Global" + tail, wantName: "Events | KubeCon | Global" + tail, wantID: "cmp1", wantLookups: 1},
-		{name: "Spain, created as EMEA before: reused", geo: []string{"ES"}, upstream: []string{"Events | KubeCon | EMEA" + tail},
-			wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp7", wantLookups: 1},
+			wantPosted: "Events | KubeCon | EMEA" + current, wantName: "Events | KubeCon | EMEA" + current, wantID: "cmp1", wantLookups: 3},
+		{name: "no countries, new: created as Global, one fallback lookup",
+			wantPosted: "Events | KubeCon | Global" + current, wantName: "Events | KubeCon | Global" + current, wantID: "cmp1", wantLookups: 2},
+		{name: "Spain, created under the current name before: reused", geo: []string{"ES"}, upstream: []string{"Events | KubeCon | EMEA" + current},
+			wantName: "Events | KubeCon | EMEA" + current, wantID: "cmp7", wantLookups: 1},
+		{name: "Spain, created as EMEA Awareness before #731: reused", geo: []string{"ES"}, upstream: []string{"Events | KubeCon | EMEA" + tail},
+			wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp7", wantLookups: 2},
 		{name: "Spain, created as Global before #728: reused", geo: []string{"ES"}, upstream: []string{"Events | KubeCon | Global" + tail},
-			wantName: "Events | KubeCon | Global" + tail, wantID: "cmp7", wantLookups: 2},
-		// A labelled name tells the two fallbacks apart: an unlabelled one composes the same name
-		// under both.
+			wantName: "Events | KubeCon | Global" + tail, wantID: "cmp7", wantLookups: 3},
+		// A labelled name tells the two oldest fallbacks apart: an unlabelled one composes the same
+		// name under both.
 		{name: "Spain retargeting, created as Global before #728: reused", geo: []string{"ES"}, tactic: "retargeting", slot: "#2",
-			upstream: []string{retargetingGlobal}, wantName: retargetingGlobal, wantID: "cmp7", wantLookups: 2},
+			upstream: []string{retargetingGlobal}, wantName: retargetingGlobal, wantID: "cmp7", wantLookups: 3},
 		{name: "Spain retargeting, created before #587: reused", geo: []string{"ES"}, tactic: "retargeting", slot: "#2",
-			upstream: []string{retargetingLegacy}, wantName: retargetingLegacy, wantID: "cmp7", wantLookups: 3},
+			upstream: []string{retargetingLegacy}, wantName: retargetingLegacy, wantID: "cmp7", wantLookups: 4},
 		{name: "both earlier names exist: the newer is reused and the walk stops", geo: []string{"ES"}, tactic: "retargeting", slot: "#2",
-			upstream: []string{retargetingLegacy, retargetingGlobal}, wantName: retargetingGlobal, wantID: "cmp8", wantLookups: 2},
+			upstream: []string{retargetingLegacy, retargetingGlobal}, wantName: retargetingGlobal, wantID: "cmp8", wantLookups: 3},
+		// #731: a Madrid edition whose event name carries no year.
+		{name: "Madrid 2027, new: the year and Traffic", geo: []string{"ES"}, year: "2027",
+			wantPosted: "Events | KubeCon 2027 | EMEA" + current, wantName: "Events | KubeCon 2027 | EMEA" + current, wantID: "cmp1", wantLookups: 3},
+		{name: "Madrid 2027 conversions, new: the year and Conversions", geo: []string{"ES"}, year: "2027", goal: GoalWebsiteConversions,
+			wantPosted: "Events | KubeCon 2027 | EMEA" + conversions, wantName: "Events | KubeCon 2027 | EMEA" + conversions, wantID: "cmp1", wantLookups: 3},
+		{name: "Madrid 2027 conversions, created before #731: reused", geo: []string{"ES"}, year: "2027", goal: GoalWebsiteConversions,
+			upstream: []string{"Events | KubeCon | EMEA" + tail}, wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp7", wantLookups: 2},
+		{name: "Madrid 2027, the pre-#731 and the current name both exist: the current is reused", geo: []string{"ES"}, year: "2027",
+			upstream: []string{"Events | KubeCon | EMEA" + tail, "Events | KubeCon 2027 | EMEA" + current},
+			wantName: "Events | KubeCon 2027 | EMEA" + current, wantID: "cmp8", wantLookups: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var mu sync.Mutex
@@ -130,7 +147,10 @@ func TestCreateCampaign_RegionNameAndEarlierNames(t *testing.T) {
 			c.timeFn = staticTime
 
 			in := targetingInput(tc.geo, nil)
-			in.Tactic, in.SlotToken = tc.tactic, tc.slot
+			in.Tactic, in.SlotToken, in.EditionYear = tc.tactic, tc.slot, tc.year
+			if tc.goal != "" {
+				in.Goal, in.PrimaryWebEventTag = tc.goal, "o3bk1"
+			}
 			res, err := c.CreateCampaign(context.Background(), in)
 			if err != nil {
 				t.Fatalf("CreateCampaign: %v", err)

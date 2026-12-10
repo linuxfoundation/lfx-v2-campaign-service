@@ -11,7 +11,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 )
 
-func TestLinkedinEditionYear(t *testing.T) {
+func TestBriefEditionYear(t *testing.T) {
 	for _, tc := range []struct {
 		name, slug, details, want string
 	}{
@@ -28,8 +28,8 @@ func TestLinkedinEditionYear(t *testing.T) {
 		if tc.details != "" {
 			brief.EventDetails = json.RawMessage(tc.details)
 		}
-		if got := linkedinEditionYear(brief); got != tc.want {
-			t.Errorf("%s: linkedinEditionYear = %q, want %q", tc.name, got, tc.want)
+		if got := briefEditionYear(brief); got != tc.want {
+			t.Errorf("%s: briefEditionYear = %q, want %q", tc.name, got, tc.want)
 		}
 	}
 }

@@ -227,7 +227,7 @@ func cs4Platforms(li *liWire, x *xWire) []cs4Platform {
 			func(t *testing.T, ctx context.Context, brief *model.CampaignBrief) (*model.Campaign, error) {
 				return li.dispatcher(t).Dispatch(ctx, brief, model.ProviderLinkedInAds, linkedInMultiCfg)
 			}},
-		{model.ProviderTwitterAds, "Events | KubeCon NA 2026 | Global | Awareness | ", " | Promoted Post | cncf | ",
+		{model.ProviderTwitterAds, "Events | KubeCon NA 2026 | Global | Traffic | ", " | Promoted Post | cncf | ",
 			func(t *testing.T, ctx context.Context, brief *model.CampaignBrief) (*model.Campaign, error) {
 				return x.dispatcher(t).Dispatch(ctx, brief, model.ProviderTwitterAds, twitterMultiCfg)
 			}},
@@ -388,7 +388,7 @@ func TestLinkedInX_OverlongLabelledNameIsRefusedBeforeAnyRequest(t *testing.T) {
 				_, _, n := w.snapshot()
 				return camp, n, err
 			}},
-		{model.ProviderTwitterAds, 255 - len("Events |  | Global | Awareness | Prospecting | Promoted Post | cncf | MoFU"),
+		{model.ProviderTwitterAds, 255 - len("Events |  | Global | Traffic | Prospecting | Promoted Post | cncf | MoFU"),
 			func(t *testing.T, ctx context.Context, brief *model.CampaignBrief) (*model.Campaign, int, error) {
 				w := &xWire{}
 				camp, err := w.dispatcher(t).Dispatch(ctx, brief, model.ProviderTwitterAds, twitterMultiCfg)

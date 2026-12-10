@@ -416,7 +416,7 @@ func TestToIso8601Utc(t *testing.T) {
 
 func TestBuildTwitterCampaignName(t *testing.T) {
 	got := buildTwitterCampaignName(CampaignInput{EventName: "KubeCon | EU", Project: "CNCF"})
-	want := "Events | KubeCon - EU | Global | Awareness | Prospecting | Promoted Post | CNCF | MoFU"
+	want := "Events | KubeCon - EU | Global | Traffic | Prospecting | Promoted Post | CNCF | MoFU"
 	if got != want {
 		t.Errorf("campaign name = %q, want %q", got, want)
 	}

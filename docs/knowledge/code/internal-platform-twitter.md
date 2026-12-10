@@ -1572,8 +1572,8 @@ new rules, each killed.
 
 ## Campaign name (multi-campaign cs-4)
 
-`buildTwitterCampaignName` composes the data pipeline's 8-segment name, `Events | <event> |
-<region> | Awareness | Prospecting | Promoted Post | <project> | MoFU`, checked by
+`buildTwitterCampaignName` composes the data pipeline's 8-segment name, `Events | <event [year]> |
+<region> | <objective> | Prospecting | Promoted Post | <project> | MoFU`, checked by
 `validateEntityName` against X's 255-rune limit before the first request (the account verify).
 Three `CampaignInput` fields, which the dispatcher reads from the CLAIMED row (never the request),
 change it for a labelled or later-slot campaign without adding a segment: `StageToken` (ToFU /
@@ -1590,7 +1590,14 @@ pre-#728 shape, region `Global`) and `legacyTwitterCampaignName` (the pre-#587 `
 retargeting` shape, also `Global`). It reuses the first that exists under its earlier name, so a
 retry spanning either change does not create a second campaign. The region comes from the request's
 `geoTargets`, not the claimed row, so a retry whose first listed country is in a different region
-composes a different name and is not reused by it, as on LinkedIn. The composed name is also the key `findCampaignByName` reuses a
+composes a different name and is not reused by it, as on LinkedIn. Since #731 the Event segment
+carries `CampaignInput.EditionYear` when the event name names no year (`nameedition.EventName`,
+the rule LinkedIn uses; the dispatcher reads the year from the stored brief), and the Objective
+segment is `twitterNameObjective(Goal)`: `Conversions` for `WEBSITE_CONVERSIONS`, else `Traffic`,
+instead of a fixed `Awareness`. The first fallback is now `preEditionTwitterCampaignName` (the
+pre-#731 shape: no year, `Awareness`), before the #728 and #587 ones. The objective comes from the
+request's conversion goal, so a retry that changes the goal composes a different name and creates a
+new campaign. A name only the year and objective push past 255 runes keeps the pre-#731 shape. The composed name is also the key `findCampaignByName` reuses a
 campaign by on EVERY create: slot 2's name differs from slot 1's, so it never finds slot 1's
 campaign; its line item is then created (and looked up by name) under slot 2's own campaign, and
 the promoted tweet attaches to that line item. The line-item name carries no token: it is scoped
