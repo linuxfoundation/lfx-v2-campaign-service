@@ -2078,6 +2078,9 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		existing *model.Campaign
 		maxUsed  int
 		lerr     error
+		// retiredForNewVersion: a versioned slot whose latest campaign was just retired as gone
+		// upstream, so the claim below takes the next version the way a new_version request does.
+		retiredForNewVersion bool
 	)
 	if opts.NewVersion {
 		existing, maxUsed, lerr = o.campaigns.GetCampaignByPlatformWithMaxSlotVersion(ctx, brief.ProjectID, brief.ID, p, variant)
@@ -2119,30 +2122,46 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		// retained partial orphan (group_created/unconfirmed, or an id-less row) is NOT
 		// terminal, so it falls through to the claim/reconcile path below.
 		//
-		// Unless its upstream object is GONE: on a slot that takes no new version, the row was
-		// otherwise reused forever, so a HubSpot draft deleted in HubSpot could never be staged
-		// again. Then the row has just been retired, the slot is empty, and its version is
-		// claimed afresh below, exactly as for a brief never dispatched to this platform.
+		// Unless its upstream object is GONE: the row was otherwise reused forever, so a HubSpot
+		// draft deleted in HubSpot could never be staged again, and a Google campaign removed in
+		// Google Ads came back from every later create as this create's success (#737). Then the
+		// row has just been retired and the slot is empty.
 		outcome, replacement := o.retireIfGoneUpstream(ctx, jobID, brief, p, variant, existing, by)
 		switch outcome {
 		case retireFreed:
 			// The slot is empty: claim it below. Two requests can both get here for the same
-			// deleted draft; the single-flight claim lets exactly one stage the replacement.
+			// deleted campaign; the single-flight claim lets exactly one create the replacement.
 		case retireReplaced:
-			// A concurrent request already staged the replacement. That is this request's
-			// answer too, not the deleted draft's id.
+			// A concurrent request already created the replacement. That is this request's
+			// answer too, not the deleted campaign's id.
 			reuseResult(&res, replacement)
 			return res
 		case retireInFlight:
 			identifyRow(&res, replacement)
 			res.Skipped = true
-			res.Error = "skipped: this draft was deleted upstream and another request is staging its replacement; retry once it finishes"
+			res.Error = "skipped: this campaign was deleted upstream and another request is creating its replacement; retry once it finishes"
 			return res
 		default:
 			reuseResult(&res, existing)
 			return res
 		}
-		slotVersion = existing.SlotVersion
+		if !model.ProviderSupportsSlotVersions(p) {
+			// A slot with no versions claims its one version afresh, exactly as for a brief never
+			// dispatched to this platform.
+			slotVersion = existing.SlotVersion
+			break
+		}
+		// A versioned slot numbers the replacement past every version it has EVER used, for the
+		// reason the new_version branch above gives: the retired campaign keeps its upstream
+		// name, so reusing its version would compose that name again. The claim below is then
+		// the new_version claim, which refuses a version a concurrent request used and deleted
+		// since this read.
+		next, done := o.nextVersionAfterRetire(ctx, jobID, brief, p, variant, existing, &res)
+		if done {
+			return res
+		}
+		slotVersion = next
+		retiredForNewVersion = true
 	case lerr == nil && opts.NewVersion:
 		// A new_version request whose latest campaign is UNFINISHED claims NOTHING. A plain
 		// retry claims the unfinished version (below), but a new_version request cannot: the
@@ -2205,7 +2224,7 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// request completed and deleted since this request read the slot (ClaimNewCampaignVersion): the
 	// live-row index alone would admit it again and recompose the deleted campaign's upstream name.
 	claim := o.campaigns.ClaimCampaignDispatch
-	if opts.NewVersion {
+	if opts.NewVersion || retiredForNewVersion {
 		claim = o.campaigns.ClaimNewCampaignVersion
 	}
 	claimed, existing, err := claim(ctx, brief.ProjectID, brief.ID, p, variant, slotVersion, jobID, by, opts.Labels)
@@ -2643,13 +2662,15 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 // retireIfGoneUpstream reports whether a COMPLETED campaign's upstream object has been deleted on
 // its platform, and if so soft-deletes the row so the slot can be dispatched again.
 //
-// Only for a platform whose slot takes no new version (model.ProviderSupportsSlotVersions false)
-// and whose dispatcher can check (UpstreamPresenceChecker) -- today HubSpot, where the row is an
-// email DRAFT that anyone may delete in HubSpot. Every later create of that brief reused the row
-// as an idempotent success, so the deleted draft's id came back as "staged" and the brief could
-// never stage another (observed live: a draft staged a month earlier, since deleted, was reported
-// as created). A platform WITH slot versions has new_version for a deliberate second campaign and
-// is not checked.
+// Only for a platform whose dispatcher can check (UpstreamPresenceChecker): HubSpot, where the row
+// is an email DRAFT that anyone may delete in HubSpot, and Google Ads, where a campaign can be
+// removed in Google Ads (#737). Every later create of that brief reused the row as an idempotent
+// success, so the deleted object's id came back as "created" and the brief could never create
+// another (observed live: a HubSpot draft staged a month earlier, since deleted, was reported as
+// created; KubeCon EU 2027 Google probes removed in Google Ads still held their slots). new_version
+// does not cover the Google case: it is not offered everywhere, and a plain create would still
+// report the removed campaign as its success. The caller numbers a versioned slot's replacement
+// (see nextVersionAfterRetire).
 //
 // Fails SAFE: any doubt -- the dispatcher cannot check, the platform could not be read, the row
 // could not be retired and is still the live row -- is retireKeep and the caller reuses the row
@@ -2666,7 +2687,7 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 // replacement), or an unfinished row (the winner is mid-stage). Only when the SAME row is still
 // the live one is its state unresolved, and that keeps the reuse.
 func (o *Orchestrator) retireIfGoneUpstream(ctx context.Context, jobID string, brief *model.CampaignBrief, p model.Provider, variant string, c *model.Campaign, by *model.Actor) (retireOutcome, *model.Campaign) {
-	if model.ProviderSupportsSlotVersions(p) || c == nil || c.PlatformCampaignID == "" {
+	if c == nil || c.PlatformCampaignID == "" {
 		return retireKeep, nil
 	}
 	checker, ok := o.dispatchers[p].(UpstreamPresenceChecker)
@@ -2732,6 +2753,34 @@ const (
 	// retireInFlight: a concurrent request is staging the replacement, returned with its row.
 	retireInFlight
 )
+
+// nextVersionAfterRetire picks the slot version a versioned slot's replacement claims once
+// retireIfGoneUpstream has retired its latest campaign: past every version the slot has ever used,
+// live or deleted, and past the retired row's own version even if the read somehow misses it.
+//
+// The slot is read again, because a concurrent create may have acted since the retirement: a live
+// row now in the slot is that request's replacement, so it is this request's answer too (reused
+// when complete, skipped while still being created), never a reason to claim another. done reports
+// that res already holds this request's answer.
+func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string, brief *model.CampaignBrief, p model.Provider, variant string, retired *model.Campaign, res *platformResult) (int, bool) {
+	latest, maxUsed, err := o.campaigns.GetCampaignByPlatformWithMaxSlotVersion(ctx, brief.ProjectID, brief.ID, p, variant)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return max(model.NormalizeSlotVersion(retired.SlotVersion), maxUsed) + 1, false
+	case err != nil:
+		slog.ErrorContext(ctx, "slot read after retiring a campaign gone upstream failed", "platform", p, "job_id", jobID, "error", err)
+		res.Error = "could not check for an existing campaign"
+		return 0, true
+	case isReusableCampaign(latest):
+		reuseResult(res, latest)
+		return 0, true
+	default:
+		identifyRow(res, latest)
+		res.Skipped = true
+		res.Error = "skipped: this campaign was deleted upstream and another request is creating its replacement; retry once it finishes"
+		return 0, true
+	}
+}
 
 // reuseResult reports an existing COMPLETED campaign as this request's result: OK, not created
 // by this request (Reused), and identified by its row so a caller can tell which of a

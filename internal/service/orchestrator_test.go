@@ -205,6 +205,9 @@ type fakeCampaignRepo struct {
 	// afterSlotRead, when set, runs right after GetCampaignByPlatformWithMaxSlotVersion has
 	// read, to land a concurrent request's claim between that read and this one's claim.
 	afterSlotRead func()
+	// beforeSlotRead, when set, runs as GetCampaignByPlatformWithMaxSlotVersion starts: it stands
+	// in for a concurrent request whose write lands just before this request reads the slot.
+	beforeSlotRead func()
 	// adoptBriefVersion, when non-zero, is the brief version AdoptCampaign's locked re-read
 	// would find. A mismatch against the caller's expectedVersion is ErrStaleApproval.
 	adoptBriefVersion int64
@@ -476,6 +479,9 @@ func (r *fakeCampaignRepo) latestLiveLocked(briefID string, platform model.Provi
 // (deletedSlotVersions) — read under ONE lock, as Postgres reads them from one snapshot.
 // afterSlotRead then runs, standing in for a concurrent request whose claim lands right after.
 func (r *fakeCampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(_ context.Context, _ string, briefID string, platform model.Provider, variant string) (*model.Campaign, int, error) {
+	if r.beforeSlotRead != nil {
+		r.beforeSlotRead()
+	}
 	c, n, err := r.slotRead(briefID, platform, variant)
 	if r.afterSlotRead != nil {
 		r.afterSlotRead()
@@ -808,8 +814,22 @@ func (r *fakeCampaignRepo) DeleteCampaign(_ context.Context, _, _, campaignID st
 	c.Status = model.CampaignStatusDeleted
 	c.Version++
 	// The freed slot: a deleted row no longer satisfies the live-only lookup, so
-	// GetCampaignByPlatform/ClaimCampaignDispatch see the pair as undispatched.
-	delete(r.existing, c.BriefID+"|"+string(c.Platform))
+	// GetCampaignByPlatform/ClaimCampaignDispatch see the pair as undispatched. Both keys, as
+	// storeRow writes both for a default-slot row.
+	key := slotKey(c.BriefID, c.Platform, c.Variant)
+	if cur, ok := r.existing[key]; ok && cur == c {
+		delete(r.existing, key)
+	}
+	if cur, ok := r.existing[legacySlotKey(c.BriefID, c.Platform)]; ok && (cur == c || cur.ID == c.ID) {
+		delete(r.existing, legacySlotKey(c.BriefID, c.Platform))
+	}
+	// And the version stays USED, as the real max-slot-version read counts deleted rows.
+	if v := model.NormalizeSlotVersion(c.SlotVersion); v > r.deletedSlotVersions[key] {
+		if r.deletedSlotVersions == nil {
+			r.deletedSlotVersions = map[string]int{}
+		}
+		r.deletedSlotVersions[key] = v
+	}
 	return nil
 }
 

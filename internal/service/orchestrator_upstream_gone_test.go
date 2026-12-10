@@ -153,19 +153,19 @@ func TestOrchestrator_DoubtAboutAnUpstreamDraftKeepsTheReuse(t *testing.T) {
 	}
 }
 
-// A platform with slot versions has new_version for a deliberate second campaign, so its reuse is
-// never second-guessed, even by a dispatcher that could check.
-func TestOrchestrator_ASlotVersionedPlatformIsNeverCheckedUpstream(t *testing.T) {
-	row := stagedRow(model.ProviderGoogleAds)
-	disp := &presenceDispatcher{gone: true}
+// A slot-versioned platform whose dispatcher cannot check is reused exactly as before: only a
+// dispatcher that answers UpstreamPresenceChecker (HubSpot, Google Ads) is ever second-guessed.
+func TestOrchestrator_APlatformThatCannotCheckIsNeverCheckedUpstream(t *testing.T) {
+	row := stagedRow(model.ProviderMicrosoftAds)
+	disp := &countingDispatcher{}
 
 	result := runCreate(t, row, disp, true)
 
-	if got := disp.checks(); len(got) != 0 {
-		t.Errorf("checked %v, want no upstream read for a slot-versioned platform", got)
+	if disp.calls != 0 {
+		t.Fatalf("dispatched %d times, want 0", disp.calls)
 	}
-	if got := disp.dispatches(); got != 0 {
-		t.Fatalf("dispatched %d times, want 0", got)
+	if row.Status != "created" {
+		t.Errorf("row status = %q, want it untouched", row.Status)
 	}
 	if !strings.Contains(result, `"reused":true`) {
 		t.Errorf("result = %s, want the existing campaign reused", result)
@@ -244,6 +244,154 @@ func TestOrchestrator_LosingTheRetirementRaceNeverReusesTheDeletedDraft(t *testi
 			}
 			if strings.Contains(result, "225163932254") {
 				t.Errorf("result = %s, must not carry the id of the draft this request confirmed deleted", result)
+			}
+			for _, want := range tc.wantInResult {
+				if !strings.Contains(result, want) {
+					t.Errorf("result = %s, want it to contain %s", result, want)
+				}
+			}
+		})
+	}
+}
+
+// googleRow is a completed Google Ads Search campaign on brief b1, slot version 1, as a create
+// left it before someone removed the campaign in Google Ads (#737).
+func googleRow() *model.Campaign {
+	return &model.Campaign{
+		ID: "row-1", ProjectID: "cncf", BriefID: "b1", Platform: model.ProviderGoogleAds, Variant: model.VariantDefault,
+		PlatformCampaignID: "24583761114", Status: "created", SlotVersion: model.FirstSlotVersion, Version: 3,
+		Result: []byte(`{"customerId":"8666746580"}`),
+	}
+}
+
+// A Google campaign removed in Google Ads is never handed back as this create's success: the row
+// is retired and a new campaign is created on the NEXT slot version, so its composed name cannot
+// repeat the removed one's (#737). Observed live: KubeCon EU 2027 probes removed in Google Ads on
+// 9 Dec still held their slots, and Create would have returned them.
+func TestOrchestrator_AGoogleCampaignRemovedUpstreamIsCreatedAgainOnTheNextVersion(t *testing.T) {
+	row := googleRow()
+	disp := &presenceDispatcher{gone: true}
+	jobs := newFakeJobRepo()
+	camps := &fakeCampaignRepo{
+		existing: map[string]*model.Campaign{"b1|" + string(model.ProviderGoogleAds): row},
+		byID:     map[string]*model.Campaign{row.ID: row},
+	}
+	orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+	brief := &model.CampaignBrief{ID: "b1", ProjectID: "cncf"}
+	id, err := orch.Start(context.Background(), brief, brief.Version, []model.Provider{model.ProviderGoogleAds}, nil)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	j := waitForTerminal(t, jobs, id)
+	result := string(j.Result)
+
+	if got := disp.checks(); len(got) != 1 || got[0] != "24583761114" {
+		t.Errorf("checked %v, want exactly the reused campaign's id", got)
+	}
+	if got := disp.dispatches(); got != 1 {
+		t.Fatalf("dispatched %d times, want 1: a campaign removed in Google Ads must be created again (result %s)", got, result)
+	}
+	if row.Status != model.CampaignStatusDeleted {
+		t.Errorf("stale row status = %q, want %q", row.Status, model.CampaignStatusDeleted)
+	}
+	if strings.Contains(result, `"reused":true`) || strings.Contains(result, "24583761114") {
+		t.Errorf("result = %s, want a fresh campaign and none of the removed one's id", result)
+	}
+	if got := camps.claimSlotVersions; len(got) != 1 || got[0] != 2 {
+		t.Errorf("claimed slot versions %v, want [2]: version 1 would compose the removed campaign's name again", got)
+	}
+}
+
+// A Google campaign that is still in Google Ads is reused as before, and any doubt about it (the
+// read failing, the row not retiring) keeps the reuse: a second paid campaign is the failure the
+// reuse exists to prevent.
+func TestOrchestrator_AGoogleCampaignStillUpstreamOrInDoubtIsReused(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		disp      *presenceDispatcher
+		retirable bool
+	}{
+		{name: "the campaign is still in Google Ads", disp: &presenceDispatcher{gone: false}, retirable: true},
+		{name: "Google Ads could not be read", disp: &presenceDispatcher{err: errors.New("google-ads: 503 synthetic")}, retirable: true},
+		{name: "the row could not be retired", disp: &presenceDispatcher{gone: true}, retirable: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := googleRow()
+
+			result := runCreate(t, row, tc.disp, tc.retirable)
+
+			if got := tc.disp.checks(); len(got) != 1 || got[0] != "24583761114" {
+				t.Errorf("checked %v, want exactly the reused campaign's id", got)
+			}
+			if got := tc.disp.dispatches(); got != 0 {
+				t.Fatalf("dispatched %d times, want 0", got)
+			}
+			if row.Status != "created" {
+				t.Errorf("row status = %q, want it untouched", row.Status)
+			}
+			if !strings.Contains(result, `"reused":true`) || !strings.Contains(result, `"campaign_id":"24583761114"`) {
+				t.Errorf("result = %s, want the existing campaign reused", result)
+			}
+		})
+	}
+}
+
+// After a Google retirement the slot is read again before the next version is claimed. A
+// concurrent create that already acted is this request's answer: its finished replacement is
+// reused, and one still being created is skipped. Neither makes a third campaign, and neither
+// reports the removed campaign's id.
+func TestOrchestrator_AGoogleReplacementMadeConcurrentlyIsNeverDuplicated(t *testing.T) {
+	const slot = "b1|" + string(model.ProviderGoogleAds)
+	for _, tc := range []struct {
+		name         string
+		replacement  *model.Campaign
+		wantInResult []string
+	}{
+		{
+			name: "the concurrent create finished its replacement",
+			replacement: &model.Campaign{
+				ID: "row-2", ProjectID: "cncf", BriefID: "b1", Platform: model.ProviderGoogleAds, Variant: model.VariantDefault,
+				PlatformCampaignID: "24618149885", Status: "created", SlotVersion: 2, Version: 1,
+			},
+			wantInResult: []string{`"reused":true`, `"campaign_id":"24618149885"`, `"slot_version":2`},
+		},
+		{
+			name: "the concurrent create is still making its replacement",
+			replacement: &model.Campaign{
+				ID: "row-2", ProjectID: "cncf", BriefID: "b1", Platform: model.ProviderGoogleAds, Variant: model.VariantDefault,
+				Status: model.CampaignStatusPending, SlotVersion: 2, Version: 1,
+			},
+			wantInResult: []string{`"skipped":true`},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := googleRow()
+			jobs := newFakeJobRepo()
+			camps := &fakeCampaignRepo{
+				existing: map[string]*model.Campaign{slot: row},
+				byID:     map[string]*model.Campaign{row.ID: row},
+			}
+			disp := &presenceDispatcher{gone: true}
+			// The concurrent request's replacement lands after this request retired the row and
+			// before it reads the slot again.
+			camps.beforeSlotRead = func() {
+				camps.mu.Lock()
+				defer camps.mu.Unlock()
+				camps.storeRow(tc.replacement)
+			}
+			orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+			brief := &model.CampaignBrief{ID: "b1", ProjectID: "cncf"}
+			id, err := orch.Start(context.Background(), brief, brief.Version, []model.Provider{model.ProviderGoogleAds}, nil)
+			if err != nil {
+				t.Fatalf("Start: %v", err)
+			}
+			result := string(waitForTerminal(t, jobs, id).Result)
+
+			if got := disp.dispatches(); got != 0 {
+				t.Errorf("dispatched %d times, want 0 (result %s)", got, result)
+			}
+			if strings.Contains(result, "24583761114") {
+				t.Errorf("result = %s, must not carry the removed campaign's id", result)
 			}
 			for _, want := range tc.wantInResult {
 				if !strings.Contains(result, want) {

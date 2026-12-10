@@ -126,9 +126,8 @@ upstream create, so it fails loud instead. Replacing a brief's
 content resets it to `draft` (re-approval required). Optimistic concurrency is enforced via
 version/If-Match (`428` when missing, `412` on mismatch).
 
-**A reused campaign whose upstream object is gone.** On a platform whose slot takes no new
-version (`model.ProviderSupportsSlotVersions` false; today the HubSpot email channel) the fast-path
-reuse was permanent: a draft deleted in HubSpot came back from every later create as `reused`,
+**A reused campaign whose upstream object is gone.** On a platform whose dispatcher can say so
+(the HubSpot email channel, and Google Ads since #737) the fast-path reuse was permanent: a draft deleted in HubSpot came back from every later create as `reused`,
 with an id that no longer resolves, and the brief could never stage another (observed live: a draft
 staged on 2026-10-22 and since deleted was reported as staged on 2026-11-25). Before that reuse,
 `retireIfGoneUpstream` asks the dispatcher through the optional `UpstreamPresenceChecker`
@@ -138,10 +137,17 @@ which keeps the upstream id for the audit trail and co-commits a `deleted` index
 row's slot version is then claimed afresh and dispatched like a slot never used. Every doubt keeps
 the reuse: a dispatcher without the capability, a check that errs, or a retirement that fails (a
 version race, a toggle holding the row). A duplicate is the failure reuse exists to prevent, so
-nothing short of a definite absence frees the slot. Slot-versioned platforms are never checked:
-they have `new_version` for a deliberate second campaign. The claim-lost reuse is not checked
-either, since its row was completed by a concurrent worker moments before. Tests:
-`orchestrator_upstream_gone_test.go`.
+nothing short of a definite absence frees the slot. Google Ads is checked too (#737), though its
+slots take versions: a campaign removed in Google Ads otherwise kept its slot and came back from
+every plain create as that create's success (KubeCon EU 2027 probes, 2026-12-10), and `new_version`
+is neither offered everywhere nor a fix for the plain create's false success. On a versioned slot
+the replacement does not reuse the retired row's version: `nextVersionAfterRetire` reads the slot
+again and claims past every version it has ever used (`max(retired, maxUsed) + 1`) with
+`ClaimNewCampaignVersion`, because the retired campaign keeps its upstream name. A live row found
+by that read is a concurrent create's replacement and is the answer (reused, or skipped while it is
+being created). Other slot-versioned platforms have no checker and are reused as before. The
+claim-lost reuse is not checked either, since its row was completed by a concurrent worker moments
+before. Tests: `orchestrator_upstream_gone_test.go`.
 
 **A deliberate second campaign (`new_version`).** Reuse is right for a retry and wrong for an
 operator who asks for another campaign on a platform the brief already has one on — the service
