@@ -3187,6 +3187,53 @@ func (d *GoogleAdsDispatcher) ReadMetrics(ctx context.Context, projectID string,
 	}, nil
 }
 
+// UpstreamGone implements service.UpstreamPresenceChecker: whether the Google Ads campaign a
+// completed row points at has been removed in Google Ads (#737). The orchestrator asks before it
+// reuses the row, because a removed campaign otherwise kept its slot and came back from every
+// later create of the brief as that create's success.
+//
+// Only a definite absence is "gone": googleads.GetCampaign's (nil, nil), which is a REMOVED
+// campaign or no campaign with that id, read under the customer the campaign was CREATED in. The
+// id is a bare number that is unique only within its customer, so the same provenance guards as
+// ReadSettings apply: a row that records no creating customer, or a connection that now resolves
+// to another one, cannot be judged and is an error -- which keeps the row reused. So is every
+// other failure: creating a second paid campaign beside one that still exists is the duplicate
+// the reuse is there to prevent.
+func (d *GoogleAdsDispatcher) UpstreamGone(ctx context.Context, projectID string, c *model.Campaign) (bool, error) {
+	if c == nil || strings.TrimSpace(c.PlatformCampaignID) == "" {
+		return false, nil
+	}
+	created := googleAdsCreationCustomerID(c)
+	if created == "" {
+		return false, fmt.Errorf("google ads campaign %s: the campaign does not record which customer it was created under, so its absence cannot be judged: %w",
+			c.PlatformCampaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
+	}
+	res, err := d.creds.resolveExisting(ctx, projectID, model.ProviderGoogleAds, created)
+	if err != nil {
+		return false, err
+	}
+	client, err := d.cachedGoogleAdsClient(projectID, model.ProviderGoogleAds, res)
+	if err != nil {
+		return false, err
+	}
+	// A stored id that is not digits only is a connection defect, classified as createAccountClient
+	// classifies it (and scoped to the LF system row when the project fell back to it), so the
+	// orchestrator logs its reason token instead of GetCampaign's validation text.
+	if verr := googleads.ValidateCustomerID(client.CustomerID()); verr != nil {
+		return false, res.systemScoped(fmt.Errorf("%w: %w: stored google ads account id: %w",
+			domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, verr))
+	}
+	if created != client.CustomerID() {
+		return false, fmt.Errorf("google ads campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
+			c.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
+	}
+	ref, err := client.GetCampaign(ctx, c.PlatformCampaignID)
+	if err != nil {
+		return false, fmt.Errorf("google ads campaign %s: %w", c.PlatformCampaignID, err)
+	}
+	return ref == nil, nil
+}
+
 // LookupCampaign implements service.CampaignAdopter for Google Ads: it confirms that
 // platformCampaignID names a real, live campaign under the PROJECT'S OWN connection, so an
 // existing campaign can be bound to a brief without creating anything.

@@ -53,6 +53,34 @@ type liveGoogleWire struct {
 	idBase int64
 }
 
+// campaignByIDLocked answers a `campaign.id = N` search with the campaign this fake created as N,
+// and anything else with no rows. w.mu is held by the caller.
+func (w *liveGoogleWire) campaignByIDLocked(body []byte) string {
+	var req struct {
+		Query string `json:"query"`
+	}
+	_ = json.Unmarshal(body, &req)
+	const marker = "WHERE campaign.id = "
+	i := strings.Index(req.Query, marker)
+	if i < 0 {
+		return `{"results":[]}`
+	}
+	idText := strings.Fields(req.Query[i+len(marker):])[0]
+	id, err := strconv.ParseInt(idText, 10, 64)
+	if err != nil {
+		return `{"results":[]}`
+	}
+	n := id - w.idBase
+	if n < 1 || n > int64(len(w.campaigns)) {
+		return `{"results":[]}`
+	}
+	row, _ := json.Marshal(map[string]any{"results": []any{map[string]any{"campaign": map[string]any{
+		"resourceName": "customers/1234567890/campaigns/" + idText, "id": idText, "name": w.campaigns[n-1],
+		"status": "PAUSED", "advertisingChannelType": "SEARCH",
+	}}}})
+	return string(row)
+}
+
 func (w *liveGoogleWire) names() (budgets, campaigns []string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -85,7 +113,10 @@ func (w *liveGoogleWire) options(t *testing.T) []googleads.Option {
 		defer w.mu.Unlock()
 		switch {
 		case strings.HasSuffix(r.URL.Path, "googleAds:search"):
-			_, _ = io.WriteString(rw, `{"results":[]}`)
+			// The presence check a plain re-create makes (#737) reads one campaign by id: answer
+			// it for a campaign this fake created, as Google does for a live one. Every other
+			// search (the name lookups before a create) finds nothing.
+			_, _ = io.WriteString(rw, w.campaignByIDLocked(body))
 		case strings.HasSuffix(r.URL.Path, "campaignBudgets:mutate"):
 			w.budgets = append(w.budgets, createName(body))
 			_, _ = io.WriteString(rw, `{"results":[{"resourceName":"customers/1234567890/campaignBudgets/`+strconv.Itoa(100+len(w.budgets))+`"}]}`)
