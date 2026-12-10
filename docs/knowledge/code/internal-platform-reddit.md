@@ -1120,7 +1120,9 @@ choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as 
 dispatcher reads from the CLAIMED row (never the request), change it for a labelled or later-slot
 campaign without adding a segment: `StageToken` (ToFU / MoFU / BoFU) replaces the fixed `ToFU`,
 and `Tactic` and `SlotToken` (`#<n>` from slot 2 on) are appended to the Targeting segment
-(`Intent retargeting #2`). All three empty composes the legacy name byte for byte. Reddit never
+(`Intent retargeting #2`). All three empty composes the legacy name byte for byte. The region is
+that of the first country `nameregion` lists (#726; the first sub-country location's country when no
+country is targeted), so Spain, Portugal or Ireland is EMEA; `Global` only when none is. Reddit never
 looks a campaign up by name, so a second campaign is never bound to the first. Pinned by
 `TestBuildRedditCampaignName_LabelTokens` and
 `TestCreateCampaign_OverlongLabelledNameRefusedBeforeAnyRequest`; see the dispatch concept for the

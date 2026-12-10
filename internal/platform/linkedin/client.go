@@ -24,6 +24,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
 )
 
 // Client is a standalone LinkedIn Marketing API client. Construct it with
@@ -2762,26 +2763,26 @@ func targetingSegment(tactic, slot string) string {
 	return segment
 }
 
-// linkedinGeoRegion maps the geo URNs this package resolves (geoResolveMap) to the region
-// vocabulary the Meta and Reddit names use (their GEO_TO_REGION), so all three platforms report
-// one region per country.
-var linkedinGeoRegion = map[string]string{
-	"urn:li:geo:103644278": "NA",    // United States
-	"urn:li:geo:101282230": "EMEA",  // Germany
-	"urn:li:geo:101165590": "EMEA",  // United Kingdom
-	"urn:li:geo:102713980": "India", // India
-	"urn:li:geo:101355337": "APAC",  // Japan
-	"urn:li:geo:102454443": "APAC",  // Singapore
-	"urn:li:geo:105149562": "APAC",  // South Korea
-	"urn:li:geo:101452733": "APAC",  // Australia
-	"urn:li:geo:104441761": "APAC",  // Taiwan
-	"urn:li:geo:103291313": "APAC",  // Hong Kong
+// linkedinGeoCountry maps the geo URNs this package resolves (geoResolveMap) to their ISO country
+// code, whose region comes from the country table Meta and Reddit share (nameregion, #726), so all
+// three platforms report one region per country.
+var linkedinGeoCountry = map[string]string{
+	"urn:li:geo:103644278": "US", // United States
+	"urn:li:geo:101282230": "DE", // Germany
+	"urn:li:geo:101165590": "GB", // United Kingdom
+	"urn:li:geo:102713980": "IN", // India
+	"urn:li:geo:101355337": "JP", // Japan
+	"urn:li:geo:102454443": "SG", // Singapore
+	"urn:li:geo:105149562": "KR", // South Korea
+	"urn:li:geo:101452733": "AU", // Australia
+	"urn:li:geo:104441761": "TW", // Taiwan
+	"urn:li:geo:103291313": "HK", // Hong Kong
 }
 
 // linkedinRegion is the Region segment (#587): the region of the first geo target that carries a
 // URN — the first one the campaign actually targets, since CreateCampaign drops a target the
-// resolver left without one — as Meta's and Reddit's resolveRegion take the primary country.
-// Its URN is looked up in linkedinGeoRegion first; a URN outside it (any country or city picked
+// resolver left without one — as Meta and Reddit take the primary country.
+// Its URN is looked up in linkedinGeoCountry first; a URN outside it (any country or city picked
 // from LinkedIn's location search) is named from its LinkedIn location name instead (#720,
 // linkedinLabelRegion), so a Spain or Madrid target is EMEA rather than Global. "Global" when
 // there is no such target or neither lookup knows it.
@@ -2791,12 +2792,14 @@ func linkedinRegion(geo []GeoTarget) string {
 		if urn == "" {
 			continue
 		}
-		if r, ok := linkedinGeoRegion[urn]; ok {
-			return r
+		if code, ok := linkedinGeoCountry[urn]; ok {
+			if r, ok := nameregion.OfCode(code); ok {
+				return r
+			}
 		}
 		return linkedinLabelRegion(g.Label)
 	}
-	return regionGlobal
+	return nameregion.Global
 }
 
 // nameToken trims and pipe-strips one label token, so it can never add a name segment.

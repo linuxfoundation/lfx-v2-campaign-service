@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
 )
 
 // TestLinkedinRegion pins the Region segment (#587): the first geo target's region in the
@@ -50,14 +52,14 @@ func TestLinkedinRegion(t *testing.T) {
 	}
 	// Every resolvable country has a region, so no LFX create lands on "Global" by omission.
 	for name, g := range geoResolveMap {
-		if _, ok := linkedinGeoRegion[g.URN]; !ok {
-			t.Errorf("geoResolveMap %q (%s) has no region in linkedinGeoRegion", name, g.URN)
+		if _, ok := nameregion.OfCode(linkedinGeoCountry[g.URN]); !ok {
+			t.Errorf("geoResolveMap %q (%s) has no region through linkedinGeoCountry", name, g.URN)
 		}
 	}
 }
 
 // TestLinkedinRegion_FromLocationName pins #720: a first target whose URN is not in
-// linkedinGeoRegion (any country or city from LinkedIn's location search) is named from its
+// linkedinGeoCountry (any country or city from LinkedIn's location search) is named from its
 // LinkedIn location name, so a Madrid event targeting Spain is EMEA, not Global.
 func TestLinkedinRegion_FromLocationName(t *testing.T) {
 	for _, tc := range []struct {
@@ -84,10 +86,11 @@ func TestLinkedinRegion_FromLocationName(t *testing.T) {
 			t.Errorf("%s: linkedinRegion = %q, want %q", tc.name, got, tc.want)
 		}
 	}
-	// Every country linkedinGeoRegion names by URN carries the same region by name, so a label
+	// Every country linkedinGeoCountry names by URN carries the same region by name, so a label
 	// never contradicts its URN.
 	for _, g := range geoResolveMap {
-		if got, want := linkedinLabelRegion(g.Label), linkedinGeoRegion[g.URN]; got != want {
+		want, _ := nameregion.OfCode(linkedinGeoCountry[g.URN])
+		if got := linkedinLabelRegion(g.Label); got != want {
 			t.Errorf("%s: region by name %q, by URN %q", g.Label, got, want)
 		}
 	}
