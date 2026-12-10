@@ -61,7 +61,7 @@ func TestListAccountCampaignsIn_ReturnsUnservedRecordedCampaigns(t *testing.T) {
 			{"customer":{"currencyCode":"USD"},"campaign":{"id":"222","name":"Paused at create","status":"PAUSED","advertisingChannelType":"DISPLAY"},"campaignBudget":{"amountMicros":"60000000"}}]}`)
 
 	rows, err := c.ListAccountCampaignsIn(context.Background(), "1234567890", 30,
-		map[string]bool{"222": true, "111": true, "1 OR 1=1": true, "333": false})
+		map[string]bool{"222": true, "111": true, "1 OR 1=1": true, "0111": true, "333": false})
 	if err != nil {
 		t.Fatalf("ListAccountCampaignsIn: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestListAccountCampaignsIn_ReturnsUnservedRecordedCampaigns(t *testing.T) {
 		if !strings.Contains(q, "campaign.id IN (111, 222)") {
 			t.Errorf("query %q, want it limited to campaign.id IN (111, 222)", q)
 		}
-		if strings.Contains(q, "1=1") || strings.Contains(q, "333") {
+		if strings.Contains(q, "1=1") || strings.Contains(q, "333") || strings.Contains(q, "0111") {
 			t.Errorf("query %q carries an id it must not", q)
 		}
 		if strings.Contains(q, "metrics.impressions > 0") {
@@ -121,7 +121,7 @@ func TestListAccountCampaignsIn_AllServedMakesOneQuery(t *testing.T) {
 // An empty scope, or one with no usable id, reads nothing and makes no upstream call.
 func TestListAccountCampaignsIn_EmptyScopeMakesNoCall(t *testing.T) {
 	c, queries := scopedMonitorServer(t, `{"results":[]}`, `{"results":[]}`)
-	for _, scope := range []map[string]bool{nil, {}, {"abc": true}, {"": true}} {
+	for _, scope := range []map[string]bool{nil, {}, {"abc": true}, {"": true}, {"0": true}} {
 		rows, err := c.ListAccountCampaignsIn(context.Background(), "1234567890", 7, scope)
 		if err != nil || rows == nil || len(rows) != 0 {
 			t.Errorf("scope %v: rows = %#v, err = %v; want an empty non-nil slice", scope, rows, err)

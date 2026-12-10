@@ -12,4 +12,6 @@ monitor.
 runs the metrics query for `campaign.id IN (...)` and an attribute-only query for the same ids,
 and appends any campaign with no metrics as a zero-metric row. The account-wide and unscoped read
 (`ListAccountCampaigns`) is unchanged. The rule engine already reads such a row as one MED
-"Campaign is paused" item, with no pacing item.
+"Campaign is paused" item, with no pacing item. An ENABLED campaign with a budget that has not
+served now appears too, and gets the MED underspending item, which is deliberate: a live campaign
+that is not delivering is something the operator should see.

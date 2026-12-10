@@ -164,13 +164,14 @@ const (
 // segment, whose campaigns missing from the first are appended with zero metrics. Both carry
 // monitorCampaignFilter, so a REMOVED campaign or an unmonitored channel is not returned.
 //
-// Only ids that are all digits are sent: a Google Ads campaign id is one, and nothing else
-// belongs in the GAQL string. None left (nil or empty campaignIDs included) answers with no rows
+// Only ids in the canonical spelling of a positive int64 are sent (canonicalCampaignID): a
+// Google Ads campaign id is one, nothing else belongs in the GAQL string, and a spelling such as
+// "0111" would come back from Google as 111 and never match the scope. None left (nil or empty campaignIDs included) answers with no rows
 // and no upstream call.
 func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, days int, campaignIDs map[string]bool) ([]AccountCampaignRow, error) {
 	ids := make([]string, 0, len(campaignIDs))
 	for id, ok := range campaignIDs {
-		if ok && isDigits(id) {
+		if ok && canonicalCampaignID(id) != "" {
 			ids = append(ids, id)
 		}
 	}
@@ -209,19 +210,6 @@ func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, 
 		}
 	}
 	return rows, nil
-}
-
-// isDigits reports whether s is non-empty and every byte is an ASCII digit.
-func isDigits(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
 }
 
 // readAccountMonitorRows runs one account-monitor query and folds its rows into one

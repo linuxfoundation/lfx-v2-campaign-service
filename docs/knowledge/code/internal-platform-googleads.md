@@ -4184,7 +4184,7 @@ metrics in a date window) and appends any id the first query did not return as a
 row with nil `Conversions`. Every campaign this service creates starts PAUSED, so before this
 change a project's own new campaigns were invisible in its monitor until they had served. Both
 queries carry the shared `monitorCampaignFilter` (channel types and ENABLED/PAUSED), only ids
-that are all digits reach the GAQL string, an empty scope makes no request, and the second
+in canonical form (`canonicalCampaignID`) reach the GAQL string, an empty scope makes no request, and the second
 query is skipped when every id served. `ListAccountCampaigns` (unscoped and account-wide) is
 unchanged. Both share `readAccountMonitorRows`, which holds the row folding described below.
 
