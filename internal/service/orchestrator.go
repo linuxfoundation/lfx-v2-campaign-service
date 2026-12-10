@@ -2074,16 +2074,21 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// deliberate new version, and the first when the slot is empty.
 	//
 	// A new-version request also needs the highest slot version ever used, and reads it in the
-	// same statement as the latest (see GetCampaignByPlatformWithMaxSlotVersion for why one).
+	// same statement as the latest (see GetCampaignByPlatformWithMaxSlotVersion for why one). So
+	// does a plain create on a versioned slot: once a campaign there was deleted (retired as gone
+	// upstream, #737, or deleted by hand), an empty slot must not be claimed at version 1 again,
+	// which would compose the deleted campaign's upstream name.
 	var (
 		existing *model.Campaign
 		maxUsed  int
 		lerr     error
-		// retiredForNewVersion: a versioned slot whose latest campaign was just retired as gone
-		// upstream, so the claim below takes the next version the way a new_version request does.
+		// retiredForNewVersion: the claim below takes a version past every used one the way a
+		// new_version request does, and so refuses one a concurrent request used and deleted since
+		// this read. Set for a versioned slot whose latest campaign was just retired as gone
+		// upstream, and for a plain create on a versioned slot whose every campaign was deleted.
 		retiredForNewVersion bool
 	)
-	if opts.NewVersion {
+	if opts.NewVersion || model.ProviderSupportsSlotVersions(p) {
 		existing, maxUsed, lerr = o.campaigns.GetCampaignByPlatformWithMaxSlotVersion(ctx, brief.ProjectID, brief.ID, p, variant)
 	} else {
 		existing, lerr = o.campaigns.GetCampaignByPlatform(ctx, brief.ProjectID, brief.ID, p, variant)
@@ -2138,9 +2143,7 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 			reuseResult(&res, replacement)
 			return res
 		case retireInFlight:
-			identifyRow(&res, replacement)
-			res.Skipped = true
-			res.Error = "skipped: this campaign was deleted upstream and another request is creating its replacement; retry once it finishes"
+			replacementInFlight(&res, replacement)
 			return res
 		default:
 			reuseResult(&res, existing)
@@ -2192,11 +2195,14 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		// (pending status WITH an upstream id, recorded for reconciliation after a
 		// mid-flow failure). In both cases fall through to the claim path, which
 		// reconciles it rather than falsely reporting the pending orphan as a success.
-	case errors.Is(lerr, domain.ErrNotFound) && opts.NewVersion && maxUsed > 0:
+	case errors.Is(lerr, domain.ErrNotFound) && maxUsed > 0:
 		// No LIVE campaign, but the slot has used versions before and every one was deleted.
 		// Number past them for the same reason as above: version 1 would compose the deleted
-		// campaign's upstream name again and a name-based lookup would return it.
+		// campaign's upstream name again and a name-based lookup would return it. A plain create
+		// lands here too (#737): after a retirement whose follow-up failed, its retry finds the
+		// slot empty, and claiming version 1 again would recreate the removed campaign's name.
 		slotVersion = maxUsed + 1
+		retiredForNewVersion = true
 	case errors.Is(lerr, domain.ErrNotFound):
 		// No campaign for this pair yet — fall through to claim/dispatch.
 	default:
@@ -2700,7 +2706,7 @@ func (o *Orchestrator) retireIfGoneUpstream(ctx context.Context, jobID string, b
 	cancel()
 	if err != nil {
 		slog.WarnContext(ctx, "could not tell whether a completed campaign still exists upstream; reusing it",
-			"platform", p, "job_id", jobID, "campaign_row_id", c.ID, "platform_campaign_id", c.PlatformCampaignID, "error", err)
+			"platform", p, "job_id", jobID, "campaign_row_id", c.ID, "platform_campaign_id", c.PlatformCampaignID, upstreamCheckErrAttr(err))
 		return retireKeep, nil
 	}
 	if !gone {
@@ -2745,6 +2751,17 @@ func (o *Orchestrator) retireIfGoneUpstream(ctx context.Context, jobID string, b
 	default:
 		return retireInFlight, latest
 	}
+}
+
+// upstreamCheckErrAttr is the log attribute for a failed upstream presence check. A connection
+// failure is logged by its fixed reason token, as dispatchPlatform logs one, never by its error
+// text: resolving a connection wraps credential-processing causes this service must not log.
+func upstreamCheckErrAttr(err error) slog.Attr {
+	if errors.Is(err, domain.ErrConnectionNotUsable) || errors.Is(err, domain.ErrSystemConnectionNotUsable) ||
+		errors.Is(err, domain.ErrSystemConnectionMissing) || errors.Is(err, domain.ErrServiceDefect) {
+		return slog.String("reason", unusableConnectionReason(err))
+	}
+	return slog.Any("error", err)
 }
 
 // retireOutcome is what retireIfGoneUpstream left the slot in.
@@ -2795,21 +2812,26 @@ func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string,
 			return 0, true
 		}
 		latestVersion := model.NormalizeSlotVersion(latest.SlotVersion)
+		// A concurrent request's row: above the retired version, or a DIFFERENT row on it (a claim
+		// that landed on the version this request just freed).
+		concurrent := latestVersion > retiredVersion || (latestVersion == retiredVersion && latest.ID != retired.ID)
 		switch {
-		case latestVersion > retiredVersion && isReusableCampaign(latest):
+		case concurrent && isReusableCampaign(latest):
 			reuseResult(res, latest)
 			return 0, true
-		case latestVersion > retiredVersion:
-			identifyRow(res, latest)
-			res.Skipped = true
-			res.Error = "skipped: this campaign was deleted upstream and another request is creating its replacement; retry once it finishes"
+		case concurrent:
+			replacementInFlight(res, latest)
 			return 0, true
 		case !isReusableCampaign(latest):
 			return max(retiredVersion, maxUsed) + 1, false
 		case checked >= maxOlderVersionChecks:
-			slog.WarnContext(ctx, "too many older campaigns on a slot to check upstream after a retirement; reusing the latest",
+			// Not a reuse: this version was never checked, and on a slot with a long history of
+			// removed campaigns it may be removed too. The versions checked so far are retired, so a
+			// retry starts lower down and finishes the walk.
+			slog.WarnContext(ctx, "too many older campaigns on a slot to check upstream in one create; asking for a retry",
 				"platform", p, "job_id", jobID, "campaign_row_id", latest.ID, "platform_campaign_id", latest.PlatformCampaignID)
-			reuseResult(res, latest)
+			identifyRow(res, latest)
+			res.Error = "older campaigns on this slot are still being checked against the platform; retry the create"
 			return 0, true
 		}
 		outcome, replacement := o.retireIfGoneUpstream(ctx, jobID, brief, p, variant, latest, by)
@@ -2820,15 +2842,29 @@ func (o *Orchestrator) nextVersionAfterRetire(ctx context.Context, jobID string,
 			reuseResult(res, replacement)
 			return 0, true
 		case retireInFlight:
-			identifyRow(res, replacement)
-			res.Skipped = true
-			res.Error = "skipped: this campaign was deleted upstream and another request is creating its replacement; retry once it finishes"
+			replacementInFlight(res, replacement)
 			return 0, true
 		default:
 			reuseResult(res, latest)
 			return 0, true
 		}
 	}
+}
+
+// replacementInFlight answers a create whose slot holds a concurrent request's UNFINISHED
+// replacement for a campaign retired as gone upstream. A row that already recorded something
+// upstream (an id or a result) is an orphan of a failed create, not one in progress, so it is
+// reported as needing reconciliation, as the new_version branch reports one; only a bare claim is
+// skipped as still being created.
+func replacementInFlight(res *platformResult, c *model.Campaign) {
+	identifyRow(res, c)
+	if c != nil && (c.PlatformCampaignID != "" || len(c.Result) > 0) {
+		res.CampaignID = c.PlatformCampaignID
+		res.Error = "a prior dispatch left an incomplete campaign upstream; reconciliation required"
+		return
+	}
+	res.Skipped = true
+	res.Error = "skipped: this campaign was deleted upstream and another request is creating its replacement; retry once it finishes"
 }
 
 // reuseResult reports an existing COMPLETED campaign as this request's result: OK, not created

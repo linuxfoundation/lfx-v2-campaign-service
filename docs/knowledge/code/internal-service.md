@@ -148,7 +148,11 @@ returns the HIGHEST live version, so a row found by it is a concurrent create's 
 when its version is above the retired one (reused, or skipped while it is being created). A version
 below it is an older campaign on the slot that was never checked: it is checked upstream in turn,
 reused if still there and retired if gone, and an older unfinished row is passed over. The race
-re-read in `retireIfGoneUpstream` applies the same rule. Other slot-versioned platforms have no checker and are reused as before. The
+re-read in `retireIfGoneUpstream` applies the same rule, and a DIFFERENT row on the retired version
+is a concurrent claim too. A plain create on a versioned slot also reads the highest used version:
+when every campaign there was deleted (a retirement whose follow-up failed, or a delete by hand), it
+claims past them with `ClaimNewCampaignVersion` rather than version 1, whose name the deleted
+campaign still carries. Other slot-versioned platforms have no checker and are reused as before. The
 claim-lost reuse is not checked either, since its row was completed by a concurrent worker moments
 before. Tests: `orchestrator_upstream_gone_test.go`.
 
