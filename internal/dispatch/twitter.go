@@ -571,10 +571,12 @@ func (d *TwitterDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		MaxBid:          plan.amount,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-4): its stored funnel stage and
-		// tactic (model.DispatchLabels) and its slot version, never the request's. A retry of
-		// that row composes the same name; an unlabelled slot-1 row composes its legacy name
-		// byte for byte; slot 2 on gets a "#<n>" token, so it never shares slot 1's name — and
-		// so the client's by-name reuse lookup never binds it to slot 1's campaign.
+		// tactic (model.DispatchLabels) and its slot version, never the request's. Slot 2 on gets
+		// a "#<n>" token, so it never shares slot 1's name — and so the client's by-name reuse
+		// lookup never binds it to slot 1's campaign. The name's Region segment is the one input
+		// taken from the request: since #728 it is the region of GeoTargets' first listed country
+		// (below), so a retry composes the same name only while that region is unchanged. An
+		// earlier campaign named Global is still reused (the client's name fallbacks).
 		StageToken: stageToken,
 		Tactic:     tacticToken,
 		SlotToken:  model.SlotNameToken(model.DispatchSlotVersion(ctx)),

@@ -38,6 +38,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/redact"
 )
 
@@ -1942,9 +1943,22 @@ func (c *Client) findByNameChecked(ctx context.Context, path, name string, check
 //
 // Since #587 the Targeting segment is "Retargeting" for a retargeting campaign
 // (targetingSegment): lf-dbt reads an 8-segment name by position and stores the segment as-is, so
-// "Prospecting retargeting" was stored as the targeting value. A campaign created under the earlier shape is still found on a retry:
-// CreateCampaign falls back to legacyTwitterCampaignName.
+// "Prospecting retargeting" was stored as the targeting value.
+//
+// Since #728 the Region segment is the region of the first GeoTargets country the shared table
+// lists (nameregion.OfCodes), as on Meta and Reddit; Global when no country is targeted or none is
+// listed. Before, it was always Global.
+//
+// The name is also the key CreateCampaign reuses a campaign by, so a campaign created under an
+// earlier shape is still found on a retry: CreateCampaign falls back to the names
+// twitterCampaignNameFallbacks lists.
 func buildTwitterCampaignName(in CampaignInput) string {
+	return composeTwitterCampaignName(in, nameregion.OfCodes(in.GeoTargets), targetingSegment(in.Tactic, in.SlotToken))
+}
+
+// composeTwitterCampaignName writes the name from its region and Targeting segments; the other
+// segments come from in.
+func composeTwitterCampaignName(in CampaignInput, region, targeting string) string {
 	event := strings.ReplaceAll(in.EventName, "|", "-")
 	project := boundProject(in.Project)
 	project = strings.ReplaceAll(project, "|", "-")
@@ -1952,27 +1966,42 @@ func buildTwitterCampaignName(in CampaignInput) string {
 	if st := nameToken(in.StageToken); st != "" {
 		funnel = st
 	}
-	return fmt.Sprintf("Events | %s | Global | Awareness | %s | Promoted Post | %s | %s", event, targetingSegment(in.Tactic, in.SlotToken), project, funnel)
+	return fmt.Sprintf("Events | %s | %s | Awareness | %s | Promoted Post | %s | %s", event, region, targeting, project, funnel)
+}
+
+// globalRegionTwitterCampaignName is the name buildTwitterCampaignName composed before #728, byte
+// for byte: the current shape with the Region segment always Global.
+func globalRegionTwitterCampaignName(in CampaignInput) string {
+	return composeTwitterCampaignName(in, nameregion.Global, targetingSegment(in.Tactic, in.SlotToken))
 }
 
 // legacyTwitterCampaignName is the name buildTwitterCampaignName composed before #587, byte for
-// byte: the tactic appended to "Prospecting". CreateCampaign looks it up so a campaign created
-// before the change is reused on a retry, not duplicated.
+// byte: the tactic appended to "Prospecting", and the Region segment always Global (#728 came
+// later).
 func legacyTwitterCampaignName(in CampaignInput) string {
-	event := strings.ReplaceAll(in.EventName, "|", "-")
-	project := boundProject(in.Project)
-	project = strings.ReplaceAll(project, "|", "-")
-	funnel := "MoFU"
-	if st := nameToken(in.StageToken); st != "" {
-		funnel = st
-	}
 	targeting := "Prospecting"
 	for _, p := range []string{in.Tactic, in.SlotToken} {
 		if p = nameToken(p); p != "" {
 			targeting += " " + p
 		}
 	}
-	return fmt.Sprintf("Events | %s | Global | Awareness | %s | Promoted Post | %s | %s", event, targeting, project, funnel)
+	return composeTwitterCampaignName(in, nameregion.Global, targeting)
+}
+
+// twitterCampaignNameFallbacks lists, newest first, the earlier names a campaign for in may carry
+// (before #728, then before #587), leaving out any that equal current or an earlier entry.
+// CreateCampaign looks each up when current finds nothing, so a retry spanning either change
+// reuses the campaign an earlier attempt created instead of creating a second one.
+func twitterCampaignNameFallbacks(in CampaignInput, current string) []string {
+	var out []string
+	seen := map[string]bool{current: true}
+	for _, n := range []string{globalRegionTwitterCampaignName(in), legacyTwitterCampaignName(in)} {
+		if !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // targetingSegment composes the Targeting segment (#587): "Retargeting" for the retargeting
@@ -3402,7 +3431,9 @@ type CampaignInput struct {
 	// promoted tweet. Empty means no criterion of that type: the line item serves worldwide / in
 	// every language, exactly as before. A REUSED line item that is still PAUSED gets only the
 	// requested criteria it does not already hold, before the tweet; one that is not PAUSED, or
-	// whose status or criteria cannot be read, stops the create before the tweet.
+	// whose status or criteria cannot be read, stops the create before the tweet. The first
+	// country the shared table lists also names the campaign's Region segment (#728,
+	// buildTwitterCampaignName).
 	GeoTargets []string
 	Languages  []string
 	// CustomAudienceIDs and ExcludedCustomAudienceIDs (#564 gap 3; custom_audiences.go) are X
@@ -3986,18 +4017,20 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, err
 	}
-	// A campaign created before #587 carries the legacy name (the tactic appended to
-	// "Prospecting"). When the current name finds nothing, look that name up too and keep using it
-	// if it exists, so a retry spanning the change reuses that campaign instead of creating a
+	// A campaign created before #728 carries Global in the Region segment, and one created before
+	// #587 also the legacy Targeting segment (the tactic appended to "Prospecting"). When the
+	// current name finds nothing, look those names up too, newest first, and keep using the first
+	// that exists, so a retry spanning either change reuses that campaign instead of creating a
 	// second one. Nothing has been created yet, so a failed lookup is a plain (nil, err).
 	if campaignID == "" {
-		if legacy := legacyTwitterCampaignName(in); legacy != campaignName {
-			found, err := c.findCampaignByName(ctx, legacy)
+		for _, earlier := range twitterCampaignNameFallbacks(in, campaignName) {
+			found, err := c.findCampaignByName(ctx, earlier)
 			if err != nil {
 				return nil, err
 			}
 			if found != "" {
-				campaignID, campaignName = found, legacy
+				campaignID, campaignName = found, earlier
+				break
 			}
 		}
 	}

@@ -1573,22 +1573,31 @@ new rules, each killed.
 ## Campaign name (multi-campaign cs-4)
 
 `buildTwitterCampaignName` composes the data pipeline's 8-segment name, `Events | <event> |
-Global | Awareness | Prospecting | Promoted Post | <project> | MoFU`, checked by
+<region> | Awareness | Prospecting | Promoted Post | <project> | MoFU`, checked by
 `validateEntityName` against X's 255-rune limit before the first request (the account verify).
 Three `CampaignInput` fields, which the dispatcher reads from the CLAIMED row (never the request),
 change it for a labelled or later-slot campaign without adding a segment: `StageToken` (ToFU /
 MoFU / BoFU) replaces the fixed `MoFU`, and `Tactic` and `SlotToken` (`#<n>` from slot 2 on) are
 shape the Targeting segment (`targetingSegment`: `Retargeting` for the retargeting tactic since
 #587, else `Prospecting <tactic>`, plus the slot token, e.g. `Retargeting #2`). All three empty
-composes the same name as before. `CreateCampaign` falls back to `legacyTwitterCampaignName` (the
-pre-#587 `Prospecting retargeting` shape) when the new name finds nothing, and reuses that campaign
-under its earlier name, so a retry spanning the change does not create a second campaign. The composed name is also the key `findCampaignByName` reuses a
+composes the same name as before. Since #728 `<region>` is `nameregion.OfCodes(GeoTargets)`: the
+region of the first targeted country the shared table lists (a Spain target is EMEA), `Global`
+when no country is targeted or none is listed; before, it was always `Global`. The name can only
+get shorter (`Global` is the longest region), so no name that passed the 255-rune check fails it
+now. When the new name finds nothing, `CreateCampaign` looks up the earlier names
+`twitterCampaignNameFallbacks` lists, newest first: `globalRegionTwitterCampaignName` (the
+pre-#728 shape, region `Global`) and `legacyTwitterCampaignName` (the pre-#587 `Prospecting
+retargeting` shape, also `Global`). It reuses the first that exists under its earlier name, so a
+retry spanning either change does not create a second campaign. The region comes from the request's
+`geoTargets`, not the claimed row, so a retry whose first listed country is in a different region
+composes a different name and is not reused by it, as on LinkedIn. The composed name is also the key `findCampaignByName` reuses a
 campaign by on EVERY create: slot 2's name differs from slot 1's, so it never finds slot 1's
 campaign; its line item is then created (and looked up by name) under slot 2's own campaign, and
 the promoted tweet attaches to that line item. The line-item name carries no token: it is scoped
 by its campaign. An over-long labelled name is the same `PreflightRefusal` as any over-long name,
-with zero requests sent. Pinned by `TestBuildTwitterCampaignName_LabelTokens` and
-`TestCreateCampaign_OverlongLabelledNameRefusedBeforeAnyRequest`; see the dispatch concept for the
+with zero requests sent. Pinned by `TestBuildTwitterCampaignName_LabelTokens`,
+`TestCreateCampaign_OverlongLabelledNameRefusedBeforeAnyRequest`,
+`TestBuildTwitterCampaignName_Region` and `TestCreateCampaign_RegionNameAndEarlierNames`; see the dispatch concept for the
 dispatcher side.
 
 ## Create-time location and language targeting (`create_targeting.go`, #564)
