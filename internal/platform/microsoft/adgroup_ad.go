@@ -22,6 +22,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---------------------------------------------------------------------------
@@ -1525,28 +1526,9 @@ func earlierAdFinalURLs(in CampaignInput, finalURL string) []string {
 	return []string{slugURL}
 }
 
-// hsTokenQueryValue is the HubSpot token as it is written into the query: trimmed, with its
-// bytes kept as they are wherever a query value may hold them (RFC 3986 unreserved bytes, `+`,
-// and a well-formed %XX escape), so an already-encoded token such as `KubeCon%20EU%202027`
-// reaches HubSpot unchanged. Any other byte (a space, `&`, `#`, `=`, a bare `%`, non-ASCII) is
-// percent-escaped, so a raw token cannot end or split the parameter.
-func hsTokenQueryValue(token string) string {
-	token = strings.TrimSpace(token)
-	var b strings.Builder
-	for i := 0; i < len(token); i++ {
-		ch := token[i]
-		switch {
-		case isUnreservedByte(ch) || ch == '+':
-			b.WriteByte(ch)
-		case ch == '%' && i+2 < len(token) && isHexDigit(token[i+1]) && isHexDigit(token[i+2]):
-			b.WriteString(token[i : i+3])
-			i += 2
-		default:
-			fmt.Fprintf(&b, "%%%02X", ch)
-		}
-	}
-	return b.String()
-}
+// hsTokenQueryValue is the HubSpot token as it is written into the final URL's query
+// (utm.HSTokenQueryValue, shared with the other platform clients since #734).
+var hsTokenQueryValue = utm.HSTokenQueryValue
 
 // canonicalFinalURL reduces a final URL to a representation-independent key so two URLs
 // that differ ONLY in encoding compare equal. It is the idempotency key comparator for
