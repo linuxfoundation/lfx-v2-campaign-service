@@ -3082,6 +3082,19 @@ func marshalLfxv2campaignserviceaudiencebuilderAudienceLastSentEmailToAudienceLa
 	} else {
 		res.SuppressionLists = []*AudienceListBriefResponseBody{}
 	}
+	if v.HeaderImage != nil {
+		res.HeaderImage = marshalLfxv2campaignserviceaudiencebuilderAudienceHeaderImageToAudienceHeaderImageResponseBody(v.HeaderImage)
+	}
+	if v.BodyImages != nil {
+		res.BodyImages = make([]*AudienceContentImageResponseBody, len(v.BodyImages))
+		for i, val := range v.BodyImages {
+			if val == nil {
+				res.BodyImages[i] = nil
+				continue
+			}
+			res.BodyImages[i] = marshalLfxv2campaignserviceaudiencebuilderAudienceContentImageToAudienceContentImageResponseBody(val)
+		}
+	}
 
 	return res
 }
@@ -3098,6 +3111,33 @@ func marshalLfxv2campaignserviceaudiencebuilderAudienceListBriefToAudienceListBr
 		Unresolved:           v.Unresolved,
 		ResolvedFromLegacyID: v.ResolvedFromLegacyID,
 		HubspotURL:           v.HubspotURL,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceaudiencebuilderAudienceHeaderImageToAudienceHeaderImageResponseBody
+// builds a value of type *AudienceHeaderImageResponseBody from a value of type
+// *lfxv2campaignserviceaudiencebuilder.AudienceHeaderImage.
+func marshalLfxv2campaignserviceaudiencebuilderAudienceHeaderImageToAudienceHeaderImageResponseBody(v *lfxv2campaignserviceaudiencebuilder.AudienceHeaderImage) *AudienceHeaderImageResponseBody {
+	res := &AudienceHeaderImageResponseBody{
+		Src:  v.Src,
+		Alt:  v.Alt,
+		Link: v.Link,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceaudiencebuilderAudienceContentImageToAudienceContentImageResponseBody
+// builds a value of type *AudienceContentImageResponseBody from a value of
+// type *lfxv2campaignserviceaudiencebuilder.AudienceContentImage.
+func marshalLfxv2campaignserviceaudiencebuilderAudienceContentImageToAudienceContentImageResponseBody(v *lfxv2campaignserviceaudiencebuilder.AudienceContentImage) *AudienceContentImageResponseBody {
+	res := &AudienceContentImageResponseBody{
+		Src:      v.Src,
+		Alt:      v.Alt,
+		Link:     v.Link,
+		Position: v.Position,
 	}
 
 	return res

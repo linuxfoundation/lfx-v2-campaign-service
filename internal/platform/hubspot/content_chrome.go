@@ -35,19 +35,39 @@ type ReplaceEmailBodyInput struct {
 	ButtonURL  string
 	// PreviewText is the inbox preheader. Empty keeps the draft's own.
 	PreviewText string
+	// HeaderImage replaces the image the draft opens with: in place when the header has one, so
+	// the header keeps its own section and module settings, else as one image section ahead of
+	// the content. nil keeps the draft's own header as it is. Src is a URL HubSpot already hosts.
+	HeaderImage *HeaderImage
+	// BodyImages fills the content's image slots, in slot order: entry i is slot i+1's image, a
+	// URL HubSpot already hosts, written into the previous issue's module for that slot (or as a
+	// new module past its images). An entry with an empty Src keeps the previous issue's image
+	// in that slot. nil keeps every slot's image. See content_images.go for the slots.
+	BodyImages []HeaderImage
 }
 
 // KeptChrome reports what ReplaceEmailBodyKeepingChrome kept and wrote.
 type KeptChrome struct {
-	// HeaderImage is the image kept above the content, nil when the draft opens with none.
+	// HeaderImage is the image above the content, nil when the draft opens with none: the kept
+	// one, or the supplied one when HeaderReplaced.
 	HeaderImage *HeaderImage
+	// HeaderReplaced reports that the input's HeaderImage was written, in place of the draft's
+	// own or as a new section.
+	HeaderReplaced bool
 	// HeaderSections and FooterSections count the layout sections kept as they were.
 	HeaderSections int
 	FooterSections int
 	// ContentModules counts the rich-text modules written between them.
 	ContentModules int
-	// ContentKeys are the widget keys this call wrote, the button included, in reading order.
+	// ContentKeys are the widget keys this call wrote, the button and this issue's own images
+	// included, in reading order. A previous issue's image kept in its slot is not written.
 	ContentKeys []string
+	// BodyImages are the image modules between the header and footer after the write, in reading
+	// order: the previous issue's kept in their slots, and this issue's own (Replaced).
+	BodyImages []BodyImageOutcome
+	// BodyImagesDropped counts the previous issue's images left out of the draft because the body
+	// named its slots (see imageSlotMarker) and gave those images none.
+	BodyImagesDropped int
 }
 
 // Widget kinds, as far as keeping a draft's header and footer needs to tell modules apart.
@@ -184,8 +204,8 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	if id == "" {
 		return nil, kept, fmt.Errorf("hubspot: ReplaceEmailBodyKeepingChrome requires a non-empty id")
 	}
-	chunks := splitAtTopLevelHeadings(stripInlineStyles(stripStagedMarkers(in.BodyHTML)))
-	if len(chunks) == 0 {
+	body := stripInlineStyles(stripStagedMarkers(in.BodyHTML))
+	if len(splitAtTopLevelHeadings(body)) == 0 {
 		return nil, kept, fmt.Errorf("hubspot: ReplaceEmailBodyKeepingChrome requires a non-empty body")
 	}
 
@@ -193,35 +213,14 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	if err != nil {
 		return nil, kept, fmt.Errorf("hubspot: read email %s draft before replacing its content: %w", id, err)
 	}
-	var flex map[string]json.RawMessage
-	if uerr := json.Unmarshal(current.Content["flexAreas"], &flex); uerr != nil || len(flex) == 0 {
-		return nil, kept, fmt.Errorf("%w: email %s places no modules", ErrNoBrandChrome, id)
-	}
-	areaName := mainAreaName(flex)
-	var area map[string]json.RawMessage
-	if uerr := json.Unmarshal(flex[areaName], &area); uerr != nil {
-		return nil, kept, fmt.Errorf("hubspot: decode email %s layout: %w", id, uerr)
-	}
-	var rawSections []json.RawMessage
-	if uerr := json.Unmarshal(area["sections"], &rawSections); uerr != nil {
-		return nil, kept, fmt.Errorf("hubspot: decode email %s sections: %w", id, uerr)
-	}
-	var rawWidgets map[string]json.RawMessage
-	if uerr := json.Unmarshal(current.Content["widgets"], &rawWidgets); uerr != nil {
-		return nil, kept, fmt.Errorf("hubspot: decode email %s widgets: %w", id, uerr)
-	}
-
-	widgets := make(map[string]chromeWidget, len(rawWidgets))
-	for key, raw := range rawWidgets {
-		var w chromeWidget
-		if json.Unmarshal(raw, &w) == nil {
-			widgets[key] = w
+	layout, err := decodeChromeLayout(current.Content)
+	if err != nil {
+		if errors.Is(err, ErrNoBrandChrome) {
+			return nil, kept, fmt.Errorf("%w: email %s places no modules", ErrNoBrandChrome, id)
 		}
+		return nil, kept, fmt.Errorf("hubspot: decode email %s layout: %w", id, err)
 	}
-	sections := make([]chromeSection, 0, len(rawSections))
-	for _, raw := range rawSections {
-		sections = append(sections, decodeChromeSection(raw))
-	}
+	areaName, area, sections, widgets, rawWidgets := layout.areaName, layout.area, layout.sections, layout.widgets, layout.rawWidgets
 
 	footerStart := footerStartIndex(sections, widgets)
 	if footerStart < 0 {
@@ -229,6 +228,15 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	}
 	headerEnd, headerImage := headerEndIndex(sections[:footerStart], widgets)
 	content := sections[headerEnd:footerStart]
+
+	// The previous issue's images stay in the draft, each in its slot (content_images.go); the
+	// new text goes around them, or where the body's slot lines put them.
+	prevImages, textTotal := contentImagesOf(content, widgets)
+	chunks, items, dropped := planContentLayout(body, prevImages, textTotal, in.BodyImages)
+	if len(chunks) == 0 {
+		return nil, kept, fmt.Errorf("hubspot: ReplaceEmailBodyKeepingChrome requires a non-empty body")
+	}
+	kept.BodyImagesDropped = dropped
 
 	// What the new modules are modelled on: the previous issue's first rich-text module (its
 	// padding and module settings), the style of the section it sat in (the content area's
@@ -250,16 +258,68 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	keep(sections[:headerEnd])
 	keep(sections[footerStart:])
 
-	newSections := make([]json.RawMessage, 0, len(sections)+len(chunks)+1)
+	newSections := make([]json.RawMessage, 0, len(sections)+len(chunks)+2)
 	for _, s := range sections[:headerEnd] {
 		newSections = append(newSections, s.raw)
 	}
 
+	// A supplied header image goes where the brand's own sits: into that module, so the header
+	// keeps its section and module settings; a draft that opens with text gets one image section
+	// ahead of the content instead.
+	if img := in.HeaderImage; img != nil && strings.TrimSpace(img.Src) != "" {
+		if key := headerImageKey(sections[:headerEnd], widgets); key != "" {
+			replaced, written, rerr := replaceImageWidget(rawWidgets[key], *img)
+			if rerr != nil {
+				return nil, kept, fmt.Errorf("hubspot: replace email %s header image: %w", id, rerr)
+			}
+			newWidgets[key] = replaced
+			headerImage = &written
+		} else {
+			const key = "staging_header_image"
+			rawImage, style, written, herr := headerImageWidget(*img)
+			if herr != nil {
+				return nil, kept, fmt.Errorf("hubspot: build email %s header image: %w", id, herr)
+			}
+			newWidgets[key] = rawImage
+			placed[key] = nil
+			sec, merr := marshalSection("section-staging-header", "col-header-0", key, style)
+			if merr != nil {
+				return nil, kept, fmt.Errorf("hubspot: build email %s header section: %w", id, merr)
+			}
+			newSections = append(newSections, sec)
+			headerImage = &written
+		}
+		kept.HeaderReplaced = true
+	}
+
 	if len(chunks) > maxContentModules {
 		chunks = append(chunks[:maxContentModules-1], strings.Join(chunks[maxContentModules-1:], "\n"))
+		// The merged chunks' own items go: their text now rides the last kept chunk.
+		trimmed := items[:0]
+		for _, it := range items {
+			if it.image != nil || it.chunk < maxContentModules {
+				trimmed = append(trimmed, it)
+			}
+		}
+		items = trimmed
 	}
 	bodyToken := ""
-	for i, chunk := range chunks {
+	for _, it := range items {
+		if it.image != nil {
+			sec, outcome, ierr := c.imageSlotSection(it.image, rawWidgets, sectionStyle)
+			if ierr != nil {
+				return nil, kept, fmt.Errorf("hubspot: build email %s image slot %d: %w", id, it.image.slot, ierr)
+			}
+			newWidgets[outcome.Key] = sec.widget
+			placed[outcome.Key] = nil
+			if outcome.Replaced {
+				kept.ContentKeys = append(kept.ContentKeys, outcome.Key)
+			}
+			kept.BodyImages = append(kept.BodyImages, outcome)
+			newSections = append(newSections, sec.section)
+			continue
+		}
+		i, chunk := it.chunk, chunks[it.chunk]
 		key, sectionID, columnID := bodyWidgetKey, "section-staging-body", "col-body-0"
 		if i > 0 {
 			key = fmt.Sprintf("%s_%d", bodyWidgetKey, i+1)
@@ -356,6 +416,90 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 		return email, kept, fmt.Errorf("%w: %w", ErrContentNotPersisted, verr)
 	}
 	return email, kept, nil
+}
+
+// chromeLayout is a draft's content decoded as far as keeping its chrome needs: the area being
+// rebuilt, its sections, and its widgets both classified and raw.
+type chromeLayout struct {
+	areaName   string
+	area       map[string]json.RawMessage
+	sections   []chromeSection
+	widgets    map[string]chromeWidget
+	rawWidgets map[string]json.RawMessage
+}
+
+// decodeChromeLayout decodes a draft's content. ErrNoBrandChrome when it places no modules.
+func decodeChromeLayout(content map[string]json.RawMessage) (*chromeLayout, error) {
+	var flex map[string]json.RawMessage
+	if uerr := json.Unmarshal(content["flexAreas"], &flex); uerr != nil || len(flex) == 0 {
+		return nil, ErrNoBrandChrome
+	}
+	out := &chromeLayout{areaName: mainAreaName(flex)}
+	if uerr := json.Unmarshal(flex[out.areaName], &out.area); uerr != nil {
+		return nil, uerr
+	}
+	var rawSections []json.RawMessage
+	if uerr := json.Unmarshal(out.area["sections"], &rawSections); uerr != nil {
+		return nil, fmt.Errorf("sections: %w", uerr)
+	}
+	if uerr := json.Unmarshal(content["widgets"], &out.rawWidgets); uerr != nil {
+		return nil, fmt.Errorf("widgets: %w", uerr)
+	}
+	out.widgets = make(map[string]chromeWidget, len(out.rawWidgets))
+	for key, raw := range out.rawWidgets {
+		var w chromeWidget
+		if json.Unmarshal(raw, &w) == nil {
+			out.widgets[key] = w
+		}
+	}
+	out.sections = make([]chromeSection, 0, len(rawSections))
+	for _, raw := range rawSections {
+		out.sections = append(out.sections, decodeChromeSection(raw))
+	}
+	return out, nil
+}
+
+// slotSection is one image slot as it is written: the module and the section placing it.
+type slotSection struct {
+	widget  json.RawMessage
+	section json.RawMessage
+}
+
+// imageSlotSection writes one image slot: the supplied image into the previous issue's module
+// (replaceImageWidget, so the module keeps its settings) or as a new module when the previous
+// issue had none for the slot; else the previous issue's module, kept as it was, in its own
+// section when that section held nothing else.
+func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.RawMessage, contentStyle json.RawMessage) (slotSection, BodyImageOutcome, error) {
+	key := imageSlotKey(fill.slot)
+	var out slotSection
+	var written HeaderImage
+	var style json.RawMessage
+	var err error
+	switch {
+	case fill.supplied != nil && fill.prev != nil:
+		out.widget, written, err = replaceImageWidget(rawWidgets[fill.prev.key], *fill.supplied)
+		style = fill.prev.section.style
+	case fill.supplied != nil:
+		out.widget, written, err = bodyImageWidget(*fill.supplied)
+		style = contentStyle
+	default:
+		key = fill.prev.key
+		out.widget, written = rawWidgets[key], fill.prev.image
+		if fill.prev.alone {
+			out.section = fill.prev.section.raw
+		} else {
+			style = fill.prev.section.style
+		}
+	}
+	if err != nil {
+		return slotSection{}, BodyImageOutcome{}, err
+	}
+	if out.section == nil {
+		if out.section, err = marshalSection(fmt.Sprintf("section-staging-image-%d", fill.slot), fmt.Sprintf("col-image-%d", fill.slot), key, style); err != nil {
+			return slotSection{}, BodyImageOutcome{}, err
+		}
+	}
+	return out, BodyImageOutcome{Image: written, Slot: fill.slot, Replaced: fill.supplied != nil, Key: key}, nil
 }
 
 // mainAreaName picks the flex area to rebuild: `main`, else the first in name order.
@@ -466,6 +610,94 @@ func headerEndIndex(sections []chromeSection, widgets map[string]chromeWidget) (
 		}
 	}
 	return len(sections), image
+}
+
+// headerImageKey is the widget key of the image the header opens with, "" when it has none.
+func headerImageKey(header []chromeSection, widgets map[string]chromeWidget) string {
+	for _, s := range header {
+		for _, key := range s.widgets {
+			if widgets[key].kind() == kindImage {
+				return key
+			}
+		}
+	}
+	return ""
+}
+
+// emailContentWidth is the width, in pixels, of a drag-and-drop email's content column, and so
+// of an image that spans it (addHeroSection sizes a hero the same way).
+const emailContentWidth = 600
+
+// replaceImageWidget rewrites an image module's source, alt text and link and returns the
+// module and what it now shows. Everything else about the module (its padding, mobile stretch,
+// id and path) is kept, so the brand's header keeps its layout. The stored width and height are
+// the previous file's: the width is reset to the content column's and the height dropped, so
+// the editor sizes the new file rather than fitting it into the old one's box. An empty alt
+// keeps the previous one; the link is written as given, empty included.
+func replaceImageWidget(raw json.RawMessage, img HeaderImage) (json.RawMessage, HeaderImage, error) {
+	var widget map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &widget); err != nil {
+		return nil, HeaderImage{}, fmt.Errorf("decode image module: %w", err)
+	}
+	body := map[string]json.RawMessage{}
+	if rawBody, ok := widget["body"]; ok {
+		if err := json.Unmarshal(rawBody, &body); err != nil {
+			return nil, HeaderImage{}, fmt.Errorf("decode image module body: %w", err)
+		}
+	}
+	image := map[string]any{}
+	if rawImg, ok := body["img"]; ok {
+		_ = json.Unmarshal(rawImg, &image)
+	}
+	written := HeaderImage{Src: strings.TrimSpace(img.Src), Alt: strings.TrimSpace(img.Alt), Link: strings.TrimSpace(img.Link)}
+	if written.Alt == "" {
+		if prev, _ := image["alt"].(string); strings.TrimSpace(prev) != "" {
+			written.Alt = strings.TrimSpace(prev)
+		}
+	}
+	image["src"] = written.Src
+	image["alt"] = written.Alt
+	image["width"] = emailContentWidth
+	delete(image, "height")
+	encodedImage, err := json.Marshal(image)
+	if err != nil {
+		return nil, HeaderImage{}, err
+	}
+	body["img"] = encodedImage
+	encodedLink, err := json.Marshal(written.Link)
+	if err != nil {
+		return nil, HeaderImage{}, err
+	}
+	body["link"] = encodedLink
+	encodedBody, err := json.Marshal(body)
+	if err != nil {
+		return nil, HeaderImage{}, err
+	}
+	widget["body"] = encodedBody
+	out, err := json.Marshal(widget)
+	if err != nil {
+		return nil, HeaderImage{}, err
+	}
+	return out, written, nil
+}
+
+// headerImageWidget is a new image module for a draft that opens with text, in the shape the
+// full rebuild gives a hero (addHeroSection), with the section style that goes with it.
+func headerImageWidget(img HeaderImage) (widget, style json.RawMessage, written HeaderImage, err error) {
+	written = HeaderImage{Src: strings.TrimSpace(img.Src), Alt: strings.TrimSpace(img.Alt), Link: strings.TrimSpace(img.Link)}
+	if written.Alt == "" {
+		written.Alt = "Newsletter header"
+	}
+	widgets := map[string]any{}
+	var sections []map[string]any
+	addHeroSection(widgets, &sections, written.Src, written.Link, written.Alt)
+	if widget, err = json.Marshal(widgets["staging_banner"]); err != nil {
+		return nil, nil, HeaderImage{}, err
+	}
+	if style, err = json.Marshal(bannerSectionStyle); err != nil {
+		return nil, nil, HeaderImage{}, err
+	}
+	return widget, style, written, nil
 }
 
 func headerImageOf(w chromeWidget) *HeaderImage {

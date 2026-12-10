@@ -152,6 +152,30 @@ type LastSentEmail struct {
 	// SourceURL is set on a brand newsletter's NEWEST issue only: the brand site or blog the issue
 	// links to, where the next issue's offers and news are found. "" when it could not be read.
 	SourceURL string
+	// HeaderImage is set on a brand newsletter's NEWEST issue only: the image module above its
+	// first text block, which a new issue keeps as its header unless the operator replaces it.
+	// nil when the issue opens with text, or when the draft could not be read.
+	HeaderImage *HeaderImage
+	// BodyImages is set on a brand newsletter's NEWEST issue only: the image modules between its
+	// header and footer, in reading order. They are the next issue's image slots: each is kept
+	// in the staged draft unless the issue supplies an image for it. Empty when the issue
+	// carries none, or when the draft could not be read.
+	BodyImages []ContentImage
+}
+
+// HeaderImage is the image a newsletter opens with: its hosted source, alt text and link.
+type HeaderImage struct {
+	Src  string
+	Alt  string
+	Link string
+}
+
+// ContentImage is one image of a newsletter's content and where it sat: Position is the share
+// of the content's text blocks above it, 0 (above the first) to 1 (below the last), so the next
+// issue can put the image's slot at the same relative place in its own text.
+type ContentImage struct {
+	HeaderImage
+	Position float64
 }
 
 // ComposeInput is what a master list is composed from.

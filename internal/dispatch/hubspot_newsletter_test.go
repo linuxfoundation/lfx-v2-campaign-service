@@ -214,24 +214,101 @@ func TestHubSpot_NewsletterWarnsWhenTheKeptHeaderLooksIssueSpecific(t *testing.T
 	}
 }
 
-// TestHubSpot_NewsletterRefusesAnABVariantUnderAnotherFooter: the variant's content would go
-// through the full rebuild, so a direct request for one is declined with a reason.
-func TestHubSpot_NewsletterRefusesAnABVariantUnderAnotherFooter(t *testing.T) {
+// TestHubSpot_NewsletterABVariantKeepsTheChrome: a subject-line test on a newsletter issue. The
+// variant is HubSpot's copy of the staged clone, so it gets its own subject by a settings patch
+// and its own preview text between the kept header and footer; the full rebuild, which would
+// have given it the standard footer, never runs on it, and the brand's footer links are left
+// untagged in the variant as they are in the issue.
+func TestHubSpot_NewsletterABVariantKeepsTheChrome(t *testing.T) {
 	srv, rec := hubspotServer(t)
 	seedNewsletter(rec, "Acme Foundation")
 	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
 	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
 
-	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B","bodyHtmlB":"<p>B</p>",`, 1)
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"Acme Newsletter: what November brought","previewTextB":"November, the other way round",`, 1)
 	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-	if rec.SawCreateVariation() {
-		t.Error("no variant may be created for a newsletter that kept its footer")
+	if !rec.SawCreateVariation() {
+		t.Fatal("abTestEnabled on a newsletter issue must create the variant")
 	}
-	if w := resultWarnings(t, camp); len(w) != 1 || !strings.Contains(w[0], "No A/B variant") {
-		t.Errorf("warnings = %v, want the A/B refusal", w)
+	if got := rec.CreateVariationBody()["contentId"]; got != "999" {
+		t.Errorf("create-variation contentId = %v, want the clone's id", got)
+	}
+	if got := rec.VariantSubject(); got != "Acme Newsletter: what November brought" {
+		t.Errorf("variant subject = %q, want subjectB", got)
+	}
+	if got := rec.VariantPreviewText(); got != "November, the other way round" {
+		t.Errorf("variant preview text = %q, want previewTextB", got)
+	}
+	layout, bodies := rec.variantDraftState()
+	if len(layout) < 4 || layout[0] != "logo" || layout[len(layout)-1] != "footer" {
+		t.Errorf("variant layout = %v, want the brand's logo first and footer last (no rebuild)", layout)
+	}
+	if !strings.Contains(strings.Join(layout, " "), "social sent_by footer") {
+		t.Errorf("variant layout = %v, want the footer run kept in order", layout)
+	}
+	var issueItems int
+	for key, html := range bodies {
+		if !isStagedWidgetKey(key) {
+			continue
+		}
+		if strings.Contains(html, "First item") {
+			issueItems++
+		}
+		if strings.Contains(html, "utm_") {
+			t.Errorf("variant module %s was tagged: %q", key, html)
+		}
+	}
+	if issueItems != 1 {
+		t.Errorf("variant holds the issue's item %d times, want once between the kept chrome: %v", issueItems, bodies)
+	}
+	if strings.Contains(bodies["sent_by"], "utm_") {
+		t.Errorf("the variant's kept footer was tagged: %q", bodies["sent_by"])
+	}
+	// The clone keeps its own subject.
+	if subject, _ := rec.snapshotContent(); subject != "Acme Newsletter: November" {
+		t.Errorf("clone subject = %q, want it untouched by the variant", subject)
+	}
+	var blob struct {
+		ABTestVariant struct {
+			ID string `json:"id"`
+		} `json:"abTestVariant"`
+	}
+	if err := json.Unmarshal(camp.Result, &blob); err != nil {
+		t.Fatalf("result blob is not valid JSON: %v", err)
+	}
+	if blob.ABTestVariant.ID != "998" {
+		t.Errorf("result abTestVariant.id = %q, want the variant's id", blob.ABTestVariant.ID)
+	}
+	if w := resultWarnings(t, camp); len(w) != 0 {
+		t.Errorf("warnings = %v, want none", w)
+	}
+}
+
+// TestHubSpot_NewsletterABVariantBySubjectAloneWritesNoContent: with no preview text and no body
+// B, the variant differs by its subject only; the content between the chrome is not rewritten.
+func TestHubSpot_NewsletterABVariantBySubjectAloneWritesNoContent(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B",`, 1)
+	if _, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg)); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if got := rec.VariantSubject(); got != "B" {
+		t.Errorf("variant subject = %q, want subjectB", got)
+	}
+	if got := rec.VariantPreviewText(); got != "" {
+		t.Errorf("variant preview text = %q, want no content write at all", got)
+	}
+	cloneLayout, _ := draftState(rec)
+	variantLayout, _ := rec.variantDraftState()
+	if strings.Join(variantLayout, " ") != strings.Join(cloneLayout, " ") {
+		t.Errorf("variant layout = %v, want the clone's as copied: %v", variantLayout, cloneLayout)
 	}
 }
 

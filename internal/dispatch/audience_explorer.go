@@ -83,12 +83,12 @@ type AudienceExplorer struct {
 	// unconfirmed (findOrCreateStanding). Injected so tests do not wait; never nil after
 	// construction.
 	sleep func(ctx context.Context, d time.Duration) error
-	// brandsCache holds each project's newsletter-brand listing for newsletterBrandsTTL: the
-	// listing walks the portal's whole marketing-email history (tens of seconds on the LF
-	// portal) and backs a dropdown that is opened far more often than a brand starts a
-	// newsletter. Zero value is ready to use.
+	// brandsCache holds each project's newsletter walk for newsletterBrandsTTL: the walk reads
+	// the portal's whole marketing-email history (tens of seconds on the LF portal) and backs
+	// both the brand dropdown and the previous-issue listing behind it, which are read far more
+	// often than a brand starts a newsletter. Zero value is ready to use.
 	brandsMu    sync.Mutex
-	brandsCache map[string]cachedNewsletterBrands
+	brandsCache map[string]cachedNewsletterWalk
 	// events recognises an event page among the upcoming events; nil when there is no listing.
 	events eventLookup
 	// pages holds recent readings of event pages; see readEventPage. Zero value is ready to use.

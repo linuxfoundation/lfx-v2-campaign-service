@@ -100,17 +100,25 @@ func TestReplaceEmailBodyKeepingChrome_KeepsTheBrandsHeaderAndFooter(t *testing.
 	}
 	widgets, order, doc := savedDraft(t, c)
 
-	want := []string{"logo", "staging_body", "staging_body_2", "staging_body_3", "staging_button", "follow_title", "social", "rule", "sent_by", "footer"}
+	// Last issue's image stays, in its slot: it sat below the issue's only text block, so it
+	// goes after the new text and ahead of the button (content_images.go).
+	want := []string{"logo", "staging_body", "staging_body_2", "staging_body_3", "old_image", "staging_button", "follow_title", "social", "rule", "sent_by", "footer"}
 	if strings.Join(order, ",") != strings.Join(want, ",") {
 		t.Fatalf("layout order = %v\nwant           %v", order, want)
 	}
-	for _, gone := range []string{"old_intro", "old_image", "old_button"} {
+	for _, gone := range []string{"old_intro", "old_button"} {
 		if _, ok := widgets[gone]; ok {
 			t.Errorf("last issue's %s is still in the draft", gone)
 		}
 	}
 	if kept.HeaderSections != 1 || kept.FooterSections != 4 || kept.ContentModules != 3 {
 		t.Errorf("kept = %+v, want 1 header section, 4 footer sections, 3 content modules", kept)
+	}
+	if len(kept.BodyImages) != 1 || kept.BodyImages[0].Replaced || kept.BodyImages[0].Key != "old_image" || kept.BodyImages[0].Slot != 1 || kept.BodyImagesDropped != 0 {
+		t.Errorf("body images = %+v (dropped %d), want last issue's image kept in slot 1", kept.BodyImages, kept.BodyImagesDropped)
+	}
+	if strings.Contains(strings.Join(kept.ContentKeys, ","), "old_image") {
+		t.Errorf("a kept image is not one this write wrote: %v", kept.ContentKeys)
 	}
 	if kept.HeaderImage == nil || kept.HeaderImage.Alt != "Acme Foundation" || kept.HeaderImage.Link != "https://acme.example/" {
 		t.Errorf("header image = %+v, want the brand logo", kept.HeaderImage)
@@ -190,7 +198,9 @@ func TestReplaceEmailBodyKeepingChrome_HeaderIsOnlyWhatOpensTheEmail(t *testing.
 		t.Fatalf("ReplaceEmailBodyKeepingChrome: %v", err)
 	}
 	_, order, _ := savedDraft(t, c)
-	want := "view_online,logo,staging_body,follow_title,social,rule,sent_by,footer"
+	// Both content images are kept in their slots: the promo image above last issue's text stays
+	// above the new text, the image below it stays below.
+	want := "view_online,logo,second_image,staging_body,old_image,follow_title,social,rule,sent_by,footer"
 	if strings.Join(order, ",") != want {
 		t.Fatalf("layout order = %v, want %s", order, want)
 	}

@@ -779,7 +779,12 @@ not yet started, so the aggregate would report failures it never actually attemp
 
 `reason` is a fixed sentence chosen in `classifyBriefMetricsErr`, never the adapter's error
 text, which can carry a platform's own response body or operator-supplied account identifiers
-— the same redaction rule the campaign-scoped handler's account-mismatch arm follows.
+— the same redaction rule the campaign-scoped handler's account-mismatch arm follows. One
+sentence is per platform: `ErrNoMetricsInWindow` goes through `noMetricsInWindowReason`, which
+the campaign-scoped 409 shares, so HubSpot's `not_ready` row says "HubSpot has no send statistics
+for this email yet. It is still an unsent draft, was sent outside the selected window, or was
+deleted in HubSpot." while every ad platform keeps the generic "the platform reported no data
+for this campaign in the requested window" sentence (2026-12-04).
 
 There is no cross-channel cost total. `cost_micros` is micro-units of each platform's OWN
 native currency and this service performs no FX conversion, so a sum would carry no currency.

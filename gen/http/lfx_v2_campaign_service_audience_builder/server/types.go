@@ -1815,6 +1815,16 @@ type AudienceLastSentEmailResponseBody struct {
 	// brand-newsletters only, on the newest issue: the brand site or blog the
 	// issue links to, where the next issue's offers and news are found
 	SourceURL *string `form:"source_url,omitempty" json:"source_url,omitempty" xml:"source_url,omitempty"`
+	// brand-newsletters only, on the newest issue: the image module above its
+	// first text block, which a new issue keeps as its header unless replaced.
+	// Absent when the issue opens with text or the draft could not be read.
+	HeaderImage *AudienceHeaderImageResponseBody `form:"header_image,omitempty" json:"header_image,omitempty" xml:"header_image,omitempty"`
+	// brand-newsletters only, on the newest issue: the image modules between its
+	// header and footer, in reading order. They are the next issue's image slots:
+	// a staged issue keeps each unless it supplies an image for that slot
+	// (hubspotConfig.bodyImages). Absent when the issue carries none or the draft
+	// could not be read.
+	BodyImages []*AudienceContentImageResponseBody `form:"body_images,omitempty" json:"body_images,omitempty" xml:"body_images,omitempty"`
 }
 
 // AudienceListBriefResponseBody is used to define fields on response body
@@ -1839,6 +1849,31 @@ type AudienceListBriefResponseBody struct {
 	// which this link's route cannot open. Absence is never itself a statement
 	// about the list: read missing and unresolved for that
 	HubspotURL *string `form:"hubspot_url,omitempty" json:"hubspot_url,omitempty" xml:"hubspot_url,omitempty"`
+}
+
+// AudienceHeaderImageResponseBody is used to define fields on response body
+// types.
+type AudienceHeaderImageResponseBody struct {
+	// The image's hosted URL
+	Src string `form:"src" json:"src" xml:"src"`
+	// The image's alt text; may be empty
+	Alt *string `form:"alt,omitempty" json:"alt,omitempty" xml:"alt,omitempty"`
+	// Where the image links; may be empty
+	Link *string `form:"link,omitempty" json:"link,omitempty" xml:"link,omitempty"`
+}
+
+// AudienceContentImageResponseBody is used to define fields on response body
+// types.
+type AudienceContentImageResponseBody struct {
+	// The image's hosted URL
+	Src string `form:"src" json:"src" xml:"src"`
+	// The image's alt text; may be empty
+	Alt *string `form:"alt,omitempty" json:"alt,omitempty" xml:"alt,omitempty"`
+	// Where the image links; may be empty
+	Link *string `form:"link,omitempty" json:"link,omitempty" xml:"link,omitempty"`
+	// Where the image sat among the issue's text blocks: the share of blocks above
+	// it, 0 (above the first) to 1 (below the last)
+	Position float64 `form:"position" json:"position" xml:"position"`
 }
 
 // AudienceNewsletterBrandResponseBody is used to define fields on response

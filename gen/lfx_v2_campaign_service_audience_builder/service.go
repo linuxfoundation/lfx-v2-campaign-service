@@ -295,6 +295,18 @@ type AudienceComposedList struct {
 	Size *int64
 }
 
+type AudienceContentImage struct {
+	// The image's hosted URL
+	Src string
+	// The image's alt text; may be empty
+	Alt *string
+	// Where the image links; may be empty
+	Link *string
+	// Where the image sat among the issue's text blocks: the share of blocks above
+	// it, 0 (above the first) to 1 (below the last)
+	Position float64
+}
+
 type AudienceCustomAnswer struct {
 	// The question's id
 	QuestionID *string
@@ -475,6 +487,15 @@ type AudienceEventIdentity struct {
 	EventDates []string
 }
 
+type AudienceHeaderImage struct {
+	// The image's hosted URL
+	Src string
+	// The image's alt text; may be empty
+	Alt *string
+	// Where the image links; may be empty
+	Link *string
+}
+
 type AudienceLastSentEmail struct {
 	// HubSpot marketing email id
 	EmailID string
@@ -499,6 +520,16 @@ type AudienceLastSentEmail struct {
 	// brand-newsletters only, on the newest issue: the brand site or blog the
 	// issue links to, where the next issue's offers and news are found
 	SourceURL *string
+	// brand-newsletters only, on the newest issue: the image module above its
+	// first text block, which a new issue keeps as its header unless replaced.
+	// Absent when the issue opens with text or the draft could not be read.
+	HeaderImage *AudienceHeaderImage
+	// brand-newsletters only, on the newest issue: the image modules between its
+	// header and footer, in reading order. They are the next issue's image slots:
+	// a staged issue keeps each unless it supplies an image for that slot
+	// (hubspotConfig.bodyImages). Absent when the issue carries none or the draft
+	// could not be read.
+	BodyImages []*AudienceContentImage
 }
 
 type AudienceListBrief struct {

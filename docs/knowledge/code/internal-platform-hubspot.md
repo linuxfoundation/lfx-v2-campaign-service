@@ -685,6 +685,35 @@ there is then nothing to keep, and the caller decides whether to rebuild instead
 verified by the same `verifyContentSaved` (every placed key, and this write's marker on
 `staging_body`). Tests: `content_chrome_test.go`.
 
+`ReplaceEmailBodyInput.HeaderImage` (optional; its `Src` is a URL HubSpot already hosts) is the
+one change the writer makes to the kept header: the image the draft opens with is REPLACED IN
+PLACE (`replaceImageWidget`), so the brand's header keeps its section, its padding and its module
+settings while the file, the link and (when given) the alt text change; the stored width is reset
+to the content column's (`emailContentWidth`) and the height dropped, so the editor measures the
+new file instead of fitting it into the old one's box. A draft that opens with text gets one image
+section ahead of the content (`headerImageWidget`, key `staging_header_image`, built from the
+hero's `addHeroSection` shape). `KeptChrome.HeaderReplaced` says which happened, and
+`KeptChrome.HeaderImage` is then the written image. nil keeps the draft's own header untouched.
+Tests: `content_chrome_header_test.go`.
+
+**Image slots** (`content_images.go`). The images between the previous issue's header and footer
+are NOT dropped with its text: each is a slot, numbered in reading order, and the staged draft
+keeps the module in its slot (byte for byte, in its own section when that section held nothing
+else) unless `ReplaceEmailBodyInput.BodyImages[slot-1]` supplies an image, which is written into
+that module by `replaceImageWidget` (settings kept, size reset) or, for a slot past the previous
+issue's images, as a new module (`bodyImageWidget`, key `staging_image_N`). Where a slot sits in
+the new text is said by a slot line in the body, a top-level paragraph reading `[Image N]` or
+`[Image N: caption]` (`imageSlotMarker`, `splitAtImageSlots`), which the newsletter surface writes
+into the generated copy and the operator can move or delete; a body with slot lines is taken at
+its word, so a previous image whose line was removed is left out (`KeptChrome.BodyImagesDropped`),
+and an image supplied for a slot the body did not place goes after the text, ahead of the button.
+A body with no slot line at all places each previous image at its old relative position among
+the text blocks (`planContentLayout`). `KeptChrome.BodyImages` lists what each slot holds (kept
+or `Replaced`); kept modules are placed but not written, so they are not in `ContentKeys`.
+`NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:
+the image and its `Position`, 0..1 among the text blocks) for the surface to draw the slot lines
+at the same places. Tests: `content_images_test.go`.
+
 `RebuildEmailContentInput.HeroImageAlt` (LFXV2-2775 follow-up) sets the hero image's alt text.
 `addHeroSection` trims it and falls back to a generic "Event banner" when blank, replacing the
 prior hardcoded "Email Banner" — which described the widget rather than the event and shipped
@@ -747,6 +776,14 @@ filename takes its extension from the decoded format and carries a content hash,
 share one folder with `overwrite:true` and source basenames (`hero.png`) collide constantly.
 Error paths never render the source URL verbatim: hero URLs are frequently signed, and both
 `url.Parse` and `http.Client.Do` embed the complete input in their error text.
+
+`UploadImageBytes` re-hosts an image this service already holds (a creative asset stored for the
+brief) under the same `/email-staging` folder, for `hubspotConfig.heroAssetId`. The bytes are
+sniffed exactly as a downloaded image's are (`sniffImageFormat`: the extension and MIME type come
+from the image header, a format this service does not re-host is refused) and bounded by
+`MaxImageUploadBytes`, the download cap, so a stored asset and a fetched one are held to one
+limit; the file name is the caller's stem plus a content hash, so one image uploads to one file
+and two different images never share a name in the shared folder.
 
 The download advertises `Accept: image/jpeg,image/png,image/gif;q=0.9,*/*;q=0.1`, and a source that
 still answers `image/avif` or `image/webp` gets exactly ONE retry with `lfx_fmt=1` appended to the

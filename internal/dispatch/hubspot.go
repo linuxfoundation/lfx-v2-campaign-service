@@ -89,6 +89,20 @@ type hubspotConfig struct {
 	// ignored when HeroImageURL is empty. Empty falls back to a generic "Event banner" (see
 	// addHeroSection) rather than the image going undescribed.
 	HeroImageAlt string `json:"heroImageAlt"`
+	// HeroAssetID names a creative asset stored for this brief (upload-creative-asset) as the
+	// hero or, for a newsletter, the header image: an operator's own file rather than a URL
+	// scraped from a page. OPTIONAL; when set it is uploaded to HubSpot's file manager in place
+	// of HeroImageURL, which is then ignored. HeroLinkURL and HeroImageAlt apply to it as they
+	// do to HeroImageURL. A newsletter writes it INTO the previous issue's header module
+	// (applyNewsletterContent), where a hero URL used to be uploaded and then discarded.
+	HeroAssetID string `json:"heroAssetId"`
+	// BodyImages are a newsletter issue's own images for its content's image slots, in slot
+	// order (internal/platform/hubspot/content_images.go): each a URL to re-host or a creative
+	// asset stored for this brief, with its alt text and link. OPTIONAL, newsletter only: slot
+	// i+1 takes entry i; an entry naming no image, and every slot past the last entry, keeps the
+	// previous issue's image. At most maxBodyImages entries. Ignored by the full rebuild every
+	// other email gets, which carries no slots.
+	BodyImages []hubspotBodyImage `json:"bodyImages"`
 	// ButtonText optionally renders a native, centered CTA button (e.g. "Register Now")
 	// immediately after the body during the same full rebuild HeroImageURL/Sponsors trigger.
 	// OPTIONAL; ignored unless ButtonURL is also set. Defaults to "Register Now" when
@@ -112,6 +126,16 @@ type hubspotConfig struct {
 	// PreviewTextB is PreviewText's counterpart for the A/B variant. OPTIONAL; ignored when
 	// ABTestEnabled is false.
 	PreviewTextB string `json:"previewTextB"`
+}
+
+// hubspotBodyImage is one entry of hubspotConfig.bodyImages: the image for one slot, as a URL
+// (re-hosted in HubSpot's file manager) or a stored creative asset (uploaded from its bytes).
+// AssetID wins when both are set, as HeroAssetID does over HeroImageURL.
+type hubspotBodyImage struct {
+	ImageURL string `json:"imageUrl"`
+	AssetID  string `json:"assetId"`
+	Alt      string `json:"alt"`
+	Link     string `json:"link"`
 }
 
 // hubspotSponsor is the JSON shape a caller sends for one sponsor logo (see
@@ -169,6 +193,13 @@ type HubSpotDispatcher struct {
 	creds     *credsSource
 	audiences audienceReader
 	opts      []hubspot.Option
+	// creatives resolves hubspotConfig.heroAssetId to the stored image it uploads. Bound by
+	// registerDispatchers on the live and cold-start paths; nil in the direct-construction
+	// tests and whenever no asset store is configured, when an asset-backed hero is refused.
+	creatives creativeAssetReader
+	// assets is the process-wide creative-asset memory budget, shared with every other
+	// dispatcher that holds asset bytes; nil is a documented no-op.
+	assets *AssetReserver
 }
 
 // NewHubSpotDispatcher builds the adapter from the connection repo + encryptor + the audience
@@ -567,6 +598,19 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	if strings.TrimSpace(cfg.SourceEmailID) == "" {
 		return nil, notCreated(domain.PreflightRefusalf("hubspot campaign requires a sourceEmailId (the template email to clone)"))
 	}
+	// A stored hero asset is resolved PRE-CREATE: a wrong id, a non-image or an unconfigured
+	// store is the operator's to fix, and refusing it before the clone creates nothing.
+	heroAsset, releaseHeroAsset, herr := d.resolveHeroAsset(ctx, brief, &cfg)
+	if herr != nil {
+		return nil, notCreated(herr)
+	}
+	defer releaseHeroAsset()
+	// The slots' own stored images, under the same pre-create rules.
+	bodyAssets, releaseBodyAssets, berr := d.resolveBodyImageAssets(ctx, brief, &cfg)
+	if berr != nil {
+		return nil, notCreated(berr)
+	}
+	defer releaseBodyAssets()
 	// NOTE: unlike the ad adapters, this does NOT call decodeBriefFields — that helper REQUIRES a
 	// non-empty eventName (every ad platform's create contract needs it), but email staging only
 	// uses the event name to LABEL the cloned draft, and composeEmailName falls back to the event
@@ -687,8 +731,7 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	// to HubSpot ONCE here and its hosted URL reused for the A/B variant below, so a campaign
 	// with ABTestEnabled doesn't upload the same image twice.
 	sponsors := toHubSpotSponsors(cfg.Sponsors)
-	heroImageURL := strings.TrimSpace(cfg.HeroImageURL)
-	hostedHeroURL, heroWarning := uploadHeroImage(ctx, client, heroImageURL)
+	hostedHeroURL, heroWarning := hostHeroImage(ctx, client, cfg.HeroImageURL, heroAsset)
 	// A hero that could not be re-hosted leaves the draft without a hero section. That stays
 	// non-fatal, but it must not stay SILENT: the operator sees a clean "draft created" and only
 	// finds the missing banner after opening the draft. The warning travels in the Result blob
@@ -696,6 +739,14 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	var warnings []string
 	if heroWarning != "" {
 		warnings = append(warnings, heroWarning)
+	}
+	// A newsletter's own images for its slots, hosted once here and reused by the variant. A
+	// slot whose image could not be hosted keeps the previous issue's, with a warning.
+	var hostedBodyImages []hubspot.HeaderImage
+	if isNewsletter {
+		var bodyWarnings []string
+		hostedBodyImages, bodyWarnings = hostBodyImages(ctx, client, cfg.BodyImages, bodyAssets)
+		warnings = append(warnings, bodyWarnings...)
 	}
 	// A survey brief is rebuilt in the LF Research survey chrome, not the event one. Decided here, once,
 	// and carried to the A/B variant below so the two halves of a test cannot differ in layout.
@@ -724,7 +775,7 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	var contentStaged, keptChrome bool
 	var tagOnly func(widgetKey string) bool
 	if isNewsletter && strings.TrimSpace(cfg.BodyHTML) != "" {
-		staged, newsletterWarnings, ok := applyNewsletterContent(ctx, client, email.ID, cfg)
+		staged, newsletterWarnings, ok := applyNewsletterContent(ctx, client, email.ID, cfg, hostedHeroURL, hostedBodyImages)
 		warnings = append(warnings, newsletterWarnings...)
 		if ok {
 			contentStaged, keptChrome, tagOnly = staged, true, isStagedWidgetKey
@@ -769,10 +820,11 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	var abVariant *hubspot.Email
 	switch {
 	case cfg.ABTestEnabled && keptChrome:
-		// The variant's content goes through the full rebuild, which would give variant B the
-		// standard footer the clone was just spared. The newsletter surface offers no A/B control,
-		// so this is a direct request: say so rather than stage a variant under another footer.
-		warnings = append(warnings, "No A/B variant was created: a newsletter issue is staged as a single email that keeps the previous issue's header and footer.")
+		// A newsletter's variant keeps the brand's header and footer as the clone did: its subject
+		// is a settings patch and its preview text (or body B) goes between the kept chrome, never
+		// through the full rebuild, which would give variant B the standard footer the clone was
+		// just spared.
+		abVariant = createNewsletterABVariant(ctx, client, email.ID, cloneName, cfg, hostedBodyImages)
 	case cfg.ABTestEnabled:
 		abVariant = createABTestVariantWithHero(ctx, client, email.ID, cloneName, cfg.SubjectB, cfg.BodyHTMLB, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, cfg.PreviewTextB, layout)
 	}
@@ -790,16 +842,18 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	// pytorch, LFNewsletter), and no rule here can pick it. So a newsletter's links are staged
 	// exactly as the operator wrote them in the notes, tracking parameters included, and an
 	// explicit utmCampaign is still honoured as the deliberate request it is.
-	if !isNewsletter || strings.TrimSpace(cfg.UTMCampaign) != "" {
+	tagLinks := !isNewsletter || strings.TrimSpace(cfg.UTMCampaign) != ""
+	if tagLinks {
 		tagEmailLinks(ctx, client, email.ID, cloneName, cfg.UTMCampaign, tagOnly)
 	}
-	if abVariant != nil {
+	if tagLinks && abVariant != nil {
 		// The variant is a DIFFERENT email id with its own link set — tagging the clone above does
 		// not touch it. Untagged variant traffic would be invisible in the warehouse even though
 		// the clone's half of the test reports correctly, which is a worse trap than an untagged
 		// single email: an operator who checks attribution and sees rows assumes both variants are
-		// covered.
-		tagEmailLinks(ctx, client, abVariant.ID, cloneName, cfg.UTMCampaign, nil)
+		// covered. The same newsletter rule applies to it: a variant that kept the brand's footer
+		// has that footer's links left alone too.
+		tagEmailLinks(ctx, client, abVariant.ID, cloneName, cfg.UTMCampaign, tagOnly)
 	}
 
 	return campaignFromHubSpot(ctx, email, cfg, portalID, abVariant, warnings, contentStaged), nil

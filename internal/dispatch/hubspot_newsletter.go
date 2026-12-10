@@ -77,13 +77,27 @@ func sendSettingsKept(stated, reported hubspot.SendSettings) bool {
 // logged and reported as contentStaged=false, never as a failed dispatch, because the clone is
 // already a working draft pointed at the right audience. contentStaged is true only when the
 // subject AND the body both landed.
-func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID string, cfg hubspotConfig) (contentStaged bool, warnings []string, ok bool) {
-	_, kept, err := client.ReplaceEmailBodyKeepingChrome(ctx, emailID, hubspot.ReplaceEmailBodyInput{
+//
+// hostedHeaderURL, when set, is this issue's own header image, already hosted in HubSpot: it
+// replaces the previous issue's header (in place, so the brand's header layout is kept). Empty
+// keeps the previous issue's header, which is the default and the common case.
+//
+// bodyImages are this issue's own images for the content's slots, hosted in HubSpot, by slot
+// (hostBodyImages); an entry with no Src keeps the previous issue's image in that slot, and so
+// does every slot past the last entry. The previous issue's images are kept in the draft either
+// way (hubspot.ReplaceEmailBodyInput.BodyImages).
+func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) (contentStaged bool, warnings []string, ok bool) {
+	in := hubspot.ReplaceEmailBodyInput{
 		BodyHTML:    cfg.BodyHTML,
 		ButtonText:  cfg.ButtonText,
 		ButtonURL:   cfg.ButtonURL,
 		PreviewText: cfg.PreviewText,
-	})
+		BodyImages:  bodyImages,
+	}
+	if hostedHeaderURL = strings.TrimSpace(hostedHeaderURL); hostedHeaderURL != "" {
+		in.HeaderImage = &hubspot.HeaderImage{Src: hostedHeaderURL, Alt: strings.TrimSpace(cfg.HeroImageAlt), Link: strings.TrimSpace(cfg.HeroLinkURL)}
+	}
+	_, kept, err := client.ReplaceEmailBodyKeepingChrome(ctx, emailID, in)
 	if errors.Is(err, hubspot.ErrNoBrandChrome) {
 		slog.WarnContext(ctx, "the newsletter's cloned email has no footer to keep; its content is applied by a full rebuild with the standard footer",
 			"email_id", emailID)
@@ -104,14 +118,73 @@ func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID
 		}
 		return false, []string{"The issue's content could not be written into the draft, which may still hold the previous issue's content. Check the draft in the HubSpot editor, or delete it there and stage again."}, true
 	}
+	keptImages, ownImages := 0, 0
+	for _, img := range kept.BodyImages {
+		if img.Replaced {
+			ownImages++
+		} else {
+			keptImages++
+		}
+	}
 	slog.InfoContext(ctx, "wrote the newsletter issue between the previous issue's header and footer",
 		"email_id", emailID, "content_modules", kept.ContentModules,
-		"header_sections", kept.HeaderSections, "footer_sections", kept.FooterSections)
+		"header_sections", kept.HeaderSections, "footer_sections", kept.FooterSections,
+		"header_replaced", kept.HeaderReplaced,
+		"images_kept", keptImages, "images_own", ownImages, "images_dropped", kept.BodyImagesDropped)
+	if keptImages > 0 {
+		warnings = append(warnings, keptBodyImagesWarning(keptImages))
+	}
 
-	if kept.HeaderImage != nil && headerLooksIssueSpecific(*kept.HeaderImage) {
+	// The warning is about a header KEPT from the previous issue; one this issue supplied is
+	// its own, whatever its file is called.
+	if kept.HeaderImage != nil && !kept.HeaderReplaced && headerLooksIssueSpecific(*kept.HeaderImage) {
 		warnings = append(warnings, "The header image was kept from the previous issue and looks specific to it ("+headerImageLabel(*kept.HeaderImage)+"). Replace it in the HubSpot editor if this issue needs its own, and check where it links.")
 	}
 	return subjectStaged, warnings, true
+}
+
+// createNewsletterABVariant creates a native HubSpot A/B test variant of a newsletter issue that
+// kept the previous issue's header and footer, and gives the variant its own subject and, when
+// the config supplies one, its own preview text or body. HubSpot makes the variant as a copy of
+// the content-applied clone, so the brand's chrome is already its own: the subject is one
+// settings patch, and preview text or body B is written between the kept header and footer by
+// the writer that staged the clone, never by the full rebuild (which would give variant B the
+// standard footer the clone was spared). With no preview text and no body B, the variant differs
+// by subject alone and nothing else is written. The config's own body is non-blank here: the
+// caller reaches this only after that body was staged between the chrome.
+//
+// Best-effort, as createABTestVariantWithHero is and for the same reason: the issue is a complete
+// draft by now, so a variant that could not be stood up or finished is a missed test, not a
+// failed dispatch. Returns the variant, or nil when none was created.
+func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, parentID, parentName string, cfg hubspotConfig, bodyImages []hubspot.HeaderImage) *hubspot.Email {
+	variant, err := client.CreateABTestVariant(ctx, parentID, parentName+abVariantNameSuffix)
+	if err != nil {
+		slog.WarnContext(ctx, "could not create a HubSpot A/B test variant of the newsletter issue; it proceeds as a single email",
+			"email_id", parentID, "error", err)
+		return nil
+	}
+	subjectStaged := patchEmailSubject(ctx, client, variant.ID, cfg.SubjectB)
+	previewTextB, bodyHTMLB := strings.TrimSpace(cfg.PreviewTextB), strings.TrimSpace(cfg.BodyHTMLB)
+	if previewTextB != "" || bodyHTMLB != "" {
+		in := hubspot.ReplaceEmailBodyInput{
+			BodyHTML:    cfg.BodyHTML,
+			ButtonText:  cfg.ButtonText,
+			ButtonURL:   cfg.ButtonURL,
+			PreviewText: previewTextB,
+			BodyImages:  bodyImages,
+		}
+		if bodyHTMLB != "" {
+			in.BodyHTML = bodyHTMLB
+		}
+		if _, _, err := client.ReplaceEmailBodyKeepingChrome(ctx, variant.ID, in); err != nil {
+			slog.WarnContext(ctx, "could not write the variant's own preview text or body between the kept header and footer; the variant differs from the issue by its subject alone",
+				"email_id", parentID, "variant_id", variant.ID, "error", err)
+		}
+	}
+	slog.InfoContext(ctx, "created a HubSpot A/B test variant of the newsletter issue under the kept header and footer",
+		"email_id", parentID, "variant_id", variant.ID, "variant_state", variant.State,
+		"subject_staged", subjectStaged, "own_preview_text", previewTextB != "", "own_body", bodyHTMLB != "")
+	return variant
 }
 
 // patchEmailSubject sets a draft's subject line and reports whether it landed. A blank subject is

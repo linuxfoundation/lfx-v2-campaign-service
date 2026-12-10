@@ -3396,7 +3396,7 @@ and the stock footer module in place of its own. `applyNewsletterContent`
 (`hubspot_newsletter.go`) writes the issue with `hubspot.Client.ReplaceEmailBodyKeepingChrome`
 instead, which keeps the header and the footer run and replaces only what sits between them.
 
-Five things follow from that, each decided in `Dispatch`:
+Six things follow from that, each decided in `Dispatch`:
 
 - **No footer to keep is a fallback, said out loud.** When the clone places neither a social nor a
   footer module, the replace returns `hubspot.ErrNoBrandChrome` having written nothing, the issue
@@ -3406,13 +3406,41 @@ Five things follow from that, each decided in `Dispatch`:
   flags a header image whose alt text, file name or link names a month or a year (a monthly banner
   linking to that month's post). The image is kept either way: a wrong guess must not remove a
   brand's logo. HubSpot's own upload timestamp in a file name is not counted as a date.
+- **This issue's own header image replaces the kept one in place.** A hero the config names
+  (`heroAssetId`, a stored creative asset, or `heroImageUrl`) used to be uploaded and then
+  discarded, because the chrome writer took no image. `applyNewsletterContent` now passes the
+  hosted URL with `heroImageAlt` and `heroLinkUrl` as `ReplaceEmailBodyInput.HeaderImage`, which
+  is written into the module the brand's header already has (its section and settings kept) or,
+  for a previous issue that opens with text, as one image section ahead of the content.
+  `KeptChrome.HeaderReplaced` then suppresses the issue-specific warning above: the header is
+  this issue's own, whatever its file is called. No header supplied keeps the previous issue's.
+- **The previous issue's body images are kept in their slots, and this issue can fill them.**
+  `hubspotConfig.bodyImages` (`hubspotBodyImage`: `imageUrl` or `assetId`, `alt`, `link`; at most
+  `maxBodyImages`, newsletter only) names this issue's own image per slot. Stored assets are
+  resolved PRE-CREATE by `resolveBodyImageAssets` (`hubspot_body_images.go`), under
+  `resolveImageAsset`'s rules, the same ones `heroAssetId` takes; `hostBodyImages` then uploads
+  each (bytes through `UploadImageBytes`, a URL through `UploadImage`) and
+  `applyNewsletterContent` passes the hosted images as `ReplaceEmailBodyInput.BodyImages`, so
+  the chrome writer keeps every slot's previous image unless this issue supplied one
+  (`internal/platform/hubspot/content_images.go`). A slot whose image could not be hosted keeps
+  the previous issue's and is reported by number (`bodyImageFailureWarning`); slots still holding
+  the previous issue's images draw one warning (`keptBodyImagesWarning`) so the operator replaces
+  them in the editor. The A/B variant's body B takes the same images.
 - **Links are staged as written.** `tagEmailLinks` is skipped for a newsletter unless the config
   names a `utmCampaign`. The parameters it adds are the LF Events convention
   (`utm_medium=LF-Events`), which the warehouse's channel reporting keys on; applied to a brand's
   newsletter it would file its clicks under LF Events. With a named campaign it tags only the
   modules this dispatch wrote (`isStagedWidgetKey`), never the kept footer's links.
-- **No A/B variant.** A variant's content goes through the full rebuild, so a request for one on
-  a newsletter that kept its footer is declined with a warning rather than staged under another.
+- **An A/B variant keeps the chrome too.** `createNewsletterABVariant` (`hubspot_newsletter.go`)
+  stands in for `createABTestVariantWithHero` when the issue kept its footer: HubSpot makes the
+  variant as a copy of the content-applied clone, so the brand's header and footer are already
+  its own. The variant's subject is one settings patch (`subjectB`); its preview text or body B,
+  when the config carries one, is written between the kept header and footer by
+  `ReplaceEmailBodyKeepingChrome`, never by the full rebuild (which would have given variant B
+  the standard footer the clone was spared, the reason such a request used to be declined with a
+  warning). With neither, the variant differs by subject alone and no content is written. Link
+  tagging treats the variant as it does the issue: not at all without a named `utmCampaign`, and
+  then only the staged modules, never the kept footer's links.
 - **The previous issue's recipient settings are stated, not left to HubSpot.** Beside its lists
   an email keeps two settings: "Don't send to unengaged contacts" (`to.suppressGraymail`) and the
   send-frequency cap (`to.limitSendFrequency`). A clone starts with HubSpot's default for the
@@ -3434,7 +3462,8 @@ logo as the hero (or a button) was enough to trigger it, which dropped last issu
 replaced the brand's footer with nothing to put in their place.
 
 Tests: `hubspot_newsletter_test.go` (the kept layout, the event-email control, the fallback, the
-header warning, the A/B refusal, the link tagging in both directions, the issue staged without
+header warning, the A/B variant under the kept chrome (subject and preview text; subject alone),
+the link tagging in both directions, the issue staged without
 copy, and the recipient settings:
 kept, not invented, the event-email control, the unreadable read, the answer that disagrees).
 
@@ -3455,15 +3484,38 @@ outside brackets is a real issue and still counts. Test: `audience_newsletters_i
 check an email id a brief NAMES as a reference before reading its body. The id is caller-supplied, so it has to be one
 the picker could have offered.
 
-`NewsletterBrands` reads the portal's most recently updated emails and stops at the walk's scan
-bound (`SearchEmailsMatchingBounded`). On a large portal it always stops there, so the listing is
-the brands with a RECENT newsletter, which is what the published contract says. It logs when the
-walk was bounded, and a bounded walk that yielded no sent issue at all is `ErrSearchIncomplete`
-(not cached), because that empty list cannot be told from an unread portal. The cache is keyed by
-project but bound to the connection it was read with (`hubspot.Client.CredentialFingerprint`, a
-short hash, never the token): the connection is resolved before the cache is consulted, so a project
-that connects its own portal, replaces it, or falls back to the shared one does not keep getting
-the previous portal's brands.
+`NewsletterBrands` and `BrandNewsletters` share one walk, `newsletterWalk`: the portal's most
+recently updated emails, read up to the walk's scan bound (`SearchEmailsMatchingBounded`) with the
+name rule alone as the predicate, and cached per project for `newsletterBrandsTTL` as
+`cachedNewsletterWalk` (the matched rows, whether the walk was bounded, and the brand listing
+`newsletterBrandsOf` derives from them). On a large portal the walk always stops at its bound, so
+the listing is the brands with a RECENT newsletter, which is what the published contract says. It
+logs when the walk was bounded, and a bounded walk that yielded no sent issue at all is
+`ErrSearchIncomplete` (not cached), because that empty list cannot be told from an unread portal.
+The cache is keyed by project but bound to the connection it was read with
+(`hubspot.Client.CredentialFingerprint`, a short hash, never the token): the connection is
+resolved before the cache is consulted, so a project that connects its own portal, replaces it, or
+falls back to the shared one does not keep getting the previous portal's brands. The rows are
+cached, not just the brands, because `BrandNewsletters` used to walk the portal AGAIN for a brand
+the picker had just matched (the larger half of a 30-40 s wait on the LF portal).
+
+`BrandNewsletters` then selects the brand's sent issues from the cached rows and reads what the
+walk cannot say, side by side rather than one row at a time (`readSendDates` and the per-row
+`newsletterRow` in `audience_fanout.go` / `audience_newsletters.go`, an `errgroup` of
+`hubspotFanout` = 4, each slot written by one goroutine; order is kept, a failed list read still
+marks its row `ListsUnavailable`, a future authoritative date still drops it). The authoritative
+send-date read covers `newsletterShortlist(limit, zeroDated)` candidates: the limit, two of
+headroom, and every candidate the walk left undated (those are the only rows that read can move),
+capped at `maxSendDateReads` -- not LastSent's twelve of headroom, which read fifteen issues to
+return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
+its `SourceURL` (the brand's site or blog, from its links), its `HeaderImage` (the image above
+its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
+images between header and footer with their position among the text blocks: the next issue's
+image slots, `body_images` on the row), in the same group. The whole
+read runs under `brandNewslettersDeadline` (90 s) so a stuck portal fails before the BFF's 120 s
+cutoff. Tests: `audience_newsletters_walk_test.go` (one walk for brands then issues, the
+shortlist arithmetic on dated and undated portals, overlapping reads, the one draft read and its
+hints, a failed read still marking its row).
 
 `DescribeLists` reports a connection error when NO list could be read and any failure was not a
 404. A missing list is an answer about that list, not proof the credential works: counted as one, a
@@ -3545,6 +3597,16 @@ reason the value survives into the persisted blob: `internal/service`'s
 `hubspot_url` field (see [internal/service](internal-service.md)).
 
 ### HubSpot hero failures are reported, not silent
+
+`hostHeroImage` (`hubspot_hero_asset.go`) is the hero's one entry point: a stored creative asset the config
+names in `heroAssetId` is uploaded through `hubspot.Client.UploadImageBytes`, else `uploadHeroImage` re-hosts
+`heroImageUrl`. The asset is resolved by `resolveHeroAsset` PRE-CREATE, as `resolveMicrosoftImage` is: looked
+up scoped to the brief, priced by `GetAssetSize` against `hubspot.MaxImageUploadBytes` before the bytes are
+loaded, charged to the shared `AssetReserver` (bound by `registerDispatchers`, re-pointed by
+`bindCreativeAssetSharing`), PNG or JPEG only; an invalid id, an unknown or oversized asset, a non-image or an
+unconfigured store is a `PreflightRefusal` with nothing cloned, and the canonical uuid is written back to the
+config so the snapshot never stores a caller spelling. The upload itself is best-effort like the URL path: a
+refused upload is `heroAssetFailureWarning` in the job result, and the draft is staged without it.
 
 `uploadHeroImage` re-hosts the scraped hero in the portal file manager and stays best-effort: a failure leaves
 the draft without a hero section instead of failing the dispatch. It now also returns an operator-facing

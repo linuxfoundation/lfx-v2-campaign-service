@@ -1296,7 +1296,7 @@ func (s *BriefService) GetCampaignMetrics(ctx context.Context, p *briefs.GetCamp
 			slog.InfoContext(ctx, "campaign metrics read returned no data for the window",
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "window", string(window))
-			return nil, &briefs.ConflictError{Code: "409", Message: "the platform reported no data for this campaign in the requested window — it may not have run inside the window, may not have been sent or started yet, or may no longer exist upstream"}
+			return nil, &briefs.ConflictError{Code: "409", Message: noMetricsInWindowReason(existing.Platform)}
 		case errors.Is(merr, domain.ErrCampaignProvenanceUnknown):
 			// Split out from the general mismatch arm below, and placed ABOVE it: this row
 			// does not name a tenant to be mismatched against, so "reconnect the original
@@ -2943,6 +2943,23 @@ type briefMetricsRow struct {
 	windowOverlapDays float64
 }
 
+// noMetricsInWindowReason is the consumer-facing sentence for domain.ErrNoMetricsInWindow,
+// shared by the campaign-scoped 409 and the aggregate not_ready row so the two never drift.
+//
+// HubSpot gets its own wording. On the email channel this is the ORDINARY state -- Dispatch
+// stages a draft and a human sends it in HubSpot -- and the generic sentence ("may not have
+// run inside the window ... may no longer exist upstream") read as an error to the operators
+// who saw it on every unsent draft (product feedback, 2026-12-03). The three causes are still
+// indistinguishable upstream, so the sentence still names all three; it names them in the
+// email channel's own terms and leads with the one that is almost always true. Other
+// platforms keep the generic sentence, whose causes are the right ones for an ad campaign.
+func noMetricsInWindowReason(platform model.Provider) string {
+	if platform == model.ProviderHubSpot {
+		return "HubSpot has no send statistics for this email yet. It is still an unsent draft, was sent outside the selected window, or was deleted in HubSpot."
+	}
+	return "the platform reported no data for this campaign in the requested window — it may not have run inside the window, may not have been sent or started yet, or may no longer exist upstream"
+}
+
 // classifyBriefMetricsErr maps a per-campaign read failure onto the row status vocabulary
 // and a consumer-safe sentence.
 //
@@ -2969,7 +2986,7 @@ func classifyBriefMetricsErr(err error, platform model.Provider) (status, reason
 		// NOT an error state. The email channel stages a DRAFT, so every read before a human
 		// presses send looks exactly like this; classifying it as a failure would send an
 		// operator to investigate a healthy integration.
-		return "not_ready", "the platform reported no data for this campaign in the requested window — it may not have run inside the window, may not have been sent or started yet, or may no longer exist upstream"
+		return "not_ready", noMetricsInWindowReason(platform)
 	case errors.Is(err, domain.ErrCampaignProvenanceUnknown):
 		return "connection_problem", "this campaign does not record which platform account it was created under, so its metrics cannot be resolved safely — it must be re-dispatched before it can be read"
 	case errors.Is(err, ErrCampaignAccountMismatch):

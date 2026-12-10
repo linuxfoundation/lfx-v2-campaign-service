@@ -15075,6 +15075,37 @@ definitions:
             - list_id
             - name
             - hubspot_url
+    AudienceContentImage:
+        title: AudienceContentImage
+        type: object
+        properties:
+            alt:
+                type: string
+                description: The image's alt text; may be empty
+                example: Attendees at the October meetup
+            link:
+                type: string
+                description: Where the image links; may be empty
+                example: https://www.acme.example/blog/october-meetup
+            position:
+                type: number
+                description: 'Where the image sat among the issue''s text blocks: the share of blocks above it, 0 (above the first) to 1 (below the last)'
+                example: 0.5
+                format: double
+                minimum: 0
+                maximum: 1
+            src:
+                type: string
+                description: The image's hosted URL
+                example: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+        example:
+            alt: Attendees at the October meetup
+            link: https://www.acme.example/blog/october-meetup
+            position: 0.5
+            src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+        required:
+            - src
+            - position
     AudienceCustomAnswer:
         title: AudienceCustomAnswer
         type: object
@@ -15910,6 +15941,28 @@ definitions:
             event_name: KubeCon Europe 2026
         required:
             - event_name
+    AudienceHeaderImage:
+        title: AudienceHeaderImage
+        type: object
+        properties:
+            alt:
+                type: string
+                description: The image's alt text; may be empty
+                example: Acme Foundation newsletter
+            link:
+                type: string
+                description: Where the image links; may be empty
+                example: https://www.acme.example
+            src:
+                type: string
+                description: The image's hosted URL
+                example: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-newsletter-header.png
+        example:
+            alt: Acme Foundation newsletter
+            link: https://www.acme.example
+            src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-newsletter-header.png
+        required:
+            - src
     AudienceInput:
         title: AudienceInput
         type: object
@@ -15961,6 +16014,24 @@ definitions:
         title: AudienceLastSentEmail
         type: object
         properties:
+            body_images:
+                type: array
+                items:
+                    $ref: '#/definitions/AudienceContentImage'
+                description: 'brand-newsletters only, on the newest issue: the image modules between its header and footer, in reading order. They are the next issue''s image slots: a staged issue keeps each unless it supplies an image for that slot (hubspotConfig.bodyImages). Absent when the issue carries none or the draft could not be read.'
+                example:
+                    - alt: Attendees at the October meetup
+                      link: https://www.acme.example/blog/october-meetup
+                      position: 0.5
+                      src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+                    - alt: Attendees at the October meetup
+                      link: https://www.acme.example/blog/october-meetup
+                      position: 0.5
+                      src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+                    - alt: Attendees at the October meetup
+                      link: https://www.acme.example/blog/october-meetup
+                      position: 0.5
+                      src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
             email_id:
                 type: string
                 description: HubSpot marketing email id
@@ -15969,6 +16040,8 @@ definitions:
                 type: string
                 description: Email name
                 example: Harum aut omnis tempora nemo quisquam quos.
+            header_image:
+                $ref: '#/definitions/AudienceHeaderImage'
             hubspot_url:
                 type: string
                 description: Deep link to the email in the HubSpot UI

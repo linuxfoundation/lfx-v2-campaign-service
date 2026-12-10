@@ -4213,9 +4213,15 @@ func TestGetCampaignMetrics_NoDataInWindowIs409NotAnOutage(t *testing.T) {
 	if !errors.As(err, &conflict) {
 		t.Fatalf("want a 409 ConflictError, got %T: %v", err, err)
 	}
-	// The three causes are indistinguishable upstream, so the message must not commit to one.
-	if !strings.Contains(conflict.Message, "no data for this campaign in the requested window") {
-		t.Errorf("message = %q, want it to report an empty window", conflict.Message)
+	// The three causes are indistinguishable upstream, so the message must not commit to one --
+	// but on the email channel it says them in HubSpot's terms, leading with the unsent draft.
+	if !strings.Contains(conflict.Message, "HubSpot has no send statistics for this email yet") {
+		t.Errorf("message = %q, want the email channel's own wording", conflict.Message)
+	}
+	for _, cause := range []string{"unsent draft", "outside the selected window", "deleted in HubSpot"} {
+		if !strings.Contains(conflict.Message, cause) {
+			t.Errorf("message = %q, want it to still name the cause %q", conflict.Message, cause)
+		}
 	}
 }
 
