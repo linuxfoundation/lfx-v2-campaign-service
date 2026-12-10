@@ -2581,33 +2581,44 @@ account's midnight; and a per-account slot (`twitterAudienceAccountConcurrency` 
 at a time, a waiter giving up with its context (503); the slot entry is deleted when nobody holds
 or awaits it, so `slots` does not grow with accounts. A joined SUCCESS whose window no longer
 `windowCurrent` (a "today" joined across the account's midnight) is re-led, like a
-leader-cancelled one. Jobs a failed read leaves running (`twitter.AudienceJobsAbandonedError`)
-are counted per account for `twitterAudienceAbandonedJobHold` (60 minutes — the monitor's
-`accountReportAbandonAfter`, as X documents no job lifetime) or until `RunningStatsJobs` reports
-them finished; `admitJobs`, run by the slot holder, refuses (503) a read whose
-`twitter.AudienceJobCount` would take the account past `twitterAudienceOutstandingJobBudget`
-(12 — two full reads, leaving most of X's 100 concurrent jobs per account to the account monitor),
-asking X first only when over budget. A create that failed AMBIGUOUSLY is reported as
-`AudienceJobsAbandonedError.Unknown` and recorded as an ANONYMOUS entry (id ""): never sent to X
-for reconciliation (it has no id), it only expires with the hold, and reconciling the named jobs
-beside it keeps it. `NewTwitterDispatcher` appends `twitter.WithAccountPacers` with ONE
-registry to every client it builds, so every connection to one ad account in the process shares
-that account's write pacer and stats-job reservations. All of this is per process, so ACROSS
-pods the dispatcher asks its `domain.StatsJobLease` (`SetStatsJobLease`, bound by the container
-to `postgres.StatsJobLease`) before anything that creates stats jobs — the audience read, before
-contacting X, and `SubmitAccountReport`, before submitting: a pod that does not own the
-account's lease returns `domain.ErrStatsJobLeaseNotHeld`, or `ErrStatsJobLeaseUnavailable`
-when ownership could not be established (audience read: 503 with that sentinel's fixed text; monitor: the orchestrator's transient submission failure — logged, the saved report still
-served). A nil lease (no database; the direct-construction tests) admits everything. The lease is
-the only guarantee: the chart renders any replica count and only warns in `NOTES.txt` when
-`TWITTER_METRICS_ENABLED` is on above one replica (#381). Test: `TestTwitter_StatsJobLease_NonOwnerRefusesWithoutContactingX`. The scope in the key means a cached result
+leader-cancelled one. The OUTSTANDING-JOB BUDGET is kept in a ledger every replica shares
+(`domain.XStatsJobLedger`, bound by the container to `postgres.XStatsJobLedger` through
+`SetXStatsJobLedger`): the slot holder's `admitJobs` RESERVES the read's
+`twitter.AudienceJobCount` jobs before any request to X for them, and the ledger refuses (503) a
+read that would take the account past `twitterAudienceOutstandingJobBudget` (12 — two full reads,
+leaving most of X's 100 concurrent jobs per account to the account monitor), counting every
+replica's reads in flight and every job a failed read left running. Only when it is full are the
+abandoned jobs known by id put to X (`RunningStatsJobs`, one status read; from ANY pod's failed
+reads), the finished ones removed (`Finished`) and the reservation tried once more. After the
+fetch, `settleJobs` (detached, `twitterAudienceSettleTimeout` 5s) replaces the reservation with
+one slot per job a failed read left running (`twitter.AudienceJobsAbandonedError`: by id, or
+ANONYMOUS for a create that failed ambiguously — never sent to X, it only expires), each held
+`twitterAudienceAbandonedJobHold` (60 minutes — the monitor's `accountReportAbandonAfter`, as X
+documents no job lifetime); a successful read keeps none. A reservation is held as long, so a pod
+that dies mid-read over-counts for at most the hold, never under-counts. FAILS CLOSED: with no
+ledger bound (the production default until the container binds Postgres; the package's test
+binary binds a process-local one, `twitter_stats_job_ledger_main_test.go`) or a ledger that
+cannot be asked, the read is refused with `domain.ErrXStatsJobLedgerUnavailable` (503, fixed
+text) before contacting X. So ANY pod serves the read and the account-wide total holds: the
+per-account lease that made one pod the owner (and every other pod answer 503) is retired.
+`NewTwitterDispatcher` appends `twitter.WithAccountPacers` with ONE registry to every client it
+builds, so every connection to one ad account in the process shares that account's write pacer
+and stats-job POST spacing; replicas pace independently (see `twitter.Client.pace`). The account
+monitor's `SubmitAccountReport` takes no ledger slot: its jobs are bounded by the saved report in
+Postgres (one pending report per key, collected by its persisted id on whichever pod serves the
+next read). Tests: `TestTwitter_XStatsJobLedger_TwoPodsShareOneBudget` (two dispatchers, one
+ledger: pod B refused while pod A's read and earlier abandoned jobs fill the budget, served once
+pod A settles), `TestTwitter_XStatsJobLedger_UnboundFailsClosed`,
+`TestTwitter_XStatsJobLedger_ErrorFailsClosed`, `TestTwitterAudienceGuard_AbandonedJobsAreSharedAcrossPods`,
+`TestTwitterAudienceGuard_OtherPodsAbandonedJobsRefuse`. The scope in the key means a cached result
 is only ever served for exactly the same campaigns. Tests: `TestTwitter_AudienceGuard_*`
 (N callers → one set of jobs, a second account read refused while the first runs, cache hit
 creates no jobs and expires by TTL and by account-local day, failures not cached) and
 `twitter_audience_guard_test.go` (leader cancelled during fetch or slot wait → joiner re-leads;
 joiner's own cancellation is its own error; an upstream failure is shared, fetched once; a joined
 result across midnight re-leads; the abandoned-job budget, X's answer and the hold; slots do not
-grow with accounts; anonymous jobs only expire and survive reconciliation).
+grow with accounts and successful reads leave the ledger empty; anonymous jobs only expire and
+survive reconciliation).
 
 ## Meta ad sets (`meta_ad_sets.go`, LFXV2-2665)
 

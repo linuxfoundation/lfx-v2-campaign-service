@@ -47,12 +47,7 @@ type backend struct {
 	// the other reads' orchestrator resolves the project's campaign scope through it.
 	campaigns domain.CampaignReader
 	enc       domain.Encryptor
-	// statsLease is the service's cross-process X stats-job lease (domain.StatsJobLease), so a
-	// run that creates X stats jobs (the X audience read and account monitor) takes the same
-	// per-account ownership the service's pods take, and never runs jobs alongside one of them
-	// or another run. nil only in tests that build a backend by hand.
-	statsLease domain.StatsJobLease
-	close      func()
+	close     func()
 }
 
 // openLiveBackend loads the database and encryption key the way the service's
@@ -74,50 +69,13 @@ func openLiveBackend(ctx context.Context) (*backend, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The lease is a session-level advisory lock (pg_try_advisory_lock), which a READ ONLY
-	// session may take: it writes no row. Its session is opened outside the pool from the
-	// pool's ConnConfig, which carries default_transaction_read_only (readOnlyPoolConfig).
-	lease := postgres.NewStatsJobLease(pool)
 	return &backend{
-		conns:      postgres.NewConnectionRepo(pool),
-		campaigns:  postgres.NewCampaignRepo(pool),
-		enc:        enc,
-		statsLease: &safeLease{inner: lease, dsn: dsn},
-		close: func() {
-			closeCtx, cancel := context.WithTimeout(context.Background(), statsLeaseCloseTimeout)
-			lease.Close(closeCtx)
-			cancel()
-			pool.Close()
-		},
+		conns:     postgres.NewConnectionRepo(pool),
+		campaigns: postgres.NewCampaignRepo(pool),
+		enc:       enc,
+		close:     pool.Close,
 	}, nil
 }
-
-// safeLease is the X stats-job lease as this command hands it to the dispatcher: the same
-// ownership answers, with the driver's text withheld whenever it could name a DSN identifier.
-// The lease opens its own session outside the pool, so a connect failure there (after the
-// pool's ping succeeded) carries pgconn's `user=… database=…` fragment; the dispatcher prints
-// or logs that error, and the secret scrubber knows nothing of DSN identifiers. The sentinels
-// are re-wrapped, so errors.Is still classifies the refusal; the raw error is not kept in the
-// chain, for openReadOnlyPool's reason.
-type safeLease struct {
-	inner domain.StatsJobLease
-	dsn   string
-}
-
-func (l *safeLease) Own(ctx context.Context, accountID string) error {
-	err := l.inner.Own(ctx, accountID)
-	if err == nil {
-		return nil
-	}
-	safe := postgres.SafeDSNErr(l.dsn, dsnSourceVerifyMetrics, err)
-	if errors.Is(err, domain.ErrStatsJobLeaseNotHeld) {
-		return fmt.Errorf("%w: %s", domain.ErrStatsJobLeaseNotHeld, safe)
-	}
-	return fmt.Errorf("%w: %s", domain.ErrStatsJobLeaseUnavailable, safe)
-}
-
-// statsLeaseCloseTimeout bounds releasing the X stats-job lease at exit.
-const statsLeaseCloseTimeout = 5 * time.Second
 
 // dsnSourceVerifyMetrics names where this command's DSN came from, for an operator who has to
 // go and fix it. config.ResolveDatabaseURL reads DATABASE_URL first and otherwise composes one
@@ -142,10 +100,9 @@ const dsnSourceVerifyMetrics = "the database settings (" + constants.EnvDatabase
 // print. Nothing in this command inspects this error's chain — run only matches flag.ErrHelp —
 // so there is no behaviour to preserve, and dropping the cause is the safe direction.
 // readOnlyPoolConfig is the pool configuration: every session READ ONLY twice over. The
-// default_transaction_read_only startup parameter rides in ConnConfig, so it also covers a
-// session opened OUTSIDE the pool from a copy of that config — the X stats-job lease opens its
-// session that way (postgres.StatsJobLease), and AfterConnect never runs for it. AfterConnect
-// stays as the pooled sessions' second guard.
+// default_transaction_read_only startup parameter rides in ConnConfig, so it also covers any
+// session opened OUTSIDE the pool from a copy of that config, which AfterConnect never runs for.
+// AfterConnect stays as the pooled sessions' second guard.
 func readOnlyPoolConfig(dsn string) (*pgxpool.Config, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -305,9 +262,11 @@ func newDispatcher(p model.Provider, be *backend, secrets *secretSet, hc *http.C
 			opts = append(opts, twitter.WithBaseURL(ep.api))
 		}
 		d := dispatch.NewTwitterDispatcher(conns, enc, opts...)
-		if be.statsLease != nil {
-			d.SetStatsJobLease(be.statsLease)
-		}
+		// The session is read-only, so this run cannot write the service's shared stats-job
+		// ledger: it keeps a process-local one, as it keeps a local Reddit reporting budget. Its
+		// jobs are not counted by the service's ledger (at most one audience budget more on the
+		// account, far inside X's 100 concurrent jobs): run it off-peak.
+		d.SetXStatsJobLedger(dispatch.NewLocalXStatsJobLedger())
 		return d, nil
 	case model.ProviderLinkedInAds:
 		opts := []linkedin.Option{linkedin.WithHTTPClient(hc)}

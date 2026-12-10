@@ -26,9 +26,8 @@ type writePacer struct {
 // another's stats-job batch.
 //
 // The dispatcher owns one registry for the life of the process (TwitterDispatcher), so the scope
-// is the PROCESS: replicas do not share it, which is why only the pod holding the per-account
-// stats-job lease (domain.StatsJobLease) creates stats jobs; the chart only warns (templates/NOTES.txt,
-// #381) when the stats-job features are on with more than one replica. Entries are never evicted:
+// is the PROCESS: replicas do not share it (see Client.pace for what bounds them; the stats-job
+// COUNT is bounded across replicas by the shared ledger, domain.XStatsJobLedger). Entries are never evicted:
 // there is one per ad account this process has written to, a small fixed set, and evicting one
 // while a client still holds it would split the account's pacing again.
 type AccountPacers struct {

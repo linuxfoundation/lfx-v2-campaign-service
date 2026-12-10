@@ -7,15 +7,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/twitter"
 )
 
-// twitterAudienceGuard bounds what X audience reads cost an ad account, process-wide.
+// twitterAudienceGuard bounds what X audience reads cost an ad account: per process for the
+// cache, singleflight and slot, and ACROSS EVERY REPLICA for the outstanding-job budget, which is
+// kept in the shared domain.XStatsJobLedger (Postgres in the service).
 //
 // WHY. Each read creates up to six asynchronous stats jobs on the account, and X allows 100
 // concurrent jobs per ACCOUNT. The account is shared: every foundation on the LF system account,
@@ -29,27 +34,32 @@ import (
 //     (singleflight); a joiner whose context ends first gets its own context error, and a joiner
 //     whose LEADER's context ended re-leads rather than inheriting that error (read);
 //
-//   - at most twitterAudienceAccountConcurrency reads run per account at once; a waiter gives up
-//     when its context ends (503 at the service) rather than queueing jobs it cannot collect;
+//   - at most twitterAudienceAccountConcurrency reads run per account at once IN THIS PROCESS; a
+//     waiter gives up when its context ends (503 at the service) rather than queueing jobs it
+//     cannot collect. Across replicas the reads are bounded by the job budget below instead;
 //
 //   - a SUCCESSFUL result is reused for twitterAudienceCacheTTL, while the window it was computed
 //     for still names the same instants on the account's calendar (so "today" is never served
 //     across the account's midnight), so refreshes create no jobs. Failures are never cached.
 //
-//   - jobs a FAILED read left running on X (twitter.AudienceJobsAbandonedError) are counted
-//     against the account until X reports them finished or twitterAudienceAbandonedJobHold
-//     passes, and a read whose own jobs would take the account's count past
-//     twitterAudienceOutstandingJobBudget is refused (503) before it creates any — so refreshing
-//     a slow panel cannot pile abandoned jobs toward X's 100-per-account limit. The budget (12:
-//     two full reads) is deliberately far below 100, leaving the rest as headroom for the
-//     account monitor, which needs up to 10 jobs per submission;
+//   - every job a read is about to create is RESERVED in the shared ledger before the read
+//     contacts X, and a read whose jobs would take the account past
+//     twitterAudienceOutstandingJobBudget — counting every replica's reads in flight and every
+//     job a FAILED read left running (twitter.AudienceJobsAbandonedError) — is refused (503)
+//     before it creates any. A finished read hands its reservation back; a failed one keeps one
+//     slot per job it left running, until X reports it finished or
+//     twitterAudienceAbandonedJobHold passes. So refreshing a slow panel, on any pod, cannot pile
+//     jobs toward X's 100-per-account limit. The budget (12: two full reads) is deliberately far
+//     below 100, leaving the rest as headroom for the account monitor, which needs up to 10 jobs
+//     per submission. The ledger FAILS CLOSED: unbound, or Postgres not answering, a read that
+//     would create jobs is refused (domain.ErrXStatsJobLedgerUnavailable) before contacting X;
 //
 //   - a joined result is returned only if its window still names the joiner's account-local
 //     instants (a "today" read just after the account's midnight never takes yesterday's
 //     buckets from a read that started before it).
 //
-// Per-account state (the slot, the abandoned jobs) is dropped when the account is idle, so it
-// does not grow with the number of accounts ever read.
+// Per-account in-process state (the slot) is dropped when the account is idle, so it does not
+// grow with the number of accounts ever read; the ledger prunes its own expired slots.
 //
 // Keys include the sorted, de-duplicated scope, so one project's result can only be reused for a
 // request over exactly the same campaigns on the same account — the cache never widens a scope.
@@ -58,8 +68,9 @@ type twitterAudienceGuard struct {
 	cache    map[string]twitterAudienceCached
 	inflight map[string]*twitterAudienceCall
 	slots    map[string]*twitterAudienceSlot
-	// abandoned is, per account, the stats jobs failed reads left running on X.
-	abandoned map[string][]twitterAudienceAbandonedJob
+	// ledger is the bound domain.XStatsJobLedger the job budget is kept in (bindLedger). Unbound,
+	// every read that would create jobs is refused (fail closed).
+	ledger atomic.Pointer[boundXStatsJobLedger]
 	// onJoin, when set, is called (outside mu) each time a caller joins an in-flight read. Test
 	// hook only.
 	onJoin func()
@@ -70,27 +81,31 @@ const (
 	twitterAudienceCacheMax           = 256
 	twitterAudienceAccountConcurrency = 1
 	// twitterAudienceOutstandingJobBudget is the most audience stats jobs one account may have
-	// outstanding (abandoned plus the read about to run): two full six-job reads, a small share of
-	// X's 100 concurrent jobs per account, which the account monitor shares.
+	// outstanding across every replica (reads in flight, abandoned jobs, plus the read about to
+	// run): two full six-job reads, a small share of X's 100 concurrent jobs per account, which
+	// the account monitor shares.
 	twitterAudienceOutstandingJobBudget = 12
 	// twitterAudienceAbandonedJobHold is how long an abandoned job is counted when X cannot be
 	// asked about it. X documents no job lifetime; this is the bound the account monitor already
 	// applies to a stats job that never finishes (service.accountReportAbandonAfter, 60 minutes).
+	// A reservation is held as long, so the slots of a read whose pod died mid-read — whose jobs
+	// may be running — expire like an abandoned read's.
 	twitterAudienceAbandonedJobHold = 60 * time.Minute
+	// twitterAudienceReconcileMax bounds the abandoned job ids asked about in one status read
+	// (X's job_ids cap, twitter.Client.RunningStatsJobs).
+	twitterAudienceReconcileMax = 200
+	// twitterAudienceSettleTimeout bounds handing a reservation back. It runs detached from the
+	// request's cancellation: it follows the read, and the request may be ending.
+	twitterAudienceSettleTimeout = 5 * time.Second
 )
+
+// boundXStatsJobLedger boxes the bound ledger for the atomic pointer.
+type boundXStatsJobLedger struct{ l domain.XStatsJobLedger }
 
 // twitterAudienceSlot is one account's concurrency slot and how many callers hold or await it.
 type twitterAudienceSlot struct {
 	ch    chan struct{}
 	users int
-}
-
-// twitterAudienceAbandonedJob is one job a failed read left on X. id is "" for an ANONYMOUS job —
-// a create that may have committed with no usable id — which X cannot be asked about, so it only
-// expires.
-type twitterAudienceAbandonedJob struct {
-	id    string
-	until time.Time
 }
 
 // twitterAudienceRunningFn asks X which of ids are still running (twitter.Client.RunningStatsJobs).
@@ -107,14 +122,33 @@ type twitterAudienceCall struct {
 	err  error
 }
 
+// newTwitterAudienceGuard returns a guard bound to newTwitterStatsJobLedger's ledger: none in
+// the service (the container binds the shared one), so it refuses every job until then.
 func newTwitterAudienceGuard() *twitterAudienceGuard {
-	return &twitterAudienceGuard{
-		cache:     map[string]twitterAudienceCached{},
-		inflight:  map[string]*twitterAudienceCall{},
-		slots:     map[string]*twitterAudienceSlot{},
-		abandoned: map[string][]twitterAudienceAbandonedJob{},
+	g := &twitterAudienceGuard{
+		cache:    map[string]twitterAudienceCached{},
+		inflight: map[string]*twitterAudienceCall{},
+		slots:    map[string]*twitterAudienceSlot{},
+	}
+	g.bindLedger(newTwitterStatsJobLedger())
+	return g
+}
+
+// newTwitterStatsJobLedger is the ledger a new guard starts bound to: none, so the service fails
+// closed until the container binds Postgres. A var only so this package's test binary can give
+// its many directly built dispatchers a process-local one.
+var newTwitterStatsJobLedger = func() domain.XStatsJobLedger { return nil }
+
+// bindLedger binds the ledger the job budget is kept in (a nil l is ignored). Safe to call while
+// reads run.
+func (g *twitterAudienceGuard) bindLedger(l domain.XStatsJobLedger) {
+	if l != nil {
+		g.ledger.Store(&boundXStatsJobLedger{l: l})
 	}
 }
+
+// ledgerBound reports whether a ledger is bound.
+func (g *twitterAudienceGuard) ledgerBound() bool { return g.ledger.Load() != nil }
 
 // twitterAudienceKey is account, window and the sorted, de-duplicated scope.
 func twitterAudienceKey(accountID string, window twitter.MetricsWindow, campaignIDs []string) string {
@@ -177,7 +211,7 @@ func (e *leaderContextError) Unwrap() error { return e.err }
 // that arrived after it. Same bound.
 //
 // planned is how many stats jobs fetch will create; running asks X which jobs are still running.
-// Both feed the outstanding-job budget (admitJobs).
+// Both feed the outstanding-job budget (admitJobs, settleJobs).
 func (g *twitterAudienceGuard) read(ctx context.Context, accountID, key string, planned int, now func() time.Time,
 	running twitterAudienceRunningFn, fetch func(context.Context) (*twitter.AudienceInsights, error)) (*twitter.AudienceInsights, error) {
 	for reLeads := 0; ; reLeads++ {
@@ -251,94 +285,111 @@ func (g *twitterAudienceGuard) readOnce(ctx context.Context, accountID, key stri
 		return nil, false, call.err
 	}
 	defer func() { <-slot.ch }()
-	if aerr := g.admitJobs(ctx, accountID, planned, now, running); aerr != nil {
+	ledger, slotIDs, aerr := g.admitJobs(ctx, accountID, planned, running)
+	if aerr != nil {
 		call.err = aerr
 		return nil, false, call.err
 	}
 	call.ai, call.err = fetch(ctx)
-	var ab *twitter.AudienceJobsAbandonedError
-	if errors.As(call.err, &ab) {
-		g.recordAbandoned(accountID, ab.JobIDs, ab.Unknown, now().Add(twitterAudienceAbandonedJobHold))
+	if ledger != nil {
+		settleJobs(ctx, ledger, accountID, slotIDs, call.err)
 	}
 	// The leader's own error is returned untagged (the tag is added in the deferred close, after
 	// these values are taken), so a caller never sees leaderContextError for its own context.
 	return call.ai, false, call.err
 }
 
-// admitJobs refuses a read whose planned jobs would take the account's outstanding audience jobs
-// past twitterAudienceOutstandingJobBudget. Called by the slot holder only, so no other audience
-// read on the account changes the count meanwhile. Expired entries are dropped first; if the read
-// would still not fit, X is asked which abandoned jobs are still running (one status read) and the
-// finished ones are released. When X cannot answer, every unexpired job keeps counting.
-func (g *twitterAudienceGuard) admitJobs(ctx context.Context, accountID string, planned int, now func() time.Time, running twitterAudienceRunningFn) error {
-	g.mu.Lock()
-	t := now()
-	kept := g.abandoned[accountID][:0]
-	for _, j := range g.abandoned[accountID] {
-		if t.Before(j.until) {
-			kept = append(kept, j)
+// admitJobs reserves planned jobs for the read in the account's shared ledger, refusing the read
+// when they would take the account's outstanding jobs past twitterAudienceOutstandingJobBudget.
+// It returns the ledger and the reserved slots for settleJobs (nil ledger: nothing reserved, as
+// for a read that creates no job).
+//
+// When the reservation does not fit, the abandoned jobs the ledger knows by id — left by failed
+// reads on ANY replica — are put to X in one status read, the finished ones are removed, and the
+// reservation is tried once more. When X cannot answer, every unexpired job keeps counting.
+//
+// Fails closed: with no ledger bound, or a ledger that cannot be asked, the read is refused with
+// domain.ErrXStatsJobLedgerUnavailable before any request to X.
+func (g *twitterAudienceGuard) admitJobs(ctx context.Context, accountID string, planned int, running twitterAudienceRunningFn) (domain.XStatsJobLedger, []int64, error) {
+	if planned <= 0 {
+		return nil, nil, nil
+	}
+	bound := g.ledger.Load()
+	if bound == nil {
+		return nil, nil, fmt.Errorf("x audience read: %w: no shared stats-job ledger is bound", domain.ErrXStatsJobLedgerUnavailable)
+	}
+	l := bound.l
+	res, err := l.Reserve(ctx, accountID, planned, twitterAudienceOutstandingJobBudget, twitterAudienceAbandonedJobHold)
+	if err != nil {
+		return nil, nil, ledgerErr(ctx, err)
+	}
+	if !res.Taken && running != nil {
+		ids, err := l.Abandoned(ctx, accountID, twitterAudienceReconcileMax)
+		if err != nil {
+			return nil, nil, ledgerErr(ctx, err)
 		}
-	}
-	g.setAbandoned(accountID, kept)
-	ids := make([]string, 0, len(kept))
-	for _, j := range kept {
-		if j.id != "" {
-			ids = append(ids, j.id)
-		}
-	}
-	outstanding := len(kept)
-	g.mu.Unlock()
-	if outstanding+planned <= twitterAudienceOutstandingJobBudget {
-		return nil
-	}
-	if running != nil && len(ids) > 0 {
-		if still, err := running(ctx, ids); err == nil {
-			keep := make(map[string]bool, len(still))
-			for _, id := range still {
-				keep[id] = true
-			}
-			g.mu.Lock()
-			left := g.abandoned[accountID][:0]
-			for _, j := range g.abandoned[accountID] {
-				// Anonymous jobs were not asked about: they stay until their hold expires.
-				if j.id == "" || keep[j.id] {
-					left = append(left, j)
+		if len(ids) > 0 {
+			if still, rerr := running(ctx, ids); rerr == nil {
+				keep := make(map[string]bool, len(still))
+				for _, id := range still {
+					keep[id] = true
+				}
+				done := make([]string, 0, len(ids))
+				for _, id := range ids {
+					if !keep[id] {
+						done = append(done, id)
+					}
+				}
+				if len(done) > 0 {
+					if err := l.Finished(ctx, accountID, done); err != nil {
+						return nil, nil, ledgerErr(ctx, err)
+					}
+					if res, err = l.Reserve(ctx, accountID, planned, twitterAudienceOutstandingJobBudget, twitterAudienceAbandonedJobHold); err != nil {
+						return nil, nil, ledgerErr(ctx, err)
+					}
 				}
 			}
-			g.setAbandoned(accountID, left)
-			outstanding = len(left)
-			g.mu.Unlock()
 		}
 	}
-	if outstanding+planned > twitterAudienceOutstandingJobBudget {
-		return fmt.Errorf("x audience read: %d stats jobs left by earlier failed reads may still be running on this x ads account; this read needs %d more and the account's audience budget is %d (the rest of x's 100 concurrent jobs is kept for the account monitor) — retry later",
-			outstanding, planned, twitterAudienceOutstandingJobBudget)
+	if !res.Taken {
+		return nil, nil, fmt.Errorf("x audience read: %d stats jobs from audience reads in flight or left by earlier failed reads may still be running on this x ads account; this read needs %d more and the account's audience budget is %d (the rest of x's 100 concurrent jobs is kept for the account monitor) — retry later",
+			res.Outstanding, planned, twitterAudienceOutstandingJobBudget)
 	}
-	return nil
+	return l, res.SlotIDs, nil
 }
 
-// recordAbandoned counts ids, and `unknown` anonymous jobs, against accountID until they are
-// reported finished (named ids only) or until passes.
-func (g *twitterAudienceGuard) recordAbandoned(accountID string, ids []string, unknown int, until time.Time) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	list := g.abandoned[accountID]
-	for _, id := range ids {
-		list = append(list, twitterAudienceAbandonedJob{id: id, until: until})
+// ledgerErr classifies a failed ledger call: the request's own deadline or cancellation is its
+// own error (the ledger did not get to answer in time for this caller, not the ledger down);
+// anything else is the ledger unavailable — logged here, once per refused read, so a Postgres
+// outage that fails X audience reads closed reads as "the ledger is down".
+func ledgerErr(ctx context.Context, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return fmt.Errorf("x audience read: waiting for the stats-job ledger: %w", ctxErr)
 	}
-	for i := 0; i < unknown; i++ {
-		list = append(list, twitterAudienceAbandonedJob{until: until})
-	}
-	g.setAbandoned(accountID, list)
+	slog.WarnContext(ctx, "the shared X stats-job ledger could not be asked; refusing the audience read (fail closed)", "error", err)
+	return fmt.Errorf("x audience read: %w: %w", domain.ErrXStatsJobLedgerUnavailable, err)
 }
 
-// setAbandoned stores list, deleting the account's entry when it is empty. Caller holds mu.
-func (g *twitterAudienceGuard) setAbandoned(accountID string, list []twitterAudienceAbandonedJob) {
-	if len(list) == 0 {
-		delete(g.abandoned, accountID)
-		return
+// settleJobs hands a finished read's reservation back to the ledger, keeping one slot per job a
+// failed read left running on X (twitter.AudienceJobsAbandonedError) — by id, or anonymous when
+// a create may have committed with no usable id — each held twitterAudienceAbandonedJobHold. It
+// runs detached from the request's cancellation, bounded by twitterAudienceSettleTimeout. A
+// settle that fails leaves the reservation held until it expires: the budget over-counts for at
+// most the hold, never under-counts.
+func settleJobs(ctx context.Context, l domain.XStatsJobLedger, accountID string, slotIDs []int64, fetchErr error) {
+	var (
+		jobIDs  []string
+		unknown int
+	)
+	var ab *twitter.AudienceJobsAbandonedError
+	if errors.As(fetchErr, &ab) {
+		jobIDs, unknown = ab.JobIDs, ab.Unknown
 	}
-	g.abandoned[accountID] = list
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), twitterAudienceSettleTimeout)
+	defer cancel()
+	if err := l.Settle(sctx, accountID, slotIDs, jobIDs, unknown, twitterAudienceAbandonedJobHold); err != nil {
+		slog.WarnContext(ctx, "could not settle an X audience read's stats-job reservation; its slots are held until they expire", "error", err)
+	}
 }
 
 // store caches ai under key, first dropping expired entries and, at the size bound, the oldest.

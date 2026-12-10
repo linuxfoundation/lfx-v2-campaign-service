@@ -1146,12 +1146,16 @@ app:
     # other than "true" is treated as off, so a typo fails closed.
     # Flip to "true" only after the contract is verified against a live X ad
     # account; at that point the gate is removed and this key goes away.
-    # Those features' limits are per process: at runtime only the pod holding a
-    # per-account Postgres advisory lease creates X stats jobs (others answer
-    # 503). With replicaCount > 1 (or autoscaling past one) the chart renders
-    # and templates/NOTES.txt prints a warning; it does not refuse (#381).
-    # ArgoCD never shows that warning, and at three replicas most X audience
-    # reads land on a non-owner pod and 503: run one replica with the flag on.
+    # Safe at any replica count: the audience read's per-account budget of
+    # outstanding stats jobs (12 of X's 100 concurrent jobs per account) is
+    # kept in a Postgres ledger every replica shares (x_stats_job_slots), so
+    # any pod serves the read and the account-wide total holds; it fails
+    # closed (503) when Postgres cannot be asked. The monitor's jobs are bounded
+    # by its saved report in Postgres, collected by id on whichever pod serves
+    # the next read; two reads of one monitor key that race the pending mark
+    # can each submit (up to 10 jobs left for X to expire per lost race), now
+    # across pods as well as within one. The per-pod lease and the
+    # multi-replica NOTES.txt warning (#381) that preceded the ledger are gone.
     TWITTER_METRICS_ENABLED:
       value: "false"
 
