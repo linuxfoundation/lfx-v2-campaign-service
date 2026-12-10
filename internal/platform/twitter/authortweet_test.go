@@ -2076,7 +2076,7 @@ func TestAppendUTMToRawQuery_DoesNotReassembleANonCollidingQuery(t *testing.T) {
 
 	utm := map[string]string{"utm_source": "twitter", "utm_medium": "paid-social"}
 
-	got := appendUTMToRawQuery("a=1&&b=2&", utm)
+	got := appendUTMToRawQuery("a=1&&b=2&", utm, "")
 	const wantPrefix = "a=1&&b=2&&"
 	if !strings.HasPrefix(got, wantPrefix) {
 		t.Errorf("pre-existing query bytes were rewritten: got %q, want prefix %q", got, wantPrefix)
@@ -2086,13 +2086,13 @@ func TestAppendUTMToRawQuery_DoesNotReassembleANonCollidingQuery(t *testing.T) {
 	}
 
 	// An empty query gets the UTM set alone — no leading separator.
-	if got := appendUTMToRawQuery("", utm); strings.HasPrefix(got, "&") {
+	if got := appendUTMToRawQuery("", utm, ""); strings.HasPrefix(got, "&") {
 		t.Errorf("empty query produced a leading separator: %q", got)
 	}
 
 	// The collision path still drops the stale key, and still keeps empty components
 	// around it — they cannot name a UTM key.
-	got = appendUTMToRawQuery("a=1&&utm_source=stale&b=2", utm)
+	got = appendUTMToRawQuery("a=1&&utm_source=stale&b=2", utm, "")
 	if strings.Contains(got, "utm_source=stale") {
 		t.Errorf("colliding key survived: %q", got)
 	}

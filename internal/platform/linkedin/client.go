@@ -25,6 +25,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // Client is a standalone LinkedIn Marketing API client. Construct it with
@@ -2907,7 +2908,7 @@ func buildUTMURLWithContent(baseURL, hsToken, campaignName, content string) stri
 		if strings.Contains(baseURL, "?") {
 			sep = "&"
 		}
-		return trimmed + sep + utmValues(hsToken, term, content).Encode()
+		return trimmed + sep + utm.EncodeQuery(utmValues(hsToken, term, content), hsToken)
 	}
 
 	// Strip one literal trailing slash from the path, mirroring the TS source.
@@ -2928,7 +2929,10 @@ func buildUTMURLWithContent(baseURL, hsToken, campaignName, content string) stri
 			q.Set(k, val)
 		}
 	}
-	u.RawQuery = q.Encode()
+	// utm.EncodeQuery writes the HubSpot token as sent rather than through
+	// Encode, which would escape its own escapes a second time (#734). Without a token it is
+	// exactly q.Encode().
+	u.RawQuery = utm.EncodeQuery(q, hsToken)
 	return u.String()
 }
 

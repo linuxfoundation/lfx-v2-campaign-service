@@ -35,6 +35,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---------------------------------------------------------------------------
@@ -2442,7 +2443,7 @@ func buildUTMURL(in CampaignInput, variantIndex int) string {
 	// leading/trailing dash in utm_term or a parse failure from a padded URL.
 	base := strings.TrimSpace(in.RegistrationURL)
 
-	utm := metaUTMParams(in, variantIndex)
+	utmParams := metaUTMParams(in, variantIndex)
 
 	// Parse the URL so UTM params merge into the existing query and any fragment
 	// stays at the very end (a fragment must not be pushed after the query).
@@ -2451,14 +2452,14 @@ func buildUTMURL(in CampaignInput, variantIndex int) string {
 		// Fall back to naive concatenation if the URL can't be parsed; this
 		// preserves behavior for inputs that already passed validation.
 		params := url.Values{}
-		for k, v := range utm {
+		for k, v := range utmParams {
 			params.Set(k, v)
 		}
 		sep := "?"
 		if strings.Contains(base, "?") {
 			sep = "&"
 		}
-		return base + sep + params.Encode()
+		return base + sep + utm.EncodeQuery(params, in.HSToken)
 	}
 
 	// Normalize a trailing slash on the PATH only. Trimming the raw URL string
@@ -2469,10 +2470,13 @@ func buildUTMURL(in CampaignInput, variantIndex int) string {
 	}
 
 	q := parsed.Query()
-	for k, v := range utm {
+	for k, v := range utmParams {
 		q.Set(k, v)
 	}
-	parsed.RawQuery = q.Encode()
+	// utm.EncodeQuery writes the HubSpot token as sent rather than through
+	// Encode, which would escape its own escapes a second time (#734). Without a token it is
+	// exactly q.Encode().
+	parsed.RawQuery = utm.EncodeQuery(q, in.HSToken)
 	return parsed.String()
 }
 
@@ -2501,7 +2505,7 @@ func displayMetaUTMURL(in CampaignInput, variantIndex int) string {
 	for k, v := range metaUTMParams(in, variantIndex) {
 		safe.Set(k, v)
 	}
-	u.RawQuery = safe.Encode()
+	u.RawQuery = utm.EncodeQuery(safe, in.HSToken)
 	return u.String()
 }
 

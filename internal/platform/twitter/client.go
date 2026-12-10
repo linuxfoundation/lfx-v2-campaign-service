@@ -39,6 +39,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/redact"
 )
 
@@ -2743,16 +2744,25 @@ func userinfoRunIsClockShaped(run string) bool {
 // against whichever one the landing page read first. Keys are emitted in a fixed order so
 // the result is deterministic, which the tests depend on and a reader comparing two
 // briefs does too.
-func appendUTMToRawQuery(rawQuery string, utm map[string]string) string {
-	keys := make([]string, 0, len(utm))
-	for k := range utm {
+//
+// hsToken is the HubSpot token utmParams carries as utm_campaign, if any. It is already
+// percent-encoded, so it is written as utm.HSTokenQueryValue gives it rather than escaped a
+// second time (#734); blank leaves every value url.QueryEscape'd as before.
+func appendUTMToRawQuery(rawQuery string, utmParams map[string]string, hsToken string) string {
+	keys := make([]string, 0, len(utmParams))
+	for k := range utmParams {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 
+	tok := utm.HSTokenQueryValue(hsToken)
 	added := make([]string, 0, len(keys))
 	for _, k := range keys {
-		added = append(added, url.QueryEscape(k)+"="+url.QueryEscape(utm[k]))
+		v := url.QueryEscape(utmParams[k])
+		if k == "utm_campaign" && tok != "" {
+			v = tok
+		}
+		added = append(added, url.QueryEscape(k)+"="+v)
 	}
 	suffix := strings.Join(added, "&")
 
@@ -2768,7 +2778,7 @@ func appendUTMToRawQuery(rawQuery string, utm map[string]string) string {
 		// component is kept as bytes. ParseQuery has already cleared the whole query
 		// above, so this is not the path that decides whether the URL is usable.
 		if decoded, err := url.QueryUnescape(name); err == nil {
-			if _, isUTM := utm[decoded]; isUTM {
+			if _, isUTM := utmParams[decoded]; isUTM {
 				dropped = true
 				continue
 			}
@@ -2854,7 +2864,7 @@ func buildTwitterUTMURL(in CampaignInput) (string, error) {
 	if _, err := url.ParseQuery(u.RawQuery); err != nil {
 		return "", fmt.Errorf("the query of registration URL %q could not be parsed, so the destination URL cannot be built without silently dropping its parameters; fix or remove the URL's query string", redactURLForError(in.RegistrationURL))
 	}
-	u.RawQuery = appendUTMToRawQuery(u.RawQuery, twitterUTMParams(in))
+	u.RawQuery = appendUTMToRawQuery(u.RawQuery, twitterUTMParams(in), in.HSToken)
 	return u.String(), nil
 }
 
@@ -2877,7 +2887,7 @@ func buildTwitterUTMURLWithContent(in CampaignInput, content string) (string, er
 	}
 	params := twitterUTMParams(in)
 	params["utm_content"] = content
-	u.RawQuery = appendUTMToRawQuery(u.RawQuery, params)
+	u.RawQuery = appendUTMToRawQuery(u.RawQuery, params, in.HSToken)
 	return u.String(), nil
 }
 
@@ -3362,7 +3372,7 @@ func displayTwitterUtmURL(in CampaignInput) string {
 	for k, v := range twitterUTMParams(in) {
 		safe.Set(k, v)
 	}
-	u.RawQuery = safe.Encode()
+	u.RawQuery = utm.EncodeQuery(safe, in.HSToken)
 	return u.String()
 }
 

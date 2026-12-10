@@ -136,7 +136,7 @@ func resolveCarouselCards(ctx context.Context, in CampaignInput) ([]carouselCont
 		if err != nil {
 			return nil, err
 		}
-		out[i] = carouselContent{MediaURL: mediaURL, Caption: h, DestinationURL: buildRedditUTMURLFrom(d, carouselCardUTM(in, i))}
+		out[i] = carouselContent{MediaURL: mediaURL, Caption: h, DestinationURL: buildRedditUTMURLFrom(d, carouselCardUTM(in, i), in.HSToken)}
 	}
 	return out, nil
 }

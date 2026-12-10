@@ -321,7 +321,7 @@ preserves every other query param). Since #730 `utm_campaign` is the HubSpot UTM
 top-level `hsToken`, else the brief's stored one. The token is appended after the encoded query
 rather than set through `url.Values`, so an already-encoded token (`KubeCon%20EU%202027`) is
 not escaped a second time; only bytes a query value cannot hold are escaped
-(`hsTokenQueryValue`). Without a token the URL is byte for byte the one built before. Because
+(`hsTokenQueryValue`, which is `utm.HSTokenQueryValue`, shared with the other platforms since #734). Without a token the URL is byte for byte the one built before. Because
 the URL is the ad's idempotency key, a retry whose earlier attempt created the ad under the
 slug URL would miss it under the token URL, so `findAdByFinalURL` also checks the slug URL
 (`earlierAdFinalURLs`) against the same response when the token URL matches nothing, and

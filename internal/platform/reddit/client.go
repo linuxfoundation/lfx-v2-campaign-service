@@ -35,6 +35,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---------------------------------------------------------------------------
@@ -3504,13 +3505,14 @@ func redditUTMParams(in CampaignInput, variantIndex int) map[string]string {
 
 // buildRedditUTMURL mirrors buildRedditUtmUrl.
 func buildRedditUTMURL(in CampaignInput, variantIndex int) string {
-	return buildRedditUTMURLFrom(in.RegistrationURL, redditUTMParams(in, variantIndex))
+	return buildRedditUTMURLFrom(in.RegistrationURL, redditUTMParams(in, variantIndex), in.HSToken)
 }
 
 // buildRedditUTMURLFrom is buildRedditUTMURL for any destination and UTM set: a carousel card's
 // own destinationUrl (#661) gets the post's UTM parameters with a per-card utm_content
-// (carouselCardUTM).
-func buildRedditUTMURLFrom(rawBase string, utm map[string]string) string {
+// (carouselCardUTM). hsToken is the HubSpot token utmParams carries as utm_campaign, if any: it is
+// appended as it is rather than escaped a second time (utm.EncodeQuery, #734).
+func buildRedditUTMURLFrom(rawBase string, utmParams map[string]string, hsToken string) string {
 	// TrimSpace mirrors validateRegistrationURL, which accepts padded input.
 	base := strings.TrimSpace(rawBase)
 
@@ -3522,14 +3524,14 @@ func buildRedditUTMURLFrom(rawBase string, utm map[string]string) string {
 	if err != nil {
 		// Fall back to naive concatenation if the URL can't be parsed.
 		params := url.Values{}
-		for k, v := range utm {
+		for k, v := range utmParams {
 			params.Set(k, v)
 		}
 		sep := "?"
 		if strings.Contains(base, "?") {
 			sep = "&"
 		}
-		return base + sep + params.Encode()
+		return base + sep + utm.EncodeQuery(params, hsToken)
 	}
 	// Strip a single genuine trailing "/" separator without corrupting an
 	// encoded %2F that is part of a path segment. u.Path is the DECODED path, so
@@ -3547,10 +3549,10 @@ func buildRedditUTMURLFrom(rawBase string, utm map[string]string) string {
 		}
 	}
 	q := u.Query()
-	for k, v := range utm {
+	for k, v := range utmParams {
 		q.Set(k, v)
 	}
-	u.RawQuery = q.Encode()
+	u.RawQuery = utm.EncodeQuery(q, hsToken)
 	return u.String()
 }
 
@@ -3578,7 +3580,7 @@ func displayRedditUTMURL(in CampaignInput, variantIndex int) string {
 	for k, v := range redditUTMParams(in, variantIndex) {
 		safe.Set(k, v)
 	}
-	u.RawQuery = safe.Encode()
+	u.RawQuery = utm.EncodeQuery(safe, in.HSToken)
 	return u.String()
 }
 
