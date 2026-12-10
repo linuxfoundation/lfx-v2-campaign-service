@@ -143,9 +143,12 @@ every plain create as that create's success (KubeCon EU 2027 probes, 2026-12-10)
 is neither offered everywhere nor a fix for the plain create's false success. On a versioned slot
 the replacement does not reuse the retired row's version: `nextVersionAfterRetire` reads the slot
 again and claims past every version it has ever used (`max(retired, maxUsed) + 1`) with
-`ClaimNewCampaignVersion`, because the retired campaign keeps its upstream name. A live row found
-by that read is a concurrent create's replacement and is the answer (reused, or skipped while it is
-being created). Other slot-versioned platforms have no checker and are reused as before. The
+`ClaimNewCampaignVersion`, because the retired campaign keeps its upstream name. The live read
+returns the HIGHEST live version, so a row found by it is a concurrent create's replacement only
+when its version is above the retired one (reused, or skipped while it is being created). A version
+below it is an older campaign on the slot that was never checked: it is checked upstream in turn,
+reused if still there and retired if gone, and an older unfinished row is passed over. The race
+re-read in `retireIfGoneUpstream` applies the same rule. Other slot-versioned platforms have no checker and are reused as before. The
 claim-lost reuse is not checked either, since its row was completed by a concurrent worker moments
 before. Tests: `orchestrator_upstream_gone_test.go`.
 

@@ -12,7 +12,8 @@ platforms without slot versions, and only HubSpot could answer it.
 - `retireIfGoneUpstream` now runs for any platform whose dispatcher can check. On a versioned slot,
   `nextVersionAfterRetire` claims past every version the slot has used, with
   `ClaimNewCampaignVersion`, so the new campaign's name never repeats the removed one's. A
-  concurrent create's replacement found by that read is reused or skipped, never duplicated.
+  concurrent create's replacement (a HIGHER version) found by that read is reused or skipped,
+  never duplicated; an OLDER live version is checked upstream in turn, never taken for one.
 - Other slot-versioned platforms are unchanged: their dispatchers have no checker.
 
 Concepts updated: `code/internal-service.md`, `code/internal-dispatch.md`. Tests:

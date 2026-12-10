@@ -24,6 +24,9 @@ type presenceDispatcher struct {
 	countingDispatcher
 	gone bool
 	err  error
+	// goneIDs, when set, answers per campaign id instead of gone: a test with several versions on
+	// one slot can have one still upstream and another removed.
+	goneIDs map[string]bool
 
 	checkMu sync.Mutex
 	checked []string
@@ -38,6 +41,9 @@ func (d *presenceDispatcher) UpstreamGone(_ context.Context, _ string, c *model.
 	d.checked = append(d.checked, c.PlatformCampaignID)
 	if d.onCheck != nil {
 		d.onCheck()
+	}
+	if d.goneIDs != nil {
+		return d.goneIDs[c.PlatformCampaignID], d.err
 	}
 	return d.gone, d.err
 }
@@ -399,5 +405,124 @@ func TestOrchestrator_AGoogleReplacementMadeConcurrentlyIsNeverDuplicated(t *tes
 				}
 			}
 		})
+	}
+}
+
+// olderGoogleRow is version 1 of the same Google slot, made before a new_version created
+// googleRow's campaign as version 2. The live read returns only the highest live version, so it
+// surfaces once version 2 is retired.
+func olderGoogleRow() *model.Campaign {
+	return &model.Campaign{
+		ID: "row-0", ProjectID: "cncf", BriefID: "b1", Platform: model.ProviderGoogleAds, Variant: model.VariantDefault,
+		PlatformCampaignID: "24590475567", Status: "created", SlotVersion: model.FirstSlotVersion, Version: 2,
+		Result: []byte(`{"customerId":"8666746580"}`),
+	}
+}
+
+// runTwoVersionGoogleCreate runs one plain create on a Google slot whose latest live campaign is
+// version 2 and whose version 1 is still live in this service. Version 1 surfaces when version 2 is
+// retired, as the real highest-live-version read would return it.
+func runTwoVersionGoogleCreate(t *testing.T, disp *presenceDispatcher) (string, *fakeCampaignRepo, *model.Campaign, *model.Campaign) {
+	t.Helper()
+	const slot = "b1|" + string(model.ProviderGoogleAds)
+	older, latest := olderGoogleRow(), googleRow()
+	latest.SlotVersion = 2
+	jobs := newFakeJobRepo()
+	camps := &fakeCampaignRepo{
+		existing: map[string]*model.Campaign{slot: latest},
+		byID:     map[string]*model.Campaign{latest.ID: latest, older.ID: older},
+	}
+	surfaced := false
+	camps.beforeSlotRead = func() {
+		camps.mu.Lock()
+		defer camps.mu.Unlock()
+		if !surfaced && latest.Status == model.CampaignStatusDeleted {
+			surfaced = true
+			camps.storeRow(older)
+		}
+	}
+	orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+	brief := &model.CampaignBrief{ID: "b1", ProjectID: "cncf"}
+	id, err := orch.Start(context.Background(), brief, brief.Version, []model.Provider{model.ProviderGoogleAds}, nil)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	return string(waitForTerminal(t, jobs, id).Result), camps, older, latest
+}
+
+// An OLDER live version found after a retirement is not a concurrent replacement (#737 review):
+// it is checked upstream like the retired one. Removed too, it is retired and the replacement is
+// numbered past both; still in Google Ads, it is the slot's live campaign and is reused.
+func TestOrchestrator_AnOlderGoogleVersionIsCheckedNotTakenForAReplacement(t *testing.T) {
+	t.Run("both versions were removed in Google Ads", func(t *testing.T) {
+		disp := &presenceDispatcher{gone: true}
+		result, camps, older, latest := runTwoVersionGoogleCreate(t, disp)
+
+		if got := disp.checks(); len(got) != 2 || got[0] != "24583761114" || got[1] != "24590475567" {
+			t.Errorf("checked %v, want version 2 then version 1", got)
+		}
+		if older.Status != model.CampaignStatusDeleted || latest.Status != model.CampaignStatusDeleted {
+			t.Errorf("statuses v1=%q v2=%q, want both retired", older.Status, latest.Status)
+		}
+		if got := disp.dispatches(); got != 1 {
+			t.Fatalf("dispatched %d times, want 1 (result %s)", got, result)
+		}
+		if got := camps.claimSlotVersions; len(got) != 1 || got[0] != 3 {
+			t.Errorf("claimed slot versions %v, want [3]", got)
+		}
+		if strings.Contains(result, "24590475567") || strings.Contains(result, "24583761114") {
+			t.Errorf("result = %s, must carry neither removed campaign's id", result)
+		}
+	})
+	t.Run("the older version is still in Google Ads", func(t *testing.T) {
+		disp := &presenceDispatcher{goneIDs: map[string]bool{"24583761114": true}}
+		result, camps, older, _ := runTwoVersionGoogleCreate(t, disp)
+
+		if got := disp.dispatches(); got != 0 {
+			t.Fatalf("dispatched %d times, want 0 (result %s)", got, result)
+		}
+		if older.Status != "created" {
+			t.Errorf("v1 status = %q, want it untouched", older.Status)
+		}
+		if len(camps.claimSlotVersions) != 0 {
+			t.Errorf("claimed %v, want no claim", camps.claimSlotVersions)
+		}
+		if !strings.Contains(result, `"reused":true`) || !strings.Contains(result, `"campaign_id":"24590475567"`) {
+			t.Errorf("result = %s, want version 1 reused after its own check", result)
+		}
+	})
+}
+
+// The replacement after a retirement claims through the new_version claim, which refuses a
+// version a concurrent request used and deleted since the slot was read. Claimed the plain way
+// instead, that version would compose a deleted campaign's upstream name again (#737 review).
+func TestOrchestrator_AGoogleReplacementRefusesAVersionUsedSinceTheRead(t *testing.T) {
+	row := googleRow()
+	disp := &presenceDispatcher{gone: true}
+	jobs := newFakeJobRepo()
+	key := slotKey("b1", model.ProviderGoogleAds, model.VariantDefault)
+	camps := &fakeCampaignRepo{
+		existing: map[string]*model.Campaign{"b1|" + string(model.ProviderGoogleAds): row},
+		byID:     map[string]*model.Campaign{row.ID: row},
+	}
+	// A concurrent request takes version 2, completes and is deleted right after this request's read.
+	camps.afterSlotRead = func() {
+		camps.mu.Lock()
+		defer camps.mu.Unlock()
+		camps.deletedSlotVersions[key] = 2
+	}
+	orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+	brief := &model.CampaignBrief{ID: "b1", ProjectID: "cncf"}
+	id, err := orch.Start(context.Background(), brief, brief.Version, []model.Provider{model.ProviderGoogleAds}, nil)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	result := string(waitForTerminal(t, jobs, id).Result)
+
+	if got := disp.dispatches(); got != 0 {
+		t.Errorf("dispatched %d times, want 0 (result %s)", got, result)
+	}
+	if !strings.Contains(result, "skipped: a concurrent new_version request already used this version") {
+		t.Errorf("result = %s, want the used-version skip", result)
 	}
 }
