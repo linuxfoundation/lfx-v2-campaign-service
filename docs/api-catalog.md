@@ -4136,7 +4136,12 @@ bodyImages: object[]              — OPTIONAL, newsletter only, at most 10 entr
                                   More than 10 entries, or an `assetId` refused under
                                   `heroAssetId`'s rules, is REFUSED before anything is created.
                                   Ignored, and never checked or loaded, for any other email and for
-                                  a newsletter with no `bodyHtml`.
+                                  a newsletter whose `bodyHtml` has no copy: no visible text and no
+                                  `[Image N]` line. Such a newsletter is not staged (the clone is
+                                  left as the previous issue, `contentStaged` false) and the result
+                                  warns that no copy was supplied, and, when `bodyImages` were
+                                  given, that they were not added. A `bodyHtml` of `[Image N]`
+                                  lines alone is copy: the issue is its images.
 abTestEnabled: boolean           — OPTIONAL. Creates a native HubSpot A/B variant of the staged
                                   email, with `subjectB` and, where set, `bodyHtmlB` and
                                   `previewTextB`. For a newsletter, the variant is created from the
@@ -4144,7 +4149,14 @@ abTestEnabled: boolean           — OPTIONAL. Creates a native HubSpot A/B vari
                                   issue's own write between the previous issue's header and footer,
                                   so it keeps the brand's chrome and its `[Image N]` slots resolve
                                   as the issue's do; where `subjectB`, `bodyHtmlB` or
-                                  `previewTextB` is unset the variant takes the issue's. A newsletter
+                                  `previewTextB` is unset the variant takes the issue's (a
+                                  `bodyHtmlB` with no text and no `[Image N]` line counts as
+                                  unset). Variant B's own outcome draws the same warnings the
+                                  issue's does (images it keeps from the previous issue, slots it
+                                  leaves out), named as B's; a warning both halves share, such as
+                                  a kept issue-specific header, is given once. An A/B variant whose
+                                  creation HubSpot did not confirm adds a warning to check the
+                                  draft before sending, and is never created a second time. A newsletter
                                   variant that is created but cannot be finished stays in the
                                   result (`abTestVariant`) with a warning that it may still hold
                                   the previous issue's content.

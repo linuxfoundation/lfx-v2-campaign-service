@@ -6280,3 +6280,16 @@ created nothing and is logged only, from an ambiguous one (`hubspot.IsUnconfirme
 adds `abVariantUnconfirmedWarning`, telling the operator to check the draft before sending. A
 newsletter's variant creation is attempted once (`newsletterVariantTried`); a failed or unconfirmed
 one is not retried by the event path, which would make a second variant from the issue.
+
+### Newsletter copy and the two halves of an A/B test
+
+Whether a newsletter has copy is `hubspot.HasNewsletterContent`, the rule both writers refuse by:
+`writesSlots` is a newsletter whose `bodyHtml` has content; one without is left as the previous
+issue with `newsletterNoCopyWarning`, plus `newsletterImagesWithoutCopyWarning` when `bodyImages`
+were given (they are not resolved, uploaded or placed: only a slot line places them). Variant B's
+body is `newsletterVariantBody`: `bodyHtmlB` when it has content by the same rule, the issue's
+otherwise, on the kept-chrome write and the rebuild alike. Every warning a write's outcome
+(`hubspot.KeptChrome`) calls for comes from `newsletterWriteWarnings`, run on the issue's outcome
+and on B's: images kept from the previous issue (`keptBodyImagesWarning`, B's named as B's) and a
+kept issue-specific header; B's are appended with `appendNewWarnings`, so a warning both halves
+share is told once.

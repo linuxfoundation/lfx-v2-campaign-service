@@ -22,6 +22,12 @@ import (
 // applied falls back to RebuildEmailContent, which writes the standard footer.
 var ErrNoBrandChrome = errors.New("hubspot: the email has no footer modules to keep around new content")
 
+// ErrNoNewsletterContent reports a newsletter body with no content of its own: no visible text
+// and no [Image N] slot line (HasNewsletterContent). Nothing was written. Both newsletter writers
+// refuse it, ReplaceEmailBodyKeepingChrome and the slot-aware full rebuild, because staging it
+// would leave the previous issue's photos, or nothing, as the issue.
+var ErrNoNewsletterContent = errors.New("hubspot: the newsletter body has no text and no image slot")
+
 // ReplaceEmailBodyInput is what ReplaceEmailBodyKeepingChrome writes between a draft's own header
 // and footer.
 type ReplaceEmailBodyInput struct {
@@ -57,7 +63,9 @@ type KeptChrome struct {
 	// HeaderSections and FooterSections count the layout sections kept as they were.
 	HeaderSections int
 	FooterSections int
-	// ContentModules counts the rich-text modules written between them.
+	// ContentModules counts the rich-text modules of the body's text written between them, after
+	// the module cap (capTextModules). A body of slot lines alone has none; the module that then
+	// carries the write's marker holds no text and is not counted.
 	ContentModules int
 	// ContentKeys are the widget keys this call wrote, the button and this issue's own images
 	// included, in reading order. A previous issue's image kept in its slot is not written.
@@ -180,7 +188,8 @@ var followLeadIn = regexp.MustCompile(`(?i)\b(follow|connect with|stay connected
 const maxFollowLeadInRunes = 300
 
 // maxContentModules bounds how many rich-text modules one body is split into. Further headings
-// stay in the last module rather than being dropped.
+// are merged into a neighbouring module of the same text run rather than dropped, never across an
+// image (capTextModules).
 const maxContentModules = 40
 
 // ReplaceEmailBodyKeepingChrome replaces the CONTENT of an email draft and keeps its header and
@@ -205,8 +214,8 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 		return nil, kept, fmt.Errorf("hubspot: ReplaceEmailBodyKeepingChrome requires a non-empty id")
 	}
 	body := stripInlineStyles(stripStagedMarkers(in.BodyHTML))
-	if len(splitAtTopLevelHeadings(body)) == 0 {
-		return nil, kept, fmt.Errorf("hubspot: ReplaceEmailBodyKeepingChrome requires a non-empty body")
+	if !HasNewsletterContent(body) {
+		return nil, kept, fmt.Errorf("%w: email %s", ErrNoNewsletterContent, id)
 	}
 
 	current, err := c.readDraftContent(ctx, id)
@@ -233,10 +242,18 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	// new text goes around them, or where the body's slot lines put them.
 	prevImages, textTotal := contentImagesOf(content, widgets)
 	chunks, items, dropped := planContentLayout(body, prevImages, textTotal, in.BodyImages)
-	if len(chunks) == 0 {
-		return nil, kept, fmt.Errorf("hubspot: ReplaceEmailBodyKeepingChrome requires a non-empty body")
-	}
 	kept.BodyImagesDropped = dropped
+	// The module cap merges text only within a run between two images, so every image keeps its
+	// exact place among the text (capTextModules).
+	chunks, items = capTextModules(chunks, items, maxContentModules)
+	kept.ContentModules = len(chunks)
+	// A body of slot lines alone has images and no text: it is valid, and the marker that proves
+	// this write landed (verifyContentSaved) rides a rich-text module holding the marker alone,
+	// after the content, as the full rebuild writes one (addSlottedBodySections).
+	if len(chunks) == 0 {
+		items = append(items, layoutItem{chunk: 0})
+		chunks = append(chunks, "")
+	}
 
 	// What the new modules are modelled on: the previous issue's first rich-text module (its
 	// padding and module settings), the style of the section it sat in (the content area's
@@ -292,17 +309,6 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 		kept.HeaderReplaced = true
 	}
 
-	if len(chunks) > maxContentModules {
-		chunks = append(chunks[:maxContentModules-1], strings.Join(chunks[maxContentModules-1:], "\n"))
-		// The merged chunks' own items go: their text now rides the last kept chunk.
-		trimmed := items[:0]
-		for _, it := range items {
-			if it.image != nil || it.chunk < maxContentModules {
-				trimmed = append(trimmed, it)
-			}
-		}
-		items = trimmed
-	}
 	// A previous issue's image kept in its slot keeps its key, so no image this write supplies
 	// may take that key, wherever the kept one sits in reading order (imageSlotKey).
 	keptImageKeys := map[string]bool{}
@@ -365,7 +371,6 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 		}
 		newSections = append(newSections, sec)
 	}
-	kept.ContentModules = len(chunks)
 
 	if dest := strings.TrimSpace(in.ButtonURL); dest != "" {
 		const key = "staging_button"

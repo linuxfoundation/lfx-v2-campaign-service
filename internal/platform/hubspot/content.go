@@ -118,6 +118,12 @@ func (c *Client) RebuildEmailContent(ctx context.Context, id string, in RebuildE
 		return nil, fmt.Errorf("hubspot: RebuildEmailContent requires a non-empty id")
 	}
 
+	// A newsletter body (ImageSlots) with no text and no slot line is refused before anything is
+	// read or written, as ReplaceEmailBodyKeepingChrome refuses it.
+	if in.ImageSlots && !HasNewsletterContent(stripStagedMarkers(in.BodyHTML)) {
+		return nil, fmt.Errorf("%w: email %s", ErrNoNewsletterContent, id)
+	}
+
 	current, err := c.readDraftContent(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("hubspot: read email %s draft before rebuilding its content: %w", id, err)

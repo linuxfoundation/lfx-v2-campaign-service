@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -45,6 +46,14 @@ func newsletterSlotsNotKeptWarning(n int, variant bool) string {
 	}
 	return where + fmt.Sprintf("%d image slots had no image of this issue's own and were left out: the previous issue's layout could not be kept, so its images could not be carried over. Add them in the HubSpot editor if they are needed.", n)
 }
+
+// newsletterNoCopyWarning is told when a newsletter is staged with no copy of its own: a body with
+// no text and no [Image N] slot line (hubspot.HasNewsletterContent). The clone is left as it is.
+const newsletterNoCopyWarning = "The draft still holds the previous issue's content: no newsletter copy was supplied, so nothing replaced it."
+
+// newsletterImagesWithoutCopyWarning is told beside it when the config also named images: they
+// are placed where the copy's slot lines say, and there is no copy to say it.
+const newsletterImagesWithoutCopyWarning = "The issue's own images were not added: they go where the copy's [Image N] lines place them, and no copy was supplied."
 
 // abVariantUnconfirmedWarning is told when HubSpot's answer to an A/B variant creation was
 // ambiguous (hubspot.IsUnconfirmed: a timeout, a 5xx, a 2xx with no id): a variant may exist
@@ -152,16 +161,57 @@ func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID
 		"header_sections", kept.HeaderSections, "footer_sections", kept.FooterSections,
 		"header_replaced", kept.HeaderReplaced,
 		"images_kept", keptImages, "images_own", ownImages, "images_dropped", kept.BodyImagesDropped)
-	if keptImages > 0 {
-		warnings = append(warnings, keptBodyImagesWarning(keptImages))
-	}
+	warnings = append(warnings, newsletterWriteWarnings(kept, false)...)
+	return subjectStaged, warnings, true, kept.ContentKeys
+}
 
+// newsletterWriteWarnings is every warning a newsletter write's OUTCOME (hubspot.KeptChrome) calls
+// for, one place for both halves of a test, so variant B is checked exactly as the issue is: B can
+// keep previous-issue images the issue replaced when its own body places other slots. Field by
+// field: BodyImages that are not Replaced are last issue's images still in the draft
+// (keptBodyImagesWarning, B's named as B's); HeaderImage kept and not HeaderReplaced may be last
+// issue's banner (the same text for both halves, since both keep the same header, so a caller
+// appending B's after the issue's adds it once: appendNewWarnings). BodyImagesDropped,
+// ContentModules, ContentKeys and the section counts describe the write and warrant no warning.
+func newsletterWriteWarnings(kept hubspot.KeptChrome, variant bool) []string {
+	var out []string
+	keptImages := 0
+	for _, img := range kept.BodyImages {
+		if !img.Replaced {
+			keptImages++
+		}
+	}
+	if keptImages > 0 {
+		out = append(out, keptBodyImagesWarning(keptImages, variant))
+	}
 	// The warning is about a header KEPT from the previous issue; one this issue supplied is
 	// its own, whatever its file is called.
 	if kept.HeaderImage != nil && !kept.HeaderReplaced && headerLooksIssueSpecific(*kept.HeaderImage) {
-		warnings = append(warnings, "The header image was kept from the previous issue and looks specific to it ("+headerImageLabel(*kept.HeaderImage)+"). Replace it in the HubSpot editor if this issue needs its own, and check where it links.")
+		out = append(out, "The header image was kept from the previous issue and looks specific to it ("+headerImageLabel(*kept.HeaderImage)+"). Replace it in the HubSpot editor if this issue needs its own, and check where it links.")
 	}
-	return subjectStaged, warnings, true, kept.ContentKeys
+	return out
+}
+
+// appendNewWarnings appends each warning not already present: the two halves of a test share
+// their header, so its warning is told once.
+func appendNewWarnings(warnings []string, add ...string) []string {
+	for _, w := range add {
+		if !slices.Contains(warnings, w) {
+			warnings = append(warnings, w)
+		}
+	}
+	return warnings
+}
+
+// newsletterVariantBody is the body variant B is written with: its own when it has content of its
+// own (hubspot.HasNewsletterContent), the issue's otherwise. One rule for the kept-chrome write
+// and the full rebuild, so a B body with no text and no slot line is never written on one path
+// and refused on the other.
+func newsletterVariantBody(cfg hubspotConfig) string {
+	if hubspot.HasNewsletterContent(cfg.BodyHTMLB) {
+		return cfg.BodyHTMLB
+	}
+	return cfg.BodyHTML
 }
 
 // newsletterBodyInput is what a newsletter issue writes between its kept header and footer.
@@ -215,26 +265,27 @@ func createABVariantOf(ctx context.Context, client *hubspot.Client, parentID, pa
 //
 // Best-effort, as createABTestVariantWithHero is and for the same reason: the issue is a complete
 // draft by now, so a variant that could not be finished is a missed test, not a failed dispatch.
-// Returns the widget keys the write put in the variant (for UTM tagging), nil when it failed, and
-// whether the variant was finished: its subject (when there is one) and its content both landed.
+// Returns the widget keys the write put in the variant (for UTM tagging), nil when it failed;
+// whether the variant was finished: its subject (when there is one) and its content both landed;
+// and the warnings B's own outcome calls for (newsletterWriteWarnings), exactly as the issue's.
 // An unfinished variant still exists and may hold the previous issue's content; the caller tells
 // the operator (newsletterVariantUnfinishedWarning).
-func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, variant *hubspot.Email, parentID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) (keys []string, finished bool) {
+func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, variant *hubspot.Email, parentID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) (keys []string, finished bool, warnings []string) {
 	subject := firstNonBlank(cfg.SubjectB, cfg.Subject)
 	subjectStaged := subject == "" || patchEmailSubject(ctx, client, variant.ID, subject)
 	in := newsletterBodyInput(cfg, hostedHeaderURL, bodyImages)
-	in.BodyHTML = firstNonBlank(cfg.BodyHTMLB, cfg.BodyHTML)
+	in.BodyHTML = newsletterVariantBody(cfg)
 	in.PreviewText = firstNonBlank(cfg.PreviewTextB, cfg.PreviewText)
 	_, kept, err := client.ReplaceEmailBodyKeepingChrome(ctx, variant.ID, in)
 	if err != nil {
 		slog.WarnContext(ctx, "could not write the newsletter issue's A/B variant between the kept header and footer; the variant may still hold the previous issue's content",
 			"email_id", parentID, "variant_id", variant.ID, "error", err)
-		return nil, false
+		return nil, false, nil
 	}
 	slog.InfoContext(ctx, "created a HubSpot A/B test variant of the newsletter issue under the kept header and footer",
 		"email_id", parentID, "variant_id", variant.ID, "variant_state", variant.State,
-		"subject_staged", subjectStaged, "own_preview_text", strings.TrimSpace(cfg.PreviewTextB) != "", "own_body", strings.TrimSpace(cfg.BodyHTMLB) != "")
-	return kept.ContentKeys, subjectStaged
+		"subject_staged", subjectStaged, "own_preview_text", strings.TrimSpace(cfg.PreviewTextB) != "", "own_body", hubspot.HasNewsletterContent(cfg.BodyHTMLB))
+	return kept.ContentKeys, subjectStaged, newsletterWriteWarnings(kept, true)
 }
 
 // patchEmailSubject sets a draft's subject line and reports whether it landed. A blank subject is

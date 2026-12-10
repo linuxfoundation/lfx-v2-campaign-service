@@ -362,6 +362,84 @@ func slotSectionIDs(key string) (sectionID, columnID string) {
 	return "section-staging-image-" + rest, "col-image-" + rest
 }
 
+// HasNewsletterContent reports whether a newsletter body has content of its own: visible text
+// outside its slot lines, or at least one [Image N] slot line. A body of slot lines alone is
+// content (the issue is its images); a body with neither is not, whatever images were supplied,
+// because nothing would say where they go and nothing of the issue's own would be written. The
+// one rule both writers and the dispatcher apply, so they cannot disagree about what stages.
+func HasNewsletterContent(body string) bool {
+	for _, p := range splitAtImageSlots(body) {
+		if p.slot > 0 || len(splitAtTopLevelHeadings(p.html)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// capTextModules holds the content to at most limit rich-text modules without moving any image:
+// text is merged only within a RUN (consecutive text chunks with no image between them), never
+// across an image, so every image keeps its exact place among the text. Each run keeps at least
+// one module; the budget left over goes to the runs in reading order, and a run past its share
+// joins its remaining chunks onto its last module. When there are more runs than limit (more
+// images between texts than the cap allows) each run is one module and the count is the run
+// count: crossing an image to meet the cap would move it.
+func capTextModules(chunks []string, items []layoutItem, limit int) ([]string, []layoutItem) {
+	if len(chunks) <= limit {
+		return chunks, items
+	}
+	var runs [][]int
+	for i, it := range items {
+		if it.image != nil {
+			continue
+		}
+		if i > 0 && items[i-1].image == nil && len(runs) > 0 {
+			runs[len(runs)-1] = append(runs[len(runs)-1], it.chunk)
+			continue
+		}
+		runs = append(runs, []int{it.chunk})
+	}
+	spare := limit - len(runs)
+	if spare < 0 {
+		spare = 0
+	}
+	// share[r] is how many modules run r keeps.
+	share := make([]int, len(runs))
+	for r, run := range runs {
+		extra := len(run) - 1
+		if extra > spare {
+			extra = spare
+		}
+		share[r] = 1 + extra
+		spare -= extra
+	}
+	var outChunks []string
+	var outItems []layoutItem
+	r := -1
+	for i, it := range items {
+		if it.image != nil {
+			outItems = append(outItems, it)
+			continue
+		}
+		if i > 0 && items[i-1].image == nil && r >= 0 {
+			continue // written with its run below
+		}
+		r++
+		run := runs[r]
+		keep := share[r]
+		for k := 0; k < keep-1; k++ {
+			outItems = append(outItems, layoutItem{chunk: len(outChunks)})
+			outChunks = append(outChunks, chunks[run[k]])
+		}
+		rest := make([]string, 0, len(run)-keep+1)
+		for _, c := range run[keep-1:] {
+			rest = append(rest, chunks[c])
+		}
+		outItems = append(outItems, layoutItem{chunk: len(outChunks)})
+		outChunks = append(outChunks, strings.Join(rest, "\n"))
+	}
+	return outChunks, outItems
+}
+
 // UnfilledImageSlots counts the slots a body's slot lines name that have no image of this
 // issue's own (supplied, by slot, with a Src), each slot once. Under the full rebuild
 // (RebuildEmailContentInput.ImageSlots) those lines are left out, because the rebuild has no

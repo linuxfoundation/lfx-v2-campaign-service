@@ -727,6 +727,14 @@ same reason; anywhere else a kept image keeps its key. A body that goes through 
 instead (`RebuildEmailContentInput.ImageSlots`) has its slots written as image modules of the same
 family (`addSlottedBodySections`), so the next issue reads them as slots too; `UnfilledImageSlots`
 counts the slot lines it had to leave out.
+What counts as a newsletter body is ONE rule, `HasNewsletterContent`: visible text outside the
+slot lines, or at least one `[Image N]` line. A body of slot lines alone is valid (the issue is
+its images; the write's marker then rides a rich-text module holding only the marker, after the
+content, on both writers); a body with neither is refused before anything is read or written,
+with `ErrNoNewsletterContent`, by `ReplaceEmailBodyKeepingChrome` and by the slot-aware rebuild
+alike. The module cap (`maxContentModules`, `capTextModules`) merges text only within a run
+between two images, never across one, so every slot image keeps its exact place among the text;
+each run keeps at least one module and the leftover budget goes to the runs in reading order.
 `NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:
 the image and its `Position`, 0..1 among the text blocks) for the surface to draw the slot lines
 at the same places. Tests: `content_images_test.go`.

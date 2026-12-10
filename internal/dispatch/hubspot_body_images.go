@@ -144,10 +144,15 @@ func bodyImageFailureWarning(slot int, reason string) string {
 }
 
 // keptBodyImagesWarning tells the operator that the draft still carries the previous issue's
-// images in some of its slots, so they are checked rather than sent as they are.
-func keptBodyImagesWarning(n int) string {
-	if n == 1 {
-		return "The draft keeps 1 image from the previous issue in its image slot. Replace it in the HubSpot editor if this issue needs its own, or add an image link to the notes beside the item."
+// images in some of its slots, so they are checked rather than sent as they are. variant names
+// variant B's, which can differ from the issue's when B's body places other slots.
+func keptBodyImagesWarning(n int, variant bool) string {
+	where := "The draft keeps"
+	if variant {
+		where = "Variant B keeps"
 	}
-	return fmt.Sprintf("The draft keeps %d images from the previous issue in its image slots. Replace them in the HubSpot editor if this issue needs its own, or add image links to the notes beside the items.", n)
+	if n == 1 {
+		return where + " 1 image from the previous issue in its image slot. Replace it in the HubSpot editor if this issue needs its own, or add an image link to the notes beside the item."
+	}
+	return fmt.Sprintf("%s %d images from the previous issue in its image slots. Replace them in the HubSpot editor if this issue needs its own, or add image links to the notes beside the items.", where, n)
 }

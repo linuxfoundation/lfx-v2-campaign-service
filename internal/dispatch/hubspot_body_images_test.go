@@ -56,7 +56,7 @@ func TestHubSpot_NewsletterKeepsThePreviousIssuesBodyImages(t *testing.T) {
 	if src != "https://f.example/hubfs/october-meetup.png" || alt != "October meetup" || link != "https://acme.example/october-meetup" {
 		t.Errorf("kept image = %q / %q / %q, want last issue's as it was", src, alt, link)
 	}
-	if w := resultWarnings(t, camp); len(w) != 1 || w[0] != keptBodyImagesWarning(1) {
+	if w := resultWarnings(t, camp); len(w) != 1 || w[0] != keptBodyImagesWarning(1, false) {
 		t.Errorf("warnings = %v, want the kept-image warning alone", w)
 	}
 	if n := len(rec.FileUploads()); n != 0 {
@@ -146,7 +146,7 @@ func TestHubSpot_NewsletterSaysWhenASlotImageCannotBeHosted(t *testing.T) {
 		t.Error("the issue itself still lands: contentStaged = false")
 	}
 	warnings := resultWarnings(t, camp)
-	if len(warnings) != 2 || !strings.HasPrefix(warnings[0], "Image 1 could not be added to the draft:") || warnings[1] != keptBodyImagesWarning(1) {
+	if len(warnings) != 2 || !strings.HasPrefix(warnings[0], "Image 1 could not be added to the draft:") || warnings[1] != keptBodyImagesWarning(1, false) {
 		t.Errorf("warnings = %v, want the slot's failure then the kept-image warning", warnings)
 	}
 	src, _, _ := headerImageOf(t, rec, "old_photo")

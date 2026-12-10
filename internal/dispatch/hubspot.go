@@ -610,7 +610,7 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	// The slots' own stored images, under the same pre-create rules. Only a newsletter with copy
 	// writes slots (applyNewsletterContent); every other email ignores bodyImages, so its ids are
 	// neither checked nor loaded against the shared memory budget for nothing.
-	writesSlots := isNewsletter && strings.TrimSpace(cfg.BodyHTML) != ""
+	writesSlots := isNewsletter && hubspot.HasNewsletterContent(cfg.BodyHTML)
 	bodyAssets, releaseBodyAssets := []*model.CreativeAsset(nil), func() {}
 	if writesSlots {
 		var berr error
@@ -813,10 +813,11 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 				own[k] = true
 			}
 			if newsletterVariant != nil {
-				variantKeys, finished := createNewsletterABVariant(ctx, client, newsletterVariant, email.ID, cfg, hostedHeroURL, hostedBodyImages)
+				variantKeys, finished, variantWarnings := createNewsletterABVariant(ctx, client, newsletterVariant, email.ID, cfg, hostedHeroURL, hostedBodyImages)
 				for _, k := range variantKeys {
 					own[k] = true
 				}
+				warnings = appendNewWarnings(warnings, variantWarnings...)
 				if !finished {
 					warnings = append(warnings, newsletterVariantUnfinishedWarning)
 				}
@@ -827,14 +828,18 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	}
 	switch {
 	case keptChrome:
-	case isNewsletter && strings.TrimSpace(cfg.BodyHTML) == "":
+	case isNewsletter && !writesSlots:
 		// A newsletter staged without copy has nothing to replace the cloned issue with. The full
 		// rebuild below replaces the clone's whole widget tree, so running it (a hero borrowed from
 		// the clone's logo, or a button, is enough to trigger it) would drop the previous issue's
 		// body and swap the brand's footer for the standard one, for nothing. The clone is left
 		// as it is, the subject is still set, and the operator is told the draft is last issue's.
 		patchEmailSubject(ctx, client, email.ID, cfg.Subject)
-		warnings = append(warnings, "The draft still holds the previous issue's content: no newsletter copy was supplied, so nothing replaced it.")
+		warnings = append(warnings, newsletterNoCopyWarning)
+		if len(cfg.BodyImages) > 0 {
+			// Images go where the copy's slot lines put them; with no copy there is no slot line.
+			warnings = append(warnings, newsletterImagesWithoutCopyWarning)
+		}
 	default:
 		// The fallback for a newsletter whose clone has no footer to keep: the content rebuild
 		// replaces the clone's whole widget tree, so the previous issue's logo header would be
@@ -882,12 +887,12 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		// preview text where set. Its slot lines are written as the issue's are. B's own body can
 		// name slots the issue's does not, so its slots left out are told separately; with the
 		// issue's body, the issue's warning already covers them.
-		if strings.TrimSpace(cfg.BodyHTMLB) != "" {
+		if hubspot.HasNewsletterContent(cfg.BodyHTMLB) {
 			if n := hubspot.UnfilledImageSlots(cfg.BodyHTMLB, hostedBodyImages); n > 0 {
 				warnings = append(warnings, newsletterSlotsNotKeptWarning(n, true))
 			}
 		}
-		if !applyEmailContentWithHero(ctx, client, newsletterVariant.ID, firstNonBlank(cfg.SubjectB, cfg.Subject), firstNonBlank(cfg.BodyHTMLB, cfg.BodyHTML), hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, firstNonBlank(cfg.PreviewTextB, cfg.PreviewText), layout, &rebuildSlots{images: hostedBodyImages}) {
+		if !applyEmailContentWithHero(ctx, client, newsletterVariant.ID, firstNonBlank(cfg.SubjectB, cfg.Subject), newsletterVariantBody(cfg), hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, firstNonBlank(cfg.PreviewTextB, cfg.PreviewText), layout, &rebuildSlots{images: hostedBodyImages}) {
 			warnings = append(warnings, newsletterVariantUnfinishedWarning)
 		}
 		abVariant = newsletterVariant
