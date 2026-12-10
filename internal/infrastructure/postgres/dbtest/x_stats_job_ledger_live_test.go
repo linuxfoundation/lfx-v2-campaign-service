@@ -179,12 +179,16 @@ func TestLiveXStatsJobLedger_HeldLockIsRetried(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = holder.Rollback(ctx) }()
+	// The timer and the deferred cleanup both release the holder; a pgx transaction is not safe
+	// for concurrent use, so the rollback runs once and a second caller waits for it.
+	var release sync.Once
+	rollback := func() { release.Do(func() { _ = holder.Rollback(ctx) }) }
+	defer rollback()
 	class, key := postgres.XStatsJobLedgerLockKeys(account)
 	if _, err := holder.Exec(ctx, "SELECT pg_advisory_xact_lock($1, $2)", class, key); err != nil {
 		t.Fatalf("hold the lock: %v", err)
 	}
-	time.AfterFunc(200*time.Millisecond, func() { _ = holder.Rollback(ctx) })
+	time.AfterFunc(200*time.Millisecond, rollback)
 	start := time.Now()
 	res, err := l.Reserve(ctx, account, xReadJobs, xJobBudget, xJobHold)
 	if err != nil || !res.Taken {
