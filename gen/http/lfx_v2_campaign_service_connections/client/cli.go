@@ -3198,6 +3198,56 @@ func BuildCreateHubspotCampaignPayload(lfxV2CampaignServiceConnectionsCreateHubs
 	return v, nil
 }
 
+// BuildUploadHubspotImagePayload builds the payload for the
+// lfx-v2-campaign-service-connections upload-hubspot-image endpoint from CLI
+// flags.
+func BuildUploadHubspotImagePayload(lfxV2CampaignServiceConnectionsUploadHubspotImageBody *string, lfxV2CampaignServiceConnectionsUploadHubspotImageProjectID *string, lfxV2CampaignServiceConnectionsUploadHubspotImageBearerToken *string) (*lfxv2campaignserviceconnections.UploadHubspotImagePayload, error) {
+	var err error
+	var body UploadHubspotImageRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsUploadHubspotImageBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsUploadHubspotImageBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bytes\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\",\n      \"content_type\": \"image/gif\"\n   }'")
+		}
+		if !(body.ContentType == "image/png" || body.ContentType == "image/jpeg" || body.ContentType == "image/gif") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content_type", body.ContentType, []any{"image/png", "image/jpeg", "image/gif"}))
+		}
+		if utf8.RuneCountInString(body.Bytes) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.bytes", body.Bytes, utf8.RuneCountInString(body.Bytes), 1, true))
+		}
+		if utf8.RuneCountInString(body.Bytes) > 2796204 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.bytes", body.Bytes, utf8.RuneCountInString(body.Bytes), 2796204, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsUploadHubspotImageProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsUploadHubspotImageProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsUploadHubspotImageBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsUploadHubspotImageBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.UploadHubspotImagePayload{
+		ContentType: body.ContentType,
+		Bytes:       body.Bytes,
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildMonitorGoogleAdsAccountPayload builds the payload for the
 // lfx-v2-campaign-service-connections monitor-google-ads-account endpoint from
 // CLI flags.

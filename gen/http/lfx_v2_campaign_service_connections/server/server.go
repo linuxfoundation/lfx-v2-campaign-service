@@ -104,6 +104,7 @@ type Server struct {
 	ListHubspotEmails                  http.Handler
 	SearchHubspotCampaigns             http.Handler
 	CreateHubspotCampaign              http.Handler
+	UploadHubspotImage                 http.Handler
 	MonitorGoogleAdsAccount            http.Handler
 	MonitorLinkedinAdsAccount          http.Handler
 	MonitorMetaAdsAccount              http.Handler
@@ -225,6 +226,7 @@ func New(
 			{"ListHubspotEmails", "GET", "/projects/{project_id}/connection-hubspot/emails"},
 			{"SearchHubspotCampaigns", "GET", "/projects/{project_id}/connection-hubspot/campaigns"},
 			{"CreateHubspotCampaign", "POST", "/projects/{project_id}/connection-hubspot/campaigns"},
+			{"UploadHubspotImage", "POST", "/projects/{project_id}/connection-hubspot/images"},
 			{"MonitorGoogleAdsAccount", "GET", "/projects/{project_id}/connection-google-ads/account-monitor"},
 			{"MonitorLinkedinAdsAccount", "GET", "/projects/{project_id}/connection-linkedin-ads/account-monitor"},
 			{"MonitorMetaAdsAccount", "GET", "/projects/{project_id}/connection-meta-ads/account-monitor"},
@@ -317,6 +319,7 @@ func New(
 		ListHubspotEmails:                  NewListHubspotEmailsHandler(e.ListHubspotEmails, mux, decoder, encoder, errhandler, formatter),
 		SearchHubspotCampaigns:             NewSearchHubspotCampaignsHandler(e.SearchHubspotCampaigns, mux, decoder, encoder, errhandler, formatter),
 		CreateHubspotCampaign:              NewCreateHubspotCampaignHandler(e.CreateHubspotCampaign, mux, decoder, encoder, errhandler, formatter),
+		UploadHubspotImage:                 NewUploadHubspotImageHandler(e.UploadHubspotImage, mux, decoder, encoder, errhandler, formatter),
 		MonitorGoogleAdsAccount:            NewMonitorGoogleAdsAccountHandler(e.MonitorGoogleAdsAccount, mux, decoder, encoder, errhandler, formatter),
 		MonitorLinkedinAdsAccount:          NewMonitorLinkedinAdsAccountHandler(e.MonitorLinkedinAdsAccount, mux, decoder, encoder, errhandler, formatter),
 		MonitorMetaAdsAccount:              NewMonitorMetaAdsAccountHandler(e.MonitorMetaAdsAccount, mux, decoder, encoder, errhandler, formatter),
@@ -416,6 +419,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListHubspotEmails = m(s.ListHubspotEmails)
 	s.SearchHubspotCampaigns = m(s.SearchHubspotCampaigns)
 	s.CreateHubspotCampaign = m(s.CreateHubspotCampaign)
+	s.UploadHubspotImage = m(s.UploadHubspotImage)
 	s.MonitorGoogleAdsAccount = m(s.MonitorGoogleAdsAccount)
 	s.MonitorLinkedinAdsAccount = m(s.MonitorLinkedinAdsAccount)
 	s.MonitorMetaAdsAccount = m(s.MonitorMetaAdsAccount)
@@ -515,6 +519,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListHubspotEmailsHandler(mux, h.ListHubspotEmails)
 	MountSearchHubspotCampaignsHandler(mux, h.SearchHubspotCampaigns)
 	MountCreateHubspotCampaignHandler(mux, h.CreateHubspotCampaign)
+	MountUploadHubspotImageHandler(mux, h.UploadHubspotImage)
 	MountMonitorGoogleAdsAccountHandler(mux, h.MonitorGoogleAdsAccount)
 	MountMonitorLinkedinAdsAccountHandler(mux, h.MonitorLinkedinAdsAccount)
 	MountMonitorMetaAdsAccountHandler(mux, h.MonitorMetaAdsAccount)
@@ -5094,6 +5099,61 @@ func NewCreateHubspotCampaignHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "create-hubspot-campaign")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountUploadHubspotImageHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint.
+func MountUploadHubspotImageHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/connection-hubspot/images", f)
+}
+
+// NewUploadHubspotImageHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-connections" service
+// "upload-hubspot-image" endpoint.
+func NewUploadHubspotImageHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeUploadHubspotImageRequest(mux, decoder)
+		encodeResponse = EncodeUploadHubspotImageResponse(encoder)
+		encodeError    = EncodeUploadHubspotImageError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "upload-hubspot-image")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
 		payload, err := decodeRequest(r)
 		if err != nil {

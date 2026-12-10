@@ -178,6 +178,18 @@ type CreateHubspotCampaignRequestBody struct {
 	Name string `form:"name" json:"name" xml:"name"`
 }
 
+// UploadHubspotImageRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP request body.
+type UploadHubspotImageRequestBody struct {
+	// Declared MIME type of the image. The bytes are re-sniffed server-side and
+	// must match.
+	ContentType string `form:"content_type" json:"content_type" xml:"content_type"`
+	// The image, base64-encoded (RFC 4648 standard alphabet, padded). Decoded
+	// server-side; the decoded image must not exceed 2 MiB.
+	Bytes string `form:"bytes" json:"bytes" xml:"bytes"`
+}
+
 // CreateGoogleAdsResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "create-google-ads" endpoint
 // HTTP response body.
@@ -1466,6 +1478,24 @@ type CreateHubspotCampaignResponseBody struct {
 	// The campaign's start date as HubSpot holds it, for disambiguating same-named
 	// campaigns. Not parsed or normalised here.
 	StartDate *string `form:"start_date,omitempty" json:"start_date,omitempty" xml:"start_date,omitempty"`
+}
+
+// UploadHubspotImageResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP response body.
+type UploadHubspotImageResponseBody struct {
+	// Where HubSpot serves the image from. PUBLIC: anyone holding the address can
+	// fetch the file, because an email's recipients must be able to.
+	URL *string `form:"url,omitempty" json:"url,omitempty" xml:"url,omitempty"`
+	// The image's type as the BYTES turned out to be, which equals the declared
+	// one: a mismatch is refused.
+	ContentType *string `form:"content_type,omitempty" json:"content_type,omitempty" xml:"content_type,omitempty"`
+	// Size of the hosted file in bytes.
+	ByteSize *int `form:"byte_size,omitempty" json:"byte_size,omitempty" xml:"byte_size,omitempty"`
+	// Width in pixels, read from the image header.
+	Width *int `form:"width,omitempty" json:"width,omitempty" xml:"width,omitempty"`
+	// Height in pixels, read from the image header.
+	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
 }
 
 // MonitorGoogleAdsAccountResponseBody is the type of the
@@ -6945,6 +6975,66 @@ type CreateHubspotCampaignUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// UploadHubspotImageBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP response body for the "BadRequest" error.
+type UploadHubspotImageBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UploadHubspotImageServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type UploadHubspotImageServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UploadHubspotImageInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP response body for the "InternalServerError" error.
+type UploadHubspotImageInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UploadHubspotImageNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP response body for the "NotFound" error.
+type UploadHubspotImageNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UploadHubspotImagePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type UploadHubspotImagePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UploadHubspotImageUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint HTTP response body for the "Unauthorized" error.
+type UploadHubspotImageUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // MonitorGoogleAdsAccountConflictResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "monitor-google-ads-account"
 // endpoint HTTP response body for the "Conflict" error.
@@ -9254,6 +9344,17 @@ func NewSetCredentialHubspotRequestBody(p *lfxv2campaignserviceconnections.SetCr
 func NewCreateHubspotCampaignRequestBody(p *lfxv2campaignserviceconnections.CreateHubspotCampaignPayload) *CreateHubspotCampaignRequestBody {
 	body := &CreateHubspotCampaignRequestBody{
 		Name: p.Name,
+	}
+	return body
+}
+
+// NewUploadHubspotImageRequestBody builds the HTTP request body from the
+// payload of the "upload-hubspot-image" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewUploadHubspotImageRequestBody(p *lfxv2campaignserviceconnections.UploadHubspotImagePayload) *UploadHubspotImageRequestBody {
+	body := &UploadHubspotImageRequestBody{
+		ContentType: p.ContentType,
+		Bytes:       p.Bytes,
 	}
 	return body
 }
@@ -16888,6 +16989,92 @@ func NewCreateHubspotCampaignUnauthorized(body *CreateHubspotCampaignUnauthorize
 	return v
 }
 
+// NewUploadHubspotImageHubspotImageCreated builds a
+// "lfx-v2-campaign-service-connections" service "upload-hubspot-image"
+// endpoint result from a HTTP "Created" response.
+func NewUploadHubspotImageHubspotImageCreated(body *UploadHubspotImageResponseBody) *lfxv2campaignserviceconnections.HubspotImage {
+	v := &lfxv2campaignserviceconnections.HubspotImage{
+		URL:         *body.URL,
+		ContentType: *body.ContentType,
+		ByteSize:    *body.ByteSize,
+		Width:       *body.Width,
+		Height:      *body.Height,
+	}
+
+	return v
+}
+
+// NewUploadHubspotImageBadRequest builds a lfx-v2-campaign-service-connections
+// service upload-hubspot-image endpoint BadRequest error.
+func NewUploadHubspotImageBadRequest(body *UploadHubspotImageBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUploadHubspotImageServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service upload-hubspot-image endpoint
+// ServiceUnavailable error.
+func NewUploadHubspotImageServiceUnavailable(body *UploadHubspotImageServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUploadHubspotImageInternalServerError builds a
+// lfx-v2-campaign-service-connections service upload-hubspot-image endpoint
+// InternalServerError error.
+func NewUploadHubspotImageInternalServerError(body *UploadHubspotImageInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUploadHubspotImageNotFound builds a lfx-v2-campaign-service-connections
+// service upload-hubspot-image endpoint NotFound error.
+func NewUploadHubspotImageNotFound(body *UploadHubspotImageNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUploadHubspotImagePayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service upload-hubspot-image endpoint
+// PayloadTooLarge error.
+func NewUploadHubspotImagePayloadTooLarge(body *UploadHubspotImagePayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUploadHubspotImageUnauthorized builds a
+// lfx-v2-campaign-service-connections service upload-hubspot-image endpoint
+// Unauthorized error.
+func NewUploadHubspotImageUnauthorized(body *UploadHubspotImageUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewMonitorGoogleAdsAccountAccountMonitorOK builds a
 // "lfx-v2-campaign-service-connections" service "monitor-google-ads-account"
 // endpoint result from a HTTP "OK" response.
@@ -19443,6 +19630,32 @@ func ValidateCreateHubspotCampaignResponseBody(body *CreateHubspotCampaignRespon
 	}
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	return
+}
+
+// ValidateUploadHubspotImageResponseBody runs the validations defined on
+// UploadHubspotImageResponseBody
+func ValidateUploadHubspotImageResponseBody(body *UploadHubspotImageResponseBody) (err error) {
+	if body.URL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("url", "body"))
+	}
+	if body.ContentType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("content_type", "body"))
+	}
+	if body.ByteSize == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("byte_size", "body"))
+	}
+	if body.Width == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("width", "body"))
+	}
+	if body.Height == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("height", "body"))
+	}
+	if body.ContentType != nil {
+		if !(*body.ContentType == "image/png" || *body.ContentType == "image/jpeg" || *body.ContentType == "image/gif") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content_type", *body.ContentType, []any{"image/png", "image/jpeg", "image/gif"}))
+		}
 	}
 	return
 }
@@ -26261,6 +26474,78 @@ func ValidateCreateHubspotCampaignPayloadTooLargeResponseBody(body *CreateHubspo
 // ValidateCreateHubspotCampaignUnauthorizedResponseBody runs the validations
 // defined on CreateHubspotCampaignUnauthorizedResponseBody
 func ValidateCreateHubspotCampaignUnauthorizedResponseBody(body *CreateHubspotCampaignUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUploadHubspotImageBadRequestResponseBody runs the validations
+// defined on UploadHubspotImageBadRequestResponseBody
+func ValidateUploadHubspotImageBadRequestResponseBody(body *UploadHubspotImageBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUploadHubspotImageServiceUnavailableResponseBody runs the
+// validations defined on UploadHubspotImageServiceUnavailableResponseBody
+func ValidateUploadHubspotImageServiceUnavailableResponseBody(body *UploadHubspotImageServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUploadHubspotImageInternalServerErrorResponseBody runs the
+// validations defined on UploadHubspotImageInternalServerErrorResponseBody
+func ValidateUploadHubspotImageInternalServerErrorResponseBody(body *UploadHubspotImageInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUploadHubspotImageNotFoundResponseBody runs the validations defined
+// on UploadHubspotImageNotFoundResponseBody
+func ValidateUploadHubspotImageNotFoundResponseBody(body *UploadHubspotImageNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUploadHubspotImagePayloadTooLargeResponseBody runs the validations
+// defined on UploadHubspotImagePayloadTooLargeResponseBody
+func ValidateUploadHubspotImagePayloadTooLargeResponseBody(body *UploadHubspotImagePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUploadHubspotImageUnauthorizedResponseBody runs the validations
+// defined on UploadHubspotImageUnauthorizedResponseBody
+func ValidateUploadHubspotImageUnauthorizedResponseBody(body *UploadHubspotImageUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

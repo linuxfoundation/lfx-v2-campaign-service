@@ -1655,6 +1655,22 @@ func (s *BriefService) GenerateEmailCopy(ctx context.Context, p *briefs.Generate
 		}
 	}
 
+	// A survey participation email's closing disclosure is the research team's approved wording,
+	// put on the copy in code: the prompt asks for it verbatim, and this is what makes it so. Any
+	// disclosure the model wrote is replaced; the count is logged because a model that paraphrases
+	// it, or folds other copy into the same section, is a prompt regression worth seeing.
+	//
+	// The approved block does not count as the email's message below: it is appended last, so the
+	// usable-copy check that follows skips it, and a response whose own body was empty (or was
+	// removed whole as a disclosure) is still refused rather than answered with a privacy notice alone.
+	disclosureAppended := emailstage.HasDisclosure(promptVars.stage)
+	if disclosureAppended {
+		if replaced := ensureSurveyDisclosure(copy); replaced > 0 {
+			slog.InfoContext(ctx, "email copy generation: replaced the model's survey disclosure with the approved text",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "sections_replaced", replaced)
+		}
+	}
+
 	// Validate the required fields are present and non-empty.
 	//
 	// TRIMMED, because the point is whether a human receives usable copy, and a rich_text
@@ -1670,8 +1686,14 @@ func (s *BriefService) GenerateEmailCopy(ctx context.Context, p *briefs.Generate
 	// plain text (see composeEmailCopyPrompt's WITHHELD registration-URL note) -- but this
 	// service only ever asks the model for a button CTA, so the absence of ANY section at all
 	// still means the response is missing everything.
+	message := copy.Sections
+	if disclosureAppended && len(message) > 0 {
+		// ensureSurveyDisclosure appends the approved block as the LAST section, so dropping the
+		// last one leaves exactly the sections the model wrote.
+		message = message[:len(message)-1]
+	}
 	hasContent := false
-	for _, sec := range copy.Sections {
+	for _, sec := range message {
 		if sec.Type == "rich_text" && sec.HTML != nil && strings.TrimSpace(*sec.HTML) != "" {
 			hasContent = true
 			break

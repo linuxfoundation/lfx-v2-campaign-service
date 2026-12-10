@@ -748,6 +748,25 @@ share one folder with `overwrite:true` and source basenames (`hero.png`) collide
 Error paths never render the source URL verbatim: hero URLs are frequently signed, and both
 `url.Parse` and `http.Client.Do` embed the complete input in their error text.
 
+`UploadImageBytes` is the same re-host for bytes the CALLER supplied rather than ones this service
+fetched (the hero image a user uploads for a survey or report email), and it keeps the same rule:
+what the caller declares is a claim, and what the bytes ARE decides. It refuses, before any request,
+an empty or over-`MaxUploadedImageBytes` (2 MiB) body, bytes that are not a decodable PNG, JPEG or
+GIF, a declared type that differs from the sniffed one, and a side outside 1 to 8192 pixels (all
+`ErrInvalidImage`, a defect in the request and deliberately none of the upstream-outcome
+predicates). The 2 MiB bound is set by the request body, not by HubSpot: the bytes arrive as base64
+JSON under the 4 MiB cap every non-upload route is held to. The file name is
+`email-hero-<12 hex of the content hash>.<ext>`, with no caller-supplied stem, so a caller can
+neither place text of its choosing under an LF domain nor overwrite another campaign's file by
+guessing its name, and the same bytes always map to the same file, which is what makes a retry
+safe. `deriveImageFilename` strips a trailing `-<12 hex>` before appending its own hash, so
+re-hosting a file this service already hosted (an uploaded hero is fetched again when its campaign
+is staged) does not stack a second hash onto the name. When the CDN serves the bytes back unchanged
+that is the SAME file; HubSpot's CDN serves a losslessly optimised copy of a PNG (measured against
+the LF portal: a 12,906-byte upload was served as 1,125 bytes of the same dimensions), and then the
+re-host hashes the optimised bytes and writes a second, smaller file that the email uses. At most
+two small public files per hero, never a growing chain.
+
 The download advertises `Accept: image/jpeg,image/png,image/gif;q=0.9,*/*;q=0.1`, and a source that
 still answers `image/avif` or `image/webp` gets exactly ONE retry with `lfx_fmt=1` appended to the
 URL (`downloadImage` over the single-fetch `fetchImage`). The standard library decodes neither format,

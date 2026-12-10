@@ -1462,44 +1462,7 @@ func (d *HubSpotDispatcher) CreateCampaign(ctx context.Context, projectID string
 
 	created, err := client.CreateCampaign(ctx, name)
 	if err != nil {
-		// Translated to DOMAIN sentinels here, in the layer that talks to the platform. The
-		// service must be able to tell a definite rejection (nothing was created, report it as
-		// such) from an unconfirmed outcome (verify before retrying) and a permission failure
-		// (retrying any name is futile) — and it must do so without importing a platform client
-		// to inspect its unexported error types, which would invert service → dispatch →
-		// platform. Anything not positively identified as a rejection stays untagged and is
-		// treated as unconfirmed upstream, which is the safe direction for a create.
-		switch {
-		case hubspot.IsPermissionRejection(err):
-			// ErrSystemConnectionOrigin is joined DIRECTLY rather than via res.systemScoped:
-			// systemScoped is gated on ErrConnectionNotUsable and deliberately upgrades only
-			// connection-usability defects, whereas this is the platform-rejection taxonomy the
-			// create path classifies on. Passing this error through it is a silent no-op --
-			// verified, not assumed -- so the origin would be lost and the service's remedy
-			// message would tell a fallback project to fix a connection it does not own.
-			// The origin sentinel is additive: every existing errors.Is on the two platform
-			// tags keeps its answer.
-			joined := errors.Join(domain.ErrPlatformPermission, domain.ErrPlatformRejected, err)
-			if res.isFromSystem() {
-				joined = errors.Join(domain.ErrSystemConnectionOrigin, joined)
-			}
-			return nil, fmt.Errorf("create hubspot campaign: %w", joined)
-		case hubspot.IsDefiniteRejection(err):
-			return nil, fmt.Errorf("create hubspot campaign: %w", errors.Join(domain.ErrPlatformRejected, err))
-		case hubspot.IsNeverSent(err):
-			// PROVES nothing was created — a dial failure, or a context already cancelled when
-			// the call began. Left untagged it fell through to the catch-all and the service
-			// reported it as unconfirmed, telling the operator a campaign may exist when the
-			// request never left this process.
-			// ErrPlatformNeverSent ALONE. Joining ErrPlatformRejected too made
-			// errors.Is(err, ErrPlatformRejected) true for a request that provably never
-			// reached HubSpot — two mutually exclusive events reported as one, which showed up
-			// immediately as `definite_rejection=true` in the create's own telemetry for a DNS
-			// failure. The service handles this sentinel first, and anything reading the
-			// rejection tag alone stays correct.
-			return nil, fmt.Errorf("create hubspot campaign: %w", errors.Join(domain.ErrPlatformNeverSent, err))
-		}
-		return nil, fmt.Errorf("create hubspot campaign: %w", err)
+		return nil, tagHubSpotWriteError(res, "create hubspot campaign", err)
 	}
 	// The client refuses an id-less response rather than returning one, so a nil here would be a
 	// contract violation rather than an ordinary absence. Guarded anyway: returning (nil, nil)
@@ -1512,6 +1475,94 @@ func (d *HubSpotDispatcher) CreateCampaign(ctx context.Context, projectID string
 		Name:      created.Name,
 		UTM:       created.UTM,
 		StartDate: created.StartDate,
+	}, nil
+}
+
+// tagHubSpotWriteError translates the error of a MUTATING HubSpot client call into the domain
+// sentinels the service layer classifies on. what names the operation in the wrapped message
+// ("create hubspot campaign"); nothing else varies, which is the point: every mutating call that
+// reports through the connection service shares one taxonomy, so it cannot drift between them.
+//
+// What the UNCONFIRMED arm then means is the SERVICE's decision, not this function's: a campaign
+// create is not retryable (a duplicate lands in a portal-wide namespace), an image upload is
+// (it is idempotent by content).
+//
+// Translated to DOMAIN sentinels here, in the layer that talks to the platform. The
+// service must be able to tell a definite rejection (nothing was created, report it as
+// such) from an unconfirmed outcome (verify before retrying) and a permission failure
+// (retrying any name is futile) — and it must do so without importing a platform client
+// to inspect its unexported error types, which would invert service → dispatch →
+// platform. Anything not positively identified as a rejection stays untagged and is
+// treated as unconfirmed upstream, which is the safe direction for a write that is not
+// idempotent.
+func tagHubSpotWriteError(res *resolved, what string, err error) error {
+	switch {
+	case hubspot.IsPermissionRejection(err):
+		// ErrSystemConnectionOrigin is joined DIRECTLY rather than via res.systemScoped:
+		// systemScoped is gated on ErrConnectionNotUsable and deliberately upgrades only
+		// connection-usability defects, whereas this is the platform-rejection taxonomy the
+		// create path classifies on. Passing this error through it is a silent no-op --
+		// verified, not assumed -- so the origin would be lost and the service's remedy
+		// message would tell a fallback project to fix a connection it does not own.
+		// The origin sentinel is additive: every existing errors.Is on the two platform
+		// tags keeps its answer.
+		joined := errors.Join(domain.ErrPlatformPermission, domain.ErrPlatformRejected, err)
+		if res.isFromSystem() {
+			joined = errors.Join(domain.ErrSystemConnectionOrigin, joined)
+		}
+		return fmt.Errorf("%s: %w", what, joined)
+	case hubspot.IsDefiniteRejection(err):
+		return fmt.Errorf("%s: %w", what, errors.Join(domain.ErrPlatformRejected, err))
+	case hubspot.IsNeverSent(err):
+		// PROVES nothing was created — a dial failure, or a context already cancelled when
+		// the call began. Left untagged it fell through to the catch-all and the service
+		// reported it as unconfirmed, telling the operator a campaign may exist when the
+		// request never left this process.
+		// ErrPlatformNeverSent ALONE. Joining ErrPlatformRejected too made
+		// errors.Is(err, ErrPlatformRejected) true for a request that provably never
+		// reached HubSpot — two mutually exclusive events reported as one, which showed up
+		// immediately as `definite_rejection=true` in the create's own telemetry for a DNS
+		// failure. The service handles this sentinel first, and anything reading the
+		// rejection tag alone stays correct.
+		return fmt.Errorf("%s: %w", what, errors.Join(domain.ErrPlatformNeverSent, err))
+	}
+	return fmt.Errorf("%s: %w", what, err)
+}
+
+// UploadImage implements service.ImageUploader for HubSpot: it re-hosts an image the caller
+// uploaded in the portal's file manager and returns the hosted URL.
+//
+// A write, but an IDEMPOTENT one: the file name is derived from the bytes and the upload
+// overwrites, so repeating it yields the same file and URL. That is why the service reports an
+// unconfirmed outcome here as retryable, unlike CreateCampaign's, which is not.
+func (d *HubSpotDispatcher) UploadImage(ctx context.Context, projectID string, platform model.Provider, upload model.ImageUpload) (*model.HostedImage, error) {
+	// WithCreds for the same reason as CreateCampaign: a missing files scope arrives as a 403 on
+	// the first real call, after a clean resolution, and must be attributable to the row the token
+	// actually came from.
+	client, res, err := d.resolveHubSpotClientWithCreds(ctx, projectID, platform)
+	if err != nil {
+		return nil, err
+	}
+
+	hosted, err := client.UploadImageBytes(ctx, upload.Bytes, upload.ContentType)
+	if err != nil {
+		// A refused IMAGE is a defect in the request and nothing reached HubSpot, so it is tagged
+		// as that rather than run through the platform-outcome taxonomy below, which would call
+		// it an unconfirmed upload and tell the operator to retry something that cannot succeed.
+		if errors.Is(err, hubspot.ErrInvalidImage) {
+			return nil, fmt.Errorf("upload hubspot image: %w", errors.Join(domain.ErrInvalidImage, err))
+		}
+		return nil, tagHubSpotWriteError(res, "upload hubspot image", err)
+	}
+	if hosted == nil {
+		return nil, fmt.Errorf("upload hubspot image: the client returned no image and no error")
+	}
+	return &model.HostedImage{
+		URL:         hosted.URL,
+		ContentType: hosted.ContentType,
+		ByteSize:    hosted.ByteSize,
+		Width:       hosted.Width,
+		Height:      hosted.Height,
 	}, nil
 }
 

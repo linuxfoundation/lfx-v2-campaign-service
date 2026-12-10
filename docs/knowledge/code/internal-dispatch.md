@@ -4765,6 +4765,29 @@ response bodies; three of them (`googleads`, `reddit`, `microsoft`) carry the cl
 refresh token in the token-request body they would otherwise quote. Confirmed-verdict text is
 authored here, never copied from the platform.
 
+## HubSpot image upload (`UploadImage`) and the shared write taxonomy
+
+`HubSpotDispatcher.UploadImage` implements `service.ImageUploader`: it resolves the project's
+connection WITH its credentials (a missing files scope is a 403 that arrives after a clean
+resolution, so the origin has to be carried in) and hands the bytes to
+`hubspot.Client.UploadImageBytes`. A refused image is tagged `domain.ErrInvalidImage` and is NOT run
+through the platform-outcome taxonomy: nothing reached HubSpot, so calling it rejected, never-sent or
+unconfirmed would each send the operator to the wrong remedy. A transport failure on the upload
+stays UNCONFIRMED (the Files call does not pass through the client's pre-send check), which is the
+right reading for a write whose bytes may have left and is safe because the upload is idempotent.
+
+`tagHubSpotWriteError` is the translation of a MUTATING HubSpot call's error into the domain
+sentinels the service classifies on (permission, definite rejection, never-sent, else untagged),
+extracted from `CreateCampaign` so the two writes share one taxonomy and cannot drift. The
+`TestHubSpot_LatePermissionFailureCarriesTheCredentialOrigin` table covers both.
+
+`UploadImage` is the only way a user-supplied hero reaches an email: the URL it returns is sent as
+`hubspotConfig.heroImageUrl`, and staging re-hosts it (a second, smaller file when HubSpot's CDN
+serves an optimised copy; see the client page). The survey layout
+(`hubspot.LayoutSurvey`, which both survey and report briefs use) places the hero directly under
+the LF Research logo band, above the body; nothing about that placement is specific to an uploaded
+hero.
+
 ## HubSpot campaign capability
 
 `HubSpotDispatcher` implements `service.CampaignSearcher`: `SearchCampaigns` and

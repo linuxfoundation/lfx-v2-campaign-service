@@ -832,6 +832,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// and the two negative rows below pin that neither path leaked into the other's
 		// providers.
 		{"/projects/p1/connection-hubspot/emails", true},
+		// The hero-image upload (survey/report emails) is its own sub-path on both chart sides.
+		{"/projects/p1/connection-hubspot/images", true},
 		// Account-scoped monitor reads (LFX One BFF /api/campaigns/*/monitor port):
 		// ruled for exactly the six providers with a monitor dispatcher —
 		// google-ads, linkedin-ads, meta-ads and reddit-ads (AccountMetricsReader) and
@@ -1060,6 +1062,10 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/connection-google-ads/emails", false},
 		// hubspot's account-monitor is accepted (above); its discovery-shaped siblings are not.
 		{"/projects/p1/connection-hubspot/account-monitor/x", false},
+		// /images is a leaf, not a prefix: nothing under it is routed or ruled.
+		{"/projects/p1/connection-hubspot/images/x", false},
+		// ...and it is hubspot's alone: no ad provider has an image upload here.
+		{"/projects/p1/connection-meta-ads/images", false},
 		// --- rejected: keywords/audience on the wrong provider ---
 		{"/projects/p1/meta-ads/keywords", false},
 		{"/projects/p1/linkedin-ads/keywords", false},

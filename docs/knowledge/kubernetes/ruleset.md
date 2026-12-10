@@ -39,11 +39,12 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    `AccountMetricsReader`, microsoft-ads and twitter-ads via the report-backed
    `AccountReportReader` (per-account monitoring/pacing, LFXV2-2665) — and
    `connection-hubspot/emails` (marketing-email search, LFXV2-3197),
-   `connection-hubspot/campaigns` (campaign UTM lookup and create, LFXV2-2641) and
+   `connection-hubspot/campaigns` (campaign UTM lookup and create, LFXV2-2641),
+   `connection-hubspot/images` (the hero-image upload for survey and report emails) and
    `connection-hubspot/account-monitor` (the project-scoped email monitor, LFXV2-2665). The
    HTTPRoute regex spells out TWO branches for the same reason — google-ads/meta-ads/linkedin-ads/
    microsoft-ads/twitter-ads/reddit-ads with both `accounts` and `account-monitor`, and
-   hubspot with `emails`/`campaigns`/`account-monitor` (reddit-ads had a third branch,
+   hubspot with `emails`/`campaigns`/`images`/`account-monitor` (reddit-ads had a third branch,
    `account-monitor` only, until LFXV2-2665) — because folding them together would rule
    `/accounts` for hubspot and `/emails` for google-ads, neither of which is served. `parity_test` fails if the
    RuleSet and the regex ever disagree, in either direction —

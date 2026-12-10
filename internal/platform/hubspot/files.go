@@ -20,6 +20,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -58,6 +59,97 @@ func (c *Client) UploadImage(ctx context.Context, imageURL string) (string, erro
 	}
 
 	return c.uploadFileBytes(ctx, data, contentType, filename)
+}
+
+// MaxUploadedImageBytes caps an image a caller uploads directly (UploadImageBytes), as opposed
+// to one this service downloads (maxImageDownloadBytes). It is far smaller on purpose: the bytes
+// arrive inside a base64 JSON request body that the service decodes before it can authenticate the
+// caller, and that body is bounded at constants.MaxNonUploadRequestBodyBytes (4 MiB). 2 MiB of
+// image is 2,796,204 base64 characters, which leaves that bound its headroom. A marketing email
+// hero is a few hundred kilobytes; nothing legitimate needs more.
+const MaxUploadedImageBytes = 2 << 20
+
+// maxUploadedImageDimension bounds either side of an uploaded image, in pixels. It is a sanity
+// bound on the header's claim rather than a memory defence (the header is all that is decoded):
+// a 600px-wide email never shows more than a retina-doubled 1200px, and an image declaring tens of
+// thousands of pixels is either corrupt or hostile.
+const maxUploadedImageDimension = 8192
+
+// ErrInvalidImage is returned by UploadImageBytes, before anything is sent to HubSpot, when the
+// bytes are not an image this service re-hosts: empty, over MaxUploadedImageBytes, not a
+// decodable PNG, JPEG or GIF, of a different type than the caller declared, or of an
+// implausible size. It carries no request content, so it is safe to log.
+//
+// It is a defect in the REQUEST, not an upstream outcome, which is why it is a sentinel of its own
+// rather than one of the platform error types: nothing reached HubSpot, so none of
+// IsDefiniteRejection, IsNeverSent or the unconfirmed classification applies to it.
+var ErrInvalidImage = errors.New("hubspot: the image is not a PNG, JPEG or GIF this service re-hosts")
+
+// UploadedImage describes an image UploadImageBytes re-hosted.
+type UploadedImage struct {
+	// URL is the HubSpot-hosted CDN URL of the file, the value a hero image is rendered from.
+	URL string
+	// ContentType is the type the BYTES turned out to be (sniffed), which equals the declared one
+	// because a mismatch is refused.
+	ContentType string
+	// ByteSize is the number of bytes uploaded.
+	ByteSize int
+	// Width and Height are the pixel dimensions read from the image header.
+	Width, Height int
+}
+
+// UploadImageBytes re-hosts image bytes the caller supplied, rather than ones this service fetched
+// from a URL (UploadImage). MUTATING: it creates a PUBLIC_INDEXABLE file in the portal's
+// /email-staging folder.
+//
+// The bytes are validated here, not trusted: an upload is public the moment it lands, so what the
+// caller DECLARES is only a claim to check against what the bytes ARE (the same rule
+// downloadImage applies to a fetched file). Anything that fails is ErrInvalidImage, before any
+// request leaves this process.
+//
+// It is safe to retry. The file name is derived from the bytes (deriveUploadedImageFilename) and
+// the upload overwrites, so repeating the call for the same image yields the same file and the
+// same URL rather than a second copy; an UNCONFIRMED upload therefore needs no look-before-retry.
+func (c *Client) UploadImageBytes(ctx context.Context, data []byte, declaredType string) (*UploadedImage, error) {
+	if c.creds.PrivateAppToken == "" {
+		return nil, fmt.Errorf("hubspot: missing private-app token")
+	}
+	if len(data) == 0 {
+		return nil, fmt.Errorf("%w: the image is empty", ErrInvalidImage)
+	}
+	if len(data) > MaxUploadedImageBytes {
+		return nil, fmt.Errorf("%w: the image is larger than %d bytes", ErrInvalidImage, MaxUploadedImageBytes)
+	}
+	cfg, ext, mime, err := inspectImage(data)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidImage, err)
+	}
+	// mime is a name this package enumerates (allowedImageFormats), so naming it here echoes
+	// nothing the caller chose freely.
+	if !strings.EqualFold(strings.TrimSpace(declaredType), mime) {
+		return nil, fmt.Errorf("%w: the bytes are %s, not the declared type", ErrInvalidImage, mime)
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxUploadedImageDimension || cfg.Height > maxUploadedImageDimension {
+		return nil, fmt.Errorf("%w: the image is %dx%d pixels; each side must be between 1 and %d", ErrInvalidImage, cfg.Width, cfg.Height, maxUploadedImageDimension)
+	}
+
+	url, err := c.uploadFileBytes(ctx, data, mime, deriveUploadedImageFilename(ext, data))
+	if err != nil {
+		return nil, err
+	}
+	return &UploadedImage{URL: url, ContentType: mime, ByteSize: len(data), Width: cfg.Width, Height: cfg.Height}, nil
+}
+
+// deriveUploadedImageFilename names an uploaded file after its bytes: "email-hero-<12 hex>.<ext>".
+//
+// There is no caller-supplied stem, deliberately. The upload is PUBLIC_INDEXABLE and lands in a
+// folder shared by every campaign, so a caller-chosen name would be a way to place text of the
+// caller's choosing under an LF domain, and to overwrite another campaign's file by guessing its
+// name. The content hash disambiguates for the same reason deriveImageFilename's does, and also
+// makes a repeated upload of the same image idempotent.
+func deriveUploadedImageFilename(ext string, body []byte) string {
+	sum := sha256.Sum256(body)
+	return fmt.Sprintf("email-hero-%x.%s", sum[:6], ext)
 }
 
 // imageAcceptHeader is what the download advertises. Go sends no Accept header of its own, which
@@ -241,6 +333,11 @@ func (c *Client) fetchImage(ctx context.Context, imageURL string) (body []byte, 
 	return data, ct, nil
 }
 
+// hostedHashSuffix matches the "-<12 lower-case hex>" content hash deriveImageFilename and
+// deriveUploadedImageFilename append to every file name they produce: six bytes of SHA-256 are
+// exactly twelve hex digits, anchored to the end of the name.
+var hostedHashSuffix = regexp.MustCompile(`-[0-9a-f]{12}$`)
+
 // allowedImageFormats are the formats this service will re-host, keyed by the name
 // image.DecodeConfig reports. GIF is included because event pages use animated banners; SVG is
 // absent deliberately — it is a document format that can carry script, and re-hosting one as a
@@ -263,15 +360,24 @@ var allowedImageFormats = map[string]struct{ ext, mime string }{
 // sniffImageFormat decodes just the image header and returns the canonical extension and the
 // registered MIME type for the format the BYTES are in.
 func sniffImageFormat(body []byte) (ext, mime string, err error) {
-	_, format, derr := image.DecodeConfig(bytes.NewReader(body))
+	_, ext, mime, err = inspectImage(body)
+	return ext, mime, err
+}
+
+// inspectImage is sniffImageFormat that also returns the decoded header, so a caller that needs
+// the pixel dimensions (UploadImageBytes) reads them from the same decode that proved the format.
+// Only the header is decoded, never the pixels, so a small file that claims a huge canvas costs
+// nothing here.
+func inspectImage(body []byte) (cfg image.Config, ext, mime string, err error) {
+	cfg, format, derr := image.DecodeConfig(bytes.NewReader(body))
 	if derr != nil {
-		return "", "", fmt.Errorf("hubspot: source URL did not return a decodable image: %w", derr)
+		return image.Config{}, "", "", fmt.Errorf("hubspot: source URL did not return a decodable image: %w", derr)
 	}
 	allowed, ok := allowedImageFormats[format]
 	if !ok {
-		return "", "", fmt.Errorf("hubspot: image format %q is not one this service re-hosts", format)
+		return image.Config{}, "", "", fmt.Errorf("hubspot: image format %q is not one this service re-hosts", format)
 	}
-	return allowed.ext, allowed.mime, nil
+	return cfg, allowed.ext, allowed.mime, nil
 }
 
 // deriveImageFilename keeps the source URL's basename for recognisability, but the EXTENSION
@@ -293,6 +399,17 @@ func deriveImageFilename(imageURL, ext string, body []byte) string {
 		if base != "" && base != "/" && base != "." {
 			if i := strings.LastIndex(base, "."); i > 0 {
 				base = base[:i]
+			}
+			// A file this service already hosted ends in "-<12 hex>", the content hash appended
+			// below. Re-hosting it (an uploaded hero is fetched again when its campaign is staged)
+			// must not stack a second hash onto the name, or every re-host would lengthen it. When
+			// the CDN serves the bytes back unchanged the name maps onto the same file; when it
+			// serves an optimised copy (HubSpot's does, losslessly, for PNGs: a 12,906-byte upload
+			// came back as 1,125 bytes) the new hash names a second, smaller file and the email
+			// uses that one. Stripped only when something is left of the stem, so a name that is
+			// nothing but a hash keeps it.
+			if loc := hostedHashSuffix.FindStringIndex(base); loc != nil && loc[0] > 0 {
+				base = base[:loc[0]]
 			}
 			// Path separators cannot appear (path.Base strips them), but a name is still
 			// caller-supplied text going into a multipart filename field.

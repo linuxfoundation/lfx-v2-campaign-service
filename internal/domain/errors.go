@@ -440,6 +440,15 @@ var (
 	// independent: a platform can search emails without having campaigns, and conflating them
 	// would report the wrong missing capability to the caller.
 	ErrCampaignSearchUnsupported = errors.New("campaign search is not supported for this platform")
+	// ErrImageUploadUnsupported is returned when a platform has no image-hosting capability.
+	// SEPARATE from the search capabilities above for the same reason they are separate from each
+	// other: HubSpot implements all of them, but a platform could implement any one alone.
+	ErrImageUploadUnsupported = errors.New("image upload is not supported for this platform")
+	// ErrInvalidImage is returned when an uploaded image cannot be used: it is empty, too large,
+	// not a decodable PNG, JPEG or GIF, of a different type than the caller declared, or of an
+	// implausible size. It is a defect in the REQUEST, decided before anything reaches the
+	// platform, so the caller can correct it and nothing was created.
+	ErrInvalidImage = errors.New("the image cannot be used")
 
 	// ErrABTestUnsupportedSendType is returned by the create-time pre-check when a campaign asks
 	// for an A/B test but its source email is set to send "based on recipients' time zones".

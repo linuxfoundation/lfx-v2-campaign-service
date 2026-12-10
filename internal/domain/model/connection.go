@@ -389,6 +389,27 @@ type HubSpotCampaignPage struct {
 	Capped    bool
 }
 
+// ImageUpload is an image a caller supplied, to be hosted on a platform.
+type ImageUpload struct {
+	// ContentType is the MIME type the caller DECLARED. It is a claim to check against the bytes,
+	// never a fact: the platform layer sniffs the bytes and refuses a mismatch.
+	ContentType string
+	// Bytes is the decoded image.
+	Bytes []byte
+}
+
+// HostedImage is an image a platform now hosts, as the caller's later requests refer to it.
+type HostedImage struct {
+	// URL is where the platform serves the image from.
+	URL string
+	// ContentType is the type the bytes turned out to be, which equals the declared one.
+	ContentType string
+	// ByteSize is the size of the hosted file.
+	ByteSize int
+	// Width and Height are the image's pixel dimensions.
+	Width, Height int
+}
+
 // MarketingEmail is a minimal view of one marketing email reachable through a stored
 // connection, for a picker that has to choose which email a campaign will CLONE.
 //

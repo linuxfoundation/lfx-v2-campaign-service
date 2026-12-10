@@ -516,6 +516,15 @@ func (d upstreamCapableDispatcher) CreateCampaign(context.Context, string, model
 	return &model.HubSpotCampaign{ID: "1", Name: "n"}, nil
 }
 
+func (d upstreamCapableDispatcher) UploadImage(context.Context, string, model.Provider, model.ImageUpload) (*model.HostedImage, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	// A non-nil image: the orchestrator refuses (nil, nil) as a contract violation, and the
+	// success arm asserts the call actually succeeded.
+	return &model.HostedImage{URL: "https://hubspot.example/hubfs/h.png", ContentType: "image/png", ByteSize: 1, Width: 1, Height: 1}, nil
+}
+
 func (d upstreamCapableDispatcher) ReadKeywordPerformance(context.Context, string, model.Provider, model.MetricsWindow, []model.ProjectCampaignScope) (*model.KeywordPerformance, error) {
 	if d.err != nil {
 		return nil, d.err
@@ -970,6 +979,16 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opCreateCampaign,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.CreateCampaign(ctx, "p1", platform, "n")
+				return err
+			},
+		},
+		{
+			// A WRITE that a missing files scope fails with a 403: the failure count on this
+			// operation is how an operator learns every hero upload is being refused.
+			name: "upload image",
+			op:   opUploadImage,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.UploadImage(ctx, "p1", platform, model.ImageUpload{ContentType: "image/png", Bytes: []byte{1}})
 				return err
 			},
 		},

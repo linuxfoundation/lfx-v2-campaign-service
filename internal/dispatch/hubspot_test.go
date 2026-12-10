@@ -1691,6 +1691,17 @@ func TestHubSpot_LatePermissionFailureCarriesTheCredentialOrigin(t *testing.T) {
 			},
 			tagWhenProjectOwned: domain.ErrPlatformPermission,
 		},
+		{
+			// The hero-image upload shares CreateCampaign's taxonomy (tagHubSpotWriteError), and a
+			// missing files scope on the shared LF token is the failure it is most likely to meet.
+			name: "UploadImage",
+			call: func(d *HubSpotDispatcher) error {
+				_, err := d.UploadImage(context.Background(), "cncf", model.ProviderHubSpot,
+					model.ImageUpload{ContentType: "image/png", Bytes: uploadTestPNG(t)})
+				return err
+			},
+			tagWhenProjectOwned: domain.ErrPlatformPermission,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

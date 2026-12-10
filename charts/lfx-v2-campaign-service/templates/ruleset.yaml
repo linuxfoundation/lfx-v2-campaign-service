@@ -196,6 +196,10 @@ spec:
           # token; the CREATE writes into a namespace shared portal-wide, which is why
           # the design description requires the caller to warn first.
           - path: /projects/:projectId/connection-hubspot/campaigns
+          # Image upload: re-hosts the hero image a user uploaded for a survey or report email in
+          # the connection's HubSpot file manager. A WRITE (the file is public), so it is a
+          # campaign_manager route like the campaign create above.
+          - path: /projects/:projectId/connection-hubspot/images
           # Email account monitor (LFXV2-2665): the statistics of the HubSpot emails this
           # service created for the project, plus email findings. A read; project-scoped (the
           # project's own recorded email ids), so it carries no account_id.

@@ -57,6 +57,48 @@ sentence entirely rather than writing a plausible one. This outranks every struc
 instruction below: a required section whose supporting fact is absent from the source is
 dropped, not guessed.`
 
+// SurveyDisclosureHTML is the research team's standard PRIVACY / VISIBILITY / QUESTIONS block, the
+// closing section of every survey participation email.
+//
+// Reproduced character for character from the team's signed-off copy docs (the Open Data, State of
+// Neocloud, CNCF Annual Survey 2026 and Virtual Machines survey email promo content docs, linked
+// from each campaign's Content task in the Marketing Ops queue): all four carry this wording
+// unchanged, in every send of the series and in the Forum variant. It is legal-adjacent text -- what
+// respondents are told about their data -- so it is owned here and written by the service rather
+// than paraphrased by the model: a paraphrase that drops "shared with all survey participants" or
+// the Privacy Policy link changes what the reader was promised. See ensureSurveyDisclosure in
+// internal/service, which puts this block on the copy in code.
+//
+// Two spellings are the research team's and are deliberately kept: "Reviews are attributed to your
+// role" (every one of the docs says "Reviews", not "Responses"), and the Zenodo account as the
+// dataset's home. The FINOS survey's doc names Data.World instead and omits "shared with all survey
+// participants"; Zenodo is the wording of the four most recent campaigns, so it is the default, and
+// an operator whose survey differs edits the block on the Implement step.
+//
+// The only anchor is the Privacy Policy address, because the body sanitizer keeps http(s) links and
+// drops the rest: the email address stays plain text, as it is in the docs. A typographic apostrophe
+// rather than ' so the block needs no escaping once the body is sanitized.
+const SurveyDisclosureHTML = `<h3>PRIVACY</h3>` +
+	`<p>You will not be asked for any personally identifiable information. Reviews are attributed to your role, company size, and industry. Responses will be subject to the Linux Foundation’s Privacy Policy, available at <a href="https://linuxfoundation.org/privacy">https://linuxfoundation.org/privacy</a>.</p>` +
+	`<h3>VISIBILITY</h3>` +
+	`<p>The data we collect from this survey will be analyzed to produce an in-depth survey report that will be shared with all survey participants and will be published on the Linux Foundation website. The dataset from this survey and instructions for its use will be made publicly available on the Linux Foundation’s Zenodo account.</p>` +
+	`<h3>QUESTIONS</h3>` +
+	`<p>If you have questions regarding this survey, please email us at research@linuxfoundation.org</p>`
+
+// HasDisclosure reports whether a stage's email closes with SurveyDisclosureHTML.
+//
+// The three participation sends do -- they ask for a response, so they tell the reader what happens
+// to it. Report Promo does not: nothing is collected from a reader who is only being pointed at a
+// published report, and the team's report-promo docs carry no such block.
+func HasDisclosure(stage string) bool {
+	switch strings.TrimSpace(stage) {
+	case SurveyPromo, SurveyReminder, SurveyClosing:
+		return true
+	default:
+		return false
+	}
+}
+
 // The survey series' three sends differ ONLY in how they open. Everything below the opening --
 // who is fielding it, the goals, the topics, the impact sentence, the incentive, the CTA and the
 // disclosure -- is one specification, so it is written once here and shared, rather than pasted
@@ -98,12 +140,12 @@ const surveyParticipationTail = `
 
 7. PRIMARY CTA: a single button, "Take the Survey", pointing at the supplied URL.
 
-8. PRIVACY, VISIBILITY AND QUESTIONS: close with the research team's standard disclosure as a
-   final rich_text section -- that no personally identifiable information is requested and
-   responses are attributed only by role, company size and industry; that the data will be
-   analysed into a published report and the dataset made publicly available; and that questions
-   go to research@linuxfoundation.org. Write it compactly; it does not count toward the 100-word
-   body limit.
+8. PRIVACY, VISIBILITY AND QUESTIONS: close with the research team's approved disclosure as the
+   final rich_text section, reproduced EXACTLY as the block below -- every word, heading and link.
+   Do not paraphrase, shorten, reorder or add to it, and add no heading of your own above it. It
+   does not count toward the 100-word body limit.
+
+` + SurveyDisclosureHTML + `
 `
 
 // The three openings, ported from the prototype's sequence instructions
@@ -134,10 +176,19 @@ const (
 `
 )
 
+// surveyDisclosureException keeps NEVER INVENT from deleting item 8. That rule drops "a required
+// section whose supporting fact is absent from the source", and the source document is never the
+// place the disclosure's facts come from: the block is the research team's standing text, approved
+// once for every survey, not a claim about this one.
+const surveyDisclosureException = `
+
+EXCEPTION TO THE RULE ABOVE: the disclosure block in item 8 is approved standing text, not a claim
+about this survey. Include it exactly as given even though the source document does not state it.`
+
 // surveyParticipationPrompt assembles one survey send's spec from the shared body and its own
 // opening, so the three stages cannot drift apart below the opening line.
 func surveyParticipationPrompt(opening string) string {
-	return surveyParticipationHead + opening + surveyParticipationTail + surveyBodyRule
+	return surveyParticipationHead + opening + surveyParticipationTail + surveyBodyRule + surveyDisclosureException
 }
 
 // surveyCTAStrategy is the call-to-action discipline every survey send shares. One variable
