@@ -296,7 +296,7 @@ func compositeResourceID(resourceName string) (parentID, id string) {
 // input-validation failure. medium is the final URL's utm_medium, from
 // utmMediumFor(kind).
 func precomputeAdGroupAdInputs(in CampaignInput, medium string) (finalURL string, ad adPlan, adGroupName string, keywords []Keyword, audienceSegments []string, err error) {
-	finalURL, err = buildAdFinalURL(medium, in.RegistrationURL, in.EventSlug, in.EventName, in.Project, in.utmCampaignFallback())
+	finalURL, err = buildAdFinalURL(in.RegistrationURL, in.finalURLTags(medium, utmContentAd))
 	if err != nil {
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request (invalid destination URL): %w", err)
 	}

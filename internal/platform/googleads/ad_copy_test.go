@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---- pure-logic helpers ----------------------------------------------------
@@ -314,27 +316,34 @@ func strSliceEqual(a, b []string) bool {
 
 // ---- buildAdFinalURL / setIfAbsent -----------------------------------------
 
+// testAdFinalURL is buildAdFinalURL for a Search ad on an input with these name fields and no
+// HubSpot token or utm_term.
+func testAdFinalURL(raw, slug, eventName, project, nameSuffix string) (string, error) {
+	in := CampaignInput{EventSlug: slug, EventName: eventName, Project: project, NameSuffix: nameSuffix}
+	return buildAdFinalURL(raw, in.finalURLTags(utmMediumSearch, utmContentAd))
+}
+
 func TestBuildAdFinalURL(t *testing.T) {
 	t.Run("empty registration URL is an error", func(t *testing.T) {
-		if _, err := buildAdFinalURL(utmMediumSearch, "", "slug", "Event", "Proj", "suffix"); err == nil {
+		if _, err := testAdFinalURL("", "slug", "Event", "Proj", "suffix"); err == nil {
 			t.Error("expected an error for an empty registration URL")
 		}
 	})
 
 	t.Run("invalid scheme is rejected", func(t *testing.T) {
-		if _, err := buildAdFinalURL(utmMediumSearch, "ftp://example.com/register", "slug", "Event", "Proj", "suffix"); err == nil {
+		if _, err := testAdFinalURL("ftp://example.com/register", "slug", "Event", "Proj", "suffix"); err == nil {
 			t.Error("expected an error for a non-http(s) scheme")
 		}
 	})
 
 	t.Run("no host is rejected", func(t *testing.T) {
-		if _, err := buildAdFinalURL(utmMediumSearch, "https:///register", "slug", "Event", "Proj", "suffix"); err == nil {
+		if _, err := testAdFinalURL("https:///register", "slug", "Event", "Proj", "suffix"); err == nil {
 			t.Error("expected an error for a URL with no host")
 		}
 	})
 
 	t.Run("tags utm params using the event slug", func(t *testing.T) {
-		got, err := buildAdFinalURL(utmMediumSearch, "https://example.com/register", "kubecon-na-2026", "KubeCon NA", "CNCF", "brief-1")
+		got, err := testAdFinalURL("https://example.com/register", "kubecon-na-2026", "KubeCon NA", "CNCF", "brief-1")
 		if err != nil {
 			t.Fatalf("buildAdFinalURL: %v", err)
 		}
@@ -349,13 +358,13 @@ func TestBuildAdFinalURL(t *testing.T) {
 		if q.Get("utm_campaign") != "kubecon-na-2026" {
 			t.Errorf("utm_campaign = %q, want the event slug", q.Get("utm_campaign"))
 		}
-		if q.Get("utm_content") != "CNCF" {
-			t.Errorf("utm_content = %q, want the project", q.Get("utm_content"))
+		if q.Get("utm_content") != "events-kubecon-na-2026-conv" {
+			t.Errorf("utm_content = %q, want events-<slug>-conv", q.Get("utm_content"))
 		}
 	})
 
 	t.Run("falls back from slug to event name to name suffix", func(t *testing.T) {
-		got, err := buildAdFinalURL(utmMediumSearch, "https://example.com/register", "", "KubeCon NA", "CNCF", "brief-1")
+		got, err := testAdFinalURL("https://example.com/register", "", "KubeCon NA", "CNCF", "brief-1")
 		if err != nil {
 			t.Fatalf("buildAdFinalURL: %v", err)
 		}
@@ -364,7 +373,7 @@ func TestBuildAdFinalURL(t *testing.T) {
 			t.Error("utm_campaign should fall back to a sanitized event name")
 		}
 
-		got, err = buildAdFinalURL(utmMediumSearch, "https://example.com/register", "", "", "CNCF", "brief-1")
+		got, err = testAdFinalURL("https://example.com/register", "", "", "CNCF", "brief-1")
 		if err != nil {
 			t.Fatalf("buildAdFinalURL: %v", err)
 		}
@@ -375,7 +384,7 @@ func TestBuildAdFinalURL(t *testing.T) {
 	})
 
 	t.Run("overwrites utm_source and utm_medium but preserves other params", func(t *testing.T) {
-		got, err := buildAdFinalURL(utmMediumSearch, "https://example.com/register?utm_source=newsletter&utm_medium=email&ref=abc", "slug", "Event", "Proj", "suffix")
+		got, err := testAdFinalURL("https://example.com/register?utm_source=newsletter&utm_medium=email&ref=abc", "slug", "Event", "Proj", "suffix")
 		if err != nil {
 			t.Fatalf("buildAdFinalURL: %v", err)
 		}
@@ -394,6 +403,103 @@ func TestBuildAdFinalURL(t *testing.T) {
 			t.Errorf("utm_campaign = %q, want slug", q.Get("utm_campaign"))
 		}
 	})
+}
+
+// TestBuildTaggedFinalURL_HubSpotTokenTermAndContent (#736): with a HubSpot token every Google
+// destination carries it as utm_campaign, encoded once, plus the campaign name as utm_term and a
+// utm_content naming the kind of destination.
+func TestBuildTaggedFinalURL_HubSpotTokenTermAndContent(t *testing.T) {
+	in := CampaignInput{
+		EventSlug: "kubecon-cloudnativecon-north-america-2027",
+		EventName: "KubeCon + CloudNativeCon North America 2027",
+		Project:   "cncf",
+		HSToken:   "52245355-Open%20Source%20Summit%20Europe%202027",
+		utmTerm:   "events_kubecon-+-cloudnativecon-north-america-2027_na",
+	}
+
+	t.Run("the ad carries the token once-encoded, the term and events-<slug>-conv", func(t *testing.T) {
+		got, err := buildAdFinalURL("https://events.example/kc/", in.finalURLTags(utmMediumSearch, utmContentAd))
+		if err != nil {
+			t.Fatalf("buildAdFinalURL: %v", err)
+		}
+		u, _ := url.Parse(got)
+		if !strings.Contains(u.RawQuery, "utm_campaign=52245355-Open%20Source%20Summit%20Europe%202027") {
+			t.Errorf("final URL %s; want the token as sent, not escaped a second time", got)
+		}
+		q := u.Query()
+		if q.Get("utm_term") != in.utmTerm {
+			t.Errorf("utm_term = %q, want %q", q.Get("utm_term"), in.utmTerm)
+		}
+		if q.Get("utm_content") != "events-kubecon-cloudnativecon-north-america-2027-conv" {
+			t.Errorf("utm_content = %q, want events-<slug>-conv", q.Get("utm_content"))
+		}
+	})
+
+	t.Run("each extension names itself in utm_content", func(t *testing.T) {
+		for kind, want := range map[string]string{
+			utmContentSitelink:  "sitelink-kubecon-cloudnativecon-north-america-2027",
+			utmContentPromotion: "promotion-kubecon-cloudnativecon-north-america-2027",
+			utmContentPrice:     "price-kubecon-cloudnativecon-north-america-2027",
+		} {
+			got, err := buildTaggedFinalURL(kind+" destination URL", "https://events.example/kc/schedule", in.finalURLTags(utmMediumSearch, kind))
+			if err != nil {
+				t.Fatalf("%s: %v", kind, err)
+			}
+			u, _ := url.Parse(got)
+			if c := u.Query().Get("utm_content"); c != want {
+				t.Errorf("%s utm_content = %q, want %q", kind, c, want)
+			}
+			if !strings.Contains(u.RawQuery, "utm_campaign=52245355-Open%20Source%20Summit%20Europe%202027") {
+				t.Errorf("%s final URL %s; want the token", kind, got)
+			}
+		}
+	})
+
+	t.Run("the token replaces the URL's utm_campaign; its own utm_term and utm_content stay", func(t *testing.T) {
+		got, err := buildAdFinalURL("https://events.example/kc/?utm_campaign=old&utm_term=mine&utm_content=hero", in.finalURLTags(utmMediumSearch, utmContentAd))
+		if err != nil {
+			t.Fatalf("buildAdFinalURL: %v", err)
+		}
+		u, _ := url.Parse(got)
+		q := u.Query()
+		if vs := q["utm_campaign"]; len(vs) != 1 || vs[0] != "52245355-Open Source Summit Europe 2027" {
+			t.Errorf("utm_campaign = %q, want only the token", vs)
+		}
+		if q.Get("utm_term") != "mine" || q.Get("utm_content") != "hero" {
+			t.Errorf("utm_term = %q, utm_content = %q; want the URL's own values kept", q.Get("utm_term"), q.Get("utm_content"))
+		}
+	})
+
+	t.Run("without a slug or event name utm_content is the project, as before", func(t *testing.T) {
+		if got := utmContentFor(utmContentAd, "", "", "cncf"); got != "cncf" {
+			t.Errorf("utmContentFor = %q, want cncf", got)
+		}
+		if got := utmContentFor(utmContentAd, "", "KubeCon Japan", "cncf"); got != "events-kubecon-japan-conv" {
+			t.Errorf("utmContentFor = %q, want the event name made URL-safe", got)
+		}
+	})
+}
+
+// TestPreflight_UTMTermIsTheCampaignName (#736): the preflight sets utm_term from the composed
+// campaign name, so a caller-built CampaignInput never needs to.
+func TestPreflight_UTMTermIsTheCampaignName(t *testing.T) {
+	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
+	in := CampaignInput{
+		EventName:       "KubeCon NA 2026",
+		EventSlug:       "kubecon-na-2026",
+		Project:         "cncf",
+		Budget:          50,
+		RegistrationURL: "https://events.example/kc",
+		NameSuffix:      "brief-1",
+	}
+	pf, err := c.preflightCampaignKind(campaignKindSearch, in)
+	if err != nil {
+		t.Fatalf("preflightCampaignInput: %v", err)
+	}
+	u, _ := url.Parse(pf.finalURL)
+	if got, want := u.Query().Get("utm_term"), utm.CampaignNameTerm(ComposeName(campaignKindSearch, in)); got == "" || got != want {
+		t.Errorf("utm_term = %q, want %q", got, want)
+	}
 }
 
 func TestRedactURLForError(t *testing.T) {
@@ -422,7 +528,7 @@ func TestRedactURLForError(t *testing.T) {
 
 func TestBuildAdFinalURL_RejectsUserinfoAndMalformedQuery(t *testing.T) {
 	t.Run("embedded userinfo is rejected", func(t *testing.T) {
-		_, err := buildAdFinalURL(utmMediumSearch, "https://user:pass@example.com/register", "slug", "Event", "Proj", "suffix") // secretlint-disable-line -- fixture asserting embedded userinfo is rejected, not a real credential
+		_, err := testAdFinalURL("https://user:pass@example.com/register", "slug", "Event", "Proj", "suffix") // secretlint-disable-line -- fixture asserting embedded userinfo is rejected, not a real credential
 		if err == nil {
 			t.Fatal("expected an error for a registration URL with embedded userinfo")
 		}
@@ -435,7 +541,7 @@ func TestBuildAdFinalURL_RejectsUserinfoAndMalformedQuery(t *testing.T) {
 	})
 
 	t.Run("malformed query is rejected rather than silently dropped", func(t *testing.T) {
-		_, err := buildAdFinalURL(utmMediumSearch, "https://example.com/register?%zz", "slug", "Event", "Proj", "suffix")
+		_, err := testAdFinalURL("https://example.com/register?%zz", "slug", "Event", "Proj", "suffix")
 		if err == nil {
 			t.Fatal("expected an error for a malformed query string")
 		}

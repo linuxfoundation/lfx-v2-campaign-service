@@ -4885,6 +4885,18 @@ an error, which keeps the reuse. A row with no `PlatformCampaignID` never reache
 `hubspot_upstream_gone_test.go`, because a signature drift would otherwise make the orchestrator's
 type assertion fail silently and bring the bug back.
 
+## Google Ads: is a created campaign still there? (`UpstreamGone`)
+
+`GoogleAdsDispatcher` implements `service.UpstreamPresenceChecker` too (#737), so a campaign
+removed in Google Ads no longer holds its brief's slot. `UpstreamGone` is `(true, nil)` only when
+`googleads.GetCampaign` returns its clean absence `(nil, nil)`: no campaign with that id, or a
+REMOVED one, which the query excludes server-side. It reads under the customer the campaign was
+created in, with the same guards as `ReadSettings`, before any request: a row recording no
+creating customer (`ErrCampaignProvenanceUnknown` joined with `ErrCampaignAccountMismatch`) and a
+connection that now resolves to another customer (`ErrCampaignAccountMismatch`). Every other
+failure is an error, which keeps the reuse. Asserted at compile time in
+`googleads_upstream_gone_test.go`.
+
 ## Microsoft keyword levers (LFXV2-2665)
 
 `microsoft_keywords.go` gives `MicrosoftDispatcher` two mutating capabilities on a live

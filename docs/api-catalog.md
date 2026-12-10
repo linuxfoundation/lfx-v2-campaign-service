@@ -2353,8 +2353,14 @@ promotion and price-offering destination, and on Performance Max each sitelink d
 (#461) — carry `utm_source=google` and a per-channel
 `utm_medium`: `paid-search` on Search, `display` on Demand Gen, Display and Video, and `cpc` on
 Performance Max (it was `cpc` on every channel before). Both are set unconditionally,
-replacing any `utm_source` or `utm_medium` the caller's URL carried; `utm_campaign`
-(event-level) and `utm_content` keep a value the caller's URL already has.
+replacing any `utm_source` or `utm_medium` the caller's URL carried. Since #736 they also
+carry the request's top-level `hsToken` (else the brief's) as `utm_campaign`, written as sent
+(encoded once) and replacing any `utm_campaign` the caller's URL carried; with no token
+`utm_campaign` is the event slug, as before, and keeps a value the caller's URL already has.
+`utm_term` is the composed campaign name with each ` | ` as `_` and other whitespace as `-`,
+lower-cased (LinkedIn's rule), and `utm_content` is `events-<event slug>-conv` on the ad and
+`sitelink-`, `promotion-` or `price-<event slug>` on an extension; both keep a value the
+caller's URL already has.
 
 ```
 budget: number                  — Whole units of the account currency (e.g. 2500 = 2500 USD/JPY/…),

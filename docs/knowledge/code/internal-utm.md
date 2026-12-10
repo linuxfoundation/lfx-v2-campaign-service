@@ -133,7 +133,16 @@ HubSpot campaign has.
   gives the same bytes as before.
 - LinkedIn, Meta and Reddit (real and display URLs) use `EncodeQuery`. X's
   `appendUTMToRawQuery` writes `HSTokenQueryValue` for `utm_campaign`. Microsoft appends it after
-  its query (#732). Google does not send the token.
+  its query (#732). Google's `buildTaggedFinalURL` uses `EncodeQuery` on the ad and on every
+  sitelink, promotion and price URL (#736).
+
+## The campaign name as utm_term (#736)
+
+`term.go`'s `CampaignNameTerm` is the `utm_term` LinkedIn and Google ads carry: the campaign
+name with each ` | ` as `_`, every other run of whitespace as `-`, lower-cased
+(`Events | KubeCon Japan 2026 | APAC` gives `events_kubecon-japan-2026_apac`). It was LinkedIn's
+inline rule. One helper keeps the two platforms from drifting. Other characters (`+`, `&`) are
+left to the caller's query encoder to escape.
 
 ## Best-effort at the dispatcher
 

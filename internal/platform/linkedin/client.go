@@ -2895,9 +2895,7 @@ func BuildUTMURL(baseURL, hsToken, campaignName string, variantIndex int) string
 // buildUTMURLWithContent is BuildUTMURL with the utm_content value given: "variant-<n>" for a
 // variant, "card-<k>" for a carousel card (#665).
 func buildUTMURLWithContent(baseURL, hsToken, campaignName, content string) string {
-	term := strings.ReplaceAll(campaignName, " | ", "_")
-	term = strings.Join(strings.Fields(term), "-")
-	term = strings.ToLower(term)
+	term := utm.CampaignNameTerm(campaignName)
 
 	u, err := url.Parse(baseURL)
 	if err != nil {
