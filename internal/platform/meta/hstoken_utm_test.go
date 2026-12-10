@@ -17,6 +17,9 @@ var hsTokens = []string{
 
 const hsTokenTestRegURL = "https://events.example/reg/?ref=Acme%20Corp#tickets"
 
+// hsTokenTestBadURL does not parse (`%zz`), so the builder takes its concatenation fallback.
+const hsTokenTestBadURL = "https://events.example/%zz"
+
 // TestBuildUTMURL_HSTokenEncodedOnce (#734): the click URL and its display copy carry the token
 // as sent, not escaped again; without a token both are byte for byte what they were before.
 func TestBuildUTMURL_HSTokenEncodedOnce(t *testing.T) {
@@ -34,6 +37,13 @@ func TestBuildUTMURL_HSTokenEncodedOnce(t *testing.T) {
 		for _, c := range []struct{ got, want string }{{buildUTMURL(in, 0), tc.wantClick}, {displayMetaUTMURL(in, 0), tc.wantDisplay}} {
 			if c.got != c.want || strings.Contains(c.got, "%25") {
 				t.Errorf("%s:\n got %s\nwant %s", tc.name, c.got, c.want)
+			}
+		}
+		if tc.token != "" {
+			// An unparseable base takes the concatenation fallback, which must not re-escape either.
+			in.RegistrationURL = hsTokenTestBadURL
+			if got := buildUTMURL(in, 0); !strings.Contains(got, "utm_campaign="+tc.token) || strings.Contains(got, "%25") {
+				t.Errorf("%s: fallback URL %s", tc.name, got)
 			}
 		}
 	}

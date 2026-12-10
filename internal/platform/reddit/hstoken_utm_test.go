@@ -4,6 +4,7 @@
 package reddit
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -16,6 +17,9 @@ var hsTokens = []string{
 }
 
 const hsTokenTestRegURL = "https://events.example/reg/?ref=Acme%20Corp#tickets"
+
+// hsTokenTestBadURL does not parse (`%zz`), so the builder takes its concatenation fallback.
+const hsTokenTestBadURL = "https://events.example/%zz"
 
 // TestBuildRedditUTMURL_HSTokenEncodedOnce (#734): the click URL, its display copy and a carousel
 // card's destination carry the token as sent, not escaped again; without a token all three are
@@ -34,10 +38,29 @@ func TestBuildRedditUTMURL_HSTokenEncodedOnce(t *testing.T) {
 	}
 	for _, tc := range rows {
 		in := CampaignInput{RegistrationURL: hsTokenTestRegURL, EventName: "OSS EU", EventSlug: "oss-eu", HSToken: tc.token}
-		card := buildRedditUTMURLFrom("https://events.example/card", carouselCardUTM(in, 1), in.HSToken)
+		in.CarouselCards = make([]CarouselCard, 2)
+		for i := range in.CarouselCards {
+			in.CarouselCards[i] = CarouselCard{
+				ImageURLSource: func(context.Context) (string, error) { return lateThumb, nil },
+				Headline:       "Card",
+				DestinationURL: "https://events.example/card",
+			}
+		}
+		cards, err := resolveCarouselCards(context.Background(), in)
+		if err != nil || len(cards) != 2 {
+			t.Fatalf("%s: resolveCarouselCards = %d card(s), %v", tc.name, len(cards), err)
+		}
+		card := cards[1].DestinationURL
 		for _, c := range []struct{ got, want string }{{buildRedditUTMURL(in, 0), tc.wantClick}, {displayRedditUTMURL(in, 0), tc.wantDisplay}, {card, tc.wantCard}} {
 			if c.got != c.want || strings.Contains(c.got, "%25") {
 				t.Errorf("%s:\n got %s\nwant %s", tc.name, c.got, c.want)
+			}
+		}
+		if tc.token != "" {
+			// An unparseable base takes the concatenation fallback, which must not re-escape either.
+			got := buildRedditUTMURLFrom(hsTokenTestBadURL, redditUTMParams(in, 0), in.HSToken)
+			if !strings.Contains(got, "utm_campaign="+tc.token) || strings.Contains(got, "%25") {
+				t.Errorf("%s: fallback URL %s", tc.name, got)
 			}
 		}
 	}
