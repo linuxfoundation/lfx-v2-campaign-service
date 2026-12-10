@@ -231,6 +231,11 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   deadlocks (Postgres aborts one with `40P01` — observed live when the adopt took the slot lock
   AFTER its brief `FOR UPDATE`; with no adopt lock at all there is no wait edge and no cycle,
   only the unserialized race the lock exists to close).
+  The adopt's check covers an adopt that comes second. For an adopt that comes FIRST, between a
+  create's slot read and its claim of a higher version, `ClaimNewCampaignVersion` takes a
+  `domain.SlotSeen` and, under the lock, compares the slot's latest live row at any other
+  version (`slotLatestOtherLiveQuery`) with the one the read saw; a different row refuses the
+  claim with `domain.ErrSlotChangedSinceRead` and is handed back (#740).
   The two-int lock form keeps these keys out of the bigint space `hashCampaignID`'s session
   locks use; a hash collision between two slots only serializes them. Nothing does platform I/O
   under the lock.

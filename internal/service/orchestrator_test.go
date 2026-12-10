@@ -550,11 +550,31 @@ func slotVersionKey(briefID string, platform model.Provider, variant string, slo
 // ClaimNewCampaignVersion mirrors the real check: a version a deleted row holds and no live row
 // does is refused. deletedSlotVersions holds the HIGHEST deleted version per slot, so a version at
 // or below it with no live row stands in for "held by a deleted row".
-func (r *fakeCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
+func (r *fakeCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
 	if r.slotVersionUsed(briefID, platform, variant, slotVersion) {
 		return false, nil, domain.ErrSlotVersionUsed
 	}
+	if unseen := r.unseenLiveRow(briefID, platform, variant, slotVersion, seen); unseen != nil {
+		return false, unseen, domain.ErrSlotChangedSinceRead
+	}
 	return r.ClaimCampaignDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels)
+}
+
+// unseenLiveRow is ClaimNewCampaignVersion's #740 refusal: with a seen, the slot's latest live row
+// at another version must be the one seen names. The fake holds only the latest live row per slot,
+// which is the one the real check compares.
+func (r *fakeCampaignRepo) unseenLiveRow(briefID string, platform model.Provider, variant string, slotVersion int, seen *domain.SlotSeen) *model.Campaign {
+	if seen == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cur, err := r.latestLiveLocked(briefID, platform, variant)
+	if err != nil || cur.Status == model.CampaignStatusDeleted ||
+		model.NormalizeSlotVersion(cur.SlotVersion) == model.NormalizeSlotVersion(slotVersion) || cur.ID == seen.LatestLiveID {
+		return nil
+	}
+	return cur
 }
 
 // slotVersionUsed is ClaimNewCampaignVersion's refusal: a version a deleted row holds and no live
@@ -1790,9 +1810,12 @@ func (r *claimCountingCampaignRepo) ClaimCampaignDispatch(ctx context.Context, p
 }
 
 // ClaimNewCampaignVersion counts too: a versioned platform claims through it (#737).
-func (r *claimCountingCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, p model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
+func (r *claimCountingCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, p model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
 	if r.slotVersionUsed(briefID, p, variant, slotVersion) {
 		return false, nil, domain.ErrSlotVersionUsed
+	}
+	if unseen := r.unseenLiveRow(briefID, p, variant, slotVersion, seen); unseen != nil {
+		return false, unseen, domain.ErrSlotChangedSinceRead
 	}
 	return r.ClaimCampaignDispatch(ctx, projectID, briefID, p, variant, slotVersion, jobID, by, labels)
 }

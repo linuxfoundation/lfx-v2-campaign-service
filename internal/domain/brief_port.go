@@ -252,7 +252,11 @@ type CampaignReader interface {
 	// deleted after this request read the slot; the live-row index would admit a second row there,
 	// recomposing the deleted campaign's upstream name. A live row at the version is handed back as
 	// ClaimCampaignDispatch does. A plain create keeps ClaimCampaignDispatch.
-	ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (claimed bool, row *model.Campaign, err error)
+	//
+	// seen, when non-nil, adds a second check under the lock: the latest live row at any version
+	// other than slotVersion must be seen.LatestLiveID ("" for none). Otherwise the claim writes
+	// nothing and returns that row with ErrSlotChangedSinceRead (#740). nil skips the check.
+	ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *SlotSeen) (claimed bool, row *model.Campaign, err error)
 	// DeleteDispatchClaim removes the still-'pending' claim row jobID took on (brief,
 	// platform, variant, slot version) so the slot can be retried after a dispatch fails
 	// before the upstream campaign is created. It only deletes rows still in 'pending'
@@ -438,6 +442,14 @@ type CampaignWriter interface {
 	// rather than whoever last edited it; nil (an unauthenticated, system-initiated
 	// delete) leaves the column at its previous value rather than clearing it.
 	DeleteCampaign(ctx context.Context, projectID, briefID, id string, expectedVersion int64, by *model.Actor, indexPayload CampaignIndexPayloadFunc) error
+}
+
+// SlotSeen is what a create read of its campaign slot before it claimed a version there, for
+// ClaimNewCampaignVersion to check under the slot lock (#740). LatestLiveID is the id of the latest
+// live campaign the read returned at a version other than the one being claimed, or "" when the
+// read found none.
+type SlotSeen struct {
+	LatestLiveID string
 }
 
 // CampaignRepository is the full persistence port for campaigns.

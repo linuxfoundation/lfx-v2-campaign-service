@@ -779,3 +779,33 @@ func TestOrchestrator_APlainCreateOnAnEmptySlotDoesNotReclaimAConcurrentlyDelete
 		t.Errorf("result = %s, want it reported as skipped", j.Result)
 	}
 }
+
+// An adopt that binds slot 1 after a plain create read the emptied slot is this create's answer:
+// the claim of version 2 refuses under the slot lock and the adopted campaign is reused, never
+// created beside (#740).
+func TestOrchestrator_AnAdoptAfterTheReadIsReusedNotDuplicated(t *testing.T) {
+	jobs := newFakeJobRepo()
+	key := slotKey("b1", model.ProviderGoogleAds, model.VariantDefault)
+	camps := &fakeCampaignRepo{deletedSlotVersions: map[string]int{key: 1}}
+	camps.afterSlotRead = func() {
+		camps.afterSlotRead = nil
+		camps.mu.Lock()
+		defer camps.mu.Unlock()
+		camps.existing = map[string]*model.Campaign{key: {
+			ID: "adopted-row", BriefID: "b1", ProjectID: "cncf", Platform: model.ProviderGoogleAds,
+			Variant: model.VariantDefault, SlotVersion: model.FirstSlotVersion,
+			Status: model.CampaignStatusCreated, PlatformCampaignID: "740740",
+		}}
+	}
+	disp := &slotRecordingDispatcher{}
+	orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+
+	j := startAndWait(t, orch, jobs, StartOptions{})
+
+	if got := disp.seen(); len(got) != 0 {
+		t.Fatalf("dispatcher saw slot versions %v, want none: an adopt bound the slot after the read", got)
+	}
+	if result := string(j.Result); !strings.Contains(result, `"reused":true`) || !strings.Contains(result, `"campaign_id":"740740"`) {
+		t.Errorf("result = %s, want the adopted campaign 740740 reused", result)
+	}
+}

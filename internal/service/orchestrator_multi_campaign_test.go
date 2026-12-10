@@ -175,9 +175,12 @@ func (r *relabellingClaimRepo) ClaimCampaignDispatch(ctx context.Context, projec
 }
 
 // ClaimNewCampaignVersion relabels too: a versioned platform claims through it (#737).
-func (r *relabellingClaimRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, p model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
+func (r *relabellingClaimRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, p model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
 	if r.slotVersionUsed(briefID, p, variant, slotVersion) {
 		return false, nil, domain.ErrSlotVersionUsed
+	}
+	if unseen := r.unseenLiveRow(briefID, p, variant, slotVersion, seen); unseen != nil {
+		return false, unseen, domain.ErrSlotChangedSinceRead
 	}
 	return r.ClaimCampaignDispatch(ctx, projectID, briefID, p, variant, slotVersion, jobID, by, labels)
 }
