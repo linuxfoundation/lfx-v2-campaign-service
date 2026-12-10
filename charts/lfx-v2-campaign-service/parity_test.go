@@ -650,41 +650,15 @@ func assertProjectAPIAuthz(t *testing.T, ruleset string) {
 	assertRuleBlockAuthz(t, block, projectAPIRuleID, "campaign_manager")
 }
 
-// accountScopeGuard is the condition under which project-api adds global_marketing_ops to
-// campaign_manager: an account-monitor request carrying any `scope` key (#672).
-const accountScopeGuard = `Request.URL.Path.endsWith("/account-monitor") && "scope" in Request.URL.Query()'`
-
-// assertAccountScopeAuthz pins project-api's two account-scope openfga_check entries (#672):
-// global_marketing_ops, one per slug/UUID branch with that branch's object, each guarded on
-// accountScopeGuard. It returns the block without them, for the campaign_manager pinning.
+// assertAccountScopeAuthz pins that project-api adds NOTHING to campaign_manager for the
+// account monitors' scope=account read (#748): no openfga_check entry guarded on the request's
+// query. Before #748 two such entries required global_marketing_ops. It returns the block as is.
 func assertAccountScopeAuthz(t *testing.T, block string) string {
 	t.Helper()
-	var scoped []string
 	for _, e := range openfgaCheckEntries(t, block) {
 		if strings.Contains(e, "Request.URL.Query()") {
-			scoped = append(scoped, e)
+			t.Errorf("project-api must not gate scope=account on a further relation (#748):\n%s", e)
 		}
-	}
-	if len(scoped) != 2 {
-		t.Fatalf("project-api must have exactly 2 account-scope openfga_check entries, got %d:\n%s", len(scoped), block)
-	}
-	var slug, uuid bool
-	for _, e := range scoped {
-		if !strings.Contains(e, accountScopeGuard) || !strings.Contains(e, "relation: global_marketing_ops\n") {
-			t.Errorf("account-scope entry must be guarded on %s and check global_marketing_ops:\n%s", accountScopeGuard, e)
-		}
-		switch {
-		case strings.Contains(e, `if: '!Request.URL.Captures.projectId.matches(`) && strings.Contains(e, ".Outputs.project_slug_resolver_contextualizer.uid"):
-			slug = true
-		case strings.Contains(e, `if: 'Request.URL.Captures.projectId.matches(`) && strings.Contains(e, "object: \"project:{{- .Request.URL.Captures.projectId -}}\""):
-			uuid = true
-		default:
-			t.Errorf("account-scope entry must pair its branch guard with that branch's object:\n%s", e)
-		}
-		block = strings.Replace(block, e, "", 1)
-	}
-	if !slug || !uuid {
-		t.Errorf("account-scope entries must cover both the slug and the UUID branch:\n%s", strings.Join(scoped, "\n"))
 	}
 	return block
 }

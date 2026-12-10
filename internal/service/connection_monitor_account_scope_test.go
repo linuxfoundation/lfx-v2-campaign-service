@@ -4,7 +4,6 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,10 +17,8 @@ import (
 )
 
 // The account monitors' scope=account read (#672): every campaign on the account, labeled with
-// the project that recorded it, for global_marketing_ops only and only while the flag is on.
-//
-// These tests inject the checker themselves; container_test's
-// TestNewConnectionService_InjectsMarketingOpsChecker covers the container's wiring.
+// the project that recorded it, while the flag is on. Since #748 any caller the gateway admits on
+// the project (campaign_manager) may ask for it.
 
 func TestAdmitAccountWideMonitor(t *testing.T) {
 	scope := strPtr(monitorScopeAccount)
@@ -29,62 +26,31 @@ func TestAdmitAccountWideMonitor(t *testing.T) {
 		name    string
 		flag    string
 		scope   *string
-		checker MarketingOpsChecker
-		ctx     context.Context
 		want    bool
-		wantErr any
+		wantErr bool
 	}{
-		{name: "no scope keeps the project read, whatever the flag", flag: "", scope: nil, ctx: context.Background()},
-		{name: "flag off is 400", flag: "false", scope: scope, checker: &fakeMarketingOps{allow: true}, ctx: ctxWithActor(testActor), wantErr: &conn.BadRequestError{}},
-		{name: "flag not exactly true is 400", flag: "TRUE", scope: scope, checker: &fakeMarketingOps{allow: true}, ctx: ctxWithActor(testActor), wantErr: &conn.BadRequestError{}},
-		{name: "unknown scope is 400", flag: "true", scope: strPtr("project"), checker: &fakeMarketingOps{allow: true}, ctx: ctxWithActor(testActor), wantErr: &conn.BadRequestError{}},
-		{name: "no checker is 503", flag: "true", scope: scope, ctx: ctxWithActor(testActor), wantErr: &conn.ConnServiceUnavailableError{}},
-		{name: "no actor is 503", flag: "true", scope: scope, checker: &fakeMarketingOps{allow: true}, ctx: context.Background(), wantErr: &conn.ConnServiceUnavailableError{}},
-		{name: "check failure is 503", flag: "true", scope: scope, checker: &fakeMarketingOps{err: errors.New("nats down")}, ctx: ctxWithActor(testActor), wantErr: &conn.ConnServiceUnavailableError{}},
-		{name: "denial is 403", flag: "true", scope: scope, checker: &fakeMarketingOps{}, ctx: ctxWithActor(testActor), wantErr: &conn.ForbiddenError{}},
-		{name: "grant admits", flag: "true", scope: scope, checker: &fakeMarketingOps{allow: true}, ctx: ctxWithActor(testActor), want: true},
+		{name: "no scope keeps the project read, whatever the flag", flag: "", scope: nil},
+		{name: "flag off is 400", flag: "false", scope: scope, wantErr: true},
+		{name: "flag not exactly true is 400", flag: "TRUE", scope: scope, wantErr: true},
+		{name: "unknown scope is 400", flag: "true", scope: strPtr("project"), wantErr: true},
+		// #748: no role beyond the gateway's campaign_manager is required.
+		{name: "flag on admits any caller the gateway admitted", flag: "true", scope: scope, want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, tc.flag)
 			svc := NewConnectionService(&mockConnectionRepo{}, &mockEncryptor{})
-			svc.SetMarketingOpsChecker(tc.checker)
-			got, err := svc.admitAccountWideMonitor(tc.ctx, "tlf", tc.scope)
+			got, err := svc.admitAccountWideMonitor(tc.scope)
 			if got != tc.want {
 				t.Errorf("admitted = %v, want %v", got, tc.want)
 			}
-			switch want := tc.wantErr.(type) {
-			case nil:
-				if err != nil {
-					t.Fatalf("err = %v, want nil", err)
-				}
-			case *conn.BadRequestError:
-				if !errors.As(err, &want) {
-					t.Fatalf("err = %T %v, want 400", err, err)
-				}
-			case *conn.ConnServiceUnavailableError:
-				if !errors.As(err, &want) {
-					t.Fatalf("err = %T %v, want 503", err, err)
-				}
-			case *conn.ForbiddenError:
-				if !errors.As(err, &want) {
-					t.Fatalf("err = %T %v, want 403", err, err)
-				}
+			var bad *conn.BadRequestError
+			if tc.wantErr != errors.As(err, &bad) {
+				t.Fatalf("err = %T %v, want 400: %v", err, err, tc.wantErr)
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("err = %v, want nil", err)
 			}
 		})
-	}
-}
-
-// The check is asked about the requested project and the authenticated user, nothing else.
-func TestAdmitAccountWideMonitor_ChecksProjectAndActor(t *testing.T) {
-	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
-	ops := &fakeMarketingOps{allow: true}
-	svc := NewConnectionService(&mockConnectionRepo{}, &mockEncryptor{})
-	svc.SetMarketingOpsChecker(ops)
-	if _, err := svc.admitAccountWideMonitor(ctxWithActor(testActor), "cncf", strPtr(monitorScopeAccount)); err != nil {
-		t.Fatal(err)
-	}
-	if len(ops.calls) != 1 || ops.calls[0] != "cncf|ada" {
-		t.Errorf("checks = %v, want one for cncf|ada", ops.calls)
 	}
 }
 
@@ -107,7 +73,6 @@ func TestMonitorAccount_AccountWideReturnsEveryCampaignLabeled(t *testing.T) {
 			repo.recordedProjects = map[string]string{"c1": "p"}
 			svc := liveScopeService(tc.provider,
 				&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: tc.live}}, repo)
-			svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 
 			got, err := accountWideCall(t, tc.provider, svc, tc.account)
 			if err != nil {
@@ -138,7 +103,6 @@ func TestMonitorAccount_AccountWideMetaDropsUndeliveredPaused(t *testing.T) {
 	repo.recordedProjects = map[string]string{"c1": "p"}
 	svc := liveScopeService(model.ProviderMetaAds,
 		&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: live}}, repo)
-	svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 
 	got, err := accountWideCall(t, model.ProviderMetaAds, svc, "act_1001")
 	if err != nil {
@@ -193,7 +157,6 @@ func TestMonitorAccount_AccountWideLabelFailureFails(t *testing.T) {
 	repo.recordedErr = errors.New("db down")
 	svc := liveScopeService(tc.provider,
 		&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: tc.live}}, repo)
-	svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 	if got, err := accountWideCall(t, tc.provider, svc, tc.account); err == nil {
 		t.Fatalf("read = %v, want an error", campaignIDs(got))
 	}
@@ -206,7 +169,6 @@ func TestMonitorAccount_AccountWideKeepsPrecheck(t *testing.T) {
 	d := &scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: tc.live},
 		precheck: errors.New("malformed account")}
 	svc := liveScopeService(tc.provider, d, scopeRepo([]string{"c1"}, nil))
-	svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 	if _, err := accountWideCall(t, tc.provider, svc, tc.account); err == nil {
 		t.Fatal("want the precheck's error")
 	}
@@ -222,7 +184,6 @@ func TestMonitorTwitter_AccountWide(t *testing.T) {
 	repo := scopeRepo([]string{"c1"}, nil)
 	repo.recordedProjects = map[string]string{"c1": "p"}
 	svc := twitterScopeService(reader, store, repo)
-	svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 	got, err := svc.MonitorTwitterAdsAccount(ctxWithActor(testActor), &conn.MonitorTwitterAdsAccountPayload{
 		ProjectID: "p", AccountID: "18ce54d4x5t", Days: 7, Scope: strPtr(monitorScopeAccount)})
 	if err != nil {
@@ -238,7 +199,6 @@ func TestMonitorTwitter_AccountWideLabelFailureFails(t *testing.T) {
 	repo := scopeRepo([]string{"c1"}, nil)
 	repo.recordedErr = errors.New("db down")
 	svc := twitterScopeService(reader, store, repo)
-	svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 	if _, err := svc.MonitorTwitterAdsAccount(ctxWithActor(testActor), &conn.MonitorTwitterAdsAccountPayload{
 		ProjectID: "p", AccountID: "18ce54d4x5t", Days: 7, Scope: strPtr(monitorScopeAccount)}); err == nil {
 		t.Fatal("want an error")
@@ -309,7 +269,6 @@ func TestMonitorAccount_AccountWideLabelSkipsAnotherAccountsRecord(t *testing.T)
 			repo.recordedOwners = c.owners
 			svc := liveScopeService(tc.provider,
 				&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: tc.live}}, repo)
-			svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 			got, err := accountWideCall(t, tc.provider, svc, tc.account)
 			if err != nil {
 				t.Fatal(err)
@@ -370,7 +329,6 @@ func TestMonitorAccount_AccountWideLabelKeepsUnknownProvenance(t *testing.T) {
 			repo.recordedOwners = c.owners
 			d := unknownProvenanceDispatcher{&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: tc.live}}}
 			svc := liveScopeService(tc.provider, d, repo)
-			svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 			got, err := accountWideCall(t, tc.provider, svc, tc.account)
 			if err != nil {
 				t.Fatal(err)
@@ -468,7 +426,6 @@ func TestMonitorAccount_AccountWideFailsWithoutAProvenanceClassifier(t *testing.
 		t.Fatal("fixture must not implement AccountMonitorProvenanceClassifier")
 	}
 	svc := liveScopeService(tc.provider, d, repo)
-	svc.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 	got, err := accountWideCall(t, tc.provider, svc, tc.account)
 	if err == nil {
 		t.Fatalf("read = %v, want an error: rows would be labelled without provenance (c2 by a foreign record)", campaignIDs(got))

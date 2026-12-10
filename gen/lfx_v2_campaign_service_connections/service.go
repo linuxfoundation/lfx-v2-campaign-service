@@ -1519,13 +1519,6 @@ type DeleteTwitterAdsPayload struct {
 	ProjectID string
 }
 
-type ForbiddenError struct {
-	// HTTP status code
-	Code string
-	// Error message
-	Message string
-}
-
 // GetGoogleAdsAudiencePayload is the payload type of the
 // lfx-v2-campaign-service-connections service get-google-ads-audience method.
 type GetGoogleAdsAudiencePayload struct {
@@ -3281,12 +3274,11 @@ type MonitorGoogleAdsAccountPayload struct {
 	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
 	// rules hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3319,12 +3311,11 @@ type MonitorLinkedinAdsAccountPayload struct {
 	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
 	// rules hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3344,12 +3335,11 @@ type MonitorMetaAdsAccountPayload struct {
 	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
 	// rules hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3384,12 +3374,11 @@ type MonitorRedditAdsAccountPayload struct {
 	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
 	// rules hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3410,12 +3399,11 @@ type MonitorTwitterAdsAccountPayload struct {
 	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
 	// rules hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -4268,23 +4256,6 @@ func (e *ConnServiceUnavailableError) ErrorName() string {
 // GoaErrorName returns the error name.
 func (e *ConnServiceUnavailableError) GoaErrorName() string {
 	return "ServiceUnavailable"
-}
-
-// Error returns an error description.
-func (e *ForbiddenError) Error() string {
-	return ""
-}
-
-// ErrorName returns the error name.
-//
-// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
-func (e *ForbiddenError) ErrorName() string {
-	return e.GoaErrorName()
-}
-
-// GoaErrorName returns the error name.
-func (e *ForbiddenError) GoaErrorName() string {
-	return "Forbidden"
 }
 
 // Error returns an error description.

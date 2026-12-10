@@ -998,10 +998,11 @@ app:
     # Opts this deployment IN to the account monitors' scope=account read
     # (#672): every campaign on a shared ad account (Google Ads, Meta, Reddit,
     # X, LinkedIn), whoever created it, each row naming the project that
-    # recorded it. Only global_marketing_ops may ask for it (gateway and
-    # service). It widens the project scoping of lfx-self-serve-ops#897, so it
-    # stays off until that change is agreed; while off, scope=account is
-    # refused with 400. Any value other than "true" is treated as off.
+    # recorded it. Any campaign_manager of the project may ask for it (#748;
+    # global_marketing_ops only before that). It widens the project scoping of
+    # lfx-self-serve-ops#897, as agreed on 11 Dec 2026 for self-serve's
+    # account picker; while off, scope=account is refused with 400. Any value
+    # other than "true" is treated as off.
     ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED:
       value: "false"
 

@@ -7065,16 +7065,6 @@ type MonitorGoogleAdsAccountServiceUnavailableResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
-// MonitorGoogleAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-google-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorGoogleAdsAccountForbiddenResponseBody struct {
-	// HTTP status code
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Error message
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
 // MonitorGoogleAdsAccountInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "monitor-google-ads-account"
 // endpoint HTTP response body for the "InternalServerError" error.
@@ -7145,16 +7135,6 @@ type MonitorLinkedinAdsAccountBadRequestResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "monitor-linkedin-ads-account"
 // endpoint HTTP response body for the "ServiceUnavailable" error.
 type MonitorLinkedinAdsAccountServiceUnavailableResponseBody struct {
-	// HTTP status code
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Error message
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
-// MonitorLinkedinAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-linkedin-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorLinkedinAdsAccountForbiddenResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -7237,16 +7217,6 @@ type MonitorMetaAdsAccountServiceUnavailableResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
-// MonitorMetaAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-meta-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorMetaAdsAccountForbiddenResponseBody struct {
-	// HTTP status code
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Error message
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
 // MonitorMetaAdsAccountInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "monitor-meta-ads-account"
 // endpoint HTTP response body for the "InternalServerError" error.
@@ -7317,16 +7287,6 @@ type MonitorRedditAdsAccountBadRequestResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "monitor-reddit-ads-account"
 // endpoint HTTP response body for the "ServiceUnavailable" error.
 type MonitorRedditAdsAccountServiceUnavailableResponseBody struct {
-	// HTTP status code
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Error message
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
-// MonitorRedditAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-reddit-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorRedditAdsAccountForbiddenResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -7473,16 +7433,6 @@ type MonitorTwitterAdsAccountBadRequestResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "monitor-twitter-ads-account"
 // endpoint HTTP response body for the "ServiceUnavailable" error.
 type MonitorTwitterAdsAccountServiceUnavailableResponseBody struct {
-	// HTTP status code
-	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
-	// Error message
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
-// MonitorTwitterAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-twitter-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorTwitterAdsAccountForbiddenResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -17159,18 +17109,6 @@ func NewMonitorGoogleAdsAccountServiceUnavailable(body *MonitorGoogleAdsAccountS
 	return v
 }
 
-// NewMonitorGoogleAdsAccountForbidden builds a
-// lfx-v2-campaign-service-connections service monitor-google-ads-account
-// endpoint Forbidden error.
-func NewMonitorGoogleAdsAccountForbidden(body *MonitorGoogleAdsAccountForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
-	v := &lfxv2campaignserviceconnections.ForbiddenError{
-		Code:    *body.Code,
-		Message: *body.Message,
-	}
-
-	return v
-}
-
 // NewMonitorGoogleAdsAccountInternalServerError builds a
 // lfx-v2-campaign-service-connections service monitor-google-ads-account
 // endpoint InternalServerError error.
@@ -17284,18 +17222,6 @@ func NewMonitorLinkedinAdsAccountBadRequest(body *MonitorLinkedinAdsAccountBadRe
 // endpoint ServiceUnavailable error.
 func NewMonitorLinkedinAdsAccountServiceUnavailable(body *MonitorLinkedinAdsAccountServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
 	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
-		Code:    *body.Code,
-		Message: *body.Message,
-	}
-
-	return v
-}
-
-// NewMonitorLinkedinAdsAccountForbidden builds a
-// lfx-v2-campaign-service-connections service monitor-linkedin-ads-account
-// endpoint Forbidden error.
-func NewMonitorLinkedinAdsAccountForbidden(body *MonitorLinkedinAdsAccountForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
-	v := &lfxv2campaignserviceconnections.ForbiddenError{
 		Code:    *body.Code,
 		Message: *body.Message,
 	}
@@ -17423,18 +17349,6 @@ func NewMonitorMetaAdsAccountServiceUnavailable(body *MonitorMetaAdsAccountServi
 	return v
 }
 
-// NewMonitorMetaAdsAccountForbidden builds a
-// lfx-v2-campaign-service-connections service monitor-meta-ads-account
-// endpoint Forbidden error.
-func NewMonitorMetaAdsAccountForbidden(body *MonitorMetaAdsAccountForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
-	v := &lfxv2campaignserviceconnections.ForbiddenError{
-		Code:    *body.Code,
-		Message: *body.Message,
-	}
-
-	return v
-}
-
 // NewMonitorMetaAdsAccountInternalServerError builds a
 // lfx-v2-campaign-service-connections service monitor-meta-ads-account
 // endpoint InternalServerError error.
@@ -17548,18 +17462,6 @@ func NewMonitorRedditAdsAccountBadRequest(body *MonitorRedditAdsAccountBadReques
 // endpoint ServiceUnavailable error.
 func NewMonitorRedditAdsAccountServiceUnavailable(body *MonitorRedditAdsAccountServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
 	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
-		Code:    *body.Code,
-		Message: *body.Message,
-	}
-
-	return v
-}
-
-// NewMonitorRedditAdsAccountForbidden builds a
-// lfx-v2-campaign-service-connections service monitor-reddit-ads-account
-// endpoint Forbidden error.
-func NewMonitorRedditAdsAccountForbidden(body *MonitorRedditAdsAccountForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
-	v := &lfxv2campaignserviceconnections.ForbiddenError{
 		Code:    *body.Code,
 		Message: *body.Message,
 	}
@@ -17787,18 +17689,6 @@ func NewMonitorTwitterAdsAccountBadRequest(body *MonitorTwitterAdsAccountBadRequ
 // endpoint ServiceUnavailable error.
 func NewMonitorTwitterAdsAccountServiceUnavailable(body *MonitorTwitterAdsAccountServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
 	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
-		Code:    *body.Code,
-		Message: *body.Message,
-	}
-
-	return v
-}
-
-// NewMonitorTwitterAdsAccountForbidden builds a
-// lfx-v2-campaign-service-connections service monitor-twitter-ads-account
-// endpoint Forbidden error.
-func NewMonitorTwitterAdsAccountForbidden(body *MonitorTwitterAdsAccountForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
-	v := &lfxv2campaignserviceconnections.ForbiddenError{
 		Code:    *body.Code,
 		Message: *body.Message,
 	}
@@ -26617,18 +26507,6 @@ func ValidateMonitorGoogleAdsAccountServiceUnavailableResponseBody(body *Monitor
 	return
 }
 
-// ValidateMonitorGoogleAdsAccountForbiddenResponseBody runs the validations
-// defined on MonitorGoogleAdsAccountForbiddenResponseBody
-func ValidateMonitorGoogleAdsAccountForbiddenResponseBody(body *MonitorGoogleAdsAccountForbiddenResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	return
-}
-
 // ValidateMonitorGoogleAdsAccountInternalServerErrorResponseBody runs the
 // validations defined on MonitorGoogleAdsAccountInternalServerErrorResponseBody
 func ValidateMonitorGoogleAdsAccountInternalServerErrorResponseBody(body *MonitorGoogleAdsAccountInternalServerErrorResponseBody) (err error) {
@@ -26713,18 +26591,6 @@ func ValidateMonitorLinkedinAdsAccountBadRequestResponseBody(body *MonitorLinked
 // validations defined on
 // MonitorLinkedinAdsAccountServiceUnavailableResponseBody
 func ValidateMonitorLinkedinAdsAccountServiceUnavailableResponseBody(body *MonitorLinkedinAdsAccountServiceUnavailableResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	return
-}
-
-// ValidateMonitorLinkedinAdsAccountForbiddenResponseBody runs the validations
-// defined on MonitorLinkedinAdsAccountForbiddenResponseBody
-func ValidateMonitorLinkedinAdsAccountForbiddenResponseBody(body *MonitorLinkedinAdsAccountForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
@@ -26827,18 +26693,6 @@ func ValidateMonitorMetaAdsAccountServiceUnavailableResponseBody(body *MonitorMe
 	return
 }
 
-// ValidateMonitorMetaAdsAccountForbiddenResponseBody runs the validations
-// defined on MonitorMetaAdsAccountForbiddenResponseBody
-func ValidateMonitorMetaAdsAccountForbiddenResponseBody(body *MonitorMetaAdsAccountForbiddenResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	return
-}
-
 // ValidateMonitorMetaAdsAccountInternalServerErrorResponseBody runs the
 // validations defined on MonitorMetaAdsAccountInternalServerErrorResponseBody
 func ValidateMonitorMetaAdsAccountInternalServerErrorResponseBody(body *MonitorMetaAdsAccountInternalServerErrorResponseBody) (err error) {
@@ -26922,18 +26776,6 @@ func ValidateMonitorRedditAdsAccountBadRequestResponseBody(body *MonitorRedditAd
 // ValidateMonitorRedditAdsAccountServiceUnavailableResponseBody runs the
 // validations defined on MonitorRedditAdsAccountServiceUnavailableResponseBody
 func ValidateMonitorRedditAdsAccountServiceUnavailableResponseBody(body *MonitorRedditAdsAccountServiceUnavailableResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	return
-}
-
-// ValidateMonitorRedditAdsAccountForbiddenResponseBody runs the validations
-// defined on MonitorRedditAdsAccountForbiddenResponseBody
-func ValidateMonitorRedditAdsAccountForbiddenResponseBody(body *MonitorRedditAdsAccountForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
@@ -27100,18 +26942,6 @@ func ValidateMonitorTwitterAdsAccountBadRequestResponseBody(body *MonitorTwitter
 // ValidateMonitorTwitterAdsAccountServiceUnavailableResponseBody runs the
 // validations defined on MonitorTwitterAdsAccountServiceUnavailableResponseBody
 func ValidateMonitorTwitterAdsAccountServiceUnavailableResponseBody(body *MonitorTwitterAdsAccountServiceUnavailableResponseBody) (err error) {
-	if body.Code == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	return
-}
-
-// ValidateMonitorTwitterAdsAccountForbiddenResponseBody runs the validations
-// defined on MonitorTwitterAdsAccountForbiddenResponseBody
-func ValidateMonitorTwitterAdsAccountForbiddenResponseBody(body *MonitorTwitterAdsAccountForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
