@@ -405,6 +405,14 @@ func (d *MicrosoftDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	if err != nil {
 		return nil, notCreated(err)
 	}
+	// The HubSpot UTM token (#730) the ad's final URL carries as utm_campaign: the documented
+	// top-level envelope hsToken (docs/api-catalog.md) when the request sets it, the brief's
+	// otherwise, as LinkedIn, Meta, Reddit and X read it. Empty leaves the slug. A wrong-typed
+	// hsToken is a caller error, before anything is created.
+	hsToken, err := requestHSToken(config, bf)
+	if err != nil {
+		return nil, notCreated(err)
+	}
 
 	// The campaign image, when one is requested, is resolved and validated against
 	// Microsoft's limits HERE — before any upstream call — so an unusable or foreign asset
@@ -429,6 +437,7 @@ func (d *MicrosoftDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	in := microsoft.CampaignInput{
 		EventName: bf.EventName,
 		EventSlug: brief.EventSlug,
+		HSToken:   hsToken,
 		// Project is stamped from the AUTHENTICATED project scope (brief.ProjectID), never from
 		// caller JSON — the Project name segment is the data pipeline's attribution join key
 		// (docs/api-catalog.md), so it must be the canonical LFX slug (matches the siblings).

@@ -316,7 +316,16 @@ create is reached. The ad destination and ad copy are validated UP FRONT in
 userinfo, well-formed query; `redactAdURL` for errors; `validateAdCopy` for the copy), so a
 bad URL/copy fails cleanly `(nil, err)` without orphaning a PAUSED campaign or ad group. The
 ad's `FinalUrls` is the registration URL with LFX `utm_*` params SET (`buildAdFinalURL`
-preserves every other query param). `AlreadyExisted` is true only when the campaign, ad
+preserves every other query param). Since #730 `utm_campaign` is the HubSpot UTM token
+(`CampaignInput.HSToken`) when one is set, else the slug: the dispatcher passes the request's
+top-level `hsToken`, else the brief's stored one. The token is appended after the encoded query
+rather than set through `url.Values`, so an already-encoded token (`KubeCon%20EU%202027`) is
+not escaped a second time; only bytes a query value cannot hold are escaped
+(`hsTokenQueryValue`). Without a token the URL is byte for byte the one built before. Because
+the URL is the ad's idempotency key, a retry whose earlier attempt created the ad under the
+slug URL would miss it under the token URL, so `findAdByFinalURL` also checks the slug URL
+(`earlierAdFinalURLs`) against the same response when the token URL matches nothing, and
+reuses that ad as it is (its URL keeps the slug). `AlreadyExisted` is true only when the campaign, ad
 group, AND ad ALL pre-existed (this run created nothing); creating any level makes it false.
 
 ## Keyword targeting + ad-group bid (MS-4)
