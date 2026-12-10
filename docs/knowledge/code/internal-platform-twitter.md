@@ -1588,7 +1588,9 @@ now. When the new name finds nothing, `CreateCampaign` looks up the earlier name
 `twitterCampaignNameFallbacks` lists, newest first: `globalRegionTwitterCampaignName` (the
 pre-#728 shape, region `Global`) and `legacyTwitterCampaignName` (the pre-#587 `Prospecting
 retargeting` shape, also `Global`). It reuses the first that exists under its earlier name, so a
-retry spanning either change does not create a second campaign. The composed name is also the key `findCampaignByName` reuses a
+retry spanning either change does not create a second campaign. The region comes from the request's
+`geoTargets`, not the claimed row, so a retry whose first listed country is in a different region
+composes a different name and is not reused by it, as on LinkedIn. The composed name is also the key `findCampaignByName` reuses a
 campaign by on EVERY create: slot 2's name differs from slot 1's, so it never finds slot 1's
 campaign; its line item is then created (and looked up by name) under slot 2's own campaign, and
 the promoted tweet attaches to that line item. The line-item name carries no token: it is scoped

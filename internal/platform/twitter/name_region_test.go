@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -47,34 +48,40 @@ func TestBuildTwitterCampaignName_Region(t *testing.T) {
 // created under the name it composed then, rather than creating a second one.
 func TestCreateCampaign_RegionNameAndEarlierNames(t *testing.T) {
 	const tail = " | Awareness | Prospecting | Promoted Post | CNCF | MoFU"
+	const (
+		retargetingGlobal = "Events | KubeCon | Global | Awareness | Retargeting #2 | Promoted Post | CNCF | MoFU"
+		retargetingLegacy = "Events | KubeCon | Global | Awareness | Prospecting retargeting #2 | Promoted Post | CNCF | MoFU"
+	)
 	for _, tc := range []struct {
 		name             string
 		geo              []string
 		tactic, slot     string
-		upstream         string // the one campaign name X already holds ("" = none)
-		wantPosted       string // the campaign POST's name ("" = no POST, reused)
+		upstream         []string // the campaign names X already holds, listed as cmp7, cmp8, ...
+		wantPosted       string   // the campaign POST's name ("" = no POST, reused)
 		wantName, wantID string
+		wantLookups      int // campaign name lookups (GET campaigns)
 	}{
 		{name: "Spain, new: created as EMEA", geo: []string{"ES"},
-			wantPosted: "Events | KubeCon | EMEA" + tail, wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp1"},
-		{name: "no countries, new: created as Global",
-			wantPosted: "Events | KubeCon | Global" + tail, wantName: "Events | KubeCon | Global" + tail, wantID: "cmp1"},
-		{name: "Spain, created as EMEA before: reused", geo: []string{"ES"}, upstream: "Events | KubeCon | EMEA" + tail,
-			wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp7"},
-		{name: "Spain, created as Global before #728: reused", geo: []string{"ES"}, upstream: "Events | KubeCon | Global" + tail,
-			wantName: "Events | KubeCon | Global" + tail, wantID: "cmp7"},
+			wantPosted: "Events | KubeCon | EMEA" + tail, wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp1", wantLookups: 2},
+		{name: "no countries, new: created as Global, no fallback lookup",
+			wantPosted: "Events | KubeCon | Global" + tail, wantName: "Events | KubeCon | Global" + tail, wantID: "cmp1", wantLookups: 1},
+		{name: "Spain, created as EMEA before: reused", geo: []string{"ES"}, upstream: []string{"Events | KubeCon | EMEA" + tail},
+			wantName: "Events | KubeCon | EMEA" + tail, wantID: "cmp7", wantLookups: 1},
+		{name: "Spain, created as Global before #728: reused", geo: []string{"ES"}, upstream: []string{"Events | KubeCon | Global" + tail},
+			wantName: "Events | KubeCon | Global" + tail, wantID: "cmp7", wantLookups: 2},
 		// A labelled name tells the two fallbacks apart: an unlabelled one composes the same name
 		// under both.
 		{name: "Spain retargeting, created as Global before #728: reused", geo: []string{"ES"}, tactic: "retargeting", slot: "#2",
-			upstream: "Events | KubeCon | Global | Awareness | Retargeting #2 | Promoted Post | CNCF | MoFU",
-			wantName: "Events | KubeCon | Global | Awareness | Retargeting #2 | Promoted Post | CNCF | MoFU", wantID: "cmp7"},
+			upstream: []string{retargetingGlobal}, wantName: retargetingGlobal, wantID: "cmp7", wantLookups: 2},
 		{name: "Spain retargeting, created before #587: reused", geo: []string{"ES"}, tactic: "retargeting", slot: "#2",
-			upstream: "Events | KubeCon | Global | Awareness | Prospecting retargeting #2 | Promoted Post | CNCF | MoFU",
-			wantName: "Events | KubeCon | Global | Awareness | Prospecting retargeting #2 | Promoted Post | CNCF | MoFU", wantID: "cmp7"},
+			upstream: []string{retargetingLegacy}, wantName: retargetingLegacy, wantID: "cmp7", wantLookups: 3},
+		{name: "both earlier names exist: the newer is reused and the walk stops", geo: []string{"ES"}, tactic: "retargeting", slot: "#2",
+			upstream: []string{retargetingLegacy, retargetingGlobal}, wantName: retargetingGlobal, wantID: "cmp8", wantLookups: 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var mu sync.Mutex
 			var posted []string
+			lookups := 0
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				p := r.URL.Path
 				switch {
@@ -83,10 +90,17 @@ func TestCreateCampaign_RegionNameAndEarlierNames(t *testing.T) {
 					_, _ = w.Write([]byte(countryBody(code, "loc"+code)))
 				case r.Method == http.MethodGet && strings.HasSuffix(p, "/accounts/acc1"):
 					_, _ = w.Write([]byte(`{"data":{"name":"LF Events"}}`))
-				case r.Method == http.MethodGet && strings.HasSuffix(p, "/campaigns") && tc.upstream != "":
-					// X's search narrows by q; the client compares the name exactly, so listing the one
+				case r.Method == http.MethodGet && strings.HasSuffix(p, "/campaigns"):
+					// X's search narrows by q; the client compares the name exactly, so listing every
 					// campaign on every lookup is enough.
-					_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": "cmp7", "name": tc.upstream}}})
+					mu.Lock()
+					lookups++
+					mu.Unlock()
+					data := []map[string]string{}
+					for i, n := range tc.upstream {
+						data = append(data, map[string]string{"id": "cmp" + strconv.Itoa(7+i), "name": n})
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
 				case r.Method == http.MethodGet:
 					_, _ = w.Write([]byte(`{"data":[]}`))
 				case strings.HasSuffix(p, "/targeting_criteria"):
@@ -123,7 +137,11 @@ func TestCreateCampaign_RegionNameAndEarlierNames(t *testing.T) {
 			}
 			mu.Lock()
 			got := append([]string(nil), posted...)
+			gotLookups := lookups
 			mu.Unlock()
+			if gotLookups != tc.wantLookups {
+				t.Errorf("campaign name lookups = %d, want %d", gotLookups, tc.wantLookups)
+			}
 			var want []string
 			if tc.wantPosted != "" {
 				want = []string{tc.wantPosted}
