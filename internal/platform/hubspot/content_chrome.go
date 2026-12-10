@@ -303,10 +303,25 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 		}
 		items = trimmed
 	}
+	// A previous issue's image kept in its slot keeps its key, so no image this write supplies
+	// may take that key, wherever the kept one sits in reading order (imageSlotKey).
+	keptImageKeys := map[string]bool{}
+	for _, it := range items {
+		if it.image != nil && it.image.supplied == nil && it.image.prev != nil {
+			keptImageKeys[it.image.prev.key] = true
+		}
+	}
+	taken := func(key string) bool {
+		if keptImageKeys[key] {
+			return true
+		}
+		_, used := placed[key]
+		return used
+	}
 	bodyToken := ""
 	for _, it := range items {
 		if it.image != nil {
-			sec, outcome, ierr := c.imageSlotSection(it.image, rawWidgets, sectionStyle)
+			sec, outcome, ierr := c.imageSlotSection(it.image, rawWidgets, sectionStyle, taken)
 			if ierr != nil {
 				return nil, kept, fmt.Errorf("hubspot: build email %s image slot %d: %w", id, it.image.slot, ierr)
 			}
@@ -469,8 +484,13 @@ type slotSection struct {
 // (replaceImageWidget, so the module keeps its settings) or as a new module when the previous
 // issue had none for the slot; else the previous issue's module, kept as it was, in its own
 // section when that section held nothing else.
-func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.RawMessage, contentStyle json.RawMessage) (slotSection, BodyImageOutcome, error) {
-	key := imageSlotKey(fill.slot)
+//
+// taken reports a key already placed or held by a kept image; a written slot's key avoids it.
+func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.RawMessage, contentStyle json.RawMessage, taken func(string) bool) (slotSection, BodyImageOutcome, error) {
+	var key string
+	if fill.supplied != nil {
+		key = imageSlotKey(fill.slot, taken)
+	}
 	var out slotSection
 	var written HeaderImage
 	var style json.RawMessage
@@ -495,7 +515,14 @@ func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.Raw
 		return slotSection{}, BodyImageOutcome{}, err
 	}
 	if out.section == nil {
-		if out.section, err = marshalSection(fmt.Sprintf("section-staging-image-%d", fill.slot), fmt.Sprintf("col-image-%d", fill.slot), key, style); err != nil {
+		sectionID, columnID := slotSectionIDs(key)
+		if fill.supplied == nil {
+			// A kept image that shared its section gets one of its own, named for its kept key,
+			// which no written slot can take, so no two sections share an id either.
+			kept := strings.ReplaceAll(key, "_", "-")
+			sectionID, columnID = "section-kept-"+kept, "col-kept-"+kept
+		}
+		if out.section, err = marshalSection(sectionID, columnID, key, style); err != nil {
 			return slotSection{}, BodyImageOutcome{}, err
 		}
 	}
@@ -580,12 +607,17 @@ func isFooterLeadIn(s chromeSection, widgets map[string]chromeWidget) bool {
 // headerEndIndex returns how many leading sections are the header, and the header's image.
 //
 // A header section holds no text, button or divider: it is a view-in-browser line or other
-// template module, or the one image the email opens with. A second image section is content.
+// template module, or the one image the email opens with. A second image section is content, and
+// so is an image this service wrote into a content slot (isSlotImageKey): an issue with no header
+// whose body opened with [Image 1] would otherwise hand that image to the next issue as its header.
 func headerEndIndex(sections []chromeSection, widgets map[string]chromeWidget) (int, *HeaderImage) {
 	var image *HeaderImage
 	for i, s := range sections {
 		hasImage := false
 		for _, key := range s.widgets {
+			if isSlotImageKey(key) {
+				return i, image
+			}
 			switch widgets[key].kind() {
 			case kindRichText, kindButton, kindDivider, kindSocial, kindFooter:
 				return i, image

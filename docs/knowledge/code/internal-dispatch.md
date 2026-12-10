@@ -3416,7 +3416,8 @@ Six things follow from that, each decided in `Dispatch`:
   this issue's own, whatever its file is called. No header supplied keeps the previous issue's.
 - **The previous issue's body images are kept in their slots, and this issue can fill them.**
   `hubspotConfig.bodyImages` (`hubspotBodyImage`: `imageUrl` or `assetId`, `alt`, `link`; at most
-  `maxBodyImages`, newsletter only) names this issue's own image per slot. Stored assets are
+  `maxBodyImages`, newsletter only) names this issue's own image per slot. For a newsletter with
+  `bodyHtml` (the only write that has slots), stored assets are
   resolved PRE-CREATE by `resolveBodyImageAssets` (`hubspot_body_images.go`), under
   `resolveImageAsset`'s rules, the same ones `heroAssetId` takes; `hostBodyImages` then uploads
   each (bytes through `UploadImageBytes`, a URL through `UploadImage`) and
@@ -3425,22 +3426,29 @@ Six things follow from that, each decided in `Dispatch`:
   (`internal/platform/hubspot/content_images.go`). A slot whose image could not be hosted keeps
   the previous issue's and is reported by number (`bodyImageFailureWarning`); slots still holding
   the previous issue's images draw one warning (`keptBodyImagesWarning`) so the operator replaces
-  them in the editor. The A/B variant's body B takes the same images.
+  them in the editor. Any other email, and a newsletter with no `bodyHtml`, ignores `bodyImages`:
+  its asset ids are not checked and nothing is loaded or uploaded for them. The A/B variant takes
+  the same images, against the same slots (see the variant below).
 - **Links are staged as written.** `tagEmailLinks` is skipped for a newsletter unless the config
   names a `utmCampaign`. The parameters it adds are the LF Events convention
   (`utm_medium=LF-Events`), which the warehouse's channel reporting keys on; applied to a brand's
   newsletter it would file its clicks under LF Events. With a named campaign it tags only the
-  modules this dispatch wrote (`isStagedWidgetKey`), never the kept footer's links.
-- **An A/B variant keeps the chrome too.** `createNewsletterABVariant` (`hubspot_newsletter.go`)
-  stands in for `createABTestVariantWithHero` when the issue kept its footer: HubSpot makes the
-  variant as a copy of the content-applied clone, so the brand's header and footer are already
-  its own. The variant's subject is one settings patch (`subjectB`); its preview text or body B,
-  when the config carries one, is written between the kept header and footer by
-  `ReplaceEmailBodyKeepingChrome`, never by the full rebuild (which would have given variant B
-  the standard footer the clone was spared, the reason such a request used to be declined with a
-  warning). With neither, the variant differs by subject alone and no content is written. Link
-  tagging treats the variant as it does the issue: not at all without a named `utmCampaign`, and
-  then only the staged modules, never the kept footer's links.
+  modules this dispatch's writes put in the draft (`KeptChrome.ContentKeys`, returned by
+  `applyNewsletterContent` and `createNewsletterABVariant`), never the kept footer's links. Not a
+  `staging_` prefix: an image kept from a previous issue this service staged carries one too.
+- **An A/B variant keeps the chrome too, and the issue's slots.** A newsletter's variant is created
+  (`createABVariantOf`) from the clone BEFORE the issue's content is written, so it is a copy of
+  the previous issue, exactly what the issue's own write starts from. `createNewsletterABVariant`
+  (`hubspot_newsletter.go`) then gives it the issue's write (`newsletterBodyInput`: the same header
+  image, slot images and button) between the kept header and footer, with `subjectB` as one
+  settings patch, and `bodyHtmlB` / `previewTextB` where set, the issue's otherwise. Created after
+  the issue, it was a copy of the staged issue, whose slots the issue's body had already dropped
+  or reordered, so `[Image N]` resolved to other images and variant B could lose or swap images
+  variant A had, even when only the preview text differed. Never the full rebuild, which would
+  give variant B the standard footer the clone was spared. When the previous issue has no footer
+  to keep, the variant (still created first) gets the same full rebuild as the issue, with B's
+  subject, body and preview text where set. Link tagging treats the variant as it does the issue:
+  not at all without a named `utmCampaign`, and then only the modules its write put there.
 - **The previous issue's recipient settings are stated, not left to HubSpot.** Beside its lists
   an email keeps two settings: "Don't send to unengaged contacts" (`to.suppressGraymail`) and the
   send-frequency cap (`to.limitSendFrequency`). A clone starts with HubSpot's default for the
@@ -3486,7 +3494,7 @@ the picker could have offered.
 
 `NewsletterBrands` and `BrandNewsletters` share one walk, `newsletterWalk`: the portal's most
 recently updated emails, read up to the walk's scan bound (`SearchEmailsMatchingBounded`) with the
-name rule alone as the predicate, and cached per project for `newsletterBrandsTTL` as
+name rule alone as the predicate, and cached per project as
 `cachedNewsletterWalk` (the matched rows, whether the walk was bounded, and the brand listing
 `newsletterBrandsOf` derives from them). On a large portal the walk always stops at its bound, so
 the listing is the brands with a RECENT newsletter, which is what the published contract says. It
@@ -3497,7 +3505,12 @@ The cache is keyed by project but bound to the connection it was read with
 resolved before the cache is consulted, so a project that connects its own portal, replaces it, or
 falls back to the shared one does not keep getting the previous portal's brands. The rows are
 cached, not just the brands, because `BrandNewsletters` used to walk the portal AGAIN for a brand
-the picker had just matched (the larger half of a 30-40 s wait on the LF portal).
+the picker had just matched (the larger half of a 30-40 s wait on the LF portal). The two callers
+accept different ages: `NewsletterBrands` (the dropdown) reuses a walk up to `newsletterBrandsTTL`
+(15 min); `BrandNewsletters` only up to `newsletterIssuesMaxAge` (2 min), because its newest row
+is the issue the next one is cloned from. From a 15-minute walk, an issue sent after the walk would
+still be offered its predecessor as "the previous issue", with that issue's audience, header and
+slots. Two minutes keeps the dropdown-then-brand reuse the shared walk exists for.
 
 `BrandNewsletters` then selects the brand's sent issues from the cached rows and reads what the
 walk cannot say, side by side rather than one row at a time (`readSendDates` and the per-row
@@ -3606,7 +3619,9 @@ loaded, charged to the shared `AssetReserver` (bound by `registerDispatchers`, r
 `bindCreativeAssetSharing`), PNG or JPEG only; an invalid id, an unknown or oversized asset, a non-image or an
 unconfigured store is a `PreflightRefusal` with nothing cloned, and the canonical uuid is written back to the
 config so the snapshot never stores a caller spelling. The upload itself is best-effort like the URL path: a
-refused upload is `heroAssetFailureWarning` in the job result, and the draft is staged without it.
+refused upload is a warning in the job result and the draft is staged without the image: for a newsletter
+`heroAssetFailureWarning` (the previous issue's header is kept), for any other email `heroAssetNoHeroWarning`
+(the full rebuild has no header to keep, so the draft has no hero).
 
 `uploadHeroImage` re-hosts the scraped hero in the portal file manager and stays best-effort: a failure leaves
 the draft without a hero section instead of failing the dispatch. It now also returns an operator-facing

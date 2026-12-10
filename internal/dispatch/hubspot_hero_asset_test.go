@@ -198,3 +198,25 @@ func TestHubSpot_AnEventEmailTakesItsHeroFromAStoredAsset(t *testing.T) {
 		t.Errorf("hero = %q -> %q, want the hosted asset linking to the event", src, link)
 	}
 }
+
+// TestHubSpot_AnEventEmailSaysItHasNoHeroWhenTheUploadFails: an event email has no previous
+// issue's header to keep. A refused upload stages it without a hero, and the warning says that,
+// not that a header was kept.
+func TestHubSpot_AnEventEmailSaysItHasNoHeroWhenTheUploadFails(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	rec.mu.Lock()
+	rec.fileUploadFails = true
+	rec.mu.Unlock()
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+	d.SetCreativeAssetRepo(storedHeaderImage(t))
+
+	cfg := json.RawMessage(`{"hubspotConfig":{"sourceEmailId":"555","bodyHtml":"<p>b</p>","heroAssetId":"` + headerAssetID + `"}}`)
+	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderHubSpot, cfg)
+	if err != nil {
+		t.Fatalf("Dispatch must stay best-effort on a refused upload: %v", err)
+	}
+	if w := resultWarnings(t, camp); len(w) != 1 || w[0] != heroAssetNoHeroWarning {
+		t.Errorf("warnings = %v, want the no-hero warning alone", w)
+	}
+}

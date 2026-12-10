@@ -320,5 +320,44 @@ func bodyImageWidget(img HeaderImage) (widget json.RawMessage, written HeaderIma
 	return widget, written, nil
 }
 
-// imageSlotKey is the widget key of an image this write puts in a slot.
-func imageSlotKey(slot int) string { return fmt.Sprintf("staging_image_%d", slot) }
+// imageSlotKey is the widget key of an image this write puts in a slot, unique against taken.
+//
+// The plain key is "staging_image_<slot>". A previous issue staged by this service already
+// carries keys of that shape, numbered by ITS slots, and an image kept from it keeps its key; when
+// that issue dropped or reordered slots, a kept key can equal the plain key of a slot this write
+// fills, and two sections would then place one widget. A taken key gets a letter suffix.
+func imageSlotKey(slot int, taken func(string) bool) string {
+	key := fmt.Sprintf("staging_image_%d", slot)
+	if taken == nil || !taken(key) {
+		return key
+	}
+	for i := 0; ; i++ {
+		candidate := fmt.Sprintf("%s_%s", key, slotKeySuffix(i))
+		if !taken(candidate) {
+			return candidate
+		}
+	}
+}
+
+// isSlotImageKey reports whether a widget key is one imageSlotKey gives: an image this service
+// wrote into a content slot, never part of a header.
+func isSlotImageKey(key string) bool { return strings.HasPrefix(key, "staging_image_") }
+
+// slotKeySuffix spells i as letters: a, b, ..., z, aa, ab, ...
+func slotKeySuffix(i int) string {
+	out := ""
+	for {
+		out = string(rune('a'+i%26)) + out
+		i = i/26 - 1
+		if i < 0 {
+			return out
+		}
+	}
+}
+
+// slotSectionIDs are the section and column ids a written slot's section takes, derived from its
+// widget key so a suffixed key gets ids of its own too.
+func slotSectionIDs(key string) (sectionID, columnID string) {
+	rest := strings.ReplaceAll(strings.TrimPrefix(key, "staging_image_"), "_", "-")
+	return "section-staging-image-" + rest, "col-image-" + rest
+}

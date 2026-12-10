@@ -710,6 +710,13 @@ and an image supplied for a slot the body did not place goes after the text, ahe
 A body with no slot line at all places each previous image at its old relative position among
 the text blocks (`planContentLayout`). `KeptChrome.BodyImages` lists what each slot holds (kept
 or `Replaced`); kept modules are placed but not written, so they are not in `ContentKeys`.
+A written slot's key is `imageSlotKey`'s `staging_image_N`, unless that key is taken: a previous
+issue staged here carries keys of that shape numbered by ITS slots, and a kept image keeps its key,
+so when that issue dropped or reordered slots the plain key can belong to a kept image. A taken key
+gets a letter suffix (`staging_image_2_a`), and the section ids follow the key, so no two sections
+place one widget. `headerEndIndex` reads a `staging_image_` module (`isSlotImageKey`) as content,
+never header: an issue with no header whose body opened with `[Image 1]` would otherwise hand that
+image to the next issue as its header.
 `NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:
 the image and its `Position`, 0..1 among the text blocks) for the surface to draw the slot lines
 at the same places. Tests: `content_images_test.go`.

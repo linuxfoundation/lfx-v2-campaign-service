@@ -153,3 +153,93 @@ func TestHubSpot_NewsletterSaysWhenASlotImageCannotBeHosted(t *testing.T) {
 		t.Errorf("slot 1 = %q, want last issue's image kept", src)
 	}
 }
+
+// seedNewsletterWithTwoPhotos is seedNewsletterWithPhoto with a second content image after the
+// first: slots 1 and 2.
+func seedNewsletterWithTwoPhotos(rec *hubspotRec) {
+	seedNewsletterWithPhoto(rec)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	rec.widgets["old_photo2"] = map[string]any{"body": map[string]any{"module_id": 1367093,
+		"img": map[string]any{"src": "https://f.example/hubfs/october-promo.png", "alt": "October promo", "width": 300, "height": 120}}}
+	rec.layout = []string{"logo", "old_item", "old_photo", "old_photo2", "social", "sent_by", "footer"}
+}
+
+// imageKeys are the layout's keys that place one of the seeded photos, in order.
+func imageKeys(layout []string) []string {
+	var out []string
+	for _, k := range layout {
+		if strings.HasPrefix(k, "old_photo") {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// TestHubSpot_NewsletterABVariantResolvesSlotsAgainstThePreviousIssue: the issue's body names only
+// slot 2 (slot 1 is dropped) or names the slots in reverse. Variant B must resolve [Image N] to the
+// previous issue's slots as A does, not to the staged issue's renumbered images, for a
+// preview-text-only variant and for one with its own body.
+func TestHubSpot_NewsletterABVariantResolvesSlotsAgainstThePreviousIssue(t *testing.T) {
+	cases := []struct {
+		name        string
+		bodyA       string
+		extra       string
+		wantA       string
+		wantVariant string
+	}{
+		{
+			name:        "preview text only, slot 1 dropped",
+			bodyA:       `<h1>November</h1><p>[Image 2]</p><h2>First item</h2><p>About it.</p>`,
+			extra:       `"previewTextB":"B preview"`,
+			wantA:       "old_photo2",
+			wantVariant: "old_photo2",
+		},
+		{
+			name:        "own body, slots reordered",
+			bodyA:       `<h1>November</h1><p>[Image 2]</p><h2>First item</h2><p>About it.</p><p>[Image 1]</p>`,
+			extra:       `"bodyHtmlB":"<h1>November B</h1><p>[Image 1]</p><h2>Item B</h2><p>B.</p><p>[Image 2]</p>"`,
+			wantA:       "old_photo2,old_photo",
+			wantVariant: "old_photo,old_photo2",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, rec := hubspotServer(t)
+			seedNewsletterWithTwoPhotos(rec)
+			aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+			d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+			body, _ := json.Marshal(tc.bodyA)
+			cfg := `{"hubspotConfig":{"sourceEmailId":"555","subject":"Acme Newsletter: November","previewText":"November preview",` +
+				`"abTestEnabled":true,"subjectB":"B",` + tc.extra + `,"bodyHtml":` + string(body) + `}}`
+			if _, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg)); err != nil {
+				t.Fatalf("Dispatch: %v", err)
+			}
+			layout, _ := draftState(rec)
+			if got := strings.Join(imageKeys(layout), ","); got != tc.wantA {
+				t.Errorf("issue images = %s, want %s (layout %v)", got, tc.wantA, layout)
+			}
+			variantLayout, _ := rec.variantDraftState()
+			if got := strings.Join(imageKeys(variantLayout), ","); got != tc.wantVariant {
+				t.Errorf("variant images = %s, want %s (layout %v)", got, tc.wantVariant, variantLayout)
+			}
+		})
+	}
+}
+
+// TestHubSpot_EventEmailIgnoresBodyImages: bodyImages is a newsletter-only field. An event email
+// naming an asset id that does not exist is not refused over it, and nothing is loaded for it.
+func TestHubSpot_EventEmailIgnoresBodyImages(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := `{"hubspotConfig":{"sourceEmailId":"555","subject":"Join us","bodyHtml":"<p>Hello</p>","bodyImages":[{"assetId":"not-a-uuid"}]}}`
+	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderHubSpot, json.RawMessage(cfg)); err != nil {
+		t.Fatalf("an event email must not be refused over bodyImages, a newsletter-only field: %v", err)
+	}
+	if !rec.SawClone() {
+		t.Error("the event email must be staged")
+	}
+}

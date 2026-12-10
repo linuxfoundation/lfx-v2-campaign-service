@@ -102,9 +102,11 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 	}
 	now := x.now()
 
-	// The brand picker has already walked the portal for every newsletter name and cached what
-	// it matched; this brand's issues are a subset of those rows, so the walk is not repeated.
-	walk, werr := x.newsletterWalk(ctx, client, projectID, now)
+	// The brand picker has just walked the portal for every newsletter name and cached what it
+	// matched; this brand's issues are a subset of those rows, so a walk read moments ago is not
+	// repeated. Only moments: this listing picks the issue the next one is cloned from, so a walk
+	// older than newsletterIssuesMaxAge is read again (newsletterIssuesMaxAge says why).
+	walk, werr := x.newsletterWalk(ctx, client, projectID, now, newsletterIssuesMaxAge)
 	if werr != nil {
 		return nil, werr
 	}
@@ -266,6 +268,14 @@ func (x *AudienceExplorer) readNewestIssueHints(ctx context.Context, client *hub
 // short enough that a brand's first newsletter shows up the same morning.
 const newsletterBrandsTTL = 15 * time.Minute
 
+// newsletterIssuesMaxAge is how old a cached walk BrandNewsletters still uses. Its listing is not
+// a picker: its newest row is the issue the next one is cloned from, with that issue's audience,
+// header and image slots. Served from a 15-minute walk, an issue sent after the walk was read
+// would still be offered its predecessor, N-1, as "the previous issue". Two minutes keeps the one
+// reuse the shared walk exists for (open the brand dropdown, then pick a brand) and bounds that
+// window to a send made in the same two minutes as the staging.
+const newsletterIssuesMaxAge = 2 * time.Minute
+
 // cachedNewsletterWalk is one project's walk of its portal for newsletter names: the rows the
 // walk matched, whether it stopped at the scan bound, and the brand listing derived from them.
 // The rows are kept because BrandNewsletters selects from the same walk, and repeating it was
@@ -391,7 +401,7 @@ func (x *AudienceExplorer) NewsletterBrands(ctx context.Context, projectID strin
 		return nil, err
 	}
 	defer func() { err = systemScopedHubSpot(err, fromSystem) }()
-	walk, werr := x.newsletterWalk(ctx, client, projectID, x.now())
+	walk, werr := x.newsletterWalk(ctx, client, projectID, x.now(), newsletterBrandsTTL)
 	if werr != nil {
 		return nil, werr
 	}
@@ -399,17 +409,17 @@ func (x *AudienceExplorer) NewsletterBrands(ctx context.Context, projectID strin
 }
 
 // newsletterWalk is the project's walk of its portal for newsletter names, from the cache when
-// it holds one read with the same credential inside newsletterBrandsTTL, else read now.
+// it holds one read with the same credential less than maxAge ago, else read now (and cached).
 //
 // A bounded walk that found no sent issue at all cannot be told from an unread portal, so that
 // one is the recoverable failure BrandNewsletters reports too, and is not cached: the next
 // request reads again rather than serving the failure for the TTL.
-func (x *AudienceExplorer) newsletterWalk(ctx context.Context, client *hubspot.Client, projectID string, now time.Time) (cachedNewsletterWalk, error) {
+func (x *AudienceExplorer) newsletterWalk(ctx context.Context, client *hubspot.Client, projectID string, now time.Time, maxAge time.Duration) (cachedNewsletterWalk, error) {
 	credential := client.CredentialFingerprint()
 	x.brandsMu.Lock()
 	hit, ok := x.brandsCache[projectID]
 	x.brandsMu.Unlock()
-	if ok && hit.credential == credential && now.Sub(hit.at) < newsletterBrandsTTL {
+	if ok && hit.credential == credential && now.Sub(hit.at) < maxAge {
 		return hit, nil
 	}
 

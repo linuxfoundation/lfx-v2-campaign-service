@@ -4106,12 +4106,45 @@ utmCampaign: string             — OPTIONAL. Overrides the utm_campaign applied
                                   utm_medium always `LF-Events`.
 heroImageUrl: string             — OPTIONAL. Hosted hero image rendered as its own module.
 heroLinkUrl: string               — OPTIONAL. Link target for the hero image; ignored without
-                                  `heroImageUrl`.
+                                  `heroImageUrl` or `heroAssetId`.
 heroImageAlt: string             — OPTIONAL. Alt text for `heroImageUrl`. Trimmed; when blank or
                                   absent the dispatcher falls back to the generic "Event banner",
                                   so a caller should send the event's own name here to give
                                   screen-reader listeners something more specific than that.
-                                  Ignored without `heroImageUrl`.
+                                  Ignored without `heroImageUrl` or `heroAssetId`.
+heroAssetId: string              — OPTIONAL. A creative asset stored for this brief
+                                  (upload-creative-asset) to use as the hero image or, for a
+                                  newsletter, as the header image. Takes priority over
+                                  `heroImageUrl`, which is then ignored; `heroLinkUrl` and
+                                  `heroImageAlt` apply to it. A newsletter writes it INTO the
+                                  previous issue's header module, so the brand's header layout is
+                                  kept. REFUSED before anything is created when it is not a UUID,
+                                  names no asset of this brief, names a non-image or oversized
+                                  asset, or the asset store is not configured; the refusal arrives
+                                  as the job's result (CreateCampaigns is async). A failed UPLOAD
+                                  of an accepted asset is best-effort: a newsletter keeps the
+                                  previous issue's header, any other email is staged without a
+                                  hero, and a warning says which.
+bodyImages: object[]              — OPTIONAL, newsletter only, at most 10 entries. A newsletter
+                                  issue's own images for its content's image slots, in slot order:
+                                  entry i fills slot i+1, the previous issue's (i+1)th content
+                                  image, which the generated copy names as `[Image i+1]`. Each
+                                  entry is `{imageUrl?, assetId?, alt?, link?}`: `assetId` (a
+                                  creative asset stored for this brief) takes priority over
+                                  `imageUrl` (re-hosted in HubSpot). An entry naming neither, and
+                                  every slot past the last entry, keeps the previous issue's image.
+                                  More than 10 entries, or an `assetId` refused under
+                                  `heroAssetId`'s rules, is REFUSED before anything is created.
+                                  Ignored, and never checked or loaded, for any other email and for
+                                  a newsletter with no `bodyHtml`.
+abTestEnabled: boolean           — OPTIONAL. Creates a native HubSpot A/B variant of the staged
+                                  email, with `subjectB` and, where set, `bodyHtmlB` and
+                                  `previewTextB`. For a newsletter, the variant is created from the
+                                  clone before the issue's content is written and is then given the
+                                  issue's own write between the previous issue's header and footer,
+                                  so it keeps the brand's chrome and its `[Image N]` slots resolve
+                                  as the issue's do; where `bodyHtmlB` or `previewTextB` is unset
+                                  the variant takes the issue's.
 ```
 
 The connection supplies the HubSpot private-app token (credentials) and `portal_id` (provider

@@ -17,13 +17,13 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
 )
 
-// stagedWidgetPrefix opens every widget key this dispatcher's content writers create
-// (staging_body, staging_body_2, staging_button, ...; see internal/platform/hubspot/content.go).
-const stagedWidgetPrefix = "staging_"
-
-// isStagedWidgetKey reports whether a draft's widget was written by this dispatch rather than
-// carried over from the cloned email.
-func isStagedWidgetKey(key string) bool { return strings.HasPrefix(key, stagedWidgetPrefix) }
+// firstNonBlank is a when it holds more than spaces, else b.
+func firstNonBlank(a, b string) string {
+	if strings.TrimSpace(a) != "" {
+		return a
+	}
+	return b
+}
 
 // newsletterStandardFooterWarning tells the operator the one case a newsletter draft does NOT
 // carry its brand's own footer.
@@ -86,22 +86,17 @@ func sendSettingsKept(stated, reported hubspot.SendSettings) bool {
 // (hostBodyImages); an entry with no Src keeps the previous issue's image in that slot, and so
 // does every slot past the last entry. The previous issue's images are kept in the draft either
 // way (hubspot.ReplaceEmailBodyInput.BodyImages).
-func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) (contentStaged bool, warnings []string, ok bool) {
-	in := hubspot.ReplaceEmailBodyInput{
-		BodyHTML:    cfg.BodyHTML,
-		ButtonText:  cfg.ButtonText,
-		ButtonURL:   cfg.ButtonURL,
-		PreviewText: cfg.PreviewText,
-		BodyImages:  bodyImages,
-	}
-	if hostedHeaderURL = strings.TrimSpace(hostedHeaderURL); hostedHeaderURL != "" {
-		in.HeaderImage = &hubspot.HeaderImage{Src: hostedHeaderURL, Alt: strings.TrimSpace(cfg.HeroImageAlt), Link: strings.TrimSpace(cfg.HeroLinkURL)}
-	}
+//
+// ownKeys are the widget keys the write put in the draft (hubspot.KeptChrome.ContentKeys): the
+// only modules UTM tagging may rewrite. A key prefix cannot tell them apart, because an image kept
+// from a previous issue this service staged carries a staging_ key it did not write here.
+func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) (contentStaged bool, warnings []string, ok bool, ownKeys []string) {
+	in := newsletterBodyInput(cfg, hostedHeaderURL, bodyImages)
 	_, kept, err := client.ReplaceEmailBodyKeepingChrome(ctx, emailID, in)
 	if errors.Is(err, hubspot.ErrNoBrandChrome) {
 		slog.WarnContext(ctx, "the newsletter's cloned email has no footer to keep; its content is applied by a full rebuild with the standard footer",
 			"email_id", emailID)
-		return false, []string{newsletterStandardFooterWarning}, false
+		return false, []string{newsletterStandardFooterWarning}, false, nil
 	}
 
 	subjectStaged := patchEmailSubject(ctx, client, emailID, cfg.Subject)
@@ -116,7 +111,7 @@ func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID
 			slog.WarnContext(ctx, "could not write the newsletter issue into its draft; it keeps the previous issue's content",
 				"email_id", emailID, "error", err)
 		}
-		return false, []string{"The issue's content could not be written into the draft, which may still hold the previous issue's content. Check the draft in the HubSpot editor, or delete it there and stage again."}, true
+		return false, []string{"The issue's content could not be written into the draft, which may still hold the previous issue's content. Check the draft in the HubSpot editor, or delete it there and stage again."}, true, kept.ContentKeys
 	}
 	keptImages, ownImages := 0, 0
 	for _, img := range kept.BodyImages {
@@ -140,51 +135,66 @@ func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID
 	if kept.HeaderImage != nil && !kept.HeaderReplaced && headerLooksIssueSpecific(*kept.HeaderImage) {
 		warnings = append(warnings, "The header image was kept from the previous issue and looks specific to it ("+headerImageLabel(*kept.HeaderImage)+"). Replace it in the HubSpot editor if this issue needs its own, and check where it links.")
 	}
-	return subjectStaged, warnings, true
+	return subjectStaged, warnings, true, kept.ContentKeys
 }
 
-// createNewsletterABVariant creates a native HubSpot A/B test variant of a newsletter issue that
-// kept the previous issue's header and footer, and gives the variant its own subject and, when
-// the config supplies one, its own preview text or body. HubSpot makes the variant as a copy of
-// the content-applied clone, so the brand's chrome is already its own: the subject is one
-// settings patch, and preview text or body B is written between the kept header and footer by
-// the writer that staged the clone, never by the full rebuild (which would give variant B the
-// standard footer the clone was spared). With no preview text and no body B, the variant differs
-// by subject alone and nothing else is written. The config's own body is non-blank here: the
-// caller reaches this only after that body was staged between the chrome.
-//
-// Best-effort, as createABTestVariantWithHero is and for the same reason: the issue is a complete
-// draft by now, so a variant that could not be stood up or finished is a missed test, not a
-// failed dispatch. Returns the variant, or nil when none was created.
-func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, parentID, parentName string, cfg hubspotConfig, bodyImages []hubspot.HeaderImage) *hubspot.Email {
+// newsletterBodyInput is what a newsletter issue writes between its kept header and footer.
+func newsletterBodyInput(cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) hubspot.ReplaceEmailBodyInput {
+	in := hubspot.ReplaceEmailBodyInput{
+		BodyHTML:    cfg.BodyHTML,
+		ButtonText:  cfg.ButtonText,
+		ButtonURL:   cfg.ButtonURL,
+		PreviewText: cfg.PreviewText,
+		BodyImages:  bodyImages,
+	}
+	if hostedHeaderURL = strings.TrimSpace(hostedHeaderURL); hostedHeaderURL != "" {
+		in.HeaderImage = &hubspot.HeaderImage{Src: hostedHeaderURL, Alt: strings.TrimSpace(cfg.HeroImageAlt), Link: strings.TrimSpace(cfg.HeroLinkURL)}
+	}
+	return in
+}
+
+// createABVariantOf creates a native HubSpot A/B test variant of a draft, or returns nil (logged)
+// when HubSpot refuses: the issue then proceeds as a single email.
+func createABVariantOf(ctx context.Context, client *hubspot.Client, parentID, parentName string) *hubspot.Email {
 	variant, err := client.CreateABTestVariant(ctx, parentID, parentName+abVariantNameSuffix)
 	if err != nil {
 		slog.WarnContext(ctx, "could not create a HubSpot A/B test variant of the newsletter issue; it proceeds as a single email",
 			"email_id", parentID, "error", err)
 		return nil
 	}
+	return variant
+}
+
+// createNewsletterABVariant writes a newsletter issue's A/B variant, which createABVariantOf made
+// from the clone BEFORE the issue's own content was written. The variant is therefore a copy of
+// the previous issue, exactly what the issue's own write started from, so its [Image N] lines and
+// bodyImages resolve to the same slots as the issue's. Written after the issue, it would be a copy
+// of the staged issue, whose slots the issue's body had already dropped or reordered, and variant B
+// could lose or swap images that variant A has.
+//
+// The variant gets the issue's own write (newsletterBodyInput: the same header image, slot images,
+// button and kept chrome), with B's subject, and B's body and preview text where the config sets
+// them, the issue's otherwise. So the two halves differ only by what the config makes them differ
+// by. Never the full rebuild, which would give variant B the standard footer the issue was spared.
+//
+// Best-effort, as createABTestVariantWithHero is and for the same reason: the issue is a complete
+// draft by now, so a variant that could not be finished is a missed test, not a failed dispatch.
+// Returns the widget keys the write put in the variant (for UTM tagging), nil when it failed.
+func createNewsletterABVariant(ctx context.Context, client *hubspot.Client, variant *hubspot.Email, parentID string, cfg hubspotConfig, hostedHeaderURL string, bodyImages []hubspot.HeaderImage) []string {
 	subjectStaged := patchEmailSubject(ctx, client, variant.ID, cfg.SubjectB)
-	previewTextB, bodyHTMLB := strings.TrimSpace(cfg.PreviewTextB), strings.TrimSpace(cfg.BodyHTMLB)
-	if previewTextB != "" || bodyHTMLB != "" {
-		in := hubspot.ReplaceEmailBodyInput{
-			BodyHTML:    cfg.BodyHTML,
-			ButtonText:  cfg.ButtonText,
-			ButtonURL:   cfg.ButtonURL,
-			PreviewText: previewTextB,
-			BodyImages:  bodyImages,
-		}
-		if bodyHTMLB != "" {
-			in.BodyHTML = bodyHTMLB
-		}
-		if _, _, err := client.ReplaceEmailBodyKeepingChrome(ctx, variant.ID, in); err != nil {
-			slog.WarnContext(ctx, "could not write the variant's own preview text or body between the kept header and footer; the variant differs from the issue by its subject alone",
-				"email_id", parentID, "variant_id", variant.ID, "error", err)
-		}
+	in := newsletterBodyInput(cfg, hostedHeaderURL, bodyImages)
+	in.BodyHTML = firstNonBlank(cfg.BodyHTMLB, cfg.BodyHTML)
+	in.PreviewText = firstNonBlank(cfg.PreviewTextB, cfg.PreviewText)
+	_, kept, err := client.ReplaceEmailBodyKeepingChrome(ctx, variant.ID, in)
+	if err != nil {
+		slog.WarnContext(ctx, "could not write the newsletter issue's A/B variant between the kept header and footer; the variant may still hold the previous issue's content",
+			"email_id", parentID, "variant_id", variant.ID, "error", err)
+		return nil
 	}
 	slog.InfoContext(ctx, "created a HubSpot A/B test variant of the newsletter issue under the kept header and footer",
 		"email_id", parentID, "variant_id", variant.ID, "variant_state", variant.State,
-		"subject_staged", subjectStaged, "own_preview_text", previewTextB != "", "own_body", bodyHTMLB != "")
-	return variant
+		"subject_staged", subjectStaged, "own_preview_text", strings.TrimSpace(cfg.PreviewTextB) != "", "own_body", strings.TrimSpace(cfg.BodyHTMLB) != "")
+	return kept.ContentKeys
 }
 
 // patchEmailSubject sets a draft's subject line and reports whether it landed. A blank subject is

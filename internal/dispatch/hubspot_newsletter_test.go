@@ -215,8 +215,9 @@ func TestHubSpot_NewsletterWarnsWhenTheKeptHeaderLooksIssueSpecific(t *testing.T
 }
 
 // TestHubSpot_NewsletterABVariantKeepsTheChrome: a subject-line test on a newsletter issue. The
-// variant is HubSpot's copy of the staged clone, so it gets its own subject by a settings patch
-// and its own preview text between the kept header and footer; the full rebuild, which would
+// variant is HubSpot's copy of the clone, made before the issue's content, so it gets its own
+// subject by a settings patch and the issue's write, with its own preview text, between the kept
+// header and footer; the full rebuild, which would
 // have given it the standard footer, never runs on it, and the brand's footer links are left
 // untagged in the variant as they are in the issue.
 func TestHubSpot_NewsletterABVariantKeepsTheChrome(t *testing.T) {
@@ -251,7 +252,7 @@ func TestHubSpot_NewsletterABVariantKeepsTheChrome(t *testing.T) {
 	}
 	var issueItems int
 	for key, html := range bodies {
-		if !isStagedWidgetKey(key) {
+		if !strings.HasPrefix(key, "staging_") {
 			continue
 		}
 		if strings.Contains(html, "First item") {
@@ -287,9 +288,11 @@ func TestHubSpot_NewsletterABVariantKeepsTheChrome(t *testing.T) {
 	}
 }
 
-// TestHubSpot_NewsletterABVariantBySubjectAloneWritesNoContent: with no preview text and no body
-// B, the variant differs by its subject only; the content between the chrome is not rewritten.
-func TestHubSpot_NewsletterABVariantBySubjectAloneWritesNoContent(t *testing.T) {
+// TestHubSpot_NewsletterABVariantBySubjectAloneMatchesTheIssue: with no preview text and no body
+// B, the variant differs by its subject only. It is created before the issue's content (so its
+// slots number as the issue's do) and then given the issue's own write: the same layout, and the
+// issue's preview text.
+func TestHubSpot_NewsletterABVariantBySubjectAloneMatchesTheIssue(t *testing.T) {
 	srv, rec := hubspotServer(t)
 	seedNewsletter(rec, "Acme Foundation")
 	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
@@ -302,8 +305,8 @@ func TestHubSpot_NewsletterABVariantBySubjectAloneWritesNoContent(t *testing.T) 
 	if got := rec.VariantSubject(); got != "B" {
 		t.Errorf("variant subject = %q, want subjectB", got)
 	}
-	if got := rec.VariantPreviewText(); got != "" {
-		t.Errorf("variant preview text = %q, want no content write at all", got)
+	if got := rec.VariantPreviewText(); got != "November preview" {
+		t.Errorf("variant preview text = %q, want the issue's", got)
 	}
 	cloneLayout, _ := draftState(rec)
 	variantLayout, _ := rec.variantDraftState()

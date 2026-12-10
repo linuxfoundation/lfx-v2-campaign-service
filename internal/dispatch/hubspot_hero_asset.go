@@ -44,9 +44,13 @@ func (d *HubSpotDispatcher) SharesAssetReserver(a *AssetReserver) bool {
 }
 
 // heroAssetFailureWarning tells the operator the one way a stored header image can still be
-// missing from the draft after the asset itself was accepted: HubSpot's file manager refused
-// or did not confirm the upload.
+// missing from a NEWSLETTER draft after the asset itself was accepted: HubSpot's file manager
+// refused or did not confirm the upload, and the draft keeps the previous issue's header.
 const heroAssetFailureWarning = "The header image could not be uploaded to HubSpot, so the draft keeps the previous issue's header. Replace it in the HubSpot editor, or stage again once HubSpot's file manager answers."
+
+// heroAssetNoHeroWarning is heroAssetFailureWarning for every other email: the full rebuild has
+// no previous header to keep, so the draft is staged without a hero.
+const heroAssetNoHeroWarning = "The hero image could not be uploaded to HubSpot, so the draft is staged without a hero. Add it in the HubSpot editor, or stage again once HubSpot's file manager answers."
 
 // resolveHeroAsset loads the stored image hubspotConfig.heroAssetId names, returning nil when
 // none is requested. On success cfg.HeroAssetID is replaced with the canonical uuid (so the
@@ -134,8 +138,10 @@ func (d *HubSpotDispatcher) resolveImageAsset(ctx context.Context, brief *model.
 // hostHeroImage is the hosted URL of the email's hero or header image: the stored asset when
 // one was resolved, else the URL re-hosted by uploadHeroImage, else "". Best-effort on the
 // upload itself, as uploadHeroImage is: by now the asset was accepted pre-create, so a failed
-// upload leaves the draft without the image and says so, never fails the dispatch.
-func hostHeroImage(ctx context.Context, client *hubspot.Client, imageURL string, asset *model.CreativeAsset) (hosted, warning string) {
+// upload leaves the draft without the image and says so, never fails the dispatch. newsletter
+// picks what the operator is told: a newsletter keeps its previous issue's header, every other
+// email is rebuilt without a hero.
+func hostHeroImage(ctx context.Context, client *hubspot.Client, imageURL string, asset *model.CreativeAsset, newsletter bool) (hosted, warning string) {
 	if asset == nil {
 		return uploadHeroImage(ctx, client, strings.TrimSpace(imageURL))
 	}
@@ -145,9 +151,14 @@ func hostHeroImage(ctx context.Context, client *hubspot.Client, imageURL string,
 	}
 	hosted, err := client.UploadImageBytes(ctx, asset.Bytes, stem)
 	if err != nil {
-		slog.WarnContext(ctx, "could not upload the stored header image to hubspot; the draft keeps its template's header",
+		if newsletter {
+			slog.WarnContext(ctx, "could not upload the stored header image to hubspot; the draft keeps the previous issue's header",
+				"asset_id", asset.ID, "bytes", len(asset.Bytes), "error", err)
+			return "", heroAssetFailureWarning
+		}
+		slog.WarnContext(ctx, "could not upload the stored hero image to hubspot; the rebuilt email will have no hero section",
 			"asset_id", asset.ID, "bytes", len(asset.Bytes), "error", err)
-		return "", heroAssetFailureWarning
+		return "", heroAssetNoHeroWarning
 	}
 	return hosted, ""
 }

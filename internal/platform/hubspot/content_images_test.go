@@ -182,3 +182,110 @@ func TestNewestIssueHints_ReportsTheBodyImages(t *testing.T) {
 		t.Errorf("the header is not a body image: %s", raw)
 	}
 }
+
+// renameDraftWidget gives a draft's widget another key, in the widget map and in the layout.
+func renameDraftWidget(t *testing.T, draft map[string]any, from, to string) {
+	t.Helper()
+	widgets, _ := draft["widgets"].(map[string]any)
+	widgets[to] = widgets[from]
+	delete(widgets, from)
+	main, _ := draft["flexAreas"].(map[string]any)["main"].(map[string]any)
+	sections, _ := main["sections"].([]any)
+	for _, s := range sections {
+		sec, _ := s.(map[string]any)
+		cols, _ := sec["columns"].([]any)
+		for _, c := range cols {
+			col, _ := c.(map[string]any)
+			switch ws := col["widgets"].(type) {
+			case []string:
+				for i, w := range ws {
+					if w == from {
+						ws[i] = to
+					}
+				}
+			case []any:
+				for i, w := range ws {
+					if w == from {
+						ws[i] = to
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestReplaceEmailBodyKeepingChrome_KeptStagedKeyDoesNotCollide: last issue was itself staged
+// here, so its images carry staging_image_* keys numbered by ITS slots, out of order with this
+// issue's. A kept image keeps its key; an image supplied for another slot must not take it.
+func TestReplaceEmailBodyKeepingChrome_KeptStagedKeyDoesNotCollide(t *testing.T) {
+	draft := twoImageDraft()
+	// Reading slot 1 carries the key of last issue's slot 2; reading slot 2 that of its slot 1.
+	renameDraftWidget(t, draft, "old_image", "staging_image_2")
+	renameDraftWidget(t, draft, "old_promo", "staging_image_1")
+	c, _ := rebuildTestServer(t, draft)
+
+	_, kept, err := c.ReplaceEmailBodyKeepingChrome(context.Background(), "email-1", ReplaceEmailBodyInput{
+		BodyHTML:   `<h1>December</h1><p>[Image 1]</p><p>Lead-in.</p><p>[Image 2]</p><h2>Item</h2><p>More.</p>`,
+		BodyImages: []HeaderImage{{}, {Src: "https://f.example/hubfs/email-staging/dec.png"}},
+	})
+	if err != nil {
+		t.Fatalf("ReplaceEmailBodyKeepingChrome: %v", err)
+	}
+	widgets, order, _ := savedDraft(t, c)
+	seen := map[string]int{}
+	for _, key := range order {
+		seen[key]++
+	}
+	for key, n := range seen {
+		if n > 1 {
+			t.Fatalf("widget %s is placed %d times: %v", key, n, order)
+		}
+	}
+	keptImg, _ := imageModule(t, widgets, "staging_image_2")
+	if keptImg["src"] == "https://f.example/hubfs/email-staging/dec.png" {
+		t.Fatalf("the kept image under staging_image_2 was overwritten by slot 2's supplied image")
+	}
+	if len(kept.BodyImages) != 2 || kept.BodyImages[0].Replaced || kept.BodyImages[0].Key != "staging_image_2" || !kept.BodyImages[1].Replaced {
+		t.Fatalf("kept.BodyImages = %+v", kept.BodyImages)
+	}
+	own := kept.BodyImages[1].Key
+	if own == "staging_image_2" {
+		t.Fatalf("slot 2's key %q collides with the kept image", own)
+	}
+	ownImg, _ := imageModule(t, widgets, own)
+	if ownImg["src"] != "https://f.example/hubfs/email-staging/dec.png" {
+		t.Errorf("slot 2 (%s) = %v, want the supplied image", own, ownImg)
+	}
+	if keys := strings.Join(kept.ContentKeys, ","); strings.Contains(","+keys+",", ",staging_image_2,") {
+		t.Errorf("a kept image is not this write's own content: %s", keys)
+	}
+}
+
+// TestReplaceEmailBodyKeepingChrome_TopSlotImageIsNotTheHeader: last issue had no header image and
+// its body opened with [Image 1], so a slot image this service wrote is the draft's first section.
+// The next issue must read it as content slot 1, not as the brand's header.
+func TestReplaceEmailBodyKeepingChrome_TopSlotImageIsNotTheHeader(t *testing.T) {
+	draft := newsletterDraft()
+	widgets, _ := draft["widgets"].(map[string]any)
+	widgets["staging_image_1"] = map[string]any{"body": map[string]any{"module_id": 1367093, "img": map[string]any{"src": "https://f.example/hubfs/email-staging/nov-photo.png", "alt": "November photo"}}}
+	main, _ := draft["flexAreas"].(map[string]any)["main"].(map[string]any)
+	sections, _ := main["sections"].([]any)
+	first, _ := sections[0].(map[string]any)
+	first["columns"] = []any{map[string]any{"id": "s-logo-col", "width": 12, "widgets": []string{"staging_image_1"}}}
+	delete(widgets, "logo")
+	c, _ := rebuildTestServer(t, draft)
+
+	_, kept, err := c.ReplaceEmailBodyKeepingChrome(context.Background(), "email-1", ReplaceEmailBodyInput{
+		BodyHTML:   `<p>[Image 1]</p><h1>December</h1><p>Lead-in.</p><p>[Image 2]</p>`,
+		BodyImages: []HeaderImage{{Src: "https://f.example/hubfs/email-staging/dec-photo.png"}},
+	})
+	if err != nil {
+		t.Fatalf("ReplaceEmailBodyKeepingChrome: %v", err)
+	}
+	if kept.HeaderSections != 0 || kept.HeaderImage != nil {
+		t.Errorf("header = %d sections, image %+v; a slot image must not be read as the header", kept.HeaderSections, kept.HeaderImage)
+	}
+	if len(kept.BodyImages) == 0 || kept.BodyImages[0].Slot != 1 || !kept.BodyImages[0].Replaced || kept.BodyImages[0].Image.Src != "https://f.example/hubfs/email-staging/dec-photo.png" {
+		t.Errorf("kept.BodyImages = %+v, want slot 1 (last issue's top image) replaced by the supplied one", kept.BodyImages)
+	}
+}

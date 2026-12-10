@@ -226,3 +226,25 @@ func TestNewsletterShortlist(t *testing.T) {
 	assert.Equal(t, 9, newsletterShortlist(3, 4))
 	assert.Equal(t, maxSendDateReads, newsletterShortlist(10, 40))
 }
+
+// TestBrandNewsletters_RereadsAWalkOlderThanItsMaxAge: the brand dropdown's walk may be served for
+// newsletterBrandsTTL, but the issue listing picks the next issue's clone source, so a walk older
+// than newsletterIssuesMaxAge is read again rather than offering an issue sent since as not sent.
+func TestBrandNewsletters_RereadsAWalkOlderThanItsMaxAge(t *testing.T) {
+	list, detail := sentIssues(2, true)
+	x, counts := newsletterPortal(t, list, detail, "", 0)
+	start := x.now()
+
+	_, err := x.NewsletterBrands(context.Background(), "proj-1")
+	require.NoError(t, err)
+
+	x.now = func() time.Time { return start.Add(newsletterIssuesMaxAge + time.Second) }
+	_, err = x.NewsletterBrands(context.Background(), "proj-1")
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), counts.listRequests.Load(), "the brand dropdown must still be served from its cache")
+
+	_, err = x.BrandNewsletters(context.Background(), "proj-1", "Acme", 3)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), counts.listRequests.Load(),
+		"the issue listing reused a walk older than newsletterIssuesMaxAge to choose the clone source")
+}
