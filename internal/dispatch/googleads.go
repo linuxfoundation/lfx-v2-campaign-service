@@ -2885,6 +2885,26 @@ var _ service.AccountMonitorReader = (*GoogleAdsDispatcher)(nil)
 // same GAQL read — customer.currency_code rides on every campaign row, so no extra call (#454).
 // See googleAdsAccountCurrency for when the currency is "".
 func (d *GoogleAdsDispatcher) ReadAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountMonitorRead, error) {
+	return d.readAccountMonitor(ctx, projectID, platform, accountID, days, nil)
+}
+
+var _ service.ScopedAccountMonitorReader = (*GoogleAdsDispatcher)(nil)
+
+// ReadAccountMonitorIn implements service.ScopedAccountMonitorReader: ReadAccountMonitor for the
+// campaigns in campaignIDs only, read with googleads.Client.ListAccountCampaignsIn so a recorded
+// campaign that has not served in the window, as every campaign this service creates starts out,
+// is still returned with zero metrics (#744). A nil campaignIDs reads none, not every campaign.
+func (d *GoogleAdsDispatcher) ReadAccountMonitorIn(ctx context.Context, projectID string, platform model.Provider, accountID string, days int, campaignIDs map[string]bool) (*model.AccountMonitorRead, error) {
+	if campaignIDs == nil {
+		campaignIDs = map[string]bool{} // nil means "every campaign" below; an empty scope means none
+	}
+	return d.readAccountMonitor(ctx, projectID, platform, accountID, days, campaignIDs)
+}
+
+// readAccountMonitor is the body of ReadAccountMonitor and ReadAccountMonitorIn: a nil only reads
+// every campaign on the customer (ListAccountCampaigns), a non-nil one only those campaigns
+// (ListAccountCampaignsIn).
+func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int, only map[string]bool) (*model.AccountMonitorRead, error) {
 	// Validated up front, before any credential is resolved: this is defense-in-depth for a
 	// non-HTTP caller that bypasses Goa — an ordinary HTTP request already gets refused by the
 	// design attribute's own Pattern (see design/connection.go) before this method ever runs.
@@ -2901,7 +2921,13 @@ func (d *GoogleAdsDispatcher) ReadAccountMonitor(ctx context.Context, projectID 
 	if err != nil {
 		return nil, err
 	}
-	rows, lerr := client.ListAccountCampaigns(ctx, accountID, days)
+	var rows []googleads.AccountCampaignRow
+	var lerr error
+	if only == nil {
+		rows, lerr = client.ListAccountCampaigns(ctx, accountID, days)
+	} else {
+		rows, lerr = client.ListAccountCampaignsIn(ctx, accountID, days, only)
+	}
 	if lerr != nil {
 		return nil, lerr
 	}

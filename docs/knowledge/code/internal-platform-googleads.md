@@ -4175,6 +4175,19 @@ no longer drops a campaign whose name merely begins with those two letters. The
 low-CTR pair is now the named `googleLowCtrPct`/`googleMinImpressions` rather than
 inline literals — same values, same behaviour.
 
+**Scoped read (#744).** `ListAccountCampaignsIn(ctx, customerID, days, campaignIDs)` is the
+same read for the given campaign ids only, behind `GoogleAdsDispatcher.ReadAccountMonitorIn`
+(`service.ScopedAccountMonitorReader`), which a project-scoped monitor uses. It drops
+`metrics.impressions > 0` for `campaign.id IN (...)`, then makes a second, attribute-only
+query for the same ids with no `segments.date` (GAQL returns no row for a campaign with no
+metrics in a date window) and appends any id the first query did not return as a zero-metric
+row with nil `Conversions`. Every campaign this service creates starts PAUSED, so before this
+change a project's own new campaigns were invisible in its monitor until they had served. Both
+queries carry the shared `monitorCampaignFilter` (channel types and ENABLED/PAUSED), only ids
+that are all digits reach the GAQL string, an empty scope makes no request, and the second
+query is skipped when every id served. `ListAccountCampaigns` (unscoped and account-wide) is
+unchanged. Both share `readAccountMonitorRows`, which holds the row folding described below.
+
 The query also selects `customer.currency_code` (#454) — `customer` is an attributed resource
 of `campaign`, so the code rides on every campaign row of the same request — and each
 `AccountCampaignRow` carries it as `CurrencyCode`. The field is decoded on its own

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -130,14 +131,104 @@ func (c *Client) ListAccountCampaigns(ctx context.Context, customerID string, da
 	// Google Ads API v23, so the field rides on every campaign row of this same query; no extra
 	// request is made.
 	query := fmt.Sprintf(
-		"SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, "+
-			"campaign_budget.amount_micros, metrics.impressions, metrics.clicks, metrics.cost_micros, "+
-			"metrics.conversions FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' "+
-			"AND campaign.advertising_channel_type IN ('SEARCH', 'DEMAND_GEN', 'PERFORMANCE_MAX', 'VIDEO', 'DISPLAY') "+
-			"AND campaign.status IN ('ENABLED', 'PAUSED') "+
-			"AND metrics.impressions > 0",
+		monitorMetricsSelect+" FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND "+monitorCampaignFilter+
+			" AND metrics.impressions > 0",
 		startDate, endDate,
 	)
+	return c.readAccountMonitorRows(ctx, customerID, query)
+}
+
+const (
+	// monitorAttributeSelect is the campaign and budget half of the account-monitor read: what a
+	// campaign is, with no metrics. monitorMetricsSelect adds the window's metrics.
+	monitorAttributeSelect = "SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, " +
+		"campaign.advertising_channel_type, campaign_budget.amount_micros"
+	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions"
+	// monitorCampaignFilter is the channel-type and status half of the WHERE clause, shared by
+	// every account-monitor query so the scoped read (ListAccountCampaignsIn) can never admit a
+	// channel or status the account read does not. See ListAccountCampaigns for why each is there.
+	monitorCampaignFilter = "campaign.advertising_channel_type IN ('SEARCH', 'DEMAND_GEN', 'PERFORMANCE_MAX', 'VIDEO', 'DISPLAY') " +
+		"AND campaign.status IN ('ENABLED', 'PAUSED')"
+)
+
+// ListAccountCampaignsIn is ListAccountCampaigns for the campaigns in campaignIDs only: the read a
+// project-scoped monitor makes on a shared customer (#744). It differs from the account read in
+// one way that matters: a campaign in campaignIDs that has not served in the window is still
+// returned, as a row with zero metrics. Every campaign this service creates starts PAUSED, so
+// the account read's impressions > 0 filter hid each one from its own project's monitor until it
+// had delivered.
+//
+// Two queries, because GAQL returns no row at all for a campaign with no metrics on any date
+// in a segments.date window: the metrics query (the account read's, with campaign.id IN (...)
+// in place of impressions > 0), then an attribute-only query for the same ids with no date
+// segment, whose campaigns missing from the first are appended with zero metrics. Both carry
+// monitorCampaignFilter, so a REMOVED campaign or an unmonitored channel is not returned.
+//
+// Only ids that are all digits are sent: a Google Ads campaign id is one, and nothing else
+// belongs in the GAQL string. None left (nil or empty campaignIDs included) answers with no rows
+// and no upstream call.
+func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, days int, campaignIDs map[string]bool) ([]AccountCampaignRow, error) {
+	ids := make([]string, 0, len(campaignIDs))
+	for id, ok := range campaignIDs {
+		if ok && isDigits(id) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return []AccountCampaignRow{}, nil
+	}
+	sort.Strings(ids)
+	in := "campaign.id IN (" + strings.Join(ids, ", ") + ")"
+
+	end := c.now().UTC()
+	start := end.AddDate(0, 0, -(days - 1))
+	metricsQuery := fmt.Sprintf(
+		monitorMetricsSelect+" FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND "+monitorCampaignFilter+" AND "+in,
+		start.Format("2006-01-02"), end.Format("2006-01-02"),
+	)
+	rows, err := c.readAccountMonitorRows(ctx, customerID, metricsQuery)
+	if err != nil {
+		return nil, err
+	}
+	served := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		served[r.CampaignID] = true
+	}
+	if len(served) == len(ids) {
+		return rows, nil
+	}
+	// The metrics fields are absent from these rows, and parseMetricInt reads "" as 0, so each
+	// comes back with zero metrics and nil Conversions: nothing measured, nothing fabricated.
+	unserved, err := c.readAccountMonitorRows(ctx, customerID, monitorAttributeSelect+" FROM campaign WHERE "+monitorCampaignFilter+" AND "+in)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range unserved {
+		if !served[r.CampaignID] {
+			rows = append(rows, r)
+		}
+	}
+	return rows, nil
+}
+
+// isDigits reports whether s is non-empty and every byte is an ASCII digit.
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// readAccountMonitorRows runs one account-monitor query and folds its rows into one
+// AccountCampaignRow per campaign, in first-seen order: the body ListAccountCampaigns and
+// ListAccountCampaignsIn share. Every guard below was written for ListAccountCampaigns and its
+// doc comments still name it.
+func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query string) ([]AccountCampaignRow, error) {
 	raw, err := c.gaqlSearchForCustomer(ctx, customerID, query)
 	if err != nil {
 		return nil, fmt.Errorf("list account campaigns: %w", err)

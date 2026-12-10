@@ -5478,7 +5478,10 @@ The account monitor's `currency` field reaches the service two ways
   also maps `AccountCampaignRow.PacingUnknown` (budgets disagreeing about the currency).
   `GoogleAdsDispatcher` implements it too since #454: its currency is `customer.currency_code`
   from the same GAQL rows, published only when every row carries the same well-formed code
-  (`googleAdsAccountCurrency`).
+  (`googleAdsAccountCurrency`). Since #744 it also implements `service.ScopedAccountMonitorReader`
+  (`ReadAccountMonitorIn`) through `googleads.Client.ListAccountCampaignsIn`, so a recorded
+  campaign that has not served yet (every create starts PAUSED) is returned with zero metrics
+  instead of being dropped by the account read's `impressions > 0` filter. A nil scope reads none.
 - **Report-backed reads.** `MicrosoftDispatcher` and `TwitterDispatcher` implement
   `service.AccountCurrencyReader` (`ReadAccountCurrency`), each through its monitor's own
   resolver (`resolveMicrosoftMonitorClient` / `resolveTwitterMonitorClient`), so the gate,
