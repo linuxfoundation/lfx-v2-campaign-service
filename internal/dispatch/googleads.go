@@ -1096,6 +1096,14 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	if err != nil {
 		return nil, notCreated(err)
 	}
+	// The HubSpot UTM token (#736) every final URL carries as utm_campaign: the envelope
+	// hsToken when the request sets it, the brief's otherwise, as every other paid platform
+	// reads it. Empty keeps the slug. A wrong-typed hsToken is a caller error, before anything
+	// is created.
+	hsToken, err := requestHSToken(config, bf)
+	if err != nil {
+		return nil, notCreated(err)
+	}
 	// The one config check the client cannot make for itself — see
 	// googleAdsDeviceBidModifiers. Deliberately before the channel switch, so a
 	// malformed entry is refused identically on both channels and on the adoption path.
@@ -1120,6 +1128,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	in := googleads.CampaignInput{
 		EventName: bf.EventName,
 		EventSlug: brief.EventSlug,
+		HSToken:   hsToken,
 		// Project is stamped from the AUTHENTICATED project scope (brief.ProjectID),
 		// never from caller JSON — the Project name segment is the data pipeline's
 		// attribution join key (docs/api-catalog.md), so it must be the canonical LFX

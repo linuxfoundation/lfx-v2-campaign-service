@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---------------------------------------------------------------------------
@@ -144,6 +145,15 @@ type CampaignInput struct {
 	// utm_campaign is EVENT-level attribution, so a second campaign on the same event must
 	// not move it.
 	UTMCampaignFallback string
+	// HSToken is the edition's HubSpot UTM token (#736), as self-serve sends it: already
+	// percent-encoded. When set it is utm_campaign on the ad's final URL and on every sitelink
+	// and extension URL, written once-encoded through utm.EncodeQuery, as the LinkedIn, Meta,
+	// Reddit, X and Microsoft clients write it. Empty keeps the slug-based utm_campaign.
+	HSToken string
+	// utmTerm is the utm_term every final URL carries: the composed campaign name through
+	// utm.CampaignNameTerm. Set by preflightCampaignInput, which composes the name, so a caller
+	// cannot supply it.
+	utmTerm string
 	// Keywords are positive Search keyword criteria attached to the ad group
 	// (GA-4). Optional: an ad group created with none still exists but matches
 	// no query, so a caller that wants the campaign to actually serve once
@@ -1748,6 +1758,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 
 	budgetName := ComposeName(budgetKindFor(kind), in)
 	campaignName := ComposeName(kind, in)
+	// utm_term on every final URL (#736) is this campaign's own name, as LinkedIn's is. Set
+	// before the ad and asset URLs below are built, which both read it from in.
+	in.utmTerm = utm.CampaignNameTerm(campaignName)
 	// Budget name is limited in UTF-8 BYTES (len is the byte count); campaign name in
 	// CHARACTERS (utf8.RuneCountInString). See maxBudgetNameBytes/maxCampaignNameRunes.
 	if err := validateEntityName("budget", budgetName, len(budgetName), maxBudgetNameBytes, "UTF-8 bytes", nameFieldsToShorten(in)); err != nil {
