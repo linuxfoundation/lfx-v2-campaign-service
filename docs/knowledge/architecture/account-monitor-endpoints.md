@@ -394,7 +394,12 @@ defects, since fixed:
    `metrics.impressions > 0` filters that
    `campaign-metrics.service.ts`'s `getMonitorData` applies — without them
    the query returns every campaign the account has ever run (including
-   years of `REMOVED` history), not just currently active ones.
+   years of `REMOVED` history), not just currently active ones. That
+   `impressions > 0` filter also hid a project's own recorded campaigns
+   until they served, and every create starts PAUSED, so the
+   project-scoped read now goes through `ListAccountCampaignsIn` instead
+   (#744): only the recorded ids, with unserved ones returned at zero.
+   The account-wide read keeps the filter.
 2. `monitorAccount`'s totals fallback summed the raw pre-rule-engine rows
    (`metricsRows`) instead of the post-filter rows the response's
    `campaigns` array actually contains (`rows`) — a rule engine like
