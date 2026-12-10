@@ -142,3 +142,22 @@ func TestGoogleAds_UpstreamGoneIgnoresARowWithNoCampaign(t *testing.T) {
 		t.Errorf("queries = %v, want none", q)
 	}
 }
+
+// A malformed stored customer id is a connection defect, classified before any lookup, even when
+// the campaign's provenance carries the same id: the orchestrator then logs its reason token, not
+// a validation message (Copilot on #739).
+func TestGoogleAds_UpstreamGoneClassifiesAMalformedCustomerID(t *testing.T) {
+	conn := activeGoogleAdsConn(goodGoogleAdsCreds)
+	conn.AccountID = "123-456-7890"
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: conn}, identityEncryptor{})
+	row := removedProbe()
+	row.Result = []byte(`{"customerId":"123-456-7890"}`)
+
+	gone, err := d.UpstreamGone(context.Background(), "proj", row)
+	if gone || err == nil {
+		t.Fatalf("gone, err = %v, %v; want an error and not gone", gone, err)
+	}
+	if !errors.Is(err, domain.ErrConnectionNotUsable) || !errors.Is(err, domain.ErrProviderConfigInvalid) {
+		t.Errorf("err = %v, want ErrConnectionNotUsable and ErrProviderConfigInvalid", err)
+	}
+}

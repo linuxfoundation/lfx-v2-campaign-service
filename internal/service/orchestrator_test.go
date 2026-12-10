@@ -551,7 +551,18 @@ func slotVersionKey(briefID string, platform model.Provider, variant string, slo
 // does is refused. deletedSlotVersions holds the HIGHEST deleted version per slot, so a version at
 // or below it with no live row stands in for "held by a deleted row".
 func (r *fakeCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
+	if r.slotVersionUsed(briefID, platform, variant, slotVersion) {
+		return false, nil, domain.ErrSlotVersionUsed
+	}
+	return r.ClaimCampaignDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels)
+}
+
+// slotVersionUsed is ClaimNewCampaignVersion's refusal: a version a deleted row holds and no live
+// row does. A wrapper that overrides ClaimCampaignDispatch calls it before its own claim, as the
+// real repository runs both claims through one path.
+func (r *fakeCampaignRepo) slotVersionUsed(briefID string, platform model.Provider, variant string, slotVersion int) bool {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	v := model.NormalizeSlotVersion(slotVersion)
 	live := false
 	if cur, err := r.latestLiveLocked(briefID, platform, variant); err == nil && model.NormalizeSlotVersion(cur.SlotVersion) == v {
@@ -560,12 +571,7 @@ func (r *fakeCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectI
 	if _, ok := r.superseded[slotVersionKey(briefID, platform, variant, v)]; ok {
 		live = true
 	}
-	used := !live && v <= r.deletedSlotVersions[slotKey(briefID, platform, variant)]
-	r.mu.Unlock()
-	if used {
-		return false, nil, domain.ErrSlotVersionUsed
-	}
-	return r.ClaimCampaignDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels)
+	return !live && v <= r.deletedSlotVersions[slotKey(briefID, platform, variant)]
 }
 
 func (r *fakeCampaignRepo) ClaimCampaignDispatch(_ context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
@@ -1781,6 +1787,14 @@ func (r *claimCountingCampaignRepo) ClaimCampaignDispatch(ctx context.Context, p
 	// hide exactly the variant-routing regression this PR exists to prevent — the same
 	// "a fake that does not model the key hides the bug" class the PR argues elsewhere.
 	return r.fakeCampaignRepo.ClaimCampaignDispatch(ctx, projectID, briefID, p, variant, slotVersion, jobID, by, labels)
+}
+
+// ClaimNewCampaignVersion counts too: a versioned platform claims through it (#737).
+func (r *claimCountingCampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, p model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
+	if r.slotVersionUsed(briefID, p, variant, slotVersion) {
+		return false, nil, domain.ErrSlotVersionUsed
+	}
+	return r.ClaimCampaignDispatch(ctx, projectID, briefID, p, variant, slotVersion, jobID, by, labels)
 }
 
 // TestOrchestrator_DispatchGoesThroughClaim verifies each per-platform dispatch

@@ -721,3 +721,27 @@ func TestOrchestrator_AFailedGoogleUpstreamCheckLogsNoCredentialCause(t *testing
 		t.Errorf("no record logged reason=credentials_undecodable")
 	}
 }
+
+// A plain create that read a never-used Google slot claims with the deleted-version guard too: if
+// version 1 was created and deleted since the read, it is refused instead of composing that
+// campaign's name again (Copilot on #739; the plain counterpart of
+// NewVersionOnAnEmptySlotDoesNotReclaimAConcurrentlyDeletedSlot1).
+func TestOrchestrator_APlainCreateOnAnEmptySlotDoesNotReclaimAConcurrentlyDeletedSlot1(t *testing.T) {
+	jobs := newFakeJobRepo()
+	camps := &fakeCampaignRepo{}
+	camps.afterSlotRead = func() {
+		camps.afterSlotRead = nil
+		camps.deletedSlotVersions = map[string]int{slotKey("b1", model.ProviderGoogleAds, model.VariantDefault): 1}
+	}
+	disp := &slotRecordingDispatcher{}
+	orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+
+	j := startAndWait(t, orch, jobs, StartOptions{})
+
+	if got := disp.seen(); len(got) != 0 {
+		t.Fatalf("dispatcher saw slot versions %v, want none: slot 1 was used and deleted since the read", got)
+	}
+	if !strings.Contains(string(j.Result), "already used this version") {
+		t.Errorf("result = %s, want it reported as skipped", j.Result)
+	}
+}

@@ -3199,9 +3199,20 @@ func (d *GoogleAdsDispatcher) UpstreamGone(ctx context.Context, projectID string
 		return false, fmt.Errorf("google ads campaign %s: the campaign does not record which customer it was created under, so its absence cannot be judged: %w",
 			c.PlatformCampaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
 	}
-	client, err := d.resolveGoogleAdsClient(ctx, projectID, model.ProviderGoogleAds, c)
+	res, err := d.creds.resolveExisting(ctx, projectID, model.ProviderGoogleAds, created)
 	if err != nil {
 		return false, err
+	}
+	client, err := d.cachedGoogleAdsClient(projectID, model.ProviderGoogleAds, res)
+	if err != nil {
+		return false, err
+	}
+	// A stored id that is not digits only is a connection defect, classified as createAccountClient
+	// classifies it (and scoped to the LF system row when the project fell back to it), so the
+	// orchestrator logs its reason token instead of GetCampaign's validation text.
+	if verr := googleads.ValidateCustomerID(client.CustomerID()); verr != nil {
+		return false, res.systemScoped(fmt.Errorf("%w: %w: stored google ads account id: %w",
+			domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, verr))
 	}
 	if created != client.CustomerID() {
 		return false, fmt.Errorf("google ads campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",

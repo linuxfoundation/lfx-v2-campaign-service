@@ -2230,8 +2230,11 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// Every new_version claim, whichever version it targets, also refuses a version a concurrent
 	// request completed and deleted since this request read the slot (ClaimNewCampaignVersion): the
 	// live-row index alone would admit it again and recompose the deleted campaign's upstream name.
+	// On a versioned slot every claim refuses such a version, a plain create's included: one that
+	// read a never-used slot could otherwise insert version 1 after a concurrent request created,
+	// retired and replaced it, composing the removed campaign's name again (#737).
 	claim := o.campaigns.ClaimCampaignDispatch
-	if opts.NewVersion || retiredForNewVersion {
+	if opts.NewVersion || retiredForNewVersion || model.ProviderSupportsSlotVersions(p) {
 		claim = o.campaigns.ClaimNewCampaignVersion
 	}
 	claimed, existing, err := claim(ctx, brief.ProjectID, brief.ID, p, variant, slotVersion, jobID, by, opts.Labels)
