@@ -768,8 +768,9 @@ unconditionally to `google` and the channel's medium — `paid-search` on Search
 `display` on Demand Gen, Display and Video, `cpc` on Performance Max
 (`utmMediumFor`, #476) — so a Google click attributes to this channel, never to a
 `utm_source`/`utm_medium` the registration URL already carried, while
-`utm_campaign`/`utm_content` are set only when the registration URL does not
-already carry them (`setIfAbsent`).
+`utm_campaign`/`utm_term`/`utm_content` are set only when the registration URL does not
+already carry them (`setIfAbsent`), except that a HubSpot token always becomes `utm_campaign`
+(#736, below).
 
 `buildAdFinalURL` rejects a registration URL that: fails to parse; uses a
 scheme other than http/https; has no host; carries embedded userinfo
@@ -912,14 +913,30 @@ contradicted `ad_copy.go` and is corrected.
 
 **The ad's final URL** (`buildAdFinalURL`) is the brief's `RegistrationURL`
 tagged with `utm_source=google`, `utm_medium=<channel medium>` (see above),
-`utm_campaign` (from
-EventSlug, falling back to EventName, then `UTMCampaignFallback` — the bare brief
-id the dispatcher passes on every slot — or, when that is unset, NameSuffix), and `utm_content`
-(from Project). `utm_source` and `utm_medium` are set UNCONDITIONALLY
+`utm_campaign`, `utm_term` and `utm_content` (#736). The values come from
+`CampaignInput.finalURLTags(medium, kind)`, which sitelinks, promotions and price rows share:
+
+- `utm_campaign` is `CampaignInput.HSToken`, the HubSpot UTM token the dispatcher reads with
+  `requestHSToken` (the envelope `hsToken`, else the brief's), as every other paid platform does.
+  It is written as sent through `utm.EncodeQuery`, never escaped a second time, and it REPLACES
+  any `utm_campaign` the URL carried, as on Microsoft. With no token it is the slug: EventSlug,
+  falling back to EventName, then `UTMCampaignFallback` (the bare brief id the dispatcher passes
+  on every slot) or, when that is unset, NameSuffix.
+- `utm_term` is the composed campaign name through `utm.CampaignNameTerm`, LinkedIn's rule. The
+  preflight sets the unexported `utmTerm` from the name it composes, so callers cannot set it.
+- `utm_content` is `events-<slug>-conv` on the ad and `sitelink-`, `promotion-` or
+  `price-<slug>` on an extension, matching the team's hand-built event campaigns. The slug is
+  the event slug, else the event name made URL-safe. With neither it is the project, the value
+  every URL carried before #736.
+
+The account's tracking template still appends its own `utm_campaign={_utmcampaign}` and
+`utm_term={keyword}` at click time; hand-built campaigns carry both sets the same way.
+
+`utm_source` and `utm_medium` are set UNCONDITIONALLY
 (`q.Set`), overwriting any values the registration URL carried — a click on
 a Google ad must be attributed to Google and this channel's medium, never to an
-earlier channel's tag. `utm_campaign` and `utm_content` use `setIfAbsent`, so a
-caller-supplied value for either wins. Every other query param the URL
+earlier channel's tag. `utm_term` and `utm_content`, and `utm_campaign` when there is
+no token, use `setIfAbsent`, so a caller-supplied value wins. Every other query param the URL
 already carries is preserved untouched. An empty/non-http(s)/no-host registration URL is rejected
 before any mutate runs, so a bad input never orphans an ad group with no ad.
 
@@ -3694,8 +3711,8 @@ Adoption (`adoptExisting`) creates nothing and sends no parameter.
 the ad's, on Search each sitelink, promotion and price-offering destination, and on
 Performance Max each sitelink destination (#461) — `validateAssetPlan` passes
 `utmMediumFor(kind)` to the extension validators, so a Performance Max sitelink
-carries `cpc`. The
-event-level `utm_campaign` and `utm_content` on those URLs are unchanged.
+carries `cpc`. Their `utm_campaign`, `utm_term` and `utm_content` are set by
+`finalURLTags` (#736; see the ad's final URL above).
 
 The settings readback (`GetCampaignSettings`) does not read `url_custom_parameters`
 back. The value is derived from the campaign name the readback already reports,

@@ -1146,7 +1146,7 @@ func envelopeHSToken(envelope []byte) (string, error) {
 
 // requestHSToken is the HubSpot UTM token a created ad's destination is tagged with: the
 // documented top-level envelope hsToken when the request sets it, the brief's otherwise. A
-// wrong-typed hsToken is an error. X and Microsoft read it here.
+// wrong-typed hsToken is an error. X, Microsoft and Google read it here.
 func requestHSToken(config json.RawMessage, bf briefFields) (string, error) {
 	hsToken, err := envelopeHSToken(config)
 	if err != nil {

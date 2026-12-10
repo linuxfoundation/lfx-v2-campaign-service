@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---------------------------------------------------------------------------
@@ -332,51 +334,107 @@ func capForError(s string) string {
 	return s[:cut] + "…"
 }
 
-// buildAdFinalURL builds the ad's destination URL from the brief's
-// registration URL, tagging it with UTM parameters for attribution. utm_source
-// is set unconditionally to google and utm_medium to the channel's medium
-// (utmMediumFor: paid-search, display or cpc), overwriting any existing values;
-// other utm_* parameters are preserved if already present (mirrors the
-// microsoft client's overwrite semantics; Microsoft keeps cpc).
-func buildAdFinalURL(medium, registrationURL, eventSlug, eventName, project, nameSuffix string) (string, error) {
-	return buildTaggedFinalURL("registration URL", medium, registrationURL, eventSlug, eventName, project, nameSuffix)
+// The utm_content each kind of destination carries (#736), the shape the team's hand-built
+// Google event campaigns use: `events-<slug>-conv` on the ad itself, and a prefix naming the
+// extension on a sitelink, promotion or price row, so a click on one reads apart from a click
+// on the ad in the session data.
+const (
+	utmContentAd        = "ad"
+	utmContentSitelink  = "sitelink"
+	utmContentPromotion = "promotion"
+	utmContentPrice     = "price"
+)
+
+// finalURLTags are the values buildTaggedFinalURL tags a destination with, beyond
+// utm_source=google.
+type finalURLTags struct {
+	// medium is utm_medium, from utmMediumFor(kind).
+	medium string
+	// campaign is the slug-based utm_campaign: the event slug, else the event name, else the
+	// input's fallback. Used only when hsToken is blank.
+	campaign string
+	// hsToken is the HubSpot UTM token. When set it is utm_campaign, written as sent.
+	hsToken string
+	// term is utm_term, the campaign name through utm.CampaignNameTerm. Blank sends none.
+	term string
+	// content is utm_content. Blank sends none.
+	content string
 }
 
-// buildTaggedFinalURL is buildAdFinalURL with the noun its error messages use
-// made a parameter. Sitelinks are ad destinations too — a click on one is an ad
-// click and must attribute to the same google/<medium> as the headline's — so they
-// need this builder verbatim, and only the wording of a validation failure
-// differs. Keeping one implementation is what stops sitelink URLs from drifting
-// into a second, laxer set of checks.
-func buildTaggedFinalURL(noun, medium, registrationURL, eventSlug, eventName, project, nameSuffix string) (string, error) {
-	u, err := validateServableURL(noun, registrationURL)
+// finalURLTags returns the tags for one kind of destination on this campaign. kind is one of
+// the utmContent* constants.
+func (in CampaignInput) finalURLTags(medium, kind string) finalURLTags {
+	campaign := sanitizeNamePart(in.EventSlug)
+	if campaign == "" {
+		campaign = sanitizeNamePart(in.EventName)
+	}
+	if campaign == "" {
+		campaign = sanitizeNamePart(in.utmCampaignFallback())
+	}
+	return finalURLTags{
+		medium:   medium,
+		campaign: campaign,
+		hsToken:  in.HSToken,
+		term:     in.utmTerm,
+		content:  utmContentFor(kind, in.EventSlug, in.EventName, in.Project),
+	}
+}
+
+// utmContentFor is the utm_content for one kind of destination: `events-<slug>-conv` on the
+// ad, `<kind>-<slug>` on an extension. The slug is the event slug, else the event name made
+// URL-safe. With neither it is the project, the value every final URL carried before #736.
+func utmContentFor(kind, eventSlug, eventName, project string) string {
+	slug := utm.Slug(eventSlug)
+	if slug == "" {
+		slug = utm.Slug(eventName)
+	}
+	if slug == "" {
+		return sanitizeNamePart(project)
+	}
+	if kind == utmContentAd {
+		return "events-" + slug + "-conv"
+	}
+	return kind + "-" + slug
+}
+
+// buildAdFinalURL builds the ad's destination URL from the brief's registration URL, tagged
+// for attribution by buildTaggedFinalURL.
+func buildAdFinalURL(registrationURL string, tags finalURLTags) (string, error) {
+	return buildTaggedFinalURL("registration URL", registrationURL, tags)
+}
+
+// buildTaggedFinalURL tags a destination URL with UTM parameters for attribution. noun names
+// the URL in its error messages. Sitelinks and extensions are ad destinations too (a click on
+// one is an ad click and must attribute like the ad's), so they use this builder verbatim and
+// only the wording of a validation failure differs. Keeping one implementation is what stops
+// their URLs from drifting into a second, laxer set of checks.
+//
+// utm_source is set to google and utm_medium to tags.medium unconditionally, overwriting any
+// values already in the URL: a click from a Google ad must never be attributed to an earlier
+// channel's source or medium. utm_campaign is the HubSpot token when there is one, replacing
+// any value in the URL (as the Microsoft client does); without one the URL's own utm_campaign
+// is kept, else the slug-based tags.campaign is set. utm_term and utm_content are set only
+// when the URL has none. The token is written as sent through utm.EncodeQuery: q.Encode would
+// escape its own `%` a second time and HubSpot would match no campaign (#734).
+func buildTaggedFinalURL(noun, raw string, tags finalURLTags) (string, error) {
+	u, err := validateServableURL(noun, raw)
 	if err != nil {
 		return "", err
 	}
 
-	campaign := sanitizeNamePart(eventSlug)
-	if campaign == "" {
-		campaign = sanitizeNamePart(eventName)
-	}
-	if campaign == "" {
-		campaign = sanitizeNamePart(nameSuffix)
-	}
-
 	q := u.Query()
-	// Set utm_source and utm_medium unconditionally: a click from a Google ad must
-	// be attributed to google and this channel's medium, never to an earlier
-	// channel's utm_source/utm_medium from the caller-supplied URL (which would
-	// misattribute the ad spend).
 	q.Set("utm_source", "google")
-	q.Set("utm_medium", medium)
-	// Preserve existing utm_campaign and utm_content if already present.
-	if campaign != "" {
-		setIfAbsent(q, "utm_campaign", campaign)
+	q.Set("utm_medium", tags.medium)
+	if tags.campaign != "" {
+		setIfAbsent(q, "utm_campaign", tags.campaign)
 	}
-	if p := sanitizeNamePart(project); p != "" {
-		setIfAbsent(q, "utm_content", p)
+	if tags.term != "" {
+		setIfAbsent(q, "utm_term", tags.term)
 	}
-	u.RawQuery = q.Encode()
+	if tags.content != "" {
+		setIfAbsent(q, "utm_content", tags.content)
+	}
+	u.RawQuery = utm.EncodeQuery(q, tags.hsToken)
 	return u.String(), nil
 }
 
