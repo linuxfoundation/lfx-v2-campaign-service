@@ -20,8 +20,9 @@ func accountMonitorAccountScopeEnabled() bool {
 }
 
 // admitAccountWideMonitor decides whether an account-monitor request reads account-wide (#672):
-// every campaign on the account, each labeled with the project that recorded it. No scope keeps
-// the project-scoped read (false, nil). scope=account is refused with 400 while the deployment
+// every campaign enabled now on the account (#751), each labeled with the project that recorded
+// it. No scope keeps the platform's default read (false, nil): project-scoped on the shared-tenancy
+// platforms, and on Microsoft its unscoped account read, unchanged. scope=account is refused with 400 while the deployment
 // flag is off, and otherwise admitted for any caller the gateway admitted on the project
 // (campaign_manager, ruleset.yaml's project-api rule).
 //
@@ -38,7 +39,7 @@ func (s *ConnectionService) admitAccountWideMonitor(scope *string) (bool, error)
 	}
 	if !accountMonitorAccountScopeEnabled() {
 		return false, &conn.BadRequestError{Code: "400", Message: "scope=account is not enabled on this deployment (" +
-			constants.EnvAccountMonitorAccountScopeEnabled + "); omit scope to read this project's own campaigns"}
+			constants.EnvAccountMonitorAccountScopeEnabled + "); omit scope for this monitor's default read"}
 	}
 	return true, nil
 }

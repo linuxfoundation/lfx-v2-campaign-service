@@ -4191,7 +4191,9 @@ folding described below, and `appendUnservedMonitorRows`, which runs the attribu
 **Account read (#751).** `ListAccountCampaigns` (the account-wide `scope=account` read) returns
 every ENABLED campaign on the customer, served in the window or not, and no PAUSED one. Its
 metrics query filters on `monitorChannelFilter` and `campaign.status = 'ENABLED'`
-(`monitorEnabledFilter`) instead of ENABLED/PAUSED plus `metrics.impressions > 0`, and
+and `campaign.serving_status != 'ENDED'` (`monitorEnabledFilter`: a campaign past its end date stays
+ENABLED, and the old impressions filter was what kept those out) instead of ENABLED/PAUSED plus
+`metrics.impressions > 0`, and
 `appendUnservedMonitorRows` adds each enabled campaign with no metrics in the window as a
 zero-metric row. The scoped read keeps `monitorCampaignFilter` (ENABLED and PAUSED).
 

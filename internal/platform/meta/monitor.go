@@ -236,8 +236,9 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 		// was invisible to the project-scoped monitor (#707), while the Reddit and LinkedIn
 		// monitors list ACTIVE and PAUSED alike. The account-wide read (#672) keeps only the ACTIVE
 		// rows (#751): Orchestrator.readAccountCampaignMetrics drops every other status there
-		// (keepEnabledAccountWideRows). A row marked FetchFailed is admitted whatever its status (round-15 review:
-		// a failed fetch must surface as unmeasured, never vanish).
+		// (keepEnabledAccountWideRows), so there a FetchFailed row survives only when it is ACTIVE.
+		// Here a row marked FetchFailed is admitted whatever its status (round-15 review: a failed
+		// fetch must surface as unmeasured, never vanish).
 		if row.FetchFailed {
 			row.FailureClass = model.MonitorFailureDecode
 		}

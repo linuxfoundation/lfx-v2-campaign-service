@@ -6,7 +6,8 @@ follows the product decision of 11 Dec 2026 (Shiv with Misha): Monitor and Optim
 enabled campaign on the account the operator picks, whoever created it.
 
 - Google Ads: `googleads.Client.ListAccountCampaigns` replaced `metrics.impressions > 0` and the
-  ENABLED/PAUSED status filter with `campaign.status = 'ENABLED'`, and adds an attribute-only
+  ENABLED/PAUSED status filter with `campaign.status = 'ENABLED'` and
+  `campaign.serving_status != 'ENDED'` (a campaign past its end date stays ENABLED), and adds an attribute-only
   query (no `segments.date`) for enabled campaigns with no metrics in the window, as
   `ListAccountCampaignsIn` does for the scoped read (#744).
 - Every platform: `Orchestrator.keepEnabledAccountWideRows` keeps only rows in the platform's

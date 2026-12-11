@@ -755,7 +755,9 @@ Ads, `ACTIVE` on LinkedIn, Meta, Reddit and X, `Active` on Microsoft (so
 out). A row whose fetch failed is kept or dropped by its status like any other.
 Both the live and the report-backed account-wide reads apply it before labelling.
 Google Ads also asks for ENABLED campaigns upstream: `ListAccountCampaigns`
-replaced `metrics.impressions > 0` with `campaign.status = 'ENABLED'` and adds
+replaced `metrics.impressions > 0` with `campaign.status = 'ENABLED'` and
+`campaign.serving_status != 'ENDED'` (an ended campaign stays ENABLED; Meta and X
+list theirs as before) and adds
 an attribute-only query (no `segments.date`), as `ListAccountCampaignsIn` does
 for the scoped read (#744), so an enabled campaign with no delivery in the
 window is returned at zero. This replaced Meta's `dropUndeliveredPausedMetaRows`

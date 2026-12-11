@@ -3764,8 +3764,12 @@ var accountWideEnabledStatus = map[model.Provider]string{
 
 // keepEnabledAccountWideRows reduces an account-wide read (#672) to the campaigns enabled now
 // (#751, accountWideEnabledStatus): Monitor and Optimize show every enabled campaign on the
-// picked account, whoever created it, and nothing paused, suspended or ended. A row whose
-// metrics fetch failed is kept or dropped by its status like any other. The project-scoped read
+// picked account, whoever created it, and nothing paused or suspended. A row whose metrics fetch
+// failed is kept or dropped by its status like any other, so on this read a failed fetch surfaces
+// only for an enabled campaign. A campaign whose flight has ended but whose status is still the
+// enabled one is kept, as it was before #751 on Meta and X; Google Ads leaves those out upstream
+// (serving_status ENDED, googleads.Client.ListAccountCampaigns), because #751 is what would
+// otherwise have added them there. The project-scoped read
 // never comes here: it still lists the project's own paused campaigns, because every campaign
 // this service creates starts paused.
 //

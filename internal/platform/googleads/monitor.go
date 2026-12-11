@@ -130,8 +130,8 @@ func (c *Client) ListAccountCampaigns(ctx context.Context, customerID string, da
 	// Google Ads API v23, so the field rides on every campaign row of this same query; no extra
 	// request is made.
 	//
-	// #751: the account read returns every ENABLED campaign on the customer, whether or not it
-	// served in the window, and no PAUSED one. It filtered on metrics.impressions > 0 and
+	// #751: the account read returns every ENABLED campaign on the customer that has not ended,
+	// whether or not it served in the window, and no PAUSED one. It filtered on metrics.impressions > 0 and
 	// admitted PAUSED, so an enabled campaign with no delivery had no row and a paused one that
 	// served had one. The status filter replaces the impressions filter, and the attribute-only
 	// query ListAccountCampaignsIn makes for the scoped read (#744) adds each enabled campaign
@@ -186,7 +186,10 @@ const (
 	// channel type must be in it (see ListAccountCampaigns).
 	monitorChannelFilter = "campaign.advertising_channel_type IN ('SEARCH', 'DEMAND_GEN', 'PERFORMANCE_MAX', 'VIDEO', 'DISPLAY')"
 	// monitorEnabledFilter is the account read's status filter (#751): enabled now, served or not.
-	monitorEnabledFilter = "campaign.status = 'ENABLED'"
+	// A campaign past its end date keeps campaign.status ENABLED and only its serving_status turns
+	// ENDED; the account read's old impressions > 0 filter kept those out, and without it the
+	// attribute-only query would return every ended campaign the customer never removed.
+	monitorEnabledFilter = "campaign.status = 'ENABLED' AND campaign.serving_status != 'ENDED'"
 )
 
 // ListAccountCampaignsIn is ListAccountCampaigns for the campaigns in campaignIDs only: the read a

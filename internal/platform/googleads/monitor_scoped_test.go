@@ -171,6 +171,10 @@ func TestListAccountCampaigns_ReturnsEnabledCampaignsThatHaveNotServed(t *testin
 		if !strings.Contains(q, "campaign.status = 'ENABLED'") || strings.Contains(q, "PAUSED") {
 			t.Errorf("query %q, want campaign.status = 'ENABLED' and no PAUSED", q)
 		}
+		// An ended campaign keeps status ENABLED; without this the attribute query returns them all.
+		if !strings.Contains(q, "campaign.serving_status != 'ENDED'") {
+			t.Errorf("query %q, want ended campaigns left out (campaign.serving_status != 'ENDED')", q)
+		}
 		if strings.Contains(q, "campaign.id IN") {
 			t.Errorf("query %q is limited to ids; the account read is the whole customer", q)
 		}
