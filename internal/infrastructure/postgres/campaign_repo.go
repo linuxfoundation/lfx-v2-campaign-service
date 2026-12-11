@@ -734,8 +734,8 @@ func (r *CampaignRepo) ListProjectPlatformMonitorCampaignIDs(ctx context.Context
 // recordedCampaignOwnersQuery lists every row recording one of the ids, each id's rows ranked
 // as monitorCampaignNotTakenOver ranks owners: live first, then the latest binding
 // (platform_bound_at, else created_at). Deliberately NOT scoped by project: it serves the
-// account-wide monitor (#672), which only global_marketing_ops reaches, and it returns only the
-// id, project and provenance blob.
+// account-wide monitor (#672; any campaign_manager since #748), and it returns only the id,
+// project and provenance blob.
 const recordedCampaignOwnersQuery = `SELECT platform_campaign_id, project_id, result FROM campaigns
 	WHERE platform=$1 AND platform_campaign_id = ANY($2)
 	ORDER BY platform_campaign_id, (status <> 'deleted') DESC, COALESCE(platform_bound_at, created_at) DESC, id DESC`

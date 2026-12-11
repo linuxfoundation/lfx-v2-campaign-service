@@ -3672,8 +3672,8 @@ func (o *Orchestrator) ReadAccountCampaignMetrics(ctx context.Context, projectID
 // ReadAccountCampaignMetricsAccountWide is ReadAccountCampaignMetrics without the project scope
 // (#672): every campaign the account read returns, whoever created it, each labeled with the
 // project this service records it for (RecordedProjectID). The caller has already admitted the
-// request (global_marketing_ops and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED); this method does not
-// check either. The scoper's precheck still runs, so a malformed account id is the same 400.
+// request (the gateway's campaign_manager and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED); this method
+// does not check either. The scoper's precheck still runs, so a malformed account id is the same 400.
 func (o *Orchestrator) ReadAccountCampaignMetricsAccountWide(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountMonitorRead, error) {
 	return o.readAccountCampaignMetrics(ctx, projectID, platform, accountID, days, true)
 }
@@ -3753,7 +3753,7 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 
 // dropUndeliveredPausedMetaRows keeps the account-wide Meta read (#672) as it was before #707: a
 // PAUSED campaign with no impressions in the window is left out, as the ported getMetaAnalytics
-// filter did, so the LF marketing team's view of the shared account is not filled with every
+// filter did, so the account-wide view of the shared account is not filled with every
 // paused campaign it has ever held. The Meta client now admits those rows (#707), because the
 // project-scoped read needs them: every campaign this service creates starts PAUSED at $0, and
 // that read is already reduced to the project's own recorded campaigns. A row whose insights
