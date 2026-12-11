@@ -71,7 +71,7 @@ file-linter finding in a path those settings exclude; see
 
 ## Go version
 
-This repo targets Go 1.27.x (currently 1.27.4, the latest patch). This
+This repo targets Go 1.27.x (currently 1.27.5, the latest patch). This
 supersedes the Go version policy in the `lfx-megalinter` skill, which targets
 the latest stable minor minus one: don't move `go.mod` back to Go 1.26. Take
 every 1.27.x patch release, and update the `go` directive in `go.mod` and
