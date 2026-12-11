@@ -27,6 +27,7 @@ func TestRecordedProjectsByID_RealClassifiers(t *testing.T) {
 		{"reddit", &RedditDispatcher{}, "a2_owner", `{"accountId":"a2_owner"}`, `{"accountId":"a2_other"}`},
 		{"x", &TwitterDispatcher{}, "18ce54d4x5t", `{"AccountID":"18ce54d4x5t"}`, `{"AccountID":"18ce00000aa"}`},
 		{"linkedin", &LinkedInDispatcher{}, "512345678", `{"accountId":"512345678"}`, `{"accountId":"500000001"}`},
+		{"microsoft", &MicrosoftDispatcher{}, "187654321", `{"accountId":"187654321"}`, `{"accountId":"187000001"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			owner := func(id, project, result string) model.RecordedCampaignOwner {

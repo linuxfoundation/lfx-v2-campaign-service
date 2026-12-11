@@ -764,7 +764,10 @@ window is returned at zero. This replaced Meta's `dropUndeliveredPausedMetaRows`
 (#707), which left out only PAUSED campaigns that had not delivered. The
 project-scoped read is unchanged and still lists the project's own paused
 campaigns, and Microsoft's read without `scope` still lists every live campaign.
-Microsoft's `scope=account` is admitted exactly as on the other platforms.
+Microsoft's `scope=account` is admitted exactly as on the other platforms, and its
+labels are ranked by `MicrosoftDispatcher.MonitorProvenanceOf`
+(`microsoftCreationAccountID`): Microsoft campaign ids are unique only within an
+account, so a same-id record from another account never labels the row.
 
 Admission (`ConnectionService.admitAccountWideMonitor`): 400 while
 `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` is not exactly `true` or `scope` has

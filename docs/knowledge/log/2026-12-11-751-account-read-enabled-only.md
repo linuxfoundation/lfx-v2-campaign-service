@@ -15,6 +15,8 @@ enabled campaign on the account the operator picks, whoever created it.
   Microsoft), on both the live and the report-backed account-wide reads. It replaces Meta's
   `dropUndeliveredPausedMetaRows` (#707).
 - Microsoft gains `scope=account` (it had no `scope` before), admitted exactly as on the other
-  platforms behind `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED`. Without `scope` its read is unchanged.
+  platforms behind `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED`, with a provenance classifier
+  (`MicrosoftDispatcher.MonitorProvenanceOf`) so a same-id record from another account never
+  labels a row. Without `scope` its read is unchanged.
 
 The project-scoped read is unchanged and still lists the project's own paused campaigns.
