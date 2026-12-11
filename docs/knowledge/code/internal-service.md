@@ -2148,8 +2148,10 @@ platform. See [internal/dispatch](internal-dispatch.md).
 `UploadHubspotImage` backs the hero image a user uploads for a survey or report email: it decodes
 the base64 body, hosts the image through the `ImageUploader` capability (HubSpot's dispatcher
 implements it, resolved by the same dynamic type assertion as `CampaignSearcher`, with the same
-compile-time `var _ ImageUploader` in the mock) and returns the public URL. The request is checked
-BEFORE the connection is looked up: the decoded 2 MiB ceiling is enforced from the encoded length
+compile-time `var _ ImageUploader` in the mock) and returns the public URL. The ENCODING is checked
+before the connection is looked up (base64, emptiness, size); the format, declared-type match and
+dimensions are checked by the platform client after the connection resolves, still before any request
+reaches HubSpot. The decoded 2 MiB ceiling is enforced from the encoded length
 first (so an oversized string never reaches the decoder) and from the real length after, because the
 generated `MaxLength` bounds the encoded string and only after the JSON decoder has read all of it.
 

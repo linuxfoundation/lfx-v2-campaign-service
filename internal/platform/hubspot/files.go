@@ -493,6 +493,11 @@ func (c *Client) uploadFileBytes(ctx context.Context, data []byte, contentType, 
 	req.Header.Set("Authorization", "Bearer "+c.creds.PrivateAppToken)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 
+	// A context already done is a clean pre-send failure: nothing was sent, so it is NOT the unconfirmed outcome an
+	// in-flight transport error is. Checked last, immediately before Do, so nothing between it and the send can wait.
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return "", &preSendError{Method: http.MethodPost, Path: filesPath, err: ctxErr}
+	}
 	resp, derr := c.httpClient.Do(req)
 	if derr != nil {
 		return "", &transportError{Method: http.MethodPost, Path: filesPath, err: derr, Mutating: true}

@@ -1921,3 +1921,24 @@ func TestKeywordTargetingLockIsNotUpstream(t *testing.T) {
 		}
 	}
 }
+
+// An upload refused before any request reached the platform -- an invalid image, or a connection LFX cannot use -- is
+// not a platform call, so it must not feed the upload failure count an operator reads for a portal refusing uploads.
+func TestUploadImageRefusedBeforeThePlatformIsNotRecorded(t *testing.T) {
+	for _, refusal := range []error{domain.ErrInvalidImage, domain.ErrNotFound, domain.ErrConnectionNotUsable, domain.ErrCredentialDecryptionFailed} {
+		t.Run(refusal.Error(), func(t *testing.T) {
+			rec := &recordingMetrics{}
+			orch := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{
+				model.ProviderHubSpot: upstreamCapableDispatcher{err: fmt.Errorf("wrapped: %w", refusal)},
+			})
+			orch.SetMetrics(rec)
+
+			if _, err := orch.UploadImage(context.Background(), "p1", model.ProviderHubSpot, model.ImageUpload{ContentType: "image/png", Bytes: []byte{1}}); !errors.Is(err, refusal) {
+				t.Fatalf("err = %v, want %v surfaced", err, refusal)
+			}
+			if got := rec.upstreamCalls(); len(got) != 0 {
+				t.Errorf("recorded %d upstream calls for a refusal that never reached the platform: %+v", len(got), got)
+			}
+		})
+	}
+}

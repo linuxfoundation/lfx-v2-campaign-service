@@ -38,8 +38,11 @@ const hubspotImageRefusal = "the image cannot be used: it must be a PNG, JPEG or
 // resolves and returns the public URL it is served from. It backs the hero image a user uploads for
 // a survey or report email.
 //
-// The request is checked BEFORE the connection is looked up: an unusable body is a 400 whatever the
-// state of the connection, and nothing about it needs HubSpot to decide.
+// The ENCODING is checked before the connection is looked up -- valid base64, not empty, within the 2 MiB ceiling --
+// so those are a 400 whatever the state of the connection. Whether the bytes are a PNG, JPEG or GIF, match the declared
+// type and have usable dimensions is checked by the platform client, which runs only after the connection resolves: a
+// non-image sent to a project with no usable HubSpot connection gets that connection's error, not a 400. Either way
+// nothing reaches HubSpot until every check has passed.
 //
 // IT IS SAFE TO RETRY. The hosted file's name is derived from the bytes and the upload overwrites,
 // so the same image always lands on the same file. That is the one difference from

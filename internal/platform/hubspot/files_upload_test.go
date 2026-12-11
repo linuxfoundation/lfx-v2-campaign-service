@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -48,8 +49,10 @@ func readUpload(t *testing.T, r *http.Request) uploadedPart {
 		t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 	}
 	mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	// Errorf and return, never Fatalf: this runs on the server's goroutine, where FailNow does not stop the test.
 	if err != nil || !strings.HasPrefix(mediaType, "multipart/") {
-		t.Fatalf("expected a multipart upload, got %q (%v)", r.Header.Get("Content-Type"), err)
+		t.Errorf("expected a multipart upload, got %q (%v)", r.Header.Get("Content-Type"), err)
+		return uploadedPart{}
 	}
 	var got uploadedPart
 	mr := multipart.NewReader(r.Body, params["boundary"])
@@ -59,7 +62,8 @@ func readUpload(t *testing.T, r *http.Request) uploadedPart {
 			break
 		}
 		if perr != nil {
-			t.Fatalf("read multipart part: %v", perr)
+			t.Errorf("read multipart part: %v", perr)
+			return got
 		}
 		b, _ := io.ReadAll(part)
 		switch part.FormName() {
@@ -84,9 +88,14 @@ func TestUploadImageBytes_RehostsEachAllowedFormat(t *testing.T) {
 		{"gif", "image/gif", "gif", tinyGIF(t)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got uploadedPart
+			// Handed over under a lock: the handler writes it on the server's goroutine, the assertions read it here.
+			var mu sync.Mutex
+			var captured uploadedPart
 			c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-				got = readUpload(t, r)
+				part := readUpload(t, r)
+				mu.Lock()
+				captured = part
+				mu.Unlock()
 				_, _ = io.WriteString(w, `{"url":"https://hubspot.example/hubfs/email-staging/hero.`+tc.ext+`"}`)
 			})
 
@@ -94,6 +103,9 @@ func TestUploadImageBytes_RehostsEachAllowedFormat(t *testing.T) {
 			if err != nil {
 				t.Fatalf("UploadImageBytes: %v", err)
 			}
+			mu.Lock()
+			got := captured
+			mu.Unlock()
 			want := &UploadedImage{URL: "https://hubspot.example/hubfs/email-staging/hero." + tc.ext, ContentType: tc.declared, ByteSize: len(tc.body), Width: 1, Height: 1}
 			if *img != *want {
 				t.Errorf("UploadImageBytes = %+v, want %+v", *img, *want)
@@ -222,9 +234,13 @@ func TestUploadImageBytes_UpstreamRefusalStaysAnAPIError(t *testing.T) {
 }
 
 func TestUploadImageBytes_SameBytesSameFileDifferentBytesDifferentFile(t *testing.T) {
+	var mu sync.Mutex
 	var names []string
 	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		names = append(names, readUpload(t, r).filename)
+		name := readUpload(t, r).filename
+		mu.Lock()
+		names = append(names, name)
+		mu.Unlock()
 		_, _ = io.WriteString(w, `{"url":"https://hubspot.example/hubfs/h.png"}`)
 	})
 	for _, b := range [][]byte{tinyPNG(t), tinyPNG(t), tinyJPEG(t)} {
@@ -236,6 +252,8 @@ func TestUploadImageBytes_SameBytesSameFileDifferentBytesDifferentFile(t *testin
 			t.Fatalf("UploadImageBytes: %v", err)
 		}
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if len(names) != 3 || names[0] != names[1] {
 		t.Errorf("names = %v, want the same bytes to map to the same file (a retry must not leave a second copy)", names)
 	}

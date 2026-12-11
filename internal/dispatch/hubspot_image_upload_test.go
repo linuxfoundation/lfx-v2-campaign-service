@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -41,9 +42,13 @@ func imageDispatcher(srvURL string) *HubSpotDispatcher {
 // green while the browser received an image with no dimensions.
 func TestHubSpot_UploadImageCrossesTheSeam(t *testing.T) {
 	body := uploadTestPNG(t)
+	// Handed over under a lock: the handler writes on the server's goroutine, the assertion reads here.
+	var mu sync.Mutex
 	var gotPath, gotMethod string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		gotPath, gotMethod = r.URL.Path, r.Method
+		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"url":"https://hubspot.example/hubfs/email-staging/email-hero-0123456789ab.png"}`)
 	}))
@@ -62,6 +67,8 @@ func TestHubSpot_UploadImageCrossesTheSeam(t *testing.T) {
 	if *got != *want {
 		t.Errorf("UploadImage mapped %+v, want %+v", *got, *want)
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if gotMethod != http.MethodPost || gotPath != "/files/v3/files" {
 		t.Errorf("the upload went to %s %s, want POST /files/v3/files", gotMethod, gotPath)
 	}
@@ -142,15 +149,17 @@ func TestHubSpot_UploadImageTagsDomainSentinels(t *testing.T) {
 	}
 }
 
-// A transport failure on the upload is an UNCONFIRMED outcome, not a rejection and not "never sent":
-// the Files API call does not run through the client's pre-send check, so even an already-cancelled
-// context reaches it as a transport error. That is the right reading for a write whose bytes may
-// have left, and it is safe here because the upload is idempotent: the service answers a retryable
-// 503, and a retry lands on the same file.
-func TestHubSpot_UploadImageTransportFailureIsUnconfirmed(t *testing.T) {
+// A context already done before the upload is sent is a clean pre-send failure: nothing left, so it is "never sent",
+// not the unconfirmed outcome that tells an operator something may have been stored.
+func TestHubSpot_UploadImageCancelledBeforeSendIsNeverSent(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	var posted atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/files/v3/files" {
+			posted.Add(1)
+		}
+	}))
 	defer srv.Close()
 
 	_, err := imageDispatcher(srv.URL).UploadImage(ctx, "cncf", model.ProviderHubSpot,
@@ -158,8 +167,43 @@ func TestHubSpot_UploadImageTransportFailureIsUnconfirmed(t *testing.T) {
 	if err == nil {
 		t.Fatal("a cancelled context was reported as a successful upload")
 	}
+	if hubspot.IsUnconfirmed(err) || !hubspot.IsNeverSent(err) {
+		t.Errorf("an upload cancelled before it was sent must read as never sent, not unconfirmed: %v", err)
+	}
+	if posted.Load() != 0 {
+		t.Errorf("the upload was POSTed %d times under a context that was already done", posted.Load())
+	}
+}
+
+// A transport failure once the upload is on the wire is an UNCONFIRMED outcome, not a rejection and not "never sent":
+// the bytes may have been stored. Safe to answer with a retryable 503, because the upload is idempotent by content.
+func TestHubSpot_UploadImageInFlightFailureIsUnconfirmed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/files/v3/files" {
+			// The request reached the server: drop the connection without an answer, so the bytes may have been stored.
+			hj, ok := w.(http.Hijacker)
+			if !ok {
+				t.Error("the test server cannot drop a connection")
+				return
+			}
+			conn, _, err := hj.Hijack()
+			if err == nil {
+				_ = conn.Close()
+			}
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	defer srv.Close()
+
+	_, err := imageDispatcher(srv.URL).UploadImage(context.Background(), "cncf", model.ProviderHubSpot,
+		model.ImageUpload{ContentType: "image/png", Bytes: uploadTestPNG(t)})
+	if err == nil {
+		t.Fatal("an interrupted upload was reported as a success")
+	}
 	if !hubspot.IsUnconfirmed(err) {
-		t.Errorf("a transport failure on a write is not recognised as unconfirmed: %v", err)
+		t.Errorf("a transport failure on a write in flight is not recognised as unconfirmed: %v", err)
 	}
 	for _, notWant := range []error{domain.ErrPlatformRejected, domain.ErrPlatformPermission, domain.ErrInvalidImage} {
 		if errors.Is(err, notWant) {

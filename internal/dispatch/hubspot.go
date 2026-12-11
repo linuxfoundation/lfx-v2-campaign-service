@@ -857,12 +857,6 @@ func heroFailureReason(err error) string {
 		strings.Contains(msg, "did not return a decodable image"),
 		strings.Contains(msg, "this service re-hosts only"):
 		return "the event page serves it in a format email cannot use (HubSpot emails need JPEG, PNG or GIF)."
-	// The UPLOAD path's own refusal, which deliberately no longer carries the URL wording above
-	// (hubspot.undecodableFromUpload). Without this case it fell to the default, "HubSpot did not
-	// accept the upload" -- untrue, because the bytes are refused here before HubSpot is called,
-	// and it sends the operator to check a connection that is working.
-	case strings.Contains(msg, "the uploaded file is not a decodable image"):
-		return "the file you picked is not an image email can use (HubSpot emails need JPEG, PNG or GIF)."
 	case strings.Contains(msg, "did not return an image"):
 		return "the event page did not return an image for that address."
 	case strings.Contains(msg, "download image"), strings.Contains(msg, "read downloaded image"):

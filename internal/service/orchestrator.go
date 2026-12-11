@@ -4001,7 +4001,12 @@ func (o *Orchestrator) UploadImage(ctx context.Context, projectID string, platfo
 	defer cancel()
 	start := time.Now()
 	hosted, uerr := uploader.UploadImage(callCtx, projectID, platform, upload)
-	o.recordUpstream(ctx, platform, opUploadImage, start, uerr)
+	// Not recorded when the platform was never called: an image the client refused on its own checks is the caller's
+	// input, and a missing, unusable or undecryptable connection is LFX's state. Counted as upload failures, either would
+	// bury the signal this operation exists for -- a portal refusing every upload, as a missing files scope does.
+	if !uploadNeverReachedPlatform(uerr) {
+		o.recordUpstream(ctx, platform, opUploadImage, start, uerr)
+	}
 	if uerr != nil {
 		return nil, uerr
 	}
@@ -4015,6 +4020,14 @@ func (o *Orchestrator) UploadImage(ctx context.Context, projectID string, platfo
 
 // imageUploaderFor resolves the dispatcher's image-hosting capability, or reports that the
 // platform has none.
+// uploadNeverReachedPlatform reports whether an image upload failed before any request reached the platform.
+func uploadNeverReachedPlatform(err error) bool {
+	return errors.Is(err, domain.ErrInvalidImage) ||
+		errors.Is(err, domain.ErrNotFound) ||
+		errors.Is(err, domain.ErrConnectionNotUsable) ||
+		errors.Is(err, domain.ErrCredentialDecryptionFailed)
+}
+
 func (o *Orchestrator) imageUploaderFor(platform model.Provider) (ImageUploader, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {
