@@ -503,9 +503,10 @@ resolving which credential serves the read is an error, and omitting `account_id
 account is still a 409. Implementing it is how a platform is recorded as shared in code: if a platform's
 tenancy changes, change its dispatcher in the same change as the tables here.
 
-**Account-wide read (#672; every campaign manager since #748; OFF).** The five scoped monitors also take an
-opt-in `scope=account`, which skips the project scope and returns every campaign the account read
-returns, whoever created it, with the same rules and totals over those rows (so Google Ads still
+**Account-wide read (#672; every campaign manager since #748; OFF).** The five scoped monitors, and
+Microsoft's since #751, also take an opt-in `scope=account`, which skips the project scope and returns
+every campaign enabled now on the account (#751: served in the window or not, no paused one), whoever
+created it, with the same rules and totals over those rows (so Google Ads still
 hides the operator's "zz" scratch campaigns, as on every read). Each row carries
 `recorded_project_id`, the project this service records the campaign for. Of the rows recording the
 id (live first, else the latest binding), the first whose provenance fits the monitored account

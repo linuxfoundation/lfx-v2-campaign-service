@@ -18526,6 +18526,9 @@ func EncodeMonitorMicrosoftAdsAccountRequest(encoder func(*http.Request) goahttp
 		values := req.URL.Query()
 		values.Add("account_id", p.AccountID)
 		values.Add("days", strconv.Itoa(p.Days))
+		if p.Scope != nil {
+			values.Add("scope", *p.Scope)
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}

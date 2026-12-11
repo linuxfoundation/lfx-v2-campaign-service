@@ -4185,8 +4185,17 @@ row with nil `Conversions`. Every campaign this service creates starts PAUSED, s
 change a project's own new campaigns were invisible in its monitor until they had served. Both
 queries carry the shared `monitorCampaignFilter` (channel types and ENABLED/PAUSED), only ids
 in canonical form (`canonicalCampaignID`) reach the GAQL string, an empty scope makes no request, and the second
-query is skipped when every id served. `ListAccountCampaigns` (unscoped and account-wide) is
-unchanged. Both share `readAccountMonitorRows`, which holds the row folding described below.
+query is skipped when every id served. Both share `readAccountMonitorRows`, which holds the row
+folding described below, and `appendUnservedMonitorRows`, which runs the attribute-only query.
+
+**Account read (#751).** `ListAccountCampaigns` (the account-wide `scope=account` read) returns
+every ENABLED campaign on the customer, served in the window or not, and no PAUSED one. Its
+metrics query filters on `monitorChannelFilter` and `campaign.status = 'ENABLED'`
+and `campaign.serving_status != 'ENDED'` (`monitorEnabledFilter`: a campaign past its end date stays
+ENABLED, and the old impressions filter was what kept those out) instead of ENABLED/PAUSED plus
+`metrics.impressions > 0`, and
+`appendUnservedMonitorRows` adds each enabled campaign with no metrics in the window as a
+zero-metric row. The scoped read keeps `monitorCampaignFilter` (ENABLED and PAUSED).
 
 The query also selects `customer.currency_code` (#454) — `customer` is an attributed resource
 of `campaign`, so the code rides on every campaign row of the same request — and each

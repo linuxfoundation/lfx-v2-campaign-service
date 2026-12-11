@@ -18225,11 +18225,12 @@ func NewMonitorRedditAdsAccountPayload(projectID string, accountID string, days 
 // NewMonitorMicrosoftAdsAccountPayload builds a
 // lfx-v2-campaign-service-connections service monitor-microsoft-ads-account
 // endpoint payload.
-func NewMonitorMicrosoftAdsAccountPayload(projectID string, accountID string, days int, bearerToken *string) *lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload {
+func NewMonitorMicrosoftAdsAccountPayload(projectID string, accountID string, days int, scope *string, bearerToken *string) *lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload {
 	v := &lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload{}
 	v.ProjectID = projectID
 	v.AccountID = accountID
 	v.Days = days
+	v.Scope = scope
 	v.BearerToken = bearerToken
 
 	return v

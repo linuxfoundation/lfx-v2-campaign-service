@@ -131,3 +131,55 @@ func TestListAccountCampaignsIn_EmptyScopeMakesNoCall(t *testing.T) {
 		t.Errorf("made queries %q, want none", got)
 	}
 }
+
+// #751: the account read returns every ENABLED campaign on the customer, served in the window or
+// not, and no PAUSED one. An enabled campaign with no delivery comes back from the attribute-only
+// query with zero metrics; neither query filters on impressions or admits PAUSED.
+func TestListAccountCampaigns_ReturnsEnabledCampaignsThatHaveNotServed(t *testing.T) {
+	c, queries := scopedMonitorServer(t,
+		`{"results":[{"customer":{"currencyCode":"USD"},
+			"campaign":{"id":"111","name":"Served","status":"ENABLED","advertisingChannelType":"SEARCH"},
+			"campaignBudget":{"amountMicros":"5000000"},
+			"metrics":{"impressions":"100","clicks":"4","costMicros":"2500000","conversions":1}}]}`,
+		`{"results":[
+			{"customer":{"currencyCode":"USD"},"campaign":{"id":"111","name":"Served","status":"ENABLED","advertisingChannelType":"SEARCH"},"campaignBudget":{"amountMicros":"5000000"}},
+			{"customer":{"currencyCode":"USD"},"campaign":{"id":"222","name":"Enabled, not served","status":"ENABLED","advertisingChannelType":"DISPLAY"},"campaignBudget":{"amountMicros":"60000000"}}]}`)
+
+	rows, err := c.ListAccountCampaigns(context.Background(), "1234567890", 30)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("got %d rows, want 2 (served 111 and unserved 222): %+v", len(rows), rows)
+	}
+	if rows[0].CampaignID != "111" || rows[0].Impressions != 100 || rows[0].Conversions == nil {
+		t.Errorf("served row = %+v, want campaign 111 with its metrics", rows[0])
+	}
+	if r := rows[1]; r.CampaignID != "222" || r.Status != "ENABLED" || r.BudgetDailyUSD != 60 ||
+		r.Impressions != 0 || r.SpendUSD != 0 || r.Conversions != nil || r.FetchFailed {
+		t.Errorf("unserved row = %+v, want campaign 222, ENABLED, 60/day, zero metrics, not FetchFailed", r)
+	}
+
+	got := queries()
+	if len(got) != 2 {
+		t.Fatalf("made %d queries, want 2 (metrics, then attributes): %q", len(got), got)
+	}
+	for _, q := range got {
+		if strings.Contains(q, "metrics.impressions > 0") {
+			t.Errorf("query %q filters on impressions, which hides enabled campaigns that have not served", q)
+		}
+		if !strings.Contains(q, "campaign.status = 'ENABLED'") || strings.Contains(q, "PAUSED") {
+			t.Errorf("query %q, want campaign.status = 'ENABLED' and no PAUSED", q)
+		}
+		// An ended campaign keeps status ENABLED; without this the attribute query returns them all.
+		if !strings.Contains(q, "campaign.serving_status != 'ENDED'") {
+			t.Errorf("query %q, want ended campaigns left out (campaign.serving_status != 'ENDED')", q)
+		}
+		if strings.Contains(q, "campaign.id IN") {
+			t.Errorf("query %q is limited to ids; the account read is the whole customer", q)
+		}
+	}
+	if strings.Contains(got[1], "segments.date") || strings.Contains(got[1], "metrics.") {
+		t.Errorf("attribute query %q, want no date segment and no metrics", got[1])
+	}
+}

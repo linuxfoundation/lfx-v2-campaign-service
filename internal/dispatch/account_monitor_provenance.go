@@ -20,6 +20,9 @@ var (
 	_ service.AccountMonitorProvenanceClassifier = (*RedditDispatcher)(nil)
 	_ service.AccountMonitorProvenanceClassifier = (*TwitterDispatcher)(nil)
 	_ service.AccountMonitorProvenanceClassifier = (*LinkedInDispatcher)(nil)
+	// Microsoft is not shared-tenancy (it implements no scoper), but its campaign ids are unique
+	// only within an account, so its scope=account labels (#751) rank records the same way.
+	_ service.AccountMonitorProvenanceClassifier = (*MicrosoftDispatcher)(nil)
 )
 
 // monitorProvenance classifies a record's creation account against the monitored one, both
@@ -58,4 +61,10 @@ func (d *TwitterDispatcher) MonitorProvenanceOf(e model.ProjectCampaignScope, ac
 // MonitorProvenanceOf classifies by the creating ad account, as linkedInScopeForAccount compares it.
 func (d *LinkedInDispatcher) MonitorProvenanceOf(e model.ProjectCampaignScope, accountID string) service.MonitorProvenance {
 	return monitorProvenance(linkedInCreationAccountID(&model.Campaign{PlatformCampaignID: e.PlatformCampaignID, Result: e.Result}), strings.TrimSpace(accountID))
+}
+
+// MonitorProvenanceOf classifies by the creating ad account (microsoftCreationAccountID), so a
+// same-id record from another Microsoft account never labels this account's row (#751).
+func (d *MicrosoftDispatcher) MonitorProvenanceOf(e model.ProjectCampaignScope, accountID string) service.MonitorProvenance {
+	return monitorProvenance(microsoftCreationAccountID(&model.Campaign{Result: e.Result}), strings.TrimSpace(accountID))
 }

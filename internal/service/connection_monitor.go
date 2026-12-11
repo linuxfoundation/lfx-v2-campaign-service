@@ -580,8 +580,17 @@ func (s *ConnectionService) MonitorMetaAdsAccount(ctx context.Context, p *conn.M
 // MonitorMicrosoftAdsAccount reads every live campaign on a Microsoft Advertising account, with
 // metrics from the last finished Microsoft report — see Orchestrator.ReadReportedAccountCampaigns
 // for why Microsoft cannot be read live like the other four.
+//
+// Without scope the read is account-wide already (Microsoft is not a shared-tenancy platform) and
+// lists every live campaign. scope=account (#751), behind the same admission as the other
+// platforms, is the Monitor and Optimize view: the Active campaigns only, each labeled with its
+// recording project.
 func (s *ConnectionService) MonitorMicrosoftAdsAccount(ctx context.Context, p *conn.MonitorMicrosoftAdsAccountPayload) (*conn.AccountMonitor, error) {
-	return s.monitorReportedAccount(ctx, p.ProjectID, p.AccountID, p.Days, false, model.ProviderMicrosoftAds, microsoftAdsMonitorDiscovery,
+	accountWide, err := s.admitAccountWideMonitor(p.Scope)
+	if err != nil {
+		return nil, err
+	}
+	return s.monitorReportedAccount(ctx, p.ProjectID, p.AccountID, p.Days, accountWide, model.ProviderMicrosoftAds, microsoftAdsMonitorDiscovery,
 		func(read *model.ReportedAccountRead) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
 			return rules.EvaluateMicrosoftMonitor(read.Rows, p.Days, read.Currency)
 		})

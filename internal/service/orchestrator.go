@@ -3741,9 +3741,7 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 		read.Rows = filterMonitorRows(read.Rows, scopeIDs)
 	}
 	if accountWide {
-		if platform == model.ProviderMetaAds {
-			read.Rows = dropUndeliveredPausedMetaRows(read.Rows)
-		}
+		read.Rows = keepEnabledAccountWideRows(platform, read.Rows)
 		if err := o.labelRecordedProjects(ctx, platform, accountID, read.Rows); err != nil {
 			return nil, err
 		}
@@ -3751,20 +3749,44 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 	return read, nil
 }
 
-// dropUndeliveredPausedMetaRows keeps the account-wide Meta read (#672) as it was before #707: a
-// PAUSED campaign with no impressions in the window is left out, as the ported getMetaAnalytics
-// filter did, so the account-wide view of the shared account is not filled with every
-// paused campaign it has ever held. The Meta client now admits those rows (#707), because the
-// project-scoped read needs them: every campaign this service creates starts PAUSED at $0, and
-// that read is already reduced to the project's own recorded campaigns. A row whose insights
-// fetch failed is kept, as before, so a failure surfaces as unmeasured. Filtered in place.
-func dropUndeliveredPausedMetaRows(rows []model.AccountCampaignMetrics) []model.AccountCampaignMetrics {
+// accountWideEnabledStatus is the one campaign status the account-wide monitor read (#672)
+// returns on each platform (#751): the campaign is enabled now, whether or not it served in the
+// window. Each is the platform's own spelling of the status the dispatcher passes through
+// unchanged (model.AccountCampaignMetrics.Status).
+var accountWideEnabledStatus = map[model.Provider]string{
+	model.ProviderGoogleAds:    "ENABLED",
+	model.ProviderLinkedInAds:  "ACTIVE",
+	model.ProviderMetaAds:      "ACTIVE",
+	model.ProviderRedditAds:    "ACTIVE",
+	model.ProviderTwitterAds:   "ACTIVE",
+	model.ProviderMicrosoftAds: "Active",
+}
+
+// keepEnabledAccountWideRows reduces an account-wide read (#672) to the campaigns enabled now
+// (#751, accountWideEnabledStatus): Monitor and Optimize show every enabled campaign on the
+// picked account, whoever created it, and nothing paused or suspended. A row whose metrics fetch
+// failed is kept or dropped by its status like any other, so on this read a failed fetch surfaces
+// only for an enabled campaign. A campaign whose flight has ended but whose status is still the
+// enabled one is kept, as it was before #751 on Meta and X; Google Ads leaves those out upstream
+// (serving_status ENDED, googleads.Client.ListAccountCampaigns), because #751 is what would
+// otherwise have added them there. The project-scoped read
+// never comes here: it still lists the project's own paused campaigns, because every campaign
+// this service creates starts paused.
+//
+// Statuses are compared case-insensitively; a platform with no entry keeps no rows, so a new
+// platform's account-wide read is empty until its enabled status is named here. Filtered in place.
+//
+// Google Ads also asks for ENABLED campaigns only upstream (googleads.Client.ListAccountCampaigns),
+// because its read must add the enabled campaigns that have not served; this is the same rule
+// applied to the rows that come back. It replaces dropUndeliveredPausedMetaRows (#707), which
+// left out only Meta's PAUSED campaigns that had not delivered.
+func keepEnabledAccountWideRows(platform model.Provider, rows []model.AccountCampaignMetrics) []model.AccountCampaignMetrics {
+	enabled := accountWideEnabledStatus[platform]
 	kept := rows[:0]
 	for _, r := range rows {
-		if r.Status == "PAUSED" && r.Impressions == 0 && !r.FetchFailed {
-			continue
+		if enabled != "" && strings.EqualFold(r.Status, enabled) {
+			kept = append(kept, r)
 		}
-		kept = append(kept, r)
 	}
 	return kept
 }

@@ -3523,7 +3523,7 @@ func BuildMonitorRedditAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorR
 // BuildMonitorMicrosoftAdsAccountPayload builds the payload for the
 // lfx-v2-campaign-service-connections monitor-microsoft-ads-account endpoint
 // from CLI flags.
-func BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectID *string, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountID *string, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDays *string, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerToken *string) (*lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload, error) {
+func BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectID *string, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountID *string, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDays *string, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScope *string, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerToken *string) (*lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload, error) {
 	var err error
 	var projectID string
 	{
@@ -3567,6 +3567,18 @@ func BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonit
 			return nil, err
 		}
 	}
+	var scope *string
+	{
+		if lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScope != nil {
+			scope = lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScope
+			if !(*lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScope == "account") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("scope", *lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScope, []any{"account"}))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerToken != nil {
@@ -3577,6 +3589,7 @@ func BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonit
 	v.ProjectID = projectID
 	v.AccountID = accountID
 	v.Days = days
+	v.Scope = scope
 	v.BearerToken = bearerToken
 
 	return v, nil

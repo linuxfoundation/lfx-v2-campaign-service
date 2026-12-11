@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -69,6 +70,10 @@ func TestMonitorAccount_AccountWideReturnsEveryCampaignLabeled(t *testing.T) {
 	})
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			// Both rows enabled in the platform's spelling, so the read keeps both (#751).
+			for i := range tc.live {
+				tc.live[i].Status = accountWideEnabledStatus[tc.provider]
+			}
 			repo := scopeRepo([]string{"c1"}, nil)
 			repo.recordedProjects = map[string]string{"c1": "p"}
 			svc := liveScopeService(tc.provider,
@@ -86,30 +91,48 @@ func TestMonitorAccount_AccountWideReturnsEveryCampaignLabeled(t *testing.T) {
 	}
 }
 
-// #707: the Meta client lists PAUSED campaigns that never delivered, which the project-scoped
-// read needs (every campaign this service creates starts PAUSED at $0). The account-wide read
-// still leaves them out, as before, so the LF marketing team's view of the shared account is not
-// filled with every paused campaign it has ever held; a delivered PAUSED row and a row whose
-// fetch failed stay.
-func TestMonitorAccount_AccountWideMetaDropsUndeliveredPaused(t *testing.T) {
+// #751: the account-wide read returns every campaign enabled now, served in the window or not,
+// and no paused one, on every live platform: a delivered PAUSED row and a PAUSED row whose fetch
+// failed are left out too (on Meta, #707's dropUndeliveredPausedMetaRows kept both).
+func TestMonitorAccount_AccountWideKeepsOnlyEnabledCampaigns(t *testing.T) {
 	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
-	live := []model.AccountCampaignMetrics{
-		{PlatformCampaignID: "c1", Name: "own", Status: "ACTIVE", Spend: 5, Impressions: 100, Clicks: 2},
-		{PlatformCampaignID: "c2", Name: "paused, delivered", Status: "PAUSED", Spend: 1, Impressions: 10},
-		{PlatformCampaignID: "c3", Name: "paused, never delivered", Status: "PAUSED"},
-		{PlatformCampaignID: "c4", Name: "paused, fetch failed", Status: "PAUSED", FetchFailed: true, FailureClass: model.MonitorFailureDecode},
-	}
-	repo := scopeRepo([]string{"c1"}, nil)
-	repo.recordedProjects = map[string]string{"c1": "p"}
-	svc := liveScopeService(model.ProviderMetaAds,
-		&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: live}}, repo)
+	for _, tc := range []struct {
+		name     string
+		provider model.Provider
+		account  string
+		enabled  string
+		paused   string
+	}{
+		{name: "google ads", provider: model.ProviderGoogleAds, account: "1234567890", enabled: "ENABLED", paused: "PAUSED"},
+		{name: "meta", provider: model.ProviderMetaAds, account: "act_1001", enabled: "ACTIVE", paused: "PAUSED"},
+		{name: "reddit", provider: model.ProviderRedditAds, account: "a2_owner", enabled: "ACTIVE", paused: "PAUSED"},
+		{name: "linkedin", provider: model.ProviderLinkedInAds, account: "512345678", enabled: "ACTIVE", paused: "PAUSED"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			live := []model.AccountCampaignMetrics{
+				{PlatformCampaignID: "c1", Name: "enabled, delivered", Status: tc.enabled, Spend: 5, Impressions: 100, Clicks: 2},
+				{PlatformCampaignID: "c2", Name: "enabled, never delivered", Status: tc.enabled},
+				{PlatformCampaignID: "c3", Name: "paused, delivered", Status: tc.paused, Spend: 1, Impressions: 10},
+				{PlatformCampaignID: "c4", Name: "paused, never delivered", Status: tc.paused},
+				{PlatformCampaignID: "c5", Name: "paused, fetch failed", Status: tc.paused, FetchFailed: true, FailureClass: model.MonitorFailureDecode},
+				{PlatformCampaignID: "c6", Name: "removed", Status: "REMOVED"},
+			}
+			repo := scopeRepo([]string{"c1"}, nil)
+			repo.recordedProjects = map[string]string{"c1": "p"}
+			svc := liveScopeService(tc.provider,
+				&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: live}}, repo)
 
-	got, err := accountWideCall(t, model.ProviderMetaAds, svc, "act_1001")
-	if err != nil {
-		t.Fatalf("account-wide read: %v", err)
-	}
-	if ids := campaignIDs(got); !slices.Equal(ids, []string{"c1", "c2", "c4"}) {
-		t.Errorf("campaigns = %v, want [c1 c2 c4] (the undelivered PAUSED c3 left out)", ids)
+			got, err := accountWideCall(t, tc.provider, svc, tc.account)
+			if err != nil {
+				t.Fatalf("account-wide read: %v", err)
+			}
+			if ids := campaignIDs(got); !slices.Equal(ids, []string{"c1", "c2"}) {
+				t.Errorf("campaigns = %v, want [c1 c2] (every enabled campaign, served or not; no paused one)", ids)
+			}
+			if got.Totals.CampaignCount != 2 {
+				t.Errorf("campaign_count = %d, want 2", got.Totals.CampaignCount)
+			}
+		})
 	}
 }
 
@@ -181,6 +204,7 @@ func TestMonitorAccount_AccountWideKeepsPrecheck(t *testing.T) {
 func TestMonitorTwitter_AccountWide(t *testing.T) {
 	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
 	reader, store := twitterScopeFixture()
+	reader.campaigns[1].Status = "ACTIVE" // both enabled, so both are listed (#751)
 	repo := scopeRepo([]string{"c1"}, nil)
 	repo.recordedProjects = map[string]string{"c1": "p"}
 	svc := twitterScopeService(reader, store, repo)
@@ -190,6 +214,97 @@ func TestMonitorTwitter_AccountWide(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertAccountWideLabels(t, got)
+}
+
+// #751: X's account-wide read leaves out a PAUSED campaign, even one in the saved report, and
+// keeps an ACTIVE one the report does not hold (no delivery in the window). The project-scoped
+// read keeps the project's own PAUSED campaign.
+func TestMonitorTwitter_AccountWideKeepsOnlyActive(t *testing.T) {
+	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+	reader, store := twitterScopeFixture() // c1 ACTIVE, c2 PAUSED; the report covers both
+	reader.campaigns = append(reader.campaigns,
+		model.AccountCampaignMetrics{PlatformCampaignID: "c3", Name: "active, not served", Status: "ACTIVE", BudgetDay: 5})
+	repo := scopeRepo([]string{"c1"}, nil)
+	repo.recordedProjects = map[string]string{"c1": "p"}
+	svc := twitterScopeService(reader, store, repo)
+	got, err := svc.MonitorTwitterAdsAccount(ctxWithActor(testActor), &conn.MonitorTwitterAdsAccountPayload{
+		ProjectID: "p", AccountID: "18ce54d4x5t", Days: 7, Scope: strPtr(monitorScopeAccount)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := campaignIDs(got); !slices.Equal(ids, []string{"c1", "c3"}) {
+		t.Errorf("campaigns = %v, want [c1 c3] (PAUSED c2 left out)", ids)
+	}
+}
+
+// #751: Microsoft gains scope=account. Without it the read is unchanged (every live campaign);
+// with it only the Active campaigns, labeled; and it is refused while the flag is off.
+func TestMonitorMicrosoft_AccountScope(t *testing.T) {
+	newSvc := func(repo *fakeCampaignRepo) *ConnectionService {
+		reader := &fakeReportReader{campaigns: []model.AccountCampaignMetrics{
+			{PlatformCampaignID: "c1", Name: "own", Status: "Active", BudgetDay: 10},
+			{PlatformCampaignID: "c2", Name: "other, active, not served", Status: "Active", BudgetDay: 20},
+			{PlatformCampaignID: "c3", Name: "paused", Status: "Paused", BudgetDay: 5},
+			{PlatformCampaignID: "c4", Name: "budget paused", Status: "BudgetPaused", BudgetDay: 5},
+			{PlatformCampaignID: "c5", Name: "budget and manual paused", Status: "BudgetAndManualPaused", BudgetDay: 5},
+			{PlatformCampaignID: "c6", Name: "suspended", Status: "Suspended", BudgetDay: 5},
+		}, submitID: "111"}
+		store := &fakeReportStore{snap: &model.AccountReportSnapshot{Ready: &model.ReadyAccountReport{
+			AsOf:        time.Date(2026, 10, 5, 14, 30, 0, 0, time.UTC),
+			WindowStart: time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC),
+			WindowEnd:   time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC),
+			Rows: []model.AccountReportRow{
+				{PlatformCampaignID: "c1", Spend: 70, Impressions: 1000, Clicks: 30},
+				{PlatformCampaignID: "c3", Spend: 40, Impressions: 500, Clicks: 5},
+			},
+		}}}
+		o := NewOrchestrator(repo, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{model.ProviderMicrosoftAds: reader})
+		o.SetAccountReportStore(store)
+		svc := NewConnectionService(&mockConnectionRepo{}, &mockEncryptor{})
+		svc.SetOrchestrator(o)
+		return svc
+	}
+	call := func(svc *ConnectionService, scope *string) (*conn.AccountMonitor, error) {
+		return svc.MonitorMicrosoftAdsAccount(ctxWithActor(testActor), &conn.MonitorMicrosoftAdsAccountPayload{
+			ProjectID: "p", AccountID: "187654321", Days: 7, Scope: scope})
+	}
+
+	t.Run("no scope is unchanged", func(t *testing.T) {
+		t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+		got, err := call(newSvc(scopeRepo([]string{"c1"}, nil)), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ids := campaignIDs(got); len(ids) != 6 {
+			t.Errorf("campaigns = %v, want all six", ids)
+		}
+		for _, c := range got.Campaigns {
+			if c.RecordedProjectID != nil {
+				t.Errorf("%s carries recorded_project_id without scope", c.PlatformCampaignID)
+			}
+		}
+	})
+	t.Run("scope=account keeps only Active, labeled", func(t *testing.T) {
+		t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+		repo := scopeRepo([]string{"c1"}, nil)
+		repo.recordedProjects = map[string]string{"c1": "p"}
+		got, err := call(newSvc(repo), strPtr(monitorScopeAccount))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ids := campaignIDs(got); !slices.Equal(ids, []string{"c1", "c2"}) {
+			t.Errorf("campaigns = %v, want [c1 c2]", ids)
+		}
+		assertAccountWideLabels(t, got)
+	})
+	t.Run("scope=account with the flag off is 400", func(t *testing.T) {
+		t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "false")
+		_, err := call(newSvc(scopeRepo([]string{"c1"}, nil)), strPtr(monitorScopeAccount))
+		var bad *conn.BadRequestError
+		if !errors.As(err, &bad) {
+			t.Fatalf("err = %T %v, want 400", err, err)
+		}
+	})
 }
 
 // X's report-backed read fails on a failed label lookup too.

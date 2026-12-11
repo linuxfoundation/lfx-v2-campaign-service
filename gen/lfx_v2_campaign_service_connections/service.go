@@ -3270,9 +3270,11 @@ type MonitorGoogleAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
 	// service). Admitted for any campaign manager of the project (#748) while
 	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
@@ -3307,9 +3309,11 @@ type MonitorLinkedinAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
 	// service). Admitted for any campaign manager of the project (#748) while
 	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
@@ -3331,9 +3335,11 @@ type MonitorMetaAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
 	// service). Admitted for any campaign manager of the project (#748) while
 	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
@@ -3355,6 +3361,15 @@ type MonitorMicrosoftAdsAccountPayload struct {
 	AccountID string
 	// Trailing days to read metrics over.
 	Days int
+	// Optional (#751). Omitted, every live campaign the project's connection
+	// reaches on the account is returned, paused ones included. "account" returns
+	// only the Active campaigns on the account, whether or not they served in the
+	// window, whoever created them (no Paused, BudgetPaused, BudgetAndManualPaused
+	// or Suspended one), each row naming the project it is recorded for
+	// (recorded_project_id, absent when it was not created or adopted through this
+	// service). Admitted for any campaign manager of the project while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise).
+	Scope *string
 }
 
 // MonitorRedditAdsAccountPayload is the payload type of the
@@ -3370,9 +3385,11 @@ type MonitorRedditAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
 	// service). Admitted for any campaign manager of the project (#748) while
 	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
@@ -3395,9 +3412,11 @@ type MonitorTwitterAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
 	// service). Admitted for any campaign manager of the project (#748) while
 	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
