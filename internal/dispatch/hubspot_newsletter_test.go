@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 
@@ -148,9 +147,22 @@ func TestHubSpot_NewsletterSaysWhenOnlyItsSubjectCouldNotBeWritten(t *testing.T)
 	if resultContentStaged(t, camp) {
 		t.Error("result contentStaged = true, but the subject did not land")
 	}
-	if w := resultWarnings(t, camp); !slices.Contains(w, generatedCopyNotWrittenWarning) {
-		t.Errorf("warnings = %v, want the generated-copy-not-written warning", w)
+	// Exactly once: the caller's general check must not add a second copy on this path.
+	w := resultWarnings(t, camp)
+	if n := countOf(w, generatedCopyNotWrittenWarning); n != 1 {
+		t.Errorf("warnings = %v, want the generated-copy-not-written warning exactly once, got %d", w, n)
 	}
+}
+
+// countOf counts the entries of s equal to v.
+func countOf(s []string, v string) int {
+	n := 0
+	for _, e := range s {
+		if e == v {
+			n++
+		}
+	}
+	return n
 }
 
 // TestHubSpot_NewsletterWithANamedCampaignTagsOnlyItsOwnLinks: an explicit utmCampaign is a

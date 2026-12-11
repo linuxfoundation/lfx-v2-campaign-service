@@ -5,8 +5,10 @@ package service
 
 import (
 	"html"
-	"regexp"
 	"strings"
+	"unicode"
+
+	xhtml "golang.org/x/net/html"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service/emailstage"
@@ -49,20 +51,81 @@ var surveyDisclosureHeadings = map[string]bool{
 	"privacy and data use": true,
 }
 
-// leadingBlockPattern captures the first block element of a section -- a heading, a paragraph or a
-// div -- so its whole text can be compared with surveyDisclosureHeadings. A model sets the
-// disclosure's headings as h3 (the approved block's own) or as a bold paragraph of their own.
-var leadingBlockPattern = regexp.MustCompile(`(?is)^\s*<(h[1-6]|p|div)\b[^>]*>(.*?)</(?:h[1-6]|p|div)\s*>`)
-
-// leadsWithDisclosureHeading reports whether markup opens with a block whose ENTIRE readable text
-// is a disclosure heading (a trailing colon allowed), as "<h3>VISIBILITY</h3>" or
-// "<p><strong>Privacy:</strong></p>" do and "<p>Questions about your stack?</p>" does not.
-func leadsWithDisclosureHeading(markup string) bool {
-	m := leadingBlockPattern.FindStringSubmatch(markup)
-	if m == nil {
-		return false
+// leadingBlockText is the text of a section's FIRST block element -- a heading, a paragraph or a div
+// -- read with the HTML tokenizer rather than a pattern, so the block is bounded the way a browser
+// bounds it: it ends at its own closing tag, or where the next block begins when the model left it
+// unclosed. Inline markup inside it (bold, links) is read through. ok is false when the section does
+// not open with such a block (leading text, or an inline element first).
+func leadingBlockText(markup string) (text string, ok bool) {
+	z := xhtml.NewTokenizer(strings.NewReader(markup))
+	lead := ""
+	var b strings.Builder
+	for {
+		tt := z.Next()
+		switch tt {
+		case xhtml.ErrorToken:
+			return b.String(), lead != ""
+		case xhtml.TextToken:
+			if lead == "" {
+				if strings.TrimSpace(string(z.Text())) != "" {
+					return "", false
+				}
+				continue
+			}
+			b.Write(z.Text())
+		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
+			name, _ := z.TagName()
+			block := isLeadingBlockTag(string(name))
+			if lead == "" {
+				if !block {
+					return "", false
+				}
+				lead = string(name)
+				continue
+			}
+			if block {
+				// A block inside or after the leading one ends it: its own text is what was read so far.
+				return b.String(), true
+			}
+			b.WriteByte(' ')
+		case xhtml.EndTagToken:
+			name, _ := z.TagName()
+			if lead != "" && string(name) == lead {
+				return b.String(), true
+			}
+			b.WriteByte(' ')
+		}
 	}
-	return surveyDisclosureHeadings[strings.TrimSuffix(surveyReadableText(m[2]), ":")]
+}
+
+// isLeadingBlockTag reports whether a tag can carry a heading of its own: h1-h6, p or div.
+func isLeadingBlockTag(name string) bool {
+	switch name {
+	case "h1", "h2", "h3", "h4", "h5", "h6", "p", "div":
+		return true
+	}
+	return false
+}
+
+// headingKey normalizes a heading for the surveyDisclosureHeadings lookup: lower-cased, every rune
+// that is not a letter, digit or "&" read as a space, and spaces collapsed -- so "Privacy:",
+// "<strong>Privacy</strong>:", "Questions?" and "VISIBILITY." all read as their heading word.
+func headingKey(text string) string {
+	mapped := strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '&' {
+			return unicode.ToLower(r)
+		}
+		return ' '
+	}, text)
+	return strings.Join(strings.Fields(mapped), " ")
+}
+
+// leadsWithDisclosureHeading reports whether markup opens with a block whose ENTIRE text is a
+// disclosure heading, punctuation aside, as "<h3>VISIBILITY</h3>", "<p><strong>Privacy</strong>:</p>"
+// and "<p>Questions?</p>" do and "<p>Questions about your stack?</p>" does not.
+func leadsWithDisclosureHeading(markup string) bool {
+	text, ok := leadingBlockText(markup)
+	return ok && surveyDisclosureHeadings[headingKey(text)]
 }
 
 // surveyReadableText is markup as a reader sees it (htmlTagPattern is email_reference.go's): tags become spaces (so a word split by inline

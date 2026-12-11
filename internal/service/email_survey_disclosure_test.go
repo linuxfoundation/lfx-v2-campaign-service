@@ -248,6 +248,14 @@ func TestIsSurveyDisclosureSection(t *testing.T) {
 		{"a heading that opens with Visibility", disclosureTestRich(`<h3>Visibility into open source adoption</h3><p>Tell us what you see.</p>`), false},
 		{"prose opening with Privacy", disclosureTestRich(`<p>Privacy and security teams: this survey is for you.</p>`), false},
 		{"a bold-paragraph heading", disclosureTestRich(`<p><strong>Privacy:</strong></p><p>We keep your answers safe.</p>`), true},
+		// The heading's punctuation and inline markup do not hide it.
+		{"a colon outside the bold", disclosureTestRich(`<p><strong>Privacy</strong>:</p><p>We keep your answers safe.</p>`), true},
+		{"a question-mark heading", disclosureTestRich(`<h3>Questions?</h3><p>Write to us any time.</p>`), true},
+		{"a heading with a full stop", disclosureTestRich(`<h4>VISIBILITY.</h4><p>We will publish what we learn.</p>`), true},
+		// The leading block is bounded as a browser bounds it.
+		{"an unclosed heading paragraph", disclosureTestRich(`<p><strong>Privacy</strong><p>We keep your answers safe.</p>`), true},
+		{"a wrapper whose first child is only a heading word", disclosureTestRich(`<div><p>Questions</p><p>about how your team runs Kubernetes.</p></div>`), false},
+		{"leading text before any block", disclosureTestRich(`Privacy<p>We keep your answers safe.</p>`), false},
 		{"button", disclosureTestButton(), false},
 		{"rich_text without html", &briefs.EmailCopySection{Type: "rich_text"}, false},
 		{"nil", nil, false},
