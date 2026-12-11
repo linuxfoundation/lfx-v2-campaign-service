@@ -234,10 +234,9 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 		// getMetaAnalytics (`c.impressions>0 || c.status==='ACTIVE'`) dropped a PAUSED campaign
 		// that never delivered, and so every campaign this service creates (created PAUSED, $0)
 		// was invisible to the project-scoped monitor (#707), while the Reddit and LinkedIn
-		// monitors list ACTIVE and PAUSED alike. The account-wide read (#672) still hides those
-		// rows: Orchestrator.readAccountCampaignMetrics drops them there
-		// (dropUndeliveredPausedMetaRows), so the LF marketing team's view of the shared account
-		// is unchanged. A row marked FetchFailed is admitted whatever its status (round-15 review:
+		// monitors list ACTIVE and PAUSED alike. The account-wide read (#672) keeps only the ACTIVE
+		// rows (#751): Orchestrator.readAccountCampaignMetrics drops every other status there
+		// (keepEnabledAccountWideRows). A row marked FetchFailed is admitted whatever its status (round-15 review:
 		// a failed fetch must surface as unmeasured, never vanish).
 		if row.FetchFailed {
 			row.FailureClass = model.MonitorFailureDecode

@@ -109,12 +109,11 @@ func (c *Client) ListAccountCampaigns(ctx context.Context, customerID string, da
 	start := end.AddDate(0, 0, -(days - 1))
 	startDate := start.Format("2006-01-02")
 	endDate := end.Format("2006-01-02")
-	// The WHERE clause mirrors getMonitorData's GAQL query (campaign-metrics.service.ts)
-	// beyond the date window: channel type, status, and impressions>0 are load-bearing filters
-	// on the OLD path, not incidental — dropping any of them widens this read to every campaign
-	// the account has ever run (including years of REMOVED history), which both produces a
-	// non-empty differential diff against the BFF and defeats CampaignCount/campaigns-array
-	// agreement downstream.
+	// The WHERE clause began as getMonitorData's GAQL query (campaign-metrics.service.ts):
+	// channel type, status IN (ENABLED, PAUSED) and impressions>0. The channel-type and status
+	// filters are load-bearing — dropping either widens this read to every campaign the account
+	// has ever run (including years of REMOVED history) and defeats CampaignCount/campaigns-array
+	// agreement downstream. #751 narrowed the status to ENABLED and dropped impressions>0 (below).
 	//
 	// The channel-type list is the ONE deliberate divergence from that mirror, and it tracks
 	// the create paths rather than the BFF: this service now creates PERFORMANCE_MAX campaigns,
@@ -130,12 +129,46 @@ func (c *Client) ListAccountCampaigns(ctx context.Context, customerID string, da
 	// amounts of money are sized in it. customer is an attributed resource of campaign in
 	// Google Ads API v23, so the field rides on every campaign row of this same query; no extra
 	// request is made.
+	//
+	// #751: the account read returns every ENABLED campaign on the customer, whether or not it
+	// served in the window, and no PAUSED one. It filtered on metrics.impressions > 0 and
+	// admitted PAUSED, so an enabled campaign with no delivery had no row and a paused one that
+	// served had one. The status filter replaces the impressions filter, and the attribute-only
+	// query ListAccountCampaignsIn makes for the scoped read (#744) adds each enabled campaign
+	// that has no metrics in the window, with zero metrics. Only this account read changed: the
+	// scoped read keeps monitorCampaignFilter, ENABLED and PAUSED alike.
+	where := monitorChannelFilter + " AND " + monitorEnabledFilter
 	query := fmt.Sprintf(
-		monitorMetricsSelect+" FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND "+monitorCampaignFilter+
-			" AND metrics.impressions > 0",
+		monitorMetricsSelect+" FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND "+where,
 		startDate, endDate,
 	)
-	return c.readAccountMonitorRows(ctx, customerID, query)
+	rows, err := c.readAccountMonitorRows(ctx, customerID, query)
+	if err != nil {
+		return nil, err
+	}
+	return c.appendUnservedMonitorRows(ctx, customerID, where, rows)
+}
+
+// appendUnservedMonitorRows runs the attribute-only account-monitor query for where (no date
+// segment, so a campaign with no metrics in the window is still returned) and appends each of
+// its campaigns that rows does not already hold. The metrics fields are absent from these rows,
+// and parseMetricInt reads "" as 0, so each comes back with zero metrics and nil Conversions:
+// nothing measured, nothing fabricated.
+func (c *Client) appendUnservedMonitorRows(ctx context.Context, customerID, where string, rows []AccountCampaignRow) ([]AccountCampaignRow, error) {
+	served := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		served[r.CampaignID] = true
+	}
+	unserved, err := c.readAccountMonitorRows(ctx, customerID, monitorAttributeSelect+" FROM campaign WHERE "+where)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range unserved {
+		if !served[r.CampaignID] {
+			rows = append(rows, r)
+		}
+	}
+	return rows, nil
 }
 
 const (
@@ -144,11 +177,16 @@ const (
 	monitorAttributeSelect = "SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, " +
 		"campaign.advertising_channel_type, campaign_budget.amount_micros"
 	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions"
-	// monitorCampaignFilter is the channel-type and status half of the WHERE clause, shared by
-	// every account-monitor query so the scoped read (ListAccountCampaignsIn) can never admit a
-	// channel or status the account read does not. See ListAccountCampaigns for why each is there.
-	monitorCampaignFilter = "campaign.advertising_channel_type IN ('SEARCH', 'DEMAND_GEN', 'PERFORMANCE_MAX', 'VIDEO', 'DISPLAY') " +
-		"AND campaign.status IN ('ENABLED', 'PAUSED')"
+	// monitorCampaignFilter is the scoped read's (ListAccountCampaignsIn) channel-type and status
+	// filter: the project's own ENABLED and PAUSED campaigns. The account read keeps the same
+	// channels but only ENABLED (monitorEnabledFilter, #751). See ListAccountCampaigns for why
+	// each is there.
+	monitorCampaignFilter = monitorChannelFilter + " AND campaign.status IN ('ENABLED', 'PAUSED')"
+	// monitorChannelFilter is the channel-type half of monitorCampaignFilter. Every create path's
+	// channel type must be in it (see ListAccountCampaigns).
+	monitorChannelFilter = "campaign.advertising_channel_type IN ('SEARCH', 'DEMAND_GEN', 'PERFORMANCE_MAX', 'VIDEO', 'DISPLAY')"
+	// monitorEnabledFilter is the account read's status filter (#751): enabled now, served or not.
+	monitorEnabledFilter = "campaign.status = 'ENABLED'"
 )
 
 // ListAccountCampaignsIn is ListAccountCampaigns for the campaigns in campaignIDs only: the read a
@@ -191,25 +229,10 @@ func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, 
 	if err != nil {
 		return nil, err
 	}
-	served := make(map[string]bool, len(rows))
-	for _, r := range rows {
-		served[r.CampaignID] = true
-	}
-	if len(served) == len(ids) {
+	if len(rows) == len(ids) {
 		return rows, nil
 	}
-	// The metrics fields are absent from these rows, and parseMetricInt reads "" as 0, so each
-	// comes back with zero metrics and nil Conversions: nothing measured, nothing fabricated.
-	unserved, err := c.readAccountMonitorRows(ctx, customerID, monitorAttributeSelect+" FROM campaign WHERE "+monitorCampaignFilter+" AND "+in)
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range unserved {
-		if !served[r.CampaignID] {
-			rows = append(rows, r)
-		}
-	}
-	return rows, nil
+	return c.appendUnservedMonitorRows(ctx, customerID, monitorCampaignFilter+" AND "+in, rows)
 }
 
 // readAccountMonitorRows runs one account-monitor query and folds its rows into one

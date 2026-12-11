@@ -30,9 +30,12 @@ func TestListAccountCampaigns_UsesInjectedClockNotWallClock(t *testing.T) {
 	t.Cleanup(tokenSrv.Close)
 	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
-		mu.Lock()
-		gotBody = string(b)
-		mu.Unlock()
+		// Only the metrics query carries the window; the attribute-only query (#751) has none.
+		if strings.Contains(string(b), "segments.date") {
+			mu.Lock()
+			gotBody = string(b)
+			mu.Unlock()
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"results":[]}`)
 	}))
