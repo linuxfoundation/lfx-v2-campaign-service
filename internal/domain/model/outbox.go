@@ -20,6 +20,11 @@ var ErrIndexMessageRejected = errors.New("index message rejected by the indexer"
 // it.
 var ErrIndexDeliveryAbandoned = errors.New("index request abandoned before its wait ran out")
 
+// ErrIndexDeliveryNotSent marks a claimed row given up before its request was sent (an X-Sync
+// wait that ended, or had too little left to send). Nothing reached the indexer, so the outbox
+// releases the lease without counting an attempt.
+var ErrIndexDeliveryNotSent = errors.New("index request not sent")
+
 // OutboxMessage is a pending Query Service index message.
 //
 // It carries the fully-marshalled Payload rather than the resource, so the relay never
@@ -31,4 +36,21 @@ type OutboxMessage struct {
 	ObjectID   string
 	Payload    json.RawMessage
 	Attempts   int
+	// SyncRequested is set when the write that queued the row was sent with X-Sync: true. A
+	// request/reply delivery then asks the indexer to refresh before replying. It is never part
+	// of Payload: the legacy subject rejects a sync field.
+	SyncRequested bool
 }
+
+// OutboxRowState is where one outbox row stands.
+type OutboxRowState int
+
+const (
+	// OutboxRowPending is neither published nor failed; a relay or an X-Sync handler may still
+	// send it.
+	OutboxRowPending OutboxRowState = iota
+	// OutboxRowPublished is confirmed: the indexer replied OK (or, on the legacy path, acked).
+	OutboxRowPublished
+	// OutboxRowFailed is terminal: the indexer rejected it.
+	OutboxRowFailed
+)

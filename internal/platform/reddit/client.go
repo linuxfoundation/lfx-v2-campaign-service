@@ -34,6 +34,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---------------------------------------------------------------------------
@@ -799,16 +801,6 @@ var redditObjectiveLabels = map[string]string{
 	"video_views": "Video Views",
 }
 
-// geoToRegion maps a primary geo (ISO country code) to a marketing region.
-var geoToRegion = map[string]string{
-	"US": "NA", "CA": "NA", "MX": "NA",
-	"GB": "EMEA", "DE": "EMEA", "FR": "EMEA", "NL": "EMEA", "SE": "EMEA",
-	"CH": "EMEA", "ES": "EMEA", "IT": "EMEA", "AT": "EMEA", "BE": "EMEA", "IL": "EMEA",
-	"IN": "India",
-	"JP": "APAC", "KR": "APAC", "SG": "APAC", "AU": "APAC", "CN": "APAC", "TW": "APAC", "HK": "APAC",
-	"BR": "LATAM",
-}
-
 // ---------------------------------------------------------------------------
 // Auth: token refresh with expiry buffer
 // ---------------------------------------------------------------------------
@@ -1187,6 +1179,71 @@ type apiError struct {
 	// RateLimit is set on a 429 only: the response's rate-limit headers, numeric values only
 	// (rateLimitHeaders). Unlike Body it is safe to log, and the account monitor does (#659).
 	RateLimit map[string]string
+	// Reason is the part of Reddit's structured error body that is safe to log and return
+	// (#703): the error code and the names of the fields it refused, each held to an
+	// identifier shape (safeErrorReason). Never a message: Reddit's messages can echo request
+	// values, a destination_url's secret query among them. Empty when the body has neither.
+	Reason string
+}
+
+// redditErrorCodeRe and redditErrorFieldRe are the shapes a code and a field name must have to
+// leave the process. A value of any other shape is dropped, not escaped, so a body that puts
+// request material where a code or field name belongs adds nothing to the error.
+var (
+	redditErrorCodeRe  = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)
+	redditErrorFieldRe = regexp.MustCompile(`^[A-Za-z0-9_.\[\]]{1,64}$`)
+)
+
+// redditErrorMaxFields caps the field names Reason lists, so one body cannot grow every error.
+const redditErrorMaxFields = 8
+
+// safeErrorReason reads Reddit's error envelope, {"error":{"code":400,"message":"…",
+// "fields":[{"field":"bid_strategy","message":"…"}]}}, and keeps only the code and the field
+// names that pass their shape, in body order without duplicates. It answers "" for a body that
+// is not that envelope, or that names neither.
+func safeErrorReason(body string) string {
+	var parsed struct {
+		Error struct {
+			Code   json.RawMessage `json:"code"`
+			Fields []struct {
+				Field string `json:"field"`
+			} `json:"fields"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(body), &parsed); err != nil {
+		return ""
+	}
+	var parts []string
+	// Only a JSON number or string is a code. null, true and false are identifier-shaped too,
+	// and would otherwise render as "reddit error code null".
+	code := strings.TrimSpace(string(parsed.Error.Code))
+	switch code {
+	case "null", "true", "false":
+		code = ""
+	}
+	if unq, err := strconv.Unquote(code); err == nil {
+		code = strings.TrimSpace(unq)
+	}
+	if redditErrorCodeRe.MatchString(code) {
+		parts = append(parts, "reddit error code "+code)
+	}
+	seen := map[string]bool{}
+	var fields []string
+	for _, f := range parsed.Error.Fields {
+		name := strings.TrimSpace(f.Field)
+		if seen[name] || !redditErrorFieldRe.MatchString(name) {
+			continue
+		}
+		seen[name] = true
+		fields = append(fields, name)
+		if len(fields) == redditErrorMaxFields {
+			break
+		}
+	}
+	if len(fields) > 0 {
+		parts = append(parts, "refused fields: "+strings.Join(fields, ", "))
+	}
+	return strings.Join(parts, "; ")
 }
 
 // UpstreamStatus implements domain.UpstreamStatusCarrier: the HTTP status the platform
@@ -1194,13 +1251,21 @@ type apiError struct {
 // (issue #208) without any path that could reach the body.
 func (e *apiError) UpstreamStatus() int { return e.StatusCode }
 
+// UpstreamReason implements domain.UpstreamReasonCarrier with Reason, so the async create job can
+// say which field Reddit refused (#703) without any path that could reach the body.
+func (e *apiError) UpstreamReason() string { return e.Reason }
+
 func (e *apiError) Error() string {
 	// Deliberately DO NOT include e.Body: the upstream response body is untrusted
 	// and can reflect request material (e.g. the click_url's secret query, or a
 	// bearer token in a proxy diagnostic). Body is retained on the struct for
 	// internal classification (e.g. the "invalid communities" 400 match) but is
 	// never surfaced when the error is stringified into Steps / returned to a
-	// caller / logged. Report only the method, path, and status.
+	// caller / logged. Report only the method, path, and status, plus Reason, which holds
+	// only identifier-shaped values taken from the body (#703).
+	if e.Reason != "" {
+		return fmt.Sprintf("reddit API %s %s -> %d (%s)", e.Method, e.Path, e.StatusCode, e.Reason)
+	}
 	return fmt.Sprintf("reddit API %s %s -> %d", e.Method, e.Path, e.StatusCode)
 }
 
@@ -1618,6 +1683,9 @@ func (c *Client) requestWithThrottleRetryCounted(ctx context.Context, method, pa
 				body = fmt.Sprintf("%s (body read error: %v)", body, readErr)
 			}
 			ae := &apiError{Method: method, Path: path, StatusCode: resp.StatusCode, Body: body}
+			if readErr == nil {
+				ae.Reason = safeErrorReason(string(raw))
+			}
 			if resp.StatusCode == http.StatusTooManyRequests {
 				ae.RateLimit = rateLimitHeaders(resp.Header)
 			}
@@ -2063,8 +2131,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(geos) == 0 && len(subCountry) == 0 {
 		geos = []string{"US"}
 	}
-	// The campaign's Region segment comes from the first country, or, with none, from the
-	// country of the first sub-country location.
+	// The campaign's Region segment comes from the first country nameregion lists (#726), or,
+	// with no country, from the country of the first sub-country location.
 	regionGeos := geos
 	if len(regionGeos) == 0 {
 		regionGeos = []string{subCountry[0].Country}
@@ -2105,7 +2173,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	//
 	// campaignName is also the handle an ambiguous partial carries when no id exists yet, so
 	// composing it here serves both purposes.
-	campaignName := buildRedditCampaignName(in, objective, resolveRegion(regionGeos))
+	campaignName := buildRedditCampaignName(in, objective, nameregion.OfCodes(regionGeos))
 	geoLabel := redditGeoLabel(geos, subCountry)
 	adGroupName := fmt.Sprintf("Events | %s | %s | Intent | Communities + Keywords", replacePipes(in.EventName), geoLabel)
 	if n := utf8.RuneCountInString(campaignName); n > redditMaxNameRunes {
@@ -3291,18 +3359,6 @@ func parseRedditTimestamp(ts string) (time.Time, bool) {
 	return t, true
 }
 
-// resolveRegion mirrors resolveRegion.
-func resolveRegion(geoTargets []string) string {
-	if len(geoTargets) == 0 {
-		return "Global"
-	}
-	primary := strings.ToUpper(strings.TrimSpace(geoTargets[0]))
-	if region, ok := geoToRegion[primary]; ok {
-		return region
-	}
-	return "Global"
-}
-
 // buildRedditCampaignName composes the 8-segment campaign name the data pipeline parses
 // positionally: Program | Event | Region | Objective | Targeting | Ad Format | Project | Funnel.
 //
@@ -3449,13 +3505,14 @@ func redditUTMParams(in CampaignInput, variantIndex int) map[string]string {
 
 // buildRedditUTMURL mirrors buildRedditUtmUrl.
 func buildRedditUTMURL(in CampaignInput, variantIndex int) string {
-	return buildRedditUTMURLFrom(in.RegistrationURL, redditUTMParams(in, variantIndex))
+	return buildRedditUTMURLFrom(in.RegistrationURL, redditUTMParams(in, variantIndex), in.HSToken)
 }
 
 // buildRedditUTMURLFrom is buildRedditUTMURL for any destination and UTM set: a carousel card's
 // own destinationUrl (#661) gets the post's UTM parameters with a per-card utm_content
-// (carouselCardUTM).
-func buildRedditUTMURLFrom(rawBase string, utm map[string]string) string {
+// (carouselCardUTM). hsToken is the HubSpot token utmParams carries as utm_campaign, if any: it is
+// appended as it is rather than escaped a second time (utm.EncodeQuery, #734).
+func buildRedditUTMURLFrom(rawBase string, utmParams map[string]string, hsToken string) string {
 	// TrimSpace mirrors validateRegistrationURL, which accepts padded input.
 	base := strings.TrimSpace(rawBase)
 
@@ -3467,14 +3524,14 @@ func buildRedditUTMURLFrom(rawBase string, utm map[string]string) string {
 	if err != nil {
 		// Fall back to naive concatenation if the URL can't be parsed.
 		params := url.Values{}
-		for k, v := range utm {
+		for k, v := range utmParams {
 			params.Set(k, v)
 		}
 		sep := "?"
 		if strings.Contains(base, "?") {
 			sep = "&"
 		}
-		return base + sep + params.Encode()
+		return base + sep + utm.EncodeQuery(params, hsToken)
 	}
 	// Strip a single genuine trailing "/" separator without corrupting an
 	// encoded %2F that is part of a path segment. u.Path is the DECODED path, so
@@ -3492,10 +3549,10 @@ func buildRedditUTMURLFrom(rawBase string, utm map[string]string) string {
 		}
 	}
 	q := u.Query()
-	for k, v := range utm {
+	for k, v := range utmParams {
 		q.Set(k, v)
 	}
-	u.RawQuery = q.Encode()
+	u.RawQuery = utm.EncodeQuery(q, hsToken)
 	return u.String()
 }
 
@@ -3523,7 +3580,7 @@ func displayRedditUTMURL(in CampaignInput, variantIndex int) string {
 	for k, v := range redditUTMParams(in, variantIndex) {
 		safe.Set(k, v)
 	}
-	u.RawQuery = safe.Encode()
+	u.RawQuery = utm.EncodeQuery(safe, in.HSToken)
 	return u.String()
 }
 

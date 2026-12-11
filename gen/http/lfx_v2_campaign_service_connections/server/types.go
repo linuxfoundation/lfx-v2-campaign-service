@@ -883,6 +883,24 @@ type ListGoogleAdsConversionActionsResponseBody struct {
 	ConversionActionCount int `form:"conversion_action_count" json:"conversion_action_count" xml:"conversion_action_count"`
 }
 
+// ListGoogleAdsSharedNegativeKeywordListsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body.
+type ListGoogleAdsSharedNegativeKeywordListsResponseBody struct {
+	// The Google Ads customer the lists were read from: the account a Google
+	// create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// The customer's ENABLED NEGATIVE_KEYWORDS shared sets, sorted by name, capped
+	// at 500 (see `truncated`). Each resource_name is in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only).
+	Lists []*GoogleAdsSharedNegativeKeywordListResponseBody `form:"lists" json:"lists" xml:"lists"`
+	// How many lists are in `lists`
+	ListCount int `form:"list_count" json:"list_count" xml:"list_count"`
+	// True when the customer holds more enabled negative keyword lists than were
+	// returned
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
 // ListGoogleAdsAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "list-google-ads-audiences"
 // endpoint HTTP response body.
@@ -4658,6 +4676,72 @@ type ListGoogleAdsConversionActionsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "BadRequest" error.
+type ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody is the
+// type of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "ServiceUnavailable" error.
+type ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody is
+// the type of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "InternalServerError" error.
+type ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "NotFound" error.
+type ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody is the
+// type of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "PayloadTooLarge" error.
+type ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody is the type
+// of the "lfx-v2-campaign-service-connections" service
+// "list-google-ads-shared-negative-keyword-lists" endpoint HTTP response body
+// for the "Unauthorized" error.
+type ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ListGoogleAdsAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "list-google-ads-audiences"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -7071,16 +7155,6 @@ type MonitorGoogleAdsAccountServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
-// MonitorGoogleAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-google-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorGoogleAdsAccountForbiddenResponseBody struct {
-	// HTTP status code
-	Code string `form:"code" json:"code" xml:"code"`
-	// Error message
-	Message string `form:"message" json:"message" xml:"message"`
-}
-
 // MonitorGoogleAdsAccountInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "monitor-google-ads-account"
 // endpoint HTTP response body for the "InternalServerError" error.
@@ -7151,16 +7225,6 @@ type MonitorLinkedinAdsAccountBadRequestResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "monitor-linkedin-ads-account"
 // endpoint HTTP response body for the "ServiceUnavailable" error.
 type MonitorLinkedinAdsAccountServiceUnavailableResponseBody struct {
-	// HTTP status code
-	Code string `form:"code" json:"code" xml:"code"`
-	// Error message
-	Message string `form:"message" json:"message" xml:"message"`
-}
-
-// MonitorLinkedinAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-linkedin-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorLinkedinAdsAccountForbiddenResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -7243,16 +7307,6 @@ type MonitorMetaAdsAccountServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
-// MonitorMetaAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-meta-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorMetaAdsAccountForbiddenResponseBody struct {
-	// HTTP status code
-	Code string `form:"code" json:"code" xml:"code"`
-	// Error message
-	Message string `form:"message" json:"message" xml:"message"`
-}
-
 // MonitorMetaAdsAccountInternalServerErrorResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "monitor-meta-ads-account"
 // endpoint HTTP response body for the "InternalServerError" error.
@@ -7323,16 +7377,6 @@ type MonitorRedditAdsAccountBadRequestResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "monitor-reddit-ads-account"
 // endpoint HTTP response body for the "ServiceUnavailable" error.
 type MonitorRedditAdsAccountServiceUnavailableResponseBody struct {
-	// HTTP status code
-	Code string `form:"code" json:"code" xml:"code"`
-	// Error message
-	Message string `form:"message" json:"message" xml:"message"`
-}
-
-// MonitorRedditAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-reddit-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorRedditAdsAccountForbiddenResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -7479,16 +7523,6 @@ type MonitorTwitterAdsAccountBadRequestResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "monitor-twitter-ads-account"
 // endpoint HTTP response body for the "ServiceUnavailable" error.
 type MonitorTwitterAdsAccountServiceUnavailableResponseBody struct {
-	// HTTP status code
-	Code string `form:"code" json:"code" xml:"code"`
-	// Error message
-	Message string `form:"message" json:"message" xml:"message"`
-}
-
-// MonitorTwitterAdsAccountForbiddenResponseBody is the type of the
-// "lfx-v2-campaign-service-connections" service "monitor-twitter-ads-account"
-// endpoint HTTP response body for the "Forbidden" error.
-type MonitorTwitterAdsAccountForbiddenResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -7764,6 +7798,25 @@ type GoogleAdsConversionActionResponseBody struct {
 	// Whether the action counts toward the account's Conversions column and so
 	// drives bidding by default. A secondary action is still selectable.
 	PrimaryForGoal bool `form:"primary_for_goal" json:"primary_for_goal" xml:"primary_for_goal"`
+}
+
+// GoogleAdsSharedNegativeKeywordListResponseBody is used to define fields on
+// response body types.
+type GoogleAdsSharedNegativeKeywordListResponseBody struct {
+	// customers/{customerId}/sharedSets/{id}, in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only). A list
+	// attaches only to campaigns on its own customer, which is the account a
+	// Google create for this project uses.
+	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
+	// The shared set id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The list's display name. Not an identifier.
+	Name string `form:"name" json:"name" xml:"name"`
+	// How many keywords the list holds, as Google reports it. Absent when Google
+	// sent none.
+	MemberCount *int64 `form:"member_count,omitempty" json:"member_count,omitempty" xml:"member_count,omitempty"`
+	// Always ENABLED: only enabled lists are listed
+	Status string `form:"status" json:"status" xml:"status"`
 }
 
 // GoogleAdsAudienceResourceResponseBody is used to define fields on response
@@ -9668,6 +9721,31 @@ func NewListGoogleAdsConversionActionsResponseBody(res *lfxv2campaignserviceconn
 		}
 	} else {
 		body.ConversionActions = []*GoogleAdsConversionActionResponseBody{}
+	}
+	return body
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsResponseBody builds the HTTP
+// response body from the result of the
+// "list-google-ads-shared-negative-keyword-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListGoogleAdsSharedNegativeKeywordListsResponseBody(res *lfxv2campaignserviceconnections.GoogleAdsSharedNegativeKeywordLists) *ListGoogleAdsSharedNegativeKeywordListsResponseBody {
+	body := &ListGoogleAdsSharedNegativeKeywordListsResponseBody{
+		AccountID: res.AccountID,
+		ListCount: res.ListCount,
+		Truncated: res.Truncated,
+	}
+	if res.Lists != nil {
+		body.Lists = make([]*GoogleAdsSharedNegativeKeywordListResponseBody, len(res.Lists))
+		for i, val := range res.Lists {
+			if val == nil {
+				body.Lists[i] = nil
+				continue
+			}
+			body.Lists[i] = marshalLfxv2campaignserviceconnectionsGoogleAdsSharedNegativeKeywordListToGoogleAdsSharedNegativeKeywordListResponseBody(val)
+		}
+	} else {
+		body.Lists = []*GoogleAdsSharedNegativeKeywordListResponseBody{}
 	}
 	return body
 }
@@ -14166,6 +14244,78 @@ func NewListGoogleAdsConversionActionsUnauthorizedResponseBody(res *lfxv2campaig
 	return body
 }
 
+// NewListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody builds the
+// HTTP response body from the result of the
+// "list-google-ads-shared-negative-keyword-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody {
+	body := &ListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody
+// builds the HTTP response body from the result of the
+// "list-google-ads-shared-negative-keyword-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody {
+	body := &ListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody
+// builds the HTTP response body from the result of the
+// "list-google-ads-shared-negative-keyword-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody {
+	body := &ListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody builds the
+// HTTP response body from the result of the
+// "list-google-ads-shared-negative-keyword-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody {
+	body := &ListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody builds
+// the HTTP response body from the result of the
+// "list-google-ads-shared-negative-keyword-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody {
+	body := &ListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody builds
+// the HTTP response body from the result of the
+// "list-google-ads-shared-negative-keyword-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody {
+	body := &ListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListGoogleAdsAudiencesBadRequestResponseBody builds the HTTP response
 // body from the result of the "list-google-ads-audiences" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -16743,17 +16893,6 @@ func NewMonitorGoogleAdsAccountServiceUnavailableResponseBody(res *lfxv2campaign
 	return body
 }
 
-// NewMonitorGoogleAdsAccountForbiddenResponseBody builds the HTTP response
-// body from the result of the "monitor-google-ads-account" endpoint of the
-// "lfx-v2-campaign-service-connections" service.
-func NewMonitorGoogleAdsAccountForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *MonitorGoogleAdsAccountForbiddenResponseBody {
-	body := &MonitorGoogleAdsAccountForbiddenResponseBody{
-		Code:    res.Code,
-		Message: res.Message,
-	}
-	return body
-}
-
 // NewMonitorGoogleAdsAccountInternalServerErrorResponseBody builds the HTTP
 // response body from the result of the "monitor-google-ads-account" endpoint
 // of the "lfx-v2-campaign-service-connections" service.
@@ -16826,17 +16965,6 @@ func NewMonitorLinkedinAdsAccountBadRequestResponseBody(res *lfxv2campaignservic
 // of the "lfx-v2-campaign-service-connections" service.
 func NewMonitorLinkedinAdsAccountServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *MonitorLinkedinAdsAccountServiceUnavailableResponseBody {
 	body := &MonitorLinkedinAdsAccountServiceUnavailableResponseBody{
-		Code:    res.Code,
-		Message: res.Message,
-	}
-	return body
-}
-
-// NewMonitorLinkedinAdsAccountForbiddenResponseBody builds the HTTP response
-// body from the result of the "monitor-linkedin-ads-account" endpoint of the
-// "lfx-v2-campaign-service-connections" service.
-func NewMonitorLinkedinAdsAccountForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *MonitorLinkedinAdsAccountForbiddenResponseBody {
-	body := &MonitorLinkedinAdsAccountForbiddenResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -16921,17 +17049,6 @@ func NewMonitorMetaAdsAccountServiceUnavailableResponseBody(res *lfxv2campaignse
 	return body
 }
 
-// NewMonitorMetaAdsAccountForbiddenResponseBody builds the HTTP response body
-// from the result of the "monitor-meta-ads-account" endpoint of the
-// "lfx-v2-campaign-service-connections" service.
-func NewMonitorMetaAdsAccountForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *MonitorMetaAdsAccountForbiddenResponseBody {
-	body := &MonitorMetaAdsAccountForbiddenResponseBody{
-		Code:    res.Code,
-		Message: res.Message,
-	}
-	return body
-}
-
 // NewMonitorMetaAdsAccountInternalServerErrorResponseBody builds the HTTP
 // response body from the result of the "monitor-meta-ads-account" endpoint of
 // the "lfx-v2-campaign-service-connections" service.
@@ -17004,17 +17121,6 @@ func NewMonitorRedditAdsAccountBadRequestResponseBody(res *lfxv2campaignservicec
 // of the "lfx-v2-campaign-service-connections" service.
 func NewMonitorRedditAdsAccountServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *MonitorRedditAdsAccountServiceUnavailableResponseBody {
 	body := &MonitorRedditAdsAccountServiceUnavailableResponseBody{
-		Code:    res.Code,
-		Message: res.Message,
-	}
-	return body
-}
-
-// NewMonitorRedditAdsAccountForbiddenResponseBody builds the HTTP response
-// body from the result of the "monitor-reddit-ads-account" endpoint of the
-// "lfx-v2-campaign-service-connections" service.
-func NewMonitorRedditAdsAccountForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *MonitorRedditAdsAccountForbiddenResponseBody {
-	body := &MonitorRedditAdsAccountForbiddenResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -17159,17 +17265,6 @@ func NewMonitorTwitterAdsAccountBadRequestResponseBody(res *lfxv2campaignservice
 // of the "lfx-v2-campaign-service-connections" service.
 func NewMonitorTwitterAdsAccountServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *MonitorTwitterAdsAccountServiceUnavailableResponseBody {
 	body := &MonitorTwitterAdsAccountServiceUnavailableResponseBody{
-		Code:    res.Code,
-		Message: res.Message,
-	}
-	return body
-}
-
-// NewMonitorTwitterAdsAccountForbiddenResponseBody builds the HTTP response
-// body from the result of the "monitor-twitter-ads-account" endpoint of the
-// "lfx-v2-campaign-service-connections" service.
-func NewMonitorTwitterAdsAccountForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *MonitorTwitterAdsAccountForbiddenResponseBody {
-	body := &MonitorTwitterAdsAccountForbiddenResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -17816,6 +17911,17 @@ func NewListGoogleAdsConversionActionsPayload(projectID string, bearerToken *str
 	return v
 }
 
+// NewListGoogleAdsSharedNegativeKeywordListsPayload builds a
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists endpoint payload.
+func NewListGoogleAdsSharedNegativeKeywordListsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListGoogleAdsSharedNegativeKeywordListsPayload {
+	v := &lfxv2campaignserviceconnections.ListGoogleAdsSharedNegativeKeywordListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewListGoogleAdsAudiencesPayload builds a
 // lfx-v2-campaign-service-connections service list-google-ads-audiences
 // endpoint payload.
@@ -18302,11 +18408,12 @@ func NewMonitorRedditAdsAccountPayload(projectID string, accountID string, days 
 // NewMonitorMicrosoftAdsAccountPayload builds a
 // lfx-v2-campaign-service-connections service monitor-microsoft-ads-account
 // endpoint payload.
-func NewMonitorMicrosoftAdsAccountPayload(projectID string, accountID string, days int, bearerToken *string) *lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload {
+func NewMonitorMicrosoftAdsAccountPayload(projectID string, accountID string, days int, scope *string, bearerToken *string) *lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload {
 	v := &lfxv2campaignserviceconnections.MonitorMicrosoftAdsAccountPayload{}
 	v.ProjectID = projectID
 	v.AccountID = accountID
 	v.Days = days
+	v.Scope = scope
 	v.BearerToken = bearerToken
 
 	return v

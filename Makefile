@@ -18,7 +18,7 @@ HELM_NAMESPACE=lfx
 HELM_VALUES_FILE=$(HELM_CHART_PATH)/values.local.yaml
 
 # Go
-GO_VERSION := 1.27.4
+GO_VERSION := 1.27.5
 GOOS := linux
 GOARCH := amd64
 # Go source files, excluding generated code under gen/.

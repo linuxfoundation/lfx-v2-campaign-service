@@ -224,8 +224,14 @@ func TestGetBriefMetrics_SentinelsMapToTheirRowStatus(t *testing.T) {
 			err: domain.ErrCampaignNotProvisioned, platform: model.ProviderGoogleAds,
 			wantStatus: "not_ready", wantReason: "no platform campaign id",
 		},
+		// HubSpot's sentence is the email channel's own: the generic one read as an error on
+		// every unsent draft (product feedback, 2026-12-03).
 		"staged email draft, nothing sent yet": {
 			err: domain.ErrNoMetricsInWindow, platform: model.ProviderHubSpot,
+			wantStatus: "not_ready", wantReason: "no send statistics for this email yet",
+		},
+		"ad campaign that served nothing in the window keeps the generic sentence": {
+			err: domain.ErrNoMetricsInWindow, platform: model.ProviderGoogleAds,
 			wantStatus: "not_ready", wantReason: "no data for this campaign",
 		},
 		"campaign predates provenance tracking": {

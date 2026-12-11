@@ -768,8 +768,9 @@ unconditionally to `google` and the channel's medium — `paid-search` on Search
 `display` on Demand Gen, Display and Video, `cpc` on Performance Max
 (`utmMediumFor`, #476) — so a Google click attributes to this channel, never to a
 `utm_source`/`utm_medium` the registration URL already carried, while
-`utm_campaign`/`utm_content` are set only when the registration URL does not
-already carry them (`setIfAbsent`).
+`utm_campaign`/`utm_term`/`utm_content` are set only when the registration URL does not
+already carry them (`setIfAbsent`), except that a HubSpot token always becomes `utm_campaign`
+(#736, below).
 
 `buildAdFinalURL` rejects a registration URL that: fails to parse; uses a
 scheme other than http/https; has no host; carries embedded userinfo
@@ -912,14 +913,30 @@ contradicted `ad_copy.go` and is corrected.
 
 **The ad's final URL** (`buildAdFinalURL`) is the brief's `RegistrationURL`
 tagged with `utm_source=google`, `utm_medium=<channel medium>` (see above),
-`utm_campaign` (from
-EventSlug, falling back to EventName, then `UTMCampaignFallback` — the bare brief
-id the dispatcher passes on every slot — or, when that is unset, NameSuffix), and `utm_content`
-(from Project). `utm_source` and `utm_medium` are set UNCONDITIONALLY
+`utm_campaign`, `utm_term` and `utm_content` (#736). The values come from
+`CampaignInput.finalURLTags(medium, kind)`, which sitelinks, promotions and price rows share:
+
+- `utm_campaign` is `CampaignInput.HSToken`, the HubSpot UTM token the dispatcher reads with
+  `requestHSToken` (the envelope `hsToken`, else the brief's), as every other paid platform does.
+  It is written as sent through `utm.EncodeQuery`, never escaped a second time, and it REPLACES
+  any `utm_campaign` the URL carried, as on Microsoft. With no token it is the slug: EventSlug,
+  falling back to EventName, then `UTMCampaignFallback` (the bare brief id the dispatcher passes
+  on every slot) or, when that is unset, NameSuffix.
+- `utm_term` is the composed campaign name through `utm.CampaignNameTerm`, LinkedIn's rule. The
+  preflight sets the unexported `utmTerm` from the name it composes, so callers cannot set it.
+- `utm_content` is `events-<slug>-conv` on the ad and `sitelink-`, `promotion-` or
+  `price-<slug>` on an extension, matching the team's hand-built event campaigns. The slug is
+  the event slug, else the event name made URL-safe. With neither it is the project, the value
+  every URL carried before #736.
+
+The account's tracking template still appends its own `utm_campaign={_utmcampaign}` and
+`utm_term={keyword}` at click time; hand-built campaigns carry both sets the same way.
+
+`utm_source` and `utm_medium` are set UNCONDITIONALLY
 (`q.Set`), overwriting any values the registration URL carried — a click on
 a Google ad must be attributed to Google and this channel's medium, never to an
-earlier channel's tag. `utm_campaign` and `utm_content` use `setIfAbsent`, so a
-caller-supplied value for either wins. Every other query param the URL
+earlier channel's tag. `utm_term` and `utm_content`, and `utm_campaign` when there is
+no token, use `setIfAbsent`, so a caller-supplied value wins. Every other query param the URL
 already carries is preserved untouched. An empty/non-http(s)/no-host registration URL is rejected
 before any mutate runs, so a bad input never orphans an ad group with no ad.
 
@@ -3081,6 +3098,19 @@ which is a fact about every row. **Creating** a conversion action is deliberatel
 not offered: it is half a measurement setup, and one created without its site tag
 reports as configured while recording nothing.
 
+`shared_negative_lists_read.go` is the shared negative keyword list picker read (#714), also
+strictly read-only: `ListSharedNegativeKeywordLists(limit)` is one GAQL search on `shared_set`
+filtered in the WHERE clause to `type = 'NEGATIVE_KEYWORDS'` and `status = 'ENABLED'`, ordered by
+name with `LIMIT limit`. The dispatcher passes `MaxSharedNegativeKeywordListRows` (500) + 1 so the
+service can report `truncated`, as `ListUserLists`' callers do. `member_count` (int64, a JSON
+string) is parsed like `sizeForSearch` and left nil when absent. Like `ListConversionActions`, a
+row that cannot be offered fails the whole read: a missing id or resource name, a resource name
+that is not `customers/<this account>/sharedSets/<the row's canonical id>`, or a type or status
+the WHERE clause excluded. So every name it returns passes `validateSharedNegativeKeywordLists`
+and `checkSharedNegativeKeywordListTypes` as of the read. Served as
+`GET /projects/{project_id}/google-ads/shared-negative-keyword-lists` (see the Google Ads
+Targeting Lookups architecture concept).
+
 `audiences.go` is the audience-picker read (#496), also strictly read-only:
 `ListAudiences(kind)` is one GAQL search on `custom_audience`, `combined_audience`,
 `audience` (CUSTOMER scope), `user_interest` (AFFINITY and IN_MARKET) or `custom_interest`
@@ -3681,8 +3711,8 @@ Adoption (`adoptExisting`) creates nothing and sends no parameter.
 the ad's, on Search each sitelink, promotion and price-offering destination, and on
 Performance Max each sitelink destination (#461) — `validateAssetPlan` passes
 `utmMediumFor(kind)` to the extension validators, so a Performance Max sitelink
-carries `cpc`. The
-event-level `utm_campaign` and `utm_content` on those URLs are unchanged.
+carries `cpc`. Their `utm_campaign`, `utm_term` and `utm_content` are set by
+`finalURLTags` (#736; see the ad's final URL above).
 
 The settings readback (`GetCampaignSettings`) does not read `url_custom_parameters`
 back. The value is derived from the campaign name the readback already reports,
@@ -4145,6 +4175,28 @@ no longer drops a campaign whose name merely begins with those two letters. The
 low-CTR pair is now the named `googleLowCtrPct`/`googleMinImpressions` rather than
 inline literals — same values, same behaviour.
 
+**Scoped read (#744).** `ListAccountCampaignsIn(ctx, customerID, days, campaignIDs)` is the
+same read for the given campaign ids only, behind `GoogleAdsDispatcher.ReadAccountMonitorIn`
+(`service.ScopedAccountMonitorReader`), which a project-scoped monitor uses. It drops
+`metrics.impressions > 0` for `campaign.id IN (...)`, then makes a second, attribute-only
+query for the same ids with no `segments.date` (GAQL returns no row for a campaign with no
+metrics in a date window) and appends any id the first query did not return as a zero-metric
+row with nil `Conversions`. Every campaign this service creates starts PAUSED, so before this
+change a project's own new campaigns were invisible in its monitor until they had served. Both
+queries carry the shared `monitorCampaignFilter` (channel types and ENABLED/PAUSED), only ids
+in canonical form (`canonicalCampaignID`) reach the GAQL string, an empty scope makes no request, and the second
+query is skipped when every id served. Both share `readAccountMonitorRows`, which holds the row
+folding described below, and `appendUnservedMonitorRows`, which runs the attribute-only query.
+
+**Account read (#751).** `ListAccountCampaigns` (the account-wide `scope=account` read) returns
+every ENABLED campaign on the customer, served in the window or not, and no PAUSED one. Its
+metrics query filters on `monitorChannelFilter` and `campaign.status = 'ENABLED'`
+and `campaign.serving_status != 'ENDED'` (`monitorEnabledFilter`: a campaign past its end date stays
+ENABLED, and the old impressions filter was what kept those out) instead of ENABLED/PAUSED plus
+`metrics.impressions > 0`, and
+`appendUnservedMonitorRows` adds each enabled campaign with no metrics in the window as a
+zero-metric row. The scoped read keeps `monitorCampaignFilter` (ENABLED and PAUSED).
+
 The query also selects `customer.currency_code` (#454) — `customer` is an attributed resource
 of `campaign`, so the code rides on every campaign row of the same request — and each
 `AccountCampaignRow` carries it as `CurrencyCode`. The field is decoded on its own
@@ -4318,3 +4370,10 @@ Three details the conversion has to get right:
 - **The shape carries no label.** Every Google slot has exactly one shape and the slot's label
   already names its channel, so labelling both renders the operator's sentence with its subject
   twice over. `TestImageSlotCatalog_DescribesEachSlotOnce` pins it.
+- **Logo slots are marked on the row (#716).** `imageSlot.logo` is set by hand on exactly six
+  rows — Performance Max `LOGO` and `LANDSCAPE_LOGO`, Demand Gen `logoImages`, Display
+  `logoImages` and `squareLogoImages`, Search `businessLogoImages` — and `slotFrom` publishes it
+  as `creative.SlotSpec.Logo`. It is never inferred from the wire key or label. The create path
+  does not read it; only the asset plan does, to keep a logo-role asset in these slots and an
+  image-role asset out of them. `TestImageSlotCatalog_LogoSlotsArePinned` pins the exact set in
+  both directions.

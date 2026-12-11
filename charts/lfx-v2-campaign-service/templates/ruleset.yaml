@@ -71,7 +71,7 @@ spec:
     # introduces no new FGA object types — every endpoint is nested under
     # /projects/{projectId}/… and gated on the `campaign_manager` relation of that
     # project (reads AND writes; there is no read-only audience), except the Google
-    # conversion-action, audience and user lists, the Reddit, Meta and X custom-audience lists, the
+    # conversion-action, audience, user and shared negative keyword lists, the Reddit, Meta and X custom-audience lists, the
     # Microsoft remarketing lists and conversion goals, the LinkedIn ad-segment and conversion-rule
     # pickers and the Meta Instant Form list, gated on `global_marketing_ops`
     # (marketing-ops-api below). The projectId is
@@ -83,7 +83,7 @@ spec:
     # Every project-nested campaign path routed through the heimdall middleware in
     # httproute.yaml is gated on the project `campaign_manager` relation, except
     # google-ads/conversion-actions, google-ads/audiences, google-ads/user-lists,
-    # reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
+    # google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists, microsoft-ads/conversion-goals, linkedin-ads/audiences,
     # linkedin-ads/conversions, linkedin-ads/lead-forms, meta-ads/custom-audiences and
     # meta-ads/lead-forms
@@ -153,10 +153,9 @@ spec:
           # On google-ads, meta-ads, reddit-ads and twitter-ads, whose single ad
           # account every foundation shares, the service itself returns only the
           # campaigns it recorded for that project (lfx-self-serve-ops#897), so a
-          # direct call sees no other foundation's campaigns either — unless a
-          # global_marketing_ops caller asks for scope=account (#672) on a
-          # deployment with ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on; see the
-          # account-scope authorizers below.
+          # direct call sees no other foundation's campaigns either — unless the
+          # caller asks for scope=account (#672, open to campaign_manager since
+          # #748) on a deployment with ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on.
           - path: /projects/:projectId/connection-google-ads/account-monitor
           - path: /projects/:projectId/connection-linkedin-ads
           - path: /projects/:projectId/connection-linkedin-ads/test
@@ -244,8 +243,9 @@ spec:
           # (Google's public location table, read with the system fallback like
           # /accounts). A campaign_manager read; nothing persisted.
           - path: /projects/:projectId/google-ads/geo-targets
-          # The google-ads conversion-actions, audiences and user-lists reads are NOT here: they are ruled
-          # by the marketing-ops-api rule below (global_marketing_ops, not campaign_manager).
+          # The google-ads conversion-actions, audiences, user-lists and shared-negative-keyword-lists
+          # reads are NOT here: they are ruled by the marketing-ops-api rule below
+          # (global_marketing_ops, not campaign_manager).
           # google-ads/audience above (singular) is the audience PERFORMANCE read of the
           # project's own campaigns, a different endpoint.
           # Microsoft keyword read (LFXV2-2665): the Google read's row shape, served from a
@@ -368,28 +368,12 @@ spec:
               relation: campaign_manager
               object: "project:{{ "{{- .Request.URL.Captures.projectId -}}" }}"
         # The account monitors' opt-in scope=account read (#672) returns every
-        # foundation's campaigns on a shared ad account, so on top of
-        # campaign_manager it needs global_marketing_ops (the LF marketing team;
-        # campaign_manager also admits a foundation's executive director). Any
-        # `scope` key on an /account-monitor path triggers it, whatever its value,
-        # so a value the service would refuse still cannot slip past here (an
-        # empty `?scope=`, and a scope key on Microsoft's or HubSpot's monitor,
-        # which the service ignores, are held to it too: stricter, never looser). The
-        # service checks the same relation itself, and refuses scope=account
-        # (400) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is off.
-        {{- $accountScope := "Request.URL.Path.endsWith(\"/account-monitor\") && \"scope\" in Request.URL.Query()" }}
-        - authorizer: openfga_check
-          if: '!Request.URL.Captures.projectId.matches("{{ $uuidRe }}") && {{ $accountScope }}'
-          config:
-            values:
-              relation: global_marketing_ops
-              object: "project:{{ "{{- .Outputs.project_slug_resolver_contextualizer.uid -}}" }}"
-        - authorizer: openfga_check
-          if: 'Request.URL.Captures.projectId.matches("{{ $uuidRe }}") && {{ $accountScope }}'
-          config:
-            values:
-              relation: global_marketing_ops
-              object: "project:{{ "{{- .Request.URL.Captures.projectId -}}" }}"
+        # campaign on the ad account, whichever foundation created it. Since #748
+        # it needs nothing beyond campaign_manager above: foundations and ad
+        # accounts do not map one-to-one, so self-serve shows every campaign on
+        # the picked account to everyone with campaign access. The service
+        # refuses scope=account (400) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
+        # is off, which is the switch that withdraws this read.
         {{- else }}
         - authorizer: allow_all
         {{- end }}
@@ -420,6 +404,10 @@ spec:
           - path: /projects/:projectId/google-ads/conversion-actions
           - path: /projects/:projectId/google-ads/audiences
           - path: /projects/:projectId/google-ads/user-lists
+          # The Google shared negative keyword list picker (#714), for
+          # googleAdsConfig.sharedNegativeKeywordLists: the ENABLED NEGATIVE_KEYWORDS shared sets
+          # on the shared LF customer, so every foundation's lists.
+          - path: /projects/:projectId/google-ads/shared-negative-keyword-lists
           # The Reddit custom-audience list (#549), for the customAudienceIds picker. The LF
           # Reddit ad account is shared the same way, so it lists every foundation's audiences.
           - path: /projects/:projectId/reddit-ads/custom-audiences

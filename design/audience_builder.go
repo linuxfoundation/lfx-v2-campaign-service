@@ -253,6 +253,39 @@ var AudienceUpcomingEvent = Type("audience-upcoming-event", func() {
 	Required("id", "name", "url", "virtual")
 })
 
+// AudienceHeaderImage is the image a newsletter issue opens with, as HubSpot hosts it.
+var AudienceHeaderImage = Type("audience-header-image", func() {
+	Attribute("src", String, "The image's hosted URL", func() {
+		Example("https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-newsletter-header.png")
+	})
+	Attribute("alt", String, "The image's alt text; may be empty", func() {
+		Example("Acme Foundation newsletter")
+	})
+	Attribute("link", String, "Where the image links; may be empty", func() {
+		Example("https://www.acme.example")
+	})
+	Required("src")
+})
+
+// AudienceContentImage is one image of a newsletter issue's content: the next issue's image slot.
+var AudienceContentImage = Type("audience-content-image", func() {
+	Attribute("src", String, "The image's hosted URL", func() {
+		Example("https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png")
+	})
+	Attribute("alt", String, "The image's alt text; may be empty", func() {
+		Example("Attendees at the October meetup")
+	})
+	Attribute("link", String, "Where the image links; may be empty", func() {
+		Example("https://www.acme.example/blog/october-meetup")
+	})
+	Attribute("position", Float64, "Where the image sat among the issue's text blocks: the share of blocks above it, 0 (above the first) to 1 (below the last)", func() {
+		Minimum(0)
+		Maximum(1)
+		Example(0.5)
+	})
+	Required("src", "position")
+})
+
 // AudienceLastSentEmail is one previous marketing email, with the audience it targeted.
 var AudienceLastSentEmail = Type("audience-last-sent-email", func() {
 	Attribute("email_id", String, "HubSpot marketing email id")
@@ -279,6 +312,8 @@ var AudienceLastSentEmail = Type("audience-last-sent-email", func() {
 	Attribute("source_url", String, "brand-newsletters only, on the newest issue: the brand site or blog the issue links to, where the next issue's offers and news are found", func() {
 		Example("https://www.linuxfoundation.org/blog")
 	})
+	Attribute("header_image", AudienceHeaderImage, "brand-newsletters only, on the newest issue: the image module above its first text block, which a new issue keeps as its header unless replaced. Absent when the issue opens with text or the draft could not be read.")
+	Attribute("body_images", ArrayOf(AudienceContentImage), "brand-newsletters only, on the newest issue: the image modules between its header and footer, in reading order. They are the next issue's image slots: a staged issue keeps each unless it supplies an image for that slot (hubspotConfig.bodyImages). Absent when the issue carries none or the draft could not be read.")
 	Required("email_id", "email_name", "hubspot_url", "included_lists", "suppression_lists")
 	// TYPE-LEVEL so the published example is a possible one. Composed from the attribute
 	// examples, Goa published populated list arrays beside lists_unavailable=true, which this

@@ -305,3 +305,17 @@ func TestGoogleActionItems_NoAmountIsCalledDollars(t *testing.T) {
 		t.Fatalf("only %d items fired across %d rows; a row no longer reaches its arm", issues, len(rows))
 	}
 }
+
+// A campaign paused since create, with no delivery in the window (#744), reads as paused, not as
+// failing to spend: one MED "paused" item and no pacing complaint.
+func TestEvaluateGoogleMonitor_PausedUnservedCampaign(t *testing.T) {
+	rows, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{{
+		PlatformCampaignID: "24624422089", Name: "Events | KubeCon", Status: "PAUSED", IsSearchChannel: true, BudgetDay: 59.88,
+	}}, 30, "USD")
+	if len(rows) != 1 || rows[0].PacingPct != 0 {
+		t.Fatalf("rows = %+v, want the one campaign at 0%% pacing", rows)
+	}
+	if len(items) != 1 || items[0].Priority != model.MonitorPriorityMed || !strings.Contains(items[0].Issue, "paused") {
+		t.Errorf("items = %+v, want only the MED paused item", items)
+	}
+}

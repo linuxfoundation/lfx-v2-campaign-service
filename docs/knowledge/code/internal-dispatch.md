@@ -563,8 +563,8 @@ gets the stage as its own name segment before the suffix — `LFX | Search Campa
 pipeline's name parser reads) — via `CampaignInput.StageToken`, set from
 `model.DispatchLabels(ctx)`, which the orchestrator fills from the claimed row, never the request.
 An unlabelled row (every campaign before `000054`, and any created without a stage) sets no token
-and composes its legacy name byte for byte; a retry of a labelled row composes the same name
-again. The tactic never reaches the Microsoft name. Pinned by
+and composes no stage segment (since #731 every row's name also carries the edition year and a
+last Region segment); a retry of a labelled row composes the same name again. The tactic never reaches the Microsoft name. Pinned by
 `TestMicrosoft_StageTokenComesFromTheClaimedRow` (golden names).
 
 **Google (cs-2).** `GoogleAdsDispatcher` sets the same `NameSuffix: model.SlotNameSuffix(brief.ID,
@@ -621,7 +621,7 @@ segments, segment 8 ∈ {ToFU, MoFU, BoFU}), `TestRedditMeta_Slot2NeverBindsSlot
 
 **LinkedIn and X (cs-4).** Both names are the same 8-segment contract —
 LinkedIn `Events | <event> | <region> | <Objective> | Prospecting | Static | <project> | MoFU`, X
-`Events | <event> | Global | Awareness | Prospecting | Promoted Post | <project> | MoFU` — and
+`Events | <event [year]> | <region> | <objective> | Prospecting | Promoted Post | <project> | MoFU` — and
 `LinkedInDispatcher` and `TwitterDispatcher` set `CampaignInput.StageToken`, `Tactic` and
 `SlotToken` exactly as Reddit and Meta do (claimed row's labels via
 `model.CampaignLabels.NameTokens`, slot via `model.SlotNameToken`). The client builders
@@ -629,14 +629,23 @@ LinkedIn `Events | <event> | <region> | <Objective> | Prospecting | Static | <pr
 place of the legacy `MoFU` (a tactic-only row keeps `MoFU`) and compose the Targeting segment as
 `Retargeting` for the retargeting tactic, else `Prospecting <tactic>`, plus `#<n>` (#587; e.g.
 `Retargeting #2`); an unlabelled slot-1 X row composes the same name as before (LinkedIn's region
-segment changed for every row in #587, with a legacy-name fallback on reuse), and the group name (`Events | <event> | <project>`) and
-X's line-item name carry no token. The difference from Reddit and Meta is that both clients REUSE
+segment changed for every row in #587, with a legacy-name fallback on reuse), and the group name (`Events | <event [year]> | <project> | <brief id>` since #721) and
+X's line-item name carry no slot token. The difference from Reddit and Meta is that both clients REUSE
 a campaign by that composed name on create: LinkedIn's `findCampaignByNameInGroup` (inside the
-event's shared campaign group) and X's `findCampaignByName`, which runs on every create. Because
+brief's campaign group, which every slot of the brief shares) and X's `findCampaignByName`, which runs on every create. Because
 the lookup key is the row-derived name, slot 2 never finds slot 1's live campaign, so it creates
 its own, and its children follow it: LinkedIn creatives are created under slot 2's campaign, X's
 line item is created (and found by name) under slot 2's campaign and the promoted tweet attaches
 to that line item. A retry of the same row composes the same name and reuses its own campaign.
+`LinkedInDispatcher` also passes the stored brief's `ID` and `briefEditionYear(brief)` (the year
+segment of `event_slug`, else the first year in `event_details.dates`; `linkedin_edition.go`) as
+`CampaignInput.BriefID` and `EditionYear` (#721), from the brief and never the request, so the group
+is the brief's own and a year-less event name carries its edition year; pinned by
+`TestBriefEditionYear` and `TestLinkedIn_NamesCarryTheEdition`. Since #731 `MicrosoftDispatcher`
+and `TwitterDispatcher` pass the same `briefEditionYear(brief)` as their `CampaignInput.EditionYear`,
+so Microsoft and X names carry the edition too; pinned by
+`TestMicrosoft_MadridNameCarriesTheEditionAndRegion` (`LFX | Search Campaign | cncf | KubeCon Europe
+2027 | brief-1 | EMEA`) and `TestDispatch_XComposedNameOverflowIsARefusal`.
 Length: both clients' existing 255-character campaign-name checks (`maxNameLen`,
 `validateEntityName`) run on the composed, labelled name before the first request, so an
 over-long labelled or later-slot name is a `PreflightRefusal`, the client returns `(nil, err)`
@@ -2572,33 +2581,44 @@ account's midnight; and a per-account slot (`twitterAudienceAccountConcurrency` 
 at a time, a waiter giving up with its context (503); the slot entry is deleted when nobody holds
 or awaits it, so `slots` does not grow with accounts. A joined SUCCESS whose window no longer
 `windowCurrent` (a "today" joined across the account's midnight) is re-led, like a
-leader-cancelled one. Jobs a failed read leaves running (`twitter.AudienceJobsAbandonedError`)
-are counted per account for `twitterAudienceAbandonedJobHold` (60 minutes — the monitor's
-`accountReportAbandonAfter`, as X documents no job lifetime) or until `RunningStatsJobs` reports
-them finished; `admitJobs`, run by the slot holder, refuses (503) a read whose
-`twitter.AudienceJobCount` would take the account past `twitterAudienceOutstandingJobBudget`
-(12 — two full reads, leaving most of X's 100 concurrent jobs per account to the account monitor),
-asking X first only when over budget. A create that failed AMBIGUOUSLY is reported as
-`AudienceJobsAbandonedError.Unknown` and recorded as an ANONYMOUS entry (id ""): never sent to X
-for reconciliation (it has no id), it only expires with the hold, and reconciling the named jobs
-beside it keeps it. `NewTwitterDispatcher` appends `twitter.WithAccountPacers` with ONE
-registry to every client it builds, so every connection to one ad account in the process shares
-that account's write pacer and stats-job reservations. All of this is per process, so ACROSS
-pods the dispatcher asks its `domain.StatsJobLease` (`SetStatsJobLease`, bound by the container
-to `postgres.StatsJobLease`) before anything that creates stats jobs — the audience read, before
-contacting X, and `SubmitAccountReport`, before submitting: a pod that does not own the
-account's lease returns `domain.ErrStatsJobLeaseNotHeld`, or `ErrStatsJobLeaseUnavailable`
-when ownership could not be established (audience read: 503 with that sentinel's fixed text; monitor: the orchestrator's transient submission failure — logged, the saved report still
-served). A nil lease (no database; the direct-construction tests) admits everything. The lease is
-the only guarantee: the chart renders any replica count and only warns in `NOTES.txt` when
-`TWITTER_METRICS_ENABLED` is on above one replica (#381). Test: `TestTwitter_StatsJobLease_NonOwnerRefusesWithoutContactingX`. The scope in the key means a cached result
+leader-cancelled one. The OUTSTANDING-JOB BUDGET is kept in a ledger every replica shares
+(`domain.XStatsJobLedger`, bound by the container to `postgres.XStatsJobLedger` through
+`SetXStatsJobLedger`): the slot holder's `admitJobs` RESERVES the read's
+`twitter.AudienceJobCount` jobs before any request to X for them, and the ledger refuses (503) a
+read that would take the account past `twitterAudienceOutstandingJobBudget` (12 — two full reads,
+leaving most of X's 100 concurrent jobs per account to the account monitor), counting every
+replica's reads in flight and every job a failed read left running. Only when it is full are the
+abandoned jobs known by id put to X (`RunningStatsJobs`, one status read; from ANY pod's failed
+reads), the finished ones removed (`Finished`) and the reservation tried once more. After the
+fetch, `settleJobs` (detached, `twitterAudienceSettleTimeout` 5s) replaces the reservation with
+one slot per job a failed read left running (`twitter.AudienceJobsAbandonedError`: by id, or
+ANONYMOUS for a create that failed ambiguously — never sent to X, it only expires), each held
+`twitterAudienceAbandonedJobHold` (60 minutes — the monitor's `accountReportAbandonAfter`, as X
+documents no job lifetime); a successful read keeps none. A reservation is held as long, so a pod
+that dies mid-read over-counts for at most the hold, never under-counts. FAILS CLOSED: with no
+ledger bound (the production default until the container binds Postgres; the package's test
+binary binds a process-local one, `twitter_stats_job_ledger_main_test.go`) or a ledger that
+cannot be asked, the read is refused with `domain.ErrXStatsJobLedgerUnavailable` (503, fixed
+text) before contacting X. So ANY pod serves the read and the account-wide total holds: the
+per-account lease that made one pod the owner (and every other pod answer 503) is retired.
+`NewTwitterDispatcher` appends `twitter.WithAccountPacers` with ONE registry to every client it
+builds, so every connection to one ad account in the process shares that account's write pacer
+and stats-job POST spacing; replicas pace independently (see `twitter.Client.pace`). The account
+monitor's `SubmitAccountReport` takes no ledger slot: its jobs are bounded by the saved report in
+Postgres (one pending report per key, collected by its persisted id on whichever pod serves the
+next read). Tests: `TestTwitter_XStatsJobLedger_TwoPodsShareOneBudget` (two dispatchers, one
+ledger: pod B refused while pod A's read and earlier abandoned jobs fill the budget, served once
+pod A settles), `TestTwitter_XStatsJobLedger_UnboundFailsClosed`,
+`TestTwitter_XStatsJobLedger_ErrorFailsClosed`, `TestTwitterAudienceGuard_AbandonedJobsAreSharedAcrossPods`,
+`TestTwitterAudienceGuard_OtherPodsAbandonedJobsRefuse`. The scope in the key means a cached result
 is only ever served for exactly the same campaigns. Tests: `TestTwitter_AudienceGuard_*`
 (N callers → one set of jobs, a second account read refused while the first runs, cache hit
 creates no jobs and expires by TTL and by account-local day, failures not cached) and
 `twitter_audience_guard_test.go` (leader cancelled during fetch or slot wait → joiner re-leads;
 joiner's own cancellation is its own error; an upstream failure is shared, fetched once; a joined
 result across midnight re-leads; the abandoned-job budget, X's answer and the hold; slots do not
-grow with accounts; anonymous jobs only expire and survive reconciliation).
+grow with accounts and successful reads leave the ledger empty; anonymous jobs only expire and
+survive reconciliation).
 
 ## Meta ad sets (`meta_ad_sets.go`, LFXV2-2665)
 
@@ -3387,7 +3407,7 @@ and the stock footer module in place of its own. `applyNewsletterContent`
 (`hubspot_newsletter.go`) writes the issue with `hubspot.Client.ReplaceEmailBodyKeepingChrome`
 instead, which keeps the header and the footer run and replaces only what sits between them.
 
-Five things follow from that, each decided in `Dispatch`:
+Six things follow from that, each decided in `Dispatch`:
 
 - **No footer to keep is a fallback, said out loud.** When the clone places neither a social nor a
   footer module, the replace returns `hubspot.ErrNoBrandChrome` having written nothing, the issue
@@ -3397,13 +3417,57 @@ Five things follow from that, each decided in `Dispatch`:
   flags a header image whose alt text, file name or link names a month or a year (a monthly banner
   linking to that month's post). The image is kept either way: a wrong guess must not remove a
   brand's logo. HubSpot's own upload timestamp in a file name is not counted as a date.
+- **This issue's own header image replaces the kept one in place.** A hero the config names
+  (`heroAssetId`, a stored creative asset, or `heroImageUrl`) used to be uploaded and then
+  discarded, because the chrome writer took no image. `applyNewsletterContent` now passes the
+  hosted URL with `heroImageAlt` and `heroLinkUrl` as `ReplaceEmailBodyInput.HeaderImage`, which
+  is written into the module the brand's header already has (its section and settings kept) or,
+  for a previous issue that opens with text, as one image section ahead of the content.
+  `KeptChrome.HeaderReplaced` then suppresses the issue-specific warning above: the header is
+  this issue's own, whatever its file is called. No header supplied keeps the previous issue's.
+- **The previous issue's body images are kept in their slots, and this issue can fill them.**
+  `hubspotConfig.bodyImages` (`hubspotBodyImage`: `imageUrl` or `assetId`, `alt`, `link`; at most
+  `maxBodyImages`, newsletter only) names this issue's own image per slot. For a newsletter with
+  `bodyHtml` (the only write that has slots), stored assets are
+  resolved PRE-CREATE by `resolveBodyImageAssets` (`hubspot_body_images.go`), under
+  `resolveImageAsset`'s rules, the same ones `heroAssetId` takes. One asset is resolved, held and
+  charged against the shared memory budget ONCE, keyed by its canonical uuid, however many slots
+  name it (in whichever spelling) and whether or not the hero names it too, as `meta.go`'s
+  variants are; `hostBodyImages` then uploads each asset once (bytes through `UploadImageBytes`,
+  a URL through `UploadImage`; a slot naming the hero's asset reuses the hero's hosted copy) and
+  `applyNewsletterContent` passes the hosted images as `ReplaceEmailBodyInput.BodyImages`, so
+  the chrome writer keeps every slot's previous image unless this issue supplied one
+  (`internal/platform/hubspot/content_images.go`). A slot whose image could not be hosted keeps
+  the previous issue's and is reported by number (`bodyImageFailureWarning`); slots still holding
+  the previous issue's images draw one warning (`keptBodyImagesWarning`) so the operator replaces
+  them in the editor. Any other email, and a newsletter with no `bodyHtml`, ignores `bodyImages`:
+  its asset ids are not checked and nothing is loaded or uploaded for them. The A/B variant takes
+  the same images, against the same slots (see the variant below).
 - **Links are staged as written.** `tagEmailLinks` is skipped for a newsletter unless the config
   names a `utmCampaign`. The parameters it adds are the LF Events convention
   (`utm_medium=LF-Events`), which the warehouse's channel reporting keys on; applied to a brand's
   newsletter it would file its clicks under LF Events. With a named campaign it tags only the
-  modules this dispatch wrote (`isStagedWidgetKey`), never the kept footer's links.
-- **No A/B variant.** A variant's content goes through the full rebuild, so a request for one on
-  a newsletter that kept its footer is declined with a warning rather than staged under another.
+  modules this dispatch's writes put in the draft (`KeptChrome.ContentKeys`, returned by
+  `applyNewsletterContent` and `createNewsletterABVariant`), never the kept footer's links. Not a
+  `staging_` prefix: an image kept from a previous issue this service staged carries one too.
+- **An A/B variant keeps the chrome too, and the issue's slots.** A newsletter's variant is created
+  (`createABVariantOf`) from the clone BEFORE the issue's content is written, so it is a copy of
+  the previous issue, exactly what the issue's own write starts from. `createNewsletterABVariant`
+  (`hubspot_newsletter.go`) then gives it the issue's write (`newsletterBodyInput`: the same header
+  image, slot images and button) between the kept header and footer, with `subjectB` as one
+  settings patch (the issue's subject when `subjectB` is blank: the variant starts as the previous
+  issue, so a preview-text-only or body-only test would otherwise keep last issue's subject), and
+  `bodyHtmlB` / `previewTextB` where set, the issue's otherwise. A variant whose subject or content
+  write fails still exists, may hold the previous issue's copy, and is kept in the result for
+  repair with `newsletterVariantUnfinishedWarning`; the footerless fallback's rebuild of the
+  variant reports the same way. Created after
+  the issue, it was a copy of the staged issue, whose slots the issue's body had already dropped
+  or reordered, so `[Image N]` resolved to other images and variant B could lose or swap images
+  variant A had, even when only the preview text differed. Never the full rebuild, which would
+  give variant B the standard footer the clone was spared. When the previous issue has no footer
+  to keep, the variant (still created first) gets the same full rebuild as the issue, with B's
+  subject, body and preview text where set. Link tagging treats the variant as it does the issue:
+  not at all without a named `utmCampaign`, and then only the modules its write put there.
 - **The previous issue's recipient settings are stated, not left to HubSpot.** Beside its lists
   an email keeps two settings: "Don't send to unengaged contacts" (`to.suppressGraymail`) and the
   send-frequency cap (`to.limitSendFrequency`). A clone starts with HubSpot's default for the
@@ -3425,7 +3489,8 @@ logo as the hero (or a button) was enough to trigger it, which dropped last issu
 replaced the brand's footer with nothing to put in their place.
 
 Tests: `hubspot_newsletter_test.go` (the kept layout, the event-email control, the fallback, the
-header warning, the A/B refusal, the link tagging in both directions, the issue staged without
+header warning, the A/B variant under the kept chrome (subject and preview text; subject alone),
+the link tagging in both directions, the issue staged without
 copy, and the recipient settings:
 kept, not invented, the event-email control, the unreadable read, the answer that disagrees).
 
@@ -3446,15 +3511,45 @@ outside brackets is a real issue and still counts. Test: `audience_newsletters_i
 check an email id a brief NAMES as a reference before reading its body. The id is caller-supplied, so it has to be one
 the picker could have offered.
 
-`NewsletterBrands` reads the portal's most recently updated emails and stops at the walk's scan
-bound (`SearchEmailsMatchingBounded`). On a large portal it always stops there, so the listing is
-the brands with a RECENT newsletter, which is what the published contract says. It logs when the
-walk was bounded, and a bounded walk that yielded no sent issue at all is `ErrSearchIncomplete`
-(not cached), because that empty list cannot be told from an unread portal. The cache is keyed by
-project but bound to the connection it was read with (`hubspot.Client.CredentialFingerprint`, a
-short hash, never the token): the connection is resolved before the cache is consulted, so a project
-that connects its own portal, replaces it, or falls back to the shared one does not keep getting
-the previous portal's brands.
+`NewsletterBrands` and `BrandNewsletters` share one walk, `newsletterWalk`: the portal's most
+recently updated emails, read up to the walk's scan bound (`SearchEmailsMatchingBounded`) with the
+name rule alone as the predicate, and cached per project as
+`cachedNewsletterWalk` (the matched rows, whether the walk was bounded, and the brand listing
+`newsletterBrandsOf` derives from them). On a large portal the walk always stops at its bound, so
+the listing is the brands with a RECENT newsletter, which is what the published contract says. It
+logs when the walk was bounded, and a bounded walk that yielded no sent issue at all is
+`ErrSearchIncomplete` (not cached), because that empty list cannot be told from an unread portal.
+The cache is keyed by project but bound to the connection it was read with
+(`hubspot.Client.CredentialFingerprint`, a short hash, never the token): the connection is
+resolved before the cache is consulted, so a project that connects its own portal, replaces it, or
+falls back to the shared one does not keep getting the previous portal's brands. The rows are
+cached, not just the brands, because `BrandNewsletters` used to walk the portal AGAIN for a brand
+the picker had just matched (the larger half of a 30-40 s wait on the LF portal). The two callers
+accept different ages: `NewsletterBrands` (the dropdown) reuses a walk up to `newsletterBrandsTTL`
+(15 min); `BrandNewsletters` only up to `newsletterIssuesMaxAge` (2 min), because its newest row
+is the issue the next one is cloned from. From a 15-minute walk, an issue sent after the walk would
+still be offered its predecessor as "the previous issue", with that issue's audience, header and
+slots. Two minutes keeps the dropdown-then-brand reuse the shared walk exists for.
+
+`BrandNewsletters` then selects the brand's sent issues from the cached rows and reads what the
+walk cannot say, side by side rather than one row at a time (`readSendDates` and the per-row
+`newsletterRow` in `audience_fanout.go` / `audience_newsletters.go`, an `errgroup` of
+`hubspotFanout` = 4, each slot written by one goroutine; order is kept, a failed list read still
+marks its row `ListsUnavailable`, a future authoritative date still drops it). The authoritative
+send-date read covers the `newsletterShortlist(candidates, limit)` candidates: the newest dated
+`limit` plus two of headroom, and every candidate the walk left undated (those are the only rows
+that read can move), taken as two groups and capped together at `maxSendDateReads`. One prefix of
+the projected order did not do it: undated rows sort last, so the cut kept the dated head and
+dropped an undated row that was in fact the newest send, and an older issue became the clone source. The headroom is two, not LastSent's twelve, which read
+fifteen issues to return three. The newest issue's draft is read ONCE (`hubspot.Client.NewestIssueHints`) for both
+its `SourceURL` (the brand's site or blog, from its links), its `HeaderImage` (the image above
+its first text block, which the next issue keeps unless replaced) and its `BodyImages` (the
+images between header and footer with their position among the text blocks: the next issue's
+image slots, `body_images` on the row), in the same group. The whole
+read runs under `brandNewslettersDeadline` (90 s) so a stuck portal fails before the BFF's 120 s
+cutoff. Tests: `audience_newsletters_walk_test.go` (one walk for brands then issues, the
+shortlist arithmetic on dated and undated portals, overlapping reads, the one draft read and its
+hints, a failed read still marking its row).
 
 `DescribeLists` reports a connection error when NO list could be read and any failure was not a
 404. A missing list is an answer about that list, not proof the credential works: counted as one, a
@@ -3536,6 +3631,18 @@ reason the value survives into the persisted blob: `internal/service`'s
 `hubspot_url` field (see [internal/service](internal-service.md)).
 
 ### HubSpot hero failures are reported, not silent
+
+`hostHeroImage` (`hubspot_hero_asset.go`) is the hero's one entry point: a stored creative asset the config
+names in `heroAssetId` is uploaded through `hubspot.Client.UploadImageBytes`, else `uploadHeroImage` re-hosts
+`heroImageUrl`. The asset is resolved by `resolveHeroAsset` PRE-CREATE, as `resolveMicrosoftImage` is: looked
+up scoped to the brief, priced by `GetAssetSize` against `hubspot.MaxImageUploadBytes` before the bytes are
+loaded, charged to the shared `AssetReserver` (bound by `registerDispatchers`, re-pointed by
+`bindCreativeAssetSharing`), PNG or JPEG only; an invalid id, an unknown or oversized asset, a non-image or an
+unconfigured store is a `PreflightRefusal` with nothing cloned, and the canonical uuid is written back to the
+config so the snapshot never stores a caller spelling. The upload itself is best-effort like the URL path: a
+refused upload is a warning in the job result and the draft is staged without the image: for a newsletter
+`heroAssetFailureWarning` (the previous issue's header is kept), for any other email `heroAssetNoHeroWarning`
+(the full rebuild has no header to keep, so the draft has no hero).
 
 `uploadHeroImage` re-hosts the scraped hero in the portal file manager and stays best-effort: a failure leaves
 the draft without a hero section instead of failing the dispatch. It now also returns an operator-facing
@@ -4837,6 +4944,18 @@ an error, which keeps the reuse. A row with no `PlatformCampaignID` never reache
 `hubspot_upstream_gone_test.go`, because a signature drift would otherwise make the orchestrator's
 type assertion fail silently and bring the bug back.
 
+## Google Ads: is a created campaign still there? (`UpstreamGone`)
+
+`GoogleAdsDispatcher` implements `service.UpstreamPresenceChecker` too (#737), so a campaign
+removed in Google Ads no longer holds its brief's slot. `UpstreamGone` is `(true, nil)` only when
+`googleads.GetCampaign` returns its clean absence `(nil, nil)`: no campaign with that id, or a
+REMOVED one, which the query excludes server-side. It reads under the customer the campaign was
+created in, with the same guards as `ReadSettings`, before any request: a row recording no
+creating customer (`ErrCampaignProvenanceUnknown` joined with `ErrCampaignAccountMismatch`) and a
+connection that now resolves to another customer (`ErrCampaignAccountMismatch`). Every other
+failure is an error, which keeps the reuse. Asserted at compile time in
+`googleads_upstream_gone_test.go`.
+
 ## Microsoft keyword levers (LFXV2-2665)
 
 `microsoft_keywords.go` gives `MicrosoftDispatcher` two mutating capabilities on a live
@@ -5480,7 +5599,10 @@ The account monitor's `currency` field reaches the service two ways
   also maps `AccountCampaignRow.PacingUnknown` (budgets disagreeing about the currency).
   `GoogleAdsDispatcher` implements it too since #454: its currency is `customer.currency_code`
   from the same GAQL rows, published only when every row carries the same well-formed code
-  (`googleAdsAccountCurrency`).
+  (`googleAdsAccountCurrency`). Since #744 it also implements `service.ScopedAccountMonitorReader`
+  (`ReadAccountMonitorIn`) through `googleads.Client.ListAccountCampaignsIn`, so a recorded
+  campaign that has not served yet (every create starts PAUSED) is returned with zero metrics
+  instead of being dropped by the account read's `impressions > 0` filter. A nil scope reads none.
 - **Report-backed reads.** `MicrosoftDispatcher` and `TwitterDispatcher` implement
   `service.AccountCurrencyReader` (`ReadAccountCurrency`), each through its monitor's own
   resolver (`resolveMicrosoftMonitorClient` / `resolveTwitterMonitorClient`), so the gate,
@@ -5846,6 +5968,9 @@ same plan (`TestConfigSnapshot_BiddingRoundTripsThroughTheValidator`).
   stays the caller's promise: no caller value formatted unquoted, no upstream text, nothing raised
   after the first upstream write. The google-ads
   client is its one user (see `code/internal-platform-googleads.md` § Pre-flight refusals).
+- `domain.UpstreamReasonCarrier`: `UpstreamReason() string`, the platform's reason built only from
+  vendor error codes and refused field names (Reddit's `apiError.Reason`, #703); read through
+  `domain.UpstreamReason`, which re-checks the shape before `DispatchFailureMessage` renders it.
 - `domain.UpstreamStatusCarrier`: `UpstreamStatus() int` on every client's HTTP error type
   (reddit, linkedin, meta `APIError`, twitter, microsoft, hubspot, and — since the
   dispatch-failure classification fix — google-ads `*apiError`). It exposes the status and
@@ -6158,3 +6283,39 @@ sentence), resolves the connection, checks the account and status LinkedIn repor
 `employerExclusions` (known
 labels kept; `targetingProfile`, `targetingProfiles` and `jobFunctions` dropped since a custom
 targeting leaves them unread; other keys untouched), which the service persists.
+
+### Newsletter slot lines under the full rebuild
+
+A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
+no previous issue's image modules to keep or replace. `applyEmailContentWithHero` takes the slots
+(`rebuildSlots`) and the rebuild writes the body slot-aware (`RebuildEmailContentInput.ImageSlots`,
+`addSlottedBodySections`), for the issue and for its A/B variant: each stretch of text is its own
+rich-text module, and a slot with an image of this issue's own (`bodyImages`, hosted) is that image
+as an image module of its own, keyed in the slot family, in the slot line's place; a supplied image
+no line names follows the content, before the button. Separate modules, not images inside the text:
+the next issue reads its slots from the image modules between header and footer, so the round trip
+holds. A slot line with no image is left out and the operator is told how many
+(`hubspot.UnfilledImageSlots`, `newsletterSlotsNotKeptWarning`), for variant B's own body as well
+as the issue's. Never the literal "[Image N]" text in the draft.
+
+### A/B variant creation outcomes
+
+`createABVariantOf` (both the newsletter and the event path) tells a definite refusal, which
+created nothing and is logged only, from an ambiguous one (`hubspot.IsUnconfirmed`: a timeout, a
+5xx or 429, a 2xx with no id), after which a variant may exist that the result cannot name: that
+adds `abVariantUnconfirmedWarning`, telling the operator to check the draft before sending. A
+newsletter's variant creation is attempted once (`newsletterVariantTried`); a failed or unconfirmed
+one is not retried by the event path, which would make a second variant from the issue.
+
+### Newsletter copy and the two halves of an A/B test
+
+Whether a newsletter has copy is `hubspot.HasNewsletterContent`, the rule both writers refuse by:
+`writesSlots` is a newsletter whose `bodyHtml` has content; one without is left as the previous
+issue with `newsletterNoCopyWarning`, plus `newsletterImagesWithoutCopyWarning` when `bodyImages`
+were given (they are not resolved, uploaded or placed: only a slot line places them). Variant B's
+body is `newsletterVariantBody`: `bodyHtmlB` when it has content by the same rule, the issue's
+otherwise, on the kept-chrome write and the rebuild alike. Every warning a write's outcome
+(`hubspot.KeptChrome`) calls for comes from `newsletterWriteWarnings`, run on the issue's outcome
+and on B's: images kept from the previous issue (`keptBodyImagesWarning`, B's named as B's) and a
+kept issue-specific header; B's are appended with `appendNewWarnings`, so a warning both halves
+share is told once.

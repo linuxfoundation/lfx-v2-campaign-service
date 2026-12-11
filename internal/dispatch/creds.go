@@ -21,6 +21,9 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/redact"
 )
@@ -304,6 +307,12 @@ func (s *credsSource) existingResolver(creationAccountID string) credsResolver {
 // request, and every report is filtered to those campaign ids. A caller must reduce its read to
 // the project's own recorded campaigns and refuse foreign or unrecorded ones before any request;
 // one that does not must not use this resolver.
+//
+// The account-match refusal asks first whether the system row's stored account id is one the
+// provider's validator accepts (#709). A malformed one ("bad id") never equals a requested
+// account, so without that check it took the 404 branch and reported "no connection" for what is
+// a defect on the stored LF system row. It is reported as that defect instead, system-scoped, so
+// the project is not sent to set up a connection it was never meant to own.
 func (s *credsSource) monitorResolver(accountID string) credsResolver {
 	return func(ctx context.Context, projectID string, provider model.Provider) (*resolved, error) {
 		res, err := s.resolveExisting(ctx, projectID, provider, accountID)
@@ -311,10 +320,64 @@ func (s *credsSource) monitorResolver(accountID string) credsResolver {
 			return nil, err
 		}
 		if res.fromSystem && !matchesAccount(res.accountID, accountID) {
+			if defect := storedAccountIDDefect(provider, res.accountID); defect != nil {
+				// The reason sentinel is the one the adapters use for the same stored state: no
+				// account id at all is ErrAccountNotSelected, a malformed one ErrProviderConfigInvalid.
+				reason := domain.ErrProviderConfigInvalid
+				if errors.Is(defect, errEmptyStoredAccountID) {
+					reason = domain.ErrAccountNotSelected
+				}
+				return nil, systemOrigin(res.systemScoped(fmt.Errorf(
+					"%w: %w: %s connection for project %s: the LF system row's stored account id cannot address a request: %w",
+					domain.ErrConnectionNotUsable, reason, provider, projectID, defect)))
+			}
 			return nil, noOwnConnection(projectID, provider)
 		}
 		return res, nil
 	}
+}
+
+// errMalformedStoredAccountID is what storedAccountIDDefect reports. It carries no value: the
+// platform validators quote the id they refuse, and this error reaches the caller of a project
+// that does not own the row it describes.
+var errMalformedStoredAccountID = errors.New("the stored account id does not have the provider's account id shape")
+
+// errEmptyStoredAccountID is what storedAccountIDDefect reports for a blank stored id.
+var errEmptyStoredAccountID = errors.New("the stored account id is empty")
+
+// storedAccountIDDefect reports whether a stored, non-empty account id fails the validator its
+// provider applies before addressing a request with it, for the providers whose reads use
+// monitorResolver: Google Ads (googleads.ValidateCustomerID), Meta (meta.ValidateAccountID) and
+// Reddit (reddit.ValidateAccountID). A blank id is a defect too (errEmptyStoredAccountID): every
+// caller names a non-empty account, so a blank system row never matches and would otherwise take
+// the 404 before any adapter could report it. Any other provider answers nil, which keeps the
+// 404. Meta is checked in its canonical act_ form, so a bare-digit Meta row is not a defect.
+func storedAccountIDDefect(provider model.Provider, accountID string) error {
+	switch provider {
+	case model.ProviderGoogleAds, model.ProviderMetaAds, model.ProviderRedditAds:
+	default:
+		return nil
+	}
+	id := strings.TrimSpace(accountID)
+	if id == "" {
+		return errEmptyStoredAccountID
+	}
+	var err error
+	switch provider {
+	case model.ProviderGoogleAds:
+		err = googleads.ValidateCustomerID(id)
+	case model.ProviderMetaAds:
+		// The canonical act_ form, because matchesAccount and requireMetaManagedAccount read a
+		// bare-digit row as that account rather than refusing it; only a value that is not an
+		// account id in either spelling is a defect here.
+		err = meta.ValidateAccountID("act_" + trimAccountPrefix(id))
+	case model.ProviderRedditAds:
+		err = reddit.ValidateAccountID(id)
+	}
+	if err != nil {
+		return errMalformedStoredAccountID
+	}
+	return nil
 }
 
 // resolveExisting resolves credentials for an operation on an ALREADY-CREATED campaign —
@@ -1079,6 +1142,20 @@ func envelopeHSToken(envelope []byte) (string, error) {
 		return "", fmt.Errorf("config hsToken must be a string: %w", err)
 	}
 	return strings.TrimSpace(s), nil
+}
+
+// requestHSToken is the HubSpot UTM token a created ad's destination is tagged with: the
+// documented top-level envelope hsToken when the request sets it, the brief's otherwise. A
+// wrong-typed hsToken is an error. X, Microsoft and Google read it here.
+func requestHSToken(config json.RawMessage, bf briefFields) (string, error) {
+	hsToken, err := envelopeHSToken(config)
+	if err != nil {
+		return "", err
+	}
+	if hsToken == "" {
+		hsToken = bf.HSToken
+	}
+	return hsToken, nil
 }
 
 // cacheIdentity returns the (key, row id, version) triple that identifies the connection these

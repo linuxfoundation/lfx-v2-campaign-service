@@ -2739,6 +2739,15 @@ paths:
                     pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
                     maxLength: 35
                   example: cncf
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for create-brief.
                 required: true
@@ -2855,6 +2864,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -2864,6 +2884,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}:
@@ -2893,6 +2924,15 @@ paths:
                     example: 42bd4da2-d483-4032-a556-813665ab72b3
                     format: uuid
                   example: 42bd4da2-d483-4032-a556-813665ab72b3
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             responses:
                 "204":
                     description: No Content response.
@@ -2959,6 +2999,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -2968,6 +3019,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
         get:
@@ -3137,6 +3199,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-brief.
                 required: true
@@ -3273,6 +3344,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -3282,6 +3364,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/approve:
@@ -3319,6 +3412,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             responses:
                 "200":
                     description: OK response.
@@ -3434,6 +3536,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -3443,6 +3556,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/audiences:
@@ -4389,6 +4513,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             responses:
                 "204":
                     description: No Content response.
@@ -4473,6 +4606,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -4482,6 +4626,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
         get:
@@ -4539,6 +4694,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Quis eos est temporibus eveniet.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Dolores sapiente veniam consequatur omnis non praesentium.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -4670,6 +4827,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign.
                 required: true
@@ -4701,6 +4867,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Est eveniet rerum consequatur minima delectus molestias.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Ut assumenda asperiores harum nostrum officiis.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -4795,6 +4963,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -4804,6 +4983,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/bid:
@@ -4851,6 +5041,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign-bid.
                 required: true
@@ -4880,6 +5079,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Voluptates error voluptatem.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Officiis aut eos.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -4974,6 +5175,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -4983,6 +5195,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/budget:
@@ -5030,6 +5253,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign-budget.
                 required: true
@@ -5059,6 +5291,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Sed ut eum ad odit.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Neque aut nihil nemo aut voluptas ab.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -5153,6 +5387,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -5162,6 +5407,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-actions:
@@ -6921,6 +7177,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for toggle-campaign-status.
                 required: true
@@ -6949,6 +7214,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Sit atque ex quis quaerat.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Earum nihil ad voluptate excepturi est.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -7043,6 +7310,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -7052,6 +7330,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting:
@@ -7101,6 +7390,15 @@ paths:
                     description: If-Match header carrying the current ETag/version
                     example: "3"
                   example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for update-campaign-targeting.
                 required: true
@@ -7141,6 +7439,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Quas corrupti aliquam aliquid.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Ut praesentium voluptatem quaerat.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -7244,6 +7544,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -7253,6 +7564,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/adopt:
@@ -7284,6 +7606,15 @@ paths:
                     example: df734257-8adc-42ce-a6e0-a3c264dbf650
                     format: uuid
                   example: df734257-8adc-42ce-a6e0-a3c264dbf650
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
             requestBody:
                 description: Request body for adopt-campaign.
                 required: true
@@ -7314,6 +7645,8 @@ paths:
                                 adopted: true
                                 bidding_strategy: manual
                                 brief_id: Id natus molestias quo.
+                                budget_amount: 75.5
+                                budget_type: daily
                                 campaign_name: Impedit eligendi nihil placeat temporibus aut eveniet.
                                 created_at: "2026-11-02T18:04:05Z"
                                 funnel_stage: top
@@ -7399,6 +7732,17 @@ paths:
                             example:
                                 code: "500"
                                 message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
                 "503":
                     description: 'ServiceUnavailable: Service unavailable'
                     content:
@@ -7408,6 +7752,17 @@ paths:
                             example:
                                 code: "503"
                                 message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/creative-assets:
@@ -7454,6 +7809,7 @@ paths:
                                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                                       mime_type: application/pdf
                                       project_id: Qui aliquam ea quam dolore est.
+                                      role: image
                                       width: 1297412450570756896
                                     - brief_id: Praesentium dolore aut labore qui debitis.
                                       byte_size: 4945546068272182131
@@ -7463,6 +7819,7 @@ paths:
                                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                                       mime_type: application/pdf
                                       project_id: Qui aliquam ea quam dolore est.
+                                      role: image
                                       width: 1297412450570756896
                                     - brief_id: Praesentium dolore aut labore qui debitis.
                                       byte_size: 4945546068272182131
@@ -7472,6 +7829,7 @@ paths:
                                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                                       mime_type: application/pdf
                                       project_id: Qui aliquam ea quam dolore est.
+                                      role: image
                                       width: 1297412450570756896
                                     - brief_id: Praesentium dolore aut labore qui debitis.
                                       byte_size: 4945546068272182131
@@ -7481,6 +7839,7 @@ paths:
                                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                                       mime_type: application/pdf
                                       project_id: Qui aliquam ea quam dolore est.
+                                      role: image
                                       width: 1297412450570756896
                                 bytes_limit: 7549547776033087914
                                 bytes_used: 4713769312342199349
@@ -7596,6 +7955,7 @@ paths:
                         example:
                             bytes: aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=
                             content_type: video/mp4
+                            role: image
             responses:
                 "200":
                     description: OK response.
@@ -7612,6 +7972,7 @@ paths:
                                 id: 189a1a88-0b9d-4a2c-ab34-a8f1d7e17509
                                 mime_type: image/jpeg
                                 project_id: Quo ut.
+                                role: image
                                 width: 7227398246152017746
                 "201":
                     description: Created response.
@@ -7628,6 +7989,7 @@ paths:
                                 id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                                 mime_type: application/pdf
                                 project_id: Qui aliquam ea quam dolore est.
+                                role: image
                                 width: 1297412450570756896
                 "400":
                     description: 'BadRequest: Bad request'
@@ -7869,6 +8231,7 @@ paths:
                                 id: 7264cf0d-954c-46d9-bfbd-a0d44007f6e5
                                 mime_type: application/pdf
                                 project_id: Esse in quod necessitatibus.
+                                role: image
                                 width: 5427018862536424644
                 "400":
                     description: 'BadRequest: Bad request'
@@ -7949,7 +8312,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: get-asset-plan lfx-v2-campaign-service-briefs
-            description: 'Match the brief''s stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot''s own rule — aspect ratio within the platform''s documented tolerance, the pixel floor, and the slot''s byte cap — and among eligible assets the closest fit to the slot''s target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `unclassified` rather than being judged against a shape they never declared. An archived brief returns 404, matching every other read of a brief''s children.'
+            description: 'Match the brief''s stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot''s own rule — aspect ratio within the platform''s documented tolerance, the pixel floor, and the slot''s byte cap — and among eligible assets the closest fit to the slot''s target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `unclassified` rather than being judged against a shape they never declared. An asset''s role (#716) narrows eligibility before shape is considered: a `logo` asset is eligible only for a logo slot (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages, Display logoImages and squareLogoImages, Search businessLogoImages), an `image` asset is never eligible for a logo slot, and an asset with no role is placed by shape alone, as before; an asset its role keeps out of every slot it fits is reported under `unused`. An archived brief returns 404, matching every other read of a brief''s children.'
             operationId: lfx-v2-campaign-service-briefs#get-asset-plan
             parameters:
                 - name: platforms
@@ -10034,11 +10397,11 @@ paths:
                   example: 30
                 - name: scope
                   in: query
-                  description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                  description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                    description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                     example: account
                     enum:
                         - account
@@ -10139,15 +10502,6 @@ paths:
                             example:
                                 code: "401"
                                 message: Unauthorized.
-                "403":
-                    description: 'Forbidden: scope=account from a caller without global_marketing_ops on the project'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/ForbiddenError'
-                            example:
-                                code: "403"
-                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
                 "404":
                     description: 'NotFound: Resource not found'
                     content:
@@ -12205,11 +12559,11 @@ paths:
                   example: 30
                 - name: scope
                   in: query
-                  description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                  description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                    description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                     example: account
                     enum:
                         - account
@@ -12308,15 +12662,6 @@ paths:
                             example:
                                 code: "401"
                                 message: Unauthorized.
-                "403":
-                    description: 'Forbidden: scope=account from a caller without global_marketing_ops on the project'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/ForbiddenError'
-                            example:
-                                code: "403"
-                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
                 "404":
                     description: 'NotFound: Resource not found'
                     content:
@@ -13139,11 +13484,11 @@ paths:
                   example: 30
                 - name: scope
                   in: query
-                  description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                  description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                    description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                     example: account
                     enum:
                         - account
@@ -13239,15 +13584,6 @@ paths:
                             example:
                                 code: "401"
                                 message: Unauthorized.
-                "403":
-                    description: 'Forbidden: scope=account from a caller without global_marketing_ops on the project'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/ForbiddenError'
-                            example:
-                                code: "403"
-                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
                 "404":
                     description: 'NotFound: Resource not found'
                     content:
@@ -14063,6 +14399,17 @@ paths:
                     minimum: 7
                     maximum: 90
                   example: 30
+                - name: scope
+                  in: query
+                  description: Optional (#751). Omitted, every live campaign the project's connection reaches on the account is returned, paused ones included. "account" returns only the Active campaigns on the account, whether or not they served in the window, whoever created them (no Paused, BudgetPaused, BudgetAndManualPaused or Suspended one), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise).
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: Optional (#751). Omitted, every live campaign the project's connection reaches on the account is returned, paused ones included. "account" returns only the Active campaigns on the account, whether or not they served in the window, whoever created them (no Paused, BudgetPaused, BudgetAndManualPaused or Suspended one), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise).
+                    example: account
+                    enum:
+                        - account
+                  example: account
                 - name: project_id
                   in: path
                   description: Project UUID or slug that scopes the connection
@@ -14969,11 +15316,11 @@ paths:
                   example: 30
                 - name: scope
                   in: query
-                  description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                  description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                    description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                     example: account
                     enum:
                         - account
@@ -15069,15 +15416,6 @@ paths:
                             example:
                                 code: "401"
                                 message: Unauthorized.
-                "403":
-                    description: 'Forbidden: scope=account from a caller without global_marketing_ops on the project'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/ForbiddenError'
-                            example:
-                                code: "403"
-                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
                 "404":
                     description: 'NotFound: Resource not found'
                     content:
@@ -15901,11 +16239,11 @@ paths:
                   example: 30
                 - name: scope
                   in: query
-                  description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                  description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: Optional (#672). Omitted, only this project's own recorded campaigns are returned. "account" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.
+                    description: 'Optional (#672). Omitted, only this project''s own recorded campaigns are returned. "account" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one (on Google Ads, except the operator''s "zz" scratch campaigns, which its rules hide on every read), each row naming the project it is recorded for (recorded_project_id, absent when it was not created or adopted through this service). Admitted for any campaign manager of the project (#748) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional (Google Ads, LinkedIn) and omitted, the account is still the one this project''s campaigns were created under, so a project with none recorded gets an empty monitor; name account_id to read another.'
                     example: account
                     enum:
                         - account
@@ -16005,15 +16343,6 @@ paths:
                             example:
                                 code: "401"
                                 message: Unauthorized.
-                "403":
-                    description: 'Forbidden: scope=account from a caller without global_marketing_ops on the project'
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/ForbiddenError'
-                            example:
-                                code: "403"
-                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
                 "404":
                     description: 'NotFound: Resource not found'
                     content:
@@ -17285,6 +17614,114 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/google-ads/shared-negative-keyword-lists:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: list-google-ads-shared-negative-keyword-lists lfx-v2-campaign-service-connections
+            description: 'List the ENABLED shared negative keyword lists (shared sets of type NEGATIVE_KEYWORDS) on the Google Ads customer a Google create for this project uses, live from GAQL on shared_set, for picking googleAdsConfig.sharedNegativeKeywordLists (#714). Each resource_name is in exactly the form that field accepts; the field is honoured on Search creates only. Credentials resolve as for a create: the project''s own connection, or the shared LF system credential when it has none (or when the deployment forces the LF account). The Google Ads customer is shared by every foundation, so the response lists EVERY foundation''s negative keyword lists, not only this project''s; like list-google-ads-conversion-actions it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation''s executive director. Sorted by name, capped at 500 with `truncated` set when the customer holds more. A pure read: the only upstream call is googleAds:search, and nothing is persisted.'
+            operationId: lfx-v2-campaign-service-connections#list-google-ads-shared-negative-keyword-lists
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleAdsSharedNegativeKeywordLists'
+                            example:
+                                account_id: "8666746580"
+                                list_count: 1
+                                lists:
+                                    - id: "11223344"
+                                      member_count: 177
+                                      name: KubeCon brand negatives
+                                      resource_name: customers/8666746580/sharedSets/11223344
+                                      status: ENABLED
+                                    - id: "11223344"
+                                      member_count: 177
+                                      name: KubeCon brand negatives
+                                      resource_name: customers/8666746580/sharedSets/11223344
+                                      status: ENABLED
+                                    - id: "11223344"
+                                      member_count: 177
+                                      name: KubeCon brand negatives
+                                      resource_name: customers/8666746580/sharedSets/11223344
+                                      status: ENABLED
+                                truncated: false
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/google-ads/user-lists:
         get:
             tags:
@@ -17509,6 +17946,11 @@ paths:
                                             - Labore dolorem cupiditate vero.
                                       reconcile_truncated: false
                                       reused: false
+                                      reused_campaign:
+                                        budget_amount: 500
+                                        budget_type: lifetime
+                                        created_at: "2026-03-02T09:15:00Z"
+                                        status: paused
                                       slot_version: 2
                                       tactic: lookalike
                                       variant: Nam voluptatem magnam vero veritatis.
@@ -17562,6 +18004,11 @@ paths:
                                             - Labore dolorem cupiditate vero.
                                       reconcile_truncated: false
                                       reused: false
+                                      reused_campaign:
+                                        budget_amount: 500
+                                        budget_type: lifetime
+                                        created_at: "2026-03-02T09:15:00Z"
+                                        status: paused
                                       slot_version: 2
                                       tactic: lookalike
                                       variant: Nam voluptatem magnam vero veritatis.
@@ -17615,6 +18062,11 @@ paths:
                                             - Labore dolorem cupiditate vero.
                                       reconcile_truncated: false
                                       reused: false
+                                      reused_campaign:
+                                        budget_amount: 500
+                                        budget_type: lifetime
+                                        created_at: "2026-03-02T09:15:00Z"
+                                        status: paused
                                       slot_version: 2
                                       tactic: lookalike
                                       variant: Nam voluptatem magnam vero veritatis.
@@ -20586,7 +21038,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: get-twitter-ads-audience lfx-v2-campaign-service-connections
-            description: 'Read X (Twitter) Ads audience insights — age, gender and device platform — for this project''s own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `buckets` array and X is not contacted. The window NAMES are the X metrics read''s — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT''s calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time, because each read holds stats-job slots on an account shared across foundations; these limits are per service process, so only the instance holding a per-account database lease runs X stats jobs and any other instance answers 503 (retry). `all_counters_null` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account''s own currency (`account_currency`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.'
+            description: 'Read X (Twitter) Ads audience insights — age, gender and device platform — for this project''s own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `buckets` array and X is not contacted. The window NAMES are the X metrics read''s — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT''s calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time per service instance, because each read holds stats-job slots on an account shared across foundations; the account''s budget of outstanding stats jobs is shared by every instance through the database, so any instance serves the read, and a read the database cannot budget is refused (503, retry) before X is contacted. `all_counters_null` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account''s own currency (`account_currency`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.'
             operationId: lfx-v2-campaign-service-connections#get-twitter-ads-audience
             parameters:
                 - name: window
@@ -21896,6 +22348,36 @@ components:
                 - list_id
                 - name
                 - hubspot_url
+        AudienceContentImage:
+            type: object
+            properties:
+                alt:
+                    type: string
+                    description: The image's alt text; may be empty
+                    example: Attendees at the October meetup
+                link:
+                    type: string
+                    description: Where the image links; may be empty
+                    example: https://www.acme.example/blog/october-meetup
+                position:
+                    type: number
+                    description: 'Where the image sat among the issue''s text blocks: the share of blocks above it, 0 (above the first) to 1 (below the last)'
+                    example: 0.5
+                    format: double
+                    minimum: 0
+                    maximum: 1
+                src:
+                    type: string
+                    description: The image's hosted URL
+                    example: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+            example:
+                alt: Attendees at the October meetup
+                link: https://www.acme.example/blog/october-meetup
+                position: 0.5
+                src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+            required:
+                - src
+                - position
         AudienceCustomAnswer:
             type: object
             properties:
@@ -22719,6 +23201,27 @@ components:
                 event_name: KubeCon Europe 2026
             required:
                 - event_name
+        AudienceHeaderImage:
+            type: object
+            properties:
+                alt:
+                    type: string
+                    description: The image's alt text; may be empty
+                    example: Acme Foundation newsletter
+                link:
+                    type: string
+                    description: Where the image links; may be empty
+                    example: https://www.acme.example
+                src:
+                    type: string
+                    description: The image's hosted URL
+                    example: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-newsletter-header.png
+            example:
+                alt: Acme Foundation newsletter
+                link: https://www.acme.example
+                src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-newsletter-header.png
+            required:
+                - src
         AudienceInput:
             type: object
             properties:
@@ -22768,6 +23271,24 @@ components:
         AudienceLastSentEmail:
             type: object
             properties:
+                body_images:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AudienceContentImage'
+                    description: 'brand-newsletters only, on the newest issue: the image modules between its header and footer, in reading order. They are the next issue''s image slots: a staged issue keeps each unless it supplies an image for that slot (hubspotConfig.bodyImages). Absent when the issue carries none or the draft could not be read.'
+                    example:
+                        - alt: Attendees at the October meetup
+                          link: https://www.acme.example/blog/october-meetup
+                          position: 0.5
+                          src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+                        - alt: Attendees at the October meetup
+                          link: https://www.acme.example/blog/october-meetup
+                          position: 0.5
+                          src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
+                        - alt: Attendees at the October meetup
+                          link: https://www.acme.example/blog/october-meetup
+                          position: 0.5
+                          src: https://8112310.fs1.hubspotusercontent-na1.net/hubfs/8112310/acme-october-photo.png
                 email_id:
                     type: string
                     description: HubSpot marketing email id
@@ -22776,6 +23297,8 @@ components:
                     type: string
                     description: Email name
                     example: Harum aut omnis tempora nemo quisquam quos.
+                header_image:
+                    $ref: '#/components/schemas/AudienceHeaderImage'
                 hubspot_url:
                     type: string
                     description: Deep link to the email in the HubSpot UI
@@ -24189,6 +24712,18 @@ components:
                     type: string
                     description: Parent brief
                     example: Id natus molestias quo.
+                budget_amount:
+                    type: number
+                    description: 'The budget this service most recently set on the campaign, in WHOLE units of the currency the platform budgets in: the ad account''s own currency for Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for LinkedIn and Reddit. It is the budget the create sent, then whatever update-campaign-budget set. A request, never an observation: a budget changed in the platform''s own UI is not reflected (read the campaign''s settings for that). ABSENT when none is recorded — an email campaign, an adopted campaign whose budget this service has not set since, a create that sent no budget, or one too large for the column. Its pacing is `budget_type`.'
+                    example: 75.5
+                    format: double
+                budget_type:
+                    type: string
+                    description: 'How `budget_amount` is paced: `daily` is per day, `lifetime` is for the whole flight. Present exactly when `budget_amount` is.'
+                    example: daily
+                    enum:
+                        - daily
+                        - lifetime
                 campaign_name:
                     type: string
                     description: Campaign name
@@ -24261,6 +24796,8 @@ components:
                 adopted: true
                 bidding_strategy: manual
                 brief_id: Id natus molestias quo.
+                budget_amount: 75.5
+                budget_type: daily
                 campaign_name: Impedit eligendi nihil placeat temporibus aut eveniet.
                 created_at: "2026-11-02T18:04:05Z"
                 funnel_stage: top
@@ -25157,6 +25694,13 @@ components:
                     type: string
                     description: Owning project
                     example: Qui aliquam ea quam dolore est.
+                role:
+                    type: string
+                    description: 'What the asset is for (#716): "logo" or "image". It marks the asset so the asset plan (get-asset-plan) keeps a logo in logo slots and an image out of them: a logo is eligible only for a logo slot, and an image never fills one. Absent means unset, today''s behaviour: the asset is placed by shape alone. A re-upload of the same bytes fills an unset role and never changes a set one.'
+                    example: image
+                    enum:
+                        - logo
+                        - image
                 width:
                     type: integer
                     description: Pixel width, as read from the image header at upload. Absent for an asset stored before the service recorded dimensions.
@@ -25172,6 +25716,7 @@ components:
                 id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                 mime_type: application/pdf
                 project_id: Qui aliquam ea quam dolore est.
+                role: image
                 width: 1297412450570756896
             required:
                 - id
@@ -25197,6 +25742,7 @@ components:
                           id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                           mime_type: application/pdf
                           project_id: Qui aliquam ea quam dolore est.
+                          role: image
                           width: 1297412450570756896
                         - brief_id: Praesentium dolore aut labore qui debitis.
                           byte_size: 4945546068272182131
@@ -25206,6 +25752,7 @@ components:
                           id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                           mime_type: application/pdf
                           project_id: Qui aliquam ea quam dolore est.
+                          role: image
                           width: 1297412450570756896
                         - brief_id: Praesentium dolore aut labore qui debitis.
                           byte_size: 4945546068272182131
@@ -25215,6 +25762,7 @@ components:
                           id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                           mime_type: application/pdf
                           project_id: Qui aliquam ea quam dolore est.
+                          role: image
                           width: 1297412450570756896
                         - brief_id: Praesentium dolore aut labore qui debitis.
                           byte_size: 4945546068272182131
@@ -25224,6 +25772,7 @@ components:
                           id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                           mime_type: application/pdf
                           project_id: Qui aliquam ea quam dolore est.
+                          role: image
                           width: 1297412450570756896
                 bytes_limit:
                     type: integer
@@ -25255,6 +25804,7 @@ components:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
                     - brief_id: Praesentium dolore aut labore qui debitis.
                       byte_size: 4945546068272182131
@@ -25264,6 +25814,7 @@ components:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
                     - brief_id: Praesentium dolore aut labore qui debitis.
                       byte_size: 4945546068272182131
@@ -25273,6 +25824,7 @@ components:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
                     - brief_id: Praesentium dolore aut labore qui debitis.
                       byte_size: 4945546068272182131
@@ -25282,6 +25834,7 @@ components:
                       id: f4be199f-8e1d-4ae4-ad92-b2b9d5f6c118
                       mime_type: application/pdf
                       project_id: Qui aliquam ea quam dolore est.
+                      role: image
                       width: 1297412450570756896
                 bytes_limit: 7549547776033087914
                 bytes_used: 4713769312342199349
@@ -27083,6 +27636,104 @@ components:
                 - rows
                 - row_count
                 - truncated
+        GoogleAdsSharedNegativeKeywordList:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: The shared set id
+                    example: "11223344"
+                member_count:
+                    type: integer
+                    description: How many keywords the list holds, as Google reports it. Absent when Google sent none.
+                    example: 177
+                    format: int64
+                name:
+                    type: string
+                    description: The list's display name. Not an identifier.
+                    example: KubeCon brand negatives
+                resource_name:
+                    type: string
+                    description: customers/{customerId}/sharedSets/{id}, in exactly the form googleAdsConfig.sharedNegativeKeywordLists accepts (Search only). A list attaches only to campaigns on its own customer, which is the account a Google create for this project uses.
+                    example: customers/8666746580/sharedSets/11223344
+                    pattern: ^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$
+                status:
+                    type: string
+                    description: 'Always ENABLED: only enabled lists are listed'
+                    example: ENABLED
+            example:
+                id: "11223344"
+                member_count: 177
+                name: KubeCon brand negatives
+                resource_name: customers/8666746580/sharedSets/11223344
+                status: ENABLED
+            required:
+                - resource_name
+                - id
+                - name
+                - status
+        GoogleAdsSharedNegativeKeywordLists:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The Google Ads customer the lists were read from: the account a Google create for this project uses'
+                    example: "8666746580"
+                list_count:
+                    type: integer
+                    description: How many lists are in `lists`
+                    example: 1
+                    format: int64
+                lists:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleAdsSharedNegativeKeywordList'
+                    description: The customer's ENABLED NEGATIVE_KEYWORDS shared sets, sorted by name, capped at 500 (see `truncated`). Each resource_name is in exactly the form googleAdsConfig.sharedNegativeKeywordLists accepts (Search only).
+                    example:
+                        - id: "11223344"
+                          member_count: 177
+                          name: KubeCon brand negatives
+                          resource_name: customers/8666746580/sharedSets/11223344
+                          status: ENABLED
+                        - id: "11223344"
+                          member_count: 177
+                          name: KubeCon brand negatives
+                          resource_name: customers/8666746580/sharedSets/11223344
+                          status: ENABLED
+                        - id: "11223344"
+                          member_count: 177
+                          name: KubeCon brand negatives
+                          resource_name: customers/8666746580/sharedSets/11223344
+                          status: ENABLED
+                truncated:
+                    type: boolean
+                    description: True when the customer holds more enabled negative keyword lists than were returned
+                    example: false
+            example:
+                account_id: "8666746580"
+                list_count: 1
+                lists:
+                    - id: "11223344"
+                      member_count: 177
+                      name: KubeCon brand negatives
+                      resource_name: customers/8666746580/sharedSets/11223344
+                      status: ENABLED
+                    - id: "11223344"
+                      member_count: 177
+                      name: KubeCon brand negatives
+                      resource_name: customers/8666746580/sharedSets/11223344
+                      status: ENABLED
+                    - id: "11223344"
+                      member_count: 177
+                      name: KubeCon brand negatives
+                      resource_name: customers/8666746580/sharedSets/11223344
+                      status: ENABLED
+                truncated: false
+            required:
+                - account_id
+                - lists
+                - list_count
+                - truncated
         GoogleAdsUserList:
             type: object
             properties:
@@ -27776,6 +28427,64 @@ components:
                 - byte_size
                 - width
                 - height
+        IndexPendingError:
+            type: object
+            properties:
+                code:
+                    type: string
+                    description: HTTP status code
+                    example: "504"
+                id:
+                    type: string
+                    description: The brief or campaign the write addressed; for a create, the new id
+                    example: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message:
+                    type: string
+                    description: Error message
+                    example: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                version:
+                    type: integer
+                    description: The resource's version after the write, the value a success ETag would carry. Absent for a delete.
+                    example: 4
+                    format: int64
+            example:
+                code: "504"
+                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                version: 4
+            required:
+                - code
+                - message
+                - id
+        IndexRejectedError:
+            type: object
+            properties:
+                code:
+                    type: string
+                    description: HTTP status code
+                    example: "502"
+                id:
+                    type: string
+                    description: The brief or campaign the write addressed; for a create, the new id
+                    example: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message:
+                    type: string
+                    description: Error message
+                    example: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                version:
+                    type: integer
+                    description: The resource's version after the write, the value a success ETag would carry. Absent for a delete.
+                    example: 4
+                    format: int64
+            example:
+                code: "502"
+                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                version: 4
+            required:
+                - code
+                - message
+                - id
         InternalServerError:
             type: object
             properties:
@@ -27936,6 +28645,11 @@ components:
                                 - Labore dolorem cupiditate vero.
                           reconcile_truncated: false
                           reused: false
+                          reused_campaign:
+                            budget_amount: 500
+                            budget_type: lifetime
+                            created_at: "2026-03-02T09:15:00Z"
+                            status: paused
                           slot_version: 2
                           tactic: lookalike
                           variant: Nam voluptatem magnam vero veritatis.
@@ -27989,6 +28703,11 @@ components:
                                 - Labore dolorem cupiditate vero.
                           reconcile_truncated: false
                           reused: false
+                          reused_campaign:
+                            budget_amount: 500
+                            budget_type: lifetime
+                            created_at: "2026-03-02T09:15:00Z"
+                            status: paused
                           slot_version: 2
                           tactic: lookalike
                           variant: Nam voluptatem magnam vero veritatis.
@@ -28042,6 +28761,11 @@ components:
                                 - Labore dolorem cupiditate vero.
                           reconcile_truncated: false
                           reused: false
+                          reused_campaign:
+                            budget_amount: 500
+                            budget_type: lifetime
+                            created_at: "2026-03-02T09:15:00Z"
+                            status: paused
                           slot_version: 2
                           tactic: lookalike
                           variant: Nam voluptatem magnam vero veritatis.
@@ -28109,6 +28833,11 @@ components:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -28162,6 +28891,11 @@ components:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -28215,6 +28949,11 @@ components:
                             - Labore dolorem cupiditate vero.
                       reconcile_truncated: false
                       reused: false
+                      reused_campaign:
+                        budget_amount: 500
+                        budget_type: lifetime
+                        created_at: "2026-03-02T09:15:00Z"
+                        status: paused
                       slot_version: 2
                       tactic: lookalike
                       variant: Nam voluptatem magnam vero veritatis.
@@ -31786,8 +32525,10 @@ components:
                     example: false
                 reused:
                     type: boolean
-                    description: 'true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, or a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign). Absent when the campaign was created by this request.'
+                    description: 'true when this request did NOT create the campaign and is returning an existing one: an idempotent retry, a new_version request whose expected_slot_versions was stale (someone — usually this same caller — already created the next campaign), or (linkedin-ads, #722) a campaign of the composed name LinkedIn already held in the campaign group, an earlier attempt''s or a hand-made one, which this request found and kept instead of creating one. Absent when the campaign was created by this request.'
                     example: false
+                reused_campaign:
+                    $ref: '#/components/schemas/ReusedCampaign'
                 slot_version:
                     type: integer
                     description: 'Which campaign on this platform and channel the result is: 1 for the first, 2 for the next created with new_version, and so on. Present with campaign_row_id.'
@@ -31867,6 +32608,11 @@ components:
                         - Labore dolorem cupiditate vero.
                 reconcile_truncated: false
                 reused: false
+                reused_campaign:
+                    budget_amount: 500
+                    budget_type: lifetime
+                    created_at: "2026-03-02T09:15:00Z"
+                    status: paused
                 slot_version: 2
                 tactic: lookalike
                 variant: Nam voluptatem magnam vero veritatis.
@@ -32529,6 +33275,35 @@ components:
                 revision: sha256:5e1b7f0c2a9d4e3b8c6a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c
             required:
                 - keywords
+        ReusedCampaign:
+            type: object
+            properties:
+                budget_amount:
+                    type: number
+                    description: Its budget when it was found, in WHOLE units of USD (LinkedIn budgets in USD). Absent when the platform reported no budget or one in another currency. Its pacing is budget_type.
+                    example: 500
+                    format: double
+                budget_type:
+                    type: string
+                    description: 'How budget_amount is paced: daily is per day, lifetime is for the whole flight. Present exactly when budget_amount is.'
+                    example: lifetime
+                    enum:
+                        - daily
+                        - lifetime
+                created_at:
+                    type: string
+                    description: When the platform created the campaign, RFC 3339. Absent when it did not say.
+                    example: "2026-03-02T09:15:00Z"
+                    format: date-time
+                status:
+                    type: string
+                    description: 'The campaign''s status on the platform when it was found, lower-cased: on LinkedIn active, paused, draft and so on. Absent when the platform did not report one.'
+                    example: paused
+            example:
+                budget_amount: 500
+                budget_type: lifetime
+                created_at: "2026-03-02T09:15:00Z"
+                status: paused
         RunAudienceQaRequestBody:
             type: object
             properties:
@@ -33661,10 +34436,18 @@ components:
                         - image/jpeg
                         - video/mp4
                         - application/pdf
+                role:
+                    type: string
+                    description: 'What the asset is for (#716): "logo" or "image". It marks the asset so the asset plan (get-asset-plan) keeps a logo in logo slots and an image out of them: a logo is eligible only for a logo slot, and an image never fills one. Absent means unset, today''s behaviour: the asset is placed by shape alone. A re-upload of the same bytes fills an unset role and never changes a set one.'
+                    example: image
+                    enum:
+                        - logo
+                        - image
             description: Request body for upload-creative-asset.
             example:
                 bytes: aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=
                 content_type: video/mp4
+                role: image
             required:
                 - content_type
                 - bytes

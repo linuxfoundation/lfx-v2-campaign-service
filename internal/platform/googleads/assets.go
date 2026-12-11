@@ -327,7 +327,7 @@ func validateSitelinks(in CampaignInput, medium string) ([]assetCreate, error) {
 			}
 		}
 
-		finalURL, err := buildTaggedFinalURL(fmt.Sprintf("sitelink %q destination URL", text), medium, s.FinalURL, in.EventSlug, in.EventName, in.Project, in.utmCampaignFallback())
+		finalURL, err := buildTaggedFinalURL(fmt.Sprintf("sitelink %q destination URL", text), s.FinalURL, in.finalURLTags(medium, utmContentSitelink))
 		if err != nil {
 			return nil, fmt.Errorf("google-ads sitelink %d is unservable: %w", i, err)
 		}

@@ -73,19 +73,6 @@ func checkTwitterTweetVariants(cfg twitterConfig) ([]string, error) {
 	return texts, nil
 }
 
-// twitterHSToken is the hsToken a tweet's destination is tagged with: the documented top-level
-// envelope field when the request sets it, the brief's otherwise. A wrong-typed hsToken is an error.
-func twitterHSToken(config json.RawMessage, bf briefFields) (string, error) {
-	hsToken, err := envelopeHSToken(config)
-	if err != nil {
-		return "", err
-	}
-	if hsToken == "" {
-		hsToken = bf.HSToken
-	}
-	return hsToken, nil
-}
-
 // twitterTweetDestination is the part of the CampaignInput an authored tweet's destination URL is
 // built from. Dispatch and the synchronous preflight (checkTwitterComposedTweets) both take it from
 // here, so they compose the same text. Project is stamped from the authenticated scope, never from
@@ -116,7 +103,7 @@ func checkTwitterComposedTweets(ctx context.Context, config json.RawMessage, cfg
 	if err != nil {
 		return nil
 	}
-	hsToken, err := twitterHSToken(config, bf)
+	hsToken, err := requestHSToken(config, bf)
 	if err != nil {
 		return nil
 	}

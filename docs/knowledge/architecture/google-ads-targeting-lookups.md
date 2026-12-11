@@ -1,17 +1,17 @@
 ---
 type: "Architecture Doc"
 title: "Google Ads Targeting Lookups"
-description: "Four read-only pickers for the Google Ads create form: a geo target constant search (SuggestGeoTargetConstants, by name or postal code, returning the numeric id geoTargets accepts, readable through the LF system credential because it is public reference data), a user-list read (GAQL on user_list, returning the resource name audienceSegments accepts, resolved as a create resolves; it lists every foundation's user lists on the shared customer, so it is gated on global_marketing_ops), a conversion-action read (GAQL on conversion_action, ENABLED only, resolved as a create resolves; it lists every foundation's actions on the shared customer, so the gateway admits only global_marketing_ops, the LF marketing team, not campaign_manager, which also includes foundation executive directors), and an audience read (GAQL on custom_audience, combined_audience, audience, user_interest or custom_interest, one type per call, usable entries only, optional name search, resolved and gated like the conversion-action read)."
+description: "Five read-only pickers for the Google Ads create form: a geo target constant search (SuggestGeoTargetConstants, by name or postal code, returning the numeric id geoTargets accepts, readable through the LF system credential because it is public reference data), a user-list read (GAQL on user_list, returning the resource name audienceSegments accepts, resolved as a create resolves; it lists every foundation's user lists on the shared customer, so it is gated on global_marketing_ops), a conversion-action read (GAQL on conversion_action, ENABLED only, resolved as a create resolves; it lists every foundation's actions on the shared customer, so the gateway admits only global_marketing_ops, the LF marketing team, not campaign_manager, which also includes foundation executive directors), an audience read (GAQL on custom_audience, combined_audience, audience, user_interest or custom_interest, one type per call, usable entries only, optional name search, resolved and gated like the conversion-action read), and a shared negative keyword list read (GAQL on shared_set, ENABLED NEGATIVE_KEYWORDS sets only, capped at 500 with truncated, returning the resource name sharedNegativeKeywordLists accepts, resolved and gated like the conversion-action read)."
 resource: "internal/service/google_ads_lookups.go"
 ---
 
 # Google Ads Targeting Lookups
 
 `googleAdsConfig.geoTargets`, `googleAdsConfig.audienceSegments`,
-`googleAdsConfig.conversionActions` and the audience inputs (`customAudiences`, `userInterests`,
-`demandGenAudience`, `performanceMaxAudienceSignal`, `customAffinities`) take raw Google ids. These four reads let the self-serve
+`googleAdsConfig.conversionActions`, `googleAdsConfig.sharedNegativeKeywordLists` and the audience inputs (`customAudiences`, `userInterests`,
+`demandGenAudience`, `performanceMaxAudienceSignal`, `customAffinities`) take raw Google ids. These five reads let the self-serve
 create form offer them in a picker instead of making an operator type them (self-serve #4455,
-#4456; campaign-service #458). None persists anything.
+#4456; campaign-service #458, #714). None persists anything.
 
 ## Geo target search
 
@@ -107,6 +107,31 @@ create form offer them in a picker instead of making an operator type them (self
   rule and the value were removed and the path moved into its own `marketing-ops-api` rule.
   GET only. The user-list read is gated the same way since 2026-11-05.
 
+## Shared negative keyword lists
+
+`GET /projects/{project_id}/google-ads/shared-negative-keyword-lists`
+(`list-google-ads-shared-negative-keyword-lists`, #714).
+
+- Upstream: one GAQL search, `SELECT shared_set.id, resource_name, name, member_count, type,
+  status FROM shared_set WHERE shared_set.type = 'NEGATIVE_KEYWORDS' AND shared_set.status =
+  'ENABLED' ORDER BY shared_set.name LIMIT 501` (`googleads.ListSharedNegativeKeywordLists`, in
+  `shared_negative_lists_read.go`). The dispatcher asks for `MaxSharedNegativeKeywordListRows` + 1
+  and the service caps at 500 with `truncated`, as the user-list read does, rather than failing
+  with 503 as the conversion-action read does.
+- Each list carries `resource_name`, `id`, `name`, optional `member_count` (Google's int64, sent
+  as a JSON string and parsed; absent when Google sent none) and `status` (always `ENABLED`).
+  `resource_name` is `customers/{create account}/sharedSets/{canonical id}`, exactly the form
+  `validateSharedNegativeKeywordLists` accepts; the create honours the field on Search only.
+- A row that cannot be offered fails the whole read (503) rather than being skipped, as a
+  conversion-action row does: no id or resource name, a resource name on another customer or not
+  matching the row's id, a non-canonical id, or a type or status the WHERE clause excluded. So
+  every offered list also passes the create's `checkSharedNegativeKeywordListTypes` at read time.
+- **Resolution and tenancy: the conversion-action read's.** `createAccountClient` resolves as a
+  create does; the shared customer holds every foundation's lists, so the route is in the
+  `marketing-ops-api` rule (`global_marketing_ops`), not `project-api`. GET only.
+- Not behind `GOOGLE_ADS_SHARED_NEGATIVE_LISTS_ENABLED`: that flag gates only the create field, so
+  on a deployment with it off the picker lists sets the create would refuse.
+
 ## Audiences
 
 `GET /projects/{project_id}/google-ads/audiences?type=&q=` (`list-google-ads-audiences`, #496).
@@ -158,17 +183,19 @@ create form offer them in a picker instead of making an operator type them (self
 
 - Authorization: the gateway's check on `project:{projectId}` (`ruleset.yaml`):
   `campaign_manager` for the geo read, `global_marketing_ops` for the user-list,
-  conversion-action and audience reads;
+  conversion-action, audience and shared negative keyword list reads;
   JWT verified in the service, the reserved `system:linuxfoundation` scope
   refused with 404 (`rejectSystemScope`).
 - Errors: `classifyDiscoveryError` arms under each read's own operation noun, plus
   `ErrTargetingLookupUnsupported` (400) for a dispatcher without the capability
-  (`GeoTargetSuggester` / `UserListReader` / `ConversionActionReader` / `AudienceReader`). Upstream failures are
+  (`GeoTargetSuggester` / `UserListReader` / `ConversionActionReader` / `AudienceReader` /
+  `SharedNegativeKeywordListReader`). Upstream failures are
   503, including Google refusing a caller-supplied `country_code` or an `account_id` the
   credential cannot reach (the account monitor behaves the same). Input lengths are counted in
   characters, matching the Goa decoder.
-- Metrics: `suggest_geo_targets`, `list_user_lists`, `list_conversion_actions` and
-  `list_audiences` upstream-call operations. `suggest_geo_targets`, `list_conversion_actions`
-  and `list_audiences` are recorded only when Google
+- Metrics: `suggest_geo_targets`, `list_user_lists`, `list_conversion_actions`,
+  `list_audiences` and `list_shared_negative_keyword_lists` upstream-call operations.
+  `suggest_geo_targets`, `list_conversion_actions`, `list_audiences` and
+  `list_shared_negative_keyword_lists` are recorded only when Google
   was contacted (the dispatcher's `called`), never for a local refusal; `list_user_lists` is
   recorded for every call.

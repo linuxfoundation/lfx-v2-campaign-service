@@ -107,8 +107,14 @@ type Service interface {
 	// earlier upload. An asset may fill slots on several platforms at once but
 	// never appears twice in one slot. Assets stored before the service recorded
 	// dimensions come back under `unclassified` rather than being judged against a
-	// shape they never declared. An archived brief returns 404, matching every
-	// other read of a brief's children.
+	// shape they never declared. An asset's role (#716) narrows eligibility before
+	// shape is considered: a `logo` asset is eligible only for a logo slot
+	// (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages,
+	// Display logoImages and squareLogoImages, Search businessLogoImages), an
+	// `image` asset is never eligible for a logo slot, and an asset with no role
+	// is placed by shape alone, as before; an asset its role keeps out of every
+	// slot it fits is reported under `unused`. An archived brief returns 404,
+	// matching every other read of a brief's children.
 	GetAssetPlan(context.Context, *GetAssetPlanPayload) (res *CreativeAssetPlan, err error)
 	// Permanently delete a stored creative asset, freeing its bytes against the
 	// brief's quota. Refused with 409 reason=creative_asset_in_use when any live
@@ -1145,6 +1151,11 @@ type AddNegativeKeywordsPayload struct {
 type AdoptCampaignPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
@@ -1187,6 +1198,11 @@ type ApplyKeywordActionsPayload struct {
 type ApproveBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -1366,6 +1382,19 @@ type Campaign struct {
 	// observation — a bid changed in the platform's own UI is not reflected.
 	// ABSENT when this service never set one.
 	MaxCpcBid *float64
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string
 	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
 	// existing campaign on the ad platform by adopt-campaign) rather than created
 	// by this service. An adopted campaign records none of its serving children,
@@ -2414,6 +2443,11 @@ type ConnServiceUnavailableError struct {
 type CreateBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	Brief     *BriefInput
@@ -2464,6 +2498,12 @@ type CreativeAsset struct {
 	// Pixel height, as read from the image header at upload. Absent for an asset
 	// stored before the service recorded dimensions.
 	Height *int
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string
 	// "true" when this request stored the asset; "false" when an identical upload
 	// already existed. Set only on the upload response, where it selects 201 vs
 	// 200.
@@ -2578,6 +2618,11 @@ type CreativeSlotGap struct {
 type DeleteBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -2589,6 +2634,11 @@ type DeleteBriefPayload struct {
 type DeleteCampaignPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -2900,6 +2950,30 @@ type GetWizardSessionPayload struct {
 	BriefID string
 	// Wizard session UUID, as returned by plan-start
 	SessionID string
+}
+
+type IndexPendingError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64
+}
+
+type IndexRejectedError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64
 }
 
 type InternalServerError struct {
@@ -3495,11 +3569,22 @@ type PlatformResult struct {
 	// request's. Absent on an unlabelled campaign.
 	Tactic *string
 	// true when this request did NOT create the campaign and is returning an
-	// existing one: an idempotent retry, or a new_version request whose
+	// existing one: an idempotent retry, a new_version request whose
 	// expected_slot_versions was stale (someone — usually this same caller —
-	// already created the next campaign). Absent when the campaign was created by
-	// this request.
+	// already created the next campaign), or (linkedin-ads, #722) a campaign of
+	// the composed name LinkedIn already held in the campaign group, an earlier
+	// attempt's or a hand-made one, which this request found and kept instead of
+	// creating one. Absent when the campaign was created by this request.
 	Reused *bool
+	// Present only with reused, and always when the campaign's dispatch found it
+	// on the platform by name rather than creating it (today linkedin-ads, #722),
+	// as an empty object when the platform reported none of its fields: what the
+	// platform reported about that campaign when it was found, returned again on
+	// every later reuse of it. It keeps its own bid, budget, schedule, targeting
+	// and delivery settings, which are set only when a campaign is created; the
+	// create still associated the requested conversions and added its creatives to
+	// it.
+	ReusedCampaign *ReusedCampaign
 }
 
 type PreconditionFailedError struct {
@@ -3547,6 +3632,22 @@ type RemoveKeywordTargetingPayload struct {
 	// Reddit: the revision get-keyword-targeting returned. Required on Reddit;
 	// must be absent on X.
 	Revision *string
+}
+
+type ReusedCampaign struct {
+	// The campaign's status on the platform when it was found, lower-cased: on
+	// LinkedIn active, paused, draft and so on. Absent when the platform did not
+	// report one.
+	Status *string
+	// Its budget when it was found, in WHOLE units of USD (LinkedIn budgets in
+	// USD). Absent when the platform reported no budget or one in another
+	// currency. Its pacing is budget_type.
+	BudgetAmount *float64
+	// How budget_amount is paced: daily is per day, lifetime is for the whole
+	// flight. Present exactly when budget_amount is.
+	BudgetType *string
+	// When the platform created the campaign, RFC 3339. Absent when it did not say.
+	CreatedAt *string
 }
 
 type SendWorkflowInput struct {
@@ -3644,6 +3745,11 @@ type StartEmailWizardPlanPayload struct {
 type ToggleCampaignStatusPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3710,6 +3816,11 @@ type UnauthorizedError struct {
 type UpdateBriefPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3724,6 +3835,11 @@ type UpdateBriefPayload struct {
 type UpdateCampaignBidPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3746,6 +3862,11 @@ type UpdateCampaignBidPayload struct {
 type UpdateCampaignBudgetPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3770,6 +3891,11 @@ type UpdateCampaignBudgetPayload struct {
 type UpdateCampaignPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// Brief UUID
@@ -3786,6 +3912,11 @@ type UpdateCampaignPayload struct {
 type UpdateCampaignTargetingPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
 	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
@@ -3831,6 +3962,12 @@ type UploadCreativeAssetPayload struct {
 	// The image or video, base64-encoded (RFC 4648 standard alphabet, padded).
 	// Decoded server-side; the decoded file must not exceed 30 MiB.
 	Bytes string
+	// What the asset is for (#716): "logo" or "image". It marks the asset so the
+	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
+	// them: a logo is eligible only for a logo slot, and an image never fills one.
+	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// re-upload of the same bytes fills an unset role and never changes a set one.
+	Role *string
 }
 
 // WizardChat is the result type of the lfx-v2-campaign-service-briefs service
@@ -4067,6 +4204,40 @@ func (e *ForbiddenError) ErrorName() string {
 // GoaErrorName returns the error name.
 func (e *ForbiddenError) GoaErrorName() string {
 	return "Forbidden"
+}
+
+// Error returns an error description.
+func (e *IndexPendingError) Error() string {
+	return ""
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *IndexPendingError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *IndexPendingError) GoaErrorName() string {
+	return "IndexPending"
+}
+
+// Error returns an error description.
+func (e *IndexRejectedError) Error() string {
+	return ""
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *IndexRejectedError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *IndexRejectedError) GoaErrorName() string {
+	return "IndexRejected"
 }
 
 // Error returns an error description.

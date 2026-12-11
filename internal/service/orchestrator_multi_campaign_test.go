@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
@@ -171,6 +172,17 @@ type relabellingClaimRepo struct {
 
 func (r *relabellingClaimRepo) ClaimCampaignDispatch(ctx context.Context, projectID, briefID string, p model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, _ model.CampaignLabels) (bool, *model.Campaign, error) {
 	return r.fakeCampaignRepo.ClaimCampaignDispatch(ctx, projectID, briefID, p, variant, slotVersion, jobID, by, r.stored)
+}
+
+// ClaimNewCampaignVersion relabels too: a versioned platform claims through it (#737).
+func (r *relabellingClaimRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, p model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
+	if r.slotVersionUsed(briefID, p, variant, slotVersion) {
+		return false, nil, domain.ErrSlotVersionUsed
+	}
+	if unseen := r.unseenLiveRow(briefID, p, variant, slotVersion, seen); unseen != nil {
+		return false, unseen, domain.ErrSlotChangedSinceRead
+	}
+	return r.ClaimCampaignDispatch(ctx, projectID, briefID, p, variant, slotVersion, jobID, by, labels)
 }
 
 // The dispatcher composes names from the CLAIMED ROW's labels (model.WithDispatchLabels), never

@@ -998,10 +998,11 @@ app:
     # Opts this deployment IN to the account monitors' scope=account read
     # (#672): every campaign on a shared ad account (Google Ads, Meta, Reddit,
     # X, LinkedIn), whoever created it, each row naming the project that
-    # recorded it. Only global_marketing_ops may ask for it (gateway and
-    # service). It widens the project scoping of lfx-self-serve-ops#897, so it
-    # stays off until that change is agreed; while off, scope=account is
-    # refused with 400. Any value other than "true" is treated as off.
+    # recorded it. Any campaign_manager of the project may ask for it (#748;
+    # global_marketing_ops only before that). It widens the project scoping of
+    # lfx-self-serve-ops#897, as agreed on 11 Dec 2026 for self-serve's
+    # account picker; while off, scope=account is refused with 400. Any value
+    # other than "true" is treated as off.
     ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED:
       value: "false"
 
@@ -1146,12 +1147,16 @@ app:
     # other than "true" is treated as off, so a typo fails closed.
     # Flip to "true" only after the contract is verified against a live X ad
     # account; at that point the gate is removed and this key goes away.
-    # Those features' limits are per process: at runtime only the pod holding a
-    # per-account Postgres advisory lease creates X stats jobs (others answer
-    # 503). With replicaCount > 1 (or autoscaling past one) the chart renders
-    # and templates/NOTES.txt prints a warning; it does not refuse (#381).
-    # ArgoCD never shows that warning, and at three replicas most X audience
-    # reads land on a non-owner pod and 503: run one replica with the flag on.
+    # Safe at any replica count: the audience read's per-account budget of
+    # outstanding stats jobs (12 of X's 100 concurrent jobs per account) is
+    # kept in a Postgres ledger every replica shares (x_stats_job_slots), so
+    # any pod serves the read and the account-wide total holds; it fails
+    # closed (503) when Postgres cannot be asked. The monitor's jobs are bounded
+    # by its saved report in Postgres, collected by id on whichever pod serves
+    # the next read; two reads of one monitor key that race the pending mark
+    # can each submit (up to 10 jobs left for X to expire per lost race), now
+    # across pods as well as within one. The per-pod lease and the
+    # multi-replica NOTES.txt warning (#381) that preceded the ledger are gone.
     TWITTER_METRICS_ENABLED:
       value: "false"
 
@@ -1375,13 +1380,22 @@ app:
     # INDEXER_SERVICE_TOKEN (the relay idles; rows stay pending), wait until the indexer's
     # index-events consumer has acknowledged everything stored before that pause, then set
     # this to "true" and restore the token in one rollout. Every index write goes through the
-    # outbox, so the relay is this service's only sender on either subject.
+    # outbox, so the relay is this service's only sender on either subject (an X-Sync request
+    # also sends its own rows, but only over request/reply and through the relay's claim, so the
+    # pause above stops it too: with an empty token the header is not honoured).
     #
     # ROLLBACK to an image before migration 000061: an older relay retries failed rows
     # forever and blocks their resource. Pause the relay the same way, run
     # UPDATE index_outbox SET published_at = failed_at
     #   WHERE failed_at IS NOT NULL AND published_at IS NULL
-    # then roll back with the token restored. Turning this switch off needs no such step.
+    # then roll back with the token restored.
+    #
+    # TURNING THIS OFF needs the same pause: in a rolling restart, a legacy update stored by
+    # an already-flipped pod can be applied after a newer request/reply delete. Roll out an
+    # empty INDEXER_SERVICE_TOKEN, wait at least INDEXER_REQUEST_TIMEOUT so a request a
+    # stopped pod abandoned has finished at the indexer, then set this to "false" and restore
+    # the token in one rollout. No consumer drain is needed: request/reply rows were applied
+    # when the indexer replied OK.
     INDEXER_REQUEST_REPLY:
       value: "false"
 
@@ -1395,6 +1409,16 @@ app:
     # INDEXER_REQUEST_REPLY is "true".
     INDEXER_REQUEST_TIMEOUT:
       value: "50s"
+
+    # INDEXER_SYNC_WAIT is how long a write sent with the X-Sync: true header waits, in total,
+    # for the indexer to confirm the write's index updates before answering 504 (the write is
+    # saved either way, and the update is still delivered). Values above 30s, LFX One's client
+    # timeout, are capped at 30s, and the wait is cut so the whole write answers within 30s
+    # (a campaign update can spend seconds on the ad platform first). Used only when
+    # INDEXER_REQUEST_REPLY is "true" and
+    # INDEXER_SERVICE_TOKEN is set; otherwise, or with indexing disabled, the header is ignored.
+    INDEXER_SYNC_WAIT:
+      value: "10s"
 
     # PostgreSQL connection settings from the ExternalSecret-managed secret
     # (keys: host, port, username, password, dbname, engine). The app composes

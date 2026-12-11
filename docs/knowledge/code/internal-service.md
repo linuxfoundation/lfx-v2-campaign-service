@@ -126,9 +126,8 @@ upstream create, so it fails loud instead. Replacing a brief's
 content resets it to `draft` (re-approval required). Optimistic concurrency is enforced via
 version/If-Match (`428` when missing, `412` on mismatch).
 
-**A reused campaign whose upstream object is gone.** On a platform whose slot takes no new
-version (`model.ProviderSupportsSlotVersions` false; today the HubSpot email channel) the fast-path
-reuse was permanent: a draft deleted in HubSpot came back from every later create as `reused`,
+**A reused campaign whose upstream object is gone.** On a platform whose dispatcher can say so
+(the HubSpot email channel, and Google Ads since #737) the fast-path reuse was permanent: a draft deleted in HubSpot came back from every later create as `reused`,
 with an id that no longer resolves, and the brief could never stage another (observed live: a draft
 staged on 2026-10-22 and since deleted was reported as staged on 2026-11-25). Before that reuse,
 `retireIfGoneUpstream` asks the dispatcher through the optional `UpstreamPresenceChecker`
@@ -138,10 +137,24 @@ which keeps the upstream id for the audit trail and co-commits a `deleted` index
 row's slot version is then claimed afresh and dispatched like a slot never used. Every doubt keeps
 the reuse: a dispatcher without the capability, a check that errs, or a retirement that fails (a
 version race, a toggle holding the row). A duplicate is the failure reuse exists to prevent, so
-nothing short of a definite absence frees the slot. Slot-versioned platforms are never checked:
-they have `new_version` for a deliberate second campaign. The claim-lost reuse is not checked
-either, since its row was completed by a concurrent worker moments before. Tests:
-`orchestrator_upstream_gone_test.go`.
+nothing short of a definite absence frees the slot. Google Ads is checked too (#737), though its
+slots take versions: a campaign removed in Google Ads otherwise kept its slot and came back from
+every plain create as that create's success (KubeCon EU 2027 probes, 2026-12-10), and `new_version`
+is neither offered everywhere nor a fix for the plain create's false success. On a versioned slot
+the replacement does not reuse the retired row's version: `nextVersionAfterRetire` reads the slot
+again and claims past every version it has ever used (`max(retired, maxUsed) + 1`) with
+`ClaimNewCampaignVersion`, because the retired campaign keeps its upstream name. The live read
+returns the HIGHEST live version, so a row found by it is a concurrent create's replacement only
+when its version is above the retired one (reused, or skipped while it is being created). A version
+below it is an older campaign on the slot that was never checked: it is checked upstream in turn,
+reused if still there and retired if gone, and an older unfinished row is passed over. The race
+re-read in `retireIfGoneUpstream` applies the same rule, and a DIFFERENT row on the retired version
+is a concurrent claim too. A plain create on a versioned slot also reads the highest used version:
+when every campaign there was deleted (a retirement whose follow-up failed, or a delete by hand), it
+claims past them with `ClaimNewCampaignVersion` rather than version 1, whose name the deleted
+campaign still carries. Other slot-versioned platforms have no checker and are reused as before. The
+claim-lost reuse is not checked either, since its row was completed by a concurrent worker moments
+before. Tests: `orchestrator_upstream_gone_test.go`.
 
 **A deliberate second campaign (`new_version`).** Reuse is right for a retry and wrong for an
 operator who asks for another campaign on a platform the brief already has one on — the service
@@ -163,7 +176,15 @@ which also refuses, under the slot lock, a version held by a soft-deleted row an
 (`domain.ErrSlotVersionUsed`, reported as skipped): a concurrent request completed and deleted it
 between this request's read and its claim, and the live-row index alone would admit a second row
 there. A live row at the version is handed back as usual. `DeleteCampaign` takes the same slot
-lock, so no delete lands between that check and the INSERT. An UNFINISHED latest campaign is never built on — a retry's
+lock, so no delete lands between that check and the INSERT. The claims that number past every
+used version (a `new_version` past a complete campaign, a replacement after a retirement, a plain
+create past deleted versions) also pass a `domain.SlotSeen`: the ids of every live campaign the
+read found, which `GetCampaignByPlatformWithMaxSlotVersion` returns from the same snapshot. Under
+the same lock the claim refuses with `domain.ErrSlotChangedSinceRead` when a live row at another
+version is not among them, which is how an adopt that bound slot 1 after the read shows (#740). A
+seen campaign deleted since the read refuses nothing, even with older live ones beside it. The orchestrator reuses the row it hands back when it is complete,
+and otherwise reports it as still being created or as needing reconciliation
+(`slotChangedInFlight`). An UNFINISHED latest campaign is never built on — a retry's
 claim targets its own slot version and gets the skip / reconciliation-required answer (a
 new_version request answers the same from the row without claiming; see cs-1 below), because a second campaign beside an unresolved one would spend twice. The slot version
 reaches the dispatcher on the context (`model.WithDispatchSlotVersion`). Since `000051` dropped
@@ -493,7 +514,18 @@ asset to compare two numbers would be the entire cost of the endpoint. `Ordinal`
 LIST INDEX — the repository's oldest-first order — because it is the classifier's last ranking
 tie-break and therefore what makes a reloaded plan identical to the one the operator was looking
 at; an index rather than a `created_at`, because two files uploaded in one batch can share a
-timestamp and an index cannot.
+timestamp and an index cannot. `classifierAssets` also copies the stored `Role` (#716) unchanged:
+`model.CreativeAssetRole*` and `creative.Role*` are the same strings, pinned together by
+`TestCreativeAssetRoles_MatchTheClassifier`, and the empty "unset" stays unset so that asset is
+placed by shape alone. `TestGetAssetPlan_RoleReachesThePlan` pins the pass-through end to end.
+
+**The upload carries the role (#716).** `UploadCreativeAsset` maps the optional `role` through
+`creativeAssetRole` before any decode: absent is unset, and a value outside
+`model.IsCreativeAssetRole` is a `400`. The generated decoder already refuses such a value from
+the design's Enum (`TestUploadCreativeAssetRole_DecoderMatchesTheModel` in
+`internal/apivalidation`), so the service check only covers an in-process caller, which would
+otherwise reach `000063`'s CHECK as a `500`. `creativeAssetResult` publishes an unset role as an
+absent field, never `""`, because the Enum has no empty member.
 
 `requestedCatalog` resolves the `platforms` filter. An **empty** filter means every registered
 platform. An **unknown** one is dropped rather than refused: it publishes no slots, so it can
@@ -768,7 +800,12 @@ not yet started, so the aggregate would report failures it never actually attemp
 
 `reason` is a fixed sentence chosen in `classifyBriefMetricsErr`, never the adapter's error
 text, which can carry a platform's own response body or operator-supplied account identifiers
-— the same redaction rule the campaign-scoped handler's account-mismatch arm follows.
+— the same redaction rule the campaign-scoped handler's account-mismatch arm follows. One
+sentence is per platform: `ErrNoMetricsInWindow` goes through `noMetricsInWindowReason`, which
+the campaign-scoped 409 shares, so HubSpot's `not_ready` row says "HubSpot has no send statistics
+for this email yet. It is still an unsent draft, was sent outside the selected window, or was
+deleted in HubSpot." while every ad platform keeps the generic "the platform reported no data
+for this campaign in the requested window" sentence (2026-12-04).
 
 There is no cross-channel cost total. `cost_micros` is micro-units of each platform's OWN
 native currency and this service performs no FX conversion, so a sum would carry no currency.
@@ -2309,7 +2346,7 @@ See [internal/service](../../../internal/service).
 currency (`model.AccountMonitorRead`); `Orchestrator.ReadAccountCampaignMetrics` now returns that
 type, preferring `AccountMonitorReader` and falling back to `AccountMetricsReader` with no
 currency, and normalizes the code (`model.NormalizeCurrencyCode`). When the read is scoped and the
-dispatcher also implements `ScopedAccountMonitorReader` (Reddit, #659), it calls
+dispatcher also implements `ScopedAccountMonitorReader` (Reddit, #659; Google Ads, #744), it calls
 `ReadAccountMonitorIn` with the project's campaign ids instead, so the platform is asked only about
 those campaigns; the rows are still filtered by the revalidated scope afterwards. `AccountCurrencyReader`
 (`account_report.go`) is the report-backed counterpart: `ReadReportedAccountCampaigns` calls it
@@ -2638,7 +2675,8 @@ LinkedIn not contacted). No `AudienceEnabled` gate — LinkedIn has no metrics f
 silently dropped by the Google decoder (no Google code changed). The lane platforms' own
 `bidding` refusals arrive through `Orchestrator.PreflightCreate` as `ErrCreateConfigInvalid` (400).
 `campaignResult` returns the row's `bidding_strategy` and `max_cpc_bid` (absent when not
-recorded). `UpdateCampaignBid` is unchanged: it still decides on what the platform reports, so a
+recorded), and since #712 its `budget_amount` and `budget_type` as a pair (`budgetResult`: both,
+or neither when either column is NULL). `UpdateCampaignBid` is unchanged: it still decides on what the platform reports, so a
 campaign created manual passes its adapter's guard and one created automatic is refused 409.
 
 ## Omitting a stored config field is refused (issue #300)
@@ -2733,7 +2771,10 @@ calls `DispatchFailureMessage(p, derr, preCreate)`, which says WHY without quoti
   status (`domain.UpstreamStatusCarrier`, status only): "refused the request (HTTP n) before
   anything was created" for a 4xx, or "answered HTTP n before anything was created (a retry
   may succeed)" for a 5xx or 429. The status may come from a read that preceded the create,
-  so neither sentence says the create was refused → the generic string.
+  so neither sentence says the create was refused. When the client also implements
+  `domain.UpstreamReasonCarrier` (Reddit's `apiError`, #703), the reason follows the status, as
+  `(HTTP n; <reason>)` on the 4xx sentence and `HTTP n (<reason>)` on the 5xx/429 one, only if
+  `domain.UpstreamReason`'s shape check passes → the generic string.
 - The connection arms precede the refusal arm so that a chain carrying credential-derived text
   can never be echoed, even if someone wraps it as a refusal.
 

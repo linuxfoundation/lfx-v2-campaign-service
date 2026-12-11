@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	lfxv2campaignservicebriefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
@@ -63,6 +64,11 @@ func EncodeCreateBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(
 				req.Header.Set("Authorization", head)
 			}
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewCreateBriefRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "create-brief", err)
@@ -78,6 +84,8 @@ func EncodeCreateBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -168,6 +176,34 @@ func DecodeCreateBriefResponse(decoder func(*http.Response) goahttp.Decoder, res
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "create-brief", err)
 			}
 			return nil, NewCreateBriefServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body CreateBriefIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "create-brief", err)
+			}
+			err = ValidateCreateBriefIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "create-brief", err)
+			}
+			return nil, NewCreateBriefIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body CreateBriefIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "create-brief", err)
+			}
+			err = ValidateCreateBriefIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "create-brief", err)
+			}
+			return nil, NewCreateBriefIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body CreateBriefInternalServerErrorResponseBody
@@ -739,6 +775,11 @@ func EncodeUpdateBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewUpdateBriefRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-brief", err)
@@ -754,6 +795,8 @@ func EncodeUpdateBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -846,6 +889,34 @@ func DecodeUpdateBriefResponse(decoder func(*http.Response) goahttp.Decoder, res
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-brief", err)
 			}
 			return nil, NewUpdateBriefServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body UpdateBriefIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-brief", err)
+			}
+			err = ValidateUpdateBriefIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-brief", err)
+			}
+			return nil, NewUpdateBriefIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body UpdateBriefIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-brief", err)
+			}
+			err = ValidateUpdateBriefIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-brief", err)
+			}
+			return nil, NewUpdateBriefIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body UpdateBriefInternalServerErrorResponseBody
@@ -999,6 +1070,11 @@ func EncodeApproveBriefRequest(encoder func(*http.Request) goahttp.Encoder) func
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		return nil
 	}
 }
@@ -1010,6 +1086,8 @@ func EncodeApproveBriefRequest(encoder func(*http.Request) goahttp.Encoder) func
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -1102,6 +1180,34 @@ func DecodeApproveBriefResponse(decoder func(*http.Response) goahttp.Decoder, re
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-brief", err)
 			}
 			return nil, NewApproveBriefServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body ApproveBriefIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-brief", err)
+			}
+			err = ValidateApproveBriefIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-brief", err)
+			}
+			return nil, NewApproveBriefIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body ApproveBriefIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-brief", err)
+			}
+			err = ValidateApproveBriefIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-brief", err)
+			}
+			return nil, NewApproveBriefIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body ApproveBriefInternalServerErrorResponseBody
@@ -1251,6 +1357,11 @@ func EncodeDeleteBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(
 				req.Header.Set("Authorization", head)
 			}
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		return nil
 	}
 }
@@ -1262,6 +1373,8 @@ func EncodeDeleteBriefRequest(encoder func(*http.Request) goahttp.Encoder) func(
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -1332,6 +1445,34 @@ func DecodeDeleteBriefResponse(decoder func(*http.Response) goahttp.Decoder, res
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "delete-brief", err)
 			}
 			return nil, NewDeleteBriefServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body DeleteBriefIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "delete-brief", err)
+			}
+			err = ValidateDeleteBriefIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "delete-brief", err)
+			}
+			return nil, NewDeleteBriefIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body DeleteBriefIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "delete-brief", err)
+			}
+			err = ValidateDeleteBriefIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "delete-brief", err)
+			}
+			return nil, NewDeleteBriefIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body DeleteBriefInternalServerErrorResponseBody
@@ -3217,6 +3358,11 @@ func EncodeAdoptCampaignRequest(encoder func(*http.Request) goahttp.Encoder) fun
 				req.Header.Set("Authorization", head)
 			}
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewAdoptCampaignRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "adopt-campaign", err)
@@ -3233,6 +3379,8 @@ func EncodeAdoptCampaignRequest(encoder func(*http.Request) goahttp.Encoder) fun
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
 //   - "Forbidden" (type *lfxv2campaignservicebriefs.ForbiddenError): http.StatusForbidden
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -3337,6 +3485,34 @@ func DecodeAdoptCampaignResponse(decoder func(*http.Response) goahttp.Decoder, r
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "adopt-campaign", err)
 			}
 			return nil, NewAdoptCampaignForbidden(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body AdoptCampaignIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "adopt-campaign", err)
+			}
+			err = ValidateAdoptCampaignIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "adopt-campaign", err)
+			}
+			return nil, NewAdoptCampaignIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body AdoptCampaignIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "adopt-campaign", err)
+			}
+			err = ValidateAdoptCampaignIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "adopt-campaign", err)
+			}
+			return nil, NewAdoptCampaignIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body AdoptCampaignInternalServerErrorResponseBody
@@ -4575,6 +4751,11 @@ func EncodeUpdateCampaignRequest(encoder func(*http.Request) goahttp.Encoder) fu
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewUpdateCampaignRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-campaign", err)
@@ -4590,6 +4771,8 @@ func EncodeUpdateCampaignRequest(encoder func(*http.Request) goahttp.Encoder) fu
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -4682,6 +4865,34 @@ func DecodeUpdateCampaignResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign", err)
 			}
 			return nil, NewUpdateCampaignServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body UpdateCampaignIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign", err)
+			}
+			err = ValidateUpdateCampaignIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign", err)
+			}
+			return nil, NewUpdateCampaignIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body UpdateCampaignIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign", err)
+			}
+			err = ValidateUpdateCampaignIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign", err)
+			}
+			return nil, NewUpdateCampaignIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body UpdateCampaignInternalServerErrorResponseBody
@@ -4837,6 +5048,11 @@ func EncodeToggleCampaignStatusRequest(encoder func(*http.Request) goahttp.Encod
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewToggleCampaignStatusRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "toggle-campaign-status", err)
@@ -4853,6 +5069,8 @@ func EncodeToggleCampaignStatusRequest(encoder func(*http.Request) goahttp.Encod
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -4945,6 +5163,34 @@ func DecodeToggleCampaignStatusResponse(decoder func(*http.Response) goahttp.Dec
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-campaign-status", err)
 			}
 			return nil, NewToggleCampaignStatusServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body ToggleCampaignStatusIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-campaign-status", err)
+			}
+			err = ValidateToggleCampaignStatusIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-campaign-status", err)
+			}
+			return nil, NewToggleCampaignStatusIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body ToggleCampaignStatusIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-campaign-status", err)
+			}
+			err = ValidateToggleCampaignStatusIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-campaign-status", err)
+			}
+			return nil, NewToggleCampaignStatusIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body ToggleCampaignStatusInternalServerErrorResponseBody
@@ -5100,6 +5346,11 @@ func EncodeUpdateCampaignBudgetRequest(encoder func(*http.Request) goahttp.Encod
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewUpdateCampaignBudgetRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-campaign-budget", err)
@@ -5116,6 +5367,8 @@ func EncodeUpdateCampaignBudgetRequest(encoder func(*http.Request) goahttp.Encod
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -5208,6 +5461,34 @@ func DecodeUpdateCampaignBudgetResponse(decoder func(*http.Response) goahttp.Dec
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-budget", err)
 			}
 			return nil, NewUpdateCampaignBudgetServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body UpdateCampaignBudgetIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign-budget", err)
+			}
+			err = ValidateUpdateCampaignBudgetIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-budget", err)
+			}
+			return nil, NewUpdateCampaignBudgetIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body UpdateCampaignBudgetIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign-budget", err)
+			}
+			err = ValidateUpdateCampaignBudgetIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-budget", err)
+			}
+			return nil, NewUpdateCampaignBudgetIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body UpdateCampaignBudgetInternalServerErrorResponseBody
@@ -5363,6 +5644,11 @@ func EncodeUpdateCampaignBidRequest(encoder func(*http.Request) goahttp.Encoder)
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewUpdateCampaignBidRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-campaign-bid", err)
@@ -5378,6 +5664,8 @@ func EncodeUpdateCampaignBidRequest(encoder func(*http.Request) goahttp.Encoder)
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -5470,6 +5758,34 @@ func DecodeUpdateCampaignBidResponse(decoder func(*http.Response) goahttp.Decode
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-bid", err)
 			}
 			return nil, NewUpdateCampaignBidServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body UpdateCampaignBidIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign-bid", err)
+			}
+			err = ValidateUpdateCampaignBidIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-bid", err)
+			}
+			return nil, NewUpdateCampaignBidIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body UpdateCampaignBidIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign-bid", err)
+			}
+			err = ValidateUpdateCampaignBidIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-bid", err)
+			}
+			return nil, NewUpdateCampaignBidIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body UpdateCampaignBidInternalServerErrorResponseBody
@@ -5625,6 +5941,11 @@ func EncodeUpdateCampaignTargetingRequest(encoder func(*http.Request) goahttp.En
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		body := NewUpdateCampaignTargetingRequestBody(p)
 		if err := encoder(req).Encode(&body); err != nil {
 			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
@@ -5642,6 +5963,8 @@ func EncodeUpdateCampaignTargetingRequest(encoder func(*http.Request) goahttp.En
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
 //   - "Forbidden" (type *lfxv2campaignservicebriefs.ForbiddenError): http.StatusForbidden
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -5748,6 +6071,34 @@ func DecodeUpdateCampaignTargetingResponse(decoder func(*http.Response) goahttp.
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
 			}
 			return nil, NewUpdateCampaignTargetingForbidden(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body UpdateCampaignTargetingIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
+			}
+			err = ValidateUpdateCampaignTargetingIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
+			}
+			return nil, NewUpdateCampaignTargetingIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body UpdateCampaignTargetingIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
+			}
+			err = ValidateUpdateCampaignTargetingIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
+			}
+			return nil, NewUpdateCampaignTargetingIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body UpdateCampaignTargetingInternalServerErrorResponseBody
@@ -7987,6 +8338,11 @@ func EncodeDeleteCampaignRequest(encoder func(*http.Request) goahttp.Encoder) fu
 			head := *p.IfMatch
 			req.Header.Set("If-Match", head)
 		}
+		{
+			head := p.XSync
+			headStr := strconv.FormatBool(head)
+			req.Header.Set("X-Sync", headStr)
+		}
 		return nil
 	}
 }
@@ -7998,6 +8354,8 @@ func EncodeDeleteCampaignRequest(encoder func(*http.Request) goahttp.Encoder) fu
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "IndexPending" (type *lfxv2campaignservicebriefs.IndexPendingError): http.StatusGatewayTimeout
+//   - "IndexRejected" (type *lfxv2campaignservicebriefs.IndexRejectedError): http.StatusBadGateway
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -8070,6 +8428,34 @@ func DecodeDeleteCampaignResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "delete-campaign", err)
 			}
 			return nil, NewDeleteCampaignServiceUnavailable(&body)
+		case http.StatusGatewayTimeout:
+			var (
+				body DeleteCampaignIndexPendingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "delete-campaign", err)
+			}
+			err = ValidateDeleteCampaignIndexPendingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "delete-campaign", err)
+			}
+			return nil, NewDeleteCampaignIndexPending(&body)
+		case http.StatusBadGateway:
+			var (
+				body DeleteCampaignIndexRejectedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "delete-campaign", err)
+			}
+			err = ValidateDeleteCampaignIndexRejectedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "delete-campaign", err)
+			}
+			return nil, NewDeleteCampaignIndexRejected(&body)
 		case http.StatusInternalServerError:
 			var (
 				body DeleteCampaignInternalServerErrorResponseBody
@@ -10206,6 +10592,7 @@ func unmarshalCreativeAssetResponseBodyToLfxv2campaignservicebriefsCreativeAsset
 		Checksum:  *v.Checksum,
 		Width:     v.Width,
 		Height:    v.Height,
+		Role:      v.Role,
 		Created:   v.Created,
 	}
 
@@ -10841,6 +11228,9 @@ func unmarshalPlatformResultResponseBodyToLfxv2campaignservicebriefsPlatformResu
 			res.Reconcile[i] = unmarshalReconcileIdentifierResponseBodyToLfxv2campaignservicebriefsReconcileIdentifier(val)
 		}
 	}
+	if v.ReusedCampaign != nil {
+		res.ReusedCampaign = unmarshalReusedCampaignResponseBodyToLfxv2campaignservicebriefsReusedCampaign(v.ReusedCampaign)
+	}
 
 	return res
 }
@@ -10866,6 +11256,20 @@ func unmarshalReconcileIdentifierResponseBodyToLfxv2campaignservicebriefsReconci
 			tv := val
 			res.Entries[tk] = tv
 		}
+	}
+
+	return res
+}
+
+// unmarshalReusedCampaignResponseBodyToLfxv2campaignservicebriefsReusedCampaign
+// builds a value of type *lfxv2campaignservicebriefs.ReusedCampaign from a
+// value of type *ReusedCampaignResponseBody.
+func unmarshalReusedCampaignResponseBodyToLfxv2campaignservicebriefsReusedCampaign(v *ReusedCampaignResponseBody) *lfxv2campaignservicebriefs.ReusedCampaign {
+	res := &lfxv2campaignservicebriefs.ReusedCampaign{
+		Status:       v.Status,
+		BudgetAmount: v.BudgetAmount,
+		BudgetType:   v.BudgetType,
+		CreatedAt:    v.CreatedAt,
 	}
 
 	return res

@@ -214,24 +214,104 @@ func TestHubSpot_NewsletterWarnsWhenTheKeptHeaderLooksIssueSpecific(t *testing.T
 	}
 }
 
-// TestHubSpot_NewsletterRefusesAnABVariantUnderAnotherFooter: the variant's content would go
-// through the full rebuild, so a direct request for one is declined with a reason.
-func TestHubSpot_NewsletterRefusesAnABVariantUnderAnotherFooter(t *testing.T) {
+// TestHubSpot_NewsletterABVariantKeepsTheChrome: a subject-line test on a newsletter issue. The
+// variant is HubSpot's copy of the clone, made before the issue's content, so it gets its own
+// subject by a settings patch and the issue's write, with its own preview text, between the kept
+// header and footer; the full rebuild, which would
+// have given it the standard footer, never runs on it, and the brand's footer links are left
+// untagged in the variant as they are in the issue.
+func TestHubSpot_NewsletterABVariantKeepsTheChrome(t *testing.T) {
 	srv, rec := hubspotServer(t)
 	seedNewsletter(rec, "Acme Foundation")
 	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
 	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
 
-	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B","bodyHtmlB":"<p>B</p>",`, 1)
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"Acme Newsletter: what November brought","previewTextB":"November, the other way round",`, 1)
 	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-	if rec.SawCreateVariation() {
-		t.Error("no variant may be created for a newsletter that kept its footer")
+	if !rec.SawCreateVariation() {
+		t.Fatal("abTestEnabled on a newsletter issue must create the variant")
 	}
-	if w := resultWarnings(t, camp); len(w) != 1 || !strings.Contains(w[0], "No A/B variant") {
-		t.Errorf("warnings = %v, want the A/B refusal", w)
+	if got := rec.CreateVariationBody()["contentId"]; got != "999" {
+		t.Errorf("create-variation contentId = %v, want the clone's id", got)
+	}
+	if got := rec.VariantSubject(); got != "Acme Newsletter: what November brought" {
+		t.Errorf("variant subject = %q, want subjectB", got)
+	}
+	if got := rec.VariantPreviewText(); got != "November, the other way round" {
+		t.Errorf("variant preview text = %q, want previewTextB", got)
+	}
+	layout, bodies := rec.variantDraftState()
+	if len(layout) < 4 || layout[0] != "logo" || layout[len(layout)-1] != "footer" {
+		t.Errorf("variant layout = %v, want the brand's logo first and footer last (no rebuild)", layout)
+	}
+	if !strings.Contains(strings.Join(layout, " "), "social sent_by footer") {
+		t.Errorf("variant layout = %v, want the footer run kept in order", layout)
+	}
+	var issueItems int
+	for key, html := range bodies {
+		if !strings.HasPrefix(key, "staging_") {
+			continue
+		}
+		if strings.Contains(html, "First item") {
+			issueItems++
+		}
+		if strings.Contains(html, "utm_") {
+			t.Errorf("variant module %s was tagged: %q", key, html)
+		}
+	}
+	if issueItems != 1 {
+		t.Errorf("variant holds the issue's item %d times, want once between the kept chrome: %v", issueItems, bodies)
+	}
+	if strings.Contains(bodies["sent_by"], "utm_") {
+		t.Errorf("the variant's kept footer was tagged: %q", bodies["sent_by"])
+	}
+	// The clone keeps its own subject.
+	if subject, _ := rec.snapshotContent(); subject != "Acme Newsletter: November" {
+		t.Errorf("clone subject = %q, want it untouched by the variant", subject)
+	}
+	var blob struct {
+		ABTestVariant struct {
+			ID string `json:"id"`
+		} `json:"abTestVariant"`
+	}
+	if err := json.Unmarshal(camp.Result, &blob); err != nil {
+		t.Fatalf("result blob is not valid JSON: %v", err)
+	}
+	if blob.ABTestVariant.ID != "998" {
+		t.Errorf("result abTestVariant.id = %q, want the variant's id", blob.ABTestVariant.ID)
+	}
+	if w := resultWarnings(t, camp); len(w) != 0 {
+		t.Errorf("warnings = %v, want none", w)
+	}
+}
+
+// TestHubSpot_NewsletterABVariantBySubjectAloneMatchesTheIssue: with no preview text and no body
+// B, the variant differs by its subject only. It is created before the issue's content (so its
+// slots number as the issue's do) and then given the issue's own write: the same layout, and the
+// issue's preview text.
+func TestHubSpot_NewsletterABVariantBySubjectAloneMatchesTheIssue(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B",`, 1)
+	if _, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg)); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if got := rec.VariantSubject(); got != "B" {
+		t.Errorf("variant subject = %q, want subjectB", got)
+	}
+	if got := rec.VariantPreviewText(); got != "November preview" {
+		t.Errorf("variant preview text = %q, want the issue's", got)
+	}
+	cloneLayout, _ := draftState(rec)
+	variantLayout, _ := rec.variantDraftState()
+	if strings.Join(variantLayout, " ") != strings.Join(cloneLayout, " ") {
+		t.Errorf("variant layout = %v, want the clone's as copied: %v", variantLayout, cloneLayout)
 	}
 }
 
@@ -454,5 +534,71 @@ func TestHubSpot_NewsletterWithoutCopyLeavesTheCloneAlone(t *testing.T) {
 	warnings := resultWarnings(t, camp)
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "previous issue's content") {
 		t.Errorf("warnings = %v, want the one saying the draft is last issue's", warnings)
+	}
+}
+
+// TestHubSpot_NewsletterABVariantThatCannotBeFinishedIsReported: the variant is created from the
+// previous issue before the issue's content, so a variant whose own write fails may still carry
+// last issue's copy. It is kept (the operator can repair it) and the operator is told.
+func TestHubSpot_NewsletterABVariantThatCannotBeFinishedIsReported(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	rec.variantContentFails = true
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"subjectB":"B",`, 1)
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("a variant that could not be finished must not fail the dispatch: %v", err)
+	}
+	var blob struct {
+		ABTestVariant struct {
+			ID string `json:"id"`
+		} `json:"abTestVariant"`
+	}
+	if err := json.Unmarshal(camp.Result, &blob); err != nil {
+		t.Fatalf("result blob is not valid JSON: %v", err)
+	}
+	if blob.ABTestVariant.ID != "998" {
+		t.Errorf("result abTestVariant.id = %q, want the variant's id kept for repair", blob.ABTestVariant.ID)
+	}
+	if !resultContentStaged(t, camp) {
+		t.Error("the issue itself was staged; contentStaged must stay true")
+	}
+	warnings := resultWarnings(t, camp)
+	found := false
+	for _, w := range warnings {
+		if w == newsletterVariantUnfinishedWarning {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("warnings = %v, want the variant-unfinished warning", warnings)
+	}
+}
+
+// TestHubSpot_NewsletterABVariantWithoutSubjectBTakesTheIssuesSubject: a preview-text-only test.
+// The variant starts as the previous issue, so without this it would go out under last issue's
+// subject while A has the new one.
+func TestHubSpot_NewsletterABVariantWithoutSubjectBTakesTheIssuesSubject(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	cfg := strings.Replace(newsletterCfg, `"sourceEmailId":"555",`, `"sourceEmailId":"555","abTestEnabled":true,"previewTextB":"November, the other way round",`, 1)
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if got := rec.VariantSubject(); got != "Acme Newsletter: November" {
+		t.Errorf("variant subject = %q, want the issue's subject when subjectB is blank", got)
+	}
+	if got := rec.VariantPreviewText(); got != "November, the other way round" {
+		t.Errorf("variant preview text = %q, want previewTextB", got)
+	}
+	if w := resultWarnings(t, camp); len(w) != 0 {
+		t.Errorf("warnings = %v, want none", w)
 	}
 }

@@ -104,7 +104,26 @@ type SlotSpec struct {
 	// Empty Group means the slot is bounded only by its own MaxCount.
 	Group    string
 	GroupMax int
+
+	// Logo marks a slot that takes a LOGO rather than an ad image (#716). It is an explicit
+	// flag the platform sets on its own rows, never inferred from Slot or Label: three Google
+	// channels name their logo slots three different ways, and a name match would silently
+	// drop a slot whose wording changes. It matters only to an asset that carries a Role — a
+	// RoleLogo asset is eligible only where this is true, a RoleImage asset only where it is
+	// false — and an asset with no role ignores it entirely.
+	Logo bool
 }
+
+// Asset roles, as the classifier reads them. They are the same strings as the stored
+// creative_assets.role values (model.CreativeAssetRoleLogo / CreativeAssetRoleImage); they are
+// restated here because this package depends on nothing, and the service test pins the two
+// spellings together.
+const (
+	// RoleLogo marks a logo: eligible only for a slot with Logo set.
+	RoleLogo = "logo"
+	// RoleImage marks an ad image: never eligible for a slot with Logo set.
+	RoleImage = "image"
+)
 
 // AnyOfRule is a requirement that spans SEVERAL slots: at least Min images between them,
 // with no one slot required on its own.
@@ -174,6 +193,10 @@ type Asset struct {
 	Width    int
 	Height   int
 	ByteSize int64
+	// Role is RoleLogo, RoleImage or empty for UNSET. An unset asset is placed by shape alone,
+	// exactly as every asset was before roles existed; see SlotSpec.Logo for what a set role
+	// changes. Any other value is treated as unset.
+	Role string
 	// Ordinal breaks ranking ties in a STABLE way. The caller fills it from the list
 	// order, which the repository returns oldest first, so an unchanged library produces
 	// an unchanged plan across reloads. An index rather than a timestamp because two
@@ -254,8 +277,15 @@ func (r ShapeRule) ratioDrift(a Asset) float64 {
 // The second return is the DRIFT of the best-fitting shape rule — the ranking key — and is
 // meaningful only when the first is true. A slot with no shape rules admits any asset whose
 // dimensions are known, at drift 0.
+//
+// The asset's Role is checked before shape: a RoleLogo asset is refused by every slot that is
+// not Logo, and a RoleImage asset by every slot that is, however well it fits. An asset with no
+// role is judged on shape and bytes alone.
 func (s SlotSpec) Eligible(a Asset) (ok bool, drift float64) {
 	if !a.known() {
+		return false, 0
+	}
+	if !s.admitsRole(a.Role) {
 		return false, 0
 	}
 	if s.MaxBytes > 0 && a.ByteSize > s.MaxBytes {
@@ -277,6 +307,19 @@ func (s SlotSpec) Eligible(a Asset) (ok bool, drift float64) {
 		return false, 0
 	}
 	return true, best
+}
+
+// admitsRole reports whether an asset with this role may go in this slot. Only a set role
+// narrows anything: a logo belongs in a logo slot, an image in any other slot.
+func (s SlotSpec) admitsRole(role string) bool {
+	switch role {
+	case RoleLogo:
+		return s.Logo
+	case RoleImage:
+		return !s.Logo
+	default:
+		return true
+	}
 }
 
 // Describe renders the slot's requirement as the sentence an operator takes back to their

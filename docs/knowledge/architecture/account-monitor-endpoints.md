@@ -89,7 +89,12 @@ credential reaches several foundations' accounts through its grants (#581),
   is present but unusable keeps its own error (400) whenever the system row does
   not serve the account
   (`TestLinkedIn_AccountMonitor_SystemFallbackRefusesOtherAccounts` and its
-  Google, Meta and Reddit siblings).
+  Google, Meta and Reddit siblings). On Google Ads, Meta and Reddit, a system row
+  whose stored account id fails the provider's validator is not that 404: it is
+  the stored-connection defect (`ErrConnectionNotUsable` +
+  `ErrProviderConfigInvalid`, system-scoped; `ErrAccountNotSelected` instead when
+  the id is blank), also before any upstream call
+  (#709, `TestMonitorResolver_MalformedSystemAccountIsAStoredDefect`).
   Reddit checked this first (round-18 review); LinkedIn and Meta followed,
   and Microsoft and X were built with it, since the property is the shared
   schema's and not a Reddit quirk. Google
@@ -299,8 +304,8 @@ not a threshold/labeling quirk, so the port renders an explicit
 `time_range` from the caller's `days` instead. Its campaign filter is the
 third (#707): the BFF kept a campaign only when it delivered or was ACTIVE,
 which hid every PAUSED campaign this service creates, so the port lists
-PAUSED campaigns too, and only the account-wide read still leaves out the
-undelivered ones (`Orchestrator.dropUndeliveredPausedMetaRows`). A PAUSED
+PAUSED campaigns too. The account-wide read keeps only ACTIVE ones (#751,
+`Orchestrator.keepEnabledAccountWideRows`). A PAUSED
 campaign is never sent to the ad-set budget fallback, which counts only
 ACTIVE ad sets.
 
@@ -389,7 +394,14 @@ defects, since fixed:
    `metrics.impressions > 0` filters that
    `campaign-metrics.service.ts`'s `getMonitorData` applies — without them
    the query returns every campaign the account has ever run (including
-   years of `REMOVED` history), not just currently active ones.
+   years of `REMOVED` history), not just currently active ones. That
+   `impressions > 0` filter also hid a project's own recorded campaigns
+   until they served, and every create starts PAUSED, so the
+   project-scoped read now goes through `ListAccountCampaignsIn` instead
+   (#744): only the recorded ids, with unserved ones returned at zero.
+   The account-wide read dropped the filter too (#751): it asks for
+   `campaign.status = 'ENABLED'` and adds the unserved enabled campaigns the
+   same way.
 2. `monitorAccount`'s totals fallback summed the raw pre-rule-engine rows
    (`metricsRows`) instead of the post-filter rows the response's
    `campaigns` array actually contains (`rows`) — a rule engine like
@@ -714,11 +726,13 @@ so it keeps the account-wide read. X's saved report
 response is filtered, and the report's `metrics_as_of`, window and
 `metrics_pending` are returned unchanged.
 
-### Account-wide read for the LF marketing team (#672, off)
+### Account-wide read (#672; every campaign manager since #748; ENABLED only since #751)
 
-`scope=account` on the five scoped monitors skips the project scope: every
-campaign the account read returns comes back, with rules and totals over all
-of them (Google Ads still hides the operator's "zz" scratch campaigns), and
+`scope=account` on the five scoped monitors skips the project scope, and on
+Microsoft (which has no project scope) selects the same view (#751): every
+campaign ENABLED now on the account comes back, whether or not it served in the
+window, with rules and totals over all of them (Google Ads still hides the
+operator's "zz" scratch campaigns), and
 each row carries `recorded_project_id` from
 `CampaignRepository.RecordedCampaignOwners`. Of the rows recording the id
 (live, else the latest binding), the first whose provenance fits the account
@@ -727,22 +741,44 @@ confirmed under a different account never does, since Reddit and X ids are
 unique only within an account. Each record is classified by the dispatcher's
 `AccountMonitorProvenanceClassifier` (match / unknown / foreign), not inferred
 from its scoper's errors, and `service.RecordedProjectsByID` ranks them.
-Absent for a campaign created outside LFX. On Meta the account-wide read leaves
-out a PAUSED campaign with no impressions in the window (and no failed fetch),
-as the ported `getMetaAnalytics` filter did
-(`Orchestrator.dropUndeliveredPausedMetaRows`, #707): the Meta client now lists
-those rows for the project-scoped read, where every campaign this service
-creates starts PAUSED at $0. A
+Absent for a campaign created outside LFX. A
 failed label lookup fails the read rather than labelling every row
 "outside LFX". The precheck still runs.
 
-Admission (`ConnectionService.admitAccountWideMonitor`) is fail-closed: 400
-while `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` is not exactly `true`, then
-`global_marketing_ops` on the project (403 on a denial, 503 when it cannot be
-checked). The project-api gateway rule adds the same relation to any
-`/account-monitor` request carrying a `scope` key. `campaign_manager` alone is
-never enough, since it also admits a foundation's executive director. The
-flag stays off until Misha and David agree on widening #897 for this role.
+**Enabled only (#751).** On 11 Dec 2026 Shiv and Misha decided that Monitor and
+Optimize show every campaign enabled now on the picked account, whoever created
+it, and no paused one. `Orchestrator.keepEnabledAccountWideRows` keeps a row
+only when its status is the platform's enabled status
+(`accountWideEnabledStatus`, compared case-insensitively): `ENABLED` on Google
+Ads, `ACTIVE` on LinkedIn, Meta, Reddit and X, `Active` on Microsoft (so
+`Paused`, `BudgetPaused`, `BudgetAndManualPaused` and `Suspended` are left
+out). A row whose fetch failed is kept or dropped by its status like any other.
+Both the live and the report-backed account-wide reads apply it before labelling.
+Google Ads also asks for ENABLED campaigns upstream: `ListAccountCampaigns`
+replaced `metrics.impressions > 0` with `campaign.status = 'ENABLED'` and
+`campaign.serving_status != 'ENDED'` (an ended campaign stays ENABLED; Meta and X
+list theirs as before) and adds
+an attribute-only query (no `segments.date`), as `ListAccountCampaignsIn` does
+for the scoped read (#744), so an enabled campaign with no delivery in the
+window is returned at zero. This replaced Meta's `dropUndeliveredPausedMetaRows`
+(#707), which left out only PAUSED campaigns that had not delivered. The
+project-scoped read is unchanged and still lists the project's own paused
+campaigns, and Microsoft's read without `scope` still lists every live campaign.
+Microsoft's `scope=account` is admitted exactly as on the other platforms, and its
+labels are ranked by `MicrosoftDispatcher.MonitorProvenanceOf`
+(`microsoftCreationAccountID`): Microsoft campaign ids are unique only within an
+account, so a same-id record from another account never labels the row.
+
+Admission (`ConnectionService.admitAccountWideMonitor`): 400 while
+`ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` is not exactly `true` or `scope` has
+another value; otherwise admitted for any caller the project-api gateway rule
+admitted (`campaign_manager`). Until #748 it also required `global_marketing_ops`,
+in the service and as two extra gateway checks on any `/account-monitor`
+request carrying a `scope` key. #748 dropped both: on 11 Dec 2026 Shiv and
+Misha decided that self-serve's Monitor and Optimize tabs show every campaign
+on the ad account the operator picks, to everyone with campaign access, since
+foundations and ad accounts do not map one-to-one. That knowingly widens #897's
+project scoping. The flag is the switch that withdraws the read.
 
 ### Google Ads: read with the credential configured for the account (#591)
 

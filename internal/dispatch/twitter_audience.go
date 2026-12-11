@@ -62,8 +62,10 @@ func (d *TwitterDispatcher) AudienceEnabled() error { return twitterAudienceEnab
 // The CACHED client is used, as by the monitor: job creation goes through the client's write
 // pacer, which bounds the account's write rate only if every caller for the connection shares it.
 // The call itself goes through d.audience (twitterAudienceGuard): a cached result, a shared
-// in-flight read, or one read per ad account at a time — each read holds stats-job slots on an
-// account shared across foundations and with the X account monitor.
+// in-flight read, or one read per ad account at a time in this process — and, on every replica,
+// a reservation of its jobs in the shared stats-job ledger, made before X is contacted for the
+// read's jobs: each read holds stats-job slots on an account shared across foundations and with
+// the X account monitor. Any pod may serve the read; the ledger keeps the account-wide total.
 func (d *TwitterDispatcher) ReadTwitterAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.TwitterAudienceInsights, error) {
 	if err := twitterAudienceEnabled(); err != nil {
 		return nil, err
@@ -86,11 +88,6 @@ func (d *TwitterDispatcher) ReadTwitterAudienceInsights(ctx context.Context, pro
 	campaignIDs, err := twitterScopeForAccount(scope, accountID, "read x audience insights")
 	if err != nil {
 		return nil, err
-	}
-	// Only the pod owning the account's stats-job lease runs stats jobs; any other answers 503
-	// before contacting X. See domain.StatsJobLease.
-	if lerr := d.ownStatsJobs(ctx, accountID); lerr != nil {
-		return nil, fmt.Errorf("read x audience insights: %w", lerr)
 	}
 	client := d.cachedTwitterClient(projectID, platform, res, creds, accountID,
 		strings.TrimSpace(res.providerConfig["funding_instrument_id"]))

@@ -1285,6 +1285,12 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		StageToken: stageToken,
 		Tactic:     tacticToken,
 		SlotToken:  model.SlotNameToken(model.DispatchSlotVersion(ctx)),
+		// The edition the names are tied to (#721), from the STORED brief, never the request: its
+		// id ends the campaign group name and its edition year joins a year-less event name, so
+		// another edition's group and campaign are never reused, while a retry of this brief
+		// composes the same names and finds its own.
+		BriefID:     brief.ID,
+		EditionYear: briefEditionYear(brief),
 	}
 
 	client := linkedin.NewClient(linkedinCredentials(creds, linkedinConnectionLabel(res), linkedinConnID(res)), runtime, d.opts...)

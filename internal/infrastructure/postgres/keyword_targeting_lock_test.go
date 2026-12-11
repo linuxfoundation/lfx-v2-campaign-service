@@ -33,7 +33,7 @@ func keywordTargetingLockHolders(ctx context.Context, t *testing.T, pool *pgxpoo
 // and the refusal is a lock failure — not "in progress", not a held lock.
 func TestLiveKeywordTargetingWriteLock_FailedTryLockDestroysTheConnection(t *testing.T) {
 	ctx := context.Background()
-	pool := liveLeasePool(t)
+	pool := liveTestPool(t)
 	const fn = "kwt_lock_inject_failure"
 	if _, err := pool.Exec(ctx, `CREATE OR REPLACE FUNCTION `+fn+`(granted boolean) RETURNS boolean
 		LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected after the lock'; END $$`); err != nil {
@@ -95,7 +95,7 @@ func TestLiveKeywordTargetingWriteLock_CooldownHoldAndShutdown(t *testing.T) {
 	resetCooldownState(t)
 	t.Cleanup(func() { resetCooldownState(t) })
 	ctx := context.Background()
-	pool := liveLeasePool(t)
+	pool := liveTestPool(t)
 	l := NewKeywordTargetingWriteLockWithWait(&Pool{Pool: pool}, 50*time.Millisecond, 10*time.Millisecond)
 	suffix := time.Now().Format("150405.000000000")
 

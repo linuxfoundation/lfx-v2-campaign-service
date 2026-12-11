@@ -1145,6 +1145,20 @@ probed live from this service.
 `CampaignResult.BidApplied` is false when `createSponsoredCampaign` reused a campaign found by name
 in the group (it now returns `(id, reused, err)`), with a "bid NOT applied to reused campaign" step.
 
+**#722 reuse reported.** `createSponsoredCampaign` now returns `(id, *ReusedCampaign, groupsOmitted,
+err)`: non-nil exactly when the campaign was found by name (`findCampaignInGroup`, which
+`findCampaignByNameInGroup` wraps, records the matched search element). `reusedCampaignFrom` reads
+what LinkedIn reported about it: status lower-cased, the budget in whole USD (`totalBudget` as
+lifetime, else `dailyBudget` as daily; left out in another currency or unreadable) and
+`changeAuditStamps.created` as RFC 3339. Every result built after the campaign exists (and the
+targeting stop's partial) carries the persisted `campaignReused` and `reusedCampaign`, so the
+orchestrator's `platformReuseFromResult` sets the job result's `reused` and `reused_campaign` on a
+fresh dispatch instead of reporting the campaign as created, and `reuseResult` returns the same
+facts on every later reuse of that row (a repeat create, a claim conflict). Conversions and
+creatives are still added to the found campaign; only its create-time settings are its own. Pinned by
+`TestCreateCampaign_ReportsACampaignReusedByName`, `TestPlatformReuseFromResult` and
+`TestOrchestrator_PlatformNameReuseIsReportedReused`.
+
 **Automatic target cost (#674)**: `CampaignInput.TargetCost` (USD, 0 = none) is applied after
 `campaignBidding` by `withTargetCost`, which adds `unitCost {amount, currencyCode USD}` to a copy of
 the plan's fields and leaves `optimizationTargetType` (`MAX_CLICK` or `MAX_CONVERSION`) and
@@ -1175,8 +1189,14 @@ from slot 2 on) shape the Targeting segment (`targetingSegment`: `Retargeting` f
 tactic, else `Prospecting <tactic>`, plus the slot token, e.g. `Retargeting #2`).
 
 **#587 region and targeting.** The Region segment is `linkedinRegion`: the first geo target's region
-from `linkedinGeoRegion` (every `geoResolveMap` URN mapped to Meta's and Reddit's NA / EMEA / APAC /
-India vocabulary) of the first target carrying a URN, else `Global`. lf-dbt reads an 8-segment name
+from `linkedinGeoCountry` (every `geoResolveMap` URN mapped to its ISO code, whose region since #726
+comes from the shared `nameregion` table) of the first target carrying a URN. Since #720 a URN outside that map (any country
+or city picked from LinkedIn's location search) is named from the target's LinkedIn location name
+instead (`linkedinLabelRegion`, `name_region.go`): the whole name, else its last comma-separated part,
+looked up by name in the same `nameregion` table (`nameregion.OfName`; `linkedinCountryRegion` until
+#726), the countries of self-serve's `BRIEF_GEO_REGION` folded into NA / EMEA / APAC / India / LATAM. `Spain` and `Madrid, Community of Madrid, Spain` are EMEA. A name
+naming no listed country (a metropolitan area, a region) and a target with no URN-bearing entry stay
+`Global`. lf-dbt reads an 8-segment name
 by position and stores each segment as-is, so the literal `LinkedIn` was stored as the region and
 `Prospecting retargeting` as the targeting value; both segments now carry vocabulary words. The
 Region comes from the REQUEST's geo targets, not the claimed row: a retry whose first resolved geo
@@ -1198,6 +1218,19 @@ same `PreflightRefusal` as any over-long name, with zero requests sent. `BuildUT
 event-level. Pinned by `TestBuildCampaignName_LabelTokens`,
 `TestCreateCampaign_OverlongLabelledNameRefusedBeforeAnyRequest` and
 `TestBuildUTMURL_SlotTokenIsEscaped`; see the dispatch concept for the dispatcher side.
+
+**#721 edition in the names.** `CampaignInput.BriefID` and `EditionYear`, which the dispatcher reads
+from the stored brief (`briefEditionYear`: the year segment of `event_slug`, else the first year
+in `event_details.dates`), tie the names to one edition (`name_edition.go`). `campaignGroupName` is
+`Events | <event> | <project> | <brief id>`, the brief id's first 12 hex characters as #697 shortens
+it for Google (`briefShortID`; a non-hex id is left out), so every brief has its own group and the
+group-scoped campaign lookup never returns another edition's campaign. `editionEventName` appends
+the edition year to the Event segment of the group and campaign names when the event name names no
+19xx/20xx year, keeping the 8 campaign segments. Both empty keeps the earlier names byte for byte.
+A retry composes the same names from the same brief and finds its own group and campaign, even
+after an in-flight campaign POST answered 500 (`TestCreateCampaign_RetryFindsItsOwnEditionCampaign`);
+the 2027 and 2028 editions get different names (`TestCreateCampaign_EditionsGetTheirOwnNames`). A
+`new_version` slot of a brief created before #721 lands in a new group named the new way.
 
 A reused group's schedule is widened before the campaign POST. `findOrCreateCampaignGroup`
 reports whether the group already existed, and for a reused one `CreateCampaign` calls

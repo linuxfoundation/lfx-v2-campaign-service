@@ -8,33 +8,50 @@ import (
 	"testing"
 )
 
-func decodeContent(t *testing.T, doc string) emailContent {
+func decodeRaw(t *testing.T, doc string) map[string]json.RawMessage {
 	t.Helper()
-	var ec emailContent
-	if err := json.Unmarshal([]byte(doc), &ec); err != nil {
+	var d rawEmailContent
+	if err := json.Unmarshal([]byte(doc), &d); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	return ec
+	return d.Content
 }
 
-// TestLeadingHeaderImage pins which image counts as the header: the first image ABOVE the first
-// rich-text block, in layout order, and none when text comes first.
-func TestLeadingHeaderImage(t *testing.T) {
-	layout := `"flexAreas":{"main":{"sections":[{"columns":[{"widgets":["logo"]}]},{"columns":[{"widgets":["body","photo"]}]}]}}`
-	withLogo := decodeContent(t, `{"content":{"widgets":{
-		"logo":{"body":{"img":{"src":"https://f.hubspot.example/logo.png","alt":"OpenSSF"},"link":"https://openssf.org"}},
+// TestDraftHeaderImage pins which image counts as the header, by the writer's own boundary
+// (headerEndIndex): the image a draft opens with, in a section of its own. Text first, an image
+// sharing its section with text, an image beside text in a two-column row, and a slot image
+// this service placed are all content.
+func TestDraftHeaderImage(t *testing.T) {
+	widgets := `"logo":{"body":{"img":{"src":"https://f.hubspot.example/logo.png","alt":"OpenSSF"},"link":"https://openssf.org"}},
 		"body":{"body":{"html":"<p>October news</p>"}},
-		"photo":{"body":{"img":{"src":"https://f.hubspot.example/photo.png"}}}},`+layout+`}}`)
-	img, ok := withLogo.leadingHeaderImage()
-	if !ok || img.Src != "https://f.hubspot.example/logo.png" || img.Alt != "OpenSSF" || img.Link != "https://openssf.org" {
-		t.Fatalf("leadingHeaderImage = %+v, %v; want the logo above the body", img, ok)
+		"photo":{"body":{"img":{"src":"https://f.hubspot.example/photo.png"}}},
+		"staging_image_1":{"body":{"img":{"src":"https://f.hubspot.example/slot.png"}}}`
+	draft := func(sections string) string {
+		return `{"content":{"widgets":{` + widgets + `},"flexAreas":{"main":{"sections":[` + sections + `]}}}}`
+	}
+	one := func(ws ...string) string {
+		out := `{"columns":[`
+		for i, w := range ws {
+			if i > 0 {
+				out += ","
+			}
+			out += `{"widgets":["` + w + `"]}`
+		}
+		return out + `]}`
 	}
 
-	textFirst := decodeContent(t, `{"content":{"widgets":{
-		"logo":{"body":{"html":"<h1>Title</h1>"}},
-		"body":{"body":{"html":"<p>x</p>"}},
-		"photo":{"body":{"img":{"src":"https://f.hubspot.example/photo.png"}}}},`+layout+`}}`)
-	if img, ok := textFirst.leadingHeaderImage(); ok {
-		t.Fatalf("an image below the first text block is last issue's content, not a header: got %+v", img)
+	img, ok := draftHeaderImage(decodeRaw(t, draft(one("logo")+","+one("body")+","+one("photo"))))
+	if !ok || img.Src != "https://f.hubspot.example/logo.png" || img.Alt != "OpenSSF" || img.Link != "https://openssf.org" {
+		t.Fatalf("draftHeaderImage = %+v, %v; want the logo above the body", img, ok)
+	}
+	for name, sections := range map[string]string{
+		"text first":                  one("body") + "," + one("photo"),
+		"image and text in a section": `{"columns":[{"widgets":["photo","body"]}]}`,
+		"image beside text in a row":  one("photo", "body"),
+		"a slot image on top":         one("staging_image_1") + "," + one("body"),
+	} {
+		if img, ok := draftHeaderImage(decodeRaw(t, draft(sections))); ok {
+			t.Errorf("%s: got header %+v; that image is content", name, img)
+		}
 	}
 }

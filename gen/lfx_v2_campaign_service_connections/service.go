@@ -202,6 +202,22 @@ type Service interface {
 	// endpoint publishes. A pure read: the only upstream call is googleAds:search,
 	// and nothing is persisted.
 	ListGoogleAdsConversionActions(context.Context, *ListGoogleAdsConversionActionsPayload) (res *GoogleAdsConversionActions, err error)
+	// List the ENABLED shared negative keyword lists (shared sets of type
+	// NEGATIVE_KEYWORDS) on the Google Ads customer a Google create for this
+	// project uses, live from GAQL on shared_set, for picking
+	// googleAdsConfig.sharedNegativeKeywordLists (#714). Each resource_name is in
+	// exactly the form that field accepts; the field is honoured on Search creates
+	// only. Credentials resolve as for a create: the project's own connection, or
+	// the shared LF system credential when it has none (or when the deployment
+	// forces the LF account). The Google Ads customer is shared by every
+	// foundation, so the response lists EVERY foundation's negative keyword lists,
+	// not only this project's; like list-google-ads-conversion-actions it is
+	// therefore gated on global_marketing_ops of {project_id} (the LF marketing
+	// team), not campaign_manager, which also admits a foundation's executive
+	// director. Sorted by name, capped at 500 with `truncated` set when the
+	// customer holds more. A pure read: the only upstream call is
+	// googleAds:search, and nothing is persisted.
+	ListGoogleAdsSharedNegativeKeywordLists(context.Context, *ListGoogleAdsSharedNegativeKeywordListsPayload) (res *GoogleAdsSharedNegativeKeywordLists, err error)
 	// List the custom audiences, combined audiences, Audience resources, user
 	// interests or custom interests (one type per call) on the Google Ads customer
 	// a Google create for this project uses, live from GAQL on custom_audience,
@@ -405,15 +421,17 @@ type Service interface {
 	// the two cover different instants and their totals are not directly
 	// comparable; longer windows are refused (400). Identical reads are shared and
 	// successful results reused for a few minutes, and at most one read per ad
-	// account runs at a time, because each read holds stats-job slots on an
-	// account shared across foundations; these limits are per service process, so
-	// only the instance holding a per-account database lease runs X stats jobs and
-	// any other instance answers 503 (retry). `all_counters_null` flags segment
-	// rows that carried no measurement. All three segmentations must load or the
-	// request fails (503). Billed charge is in the account's own currency
-	// (`account_currency`); no FX conversion is performed. There is no conversions
-	// counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is
-	// "true", like the X account monitor that shares the stats-jobs contract.
+	// account runs at a time per service instance, because each read holds
+	// stats-job slots on an account shared across foundations; the account's
+	// budget of outstanding stats jobs is shared by every instance through the
+	// database, so any instance serves the read, and a read the database cannot
+	// budget is refused (503, retry) before X is contacted. `all_counters_null`
+	// flags segment rows that carried no measurement. All three segmentations must
+	// load or the request fails (503). Billed charge is in the account's own
+	// currency (`account_currency`); no FX conversion is performed. There is no
+	// conversions counter. Disabled (400 not supported) unless
+	// TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares
+	// the stats-jobs contract.
 	GetTwitterAdsAudience(context.Context, *GetTwitterAdsAudiencePayload) (res *TwitterAdsAudience, err error)
 	// Read LinkedIn professional demographics — job function, seniority, industry,
 	// company size and country — for this project's own campaigns, live from
@@ -1098,7 +1116,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [92]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [93]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1533,13 +1551,6 @@ type DeleteTwitterAdsPayload struct {
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
 	ProjectID string
-}
-
-type ForbiddenError struct {
-	// HTTP status code
-	Code string
-	// Error message
-	Message string
 }
 
 // GetGoogleAdsAudiencePayload is the payload type of the
@@ -1981,6 +1992,41 @@ type GoogleAdsKeywords struct {
 	// True when this project's campaigns have more keywords than were returned.
 	// The rows are the TOP ones by impressions, not the project's full keyword set
 	// — do not total them and present the result as the project's whole spend.
+	Truncated bool
+}
+
+type GoogleAdsSharedNegativeKeywordList struct {
+	// customers/{customerId}/sharedSets/{id}, in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only). A list
+	// attaches only to campaigns on its own customer, which is the account a
+	// Google create for this project uses.
+	ResourceName string
+	// The shared set id
+	ID string
+	// The list's display name. Not an identifier.
+	Name string
+	// How many keywords the list holds, as Google reports it. Absent when Google
+	// sent none.
+	MemberCount *int64
+	// Always ENABLED: only enabled lists are listed
+	Status string
+}
+
+// GoogleAdsSharedNegativeKeywordLists is the result type of the
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists method.
+type GoogleAdsSharedNegativeKeywordLists struct {
+	// The Google Ads customer the lists were read from: the account a Google
+	// create for this project uses
+	AccountID string
+	// The customer's ENABLED NEGATIVE_KEYWORDS shared sets, sorted by name, capped
+	// at 500 (see `truncated`). Each resource_name is in exactly the form
+	// googleAdsConfig.sharedNegativeKeywordLists accepts (Search only).
+	Lists []*GoogleAdsSharedNegativeKeywordList
+	// How many lists are in `lists`
+	ListCount int
+	// True when the customer holds more enabled negative keyword lists than were
+	// returned
 	Truncated bool
 }
 
@@ -2586,6 +2632,16 @@ type ListGoogleAdsAudiencesPayload struct {
 // lfx-v2-campaign-service-connections service
 // list-google-ads-conversion-actions method.
 type ListGoogleAdsConversionActionsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListGoogleAdsSharedNegativeKeywordListsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service
+// list-google-ads-shared-negative-keyword-lists method.
+type ListGoogleAdsSharedNegativeKeywordListsPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
@@ -3265,16 +3321,17 @@ type MonitorGoogleAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3303,16 +3360,17 @@ type MonitorLinkedinAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3328,16 +3386,17 @@ type MonitorMetaAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3353,6 +3412,15 @@ type MonitorMicrosoftAdsAccountPayload struct {
 	AccountID string
 	// Trailing days to read metrics over.
 	Days int
+	// Optional (#751). Omitted, every live campaign the project's connection
+	// reaches on the account is returned, paused ones included. "account" returns
+	// only the Active campaigns on the account, whether or not they served in the
+	// window, whoever created them (no Paused, BudgetPaused, BudgetAndManualPaused
+	// or Suspended one), each row naming the project it is recorded for
+	// (recorded_project_id, absent when it was not created or adopted through this
+	// service). Admitted for any campaign manager of the project while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise).
+	Scope *string
 }
 
 // MonitorRedditAdsAccountPayload is the payload type of the
@@ -3368,16 +3436,17 @@ type MonitorRedditAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -3394,16 +3463,17 @@ type MonitorTwitterAdsAccountPayload struct {
 	// Trailing days to read metrics over.
 	Days int
 	// Optional (#672). Omitted, only this project's own recorded campaigns are
-	// returned. "account" returns every campaign on the account, whoever created
-	// it (on Google Ads, except the operator's "zz" scratch campaigns, which its
-	// rules hide on every read), each row naming the project it is recorded for
+	// returned. "account" returns every ENABLED campaign on the account (#751:
+	// ACTIVE on LinkedIn, Meta, Reddit and X; ENABLED on Google Ads), whether or
+	// not it served in the window, whoever created it, and no paused one (on
+	// Google Ads, except the operator's "zz" scratch campaigns, which its rules
+	// hide on every read), each row naming the project it is recorded for
 	// (recorded_project_id, absent when it was not created or adopted through this
-	// service). Requires global_marketing_ops on the project (403 otherwise, 503
-	// when the role cannot be checked) and ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED
-	// on the deployment (400 otherwise). Where account_id is optional (Google Ads,
-	// LinkedIn) and omitted, the account is still the one this project's campaigns
-	// were created under, so a project with none recorded gets an empty monitor;
-	// name account_id to read another.
+	// service). Admitted for any campaign manager of the project (#748) while
+	// ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where
+	// account_id is optional (Google Ads, LinkedIn) and omitted, the account is
+	// still the one this project's campaigns were created under, so a project with
+	// none recorded gets an empty monitor; name account_id to read another.
 	Scope *string
 }
 
@@ -4271,23 +4341,6 @@ func (e *ConnServiceUnavailableError) ErrorName() string {
 // GoaErrorName returns the error name.
 func (e *ConnServiceUnavailableError) GoaErrorName() string {
 	return "ServiceUnavailable"
-}
-
-// Error returns an error description.
-func (e *ForbiddenError) Error() string {
-	return ""
-}
-
-// ErrorName returns the error name.
-//
-// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
-func (e *ForbiddenError) ErrorName() string {
-	return e.GoaErrorName()
-}
-
-// GoaErrorName returns the error name.
-func (e *ForbiddenError) GoaErrorName() string {
-	return "Forbidden"
 }
 
 // Error returns an error description.

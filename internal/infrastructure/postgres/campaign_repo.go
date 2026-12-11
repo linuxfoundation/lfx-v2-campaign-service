@@ -109,6 +109,14 @@ const deletedSlotVersionExistsQuery = `SELECT
 	AND NOT EXISTS (SELECT 1 FROM campaigns
 	  WHERE brief_id=$1 AND platform=$2 AND project_id=$3 AND variant=$4 AND slot_version=$5 AND status <> 'deleted')`
 
+// slotUnseenLiveQuery reads the latest live row of a slot, at any version but the claimed one, that
+// is not among the ids the request's read saw. Only a claim with a domain.SlotSeen asks, under the
+// slot lock: such a row was adopted or created after the read (#740).
+var slotUnseenLiveQuery = `SELECT ` + campaignCols + ` FROM campaigns
+	WHERE brief_id=$1 AND platform=$2 AND project_id=$3 AND variant=$4 AND slot_version <> $5 AND status <> 'deleted'
+	  AND NOT (id::text = ANY($6::text[]))
+	ORDER BY slot_version DESC LIMIT 1`
+
 // lockCampaignSlotQuery takes the per-slot advisory lock: transaction-scoped, keyed by
 // (brief, platform, variant) — the slot WITHOUT its slot_version.
 //
@@ -293,25 +301,30 @@ func refuseLegacyBinding(ctx context.Context, tx pgx.Tx, op string, c *model.Cam
 // means "not recorded", which is the honest value; inventing a placeholder actor would make
 // the audit trail claim a principal that never acted.
 func (r *CampaignRepo) ClaimCampaignDispatch(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
-	return r.claimDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels, false)
+	return r.claimDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels, false, nil)
 }
 
 // ClaimNewCampaignVersion is ClaimCampaignDispatch that also refuses, under the slot lock, a
-// slot version a soft-deleted row already holds (domain.ErrSlotVersionUsed). See the port.
-func (r *CampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels) (bool, *model.Campaign, error) {
-	return r.claimDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels, true)
+// slot version a soft-deleted row already holds (domain.ErrSlotVersionUsed), and, with a non-nil
+// seen, a slot with a live row elsewhere that the request's read did not see
+// (domain.ErrSlotChangedSinceRead). See the port.
+func (r *CampaignRepo) ClaimNewCampaignVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
+	return r.claimDispatch(ctx, projectID, briefID, platform, variant, slotVersion, jobID, by, labels, true, seen)
 }
 
-func (r *CampaignRepo) claimDispatch(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, freshVersion bool) (bool, *model.Campaign, error) {
+func (r *CampaignRepo) claimDispatch(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, by *model.Actor, labels model.CampaignLabels, freshVersion bool, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
 	variant = model.NormalizeVariant(variant)
 	slotVersion = model.NormalizeSlotVersion(slotVersion)
 	createdBy, err := marshalActor(by)
 	if err != nil {
 		return false, nil, fmt.Errorf("claim campaign dispatch: %w", err)
 	}
-	claimed, err := r.insertDispatchClaim(ctx, projectID, briefID, platform, variant, slotVersion, jobID, createdBy, labels, freshVersion)
+	claimed, unseen, err := r.insertDispatchClaim(ctx, projectID, briefID, platform, variant, slotVersion, jobID, createdBy, labels, freshVersion, seen)
 	if errors.Is(err, domain.ErrSlotVersionUsed) {
 		return false, nil, err
+	}
+	if errors.Is(err, domain.ErrSlotChangedSinceRead) {
+		return false, unseen, err
 	}
 	if err != nil {
 		// The transaction rolled back, so no row of ours exists and there is nothing to
@@ -358,36 +371,56 @@ func (r *CampaignRepo) claimDispatch(ctx context.Context, projectID, briefID str
 // insertDispatchClaim runs claimCampaignDispatchQuery in its own transaction under the
 // per-slot advisory lock and reports whether this caller's row went in. The read-back stays
 // OUTSIDE the transaction, as it always was: the lock is released at COMMIT, so the winner's
-// row — ours or a concurrent claimant's — is committed and visible by then.
-func (r *CampaignRepo) insertDispatchClaim(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, createdBy []byte, labels model.CampaignLabels, freshVersion bool) (bool, error) {
+// row — ours or a concurrent claimant's — is committed and visible by then. With
+// domain.ErrSlotChangedSinceRead it also returns the live row the request did not see.
+func (r *CampaignRepo) insertDispatchClaim(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID string, createdBy []byte, labels model.CampaignLabels, freshVersion bool, seen *domain.SlotSeen) (bool, *model.Campaign, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
-		return false, fmt.Errorf("begin tx: %w", err)
+		return false, nil, fmt.Errorf("begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if lerr := lockCampaignSlot(ctx, tx, briefID, platform, variant); lerr != nil {
-		return false, lerr
+		return false, nil, lerr
 	}
 	if freshVersion {
 		// Under the lock, so no delete of a concurrent claim's campaign can land between this
 		// check and the INSERT below.
 		var used bool
 		if qerr := tx.QueryRow(ctx, deletedSlotVersionExistsQuery, briefID, string(platform), projectID, variant, slotVersion).Scan(&used); qerr != nil {
-			return false, fmt.Errorf("check deleted slot version: %w", qerr)
+			return false, nil, fmt.Errorf("check deleted slot version: %w", qerr)
 		}
 		if used {
-			return false, domain.ErrSlotVersionUsed
+			return false, nil, domain.ErrSlotVersionUsed
+		}
+	}
+	if seen != nil {
+		// Under the lock too: an adopt takes it, so one that bound the slot after this request's read
+		// has committed by now and shows here, and one that comes later sees this claim's row and
+		// refuses (#740).
+		seenIDs := seen.LiveIDs
+		if seenIDs == nil {
+			seenIDs = []string{}
+		}
+		unseen, qerr := scanCampaign(tx.QueryRow(ctx, slotUnseenLiveQuery, briefID, string(platform), projectID, variant, slotVersion, seenIDs))
+		switch {
+		case errors.Is(qerr, pgx.ErrNoRows):
+			// Every live row elsewhere on the slot is one the read saw. A seen row deleted since
+			// refuses nothing: the claim cannot add a campaign the request did not know about.
+		case qerr != nil:
+			return false, nil, fmt.Errorf("check the slot for a live campaign the read did not see: %w", qerr)
+		default:
+			return false, unseen, domain.ErrSlotChangedSinceRead
 		}
 	}
 	tag, err := tx.Exec(ctx, claimCampaignDispatchQuery, projectID, briefID, jobID, string(platform), variant, createdBy, slotVersion,
 		funnelStageArg(labels.FunnelStage), tacticArg(labels.Tactic))
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
 	if cerr := tx.Commit(ctx); cerr != nil {
-		return false, fmt.Errorf("commit: %w", cerr)
+		return false, nil, fmt.Errorf("commit: %w", cerr)
 	}
-	return tag.RowsAffected() == 1, nil
+	return tag.RowsAffected() == 1, nil, nil
 }
 
 // StuckDispatchClaims returns 'pending' campaign rows older than stuckClaimReportAge, OLDEST
@@ -536,10 +569,15 @@ const getCampaignByPlatformQuery = `SELECT ` + campaignCols + ` FROM campaigns
 // latest one, falling back to the latest DELETED row, flagged by is_live. When every version on
 // the slot is deleted there is still a row to carry the maximum; filtering would return none,
 // and a new_version would restart at version 1 and recompose the deleted campaign's name.
+//
+// live_ids, a third subquery in the same statement, lists every live row on the slot for a
+// claim's domain.SlotSeen (#740).
 const getCampaignByPlatformWithMaxSlotVersionQuery = `SELECT ` + campaignCols + `,
 	(SELECT COALESCE(MAX(h.slot_version), 0) FROM campaigns h
 	  WHERE h.brief_id=$1 AND h.platform=$2 AND h.project_id=$3 AND h.variant=$4) AS max_slot_version,
-	status <> 'deleted' AS is_live
+	status <> 'deleted' AS is_live,
+	(SELECT COALESCE(array_agg(l.id::text), '{}') FROM campaigns l
+	  WHERE l.brief_id=$1 AND l.platform=$2 AND l.project_id=$3 AND l.variant=$4 AND l.status <> 'deleted') AS live_ids
 	FROM campaigns
 	WHERE brief_id=$1 AND platform=$2 AND project_id=$3 AND variant=$4
 	ORDER BY (status <> 'deleted') DESC, slot_version DESC
@@ -696,8 +734,8 @@ func (r *CampaignRepo) ListProjectPlatformMonitorCampaignIDs(ctx context.Context
 // recordedCampaignOwnersQuery lists every row recording one of the ids, each id's rows ranked
 // as monitorCampaignNotTakenOver ranks owners: live first, then the latest binding
 // (platform_bound_at, else created_at). Deliberately NOT scoped by project: it serves the
-// account-wide monitor (#672), which only global_marketing_ops reaches, and it returns only the
-// id, project and provenance blob.
+// account-wide monitor (#672; any campaign_manager since #748), and it returns only the id,
+// project and provenance blob.
 const recordedCampaignOwnersQuery = `SELECT platform_campaign_id, project_id, result FROM campaigns
 	WHERE platform=$1 AND platform_campaign_id = ANY($2)
 	ORDER BY platform_campaign_id, (status <> 'deleted') DESC, COALESCE(platform_bound_at, created_at) DESC, id DESC`
@@ -893,24 +931,26 @@ func (r *CampaignRepo) GetCampaignByPlatform(ctx context.Context, projectID, bri
 // GetCampaignByPlatformWithMaxSlotVersion returns the slot's latest live campaign and the
 // highest slot version it has ever used, deleted rows included, from one statement. When the
 // slot has no live campaign it returns ErrNotFound WITH that maximum (0 for a slot never used):
-// a new_version on a slot whose campaigns were all deleted must still number past them.
-func (r *CampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string) (*model.Campaign, int, error) {
+// a new_version on a slot whose campaigns were all deleted must still number past them. liveIDs
+// are every live row's id on the slot, from the same statement.
+func (r *CampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(ctx context.Context, projectID, briefID string, platform model.Provider, variant string) (*model.Campaign, int, []string, error) {
 	var (
 		maxUsed int
 		live    bool
+		liveIDs []string
 	)
 	row := r.db.QueryRow(ctx, getCampaignByPlatformWithMaxSlotVersionQuery, briefID, string(platform), projectID, model.NormalizeVariant(variant))
-	c, err := scanCampaign(trailingScanRow{row: row, extra: []any{&maxUsed, &live}})
+	c, err := scanCampaign(trailingScanRow{row: row, extra: []any{&maxUsed, &live, &liveIDs}})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, 0, domain.ErrNotFound
+			return nil, 0, nil, domain.ErrNotFound
 		}
-		return nil, 0, fmt.Errorf("get campaign by platform with max slot version: %w", err)
+		return nil, 0, nil, fmt.Errorf("get campaign by platform with max slot version: %w", err)
 	}
 	if !live {
-		return nil, maxUsed, domain.ErrNotFound
+		return nil, maxUsed, nil, domain.ErrNotFound
 	}
-	return c, maxUsed, nil
+	return c, maxUsed, liveIDs, nil
 }
 
 // trailingScanRow lets scanCampaign read a row that carries extra columns after campaignCols:

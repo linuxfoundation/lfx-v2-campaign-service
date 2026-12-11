@@ -163,6 +163,11 @@ const googleAudiencesPath = "/projects/:projectId/google-ads/audiences"
 // TestUserListsIsAMarketingOpsRead pins that.
 const userListsPath = "/projects/:projectId/google-ads/user-lists"
 
+// sharedNegativeKeywordListsPath is the Google shared negative keyword list picker (#714). It
+// lists every foundation's ENABLED NEGATIVE_KEYWORDS shared sets on the shared customer, so it is
+// ruled by marketing-ops-api only, and TestSharedNegativeKeywordListsIsAMarketingOpsRead pins that.
+const sharedNegativeKeywordListsPath = "/projects/:projectId/google-ads/shared-negative-keyword-lists"
+
 // TestMetaTargetingSearchIsACampaignManagerRead pins the Meta targeting search (#550) to
 // project-api (campaign_manager): it answers Meta's own taxonomy, identical for every token, so
 // marketing-ops-api must not take it over from the foundation campaign managers who build Meta
@@ -264,7 +269,7 @@ const (
 )
 
 // marketingOpsPaths is every path the marketing-ops-api rule must hold, in order, and nothing else.
-var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath}
+var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath}
 
 // ruleBlock isolates one rendered Heimdall rule (from its `- id: "<id>"` line up to
 // the next `- id:` or EOF) so path/authorizer extraction is scoped to a SINGLE rule.
@@ -402,6 +407,13 @@ func TestLinkedInAdoptableCampaignsIsAMarketingOpsRead(t *testing.T) {
 // campaign_manager (executive_director included) must not reach it.
 func TestUserListsIsAMarketingOpsRead(t *testing.T) {
 	assertMarketingOpsRead(t, userListsPath, "/projects/p1/google-ads/user-lists")
+}
+
+// TestSharedNegativeKeywordListsIsAMarketingOpsRead pins the same for the Google shared negative
+// keyword list picker (#714): on the shared customer it answers every foundation's negative keyword
+// lists, so a campaign_manager (executive_director included) must not reach it.
+func TestSharedNegativeKeywordListsIsAMarketingOpsRead(t *testing.T) {
+	assertMarketingOpsRead(t, sharedNegativeKeywordListsPath, "/projects/p1/google-ads/shared-negative-keyword-lists")
 }
 
 // TestTwitterCustomAudiencesIsAMarketingOpsRead pins the same for the X custom-audience list
@@ -638,41 +650,18 @@ func assertProjectAPIAuthz(t *testing.T, ruleset string) {
 	assertRuleBlockAuthz(t, block, projectAPIRuleID, "campaign_manager")
 }
 
-// accountScopeGuard is the condition under which project-api adds global_marketing_ops to
-// campaign_manager: an account-monitor request carrying any `scope` key (#672).
-const accountScopeGuard = `Request.URL.Path.endsWith("/account-monitor") && "scope" in Request.URL.Query()'`
-
-// assertAccountScopeAuthz pins project-api's two account-scope openfga_check entries (#672):
-// global_marketing_ops, one per slug/UUID branch with that branch's object, each guarded on
-// accountScopeGuard. It returns the block without them, for the campaign_manager pinning.
+// assertAccountScopeAuthz pins that project-api adds NOTHING to campaign_manager for the
+// account monitors' scope=account read (#748): every openfga_check entry in the block checks
+// campaign_manager, and none is conditioned on the request's query or on an /account-monitor
+// path. Before #748 two such entries required global_marketing_ops. It returns the block as is,
+// for assertRuleBlockAuthz's own pinning of the two campaign_manager entries.
 func assertAccountScopeAuthz(t *testing.T, block string) string {
 	t.Helper()
-	var scoped []string
 	for _, e := range openfgaCheckEntries(t, block) {
-		if strings.Contains(e, "Request.URL.Query()") {
-			scoped = append(scoped, e)
+		if !strings.Contains(e, "relation: campaign_manager\n") || strings.Contains(e, "Request.URL.Query") ||
+			strings.Contains(e, "Request.URL.RawQuery") || strings.Contains(e, "account-monitor") {
+			t.Errorf("project-api must check only campaign_manager, with no scope or account-monitor condition (#748):\n%s", e)
 		}
-	}
-	if len(scoped) != 2 {
-		t.Fatalf("project-api must have exactly 2 account-scope openfga_check entries, got %d:\n%s", len(scoped), block)
-	}
-	var slug, uuid bool
-	for _, e := range scoped {
-		if !strings.Contains(e, accountScopeGuard) || !strings.Contains(e, "relation: global_marketing_ops\n") {
-			t.Errorf("account-scope entry must be guarded on %s and check global_marketing_ops:\n%s", accountScopeGuard, e)
-		}
-		switch {
-		case strings.Contains(e, `if: '!Request.URL.Captures.projectId.matches(`) && strings.Contains(e, ".Outputs.project_slug_resolver_contextualizer.uid"):
-			slug = true
-		case strings.Contains(e, `if: 'Request.URL.Captures.projectId.matches(`) && strings.Contains(e, "object: \"project:{{- .Request.URL.Captures.projectId -}}\""):
-			uuid = true
-		default:
-			t.Errorf("account-scope entry must pair its branch guard with that branch's object:\n%s", e)
-		}
-		block = strings.Replace(block, e, "", 1)
-	}
-	if !slug || !uuid {
-		t.Errorf("account-scope entries must cover both the slug and the UUID branch:\n%s", strings.Join(scoped, "\n"))
 	}
 	return block
 }
@@ -965,6 +954,11 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/reddit-ads/pixels/x", false},
 		{"/projects/p1/google-ads/pixels", false},
 		{"/projects/p1/google-ads/conversion-actions/x", false},
+		// The shared negative keyword list picker (#714): a marketing-ops read at the base path
+		// only, and only for google-ads.
+		{"/projects/p1/google-ads/shared-negative-keyword-lists", true},
+		{"/projects/p1/google-ads/shared-negative-keyword-lists/x", false},
+		{"/projects/p1/microsoft-ads/shared-negative-keyword-lists", false},
 		{"/projects/p1/microsoft-ads/conversion-actions", false},
 		{"/projects/p1/connection-google-ads/conversion-actions", false},
 		{"/projects/p1/microsoft-ads/keywords", true},
@@ -1700,53 +1694,20 @@ func TestScrapePortCannotDriftFromServicePort(t *testing.T) {
 	})
 }
 
-// xStatsWarning is a phrase only the X multi-replica warning in templates/NOTES.txt carries.
-const xStatsWarning = "TWITTER_METRICS_ENABLED is on with more than one replica"
-
-// helmNotes renders the chart's NOTES.txt for the given --set arguments and returns it.
+// TestDeploymentAllowsMultipleReplicasForXStatsJobs keeps the X stats-job replica check retired.
 //
-// `helm template` never renders NOTES.txt, and `helm install --dry-run=client` still asks the
-// cluster for its version on Helm v3 (CI's helm), so neither works offline. Instead the chart is
-// copied to a temp dir with one extra template that wraps NOTES.txt's text, read verbatim, in a
-// `define` and renders it as a JSON string. That is the real NOTES.txt against the real helpers
-// and values; only the place the text is printed differs.
-func helmNotes(t *testing.T, sets ...string) string {
-	t.Helper()
-	notes, err := os.ReadFile(filepath.Join(chartDir, "templates", "NOTES.txt"))
-	if err != nil {
-		t.Fatalf("read NOTES.txt: %v", err)
-	}
-	dir := filepath.Join(t.TempDir(), "chart")
-	if err := os.CopyFS(dir, os.DirFS(chartDir)); err != nil {
-		t.Fatalf("copy chart: %v", err)
-	}
-	probe := `{{- define "notesProbe" }}` + string(notes) + "{{- end }}\nnotes: {{ include \"notesProbe\" . | toJson }}\n"
-	if err := os.WriteFile(filepath.Join(dir, "templates", "notes-probe.yaml"), []byte(probe), 0o600); err != nil {
-		t.Fatalf("write NOTES probe: %v", err)
-	}
-	args := []string{"template", dir, "--show-only", "templates/notes-probe.yaml"}
-	for _, s := range sets {
-		args = append(args, "--set", s)
-	}
-	out, err := exec.Command("helm", args...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("helm %v failed: %v\n%s", args, err, out)
-	}
-	return string(out)
-}
-
-// TestDeploymentWarnsOnXStatsJobsWithMultipleReplicas pins that the X stats-job replica check is
-// a WARNING, not a render refusal (#381). The X stats-job features' limits (audience job budget,
-// account pacer) are per process, but a per-account Postgres lease already confines stats-job
-// creation to one pod and nothing polls those paths, while deployments run three replicas: a
-// render-time `fail` would have blocked every ArgoCD sync of this service the moment the flag was
-// turned on, the outage #378 fixed for Reddit.
-//
-// So every case must render the Deployment — carrying the requested spec.replicas, since a guard
-// that clamped the count instead of failing would still be a guard — and NOTES.txt (rendered by
-// helmNotes) must carry the warning exactly when the EFFECTIVE flag is on (set through either
-// env input, or sourced where the template cannot see it) with more than one replica.
-func TestDeploymentWarnsOnXStatsJobsWithMultipleReplicas(t *testing.T) {
+// TWITTER_METRICS_ENABLED gates the X account monitor and the X audience read, which create
+// asynchronous stats jobs on ad accounts shared across foundations (X allows 100 concurrent jobs
+// per account). Their outstanding-job budget used to be per process, so a per-account Postgres
+// lease let one pod create jobs and every other pod answered 503; the chart first refused a
+// multi-replica render with the flag on (which would have blocked every ArgoCD sync of a service
+// deployed at three replicas, the outage #378 fixed for Reddit), then only warned in NOTES.txt
+// (#381). The budget now lives in a ledger every replica shares (postgres.XStatsJobLedger,
+// x_stats_job_slots), so any pod serves the reads and the account-wide total still holds: there
+// is nothing left to warn about. Every case must render the Deployment carrying the requested
+// spec.replicas (a guard that clamps the count is still a guard), and no template may carry the
+// old warning or its helper.
+func TestDeploymentAllowsMultipleReplicasForXStatsJobs(t *testing.T) {
 	if _, err := exec.LookPath("helm"); err != nil {
 		t.Skipf("helm not on PATH; skipping chart guard test: %v", err)
 	}
@@ -1754,50 +1715,48 @@ func TestDeploymentWarnsOnXStatsJobsWithMultipleReplicas(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		set  []string
-		warn bool
 		// wantReplicas is the spec.replicas the render must carry, or 0 for the autoscaling
 		// cases, where replicaCount is left at its default.
 		wantReplicas int
 	}{
-		{"default (flag off, one replica)", nil, false, 1},
-		{"flag on, one replica", []string{on}, false, 1},
-		{"flag off, three replicas", []string{"replicaCount=3"}, false, 3},
-		// The production shape (lfx-v2-argocd sets replicaCount: 3) with the flag turned on: the
-		// render the old guard refused.
-		{"flag on, three replicas", []string{on, "replicaCount=3"}, true, 3},
-		{"flag on, two replicas", []string{on, "replicaCount=2"}, true, 2},
-		{"flag on via extraEnv, two replicas", []string{"app.extraEnv[0].name=TWITTER_METRICS_ENABLED,app.extraEnv[0].value=true", "replicaCount=2"}, true, 2},
-		{"flag from a secret, two replicas", []string{"app.environment.TWITTER_METRICS_ENABLED.value=null", "app.environment.TWITTER_METRICS_ENABLED.valueFrom.secretKeyRef.name=s", "app.environment.TWITTER_METRICS_ENABLED.valueFrom.secretKeyRef.key=k", "replicaCount=2"}, true, 2},
-		{"flag on, autoscaling to four", []string{on, "autoscaling.enabled=true", "autoscaling.maxReplicas=4"}, true, 0},
-		{"flag on, autoscaling with the default max", []string{on, "autoscaling.enabled=true"}, true, 0},
-		{"flag on, autoscaling capped at one", []string{on, "autoscaling.enabled=true", "autoscaling.maxReplicas=1"}, false, 0},
-		// The EFFECTIVE value: extraEnv renders after app.environment and Kubernetes keeps the
-		// last occurrence of a name, so a later "false" switches the flag off and a later "true"
-		// switches it on, whatever app.environment says.
-		{"environment on, extraEnv off, two replicas", []string{on, "app.extraEnv[0].name=TWITTER_METRICS_ENABLED,app.extraEnv[0].value=false", "replicaCount=2"}, false, 2},
-		{"environment off, extraEnv on, two replicas", []string{"app.environment.TWITTER_METRICS_ENABLED.value=false", "app.extraEnv[0].name=TWITTER_METRICS_ENABLED,app.extraEnv[0].value=true", "replicaCount=2"}, true, 2},
-		{"extraEnv on then off, two replicas", []string{"app.extraEnv[0].name=TWITTER_METRICS_ENABLED,app.extraEnv[0].value=true,app.extraEnv[1].name=TWITTER_METRICS_ENABLED,app.extraEnv[1].value=false", "replicaCount=2"}, false, 2},
-		{"environment on, extraEnv from a secret last, two replicas", []string{"app.environment.TWITTER_METRICS_ENABLED.value=false", "app.extraEnv[0].name=TWITTER_METRICS_ENABLED,app.extraEnv[0].valueFrom.secretKeyRef.name=s,app.extraEnv[0].valueFrom.secretKeyRef.key=k", "replicaCount=2"}, true, 2},
+		{"default (flag off, one replica)", nil, 1},
+		{"flag on, one replica", []string{on}, 1},
+		// The production shape (lfx-v2-argocd sets replicaCount: 3) with the flag turned on.
+		{"flag on, three replicas", []string{on, "replicaCount=3"}, 3},
+		{"flag on via extraEnv, two replicas", []string{"app.extraEnv[0].name=TWITTER_METRICS_ENABLED,app.extraEnv[0].value=true", "replicaCount=2"}, 2},
+		{"flag from a secret, two replicas", []string{"app.environment.TWITTER_METRICS_ENABLED.value=null", "app.environment.TWITTER_METRICS_ENABLED.valueFrom.secretKeyRef.name=s", "app.environment.TWITTER_METRICS_ENABLED.valueFrom.secretKeyRef.key=k", "replicaCount=2"}, 2},
+		{"flag on, autoscaling to four", []string{on, "autoscaling.enabled=true", "autoscaling.maxReplicas=4"}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			args := []string{"template", chartDir, "--show-only", "templates/deployment.yaml"}
+			args := []string{"template", chartDir}
 			for _, s := range tc.set {
 				args = append(args, "--set", s)
 			}
 			out, err := exec.Command("helm", args...).CombinedOutput()
 			if err != nil {
-				t.Fatalf("refused %v, but the X replica check must only warn: %v\n%s", tc.set, err, out)
+				t.Fatalf("refused %v, but no X replica guard may exist: %v\n%s", tc.set, err, out)
 			}
 			if tc.wantReplicas != 0 {
 				if want := fmt.Sprintf("replicas: %d", tc.wantReplicas); !strings.Contains(string(out), want) {
 					t.Errorf("rendered %v without %q -- a guard that clamps replicas is still a guard:\n%s", tc.set, want, out)
 				}
 			}
-			notes := helmNotes(t, tc.set...)
-			if got := strings.Contains(notes, xStatsWarning); got != tc.warn {
-				t.Errorf("X multi-replica warning in NOTES for %v = %v, want %v; NOTES:\n%s", tc.set, got, tc.warn, notes)
-			}
 		})
+	}
+	templates, err := os.ReadDir(filepath.Join(chartDir, "templates"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range templates {
+		b, err := os.ReadFile(filepath.Join(chartDir, "templates", e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, retired := range []string{"TWITTER_METRICS_ENABLED is on with more than one replica", `define "lfx-v2-campaign-service.xStatsMultiReplica"`} {
+			if strings.Contains(string(b), retired) {
+				t.Errorf("templates/%s carries the retired X replica check (%q)", e.Name(), retired)
+			}
+		}
 	}
 }
 
@@ -1817,14 +1776,12 @@ func TestDeploymentWarnsOnXStatsJobsWithMultipleReplicas(t *testing.T) {
 // the case sets an explicit replicaCount — that the render actually CARRIES it. Asserting only
 // that helm exits 0 would not keep the guard retired: a reinstated guard keyed above this
 // table's replica counts, or one that quietly clamps spec.replicas to 1 instead of failing,
-// would both pass. (The X stats-job check is a NOTES.txt warning for a different reason: not
-// because multi-replica is correct for X, but because a render refusal blocks ArgoCD outright.
-// While its flag is on, X accepts the non-owner 503s described below; see
-// TestDeploymentWarnsOnXStatsJobsWithMultipleReplicas.) The real fix was a shared ledger keyed
-// by ad account in Postgres (#380, now in place), not a refusal to deploy. Note the two shortcuts
-// that look like fixes and are not — a lease as the X stats jobs use makes non-owner pods refuse,
-// which is intolerable on a user-facing monitor endpoint, and dividing the 45 by the replica
-// count leaves less than the 24 one audience read already needs.
+// would both pass. The real fix was a shared ledger keyed by ad account in Postgres (#380, now in
+// place), not a refusal to deploy — and X's stats jobs later took the same fix in place of their
+// lease (TestDeploymentAllowsMultipleReplicasForXStatsJobs). Note the two shortcuts that look like
+// fixes and are not — a per-account lease makes non-owner pods refuse, which is intolerable on a
+// user-facing endpoint, and dividing the 45 by the replica count leaves less than the 24 one
+// audience read already needs.
 func TestDeploymentAllowsMultipleReplicasForReddit(t *testing.T) {
 	if _, err := exec.LookPath("helm"); err != nil {
 		t.Skipf("helm not on PATH; skipping chart guard test: %v", err)

@@ -51,6 +51,16 @@ type ConversionActionReader interface {
 	ListConversionActions(ctx context.Context, projectID string, platform model.Provider) (res *model.ConversionActions, called bool, err error)
 }
 
+// SharedNegativeKeywordListReader is an OPTIONAL dispatcher capability: list the enabled shared
+// negative keyword lists on the ad account a campaign create for the project would use (#714).
+//
+// A successful call MUST return a non-nil result with a non-nil Lists slice. Lists may hold more
+// entries than the service publishes, so it can report truncation. called reports whether the
+// platform was actually contacted, as ConversionActionReader's does.
+type SharedNegativeKeywordListReader interface {
+	ListSharedNegativeKeywordLists(ctx context.Context, projectID string, platform model.Provider) (res *model.SharedNegativeKeywordLists, called bool, err error)
+}
+
 // AudienceReader is an OPTIONAL dispatcher capability: list every usable audience entry of one
 // kind (#496) on the ad account a campaign create for the project would use.
 //
@@ -80,6 +90,9 @@ const (
 	opListAudiences           = "list_audiences"
 	opListMetaCustomAudiences = "list_meta_custom_audiences"
 )
+
+// opListSharedNegativeKeywordLists is the #714 shared negative keyword list read.
+const opListSharedNegativeKeywordLists = "list_shared_negative_keyword_lists"
 
 // ReadGeoTargetSuggestions runs a geo target search through the platform's dispatcher. A pure
 // read; nothing is persisted.
@@ -184,6 +197,39 @@ func (o *Orchestrator) ReadConversionActions(ctx context.Context, projectID stri
 	return res, nil
 }
 
+// ReadSharedNegativeKeywordLists lists the enabled shared negative keyword lists on the account a
+// create for the project uses (#714), through the platform's dispatcher. A pure read; nothing is
+// persisted.
+//
+// Like ReadConversionActions, and for the same reason, it is NOT refused on a shared-tenancy
+// platform: on Google Ads the answer holds every foundation's lists, so the gateway admits only
+// global_marketing_ops of the project to this route.
+func (o *Orchestrator) ReadSharedNegativeKeywordLists(ctx context.Context, projectID string, platform model.Provider) (*model.SharedNegativeKeywordLists, error) {
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", ErrTargetingLookupUnsupported, platform)
+	}
+	r, ok := d.(SharedNegativeKeywordListReader)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrTargetingLookupUnsupported, platform)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, accountsCallTimeout)
+	defer cancel()
+	start := time.Now()
+	res, called, err := r.ListSharedNegativeKeywordLists(callCtx, projectID, platform)
+	// Recorded only when the platform was reached, as ReadConversionActions does.
+	if called {
+		o.recordUpstream(ctx, platform, opListSharedNegativeKeywordLists, start, err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if res == nil || res.Lists == nil {
+		return nil, fmt.Errorf("%s shared negative keyword list reader returned a nil result with no error", platform)
+	}
+	return res, nil
+}
+
 // ReadAudiences lists every usable audience entry of one kind on the account a create for the
 // project uses, through the platform's dispatcher. A pure read; nothing is persisted.
 //
@@ -256,8 +302,8 @@ func (o *Orchestrator) ReadMetaCustomAudiences(ctx context.Context, projectID st
 	return res, nil
 }
 
-// googleAdsGeoTargetLookup, googleAdsUserListLookup, googleAdsConversionActionLookup and
-// googleAdsAudienceLookup reuse
+// googleAdsGeoTargetLookup, googleAdsUserListLookup, googleAdsConversionActionLookup,
+// googleAdsSharedNegativeKeywordListLookup and googleAdsAudienceLookup reuse
 // classifyDiscoveryError's connection-state arms under their own operation nouns, as the keyword
 // read does.
 var (
@@ -284,6 +330,14 @@ var (
 			"digits only is selected on the connection",
 		operation: "conversion action lookup",
 	}
+	googleAdsSharedNegativeKeywordListLookup = accountDiscovery{
+		provider:    model.ProviderGoogleAds,
+		displayName: "google ads",
+		notUsableRemedy: "check that it is active, that the stored credential is valid json with " +
+			"every field set, that login_customer_id is digits only, and that an account_id of " +
+			"digits only is selected on the connection",
+		operation: "shared negative keyword list lookup",
+	}
 	googleAdsAudienceLookup = accountDiscovery{
 		provider:    model.ProviderGoogleAds,
 		displayName: "google ads",
@@ -302,6 +356,9 @@ const (
 	googleAdsGeoSuggestMax     = 50
 	googleAdsGeoSuggestDefault = 20
 	googleAdsUserListMax       = googleads.MaxUserListRows
+	// googleAdsSharedNegativeKeywordListMax is the cap the shared negative keyword list
+	// description publishes (#714).
+	googleAdsSharedNegativeKeywordListMax = googleads.MaxSharedNegativeKeywordListRows
 	// googleAdsAudienceMax is the cap the audiences description publishes, applied after the
 	// q filter; googleAdsAudienceQueryMaxLen mirrors the q MaxLength.
 	googleAdsAudienceMax         = 500
@@ -493,6 +550,45 @@ func (s *ConnectionService) ListGoogleAdsConversionActions(ctx context.Context, 
 		AccountID:             res.AccountID,
 		ConversionActions:     out,
 		ConversionActionCount: len(out),
+	}, nil
+}
+
+// ListGoogleAdsSharedNegativeKeywordLists lists the enabled shared negative keyword lists on the
+// Google Ads customer a create for this project uses, for the
+// googleAdsConfig.sharedNegativeKeywordLists picker (#714). Capped at
+// googleAdsSharedNegativeKeywordListMax, with truncated set when the dispatcher read more.
+//
+// Resolution and tenancy are ListGoogleAdsConversionActions': the answer is account-wide on a
+// customer every foundation shares, which is why only the LF marketing team may call it (see
+// Orchestrator.ReadSharedNegativeKeywordLists).
+func (s *ConnectionService) ListGoogleAdsSharedNegativeKeywordLists(ctx context.Context, p *conn.ListGoogleAdsSharedNegativeKeywordListsPayload) (*conn.GoogleAdsSharedNegativeKeywordLists, error) {
+	if err := rejectSystemScope(p.ProjectID); err != nil {
+		return nil, err
+	}
+	_, _, orch, err := s.resolveBackendWithOrch(googleAdsSharedNegativeKeywordListLookup.label())
+	if err != nil {
+		return nil, err
+	}
+	res, rerr := orch.ReadSharedNegativeKeywordLists(ctx, p.ProjectID, model.ProviderGoogleAds)
+	if rerr != nil {
+		return nil, s.classifyTargetingLookupError(ctx, p.ProjectID, googleAdsSharedNegativeKeywordListLookup, rerr)
+	}
+	n := min(len(res.Lists), googleAdsSharedNegativeKeywordListMax)
+	out := make([]*conn.GoogleAdsSharedNegativeKeywordList, 0, n)
+	for _, l := range res.Lists[:n] {
+		out = append(out, &conn.GoogleAdsSharedNegativeKeywordList{
+			ResourceName: l.ResourceName,
+			ID:           l.ID,
+			Name:         l.Name,
+			MemberCount:  l.MemberCount,
+			Status:       l.Status,
+		})
+	}
+	return &conn.GoogleAdsSharedNegativeKeywordLists{
+		AccountID: res.AccountID,
+		Lists:     out,
+		ListCount: len(out),
+		Truncated: len(res.Lists) > n,
 	}, nil
 }
 

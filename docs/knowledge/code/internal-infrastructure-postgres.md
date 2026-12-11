@@ -231,6 +231,12 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   deadlocks (Postgres aborts one with `40P01` — observed live when the adopt took the slot lock
   AFTER its brief `FOR UPDATE`; with no adopt lock at all there is no wait edge and no cycle,
   only the unserialized race the lock exists to close).
+  The adopt's check covers an adopt that comes second. For an adopt that comes FIRST, between a
+  create's slot read and its claim of a higher version, `ClaimNewCampaignVersion` takes a
+  `domain.SlotSeen` (the live ids the slot read returned, `live_ids` in
+  `getCampaignByPlatformWithMaxSlotVersionQuery`) and, under the lock, looks for a live row at
+  any other version outside that set (`slotUnseenLiveQuery`); one refuses the claim with
+  `domain.ErrSlotChangedSinceRead` and is handed back (#740).
   The two-int lock form keeps these keys out of the bigint space `hashCampaignID`'s session
   locks use; a hash collision between two slots only serializes them. Nothing does platform I/O
   under the lock.
@@ -286,10 +292,12 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   can run against the contracted schema, including the one a rollback returns to, already takes
   the lock and boots without the index. `000051`'s down re-creates the index with `000022`'s name,
   keys and predicate (no `IF NOT EXISTS`, for `000024`'s down reason) and FAILS, correctly, once a
-  slot holds two live campaigns — which campaign stays live is a data decision. Residual, by
-  design: an adopt that commits FIRST on a slot whose only campaign was just deleted, followed by
-  a `new_version` claim computed from the pre-delete read, leaves the adopted version 1 plus
-  version 2 — ordered, distinct versions, which is what `new_version` asks for. Pinned live by
+  slot holds two live campaigns — which campaign stays live is a data decision. An adopt that
+  commits FIRST on a slot whose only campaign was just deleted, followed by a `new_version` claim
+  computed from the pre-delete read, no longer leaves the adopted version 1 beside version 2: the
+  claim's `SlotSeen` does not hold the adopted row, so it is refused with
+  `domain.ErrSlotChangedSinceRead` (#740, pinned by
+  `TestLiveNewVersionClaimWithSeenRefusesAnAdoptAfterTheSeenCampaignWasDeleted`). Pinned live by
   `TestLiveNewVersionCreatesSlotVersion2` (slot 2 beside slot 1; the latest is what
   `GetCampaignByPlatform` returns), `TestLiveConcurrentSlot1ClaimsHaveOneWinnerAndNoError`,
   `TestLiveConcurrentNewVersionClaims` (a same-version race has one winner and no error; slots
@@ -597,6 +605,14 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   stores NULL `width`/`height`. The down restores `000057`'s list as a validated CHECK, so a rollback
   refuses while any PDF row is stored. `snapshotAssetIDs` also extracts ids under a `documentAssetId`
   key (`snapshotDocumentAssetIDKey`), so a LinkedIn document ad's PDF is guarded like an image.
+
+- `000063` — nullable `creative_assets.role` TEXT (#716) with the named allow-list
+  `creative_assets_role_check CHECK (role IN ('logo', 'image'))`. NULL is "unset" and the CHECK
+  admits it. Expand-only, safe in one release: no default, so no row is rewritten, and an N-1
+  binary's INSERT, which does not name the column, stores NULL. The down drops the constraint
+  then the column, so a rollback discards every recorded role and the plan places every asset
+  by shape alone. Pinned by `TestMigration000063_IsExpandOnly` and, live,
+  `TestCreativeAssets_RoleCheckRejectsUnknown`.
 
 ## Terminal-job retention (`JobRepo.PruneTerminalJobs`)
 
@@ -2453,6 +2469,18 @@ transaction. Seven things are doing work here and each has a failure mode if cha
   new to write, and the FIRST uploader's `created_by` must survive — a re-sender does not
   re-author the asset. `TestCreativeAssetRepo_CreateAsset_IsIdempotentOnChecksum` pins that by
   re-uploading as a second principal and reading `created_by` back.
+- **`role` is the one exception, and it only FILLS (#716).** The conflict arm also sets
+  `role = COALESCE(creative_assets.role, EXCLUDED.role)`: a re-upload of the same bytes fills a
+  role still NULL, never replaces a set one, and never clears one when it carries none. A role is
+  not derived from the bytes, and there is no update endpoint, so this is the only way an asset
+  stored without one gets one; keeping the first set role authoritative stops a second upload of
+  the same file into another slot from re-labelling a logo. The insert stores the model's empty
+  `Role` as NULL (`NULLIF($10::text, '')`), and every read returns `COALESCE(role, '')`, the
+  column sitting between `height` and `created_by` in `creativeAssetCols`. Pinned by
+  `TestCreativeAssetUpsertOnlyFillsAnUnsetRole` (source) and, live,
+  `TestCreativeAssetRepo_CreateAsset_StoresRole` and
+  `TestCreativeAssetRepo_CreateAsset_RoleFillsButNeverOverwrites`. Nothing caches asset
+  metadata or issues an ETag for it, so the fill invalidates nothing.
 - **The parent FK is COMPOSITE, and it is not redundant with the `WHERE EXISTS` gate.** The
   gate protects the API path; `FOREIGN KEY (brief_id, project_id) REFERENCES campaign_briefs
   (id, project_id)` protects the TABLE, from every writer — a worker, a backfill, a psql
@@ -2796,63 +2824,46 @@ it does NOT carry the live predicate. A non-positive limit is refused, not read 
 `TestListRecentProjectPlatformCampaigns_IsScopedBoundedAndOrdered` (SQL text, incl. the
 soft-delete table) and `TestListRecentProjectPlatformCampaigns_Live` (`TEST_DATABASE_URL`).
 
-## `StatsJobLease` — one pod owns X stats jobs per ad account (LFXV2-2665)
+## `XStatsJobLedger` — X's outstanding stats jobs, shared by every replica
 
-`stats_job_lease.go` implements `domain.StatsJobLease` with a SESSION advisory lock per X ad
-account, `pg_try_advisory_lock(statsJobLeaseClass, fnv32a(account))` — the two-int form, a key
-space separate from `ClaimCampaignVersion`'s one-bigint locks — ALL held on ONE dedicated session
-opened with `pgx.ConnectConfig` from the business pool's own config (same DSN, credentials, TLS)
-under its own `statsJobLeaseConnectTimeout` (5s, since the connect holds the lease mutex),
-NOT checked out of the pool: a lease kept for the life of the process must not pin business-pool
-connections (with `pool_max_conns=1` a single owned account would starve every request and the
-readiness probe). **The service holds one Postgres connection beyond its pool while it owns any X
-account.** No migration. Access is serialised by a ONE-SLOT CHANNEL SEMAPHORE that every caller —
-`Own` and `Close` — waits on with its own context (a `pgx.Conn` is not concurrency-safe, and a
-mutex would let one caller's connect/ping/lock hold another past its deadline). An already-ended
-request returns Unavailable right after taking the slot, before any ping. Every database step
-derives from a LEASE context that `Close` cancels. Ownership is tracked by lock KEY, not account
-id: two ids whose 32-bit keys collide share one lock and so one owner on every pod, and an account
-whose key is already held is owned with no lock call — so a lock attempt, and the recovery unlock
-after a failed one, only ever runs for a key this session did not hold before.
-`Own` pings the session on every call, on a DETACHED context with its own 2s timeout so a
-cancelled or expired request cannot make a healthy session look dead; a failed ping on a request
-that has already ended keeps every lease and refuses only that request
-(`ErrStatsJobLeaseUnavailable`). A failed ping with a live caller means the session — and EVERY
-lock on it — may be gone: the session is closed, every account marked not held, and the session
-reopened lazily and each account re-acquired with try-lock on its own next check, never assumed
-(admission control, not fencing: a submission already admitted is not recalled). The lock query
-also runs detached. If it errors for an account this pod does NOT hold, the shared session is NOT
-dropped unless it is actually dead (`recoverFailedLock`): it is pinged, and only a failed ping
-drops it (and every lease); a live session gets `pg_advisory_unlock` for that key — the
-statement may have failed AFTER the lock was granted, and a session lock survives the statement's
-abort — so no untracked lock remains, and only if that unlock also fails is the session dropped.
-That account answers Unavailable; every other lease is kept. Only a lock Postgres reports as held elsewhere is `ErrStatsJobLeaseNotHeld`; no
-database, a connect failure, a failed lock query, an ended request or a closed lease are
-`ErrStatsJobLeaseUnavailable` (same 503, its own fixed text, so an operator is not told another
-pod owns the jobs). `Close` marks the lease closed, cancels the lease context (aborting an
-in-flight `Own`'s database step), and closes the session if it gets the slot within its caller's
-deadline (it runs inside the container's shared shutdown budget, `statsLeaseCloseTimeout`; only a
-context with no deadline gets `lockReleaseTimeout`). If it does not, it returns anyway, and the
-`Own` still holding the slot closes the session on its way out — only the slot holder touches the
-session, so it is closed exactly once. **The release is prompt but not synchronous with
-`Close`:** pgx sends `Terminate` and closes the socket without waiting for the server, and
-Postgres drops the session's advisory locks only as that backend exits, a few milliseconds later.
-In that window the lock is still held, so another pod's try-lock answers `ErrStatsJobLeaseNotHeld`
-— the safe direction; the single-owner guarantee is unaffected, because the closed lease refuses
-every `Own` from the moment `Close` marks it closed. The request-path drop stays detached. `StatsJobLeaseLockKeys`
-exposes the keys as they appear in `pg_locks` (`objsubid` 2). Live tests:
-`dbtest/stats_job_lease_live_test.go` (two leases cannot both own one account; Close hands it
-over — the test polls `pg_locks`, bounded at 5s, until no backend holds the lock on two
-consecutive reads, rather than reading `pg_locks` once right after `Close` (not the closed pid in
-`pg_stat_activity`, which Postgres may reuse); a terminated owner session loses every lease, another pod takes one and the former owner
-refuses it but re-acquires the other on a new session; a cancelled or expired check keeps the
-lock in `pg_locks` and the next live check still owns it; no database is Unavailable; with a
-ONE-connection business pool, three accounts' leases sit on one session and an ordinary
-`Acquire` still succeeds at once). In-package: `TestLiveStatsJobLease_FailedLockForOneAccountKeepsTheOthers`
-(a failure injected after B's lock is granted leaves A on the same backend and no lock for B) and
-`TestStatsJobLease_CloseHonoursTheCallerDeadline`, `TestStatsJobLease_EndedRequestSkipsThePing`,
-`TestStatsJobLease_CloseReturnsWhileAnOwnIsStuck`, `TestStatsJobLease_CloseCancelsAnInFlightOwn`
-and `TestLiveStatsJobLease_CollidingKeysShareOneLock`.
+`x_stats_job_ledger.go` implements `domain.XStatsJobLedger` on `x_stats_job_slots` (migration
+000064): one row per X stats job that may be running on an ad account (`ad_account_id`, `job_id`
+— NULL while reserved, or for a create that may have committed with no usable id — and
+`expires_at`). The X audience read's outstanding-job budget (12 of X's 100 concurrent jobs per
+account) is therefore account-wide across every replica, so ANY pod may create stats jobs. It
+replaced `StatsJobLease` (a session advisory lock per account on one dedicated connection outside
+the pool, LFXV2-2665), which made one pod the owner and every other pod answer 503 — about two
+thirds of requests at the production `replicaCount: 3`. The Reddit report ledger below is the
+design it follows, applied to a COUNT of outstanding jobs rather than a sliding window.
+
+- **Reserve, atomic per account.** One transaction: `pg_try_advisory_xact_lock(class "XSJB",
+  FNV(account))`, then ONE statement (`xStatsJobLedgerReserveSQL`) that counts the account's
+  unexpired rows and inserts `n` (each expiring after `hold`) only when `count + n <= limit`. A
+  refusal returns the count (`Outstanding`). Without the lock concurrent counts all see room and
+  all insert (the mutation the live race kills: 3-6 six-job reads granted instead of 2). The class
+  is not the retired lease's `XSTJ`, which an N-1 pod may still hold during a rollout.
+- **Try, never block.** A Reserve that finds the lock held commits its empty transaction, waits
+  20 ms plus jitter and asks again, all inside the 5 s `xStatsJobLedgerTimeout`
+  (`TestLiveXStatsJobLedger_HeldLockIsRetried`).
+- **Settle** replaces a read's reserved rows with one per job it left running (by id, plus
+  `unknown` anonymous ones) in one statement; no lock, since it can only raise the count when the
+  read left more jobs than it reserved, and those exist on X whatever the ledger says. A
+  successful read settles to nothing. **Abandoned** lists the unexpired named jobs (any replica's)
+  for one X status read; **Finished** deletes the ones X reports finished.
+- **The database's clock** stamps and compares `expires_at` (`clock_timestamp()`); every Reserve
+  prunes up to 500 expired rows of any account (`FOR UPDATE SKIP LOCKED`), so a pod that dies
+  mid-read holds its reservation for at most the hold (`TestLiveXStatsJobLedger_SlotsExpire`).
+- **Fails closed, redacted.** No pool, a failed checkout or statement, or the timeout is an error
+  (through `newSafeDSNError`), and the dispatcher refuses the read with
+  `domain.ErrXStatsJobLedgerUnavailable` before contacting X
+  (`TestXStatsJobLedger_NoPoolFailsClosed`, `TestXStatsJobLedger_UnreachableFailsClosedWithoutTheDSN`,
+  `TestLiveXStatsJobLedger_UnavailableDatabaseFailsClosed`).
+
+Tests (`dbtest/x_stats_job_ledger_live_test.go`): three ledgers on three separate pools race ten
+six-job Reserves each on one account and are granted exactly two (12 slots), every refusal
+reporting 12; a read's reserve, settle, another replica's `Abandoned`/`Finished` and its own
+Reserve; expiry on the database clock; a held lock retried; a closed pool never granting.
+In-package `TestXStatsJobLedger_LiveRaceIsExact` races four pools at budget 12.
 
 ## `KeywordTargetingWriteLock` — one LFX whole-targeting write per ad group (LFXV2-2665)
 
@@ -2860,7 +2871,7 @@ and `TestLiveStatsJobLease_CollidingKeysShareOneLock`.
 whole-object keyword-targeting writes (the removal and the negative-keyword add): a SESSION
 advisory lock `pg_try_advisory_lock(keywordTargetingLockClass, fnv32a(scope))`, class `RKTW` —
 the two-int form, so it shares no key space with `ClaimCampaignVersion`'s one-bigint locks or the
-binding lock, and its class keeps it apart from the X stats-job lease (`XSTJ`). The scope is
+binding lock, and its class keeps it apart from the X stats-job ledger (`XSJB`). The scope is
 `reddit/{account}/ad_groups/{ad group}`; colliding scopes share one lock, which only
 over-serializes. No migration. It is the `ClaimCampaignVersion` mechanism (a pooled connection
 holds the lock for the guarded span; unlock on a detached bounded context; a connection whose
@@ -2891,7 +2902,7 @@ the same cost as a toggle's `ClaimCampaignVersion` (whose own UNCONFIRMED cooldo
 Writes to different ad groups take one slot each; with `pool_max_conns=1` one write holds the
 pool's only connection and every other request waits for it (a second write is refused at its
 deadline). It is bounded by "one request, one ad group, behind a default-off flag", not
-structurally. **A dedicated session, as `StatsJobLease` uses, was not chosen:** one shared session
+structurally. **A dedicated session, as the retired X `StatsJobLease` used, was not chosen:** one shared session
 would serialize every lock, poll and unlock of all in-flight writes through one `pgx.Conn` and
 drop every holder's lock at once when lost; a session per write adds a connect (and TLS
 handshake) to each write and an unbounded number of connections outside `pool_max_conns`. Both

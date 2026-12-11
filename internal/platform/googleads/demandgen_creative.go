@@ -227,6 +227,11 @@ type imageSlot struct {
 	ratioH  int
 	minW    int
 	minH    int
+	// logo marks a row that takes a logo rather than an ad image (#716). It is set on the
+	// row by hand, never derived from jsonKey or label, and ImageSlotCatalog publishes it as
+	// creative.SlotSpec.Logo so the asset plan keeps a logo-role asset in these slots and an
+	// image-role asset out of them. The create path does not read it.
+	logo bool
 }
 
 // demandGenImageSlots is every image slot, in the order the ad payload lists them.
@@ -243,7 +248,7 @@ var demandGenImageSlots = []imageSlot{
 	{label: "Demand Gen square marketing image", jsonKey: "squareMarketingImages", ratioW: 1, ratioH: 1, minW: 300, minH: 300},
 	{label: "Demand Gen portrait marketing image", jsonKey: "portraitMarketingImages", ratioW: 4, ratioH: 5, minW: 480, minH: 600},
 	{label: "Demand Gen tall portrait marketing image", jsonKey: "tallPortraitMarketingImages", ratioW: 9, ratioH: 16, minW: 600, minH: 1067},
-	{label: "Demand Gen logo image", jsonKey: "logoImages", ratioW: 1, ratioH: 1, minW: 128, minH: 128},
+	{label: "Demand Gen logo image", jsonKey: "logoImages", ratioW: 1, ratioH: 1, minW: 128, minH: 128, logo: true},
 }
 
 // logoSlotIndex is the position of the logo slot in demandGenImageSlots. Logos are

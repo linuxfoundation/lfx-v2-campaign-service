@@ -206,8 +206,22 @@ create while a redundant deprecated field is harmless, the client sends it.
 conversion (Google Ads uses micros; Microsoft does not). Input is validated up front:
 budget finite (NaN/Inf rejected) and > 0 and <= `maxBudget`; BOTH Project and EventName
 non-empty (on the SANITIZED value); the composed name (`LFX | Search Campaign | Project |
-Event | [Stage |] Suffix`, `|`-and-control-char sanitized) is length-capped in CHARACTERS, stage
-segment included. `CampaignInput.StageToken` (ToFU / MoFU / BoFU, from the claimed campaign row's
+Event [year] | [Stage |] Suffix | Region`, `|`-and-control-char sanitized) is length-capped in
+CHARACTERS, stage segment included. Since #731 `composeName` puts `CampaignInput.EditionYear` into
+the Event segment when the event name names no year (`nameedition.EventName`) and appends
+`nameregion.OfCodes(GeoTargets)` as the LAST segment, so no earlier segment moves; a name only those
+two additions push past 128 characters keeps the pre-#731 shape (`preEditionName`). The find-first
+checks `campaignLookupNames` in ONE QueryByAccountId read (`findCampaignByNames`, priority order):
+the current name, the same name under every other region that fits 128 characters
+(`nameregion.All` order; the region comes from the request's `geoTargets`, which a retry may
+change; checked even when the current name fell back to the pre-#731 shape for length), then
+`preEditionName`. A campaign found
+under another name is reused under that name, so neither a create in flight across the deploy nor a
+retry whose first country moved region is duplicated; the exact-set geo reconcile then holds a
+reused campaign to the requested countries. Pinned by `TestComposeName_EditionAndRegion`,
+`TestCampaignLookupNames`,
+`TestComposeName_OverTheLimitKeepsTheEarlierShape`, `TestCreateCampaign_EarlierNameReused` and
+`TestCreateCampaign_EarlierNameWithNoIDIsUnconfirmed`. `CampaignInput.StageToken` (ToFU / MoFU / BoFU, from the claimed campaign row's
 funnel stage via the dispatcher — cs-1, migration `000054`) adds the stage segment only for a
 labelled campaign; an unlabelled one composes the exact pre-stage name. The ad-group name never
 carries it.
@@ -316,7 +330,16 @@ create is reached. The ad destination and ad copy are validated UP FRONT in
 userinfo, well-formed query; `redactAdURL` for errors; `validateAdCopy` for the copy), so a
 bad URL/copy fails cleanly `(nil, err)` without orphaning a PAUSED campaign or ad group. The
 ad's `FinalUrls` is the registration URL with LFX `utm_*` params SET (`buildAdFinalURL`
-preserves every other query param). `AlreadyExisted` is true only when the campaign, ad
+preserves every other query param). Since #730 `utm_campaign` is the HubSpot UTM token
+(`CampaignInput.HSToken`) when one is set, else the slug: the dispatcher passes the request's
+top-level `hsToken`, else the brief's stored one. The token is appended after the encoded query
+rather than set through `url.Values`, so an already-encoded token (`KubeCon%20EU%202027`) is
+not escaped a second time; only bytes a query value cannot hold are escaped
+(`hsTokenQueryValue`, which is `utm.HSTokenQueryValue`, shared with the other platforms since #734). Without a token the URL is byte for byte the one built before. Because
+the URL is the ad's idempotency key, a retry whose earlier attempt created the ad under the
+slug URL would miss it under the token URL, so `findAdByFinalURL` also checks the slug URL
+(`earlierAdFinalURLs`) against the same response when the token URL matches nothing, and
+reuses that ad as it is (its URL keeps the slug). `AlreadyExisted` is true only when the campaign, ad
 group, AND ad ALL pre-existed (this run created nothing); creating any level makes it false.
 
 ## Keyword targeting + ad-group bid (MS-4)

@@ -23,9 +23,10 @@ import (
 //
 // A daily cap on a lifetime budget is created with LinkedIn's continuous schedule — no
 // runSchedule.end on the campaign — so the group's end is the only thing that stops it serving.
-// The group is shared by every campaign of an event and project ("Events | <event> | <project>"),
-// and its name is parsed by the data pipeline (#587), so it is not renamed per campaign; these
-// refusals are what keep the group's end and the capped campaign's end the same instant instead.
+// The group is shared by every campaign of a brief ("Events | <event [year]> | <project> | <brief
+// id>" since #721, campaignGroupName; of an event and project before), so it is not renamed per
+// campaign; these refusals are what keep the group's end and the capped campaign's end the same
+// instant instead.
 //
 // Raised before any write, it is also a domain.PreflightRefusal carrying
 // domain.ErrCreateConfigInvalid (a 400 wherever that sentinel is mapped; on the asynchronous

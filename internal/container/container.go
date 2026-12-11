@@ -96,6 +96,11 @@ type briefBackendSetter interface {
 	// without a HubSpot reference block — a silent quality gap, not a failure, which is exactly
 	// the kind that hides from every existing test.
 	SetEmailReferenceSource(*service.EmailReferenceSource)
+
+	// SetIndexWaiter is on this interface for the same reason: the relay that honours X-Sync is
+	// built only once the database is reachable, and a cold-started pod that skipped it would
+	// accept the header and never wait.
+	SetIndexWaiter(domain.IndexWaiter)
 }
 
 // hubspotWizardResolver adapts the HubSpot dispatcher's credential resolution to the
@@ -215,24 +220,18 @@ const dispatchDrainTimeout = 4 * time.Second
 // the difference OUTSIDE ContainerCloseTimeout.
 const cooldownStopTimeout = 250 * time.Millisecond
 
-// statsLeaseCloseTimeout bounds closing the X stats-job lease's dedicated session at shutdown
-// (postgres.StatsJobLease.Close honours the deadline it is given). Small: the close is one
-// Terminate message and a socket close, and a close cut short still drops the session's advisory
-// locks once Postgres notices it is gone.
-const statsLeaseCloseTimeout = 250 * time.Millisecond
-
 // ContainerCloseTimeout is the wall-clock budget for Container.Close: the sweeper-stop
 // wait (sweeperStopTimeout), the index relay's stop wait (relayStopTimeout), the
 // orchestrator drain (dispatchDrainTimeout), its post-cancel grace
 // (service.CancelGracePeriod), the index publisher's connection drain
-// (indexer.DrainTimeout), the UNCONFIRMED lock cooldown stop wait (cooldownStopTimeout),
-// AND the X stats-job lease's session close (statsLeaseCloseTimeout). None of these terms are optional bookkeeping — Close really
+// (indexer.DrainTimeout) AND the UNCONFIRMED lock cooldown stop wait (cooldownStopTimeout).
+// None of these terms are optional bookkeeping — Close really
 // does wait on all of them in sequence, so omitting any one understates the phase and
 // lets the two phases sum PAST DefaultShutdownTimeout, which is exactly the
 // SIGKILL-mid-drain this budget exists to prevent. The server budgets the HTTP-shutdown
 // phase and this container-close phase separately (see HTTPShutdownTimeout), so the
 // total graceful shutdown is a true sum bounded by constants.DefaultShutdownTimeout.
-const ContainerCloseTimeout = sweeperStopTimeout + relayStopTimeout + dispatchDrainTimeout + service.CancelGracePeriod + indexer.DrainTimeout + cooldownStopTimeout + statsLeaseCloseTimeout
+const ContainerCloseTimeout = sweeperStopTimeout + relayStopTimeout + dispatchDrainTimeout + service.CancelGracePeriod + indexer.DrainTimeout + cooldownStopTimeout
 
 // HTTPShutdownTimeout is the wall-clock budget for draining in-flight HTTP
 // handlers before the container is closed. It is whatever remains of the overall
@@ -255,7 +254,7 @@ func init() {
 	// Every term Close actually spends must be inside the budget — including the index
 	// publisher's connection drain, which Close performs after the pool closes.
 	if ContainerCloseTimeout > constants.DefaultShutdownTimeout {
-		panic("ContainerCloseTimeout (sweeper stop + relay stop + dispatch drain + cancel grace + index drain + cooldown stop + stats lease close) exceeds DefaultShutdownTimeout")
+		panic("ContainerCloseTimeout (sweeper stop + relay stop + dispatch drain + cancel grace + index drain + cooldown stop) exceeds DefaultShutdownTimeout")
 	}
 	// The HTTP phase must have a positive budget once the container-close phase
 	// is reserved; otherwise HTTP handlers would get no drain window at all.
@@ -304,10 +303,6 @@ type Container struct {
 	mu   sync.Mutex
 	pool *postgres.Pool
 	orch *service.Orchestrator
-	// statsJobLease is the cross-pod X stats-job lease bound into the X dispatcher
-	// (bindStatsJobLease). Guarded by mu. It holds its leases on ONE dedicated session opened
-	// from the pool's config, outside the pool; Close closes that session.
-	statsJobLease *postgres.StatsJobLease
 
 	// audienceBuilder performs the platform side of an audience build (Snowflake lookups +
 	// HubSpot list creation). Nil when neither is configured, in which case the build endpoint
@@ -338,11 +333,6 @@ type Container struct {
 	// Holding it here (rather than building it per-path) is what guarantees the
 	// two paths share one NATS connection and that Close can shut it down.
 	indexPublisher indexer.Publisher
-
-	// opsChecker, when set, is the global_marketing_ops checker marketingOpsChecker returns instead
-	// of building one over indexPublisher's NATS connection. Tests set it to prove the wiring
-	// without a NATS server; NewContainer never does.
-	opsChecker service.MarketingOpsChecker
 
 	// indexRelay drains the index outbox, delivering messages whose direct publish was lost
 	// (a process that died between the commit and the publish). Nil when there is no database.
@@ -625,30 +615,35 @@ func registerDispatchers(repo *postgres.ConnectionRepo, enc domain.Encryptor, au
 	twitterDispatcher.SetAssetReserver(assets)
 	linkedinDispatcher.SetAssetReserver(assets)
 	googleDispatcher.SetAssetReserver(assets)
+	// HubSpot uploads a stored asset as an email's hero or a newsletter's header image
+	// (hubspotConfig.heroAssetId): the same concrete-pointer guard and the same budget.
+	hubspotDispatcher := dispatch.NewHubSpotDispatcher(repo, enc, audiences, hubspot.WithNAT64Prefixes(nat64...))
+	if creatives != nil {
+		hubspotDispatcher.SetCreativeAssetRepo(creatives)
+	}
+	hubspotDispatcher.SetAssetReserver(assets)
 	return map[model.Provider]service.PlatformDispatcher{
 		model.ProviderRedditAds:    dispatch.NewRedditDispatcher(repo, enc),
 		model.ProviderLinkedInAds:  linkedinDispatcher,
 		model.ProviderMetaAds:      metaDispatcher,
 		model.ProviderTwitterAds:   twitterDispatcher,
 		model.ProviderGoogleAds:    googleDispatcher,
-		model.ProviderHubSpot:      dispatch.NewHubSpotDispatcher(repo, enc, audiences, hubspot.WithNAT64Prefixes(nat64...)),
+		model.ProviderHubSpot:      hubspotDispatcher,
 		model.ProviderMicrosoftAds: microsoftDispatcher,
 	}
 }
 
-// bindStatsJobLease gives the X dispatcher the cross-pod stats-job lease on pool (see
-// domain.StatsJobLease) and records it for Close. Both wiring paths call it with the same pool
-// they built the dispatchers on.
-func (c *Container) bindStatsJobLease(dispatchers map[model.Provider]service.PlatformDispatcher, pool *postgres.Pool) {
+// bindXStatsJobLedger gives the X dispatcher the Postgres ledger its audience read's
+// outstanding-job budget is kept in, shared by every replica (see domain.XStatsJobLedger), so any
+// pod may create X stats jobs while the account-wide total holds. Both wiring paths call it with
+// the pool they built the dispatchers on; until it runs, the X dispatcher refuses every audience
+// read that would create stats jobs (fail closed).
+func bindXStatsJobLedger(dispatchers map[model.Provider]service.PlatformDispatcher, pool *postgres.Pool) {
 	td, ok := dispatchers[model.ProviderTwitterAds].(*dispatch.TwitterDispatcher)
 	if !ok || pool == nil {
 		return
 	}
-	lease := postgres.NewStatsJobLease(pool)
-	td.SetStatsJobLease(lease)
-	c.mu.Lock()
-	c.statsJobLease = lease
-	c.mu.Unlock()
+	td.SetXStatsJobLedger(postgres.NewXStatsJobLedger(pool))
 }
 
 // bindKeywordTargetingWriteLock gives the Reddit and X dispatchers the Postgres advisory lock that
@@ -713,6 +708,10 @@ func (c *Container) bindCreativeAssetSharing(dispatchers map[model.Provider]serv
 		// X arm above records.
 		if gd, ok := dispatchers[model.ProviderGoogleAds].(*dispatch.GoogleAdsDispatcher); ok {
 			gd.SetAssetReserver(c.assetReserver)
+		}
+		// HubSpot holds asset bytes for the one hero or header image a config names.
+		if hd, ok := dispatchers[model.ProviderHubSpot].(*dispatch.HubSpotDispatcher); ok {
+			hd.SetAssetReserver(c.assetReserver)
 		}
 	}
 	if creatives == nil {
@@ -792,7 +791,6 @@ func newAudienceBuilder(repo *postgres.ConnectionRepo, enc domain.Encryptor, cfg
 func (c *Container) newConnectionService(repo domain.ConnectionRepository, enc domain.Encryptor) *service.ConnectionService {
 	s := service.NewConnectionService(repo, enc)
 	s.SetTokenVerifier(c.tokenVerifier)
-	s.SetMarketingOpsChecker(c.marketingOpsChecker())
 	return s
 }
 
@@ -1144,7 +1142,7 @@ func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, 
 	// Must precede newAudienceService below, which reads c.audienceBuilder.
 	c.audienceBuilder, c.snowflakeClient = newAudienceBuilder(repo, enc, cfg)
 	dispatchers := registerDispatchers(repo, enc, audienceRepo, postgres.NewCreativeAssetRepo(pool), nat64Prefixes(c))
-	c.bindStatsJobLease(dispatchers, pool)
+	bindXStatsJobLedger(dispatchers, pool)
 	bindKeywordTargetingWriteLock(dispatchers, pool)
 	bindRedditReportLedger(dispatchers, pool)
 	c.bindCreativeAssetSharing(dispatchers, postgres.NewCreativeAssetRepo(pool))
@@ -1199,6 +1197,7 @@ func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, 
 	// landed. Without this a dropped message is lost, and a terminal write (archiving a
 	// brief) has no later write to repair the index.
 	c.setIndexRelay(c.newIndexRelay(cfg, pool))
+	briefSvc.SetIndexWaiter(c.getIndexRelay())
 
 	// The health service's readiness depends on the database pool (Readyz).
 	c.Service = service.NewCampaignService(pool)
@@ -1230,7 +1229,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			audienceRepo := postgres.NewAudienceRepo(pool)
 			c.audienceBuilder, c.snowflakeClient = newAudienceBuilder(connRepo, enc, cfg)
 			dispatchers := registerDispatchers(connRepo, enc, audienceRepo, postgres.NewCreativeAssetRepo(pool), nat64Prefixes(c))
-			c.bindStatsJobLease(dispatchers, pool)
+			bindXStatsJobLedger(dispatchers, pool)
 			bindKeywordTargetingWriteLock(dispatchers, pool)
 			bindRedditReportLedger(dispatchers, pool)
 			c.bindCreativeAssetSharing(dispatchers, postgres.NewCreativeAssetRepo(pool))
@@ -1292,6 +1291,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			// Same relay as the fast path (see wireLiveBackends). Written under c.mu: this runs
 			// on the init goroutine while Close may be reading the field concurrently.
 			c.setIndexRelay(c.newIndexRelay(cfg, pool))
+			bb.SetIndexWaiter(c.getIndexRelay())
 			// Flip readiness LAST, so /readyz only reports healthy after the brief
 			// service is fully wired (avoids a window where /readyz is OK but brief
 			// routes still 503).
@@ -1520,15 +1520,7 @@ func (c *Container) Close(ctx context.Context) error {
 	postgres.StopCooldownsForShutdown(cooldownStopTimeout)
 	c.mu.Lock()
 	pool := c.pool
-	lease := c.statsJobLease
 	c.mu.Unlock()
-	// Close the X stats-job lease's dedicated session (releasing every lease on it). It sits
-	// outside the pool, so the order relative to pool.Close is not load-bearing; done first so
-	// the leases are released while the process is still orderly. Its own reserved slice of the
-	// shared budget (statsLeaseCloseTimeout), and never longer than the caller's deadline.
-	leaseCtx, leaseCancel := context.WithTimeout(ctx, statsLeaseCloseTimeout)
-	lease.Close(leaseCtx)
-	leaseCancel()
 	if pool != nil {
 		pool.Close()
 	}
@@ -1584,7 +1576,8 @@ func (c *Container) newBriefService(briefs domain.BriefRepository, campaigns dom
 // NATS connection. Without a connection there is nothing to publish to either, so the flag is
 // moot and only logged.
 func (c *Container) newIndexRelay(cfg *config.Config, pool *postgres.Pool) *indexer.Relay {
-	relay := indexer.NewRelay(postgres.NewOutboxRepo(pool), c.rawPublisher(), cfg.IndexerServiceToken)
+	relay := indexer.NewRelay(postgres.NewOutboxRepo(pool), c.rawPublisher(), cfg.IndexerServiceToken).
+		WithSyncWait(cfg.IndexerSyncWait)
 	var conn accesscheck.Requester
 	if np, ok := c.indexPublisher.(*indexer.NATSPublisher); ok && np.Conn() != nil {
 		conn = np.Conn()
@@ -1618,9 +1611,6 @@ func indexRelayResolver(on bool, conn accesscheck.Requester) indexer.ProjectUIDR
 // publisher's NATS connection, or nil when there is none (NATS_URL empty, or a Noop publisher).
 // Nil is safe: BriefService then refuses the inputs that need the check, with 503.
 func (c *Container) marketingOpsChecker() service.MarketingOpsChecker {
-	if c.opsChecker != nil {
-		return c.opsChecker
-	}
 	np, ok := c.indexPublisher.(*indexer.NATSPublisher)
 	if !ok || np.Conn() == nil {
 		return nil

@@ -38,9 +38,12 @@ var _ domain.CreativeAssetRepository = (*CreativeAssetRepo)(nil)
 // whose zero value already MEANS "unknown", so the two representations agree and no scanner has to
 // invent a nil case. 000047's CHECK keeps the pair whole — both set or both NULL — so the
 // coalesced zero can never be a half-known shape.
+//
+// role is NULLABLE too (migration 000063) and is read through a COALESCE to the empty string for the same
+// reason: the model's empty Role already MEANS "unset", which is what NULL stores.
 const creativeAssetCols = `id::text, project_id::text, brief_id::text,
 	mime_type, byte_size, checksum, COALESCE(width, 0), COALESCE(height, 0),
-	created_by, created_at`
+	COALESCE(role, ''), created_by, created_at`
 
 // createCreativeAssetQuery inserts an uploaded image under an ACTIVE parent brief and returns
 // the stored row, resolving a duplicate upload to the existing row.
@@ -107,7 +110,7 @@ const creativeAssetCols = `id::text, project_id::text, brief_id::text,
 // the stored ones, because a matching checksum already means the bytes are identical and the
 // FIRST uploader's created_by must stay — a later re-upload by a different actor does not
 // re-author the asset it merely re-sent. The no-op exists only to make the conflicting row
-// eligible for RETURNING.
+// eligible for RETURNING. The one exception, role, only FILLS a NULL; see the role note below.
 //
 // "No-op" describes the VALUES, not the write: a duplicate upload still takes a row lock and
 // writes a new row version, leaving a dead tuple for autovacuum. On a table of multi-megabyte
@@ -156,21 +159,32 @@ const creativeAssetCols = `id::text, project_id::text, brief_id::text,
 // or a backfill that legitimately has none.
 //
 // The ON CONFLICT arm deliberately does NOT fill in dimensions on a re-upload of an asset stored
-// before 000047. That would make the table insert-only EXCEPT for these two columns, contradicting
-// the immutability the model and 000028 both state, and it would backfill only the assets someone
-// happened to re-upload — an arbitrary subset. The backfill is a separate step by design; see
-// 000047's comment.
+// before 000047. That would backfill only the assets someone happened to re-upload — an arbitrary
+// subset — of a value derived from the bytes, which a separate backfill recovers for every row;
+// see 000047's comment.
+//
+// role (#716) is the ONE column the conflict arm writes, and only to fill it:
+// COALESCE(creative_assets.role, EXCLUDED.role) keeps a stored role whatever the re-upload says,
+// and takes the re-upload's role only while the stored one is NULL. A role is not derived from the
+// bytes — it is what the uploader says the image is for — so the only way an asset stored without
+// one (or before 000063) gets one is a re-upload that carries it; there is no update endpoint.
+// Never overwriting a set role keeps the first answer authoritative: a second upload of the same
+// file into a different slot cannot quietly turn a logo into an ad image. A re-upload with no role
+// binds NULL, so EXCLUDED.role is NULL and the stored value stands either way. role is written as
+// NULLIF of $10 against the empty string: the model's empty Role is "unset", and the column's spelling of that is NULL,
+// which 000063's CHECK admits where an empty string would be refused.
 const createCreativeAssetQuery = `INSERT INTO creative_assets
-		(project_id, brief_id, mime_type, byte_size, checksum, width, height, bytes, created_by)
+		(project_id, brief_id, mime_type, byte_size, checksum, width, height, bytes, created_by, role)
 		SELECT $1, $2, $3, $4, $5,
 			CASE WHEN $6::int > 0 AND $7::int > 0 THEN $6::int END,
 			CASE WHEN $6::int > 0 AND $7::int > 0 THEN $7::int END,
-			$8, $9
+			$8, $9, NULLIF($10::text, '')
 		WHERE EXISTS (
 			SELECT 1 FROM campaign_briefs
 			WHERE id = $2 AND project_id = $1 AND status <> 'archived'
 		)
-		ON CONFLICT (brief_id, checksum) DO UPDATE SET byte_size = creative_assets.byte_size
+		ON CONFLICT (brief_id, checksum) DO UPDATE SET byte_size = creative_assets.byte_size,
+			role = COALESCE(creative_assets.role, EXCLUDED.role)
 		RETURNING ` + creativeAssetCols + `, (xmax = 0) AS inserted`
 
 // creativeAssetQuotaQuery reads a brief's current asset count and total stored bytes, and
@@ -313,7 +327,7 @@ func (r *CreativeAssetRepo) CreateAsset(ctx context.Context, a *model.CreativeAs
 
 	stored, inserted, err := scanCreativeAssetWithInserted(tx.QueryRow(ctx, createCreativeAssetQuery,
 		a.ProjectID, a.BriefID, a.MimeType, a.ByteSize, a.Checksum,
-		a.Width, a.Height, a.Bytes, nullJSON(a.CreatedBy)))
+		a.Width, a.Height, a.Bytes, nullJSON(a.CreatedBy), a.Role))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Reachable only if the brief stopped qualifying between the lock and this insert,
@@ -470,7 +484,7 @@ func (r *CreativeAssetRepo) GetAssetMetadata(ctx context.Context, projectID, bri
 // correct for the first and irrelevant for the second, since the nil id already marks that row
 // as the no-assets sentinel.
 const listCreativeAssetsQuery = `SELECT ca.id::text, ca.mime_type, ca.byte_size, ca.checksum,
-		COALESCE(ca.width, 0), COALESCE(ca.height, 0), ca.created_by, ca.created_at
+		COALESCE(ca.width, 0), COALESCE(ca.height, 0), COALESCE(ca.role, ''), ca.created_by, ca.created_at
 	FROM campaign_briefs b
 	LEFT JOIN creative_assets ca
 		ON ca.brief_id = b.id AND ca.project_id = b.project_id
@@ -506,10 +520,11 @@ func (r *CreativeAssetRepo) ListAssets(ctx context.Context, projectID, briefID s
 			checksum  *string
 			width     int
 			height    int
+			role      string
 			createdBy []byte
 			createdAt *time.Time
 		)
-		if serr := rows.Scan(&id, &mimeType, &byteSize, &checksum, &width, &height, &createdBy, &createdAt); serr != nil {
+		if serr := rows.Scan(&id, &mimeType, &byteSize, &checksum, &width, &height, &role, &createdBy, &createdAt); serr != nil {
 			return nil, 0, 0, fmt.Errorf("list creative assets: scan: %w", serr)
 		}
 		briefFound = true
@@ -526,6 +541,7 @@ func (r *CreativeAssetRepo) ListAssets(ctx context.Context, projectID, briefID s
 			Checksum:  derefString(checksum),
 			Width:     width,
 			Height:    height,
+			Role:      role,
 			CreatedBy: createdBy,
 		}
 		if createdAt != nil {
@@ -766,7 +782,7 @@ func scanCreativeAsset(row pgx.Row) (*model.CreativeAsset, error) {
 	)
 	if err := row.Scan(
 		&a.ID, &a.ProjectID, &a.BriefID, &a.MimeType, &a.ByteSize, &a.Checksum,
-		&a.Width, &a.Height, &createdBy, &a.CreatedAt,
+		&a.Width, &a.Height, &a.Role, &createdBy, &a.CreatedAt,
 	); err != nil {
 		return nil, err
 	}
@@ -783,7 +799,7 @@ func scanCreativeAssetWithBytes(row pgx.Row) (*model.CreativeAsset, error) {
 	)
 	if err := row.Scan(
 		&a.ID, &a.ProjectID, &a.BriefID, &a.MimeType, &a.ByteSize, &a.Checksum,
-		&a.Width, &a.Height, &createdBy, &a.CreatedAt, &a.Bytes,
+		&a.Width, &a.Height, &a.Role, &createdBy, &a.CreatedAt, &a.Bytes,
 	); err != nil {
 		return nil, err
 	}
@@ -806,7 +822,7 @@ func scanCreativeAssetWithInserted(row pgx.Row) (*model.CreativeAsset, bool, err
 	)
 	if err := row.Scan(
 		&a.ID, &a.ProjectID, &a.BriefID, &a.MimeType, &a.ByteSize, &a.Checksum,
-		&a.Width, &a.Height, &createdBy, &a.CreatedAt, &inserted,
+		&a.Width, &a.Height, &a.Role, &createdBy, &a.CreatedAt, &inserted,
 	); err != nil {
 		return nil, false, err
 	}
@@ -819,8 +835,8 @@ var _ domain.ArchivedCreativeAssetPruner = (*CreativeAssetRepo)(nil)
 // archivedAssetPruneLockClass is the first key of the two-int advisory lock one prune batch
 // takes: "CAPR". The two-int form is a separate key space from the one-bigint form
 // ClaimCampaignVersion uses, and the class differs from every other two-int class in this package
-// — campaignSlotLockNamespace ("slot"), keywordTargetingLockClass ("RKTW") and statsJobLeaseClass
-// ("XSTJ") — so none of them can collide.
+// — campaignSlotLockNamespace ("slot"), keywordTargetingLockClass ("RKTW"), redditReportLedgerClass
+// ("RRPT") and xStatsJobLedgerClass ("XSJB") — so none of them can collide.
 const archivedAssetPruneLockClass int32 = 0x43415052
 
 // archivedAssetPruneLockKey is the second key: there is one prune lock for the whole cluster.

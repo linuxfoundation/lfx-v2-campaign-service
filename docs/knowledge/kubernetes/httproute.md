@@ -15,11 +15,11 @@ See [charts/lfx-v2-campaign-service/templates/httproute.yaml](../../../charts/lf
 
 The service serves its API under `/projects/{projectId}/…` (the approved contract —
 every endpoint is nested under a project and gated on that project's
-`campaign_manager` relation, except the Google conversion-action, audience and user lists, the Reddit, Meta and X custom-audience lists, the Microsoft remarketing lists and conversion goals, and the LinkedIn ad-segment and conversion-rule pickers, gated on
+`campaign_manager` relation, except the Google conversion-action, audience, user and shared negative keyword lists, the Reddit, Meta and X custom-audience lists, the Microsoft remarketing lists and conversion goals, and the LinkedIn ad-segment and conversion-rule pickers, gated on
 `global_marketing_ops`).
 `project-service` owns `PathPrefix: /projects/`, and
 the token that distinguishes a campaign-service path (`connection-*`, `briefs`,
-`jobs`, `google-ads/keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions`, `microsoft-ads/keywords|audience|campaign-ref`, `(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience`, `reddit-ads/keywords`, `(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref`, `hubspot`,
+`jobs`, `google-ads/keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions|shared-negative-keyword-lists`, `microsoft-ads/keywords|audience|campaign-ref`, `(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience`, `reddit-ads/keywords`, `(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref`, `hubspot`,
 `audience-builder`, `fetch-event-url`, `send-workflows`)
 sits *after* the variable `{projectId}` — which a `PathPrefix`/`Exact` match cannot
 reach past.
@@ -131,8 +131,8 @@ When `heimdall.enabled`, both rules attach the `heimdall-forward-body` middlewar
 MUST have a matching rule in [ruleset.md](ruleset.md) — a routed request with no
 matching Heimdall rule is rejected. The RuleSet's `project-api` rule covers every
 routed project-nested family except `google-ads/conversion-actions`,
-`google-ads/audiences`, `google-ads/user-lists`, `reddit-ads/custom-audiences`,
-`reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
+`google-ads/audiences`, `google-ads/user-lists`, `google-ads/shared-negative-keyword-lists`,
+`reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
 `linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences` and `meta-ads/lead-forms`, which its
 `marketing-ops-api` rule covers (`linkedin-ads/targeting-entities`, #585, shares the
 `linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities)` branch
@@ -161,8 +161,9 @@ Path extraction is SCOPED to the two FGA-gated rule blocks, `project-api` and
 `marketing-ops-api` (not "any `/projects/` path in the RuleSet"), and
 `TestConversionActionsIsAMarketingOpsRead` pins that `google-ads/conversion-actions` is ruled
 by `marketing-ops-api` alone, on `global_marketing_ops`, and that no rule gates on the ROOT
-project; `TestGoogleAudiencesIsAMarketingOpsRead` and `TestUserListsIsAMarketingOpsRead` pin
-`google-ads/audiences` and `google-ads/user-lists` the same way,
+project; `TestGoogleAudiencesIsAMarketingOpsRead`, `TestUserListsIsAMarketingOpsRead` and
+`TestSharedNegativeKeywordListsIsAMarketingOpsRead` (#714) pin `google-ads/audiences`,
+`google-ads/user-lists` and `google-ads/shared-negative-keyword-lists` the same way,
 `TestLinkedInPickersAreMarketingOpsReads` the two LinkedIn pickers (#552), and
 `TestMetaCustomAudiencesIsAMarketingOpsRead` pins `meta-ads/custom-audiences` (#550)
 (`TestMetaTargetingSearchIsACampaignManagerRead` pins its sibling `meta-ads/targeting-search` to

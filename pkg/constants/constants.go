@@ -52,6 +52,10 @@ const (
 	// Go duration such as "50s". Optional: unset, unparseable or non-positive uses
 	// indexer.DefaultRequestTimeout. It must exceed the indexer's own INDEXER_REQUEST_TIMEOUT.
 	EnvIndexerRequestTimeout = "INDEXER_REQUEST_TIMEOUT"
+	// EnvIndexerSyncWait is how long a write sent with X-Sync: true waits, in total, for the
+	// indexer to confirm its updates, a Go duration such as "10s". Optional: unset, unparseable
+	// or non-positive uses DefaultIndexerSyncWait; above MaxIndexerSyncWait uses the maximum.
+	EnvIndexerSyncWait = "INDEXER_SYNC_WAIT"
 	// EnvDatabaseURL is an optional PostgreSQL connection string (DSN).
 	// Prefer composing from PG* variables when running in-cluster.
 	EnvDatabaseURL = "DATABASE_URL"
@@ -789,10 +793,11 @@ const (
 	EnvLinkedInAdsAccountSelectionEnabled = "LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED"
 
 	// EnvAccountMonitorAccountScopeEnabled opts a deployment IN to the account monitors' scope=account
-	// read (#672): every campaign on a shared ad account, whoever created it, for global_marketing_ops
-	// callers only. Only the exact value "true" enables it; unset or any other value fails closed, and
-	// a scope=account request is refused with 400. It widens the project scoping of
-	// lfx-self-serve-ops#897, so it stays off until that change is agreed.
+	// read (#672): every campaign on a shared ad account, whoever created it, for any campaign_manager
+	// of the project (#748; global_marketing_ops only before that). Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a scope=account request is refused with
+	// 400, so it is the switch that withdraws the read. It widens the project scoping of
+	// lfx-self-serve-ops#897, as agreed on 11 Dec 2026.
 	EnvAccountMonitorAccountScopeEnabled = "ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED"
 
 	// EnvLinkedInAdsTextAdsEnabled opts a deployment IN to linkedInConfig.format "text" (#586):

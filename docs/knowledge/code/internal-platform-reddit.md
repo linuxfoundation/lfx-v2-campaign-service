@@ -615,6 +615,17 @@ were throttled`, with `reddit_429`, `budget_refused` and the first 429's `rate_l
 are `Retry-After` and `X-Ratelimit-*` only, numeric values only (`rateLimitHeaders`, kept on
 `apiError.RateLimit` for a 429). The response body is still never logged.
 
+**Error reason (#703).** `apiError.Error()` is `reddit API <method> <path> -> <status>`, followed,
+when Reddit's error envelope has them, by `(reddit error code <code>; refused fields: <f1>, <f2>)`
+(`apiError.Reason`, `safeErrorReason`). The code and each field name must match an identifier
+shape (`redditErrorCodeRe`, `redditErrorFieldRe`); anything else is dropped, at most
+`redditErrorMaxFields` (8) names are kept, and no message is ever included, because Reddit's
+messages can echo request values such as a `destination_url` query. So a refused campaign POST now
+says which field Reddit refused without exposing the body. `apiError` also implements
+`domain.UpstreamReasonCarrier`, so `DispatchFailureMessage` puts the same reason in the async job
+error: `reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) …`
+(`domain.UpstreamReason` checks its shape again before it is rendered).
+
 **Scope audit (2026-10-05, LFXV2-2665 Track M3).** The read's only scope filter
 (`configured_status` ACTIVE/PAUSED) matches the BFF, so there is no Google-class scope
 defect; five other defects were fixed:
@@ -1109,7 +1120,9 @@ choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as 
 dispatcher reads from the CLAIMED row (never the request), change it for a labelled or later-slot
 campaign without adding a segment: `StageToken` (ToFU / MoFU / BoFU) replaces the fixed `ToFU`,
 and `Tactic` and `SlotToken` (`#<n>` from slot 2 on) are appended to the Targeting segment
-(`Intent retargeting #2`). All three empty composes the legacy name byte for byte. Reddit never
+(`Intent retargeting #2`). All three empty composes the legacy name byte for byte. The region is
+that of the first country `nameregion` lists (#726; the first sub-country location's country when no
+country is targeted), so Spain, Portugal or Ireland is EMEA; `Global` only when none is. Reddit never
 looks a campaign up by name, so a second campaign is never bound to the first. Pinned by
 `TestBuildRedditCampaignName_LabelTokens` and
 `TestCreateCampaign_OverlongLabelledNameRefusedBeforeAnyRequest`; see the dispatch concept for the

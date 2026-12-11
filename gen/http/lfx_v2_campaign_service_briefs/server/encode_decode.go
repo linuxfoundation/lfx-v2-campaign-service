@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -63,6 +64,7 @@ func DecodeCreateBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 		var (
 			projectID   string
 			bearerToken *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -75,10 +77,20 @@ func DecodeCreateBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 		if bearerTokenRaw != "" {
 			bearerToken = &bearerTokenRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewCreateBriefPayload(&body, projectID, bearerToken)
+		payload = NewCreateBriefPayload(&body, projectID, bearerToken, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -140,6 +152,32 @@ func EncodeCreateBriefError(encoder func(context.Context, http.ResponseWriter) g
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateBriefIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCreateBriefIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -589,6 +627,7 @@ func DecodeUpdateBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 			briefID     string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -603,10 +642,20 @@ func DecodeUpdateBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewUpdateBriefPayload(&body, projectID, briefID, bearerToken, ifMatch)
+		payload = NewUpdateBriefPayload(&body, projectID, briefID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -668,6 +717,32 @@ func EncodeUpdateBriefError(encoder func(context.Context, http.ResponseWriter) g
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateBriefIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateBriefIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -779,6 +854,7 @@ func DecodeApproveBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 			briefID     string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 			err         error
 
 			params = mux.Vars(r)
@@ -794,10 +870,20 @@ func DecodeApproveBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) go
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewApproveBriefPayload(projectID, briefID, bearerToken, ifMatch)
+		payload = NewApproveBriefPayload(projectID, briefID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -859,6 +945,32 @@ func EncodeApproveBriefError(encoder func(context.Context, http.ResponseWriter) 
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveBriefIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveBriefIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -963,6 +1075,7 @@ func DecodeDeleteBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 			projectID   string
 			briefID     string
 			bearerToken *string
+			xSync       bool
 			err         error
 
 			params = mux.Vars(r)
@@ -974,10 +1087,20 @@ func DecodeDeleteBriefRequest(mux goahttp.Muxer, decoder func(*http.Request) goa
 		if bearerTokenRaw != "" {
 			bearerToken = &bearerTokenRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewDeleteBriefPayload(projectID, briefID, bearerToken)
+		payload = NewDeleteBriefPayload(projectID, briefID, bearerToken, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -1039,6 +1162,32 @@ func EncodeDeleteBriefError(encoder func(context.Context, http.ResponseWriter) g
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDeleteBriefIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDeleteBriefIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -2505,6 +2654,7 @@ func DecodeAdoptCampaignRequest(mux goahttp.Muxer, decoder func(*http.Request) g
 			projectID   string
 			briefID     string
 			bearerToken *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -2519,10 +2669,20 @@ func DecodeAdoptCampaignRequest(mux goahttp.Muxer, decoder func(*http.Request) g
 		if bearerTokenRaw != "" {
 			bearerToken = &bearerTokenRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewAdoptCampaignPayload(&body, projectID, briefID, bearerToken)
+		payload = NewAdoptCampaignPayload(&body, projectID, briefID, bearerToken, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -2597,6 +2757,32 @@ func EncodeAdoptCampaignError(encoder func(context.Context, http.ResponseWriter)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAdoptCampaignIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAdoptCampaignIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -3536,6 +3722,7 @@ func DecodeUpdateCampaignRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 			campaignID  string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -3552,10 +3739,20 @@ func DecodeUpdateCampaignRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewUpdateCampaignPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch)
+		payload = NewUpdateCampaignPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -3617,6 +3814,32 @@ func EncodeUpdateCampaignError(encoder func(context.Context, http.ResponseWriter
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -3749,6 +3972,7 @@ func DecodeToggleCampaignStatusRequest(mux goahttp.Muxer, decoder func(*http.Req
 			campaignID  string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -3765,10 +3989,20 @@ func DecodeToggleCampaignStatusRequest(mux goahttp.Muxer, decoder func(*http.Req
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewToggleCampaignStatusPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch)
+		payload = NewToggleCampaignStatusPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -3830,6 +4064,32 @@ func EncodeToggleCampaignStatusError(encoder func(context.Context, http.Response
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewToggleCampaignStatusIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewToggleCampaignStatusIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -3962,6 +4222,7 @@ func DecodeUpdateCampaignBudgetRequest(mux goahttp.Muxer, decoder func(*http.Req
 			campaignID  string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -3978,10 +4239,20 @@ func DecodeUpdateCampaignBudgetRequest(mux goahttp.Muxer, decoder func(*http.Req
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewUpdateCampaignBudgetPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch)
+		payload = NewUpdateCampaignBudgetPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -4043,6 +4314,32 @@ func EncodeUpdateCampaignBudgetError(encoder func(context.Context, http.Response
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignBudgetIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignBudgetIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -4175,6 +4472,7 @@ func DecodeUpdateCampaignBidRequest(mux goahttp.Muxer, decoder func(*http.Reques
 			campaignID  string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -4191,10 +4489,20 @@ func DecodeUpdateCampaignBidRequest(mux goahttp.Muxer, decoder func(*http.Reques
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewUpdateCampaignBidPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch)
+		payload = NewUpdateCampaignBidPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -4256,6 +4564,32 @@ func EncodeUpdateCampaignBidError(encoder func(context.Context, http.ResponseWri
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignBidIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignBidIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -4389,6 +4723,7 @@ func DecodeUpdateCampaignTargetingRequest(mux goahttp.Muxer, decoder func(*http.
 			campaignID  string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 
 			params = mux.Vars(r)
 		)
@@ -4409,10 +4744,20 @@ func DecodeUpdateCampaignTargetingRequest(mux goahttp.Muxer, decoder func(*http.
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewUpdateCampaignTargetingPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch)
+		payload = NewUpdateCampaignTargetingPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -4487,6 +4832,32 @@ func EncodeUpdateCampaignTargetingError(encoder func(context.Context, http.Respo
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignTargetingIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignTargetingIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -6261,6 +6632,7 @@ func DecodeDeleteCampaignRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 			campaignID  string
 			bearerToken *string
 			ifMatch     *string
+			xSync       bool
 			err         error
 
 			params = mux.Vars(r)
@@ -6278,10 +6650,20 @@ func DecodeDeleteCampaignRequest(mux goahttp.Muxer, decoder func(*http.Request) 
 		if ifMatchRaw != "" {
 			ifMatch = &ifMatchRaw
 		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
 		if err != nil {
 			return payload, err
 		}
-		payload = NewDeleteCampaignPayload(projectID, briefID, campaignID, bearerToken, ifMatch)
+		payload = NewDeleteCampaignPayload(projectID, briefID, campaignID, bearerToken, ifMatch, xSync)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -6343,6 +6725,32 @@ func EncodeDeleteCampaignError(encoder func(context.Context, http.ResponseWriter
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDeleteCampaignIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDeleteCampaignIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignservicebriefs.InternalServerError
@@ -8013,6 +8421,7 @@ func marshalLfxv2campaignservicebriefsCreativeAssetToCreativeAssetResponseBody(v
 		Checksum:  v.Checksum,
 		Width:     v.Width,
 		Height:    v.Height,
+		Role:      v.Role,
 		Created:   v.Created,
 	}
 
@@ -8477,6 +8886,9 @@ func marshalLfxv2campaignservicebriefsPlatformResultToPlatformResultResponseBody
 			res.Reconcile[i] = marshalLfxv2campaignservicebriefsReconcileIdentifierToReconcileIdentifierResponseBody(val)
 		}
 	}
+	if v.ReusedCampaign != nil {
+		res.ReusedCampaign = marshalLfxv2campaignservicebriefsReusedCampaignToReusedCampaignResponseBody(v.ReusedCampaign)
+	}
 
 	return res
 }
@@ -8502,6 +8914,20 @@ func marshalLfxv2campaignservicebriefsReconcileIdentifierToReconcileIdentifierRe
 			tv := val
 			res.Entries[tk] = tv
 		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsReusedCampaignToReusedCampaignResponseBody
+// builds a value of type *ReusedCampaignResponseBody from a value of type
+// *lfxv2campaignservicebriefs.ReusedCampaign.
+func marshalLfxv2campaignservicebriefsReusedCampaignToReusedCampaignResponseBody(v *lfxv2campaignservicebriefs.ReusedCampaign) *ReusedCampaignResponseBody {
+	res := &ReusedCampaignResponseBody{
+		Status:       v.Status,
+		BudgetAmount: v.BudgetAmount,
+		BudgetType:   v.BudgetType,
+		CreatedAt:    v.CreatedAt,
 	}
 
 	return res

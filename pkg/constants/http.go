@@ -309,3 +309,12 @@ const DefaultReadTimeout = 90 * time.Second
 // 30s is generous for a decode-and-insert that normally completes in well under a second; it is
 // sized to survive a slow database rather than to be tight.
 const UploadHandlerHeadroom = 30 * time.Second
+
+// DefaultIndexerSyncWait is the X-Sync wait when INDEXER_SYNC_WAIT is unset, the
+// indexer-service demo's WAIT_TIMEOUT.
+const DefaultIndexerSyncWait = 10 * time.Second
+
+// MaxIndexerSyncWait bounds INDEXER_SYNC_WAIT, and also the write as a whole: a wait is cut so
+// the request answers within this long of the write starting. LFX One's API client gives up
+// after 30s, so a later answer would reach nobody.
+const MaxIndexerSyncWait = 30 * time.Second

@@ -788,13 +788,15 @@ openssl rand -base64 32
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED.value`).
 - `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` (default unset, i.e. OFF) — opts a
-  deployment IN to `scope=account` on the Google Ads, LinkedIn, Meta, Reddit
-  and X `account-monitor` reads (#672): every campaign on the account, whoever
-  created it, each row carrying `recorded_project_id` (absent when no project
-  records it). Only `global_marketing_ops` may ask for it (gateway rule and a
-  service-side 403). Only the exact value `true` enables it; anything else
-  refuses `scope=account` with a 400. It widens the project scoping of
-  lfx-self-serve-ops#897 and stays off until that change is agreed. The chart
+  deployment IN to `scope=account` on the Google Ads, LinkedIn, Meta, Reddit,
+  X and (since #751) Microsoft `account-monitor` reads (#672): every campaign
+  enabled now on the account, whether or not it served in the window, whoever
+  created it, and no paused one (#751), each row carrying `recorded_project_id`
+  (absent when no project records it). Any `campaign_manager` of the project may ask for it (#748;
+  `global_marketing_ops` only before that). Only the exact value `true` enables
+  it; anything else refuses `scope=account` with a 400, so this flag is the
+  switch that withdraws the read. It widens the project scoping of
+  lfx-self-serve-ops#897, as agreed on 11 Dec 2026. The chart
   sets it to `"false"` (`app.environment.ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED.value`).
 - `LINKEDIN_ADS_TEXT_ADS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.format: "text"` (#586), a LinkedIn Text
@@ -973,14 +975,13 @@ openssl rand -base64 32
   job status, a downloaded gzip results file, segmentation) was
   implemented from X's published documentation and has NOT been
   exercised against a live X Ads account. X's per-campaign metrics read
-  (a synchronous endpoint) is unaffected. Their per-account limits are
-  per process, so at runtime only the pod holding a per-account
-  Postgres advisory lease runs X stats jobs — any other pod answers the
-  audience read 503 and skips monitor report submissions. The chart
-  renders the flag at any replica count and only warns in its
-  `NOTES.txt` above one (#381) — ArgoCD never shows that warning, and
-  at three replicas most X audience reads land on a non-owner pod and
-  503, so run one replica while the flag is on. The chart sets
+  (a synchronous endpoint) is unaffected. Any replica
+  count works: the audience read's per-account budget of outstanding
+  stats jobs (12 of X's 100) is kept in a Postgres ledger every replica
+  shares (`x_stats_job_slots`), so any pod serves the read, and it fails
+  closed (503) when Postgres cannot be asked. The account monitor's jobs
+  are bounded by its saved report in Postgres (one pending report per
+  project, account and window) and collected on any pod. The chart sets
   it to `"false"` (`charts/lfx-v2-campaign-service/values.yaml`); flip
   it only after the contract is verified against a live X ad account.
 

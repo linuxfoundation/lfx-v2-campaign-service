@@ -18,6 +18,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/accesscheck"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // OutboxReader is the outbox slice the relay needs. An interface so the relay is testable
@@ -49,6 +50,16 @@ type RawPublisher interface {
 	PublishRaw(ctx context.Context, objectType, objectID string, payload []byte) error
 	// RequestWait is the longest one PublishRaw can wait for the indexer.
 	RequestWait() time.Duration
+}
+
+// IndexRequester is a publisher that can deliver over request/reply with a caller-chosen wait
+// and sync flag. NATSPublisher implements it; the relay checks for it rather than widening
+// RawPublisher, so a publisher without request/reply needs nothing new.
+type IndexRequester interface {
+	// RequestReplyEnabled reports whether deliveries use the request/reply subject.
+	RequestReplyEnabled() bool
+	// SendIndexRequestWithin delivers one stamped payload, waiting at most wait for the reply.
+	SendIndexRequestWithin(ctx context.Context, objectType, objectID string, payload []byte, wait time.Duration, sync bool) error
 }
 
 // ProjectUIDResolver resolves a project slug to its UID (lfx-v2-project-service's
@@ -133,6 +144,12 @@ type Relay struct {
 	// shorten them.
 	passTimeout time.Duration
 	lease       time.Duration
+
+	// syncWait bounds an X-Sync request's wait (see WithSyncWait).
+	syncWait time.Duration
+	// syncBudget bounds an X-Sync write from its start to its answer: constants.MaxIndexerSyncWait,
+	// a field so a test can shorten it.
+	syncBudget time.Duration
 }
 
 type cachedUID struct {
@@ -150,7 +167,8 @@ func NewRelay(outbox OutboxReader, pub RawPublisher, authorization string) *Rela
 		wait = pub.RequestWait()
 	}
 	pass, lease := relaySizes(wait)
-	return &Relay{outbox: outbox, pub: pub, authorization: authorization, passTimeout: pass, lease: lease}
+	return &Relay{outbox: outbox, pub: pub, authorization: authorization, passTimeout: pass, lease: lease,
+		syncBudget: constants.MaxIndexerSyncWait}
 }
 
 // WithProjectUIDResolver makes the relay key every message's FGA checks on the project UID
@@ -377,7 +395,8 @@ func (r *Relay) stamp(ctx context.Context, payload []byte) ([]byte, error) {
 // The publish runs INSIDE the outbox's claim transaction (as the deliver callback), so the row
 // locks are held across it and no other replica can process the same rows. That is what makes
 // per-object ordering hold across replicas: the publisher's per-object lock is process-local and
-// could never have provided it.
+// could never have provided it. An X-Sync request sending its own rows (WaitForIndex) claims
+// through the same query, so it is held to the same order.
 func (r *Relay) drain(parent context.Context) {
 	ctx, cancel := context.WithTimeout(parent, r.passTimeout)
 	defer cancel()
@@ -470,6 +489,19 @@ func (r *Relay) drainOnce(pass, start context.Context) (published, rejected int,
 			// row and leaves it pending rather than retiring it.
 			return aerr
 		}
+		if rq := r.requester(); rq != nil && m.SyncRequested {
+			return rq.SendIndexRequestWithin(pass, m.ObjectType, m.ObjectID, payload, r.pub.RequestWait(), true)
+		}
 		return r.pub.PublishRaw(pass, m.ObjectType, m.ObjectID, payload)
 	})
+}
+
+// requester returns the publisher as an IndexRequester when it delivers over request/reply,
+// and nil otherwise: the legacy subject has no sync and no completion signal.
+func (r *Relay) requester() IndexRequester {
+	rq, ok := r.pub.(IndexRequester)
+	if !ok || !rq.RequestReplyEnabled() {
+		return nil
+	}
+	return rq
 }

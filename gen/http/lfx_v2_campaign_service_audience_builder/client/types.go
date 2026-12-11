@@ -1815,6 +1815,16 @@ type AudienceLastSentEmailResponseBody struct {
 	// brand-newsletters only, on the newest issue: the brand site or blog the
 	// issue links to, where the next issue's offers and news are found
 	SourceURL *string `form:"source_url,omitempty" json:"source_url,omitempty" xml:"source_url,omitempty"`
+	// brand-newsletters only, on the newest issue: the image module above its
+	// first text block, which a new issue keeps as its header unless replaced.
+	// Absent when the issue opens with text or the draft could not be read.
+	HeaderImage *AudienceHeaderImageResponseBody `form:"header_image,omitempty" json:"header_image,omitempty" xml:"header_image,omitempty"`
+	// brand-newsletters only, on the newest issue: the image modules between its
+	// header and footer, in reading order. They are the next issue's image slots:
+	// a staged issue keeps each unless it supplies an image for that slot
+	// (hubspotConfig.bodyImages). Absent when the issue carries none or the draft
+	// could not be read.
+	BodyImages []*AudienceContentImageResponseBody `form:"body_images,omitempty" json:"body_images,omitempty" xml:"body_images,omitempty"`
 }
 
 // AudienceListBriefResponseBody is used to define fields on response body
@@ -1839,6 +1849,31 @@ type AudienceListBriefResponseBody struct {
 	// which this link's route cannot open. Absence is never itself a statement
 	// about the list: read missing and unresolved for that
 	HubspotURL *string `form:"hubspot_url,omitempty" json:"hubspot_url,omitempty" xml:"hubspot_url,omitempty"`
+}
+
+// AudienceHeaderImageResponseBody is used to define fields on response body
+// types.
+type AudienceHeaderImageResponseBody struct {
+	// The image's hosted URL
+	Src *string `form:"src,omitempty" json:"src,omitempty" xml:"src,omitempty"`
+	// The image's alt text; may be empty
+	Alt *string `form:"alt,omitempty" json:"alt,omitempty" xml:"alt,omitempty"`
+	// Where the image links; may be empty
+	Link *string `form:"link,omitempty" json:"link,omitempty" xml:"link,omitempty"`
+}
+
+// AudienceContentImageResponseBody is used to define fields on response body
+// types.
+type AudienceContentImageResponseBody struct {
+	// The image's hosted URL
+	Src *string `form:"src,omitempty" json:"src,omitempty" xml:"src,omitempty"`
+	// The image's alt text; may be empty
+	Alt *string `form:"alt,omitempty" json:"alt,omitempty" xml:"alt,omitempty"`
+	// Where the image links; may be empty
+	Link *string `form:"link,omitempty" json:"link,omitempty" xml:"link,omitempty"`
+	// Where the image sat among the issue's text blocks: the share of blocks above
+	// it, 0 (above the first) to 1 (below the last)
+	Position *float64 `form:"position,omitempty" json:"position,omitempty" xml:"position,omitempty"`
 }
 
 // AudienceNewsletterBrandResponseBody is used to define fields on response
@@ -6446,6 +6481,18 @@ func ValidateAudienceLastSentEmailResponseBody(body *AudienceLastSentEmailRespon
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.match_reason", *body.MatchReason, []any{"event_name", "subject", "related_words", "brand_only"}))
 		}
 	}
+	if body.HeaderImage != nil {
+		if err2 := validateAudienceHeaderImageResponseBody(body.HeaderImage, "body.header_image"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.BodyImages {
+		if e != nil {
+			if err2 := validateAudienceContentImageResponseBody(e, "body.body_images[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
@@ -6486,6 +6533,18 @@ func validateAudienceLastSentEmailResponseBody(body *AudienceLastSentEmailRespon
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".match_reason", *body.MatchReason, []any{"event_name", "subject", "related_words", "brand_only"}))
 		}
 	}
+	if body.HeaderImage != nil {
+		if err2 := validateAudienceHeaderImageResponseBody(body.HeaderImage, path+".header_image"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.BodyImages {
+		if e != nil {
+			if err2 := validateAudienceContentImageResponseBody(e, path+".body_images[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
@@ -6521,6 +6580,64 @@ func validateAudienceListBriefResponseBody(body *AudienceListBriefResponseBody, 
 	}
 	if body.Unresolved == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("unresolved", path))
+	}
+	return
+}
+
+// ValidateAudienceHeaderImageResponseBody runs the validations defined on
+// audience-header-image
+func ValidateAudienceHeaderImageResponseBody(body *AudienceHeaderImageResponseBody) (err error) {
+	if body.Src == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("src", "body"))
+	}
+	return
+}
+
+// validateAudienceHeaderImageResponseBody checks audience-header-image and
+// reports errors using the path supplied by its caller
+func validateAudienceHeaderImageResponseBody(body *AudienceHeaderImageResponseBody, path string) (err error) {
+	if body.Src == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("src", path))
+	}
+	return
+}
+
+// ValidateAudienceContentImageResponseBody runs the validations defined on
+// audience-content-image
+func ValidateAudienceContentImageResponseBody(body *AudienceContentImageResponseBody) (err error) {
+	if body.Src == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("src", "body"))
+	}
+	if body.Position == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("position", "body"))
+	}
+	if body.Position != nil {
+		if *body.Position < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.position", *body.Position, 0, true))
+		}
+		if *body.Position > 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.position", *body.Position, 1, false))
+		}
+	}
+	return
+}
+
+// validateAudienceContentImageResponseBody checks audience-content-image and
+// reports errors using the path supplied by its caller
+func validateAudienceContentImageResponseBody(body *AudienceContentImageResponseBody, path string) (err error) {
+	if body.Src == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("src", path))
+	}
+	if body.Position == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("position", path))
+	}
+	if body.Position != nil {
+		if *body.Position < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".position", *body.Position, 0, true))
+		}
+		if *body.Position > 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".position", *body.Position, 1, false))
+		}
 	}
 	return
 }

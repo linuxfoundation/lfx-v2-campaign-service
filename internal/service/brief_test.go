@@ -851,13 +851,13 @@ func (r *campaignEditRepo) ListCampaignsForBrief(context.Context, string, string
 func (r *campaignEditRepo) GetCampaignByPlatform(context.Context, string, string, model.Provider, string) (*model.Campaign, error) {
 	return nil, domain.ErrNotFound
 }
-func (r *campaignEditRepo) GetCampaignByPlatformWithMaxSlotVersion(context.Context, string, string, model.Provider, string) (*model.Campaign, int, error) {
-	return nil, 0, domain.ErrNotFound
+func (r *campaignEditRepo) GetCampaignByPlatformWithMaxSlotVersion(context.Context, string, string, model.Provider, string) (*model.Campaign, int, []string, error) {
+	return nil, 0, nil, domain.ErrNotFound
 }
 func (r *campaignEditRepo) ClaimCampaignDispatch(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels) (bool, *model.Campaign, error) {
 	return true, nil, nil
 }
-func (r *campaignEditRepo) ClaimNewCampaignVersion(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels) (bool, *model.Campaign, error) {
+func (r *campaignEditRepo) ClaimNewCampaignVersion(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels, *domain.SlotSeen) (bool, *model.Campaign, error) {
 	return true, nil, nil
 }
 func (r *campaignEditRepo) DeleteDispatchClaim(context.Context, string, model.Provider, string, int, string) error {
@@ -4213,9 +4213,15 @@ func TestGetCampaignMetrics_NoDataInWindowIs409NotAnOutage(t *testing.T) {
 	if !errors.As(err, &conflict) {
 		t.Fatalf("want a 409 ConflictError, got %T: %v", err, err)
 	}
-	// The three causes are indistinguishable upstream, so the message must not commit to one.
-	if !strings.Contains(conflict.Message, "no data for this campaign in the requested window") {
-		t.Errorf("message = %q, want it to report an empty window", conflict.Message)
+	// The three causes are indistinguishable upstream, so the message must not commit to one --
+	// but on the email channel it says them in HubSpot's terms, leading with the unsent draft.
+	if !strings.Contains(conflict.Message, "HubSpot has no send statistics for this email yet") {
+		t.Errorf("message = %q, want the email channel's own wording", conflict.Message)
+	}
+	for _, cause := range []string{"unsent draft", "outside the selected window", "deleted in HubSpot"} {
+		if !strings.Contains(conflict.Message, cause) {
+			t.Errorf("message = %q, want it to still name the cause %q", conflict.Message, cause)
+		}
 	}
 }
 

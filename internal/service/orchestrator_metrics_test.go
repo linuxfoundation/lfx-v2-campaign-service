@@ -416,6 +416,13 @@ func (d upstreamCapableDispatcher) ListConversionActions(context.Context, string
 	return &model.ConversionActions{Actions: []model.ConversionAction{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListSharedNegativeKeywordLists(context.Context, string, model.Provider) (*model.SharedNegativeKeywordLists, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.SharedNegativeKeywordLists{Lists: []model.SharedNegativeKeywordList{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListAudiences(context.Context, string, model.Provider, string) (*model.AudienceResources, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -773,6 +780,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListConversionActions,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadConversionActions(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list shared negative keyword lists",
+			op:   opListSharedNegativeKeywordLists,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadSharedNegativeKeywordLists(ctx, "p1", platform)
 				return err
 			},
 		},
@@ -1440,6 +1455,11 @@ func TestProbeLocalRefusalsCoverTheResolverVocabulary(t *testing.T) {
 		// Never returned alone: noOwnConnection wraps it ALONGSIDE domain.ErrNotFound, which the
 		// gate lists, so every error carrying it is already classified as a local refusal.
 		"ErrConnectionAbsent": "always wrapped together with ErrNotFound, which the gate lists",
+		// Never returned alone: monitorResolver's malformed-system-account defect (#709) wraps it
+		// ALONGSIDE domain.ErrConnectionNotUsable, which the gate lists.
+		"ErrProviderConfigInvalid": "always wrapped together with ErrConnectionNotUsable, which the gate lists",
+		// The same branch's reason for a blank stored id, wrapped the same way.
+		"ErrAccountNotSelected": "always wrapped together with ErrConnectionNotUsable, which the gate lists",
 	}
 
 	src, err := os.ReadFile(filepath.Join("..", "dispatch", "creds.go"))

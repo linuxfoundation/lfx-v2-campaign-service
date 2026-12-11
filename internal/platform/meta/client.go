@@ -34,6 +34,8 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 )
 
 // ---------------------------------------------------------------------------
@@ -2255,27 +2257,6 @@ var metaIneligibleCountries = map[string]bool{
 // and are excluded from API targeting (mirrors REGULATED_COUNTRIES).
 var regulatedCountries = map[string]bool{"SG": true, "TW": true, "KR": true}
 
-// geoToRegion mirrors GEO_TO_REGION.
-var geoToRegion = map[string]string{
-	"US": "NA", "CA": "NA", "MX": "NA",
-	"GB": "EMEA", "DE": "EMEA", "FR": "EMEA", "NL": "EMEA", "SE": "EMEA",
-	"CH": "EMEA", "ES": "EMEA", "IT": "EMEA", "AT": "EMEA", "BE": "EMEA", "IL": "EMEA",
-	"IN": "India",
-	"JP": "APAC", "KR": "APAC", "SG": "APAC", "AU": "APAC", "CN": "APAC", "TW": "APAC", "HK": "APAC",
-	"BR": "LATAM",
-}
-
-func resolveRegion(geoTargets []string) string {
-	if len(geoTargets) == 0 {
-		return "Global"
-	}
-	primary := strings.ToUpper(geoTargets[0])
-	if r, ok := geoToRegion[primary]; ok {
-		return r
-	}
-	return "Global"
-}
-
 // ---------------------------------------------------------------------------
 // Objective / placement / name / UTM builders
 // ---------------------------------------------------------------------------
@@ -2388,13 +2369,15 @@ func objectiveLabel(objective string) string {
 // Tactic or SlotToken) composes the legacy name byte for byte — Targeting "Intent", Funnel "MoFU".
 // A labelled or later-slot input changes only the Targeting segment (tactic and slot token
 // appended) and the Funnel segment (the stage token); neither becomes a segment of its own, and
-// neither touches the Event (2) or Project (7) segments the pipeline joins on.
+// neither touches the Event (2) or Project (7) segments the pipeline joins on. The Region (3)
+// segment is the region of the first country in geoTargets that nameregion lists (#726), Global
+// when none is.
 func buildCampaignName(in CampaignInput, geoTargets []string) string {
 	// Segments are trimmed as well as pipe-stripped: validation TrimSpaces its
 	// checks, so " cncf " passes validation — but the attribution pipeline joins
 	// the Project segment exactly, and a padded slug would not match.
 	event := strings.ReplaceAll(strings.TrimSpace(in.EventName), "|", "-")
-	region := resolveRegion(geoTargets)
+	region := nameregion.OfCodes(geoTargets)
 	objective := objectiveLabel(defaultObjective(strings.ToLower(strings.TrimSpace(in.Objective))))
 	project := strings.ReplaceAll(strings.TrimSpace(in.Project), "|", "-")
 	funnel := "MoFU"
@@ -2460,7 +2443,7 @@ func buildUTMURL(in CampaignInput, variantIndex int) string {
 	// leading/trailing dash in utm_term or a parse failure from a padded URL.
 	base := strings.TrimSpace(in.RegistrationURL)
 
-	utm := metaUTMParams(in, variantIndex)
+	utmParams := metaUTMParams(in, variantIndex)
 
 	// Parse the URL so UTM params merge into the existing query and any fragment
 	// stays at the very end (a fragment must not be pushed after the query).
@@ -2469,14 +2452,14 @@ func buildUTMURL(in CampaignInput, variantIndex int) string {
 		// Fall back to naive concatenation if the URL can't be parsed; this
 		// preserves behavior for inputs that already passed validation.
 		params := url.Values{}
-		for k, v := range utm {
+		for k, v := range utmParams {
 			params.Set(k, v)
 		}
 		sep := "?"
 		if strings.Contains(base, "?") {
 			sep = "&"
 		}
-		return base + sep + params.Encode()
+		return base + sep + utm.EncodeQuery(params, in.HSToken)
 	}
 
 	// Normalize a trailing slash on the PATH only. Trimming the raw URL string
@@ -2487,10 +2470,13 @@ func buildUTMURL(in CampaignInput, variantIndex int) string {
 	}
 
 	q := parsed.Query()
-	for k, v := range utm {
+	for k, v := range utmParams {
 		q.Set(k, v)
 	}
-	parsed.RawQuery = q.Encode()
+	// utm.EncodeQuery writes the HubSpot token as sent rather than through
+	// Encode, which would escape its own escapes a second time (#734). Without a token it is
+	// exactly q.Encode().
+	parsed.RawQuery = utm.EncodeQuery(q, in.HSToken)
 	return parsed.String()
 }
 
@@ -2519,7 +2505,7 @@ func displayMetaUTMURL(in CampaignInput, variantIndex int) string {
 	for k, v := range metaUTMParams(in, variantIndex) {
 		safe.Set(k, v)
 	}
-	u.RawQuery = safe.Encode()
+	u.RawQuery = utm.EncodeQuery(safe, in.HSToken)
 	return u.String()
 }
 

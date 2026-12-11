@@ -179,15 +179,29 @@ func TestValidateGeoTargets(t *testing.T) {
 	}
 }
 
-func TestResolveRegion(t *testing.T) {
-	if r := resolveRegion([]string{"DE", "US"}); r != "EMEA" {
-		t.Errorf("region = %q, want EMEA", r)
-	}
-	if r := resolveRegion([]string{"ZZ"}); r != "Global" {
-		t.Errorf("region = %q, want Global", r)
-	}
-	if r := resolveRegion(nil); r != "Global" {
-		t.Errorf("region = %q, want Global", r)
+// TestBuildCampaignName_Region pins the Region segment (#726): the first country nameregion lists,
+// so a Madrid, Lisbon or Dublin event is EMEA rather than Global.
+func TestBuildCampaignName_Region(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		geo  []string
+		want string
+	}{
+		{"a Madrid event", []string{"ES", "FR"}, "EMEA"},
+		{"Portugal", []string{"PT"}, "EMEA"},
+		{"Poland", []string{"PL"}, "EMEA"},
+		{"Ireland", []string{"IE"}, "EMEA"},
+		{"the first country decides", []string{"DE", "US"}, "EMEA"},
+		{"India keeps its own region", []string{"IN"}, "India"},
+		{"Malaysia", []string{"MY"}, "APAC"},
+		{"Argentina", []string{"AR"}, "LATAM"},
+		{"an unlisted country", []string{"ZZ"}, "Global"},
+		{"no country", nil, "Global"},
+	} {
+		name := buildCampaignName(CampaignInput{EventName: "KubeCon Europe", Project: "cncf", Objective: "traffic"}, tc.geo)
+		if want := "Events | KubeCon Europe | " + tc.want + " | "; !strings.HasPrefix(name, want) {
+			t.Errorf("%s: name = %q, want the prefix %q", tc.name, name, want)
+		}
 	}
 }
 

@@ -9,9 +9,9 @@ import (
 )
 
 // Lookups for the Google Ads create form. googleAdsConfig.geoTargets, audienceSegments,
-// conversionActions and the audience inputs (customAudiences, userInterests, demandGenAudience,
-// performanceMaxAudienceSignal) take raw Google ids; these four reads let a picker offer them
-// instead of making an operator type them. None persists anything.
+// conversionActions, sharedNegativeKeywordLists and the audience inputs (customAudiences,
+// userInterests, demandGenAudience, performanceMaxAudienceSignal) take raw Google ids; these five
+// reads let a picker offer them instead of making an operator type them. None persists anything.
 
 // googleAdsGeoSuggestMax caps the suggestions returned. Google's own suggest answer is short;
 // the cap keeps the response a picker's worth whatever it sends.
@@ -90,6 +90,28 @@ var GoogleAdsConversionActions = Type("google-ads-conversion-actions", func() {
 	Required("account_id", "conversion_actions", "conversion_action_count")
 })
 
+// GoogleAdsSharedNegativeKeywordList is one shared negative keyword list (#714).
+var GoogleAdsSharedNegativeKeywordList = Type("google-ads-shared-negative-keyword-list", func() {
+	Attribute("resource_name", String, "customers/{customerId}/sharedSets/{id}, in exactly the form googleAdsConfig.sharedNegativeKeywordLists accepts (Search only). A list attaches only to campaigns on its own customer, which is the account a Google create for this project uses.", func() {
+		Pattern(`^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$`)
+		Example("customers/8666746580/sharedSets/11223344")
+	})
+	Attribute("id", String, "The shared set id", func() { Example("11223344") })
+	Attribute("name", String, "The list's display name. Not an identifier.", func() { Example("KubeCon brand negatives") })
+	Attribute("member_count", Int64, "How many keywords the list holds, as Google reports it. Absent when Google sent none.", func() { Example(177) })
+	Attribute("status", String, "Always ENABLED: only enabled lists are listed", func() { Example("ENABLED") })
+	Required("resource_name", "id", "name", "status")
+})
+
+// GoogleAdsSharedNegativeKeywordLists is the shared negative keyword list read.
+var GoogleAdsSharedNegativeKeywordLists = Type("google-ads-shared-negative-keyword-lists", func() {
+	Attribute("account_id", String, "The Google Ads customer the lists were read from: the account a Google create for this project uses", func() { Example("8666746580") })
+	Attribute("lists", ArrayOf(GoogleAdsSharedNegativeKeywordList), "The customer's ENABLED NEGATIVE_KEYWORDS shared sets, sorted by name, capped at 500 (see `truncated`). Each resource_name is in exactly the form googleAdsConfig.sharedNegativeKeywordLists accepts (Search only).")
+	Attribute("list_count", Int, "How many lists are in `lists`", func() { Example(1) })
+	Attribute("truncated", Boolean, "True when the customer holds more enabled negative keyword lists than were returned", func() { Example(false) })
+	Required("account_id", "lists", "list_count", "truncated")
+})
+
 // GoogleAdsAudienceResource is one entry of the audience read (#496).
 var GoogleAdsAudienceResource = Type("google-ads-audience-resource", func() {
 	Attribute("resource_name", String, "customers/{customerId}/{customAudiences|combinedAudiences|audiences|userInterests|customInterests}/{id}, in exactly the form the create inputs accept: a custom_audience in googleAdsConfig.customAudiences (Display), an audience in demandGenAudience or performanceMaxAudienceSignal, a user_interest in userInterests (Display), a custom_interest in customAffinities (Display, campaign-level or a displayAdGroups entry). No create input accepts a combined_audience today. The customer is the account a Google create for this project uses.", func() {
@@ -120,7 +142,7 @@ var GoogleAdsAudienceResources = Type("google-ads-audience-resources", func() {
 	Required("account_id", "type", "audiences", "audience_count", "truncated")
 })
 
-// googleAdsLookupMethods declares the four reads inside the connections service. Called from
+// googleAdsLookupMethods declares the five reads inside the connections service. Called from
 // that service's DSL so they share its security scheme and error types.
 func googleAdsLookupMethods() {
 	Method("suggest-google-ads-geo-targets", func() {
@@ -242,6 +264,40 @@ func googleAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/google-ads/conversion-actions")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-google-ads-shared-negative-keyword-lists", func() {
+		Description("List the ENABLED shared negative keyword lists (shared sets of type NEGATIVE_KEYWORDS) on the " +
+			"Google Ads customer a Google create for this project uses, live from GAQL on shared_set, for picking " +
+			"googleAdsConfig.sharedNegativeKeywordLists (#714). Each resource_name is in exactly the form that field " +
+			"accepts; the field is honoured on Search creates only. " +
+			"Credentials resolve as for a create: the project's own connection, or the shared LF system " +
+			"credential when it has none (or when the deployment forces the LF account). " +
+			"The Google Ads customer is shared by every foundation, so the response lists EVERY " +
+			"foundation's negative keyword lists, not only this project's; like list-google-ads-conversion-actions " +
+			"it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not " +
+			"campaign_manager, which also admits a foundation's executive director. Sorted by name, capped at 500 " +
+			"with `truncated` set when the customer holds more. " +
+			"A pure read: the only upstream call is googleAds:search, and nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(GoogleAdsSharedNegativeKeywordLists)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/google-ads/shared-negative-keyword-lists")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)

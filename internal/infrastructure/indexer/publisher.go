@@ -281,7 +281,7 @@ func (p *NATSPublisher) PublishRaw(ctx context.Context, objectType, objectID str
 		defer lock.Unlock()
 	}
 	if p.requestReply {
-		return p.sendIndexRequest(ctx, objectType, payload)
+		return p.sendIndexRequest(ctx, objectType, payload, p.requestTimeout, false)
 	}
 	subject := Subject(objectType)
 	// REQUEST, not Publish. A flush only confirms the bytes reached the broker — it says nothing
@@ -330,24 +330,30 @@ func (p *NATSPublisher) PublishRaw(ctx context.Context, objectType, objectID str
 // ctx must leave a whole wait, checked here rather than only where the relay starts the row:
 // the project UID lookup and the per-object lock run in between. A request ctx cuts short, or
 // whose connection closes mid-wait, is reported as model.ErrIndexDeliveryAbandoned, because the
-// indexer may still apply it.
-func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string, payload []byte) error {
+// indexer may still apply it. So is no reply within a wait shorter than requestTimeout (an X-Sync
+// request's): the indexer has not given up on it yet.
+//
+// sync asks the indexer to refresh before replying. It is set on the request, never stored in
+// the payload: the legacy subject rejects the field.
+func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string, payload []byte, wait time.Duration, sync bool) error {
 	subject := RequestSubject(objectType)
 	req, err := decodeIndexRequest(payload)
 	if err != nil {
 		return fmt.Errorf("indexer: decode outbox payload for %s: %w", subject, err)
 	}
-	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < p.requestTimeout {
+	req.Sync = sync
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < wait {
 		return fmt.Errorf("indexer: %s not sent: %w", subject, errNoRequestBudget)
 	}
-	outcome, err := types.SendIndexRequest(ctx, p.conn, objectType, req, p.requestTimeout)
+	outcome, err := types.SendIndexRequest(ctx, p.conn, objectType, req, wait)
 	switch outcome {
 	case types.Success:
 		return nil
 	case types.Drop:
 		return fmt.Errorf("indexer: %s rejected the message: %w: %s", subject, model.ErrIndexMessageRejected, truncateReply(errText(err)))
 	case types.Retry:
-		if ctx.Err() != nil || errors.Is(err, nats.ErrConnectionClosed) {
+		cutShort := wait < p.requestTimeout && errors.Is(err, context.DeadlineExceeded)
+		if ctx.Err() != nil || errors.Is(err, nats.ErrConnectionClosed) || cutShort {
 			return fmt.Errorf("indexer: %s %w: %w", subject, model.ErrIndexDeliveryAbandoned, err)
 		}
 		// Transient, unexpected, no reply within a full wait, no responders: the result is
@@ -357,6 +363,32 @@ func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string,
 		// An outcome this service does not know is never treated as delivered or dropped.
 		return fmt.Errorf("indexer: %s returned unknown outcome %s: %w", subject, outcome, err)
 	}
+}
+
+// RequestReplyEnabled reports whether deliveries use the indexer's request/reply subject, the
+// only one that replies when a document is applied.
+func (p *NATSPublisher) RequestReplyEnabled() bool { return p.requestReply && p.conn != nil }
+
+// SendIndexRequestWithin delivers one stamped payload over request/reply with a caller-chosen
+// wait, at most the configured request timeout, and sync on the request. The relay uses it for
+// a sync_requested row with the full wait; an X-Sync request uses it with what is left of its
+// own. It takes the per-object lock like PublishRaw and classifies the reply the same way.
+func (p *NATSPublisher) SendIndexRequestWithin(ctx context.Context, objectType, objectID string, payload []byte, wait time.Duration, sync bool) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("indexer: context ended before publish: %w", err)
+	}
+	if p.conn == nil {
+		return errNoConnection
+	}
+	if !p.requestReply {
+		return errRequestReplyOff
+	}
+	if objectID != "" {
+		lock := p.resourceLock(objectID)
+		lock.Lock()
+		defer lock.Unlock()
+	}
+	return p.sendIndexRequest(ctx, objectType, payload, min(wait, p.requestTimeout), sync)
 }
 
 // decodeIndexRequest decodes a stamped outbox payload into the helper's request type.
@@ -417,6 +449,10 @@ var errNoFlushBudget = errors.New("indexer: no flush budget remaining")
 // errNoConnection is returned by PublishRaw when the publisher has no connection, so the relay
 // leaves the row pending rather than retiring an undelivered message.
 var errNoConnection = errors.New("indexer: no NATS connection")
+
+// errRequestReplyOff is returned by SendIndexRequestWithin when deliveries use the legacy
+// subject, which sends no completion signal and rejects a sync field.
+var errRequestReplyOff = errors.New("indexer: request/reply is off")
 
 // Close drains and closes the connection.
 func (p *NATSPublisher) Close() {

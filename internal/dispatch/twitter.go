@@ -257,14 +257,11 @@ type TwitterDispatcher struct {
 	// tests can pin it.
 	settingsNow func() time.Time
 	// audience bounds the stats jobs the audience read creates per ad account (cache,
-	// singleflight, per-account slot); see twitterAudienceGuard. audienceNow is its clock; nil
-	// means the wall clock. A field only so tests can pin it.
+	// singleflight, per-account slot in this process; the outstanding-job budget in the shared
+	// ledger SetXStatsJobLedger binds, across replicas); see twitterAudienceGuard. audienceNow is
+	// its clock; nil means the wall clock. A field only so tests can pin it.
 	audience    *twitterAudienceGuard
 	audienceNow func() time.Time
-	// statsLease makes this pod the single owner of X stats-job creation per ad account
-	// (SetStatsJobLease). nil — no database, and the direct-construction tests — admits every
-	// call: without a database there is nothing to coordinate replicas through.
-	statsLease domain.StatsJobLease
 	// creatives resolves twitterConfig.imageAssetId to image bytes; assets bounds the bytes
 	// concurrent dispatches hold. Both bound by registerDispatchers (SetCreativeAssetRepo,
 	// SetAssetReserver in twitter_creative.go); nil in direct-construction tests, where an
@@ -281,20 +278,14 @@ type TwitterDispatcher struct {
 	targetingCooldown time.Duration
 }
 
-// SetStatsJobLease binds the cross-pod stats-job lease the audience read and the account
-// monitor's report submission must hold before creating X stats jobs. Call once, before serving.
-func (d *TwitterDispatcher) SetStatsJobLease(l domain.StatsJobLease) { d.statsLease = l }
+// SetXStatsJobLedger binds the shared ledger the audience read's outstanding-job budget is kept
+// in (see domain.XStatsJobLedger): the container binds the Postgres one on both wiring paths, so
+// every replica counts every replica's jobs and any pod may serve the read. Until one is bound,
+// every audience read that would create stats jobs is refused (fail closed). A nil l is ignored.
+func (d *TwitterDispatcher) SetXStatsJobLedger(l domain.XStatsJobLedger) { d.audience.bindLedger(l) }
 
-// ownStatsJobs refuses unless this pod holds the stats-job lease for accountID —
-// domain.ErrStatsJobLeaseNotHeld when another pod owns it, domain.ErrStatsJobLeaseUnavailable
-// when ownership could not be established. Called before anything that creates stats jobs, and before any request to X on
-// those paths, so a non-owner pod never contacts X for them.
-func (d *TwitterDispatcher) ownStatsJobs(ctx context.Context, accountID string) error {
-	if d.statsLease == nil {
-		return nil
-	}
-	return d.statsLease.Own(ctx, accountID)
-}
+// XStatsJobLedgerBound reports whether the audience read's shared ledger is bound.
+func (d *TwitterDispatcher) XStatsJobLedgerBound() bool { return d.audience.ledgerBound() }
 
 // NewTwitterDispatcher builds the adapter from the connection repo + encryptor.
 func NewTwitterDispatcher(repo connReader, enc domain.Encryptor, opts ...twitter.Option) *TwitterDispatcher {
@@ -531,7 +522,7 @@ func (d *TwitterDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	// a request-supplied token takes precedence over the brief blobs so it drives the
 	// promoted-tweet utm_campaign instead of being silently ignored (matches the other
 	// dispatchers via the shared envelopeHSToken helper).
-	hsToken, err := twitterHSToken(config, bf)
+	hsToken, err := requestHSToken(config, bf)
 	if err != nil {
 		return nil, notCreated(err) // a wrong-typed hsToken is a caller error (pre-create)
 	}
@@ -571,13 +562,20 @@ func (d *TwitterDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		MaxBid:          plan.amount,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-4): its stored funnel stage and
-		// tactic (model.DispatchLabels) and its slot version, never the request's. A retry of
-		// that row composes the same name; an unlabelled slot-1 row composes its legacy name
-		// byte for byte; slot 2 on gets a "#<n>" token, so it never shares slot 1's name — and
-		// so the client's by-name reuse lookup never binds it to slot 1's campaign.
+		// tactic (model.DispatchLabels) and its slot version, never the request's. Slot 2 on gets
+		// a "#<n>" token, so it never shares slot 1's name — and so the client's by-name reuse
+		// lookup never binds it to slot 1's campaign. The name's Region and Objective segments are
+		// the inputs taken from the request: since #728 the region of GeoTargets' first listed
+		// country, and since #731 the word for the conversion goal (below), so a retry composes the
+		// same name only while both are unchanged. A campaign named with the other goal word, or
+		// an earlier one named Global, or Awareness without the edition year, is still reused (the
+		// client's name fallbacks).
 		StageToken: stageToken,
 		Tactic:     tacticToken,
 		SlotToken:  model.SlotNameToken(model.DispatchSlotVersion(ctx)),
+		// The edition year joins the name's Event segment when the event name has none (#731),
+		// read from the stored brief so a retry composes the same name.
+		EditionYear: briefEditionYear(brief),
 
 		GeoTargets:  tgt.geo,
 		Languages:   tgt.langs,

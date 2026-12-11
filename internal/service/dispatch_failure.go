@@ -114,12 +114,28 @@ func DispatchFailureMessage(p model.Provider, derr error, preCreate bool) string
 		// geo resolve, a portal GET), not from the create itself, so neither sentence claims
 		// the create was refused. 5xx and 429 are the platform declining to answer, which a
 		// retry can clear; any other status is the platform refusing the request.
+		// The platform's own reason, when its client exposes one (domain.UpstreamReason: codes and
+		// field names only, shape-checked), is parenthesised after the status: alone on the 5xx/429
+		// sentence, beside the status inside the 4xx sentence's existing parentheses.
 		if status >= 500 || status == http.StatusTooManyRequests {
-			return fmt.Sprintf("%s answered HTTP %d before anything was created (a retry may succeed); nothing was created", p, status)
+			reason := ""
+			if r, ok := domain.UpstreamReason(derr); ok {
+				reason = " (" + r + ")"
+			}
+			return fmt.Sprintf("%s answered HTTP %d%s before anything was created (a retry may succeed); nothing was created", p, status, reason)
 		}
-		return fmt.Sprintf("%s refused the request (HTTP %d) before anything was created; nothing was created", p, status)
+		return fmt.Sprintf("%s refused the request (HTTP %d%s) before anything was created; nothing was created", p, status, upstreamReasonSuffix(derr))
 	}
 	return genericDispatchFailure
+}
+
+// upstreamReasonSuffix renders domain.UpstreamReason as "; <reason>", or nothing when the chain
+// carries none.
+func upstreamReasonSuffix(err error) string {
+	if r, ok := domain.UpstreamReason(err); ok {
+		return "; " + r
+	}
+	return ""
 }
 
 // reasonSuffix renders unusableConnectionReason's token as " (reason: <token>)", or nothing

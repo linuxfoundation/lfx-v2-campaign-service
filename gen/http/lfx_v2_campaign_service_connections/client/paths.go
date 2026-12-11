@@ -249,6 +249,11 @@ func ListGoogleAdsConversionActionsLfxV2CampaignServiceConnectionsPath(projectID
 	return fmt.Sprintf("/projects/%v/google-ads/conversion-actions", projectID)
 }
 
+// ListGoogleAdsSharedNegativeKeywordListsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-google-ads-shared-negative-keyword-lists HTTP endpoint.
+func ListGoogleAdsSharedNegativeKeywordListsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/google-ads/shared-negative-keyword-lists", projectID)
+}
+
 // ListGoogleAdsAudiencesLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-google-ads-audiences HTTP endpoint.
 func ListGoogleAdsAudiencesLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/google-ads/audiences", projectID)

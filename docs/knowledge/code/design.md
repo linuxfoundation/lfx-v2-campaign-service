@@ -33,7 +33,7 @@ mismatch). PATCH takes a dedicated `AudienceUpdateInput` (all fields optional, n
 immutable `platform`) rather than the create-time `AudienceInput` (where `platform`
 is required) — so a status-only or suppression-only patch is valid without resending
 the immutable platform. Every method is gated on `campaign_manager` at the gateway (except the Google
-conversion-action, audience and user lists, the Reddit, Meta and X custom-audience lists, the Microsoft remarketing lists and conversion goals, and the LinkedIn ad-segment and conversion-rule pickers, gated on `global_marketing_ops`) via `JWTAuth`, which can reject any request with an `Unauthorized` (401, carrying a
+conversion-action, audience, user and shared negative keyword lists, the Reddit, Meta and X custom-audience lists, the Microsoft remarketing lists and conversion goals, and the LinkedIn ad-segment and conversion-rule pickers, gated on `global_marketing_ops`) via `JWTAuth`, which can reject any request with an `Unauthorized` (401, carrying a
 `WWW-Authenticate: Bearer` challenge) — so every brief, audience **and connection** method
 declares `Unauthorized`, and still declares `BadRequest` for payload/path validation,
 regardless of whether it accepts a body. The 401 arrived with LFXV2-3057; before it a
@@ -146,7 +146,7 @@ every method, not just the body-bearing ones, because the cap is global middlewa
 the enum only constrains the DECLARED value — the handler re-sniffs the bytes and stores the
 verified type (see [internal/service](internal-service.md)). It responds `201` when THIS request
 stored the asset and `200` when an identical upload already existed and the stored row was
-returned unchanged — the upload is idempotent on `(brief_id, checksum)`, and an unconditional
+returned, unchanged except that an unset `role` is filled from the request (#716) — the upload is idempotent on `(brief_id, checksum)`, and an unconditional
 `201` told a retrying client it had created something when nothing was created. The two statuses
 are selected by the `created` attribute via `Response(StatusCreated, Tag("created","true"))` plus
 a default `Response(StatusOK)`; both share one body shape. The 201 arm also declares

@@ -22,6 +22,8 @@ import (
 	"golang.org/x/net/idna"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameedition"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/nameregion"
 )
 
 // ---------------------------------------------------------------------------
@@ -100,6 +102,11 @@ type CampaignInput struct {
 	// EventSlug is the URL-safe event identifier used to build the UTM click-through params
 	// appended to the created ad's final URL (utm_campaign), matching the sibling clients.
 	EventSlug string
+	// HSToken is the edition's HubSpot UTM token. When set it is the final URL's utm_campaign in
+	// place of the slug, so HubSpot attributes the click; it is HubSpot's already-encoded form, so
+	// it is appended as it is (hsTokenQueryValue). Empty keeps the slug, and the URL every ad
+	// carried before the token was sent.
+	HSToken string
 	// Project is folded into the composed name alongside EventName. It is the canonical
 	// attribution key the data pipeline parses out of the campaign name.
 	Project string
@@ -122,6 +129,11 @@ type CampaignInput struct {
 	// had before stages existed. Campaign name only: an ad group's name is unique within its
 	// own campaign already.
 	StageToken string
+	// EditionYear (a 19xx or 20xx year) is appended to the name's Event segment when the event
+	// name names no year (#731, nameedition.EventName). The dispatcher reads it from the stored
+	// brief (briefEditionYear), so a retry composes the same name. Empty, or not a year, adds
+	// nothing.
+	EditionYear string
 	// TimeZone is the Microsoft Campaign.TimeZone enum value. Microsoft marks the field
 	// deprecated but still "Add: Required", so it is always sent; when empty,
 	// defaultTimeZone is used. A caller that knows the account's intended zone can pass a
@@ -130,7 +142,7 @@ type CampaignInput struct {
 	// RegistrationURL is the landing page the created Ad points to (its FinalUrls). It
 	// is REQUIRED to create the Ad: Microsoft rejects a responsive search ad with no final
 	// URL. Validated (https/http only, no embedded userinfo) before any create. UTM params
-	// for attribution are appended from EventSlug/Project.
+	// for attribution are appended from HSToken (or EventSlug)/Project.
 	RegistrationURL string
 	// Headlines / Descriptions override the auto-composed responsive-search-ad copy. A
 	// Microsoft responsive search ad REQUIRES 3-15 unique headlines and 2-4 unique
@@ -663,7 +675,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// up-front checks prevent.
 	finalURL := buildAdFinalURL(in)
 	if n := utf8.RuneCountInString(finalURL); n > maxFinalURLRunes {
-		return nil, domain.PreflightRefusalf("microsoft-ads composed ad final URL is %d characters, exceeding the %d limit (shorten the registration URL)", n, maxFinalURLRunes)
+		// The HubSpot token (#730) is part of the composed URL, so name it when one is set.
+		fix := "shorten the registration URL"
+		if hsTokenQueryValue(in.HSToken) != "" {
+			fix = "shorten the registration URL or the hsToken"
+		}
+		return nil, domain.PreflightRefusalf("microsoft-ads composed ad final URL is %d characters, exceeding the %d limit (%s)", n, maxFinalURLRunes, fix)
 	}
 	// Microsoft also derives the ad's DISPLAY domain from the FinalUrls host and caps it at
 	// maxDisplayDomainRunes. A host longer than that passes the FinalUrls length check above
@@ -834,8 +851,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// Step 1: idempotency lookup by the deterministic (case-insensitively unique) name,
 	// so a retry returns the existing campaign instead of hitting the duplicate-name
-	// rejection on the create.
-	existingID, err := c.findCampaignByName(ctx, campaignName)
+	// rejection on the create. Two other names are checked after the current one, in the same
+	// read (campaignLookupNames), so a retry does not create a second paid campaign when its name
+	// differs from the one an earlier attempt composed: the same name under every other region
+	// (the region comes from the request's first listed country, which a retry may change), then
+	// the name an attempt before #731 composed (preEditionName). A campaign found under another
+	// region is then held to the requested countries by the exact-set geo reconcile below.
+	existingID, matchedName, err := c.findCampaignByNames(ctx, campaignLookupNames(in, campaignName))
 	if err != nil {
 		// A CALLER context cancellation/deadline is a clean ABORT: the lookup is a read that
 		// creates nothing, and the create step below never runs, so nothing exists to
@@ -863,7 +885,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		appliedGoalIDs []string
 	)
 	if existingID != "" {
-		steps = append(steps, fmt.Sprintf("Campaign already exists by name: %s (not re-created)", existingID))
+		if matchedName != campaignName {
+			// The campaign keeps the name it was created with; the result reports that one.
+			campaignName = matchedName
+			steps = append(steps, fmt.Sprintf("Campaign already exists under its earlier name %q: %s (not re-created)", matchedName, existingID))
+		} else {
+			steps = append(steps, fmt.Sprintf("Campaign already exists by name: %s (not re-created)", existingID))
+		}
 		campaignID = existingID
 		alreadyExisted = true
 	} else {
@@ -1050,9 +1078,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 					campaignID, strings.Join(conflicts, ", "))
 			}
 			// The reconcile compares the EXACT positive set, not just "is what I asked for a
-			// subset of what is there". composeName does not include GeoTargets — the name is
-			// LFX | Search Campaign | project | event | brief.ID — so the same brief re-run with
-			// a NARROWER geo list reuses the same campaign, and a subset check would find every
+			// subset of what is there". The name carries only the REGION of the first listed
+			// country (#731), not the countries — LFX | Search Campaign | project | event |
+			// brief.ID | region — so the same brief re-run with a NARROWER geo list in the same
+			// region reuses the same campaign, and a subset check would find every
 			// requested id present, attach nothing, and report success for a campaign still
 			// carrying the WIDER previous targeting. That is a campaign spending in countries
 			// nobody approved, reported as correctly targeted: the same class of harm as an
@@ -1189,38 +1218,54 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 // bound; an account with an implausibly large campaign count would fail the read and be
 // reported UNCONFIRMED rather than silently skipping the match.
 func (c *Client) findCampaignByName(ctx context.Context, name string) (string, error) {
+	id, _, err := c.findCampaignByNames(ctx, []string{name})
+	return id, err
+}
+
+// findCampaignByNames is findCampaignByName for several candidate names in priority order (#731:
+// the current name, then the name the campaign had before), read with ONE QueryByAccountId call.
+// It returns the id and name of the first candidate that matches, or "" for both when none does.
+// Every check findCampaignByName makes applies to each candidate in turn, so an unreadable body or
+// a matched name with no usable id is an error (UNCONFIRMED), never a silent "absent".
+func (c *Client) findCampaignByNames(ctx context.Context, names []string) (id, name string, err error) {
 	req := queryCampaignsRequest{
 		AccountId:    json.Number(c.account.AccountID),
 		CampaignType: campaignTypeSearch,
 	}
 	body, err := c.doRequest(ctx, http.MethodPost, "Campaigns/QueryByAccountId", req, true)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	// STREAM the Campaigns array comparing names as we go, rather than Unmarshaling the whole
-	// account campaign set into memory: a malformed (up to 8 MiB) body packed with `{}` entries
-	// would otherwise expand into millions of structs + slice growth, tens of MiB per concurrent
-	// create. lookupCampaignByName decodes element-by-element and keeps only what it needs, while
-	// PRESERVING the omitted-vs-empty distinction (an omitted/null Campaigns field is UNCONFIRMED,
-	// a present-but-empty list is a genuine "absent").
-	id, matched, present, err := lookupCampaignByName(body, name)
-	if err != nil {
-		return "", fmt.Errorf("decode QueryByAccountId response: %w", err)
+	for _, n := range names {
+		// STREAM the Campaigns array comparing names as we go, rather than Unmarshaling the whole
+		// account campaign set into memory: a malformed (up to 8 MiB) body packed with `{}`
+		// entries would otherwise expand into millions of structs + slice growth, tens of MiB per
+		// concurrent create. lookupCampaignByName decodes element-by-element and keeps only what
+		// it needs, while PRESERVING the omitted-vs-empty distinction (an omitted/null Campaigns
+		// field is UNCONFIRMED, a present-but-empty list is a genuine "absent").
+		id, matched, present, err := lookupCampaignByName(body, n)
+		if err != nil {
+			return "", "", fmt.Errorf("decode QueryByAccountId response: %w", err)
+		}
+		if !present {
+			// The body OMITS or nulls the Campaigns field — unreadable, so we can't confirm the
+			// campaign is absent. UNCONFIRMED (verify before create) rather than "absent" (which
+			// would let the paid create run and risk a duplicate).
+			return "", "", fmt.Errorf("QueryByAccountId response omitted the Campaigns field; cannot confirm %q is absent", n)
+		}
+		if matched && id == "" {
+			// The name matched but the id is null/unparseable: the campaign almost certainly
+			// exists (its unique name matched). Reporting "" (absent) would let CreateCampaigns
+			// run and create a DUPLICATE. Error so the caller treats it as UNCONFIRMED (verify
+			// before retry).
+			return "", "", fmt.Errorf("campaign %q found in lookup with no usable id", n)
+		}
+		if id != "" {
+			return id, n, nil
+		}
 	}
-	if !present {
-		// The body OMITS or nulls the Campaigns field — unreadable, so we can't confirm the
-		// campaign is absent. UNCONFIRMED (verify before create) rather than "absent" (which
-		// would let the paid create run and risk a duplicate).
-		return "", fmt.Errorf("QueryByAccountId response omitted the Campaigns field; cannot confirm %q is absent", name)
-	}
-	if matched && id == "" {
-		// The name matched but the id is null/unparseable: the campaign almost certainly exists
-		// (its unique name matched). Reporting "" (absent) would let CreateCampaigns run and
-		// create a DUPLICATE. Error so the caller treats it as UNCONFIRMED (verify before retry).
-		return "", fmt.Errorf("campaign %q found in lookup with no usable id", name)
-	}
-	// id != "" → the match with a usable id; "" with present-empty (no match) → safe to create.
-	return id, nil
+	// No candidate matched in a present list: safe to create.
+	return "", "", nil
 }
 
 // lookupCampaignByName streams the QueryByAccountId response body and returns, WITHOUT
@@ -1548,27 +1593,87 @@ func toMSDate(t time.Time) msDate {
 	return msDate{Month: int(t.Month()), Day: t.Day(), Year: t.Year()}
 }
 
-// composeName builds a deterministic campaign name from the input. The NameSuffix
-// (when supplied) makes it unique+stable per logical campaign so a retry composes the
-// SAME name and findCampaignByName returns the existing campaign rather than
-// double-creating. A stable name is a reliable idempotency key precisely BECAUSE Microsoft
-// rejects a duplicate campaign name (code 1115) — the find-first avoids that rejection on a
-// retry. Mirrors the google-ads composer.
+// composeName builds a deterministic campaign name from the input:
+//
+//	LFX | Search Campaign | <project> | <event [year]> [| <stage>] [| <suffix>] | <region>
+//
+// The NameSuffix (when supplied) makes it unique+stable per logical campaign so a retry composes
+// the SAME name and findCampaignByNames returns the existing campaign rather than double-creating.
+// A stable name is a reliable idempotency key precisely BECAUSE Microsoft rejects a duplicate
+// campaign name (code 1115) — the find-first avoids that rejection on a retry. Mirrors the
+// google-ads composer.
+//
+// Since #731 the Event segment carries the edition year when the event name names none
+// (nameedition.EventName), and the Region segment (nameregion.OfCodes: the region of the first
+// GeoTargets country the shared table lists, Global when none is) is appended LAST, so no earlier
+// segment moves. A name that only those two additions would push past maxCampaignNameRunes keeps
+// the shape it had before (preEditionName), which passed, so no create that went through before
+// is now refused. A campaign created under that earlier shape is still found on a retry:
+// CreateCampaign also looks up preEditionName.
 func composeName(in CampaignInput) string {
+	name := composeNameWith(in, in.EditionYear, nameregion.OfCodes(in.GeoTargets))
+	if utf8.RuneCountInString(name) > maxCampaignNameRunes {
+		if earlier := preEditionName(in); utf8.RuneCountInString(earlier) <= maxCampaignNameRunes {
+			return earlier
+		}
+	}
+	return name
+}
+
+// campaignLookupNames lists, in priority order, the names CreateCampaign's find-first checks
+// (#731): current, then the current name's shape under every other region (nameregion.All order)
+// that fits maxCampaignNameRunes, then preEditionName. A name equal (case-insensitively, as
+// Microsoft compares) to one already listed is left out. The other-region names are checked even
+// when current fell back to preEditionName for length: a retry whose first country moved to a
+// longer region word can fall back while an earlier attempt's shorter-region name fit. The extra names cost nothing: findCampaignByNames checks them all against
+// one account read.
+func campaignLookupNames(in CampaignInput, current string) []string {
+	names := []string{current}
+	add := func(n string) {
+		for _, have := range names {
+			if strings.EqualFold(have, n) {
+				return
+			}
+		}
+		names = append(names, n)
+	}
+	for _, r := range nameregion.All() {
+		// A shape over the limit can never have been created, so it is not looked up.
+		if n := composeNameWith(in, in.EditionYear, r); utf8.RuneCountInString(n) <= maxCampaignNameRunes {
+			add(n)
+		}
+	}
+	add(preEditionName(in))
+	return names
+}
+
+// preEditionName is the name composeName composed before #731, byte for byte: no edition year and
+// no Region segment.
+func preEditionName(in CampaignInput) string {
+	return composeNameWith(in, "", "")
+}
+
+// composeNameWith writes the name with the given edition year in the Event segment and region as
+// the last segment; an empty year or region adds nothing.
+func composeNameWith(in CampaignInput, year, region string) string {
 	parts := []string{"LFX", "Search Campaign"}
 	if p := sanitizeNamePart(in.Project); p != "" {
 		parts = append(parts, p)
 	}
 	if e := sanitizeNamePart(in.EventName); e != "" {
-		parts = append(parts, e)
+		parts = append(parts, nameedition.EventName(e, year))
 	}
 	// The funnel-stage segment of a labelled campaign (cs-1), between the event and the
-	// suffix. Absent on an unlabelled campaign, so its name keeps the exact legacy shape.
+	// suffix. Absent on an unlabelled campaign; the edition year and the Region segment (#731)
+	// apply to every campaign, labelled or not.
 	if st := sanitizeNamePart(in.StageToken); st != "" {
 		parts = append(parts, st)
 	}
 	if s := sanitizeNamePart(in.NameSuffix); s != "" {
 		parts = append(parts, s)
+	}
+	if region != "" {
+		parts = append(parts, region)
 	}
 	return strings.Join(parts, " | ")
 }

@@ -61,7 +61,41 @@ func (c *Client) UploadImage(ctx context.Context, imageURL string) (string, erro
 	return c.uploadFileBytes(ctx, data, contentType, filename)
 }
 
-// MaxUploadedImageBytes caps an image a caller uploads directly (UploadImageBytes), as opposed
+// MaxImageUploadBytes is the largest image UploadImageBytes re-hosts: the same bound the
+// download path applies, so a stored asset and a fetched one are held to one limit.
+const MaxImageUploadBytes = maxImageDownloadBytes
+
+// UploadImageBytes re-hosts an image this service already holds (a creative asset stored
+// through upload-creative-asset) in HubSpot's file manager under /email-staging, and returns
+// the hosted URL. MUTATING (creates a file in the portal).
+//
+// The bytes are sniffed, never trusted: the extension and MIME type come from the image header,
+// exactly as a downloaded image's do, and a format this service does not re-host is refused.
+// The file name is `stem` plus a content hash, so the same image uploads to one file and two
+// different images never share a name in the shared folder.
+func (c *Client) UploadImageBytes(ctx context.Context, data []byte, stem string) (string, error) {
+	if len(data) == 0 {
+		return "", fmt.Errorf("hubspot: UploadImageBytes requires image bytes")
+	}
+	if len(data) > MaxImageUploadBytes {
+		return "", fmt.Errorf("hubspot: image is %d bytes; at most %d are re-hosted", len(data), MaxImageUploadBytes)
+	}
+	if c.creds.PrivateAppToken == "" {
+		return "", fmt.Errorf("hubspot: missing private-app token")
+	}
+	ext, contentType, err := sniffImageFormat(data)
+	if err != nil {
+		return "", err
+	}
+	stem = strings.TrimSpace(stem)
+	if stem == "" {
+		stem = "email_img"
+	}
+	sum := sha256.Sum256(data)
+	return c.uploadFileBytes(ctx, data, contentType, fmt.Sprintf("%s-%x.%s", stem, sum[:6], ext))
+}
+
+// MaxUploadedImageBytes caps an image a caller uploads directly (UploadUserImageBytes), as opposed
 // to one this service downloads (maxImageDownloadBytes). It is far smaller on purpose: the bytes
 // arrive inside a base64 JSON request body that the service decodes before it can authenticate the
 // caller, and that body is bounded at constants.MaxNonUploadRequestBodyBytes (4 MiB). 2 MiB of
@@ -75,7 +109,7 @@ const MaxUploadedImageBytes = 2 << 20
 // thousands of pixels is either corrupt or hostile.
 const maxUploadedImageDimension = 8192
 
-// ErrInvalidImage is returned by UploadImageBytes, before anything is sent to HubSpot, when the
+// ErrInvalidImage is returned by UploadUserImageBytes, before anything is sent to HubSpot, when the
 // bytes are not an image this service re-hosts: empty, over MaxUploadedImageBytes, not a
 // decodable PNG, JPEG or GIF, of a different type than the caller declared, or of an
 // implausible size. It carries no request content, so it is safe to log.
@@ -85,7 +119,7 @@ const maxUploadedImageDimension = 8192
 // IsDefiniteRejection, IsNeverSent or the unconfirmed classification applies to it.
 var ErrInvalidImage = errors.New("hubspot: the image is not a PNG, JPEG or GIF this service re-hosts")
 
-// UploadedImage describes an image UploadImageBytes re-hosted.
+// UploadedImage describes an image UploadUserImageBytes re-hosted.
 type UploadedImage struct {
 	// URL is the HubSpot-hosted CDN URL of the file, the value a hero image is rendered from.
 	URL string
@@ -98,8 +132,8 @@ type UploadedImage struct {
 	Width, Height int
 }
 
-// UploadImageBytes re-hosts image bytes the caller supplied, rather than ones this service fetched
-// from a URL (UploadImage). MUTATING: it creates a PUBLIC_INDEXABLE file in the portal's
+// UploadUserImageBytes re-hosts image bytes a USER supplied, rather than ones this service fetched from a URL
+// (UploadImage) or already holds as a stored creative asset (UploadImageBytes). MUTATING: it creates a PUBLIC_INDEXABLE file in the portal's
 // /email-staging folder.
 //
 // The bytes are validated here, not trusted: an upload is public the moment it lands, so what the
@@ -110,7 +144,7 @@ type UploadedImage struct {
 // It is safe to retry. The file name is derived from the bytes (deriveUploadedImageFilename) and
 // the upload overwrites, so repeating the call for the same image yields the same file and the
 // same URL rather than a second copy; an UNCONFIRMED upload therefore needs no look-before-retry.
-func (c *Client) UploadImageBytes(ctx context.Context, data []byte, declaredType string) (*UploadedImage, error) {
+func (c *Client) UploadUserImageBytes(ctx context.Context, data []byte, declaredType string) (*UploadedImage, error) {
 	if c.creds.PrivateAppToken == "" {
 		return nil, fmt.Errorf("hubspot: missing private-app token")
 	}

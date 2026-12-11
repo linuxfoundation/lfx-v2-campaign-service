@@ -411,7 +411,7 @@ func TestCreateDemandGenCampaign_VideoAdPayload(t *testing.T) {
 		{"assetOperation":{"create":{"resourceName":"customers/1234567890/assets/-2","callToActionAsset":{"callToAction":"SIGN_UP"}}}},
 		{"adGroupAdOperation":{"create":{"adGroup":"customers/1234567890/adGroups/333","status":"PAUSED","ad":{
 			"name":"KubeCon Europe 2026 - Display - Video ad",
-			"finalUrls":["https://events.linuxfoundation.org/kubecon-eu-2026/?utm_campaign=kubecon-eu-2026&utm_content=tlf&utm_medium=display&utm_source=google"],
+			"finalUrls":["https://events.linuxfoundation.org/kubecon-eu-2026/?utm_campaign=kubecon-eu-2026&utm_content=events-kubecon-eu-2026-conv&utm_medium=display&utm_source=google&utm_term=lfx_demandgen-campaign_tlf_kubecon-europe-2026"],
 			"demandGenVideoResponsiveAd":{
 				"headlines":[{"text":"KubeCon NA 2026"}],
 				"longHeadlines":[{"text":"Join the cloud native community in Salt Lake City"}],

@@ -375,7 +375,7 @@ func validatePromotionExtensions(in CampaignInput, medium string) ([]assetCreate
 			return nil, err
 		}
 
-		finalURL, err := buildTaggedFinalURL(fmt.Sprintf("promotion extension %q destination URL", target), medium, p.FinalURL, in.EventSlug, in.EventName, in.Project, in.utmCampaignFallback())
+		finalURL, err := buildTaggedFinalURL(fmt.Sprintf("promotion extension %q destination URL", target), p.FinalURL, in.finalURLTags(medium, utmContentPromotion))
 		if err != nil {
 			return nil, fmt.Errorf("google-ads promotion extension %d is unservable: %w", i, err)
 		}
@@ -463,7 +463,7 @@ func validatePriceExtensions(in CampaignInput, medium string) ([]assetCreate, er
 				row.Unit = u
 			}
 
-			finalURL, err := buildTaggedFinalURL(label+" destination URL", medium, o.FinalURL, in.EventSlug, in.EventName, in.Project, in.utmCampaignFallback())
+			finalURL, err := buildTaggedFinalURL(label+" destination URL", o.FinalURL, in.finalURLTags(medium, utmContentPrice))
 			if err != nil {
 				return nil, fmt.Errorf("google-ads %s is unservable: %w", label, err)
 			}

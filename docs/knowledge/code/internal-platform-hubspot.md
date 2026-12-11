@@ -685,6 +685,60 @@ there is then nothing to keep, and the caller decides whether to rebuild instead
 verified by the same `verifyContentSaved` (every placed key, and this write's marker on
 `staging_body`). Tests: `content_chrome_test.go`.
 
+`ReplaceEmailBodyInput.HeaderImage` (optional; its `Src` is a URL HubSpot already hosts) is the
+one change the writer makes to the kept header: the image the draft opens with is REPLACED IN
+PLACE (`replaceImageWidget`), so the brand's header keeps its section, its padding and its module
+settings while the file, the link and (when given) the alt text change; the stored width is reset
+to the content column's (`emailContentWidth`) and the height dropped, so the editor measures the
+new file instead of fitting it into the old one's box. A draft that opens with text gets one image
+section ahead of the content (`headerImageWidget`, key `staging_header_image`, built from the
+hero's `addHeroSection` shape). `KeptChrome.HeaderReplaced` says which happened, and
+`KeptChrome.HeaderImage` is then the written image. nil keeps the draft's own header untouched.
+Tests: `content_chrome_header_test.go`.
+
+**Image slots** (`content_images.go`). The images between the previous issue's header and footer
+are NOT dropped with its text: each is a slot, numbered in reading order, and the staged draft
+keeps the module in its slot (byte for byte, in its own section when that section held nothing
+else) unless `ReplaceEmailBodyInput.BodyImages[slot-1]` supplies an image, which is written into
+that module by `replaceImageWidget` (settings kept, size reset) or, for a slot past the previous
+issue's images, as a new module (`bodyImageWidget`, key `staging_image_N`). Where a slot sits in
+the new text is said by a slot line in the body, a top-level paragraph reading `[Image N]` or
+`[Image N: caption]` (`imageSlotMarker`, `splitAtImageSlots`), which the newsletter surface writes
+into the generated copy and the operator can move or delete; a body with slot lines is taken at
+its word, so a previous image whose line was removed is left out (`KeptChrome.BodyImagesDropped`),
+and an image supplied for a slot the body did not place goes after the text, ahead of the button.
+A body with no slot line at all places each previous image at its old relative position among
+the text blocks (`planContentLayout`). `KeptChrome.BodyImages` lists what each slot holds (kept
+or `Replaced`); kept modules are placed but not written, so they are not in `ContentKeys`.
+A written slot's key is `imageSlotKey`'s `staging_image_N`, unless that key is taken: a previous
+issue staged here carries keys of that shape numbered by ITS slots, and a kept image keeps its key,
+so when that issue dropped or reordered slots the plain key can belong to a kept image. A taken key
+gets a letter suffix (`staging_image_2_a`), and the section ids follow the key, so no two sections
+place one widget. `headerEndIndex` reads a `staging_image_` module (`isSlotImageKey`) as content,
+never header: an issue with no header whose body opened with `[Image 1]` would otherwise hand that
+image to the next issue as its header. The reader uses the SAME function: `draftHeaderImage`
+(behind `LeadingHeaderImage` and `NewestIssueHints`) is the image `headerEndIndex` reports for the
+sections above the footer run, so a slot image, an image sharing its section with text, an image
+beside text in a two-column row and a second image are content on both sides, and the picker can
+never offer as "last issue's header" anything the writer would not keep as the header. A KEPT image under a key this service
+did not write (a hand-built issue's module) that the body places above every text block of a draft
+with no header image is re-keyed into the slot family (`imageSlotSection`, `aboveText`), for the
+same reason; anywhere else a kept image keeps its key. A body that goes through the full rebuild
+instead (`RebuildEmailContentInput.ImageSlots`) has its slots written as image modules of the same
+family (`addSlottedBodySections`), so the next issue reads them as slots too; `UnfilledImageSlots`
+counts the slot lines it had to leave out.
+What counts as a newsletter body is ONE rule, `HasNewsletterContent`: visible text outside the
+slot lines, or at least one `[Image N]` line. A body of slot lines alone is valid (the issue is
+its images; the write's marker then rides a rich-text module holding only the marker, after the
+content, on both writers); a body with neither is refused before anything is read or written,
+with `ErrNoNewsletterContent`, by `ReplaceEmailBodyKeepingChrome` and by the slot-aware rebuild
+alike. The module cap (`maxContentModules`, `capTextModules`) merges text only within a run
+between two images, never across one, so every slot image keeps its exact place among the text;
+each run keeps at least one module and the leftover budget goes to the runs in reading order.
+`NewestIssueHints` reports the newest issue's slots as `NewestIssue.BodyImages` (`ContentImage`:
+the image and its `Position`, 0..1 among the text blocks) for the surface to draw the slot lines
+at the same places. Tests: `content_images_test.go`.
+
 `RebuildEmailContentInput.HeroImageAlt` (LFXV2-2775 follow-up) sets the hero image's alt text.
 `addHeroSection` trims it and falls back to a generic "Event banner" when blank, replacing the
 prior hardcoded "Email Banner" — which described the widget rather than the event and shipped
@@ -748,8 +802,16 @@ share one folder with `overwrite:true` and source basenames (`hero.png`) collide
 Error paths never render the source URL verbatim: hero URLs are frequently signed, and both
 `url.Parse` and `http.Client.Do` embed the complete input in their error text.
 
-`UploadImageBytes` is the same re-host for bytes the CALLER supplied rather than ones this service
-fetched (the hero image a user uploads for a survey or report email), and it keeps the same rule:
+`UploadImageBytes` re-hosts an image this service already holds (a creative asset stored for the
+brief) under the same `/email-staging` folder, for `hubspotConfig.heroAssetId`. The bytes are
+sniffed exactly as a downloaded image's are (`sniffImageFormat`: the extension and MIME type come
+from the image header, a format this service does not re-host is refused) and bounded by
+`MaxImageUploadBytes`, the download cap, so a stored asset and a fetched one are held to one
+limit; the file name is the caller's stem plus a content hash, so one image uploads to one file
+and two different images never share a name in the shared folder.
+
+`UploadUserImageBytes` is the same re-host for bytes a USER supplied rather than ones this service
+fetched or already holds (the hero image a user uploads for a survey or report email), and it keeps the same rule:
 what the caller declares is a claim, and what the bytes ARE decides. It refuses, before any request,
 an empty or over-`MaxUploadedImageBytes` (2 MiB) body, bytes that are not a decodable PNG, JPEG or
 GIF, a declared type that differs from the sniffed one, and a side outside 1 to 8192 pixels (all

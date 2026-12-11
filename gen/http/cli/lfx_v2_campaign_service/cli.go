@@ -33,7 +33,7 @@ func UsageCommands() []string {
 		"lfx-v2-campaign-service-svc (readyz|livez)",
 		"lfx-v2-campaign-service-briefs (create-brief|find-brief|get-brief|update-brief|approve-brief|delete-brief|fetch-event-url|upload-creative-asset|list-creative-assets|get-creative-asset|get-asset-plan|delete-creative-asset|create-campaigns|create-send-workflow|adopt-campaign|get-campaign|get-campaign-metrics|get-campaign-settings|get-brief-metrics|generate-email-copy|update-campaign|toggle-campaign-status|update-campaign-budget|update-campaign-bid|update-campaign-targeting|apply-keyword-actions|add-negative-keywords|get-keyword-targeting|remove-keyword-targeting|add-keyword-targeting|list-meta-ad-sets|list-meta-ads|toggle-meta-ad-set-status|toggle-meta-ad-status|delete-campaign|get-job|start-email-wizard-plan|plan-email-wizard|generate-wizard-content|update-wizard-sections|clone-wizard-email|set-wizard-send-list|chat-wizard-turn|get-wizard-session)",
 		"lfx-v2-campaign-service-signed-assets get-signed-creative-asset",
-		"lfx-v2-campaign-service-connections (create-google-ads|get-google-ads|update-google-ads|delete-google-ads|test-google-ads|set-credential-google-ads|create-linkedin-ads|get-linkedin-ads|update-linkedin-ads|delete-linkedin-ads|test-linkedin-ads|set-credential-linkedin-ads|create-meta-ads|get-meta-ads|update-meta-ads|delete-meta-ads|test-meta-ads|set-credential-meta-ads|create-reddit-ads|get-reddit-ads|update-reddit-ads|delete-reddit-ads|test-reddit-ads|set-credential-reddit-ads|create-twitter-ads|get-twitter-ads|update-twitter-ads|delete-twitter-ads|test-twitter-ads|set-credential-twitter-ads|create-microsoft-ads|get-microsoft-ads|update-microsoft-ads|delete-microsoft-ads|test-microsoft-ads|set-credential-microsoft-ads|create-hubspot|get-hubspot|update-hubspot|delete-hubspot|test-hubspot|set-credential-hubspot|list-google-ads-accounts|get-google-ads-keywords|get-google-ads-audience|suggest-google-ads-geo-targets|list-google-ads-user-lists|list-google-ads-conversion-actions|list-google-ads-audiences|list-meta-custom-audiences|search-meta-targeting-options|list-meta-lead-forms|list-reddit-ads-custom-audiences|list-reddit-ads-pixels|list-twitter-ads-custom-audiences|list-microsoft-ads-remarketing-lists|list-microsoft-ads-conversion-goals|get-meta-ads-audience|get-twitter-ads-audience|get-linkedin-ads-audience|list-linkedin-ads-audiences|list-linkedin-ads-conversions|list-linkedin-ads-lead-forms|list-linkedin-ads-adoptable-campaigns|get-linkedin-ads-create-account|search-linkedin-ads-targeting-entities|get-microsoft-ads-keywords|get-microsoft-ads-audience|get-reddit-ads-audience|get-reddit-ads-keywords|resolve-google-ads-campaign|resolve-microsoft-ads-campaign|resolve-meta-ads-campaign|resolve-reddit-ads-campaign|resolve-twitter-ads-campaign|resolve-linkedin-ads-campaign|list-meta-ads-accounts|list-linkedin-ads-accounts|list-microsoft-ads-accounts|list-twitter-ads-accounts|list-reddit-ads-accounts|list-hubspot-emails|search-hubspot-campaigns|create-hubspot-campaign|upload-hubspot-image|monitor-google-ads-account|monitor-linkedin-ads-account|monitor-meta-ads-account|monitor-reddit-ads-account|monitor-microsoft-ads-account|monitor-twitter-ads-account|monitor-hubspot-account)",
+		"lfx-v2-campaign-service-connections (create-google-ads|get-google-ads|update-google-ads|delete-google-ads|test-google-ads|set-credential-google-ads|create-linkedin-ads|get-linkedin-ads|update-linkedin-ads|delete-linkedin-ads|test-linkedin-ads|set-credential-linkedin-ads|create-meta-ads|get-meta-ads|update-meta-ads|delete-meta-ads|test-meta-ads|set-credential-meta-ads|create-reddit-ads|get-reddit-ads|update-reddit-ads|delete-reddit-ads|test-reddit-ads|set-credential-reddit-ads|create-twitter-ads|get-twitter-ads|update-twitter-ads|delete-twitter-ads|test-twitter-ads|set-credential-twitter-ads|create-microsoft-ads|get-microsoft-ads|update-microsoft-ads|delete-microsoft-ads|test-microsoft-ads|set-credential-microsoft-ads|create-hubspot|get-hubspot|update-hubspot|delete-hubspot|test-hubspot|set-credential-hubspot|list-google-ads-accounts|get-google-ads-keywords|get-google-ads-audience|suggest-google-ads-geo-targets|list-google-ads-user-lists|list-google-ads-conversion-actions|list-google-ads-shared-negative-keyword-lists|list-google-ads-audiences|list-meta-custom-audiences|search-meta-targeting-options|list-meta-lead-forms|list-reddit-ads-custom-audiences|list-reddit-ads-pixels|list-twitter-ads-custom-audiences|list-microsoft-ads-remarketing-lists|list-microsoft-ads-conversion-goals|get-meta-ads-audience|get-twitter-ads-audience|get-linkedin-ads-audience|list-linkedin-ads-audiences|list-linkedin-ads-conversions|list-linkedin-ads-lead-forms|list-linkedin-ads-adoptable-campaigns|get-linkedin-ads-create-account|search-linkedin-ads-targeting-entities|get-microsoft-ads-keywords|get-microsoft-ads-audience|get-reddit-ads-audience|get-reddit-ads-keywords|resolve-google-ads-campaign|resolve-microsoft-ads-campaign|resolve-meta-ads-campaign|resolve-reddit-ads-campaign|resolve-twitter-ads-campaign|resolve-linkedin-ads-campaign|list-meta-ads-accounts|list-linkedin-ads-accounts|list-microsoft-ads-accounts|list-twitter-ads-accounts|list-reddit-ads-accounts|list-hubspot-emails|search-hubspot-campaigns|create-hubspot-campaign|upload-hubspot-image|monitor-google-ads-account|monitor-linkedin-ads-account|monitor-meta-ads-account|monitor-reddit-ads-account|monitor-microsoft-ads-account|monitor-twitter-ads-account|monitor-hubspot-account)",
 	}
 }
 
@@ -42,7 +42,7 @@ func UsageExamples() string {
 	return os.Args[0] + " " + "lfx-v2-campaign-service-audiences create-audience --body '{\n      \"audience\": {\n         \"inclusion_summary\": \"Quia qui consequatur fuga earum eius labore.\",\n         \"platform\": \"hubspot\",\n         \"platform_master_list_id\": \"Repudiandae reprehenderit est corporis voluptatem.\",\n         \"status\": \"built\",\n         \"suppression_list_ids\": [\n            \"Iure in soluta incidunt vel enim fugiat.\",\n            \"Sint ducimus.\",\n            \"Recusandae eius possimus sint veniam molestiae.\"\n         ]\n      }\n   }' --project-id \"cncf\" --brief-id \"e575cb24-cfb6-4493-96e3-c9e7f5b21198\" --bearer-token \"eyJhbGci...\"" + "\n" +
 		os.Args[0] + " " + "lfx-v2-campaign-service-audience-builder get-audience-builder-capabilities --project-id \"cncf\" --bearer-token \"eyJhbGci...\"" + "\n" +
 		os.Args[0] + " " + "lfx-v2-campaign-service-svc readyz" + "\n" +
-		os.Args[0] + " " + "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"" + "\n" +
+		os.Args[0] + " " + "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\" --x-sync true" + "\n" +
 		os.Args[0] + " " + "lfx-v2-campaign-service-signed-assets get-signed-creative-asset --project-id \"Jw\" --brief-id \"97798b82-bae1-4ad6-9b5b-85133b148acc\" --asset-id \"438e2c0c-6b43-46f2-84bd-6120abc6e4cf\" --exp 1904781533029344288 --sig \"6hpfZYhHyKzCBrdl7Z8R67pG4plsWyYNH-IQPX62j70\" --kind \"video\"" + "\n" +
 		""
 }
@@ -210,6 +210,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsCreateBriefBodyFlag        = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsCreateBriefProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsCreateBriefBearerTokenFlag = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsCreateBriefXSyncFlag       = lfxV2CampaignServiceBriefsCreateBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsFindBriefFlags            = flag.NewFlagSet("find-brief", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsFindBriefProjectIDFlag    = new(cliStringFlag)
@@ -229,17 +230,20 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateBriefBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateBriefBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateBriefIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateBriefXSyncFlag       = lfxV2CampaignServiceBriefsUpdateBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsApproveBriefFlags           = flag.NewFlagSet("approve-brief", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsApproveBriefProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsApproveBriefBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsApproveBriefBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsApproveBriefIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsApproveBriefXSyncFlag       = lfxV2CampaignServiceBriefsApproveBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsDeleteBriefFlags           = flag.NewFlagSet("delete-brief", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsDeleteBriefProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteBriefBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteBriefBearerTokenFlag = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsDeleteBriefXSyncFlag       = lfxV2CampaignServiceBriefsDeleteBriefFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsFetchEventURLFlags           = flag.NewFlagSet("fetch-event-url", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsFetchEventURLBodyFlag        = new(cliStringFlag)
@@ -291,6 +295,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsAdoptCampaignProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsAdoptCampaignBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsAdoptCampaignBearerTokenFlag = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsAdoptCampaignXSyncFlag       = lfxV2CampaignServiceBriefsAdoptCampaignFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsGetCampaignFlags           = flag.NewFlagSet("get-campaign", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsGetCampaignProjectIDFlag   = new(cliStringFlag)
@@ -332,6 +337,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsToggleCampaignStatusFlags           = flag.NewFlagSet("toggle-campaign-status", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsToggleCampaignStatusBodyFlag        = new(cliStringFlag)
@@ -340,6 +346,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsToggleCampaignStatusBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsToggleCampaignStatusXSyncFlag       = lfxV2CampaignServiceBriefsToggleCampaignStatusFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetFlags           = flag.NewFlagSet("update-campaign-budget", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetBodyFlag        = new(cliStringFlag)
@@ -348,6 +355,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignBudgetXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignBudgetFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsUpdateCampaignBidFlags           = flag.NewFlagSet("update-campaign-bid", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsUpdateCampaignBidBodyFlag        = new(cliStringFlag)
@@ -356,6 +364,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBidBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignBidXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignBidFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingFlags           = flag.NewFlagSet("update-campaign-targeting", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingBodyFlag        = new(cliStringFlag)
@@ -364,6 +373,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsUpdateCampaignTargetingXSyncFlag       = lfxV2CampaignServiceBriefsUpdateCampaignTargetingFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsApplyKeywordActionsFlags           = flag.NewFlagSet("apply-keyword-actions", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsApplyKeywordActionsBodyFlag        = new(cliStringFlag)
@@ -439,6 +449,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsDeleteCampaignCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteCampaignBearerTokenFlag = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsDeleteCampaignIfMatchFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsDeleteCampaignXSyncFlag       = lfxV2CampaignServiceBriefsDeleteCampaignFlags.String("x-sync", "false", "")
 
 		lfxV2CampaignServiceBriefsGetJobFlags           = flag.NewFlagSet("get-job", flag.ExitOnError)
 		lfxV2CampaignServiceBriefsGetJobProjectIDFlag   = new(cliStringFlag)
@@ -732,6 +743,10 @@ func ParseEndpoint(
 		lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsBearerTokenFlag = new(cliStringFlag)
 
+		lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsFlags           = flag.NewFlagSet("list-google-ads-shared-negative-keyword-lists", flag.ExitOnError)
+		lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsBearerTokenFlag = new(cliStringFlag)
+
 		lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesFlags           = flag.NewFlagSet("list-google-ads-audiences", flag.ExitOnError)
 		lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesTypeFlag        = new(cliStringFlag)
@@ -941,6 +956,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag        = new(cliStringFlag)
+		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScopeFlag       = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag = new(cliStringFlag)
 
 		lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountFlags           = flag.NewFlagSet("monitor-twitter-ads-account", flag.ExitOnError)
@@ -1361,6 +1377,8 @@ func ParseEndpoint(
 	lfxV2CampaignServiceConnectionsListGoogleAdsUserListsFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsUserListsBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesTypeFlag, "type", "")
 	lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesFlags.Var(lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesQFlag, "q", "")
@@ -1487,6 +1505,7 @@ func ParseEndpoint(
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag, "account-id", "")
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag, "days", "")
+	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScopeFlag, "scope", "")
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountAccountIDFlag, "account-id", "")
@@ -1625,6 +1644,7 @@ func ParseEndpoint(
 	lfxV2CampaignServiceConnectionsSuggestGoogleAdsGeoTargetsFlags.Usage = lfxV2CampaignServiceConnectionsSuggestGoogleAdsGeoTargetsUsage
 	lfxV2CampaignServiceConnectionsListGoogleAdsUserListsFlags.Usage = lfxV2CampaignServiceConnectionsListGoogleAdsUserListsUsage
 	lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsFlags.Usage = lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsUsage
+	lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsFlags.Usage = lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsUsage
 	lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesFlags.Usage = lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesUsage
 	lfxV2CampaignServiceConnectionsListMetaCustomAudiencesFlags.Usage = lfxV2CampaignServiceConnectionsListMetaCustomAudiencesUsage
 	lfxV2CampaignServiceConnectionsSearchMetaTargetingOptionsFlags.Usage = lfxV2CampaignServiceConnectionsSearchMetaTargetingOptionsUsage
@@ -2085,6 +2105,9 @@ func ParseEndpoint(
 			case "list-google-ads-conversion-actions":
 				epf = lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsFlags
 
+			case "list-google-ads-shared-negative-keyword-lists":
+				epf = lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsFlags
+
 			case "list-google-ads-audiences":
 				epf = lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesFlags
 
@@ -2326,7 +2349,7 @@ func ParseEndpoint(
 			switch epn {
 			case "create-brief":
 				endpoint = c.CreateBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildCreateBriefPayload(lfxV2CampaignServiceBriefsCreateBriefBodyFlag.value, lfxV2CampaignServiceBriefsCreateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsCreateBriefBearerTokenFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildCreateBriefPayload(lfxV2CampaignServiceBriefsCreateBriefBodyFlag.value, lfxV2CampaignServiceBriefsCreateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsCreateBriefBearerTokenFlag.value, *lfxV2CampaignServiceBriefsCreateBriefXSyncFlag)
 			case "find-brief":
 				endpoint = c.FindBrief()
 				data, err = lfxv2campaignservicebriefsc.BuildFindBriefPayload(lfxV2CampaignServiceBriefsFindBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsFindBriefEventSlugFlag.value, *lfxV2CampaignServiceBriefsFindBriefDeliveryTypeFlag, *lfxV2CampaignServiceBriefsFindBriefStageFlag, lfxV2CampaignServiceBriefsFindBriefBearerTokenFlag.value)
@@ -2335,13 +2358,13 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildGetBriefPayload(lfxV2CampaignServiceBriefsGetBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsGetBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsGetBriefBearerTokenFlag.value)
 			case "update-brief":
 				endpoint = c.UpdateBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBodyFlag.value, lfxV2CampaignServiceBriefsUpdateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateBriefIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateBriefPayload(lfxV2CampaignServiceBriefsUpdateBriefBodyFlag.value, lfxV2CampaignServiceBriefsUpdateBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateBriefIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateBriefXSyncFlag)
 			case "approve-brief":
 				endpoint = c.ApproveBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildApproveBriefPayload(lfxV2CampaignServiceBriefsApproveBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsApproveBriefIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildApproveBriefPayload(lfxV2CampaignServiceBriefsApproveBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsApproveBriefBearerTokenFlag.value, lfxV2CampaignServiceBriefsApproveBriefIfMatchFlag.value, *lfxV2CampaignServiceBriefsApproveBriefXSyncFlag)
 			case "delete-brief":
 				endpoint = c.DeleteBrief()
-				data, err = lfxv2campaignservicebriefsc.BuildDeleteBriefPayload(lfxV2CampaignServiceBriefsDeleteBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBearerTokenFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildDeleteBriefPayload(lfxV2CampaignServiceBriefsDeleteBriefProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteBriefBearerTokenFlag.value, *lfxV2CampaignServiceBriefsDeleteBriefXSyncFlag)
 			case "fetch-event-url":
 				endpoint = c.FetchEventURL()
 				data, err = lfxv2campaignservicebriefsc.BuildFetchEventURLPayload(lfxV2CampaignServiceBriefsFetchEventURLBodyFlag.value, lfxV2CampaignServiceBriefsFetchEventURLProjectIDFlag.value, lfxV2CampaignServiceBriefsFetchEventURLBearerTokenFlag.value)
@@ -2368,7 +2391,7 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildCreateSendWorkflowPayload(lfxV2CampaignServiceBriefsCreateSendWorkflowBodyFlag.value, lfxV2CampaignServiceBriefsCreateSendWorkflowProjectIDFlag.value, lfxV2CampaignServiceBriefsCreateSendWorkflowBearerTokenFlag.value)
 			case "adopt-campaign":
 				endpoint = c.AdoptCampaign()
-				data, err = lfxv2campaignservicebriefsc.BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBodyFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBearerTokenFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildAdoptCampaignPayload(lfxV2CampaignServiceBriefsAdoptCampaignBodyFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsAdoptCampaignBearerTokenFlag.value, *lfxV2CampaignServiceBriefsAdoptCampaignXSyncFlag)
 			case "get-campaign":
 				endpoint = c.GetCampaign()
 				data, err = lfxv2campaignservicebriefsc.BuildGetCampaignPayload(lfxV2CampaignServiceBriefsGetCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignBearerTokenFlag.value)
@@ -2386,19 +2409,19 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildGenerateEmailCopyPayload(lfxV2CampaignServiceBriefsGenerateEmailCopyProjectIDFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyBriefIDFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyStageFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyVariantFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopySegmentFlag.value, lfxV2CampaignServiceBriefsGenerateEmailCopyBearerTokenFlag.value)
 			case "update-campaign":
 				endpoint = c.UpdateCampaign()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignPayload(lfxV2CampaignServiceBriefsUpdateCampaignBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignXSyncFlag)
 			case "toggle-campaign-status":
 				endpoint = c.ToggleCampaignStatus()
-				data, err = lfxv2campaignservicebriefsc.BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignStatusBodyFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusProjectIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBriefIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBearerTokenFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildToggleCampaignStatusPayload(lfxV2CampaignServiceBriefsToggleCampaignStatusBodyFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusProjectIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBriefIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusCampaignIDFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusBearerTokenFlag.value, lfxV2CampaignServiceBriefsToggleCampaignStatusIfMatchFlag.value, *lfxV2CampaignServiceBriefsToggleCampaignStatusXSyncFlag)
 			case "update-campaign-budget":
 				endpoint = c.UpdateCampaignBudget()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBudgetBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBudgetBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBudgetIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignBudgetXSyncFlag)
 			case "update-campaign-bid":
 				endpoint = c.UpdateCampaignBid()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignBidPayload(lfxV2CampaignServiceBriefsUpdateCampaignBidBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignBidIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignBidXSyncFlag)
 			case "update-campaign-targeting":
 				endpoint = c.UpdateCampaignTargeting()
-				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaignTargetingBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaignTargetingBodyFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingProjectIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBriefIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingCampaignIDFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingBearerTokenFlag.value, lfxV2CampaignServiceBriefsUpdateCampaignTargetingIfMatchFlag.value, *lfxV2CampaignServiceBriefsUpdateCampaignTargetingXSyncFlag)
 			case "apply-keyword-actions":
 				endpoint = c.ApplyKeywordActions()
 				data, err = lfxv2campaignservicebriefsc.BuildApplyKeywordActionsPayload(lfxV2CampaignServiceBriefsApplyKeywordActionsBodyFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsProjectIDFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsBriefIDFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsCampaignIDFlag.value, lfxV2CampaignServiceBriefsApplyKeywordActionsBearerTokenFlag.value)
@@ -2428,7 +2451,7 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildToggleMetaAdStatusPayload(lfxV2CampaignServiceBriefsToggleMetaAdStatusBodyFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusProjectIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusBriefIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusCampaignIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusAdSetIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusAdIDFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusBearerTokenFlag.value, lfxV2CampaignServiceBriefsToggleMetaAdStatusIfMatchFlag.value)
 			case "delete-campaign":
 				endpoint = c.DeleteCampaign()
-				data, err = lfxv2campaignservicebriefsc.BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignIfMatchFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBriefIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignCampaignIDFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignBearerTokenFlag.value, lfxV2CampaignServiceBriefsDeleteCampaignIfMatchFlag.value, *lfxV2CampaignServiceBriefsDeleteCampaignXSyncFlag)
 			case "get-job":
 				endpoint = c.GetJob()
 				data, err = lfxv2campaignservicebriefsc.BuildGetJobPayload(lfxV2CampaignServiceBriefsGetJobProjectIDFlag.value, lfxV2CampaignServiceBriefsGetJobJobIDFlag.value, lfxV2CampaignServiceBriefsGetJobBearerTokenFlag.value)
@@ -2611,6 +2634,9 @@ func ParseEndpoint(
 			case "list-google-ads-conversion-actions":
 				endpoint = c.ListGoogleAdsConversionActions()
 				data, err = lfxv2campaignserviceconnectionsc.BuildListGoogleAdsConversionActionsPayload(lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsProjectIDFlag.value, lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsBearerTokenFlag.value)
+			case "list-google-ads-shared-negative-keyword-lists":
+				endpoint = c.ListGoogleAdsSharedNegativeKeywordLists()
+				data, err = lfxv2campaignserviceconnectionsc.BuildListGoogleAdsSharedNegativeKeywordListsPayload(lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsProjectIDFlag.value, lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsBearerTokenFlag.value)
 			case "list-google-ads-audiences":
 				endpoint = c.ListGoogleAdsAudiences()
 				data, err = lfxv2campaignserviceconnectionsc.BuildListGoogleAdsAudiencesPayload(lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesProjectIDFlag.value, lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesTypeFlag.value, lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesQFlag.value, lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesBearerTokenFlag.value)
@@ -2736,7 +2762,7 @@ func ParseEndpoint(
 				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorRedditAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountScopeFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountBearerTokenFlag.value)
 			case "monitor-microsoft-ads-account":
 				endpoint = c.MonitorMicrosoftAdsAccount()
-				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag.value)
+				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScopeFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag.value)
 			case "monitor-twitter-ads-account":
 				endpoint = c.MonitorTwitterAdsAccount()
 				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorTwitterAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountScopeFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountBearerTokenFlag.value)
@@ -3355,7 +3381,7 @@ func lfxV2CampaignServiceBriefsUsage() {
 	fmt.Fprintln(os.Stderr, `    upload-creative-asset: Upload an image, MP4 video or PDF document asset for a brief so an ad creative can reference it by id. Synchronous: the asset is validated (PNG/JPEG decoded with a size limit; MP4 and PDF checked structurally) and stored, then the asset id is returned. An MP4 (content_type video/mp4, #586) is checked structurally rather than decoded: it must open with an ftyp box of an MP4 brand, its top-level boxes must tile the file exactly, and it must carry moov and mdat boxes; it is stored with no width or height, and only an X campaign (twitterConfig.videoAssetId, #564: the authored tweet's video or the website card's media) or a LinkedIn video variant (linkedInConfig.variants[].videoAssetId, #586: all variants or none, a SINGLE_VIDEO campaign, 400 unless LINKEDIN_ADS_VIDEO_ENABLED is "true"; api-catalog LinkedInConfig variant videos) or a Reddit video post (redditConfig.videoAssetId, #549, behind REDDIT_VIDEO_ENABLED) consumes it — every image slot refuses a video asset at dispatch. A PDF (content_type application/pdf, #665) is likewise checked structurally (the PDF header, and the file must end with its final end-of-file marker, within its last 1024 bytes and followed only by whitespace) and stored with no width or height; only a LinkedIn document ad (linkedInConfig.documentAssetId, format "document", 400 unless LINKEDIN_ADS_DOCUMENT_ENABLED is "true") consumes it — every image and video slot refuses a PDF at dispatch, and a signed asset URL never serves one. Re-uploading identical bytes to the same brief returns the existing asset (idempotent). This does not touch any ad platform; the account-scoped Meta image_hash is resolved later, at campaign dispatch. Meta and Microsoft Advertising consume stored assets: a Microsoft Advertising campaign names one by microsoftConfig.imageAssetId, and at dispatch it is uploaded to the ad account's media library (an account-scoped MediaId) and attached to the campaign as an image ad extension; Microsoft accepts at most 76,800 bytes and 40x20 to 2592x2048 pixels. A Reddit campaign can also reference the asset (redditConfig.imageAssetId, or a carousel card's carouselCards[].imageAssetId behind REDDIT_CAROUSEL_ENABLED, #661), served to Reddit at a short-lived signed URL when that feature is configured. An X (Twitter) campaign may also reference the asset as the image of its authored tweet (twitterConfig.imageAssetId, at most 5 MiB for X); its X media key is likewise resolved at dispatch. LinkedIn consumes them too: a linkedInConfig variant names one by imageAssetId, and at dispatch it is uploaded once through LinkedIn's Images API (an organization-owned image URN) and used as that dark post's article thumbnail; LinkedIn accepts at most 5,000,000 bytes and 640x360 to 7680x4320 (horizontal), 360x360 to 4320x4320 (square) or 360x640 to 2430x4320 (vertical) pixels. A LinkedIn carousel card (linkedInConfig.format "carousel", #665, 400 unless LINKEDIN_ADS_CAROUSEL_ENABLED is "true") names one by carouselCards[].imageAssetId; a carousel takes 2 to 10 cards, each a square (1:1) image of at most 10,000,000 bytes and 4320x4320 pixels. A brief's library is bounded by a per-brief quota on both count and total stored bytes; an upload that would exceed either is refused with 409 and reason creative_asset_quota_exceeded, and list-creative-assets publishes the ceilings and the current totals so a client can see the headroom before it uploads. A re-upload of identical bytes is idempotent and is NOT judged against the quota, since it stores nothing. An archived brief returns 404, matching every other access to a brief's children.`)
 	fmt.Fprintln(os.Stderr, `    list-creative-assets: List the creative assets stored for a brief, with the per-brief quota the next upload will be judged against. Metadata only: the image bytes are never returned inline — byte_size, width and height exist precisely so a reader can size and classify an asset without loading a blob of up to 30 MiB. Assets are ordered oldest first, and the whole library is returned (it is bounded by count_limit). An archived brief returns 404, matching every other read of a brief's children.`)
 	fmt.Fprintln(os.Stderr, `    get-creative-asset: Get one stored creative asset's metadata. The image bytes are not returned here — they are served, when signed creative-asset URLs are configured, by the separate signed-asset route. An asset belonging to another project or brief, or to an archived brief, is 404, the same as one that does not exist.`)
-	fmt.Fprintln(os.Stderr, `    get-asset-plan: Match the brief's stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot's own rule — aspect ratio within the platform's documented tolerance, the pixel floor, and the slot's byte cap — and among eligible assets the closest fit to the slot's target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `+"`"+`unclassified`+"`"+` rather than being judged against a shape they never declared. An archived brief returns 404, matching every other read of a brief's children.`)
+	fmt.Fprintln(os.Stderr, `    get-asset-plan: Match the brief's stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot's own rule — aspect ratio within the platform's documented tolerance, the pixel floor, and the slot's byte cap — and among eligible assets the closest fit to the slot's target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `+"`"+`unclassified`+"`"+` rather than being judged against a shape they never declared. An asset's role (#716) narrows eligibility before shape is considered: a `+"`"+`logo`+"`"+` asset is eligible only for a logo slot (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages, Display logoImages and squareLogoImages, Search businessLogoImages), an `+"`"+`image`+"`"+` asset is never eligible for a logo slot, and an asset with no role is placed by shape alone, as before; an asset its role keeps out of every slot it fits is reported under `+"`"+`unused`+"`"+`. An archived brief returns 404, matching every other read of a brief's children.`)
 	fmt.Fprintln(os.Stderr, `    delete-creative-asset: Permanently delete a stored creative asset, freeing its bytes against the brief's quota. Refused with 409 reason=creative_asset_in_use when any live campaign on the brief could still need it: one whose creation has not finished on the ad platform — its status is still 'pending' — whatever its stored configuration says; one whose stored configuration names this asset id; or one whose configuration has not been recorded yet, because a dispatch claims its campaign row before it resolves any asset. Delete the campaign, or reconcile a stuck claim, then retry. This is a HARD delete — unlike a campaign or a brief, which are retired by a status flip — because reclaiming the storage is the entire reason the endpoint exists.`)
 	fmt.Fprintln(os.Stderr, `    create-campaigns: Create campaigns across the selected platforms (async -> job). Besides the request-shape 400s (an unknown or duplicate platform, new_version on a platform that does not support it, and the like), two dispatch-time rules are refused synchronously, before any job exists. (1) An email campaign that asks for an A/B test (hubspotConfig.abTestEnabled) from a source email set to send based on recipients' time zones, which HubSpot does not allow together: 409 with reason=ab_test_unsupported_send_type; the remedy is to pick a different source email or turn the A/B test off. (2) A Reddit config that names a stored creative asset it cannot use, decided from the config alone: redditConfig.imageAssetId together with imageUrl or postUrl, an imageAssetId that is not a UUID, or imageAssetId while signed creative-asset URLs are not configured ('stored creative assets are not enabled for Reddit; supply imageUrl'): 400 with that message. A redditConfig.excludedSubreddits or excludedGeoTargets that breaks its rules, or is sent while REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see the config attribute). So is a redditConfig.placements, platforms or expandTargeting that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a redditConfig.budgetType that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with more than 5 variants or a blank or over-long variant headline (#549). So, while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a redditConfig.subreddits entry Reddit's GET /targeting/communities does not list, or an interests entry that is neither a GET /targeting/interests id nor exactly one interest name: that check reads Reddit, fails open when the read cannot run, and is repeated at dispatch fail-closed, before anything is created; resolved creates send Reddit's community spelling and interest ids. So is a twitterConfig.geoTargets, languages, keywords, interestIds, conversationTopics, platforms, devices, ageBucket or gender that breaks its rules, or is sent while TWITTER_CREATE_TARGETING_ENABLED is off (#564). So is a twitterConfig.audienceExpansion outside BROAD, DEFINED and EXPANDED, or sent while TWITTER_AUDIENCE_EXPANSION_ENABLED is off (#564 gap 11). So is a twitterConfig.followerLookalikeUserIds that breaks its rules, or is sent while TWITTER_FOLLOWER_LOOKALIKES_ENABLED is off (#564 gap 4c). So is a twitterConfig.variants list that breaks its rules, or is sent while TWITTER_TWEET_VARIANTS_ENABLED is off (#564 gap 10). So is a twitterConfig.card that breaks its rules, or is sent while TWITTER_WEBSITE_CARD_ENABLED is off (#564 gap 6). So is a twitterConfig.videoAssetId that breaks its rules, or is sent while TWITTER_VIDEO_ENABLED is off (#564 gap 7). So is a microsoftConfig.sitelinks or callouts list that breaks its rules, or is sent while MICROSOFT_AD_EXTENSIONS_ENABLED is off (#563). So is a microsoftConfig.negativeKeywords list that breaks its rules or is sent while MICROSOFT_CREATE_NEGATIVE_KEYWORDS_ENABLED is off (see the config attribute). So is a microsoftConfig.headlines, descriptions, path1 or path2 that breaks its rules or is sent while MICROSOFT_AD_COPY_ENABLED is off. GOOGLE ADS SHARED-ACCOUNT INPUTS: a googleAdsConfig that sets any input naming an existing audience, user list, custom segment, shared negative keyword list or conversion action on the Google Ads account (demandGenAudience or an audience on any demandGenAdGroups entry; audienceSegments, customAudiences, customAffinities or excludedAudienceSegments, on the campaign or on any displayAdGroups entry; audienceSegments on any adGroups entry; campaignAudienceSegments (Search campaign-level observed user lists); performanceMaxAudienceSignal; sharedNegativeKeywordLists; conversionActions, demandGenDemographics.audienceSegments, demandGenDemographics.customAudiences, and the same two lists in any demandGenAdGroups entry's demographics; any non-empty value, whitespace included, on any channel, Search audienceSegments included; demandGenDemographics without audienceSegments or customAudiences is not gated, as its Audience is new and names no existing account resource) requires the caller to hold global_marketing_ops on this project, checked once per request before any job exists: 403 naming the gated fields when they do not, 503 when the check cannot be made (project lookup or authorization service unavailable). The gateway admits every campaign_manager, which includes foundation executive directors, and those resources belong to the Google Ads account every foundation shares. The same check, made once with the Google one, covers linkedInConfig.targeting audienceMatchingSegments and dynamicSegments, included or excluded, and linkedInConfig.conversions (#552): they name ad segments and conversion rules on the LinkedIn ad account, and the LF system account is the fallback connection of every project without its own. META CREATIVE OPTIONS: metaConfig.callToAction outside its allow-list, metaConfig.conversionEvent outside its allow-list or on an objective other than conversions, or either one while its deployment flag (META_CALL_TO_ACTION_ENABLED, META_CONVERSION_EVENT_ENABLED) is not "true", is a synchronous 400 "invalid campaign config: metaConfig.callToAction..." or "invalid campaign config: metaConfig.conversionEvent...". Likewise metaConfig.optimizationGoal outside LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic, LANDING_PAGE_VIEWS with manual bidding, or the field while META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not "true". So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account's time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read before anything is created (another Page's or an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects reddit-ads requires global_marketing_ops on this project in the same single check, with the same 403 and 503; the custom audiences belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects twitter-ads requires global_marketing_ops on this project in the same single check; those audiences belong to the LF X ad account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups entry (any non-empty list), on a create that selects microsoft-ads requires global_marketing_ops on this project in the same single check; those remarketing lists, negative keyword lists and conversion goals belong to the LF Microsoft Advertising account. A remarketing list input that breaks its rules, or is sent while MICROSOFT_AUDIENCES_ENABLED is not "true", is a synchronous 400 too (see the config attribute). So is a microsoftConfig.excludedGeoTargets, proximityTargets or languages that breaks its rules or is sent while MICROSOFT_CREATE_TARGETING_ENABLED is not "true". So is a microsoftConfig.searchPartners that is not a boolean or is sent while MICROSOFT_SEARCH_NETWORK_ENABLED is not "true". So is a microsoftConfig.adSchedules that breaks its rules or is sent while MICROSOFT_AD_SCHEDULE_ENABLED is not "true". So is a microsoftConfig.deviceBidAdjustments, ageBidAdjustments or genderBidAdjustments that breaks its rules or is sent while MICROSOFT_BID_ADJUSTMENTS_ENABLED is not "true". So is a microsoftConfig.sharedNegativeKeywordListIds that breaks its rules or is sent while MICROSOFT_SHARED_NEGATIVE_LISTS_ENABLED is not "true". So is a microsoftConfig.structuredSnippets that breaks its rules or is sent while MICROSOFT_STRUCTURED_SNIPPETS_ENABLED is not "true". So is a microsoftConfig.logoAssetId or logoBusinessName that breaks its rules or is sent while MICROSOFT_LOGO_EXTENSION_ENABLED is not "true". So is a microsoftConfig.conversionGoalIds, or a microsoftConfig.bidding strategy "maxConversions" or "targetCpa", that breaks its rules or is sent while MICROSOFT_CONVERSION_GOALS_ENABLED is not "true". So is a microsoftConfig.adGroups that breaks its rules (a group's display URL is checked against the brief) or is sent while MICROSOFT_AD_GROUPS_ENABLED is not "true". An X custom audience list is also refused synchronously with 400 "invalid campaign config: twitterConfig.<field>: ..." when it is not an array of strings, when an id is not 1-32 letters or digits, repeats, or is in both lists, when a list holds more than 60 ids or the X targeting lists together name more than 60 criteria, and when TWITTER_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. When both platforms' inputs are refused, the 403 names each platform's fields in its own sentence. A Reddit custom audience list is also refused synchronously with 400 "invalid campaign config: redditConfig.<field>: ..." when it is not an array of strings, when an id is not 1-64 letters, digits or underscores, repeats, or is in both lists, when a list holds more than 100 ids, and when REDDIT_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every foundation shares, and a metaConfig.leadFormId (any value but null or "") names an Instant Form of the connection's Page, the shared LF Page for every project without its own connection; either requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); age, gender and advantageAudience are not gated. An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block that sets only targeting.locales, targeting.devicePlatforms, targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, targeting.workPositions or targeting.userOs needs META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, META_BEHAVIOR_TARGETING_ENABLED or META_OS_TARGETING_ENABLED instead, and any of those lists while its flag is not "true", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs value outside Meta's documented user_os formats, a version of one OS family with the other family, userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous 400 too. Every targeting.regions and targeting.cities key is looked up before anything is created; one whose country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA disclosures fails the job with nothing created. An invalid per-platform `+"`"+`bidding`+"`"+` object (see the config attribute) is also refused synchronously, with 400 "invalid campaign config: <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc) and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are immediately eligible for the bid lever, and eligibility follows the platform's current strategy. Every other dispatch failure, including an imageAssetId that does not exist for this brief, still arrives later, as the job's own result. That includes a Search googleAdsConfig.sharedNegativeKeywordLists entry that is not an ENABLED NEGATIVE_KEYWORDS shared set of the connected Google Ads account (#548). One read-only GAQL query reads every named list's shared_set.type and status before anything is created. A NEGATIVE_PLACEMENTS, BRANDS or other set, a REMOVED set or a set not in the account is refused in the job's Google Ads error, which names the set id and, for a set of another known type, that type. A read that fails stops the create too, with nothing created.`)
 	fmt.Fprintln(os.Stderr, `    create-send-workflow: Create ONE HubSpot workflow that sends an already-staged series of emails, and return it DISABLED. Each brief named in brief_ids must already have a fully staged HubSpot draft (its campaign row's platform id is the email the workflow will send) and must belong to a send surface; a paid brief is refused. The source workflow (source_workflow_url, else the deployment's SURVEY_SEQUENCE_WORKFLOW_ID, else the in-code default) is only ever read: its definition is fetched, its send steps -- walked from its start action through every branch, and refused when two of them sit on parallel branches so that no order exists -- are pointed at this campaign's drafts in the order brief_ids gives, each wait-until-date step is re-dated from send_dates, its enrollment is replaced by the series' audience, the audience's suppression lists are added to its own, and the result is created as a NEW workflow. 400 when the source URL names no workflow (or names one HubSpot refuses), when a brief has no staged draft yet, when a brief is on the paid surface or appears twice, when there are fewer than two briefs, or when a date is not YYYY-MM-DD, not after today or not after the date before it. 409 when the source workflow's send-step count does not equal the number of briefs or its dated-step count the number of send_dates, when two sends or two dated steps sit on parallel branches so no order exists, when it loops, has a send or dated step its start action cannot reach, does not enroll by list membership or still refers to its own emails elsewhere; when a draft is not fully staged or was staged in another portal; when a brief has no BUILT HubSpot audience, when the briefs were built against different audiences (a workflow enrolls ONE audience, so every brief must carry the same send lists, suppressions and portal), or that audience was built in a different HubSpot portal than this project's credential reaches; when a list the series sends to is also suppressed, or the project's standing standard suppression list now covers it (the same send-time check staging applies); when the project has no usable HubSpot connection, the credential lacks the automation scope, or the default workflow does not exist in the project's portal. 404 when a brief does not exist in this project. 500 when HubSpot's answer to the create could not be read, so a workflow may exist. 503 when the audience store or HubSpot is unavailable. The workflow is always created disabled -- enabling it is left to the human who reviews the drafts, and is the only irreversible step on this path.`)
@@ -3399,6 +3425,7 @@ func lfxV2CampaignServiceBriefsCreateBriefUsage() {
 	fmt.Fprint(os.Stderr, " -body JSON")
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3409,10 +3436,11 @@ func lfxV2CampaignServiceBriefsCreateBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs create-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsFindBriefUsage() {
@@ -3471,6 +3499,7 @@ func lfxV2CampaignServiceBriefsUpdateBriefUsage() {
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3483,10 +3512,11 @@ func lfxV2CampaignServiceBriefsUpdateBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"544e43c7-aa5c-4539-a341-bff19468fe0f\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-brief --body '{\n      \"brief\": {\n         \"copy\": \"Molestias libero qui iure minima dolor.\",\n         \"delivery_type\": \"email\",\n         \"event_details\": \"Aut qui voluptatem omnis.\",\n         \"event_slug\": \"mr\",\n         \"keywords\": \"Error deleniti.\",\n         \"platforms\": [\n            \"Facere ex.\",\n            \"Pariatur libero officia ut.\"\n         ],\n         \"program_type\": \"education\",\n         \"stage\": \"Registration Push\",\n         \"targeting\": \"Minima itaque.\",\n         \"url\": \"Non delectus ut omnis.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"544e43c7-aa5c-4539-a341-bff19468fe0f\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsApproveBriefUsage() {
@@ -3496,6 +3526,7 @@ func lfxV2CampaignServiceBriefsApproveBriefUsage() {
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3507,10 +3538,11 @@ func lfxV2CampaignServiceBriefsApproveBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs approve-brief --project-id \"cncf\" --brief-id \"021691c1-ffcb-4a4f-bb26-83f0a72fb9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs approve-brief --project-id \"cncf\" --brief-id \"021691c1-ffcb-4a4f-bb26-83f0a72fb9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsDeleteBriefUsage() {
@@ -3519,6 +3551,7 @@ func lfxV2CampaignServiceBriefsDeleteBriefUsage() {
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3529,10 +3562,11 @@ func lfxV2CampaignServiceBriefsDeleteBriefUsage() {
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-brief --project-id \"cncf\" --brief-id \"42bd4da2-d483-4032-a556-813665ab72b3\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-brief --project-id \"cncf\" --brief-id \"42bd4da2-d483-4032-a556-813665ab72b3\" --bearer-token \"eyJhbGci...\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsFetchEventURLUsage() {
@@ -3578,7 +3612,7 @@ func lfxV2CampaignServiceBriefsUploadCreativeAssetUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs upload-creative-asset --body '{\n      \"bytes\": \"aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=\",\n      \"content_type\": \"video/mp4\"\n   }' --project-id \"cncf\" --brief-id \"e4547ae8-9059-42d3-b660-81bc624602be\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs upload-creative-asset --body '{\n      \"bytes\": \"aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=\",\n      \"content_type\": \"video/mp4\",\n      \"role\": \"image\"\n   }' --project-id \"cncf\" --brief-id \"e4547ae8-9059-42d3-b660-81bc624602be\" --bearer-token \"eyJhbGci...\"")
 }
 
 func lfxV2CampaignServiceBriefsListCreativeAssetsUsage() {
@@ -3638,7 +3672,7 @@ func lfxV2CampaignServiceBriefsGetAssetPlanUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Match the brief's stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot's own rule — aspect ratio within the platform's documented tolerance, the pixel floor, and the slot's byte cap — and among eligible assets the closest fit to the slot's target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `+"`"+`unclassified`+"`"+` rather than being judged against a shape they never declared. An archived brief returns 404, matching every other read of a brief's children.`)
+	fmt.Fprintln(os.Stderr, `Match the brief's stored creative assets against the image slots each ad platform publishes, and report what fits where and what is still missing. A pure read: nothing is stored, no asset is attached to a campaign, and an unchanged library always produces an identical plan. Eligibility is the slot's own rule — aspect ratio within the platform's documented tolerance, the pixel floor, and the slot's byte cap — and among eligible assets the closest fit to the slot's target ratio wins, then the larger image, then the earlier upload. An asset may fill slots on several platforms at once but never appears twice in one slot. Assets stored before the service recorded dimensions come back under `+"`"+`unclassified`+"`"+` rather than being judged against a shape they never declared. An asset's role (#716) narrows eligibility before shape is considered: a `+"`"+`logo`+"`"+` asset is eligible only for a logo slot (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages, Display logoImages and squareLogoImages, Search businessLogoImages), an `+"`"+`image`+"`"+` asset is never eligible for a logo slot, and an asset with no role is placed by shape alone, as before; an asset its role keeps out of every slot it fits is reported under `+"`"+`unused`+"`"+`. An archived brief returns 404, matching every other read of a brief's children.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
@@ -3728,6 +3762,7 @@ func lfxV2CampaignServiceBriefsAdoptCampaignUsage() {
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -brief-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3739,10 +3774,11 @@ func lfxV2CampaignServiceBriefsAdoptCampaignUsage() {
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs adopt-campaign --body '{\n      \"account_id\": \"500928401\",\n      \"platform\": \"linkedin-ads\",\n      \"platform_campaign_id\": \"1234567890\"\n   }' --project-id \"cncf\" --brief-id \"df734257-8adc-42ce-a6e0-a3c264dbf650\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs adopt-campaign --body '{\n      \"account_id\": \"500928401\",\n      \"platform\": \"linkedin-ads\",\n      \"platform_campaign_id\": \"1234567890\"\n   }' --project-id \"cncf\" --brief-id \"df734257-8adc-42ce-a6e0-a3c264dbf650\" --bearer-token \"eyJhbGci...\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsGetCampaignUsage() {
@@ -3880,6 +3916,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3893,10 +3930,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign --body '{\n      \"campaign\": {\n         \"campaign_name\": \"Sit eligendi architecto error consequatur voluptas.\",\n         \"config\": \"Dolores tempore eos sint sunt nisi.\",\n         \"status\": \"Sunt atque modi quibusdam deleniti.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"a3dc3640-4892-4353-ac22-b86beec22b87\" --campaign-id \"5ca1304f-ab9e-4eda-ae15-e08cf0d33b55\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign --body '{\n      \"campaign\": {\n         \"campaign_name\": \"Sit eligendi architecto error consequatur voluptas.\",\n         \"config\": \"Dolores tempore eos sint sunt nisi.\",\n         \"status\": \"Sunt atque modi quibusdam deleniti.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"a3dc3640-4892-4353-ac22-b86beec22b87\" --campaign-id \"5ca1304f-ab9e-4eda-ae15-e08cf0d33b55\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsToggleCampaignStatusUsage() {
@@ -3908,6 +3946,7 @@ func lfxV2CampaignServiceBriefsToggleCampaignStatusUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3921,10 +3960,11 @@ func lfxV2CampaignServiceBriefsToggleCampaignStatusUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs toggle-campaign-status --body '{\n      \"status\": \"active\"\n   }' --project-id \"cncf\" --brief-id \"456da22d-c323-4191-bb56-7e5d318db390\" --campaign-id \"a158bb39-b04d-41f1-bc60-6922dea1f9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs toggle-campaign-status --body '{\n      \"status\": \"active\"\n   }' --project-id \"cncf\" --brief-id \"456da22d-c323-4191-bb56-7e5d318db390\" --campaign-id \"a158bb39-b04d-41f1-bc60-6922dea1f9e7\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsUpdateCampaignBudgetUsage() {
@@ -3936,6 +3976,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBudgetUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3949,10 +3990,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBudgetUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-budget --body '{\n      \"budget\": 2500,\n      \"budget_type\": \"daily\"\n   }' --project-id \"cncf\" --brief-id \"f8c0c0a9-dabb-4611-9169-b0706095bbe6\" --campaign-id \"be17db76-739f-48d1-b690-ba05a3520efd\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-budget --body '{\n      \"budget\": 2500,\n      \"budget_type\": \"daily\"\n   }' --project-id \"cncf\" --brief-id \"f8c0c0a9-dabb-4611-9169-b0706095bbe6\" --campaign-id \"be17db76-739f-48d1-b690-ba05a3520efd\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsUpdateCampaignBidUsage() {
@@ -3964,6 +4006,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBidUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -3977,10 +4020,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignBidUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-bid --body '{\n      \"bid\": 2.5,\n      \"bid_type\": \"cpc\"\n   }' --project-id \"cncf\" --brief-id \"011e0ced-b25c-4256-b54d-c3b79b96be71\" --campaign-id \"31edbdd1-6ada-49ef-9141-9001cc27dc86\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-bid --body '{\n      \"bid\": 2.5,\n      \"bid_type\": \"cpc\"\n   }' --project-id \"cncf\" --brief-id \"011e0ced-b25c-4256-b54d-c3b79b96be71\" --campaign-id \"31edbdd1-6ada-49ef-9141-9001cc27dc86\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsUpdateCampaignTargetingUsage() {
@@ -3992,6 +4036,7 @@ func lfxV2CampaignServiceBriefsUpdateCampaignTargetingUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -4005,10 +4050,11 @@ func lfxV2CampaignServiceBriefsUpdateCampaignTargetingUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-targeting --body '{\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:101282230\"\n      ],\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }' --project-id \"cncf\" --brief-id \"862c30f3-9784-45a5-ab89-711c920694ff\" --campaign-id \"72638348-2dd1-4486-add8-880bffae4d3c\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs update-campaign-targeting --body '{\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:101282230\"\n      ],\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }' --project-id \"cncf\" --brief-id \"862c30f3-9784-45a5-ab89-711c920694ff\" --campaign-id \"72638348-2dd1-4486-add8-880bffae4d3c\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsApplyKeywordActionsUsage() {
@@ -4263,6 +4309,7 @@ func lfxV2CampaignServiceBriefsDeleteCampaignUsage() {
 	fmt.Fprint(os.Stderr, " -campaign-id STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprint(os.Stderr, " -if-match STRING")
+	fmt.Fprint(os.Stderr, " -x-sync BOOL")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
@@ -4275,10 +4322,11 @@ func lfxV2CampaignServiceBriefsDeleteCampaignUsage() {
 	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 	fmt.Fprintln(os.Stderr, `    -if-match STRING: `)
+	fmt.Fprintln(os.Stderr, `    -x-sync BOOL: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-campaign --project-id \"cncf\" --brief-id \"c4e2aebd-73fa-48c2-8314-0d2cdc0bb5be\" --campaign-id \"e8c09af5-fe76-43e7-b958-0a319c152cc7\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs delete-campaign --project-id \"cncf\" --brief-id \"c4e2aebd-73fa-48c2-8314-0d2cdc0bb5be\" --campaign-id \"e8c09af5-fe76-43e7-b958-0a319c152cc7\" --bearer-token \"eyJhbGci...\" --if-match \"3\" --x-sync true")
 }
 
 func lfxV2CampaignServiceBriefsGetJobUsage() {
@@ -4588,6 +4636,7 @@ func lfxV2CampaignServiceConnectionsUsage() {
 	fmt.Fprintln(os.Stderr, `    suggest-google-ads-geo-targets: Search Google Ads geo target constants by place name or postal code, live from Google's GeoTargetConstantService.SuggestGeoTargetConstants, for picking googleAdsConfig.geoTargets. Returns Google's public location table, not data any ad account holds, so a project with no Google Ads connection of its own reads through the shared LF system credential, exactly as GET .../connection-google-ads/accounts does. A pure read: nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    list-google-ads-user-lists: List the Google Ads user lists (audiences) on a customer, live from GAQL on user_list, for picking googleAdsConfig.audienceSegments (Search observed lists, and Display). account_id names the customer; omitted, the customer a Google create for this project uses is read. Credentials resolve as for a create: the project's own connection, or the shared LF system credential when it has none (or when the deployment forces the LF account), so the resource names are on the account the create uses. The Google Ads customer is shared by every foundation, so the response lists EVERY foundation's user lists (HubSpot CRM lists, website visitor lists and the rest), not only this project's; like list-google-ads-conversion-actions and list-google-ads-audiences it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. On the LF system credential account_id may only repeat the account a create uses; any other customer is refused with 400 before Google is called. An account_id the project's own credential cannot reach is refused by Google and answered 503, like the account monitor. A pure read: nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    list-google-ads-conversion-actions: List the ENABLED conversion actions on the Google Ads customer a Google create for this project uses, live from GAQL on conversion_action, for picking googleAdsConfig.conversionActions. Credentials resolve as for a create: the project's own connection, or the shared LF system credential when it has none (or when the deployment forces the LF account). The Google Ads customer is shared by every foundation, so the response lists EVERY foundation's conversion action names, not only this project's. So, unlike every other endpoint, it is gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. {project_id} selects which project's connection supplies the credential. More than 500 enabled actions on the customer fails the read with 503 rather than truncating it, and that 503 does not clear on retry: the account itself holds more actions than this endpoint publishes. A pure read: the only upstream call is googleAds:search, and nothing is persisted.`)
+	fmt.Fprintln(os.Stderr, `    list-google-ads-shared-negative-keyword-lists: List the ENABLED shared negative keyword lists (shared sets of type NEGATIVE_KEYWORDS) on the Google Ads customer a Google create for this project uses, live from GAQL on shared_set, for picking googleAdsConfig.sharedNegativeKeywordLists (#714). Each resource_name is in exactly the form that field accepts; the field is honoured on Search creates only. Credentials resolve as for a create: the project's own connection, or the shared LF system credential when it has none (or when the deployment forces the LF account). The Google Ads customer is shared by every foundation, so the response lists EVERY foundation's negative keyword lists, not only this project's; like list-google-ads-conversion-actions it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. Sorted by name, capped at 500 with `+"`"+`truncated`+"`"+` set when the customer holds more. A pure read: the only upstream call is googleAds:search, and nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    list-google-ads-audiences: List the custom audiences, combined audiences, Audience resources, user interests or custom interests (one type per call) on the Google Ads customer a Google create for this project uses, live from GAQL on custom_audience, combined_audience, audience, user_interest or custom_interest, for the audience pickers (#496; custom_interest, #517, is Google's legacy custom affinity segment, the resource customAffinities takes). Only usable entries are listed: custom_audience, combined_audience, audience and custom_interest with status ENABLED; custom_interest additionally with type CUSTOM_AFFINITY (Google refuses a CUSTOM_INTENT one in a customAffinity criterion); audience additionally with scope CUSTOMER (an ASSET_GROUP-scoped Audience belongs to one asset group); user_interest restricted to the AFFINITY and IN_MARKET taxonomies. q keeps entries whose name contains it, ignoring case. Sorted by name, capped at 500 after the q filter, with `+"`"+`truncated`+"`"+` set when more matched; the AFFINITY and IN_MARKET taxonomy is about a thousand entries, more than the cap, so a picker should search it with q; the user_interest list is cached for 6 hours per account, so repeated searches do not reach Google. More than 10000 entries of one type on the customer fails the read with 503. Credentials resolve as for a create: the project's own connection, or the shared LF system credential when it has none (or when the deployment forces the LF account). The Google Ads customer is shared by every foundation, so the response lists EVERY foundation's audiences, not only this project's; like list-google-ads-conversion-actions it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. A pure read: the only upstream call is googleAds:search, and nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    list-meta-custom-audiences: List the custom audiences (lookalikes included) of the Meta ad account a Meta create for this project uses, live from the ad account's customaudiences edge, for picking metaConfig.targeting.customAudiences and excludedCustomAudiences (#550). Credentials resolve as for a create, so every id is one the create accepts. q keeps audiences whose name contains it, ignoring case. Sorted by name, capped at 500 after the q filter, with `+"`"+`truncated`+"`"+` set when more matched. More than 2000 audiences on the account fails the read with 503 rather than truncating it, and that 503 does not clear on retry. The Meta ad account is shared by every foundation, so the response lists EVERY foundation's audiences, not only this project's; like list-google-ads-audiences it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. A pure read: nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    search-meta-targeting-options: Search Meta's targeting taxonomy by name, live from Meta's Targeting Search (GET /search: type=adinterest for interest, type=adTargetingCategory&class=behaviors for behavior, type=adworkposition for work_position, type=adlocale for locale, type=adgeolocation with location_types region and city for location), for picking metaConfig.targeting.interests, behaviors, workPositions, locales, regions and cities by name instead of by key (#550). A location search keeps regions and cities only (countries go in geoTargets as ISO codes) and says which each one is in location_type. Meta serves behaviors as one browse of the whole class, so a behavior search keeps the options whose name contains the query, ignoring case. The answer is Meta's own taxonomy, the same for every token, and names nothing any ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, and a project with no Meta connection of its own reads through the shared LF system credential, as a create would. No ad account need be selected. Answers are cached for up to an hour by type and query (behaviors by type), which serves a repeated identical search, not a new prefix. A throttle from Meta is not retried and answers 503. Off (400) unless the deployment sets META_TARGETING_SEARCH_ENABLED to "true". A pure read: nothing is persisted.`)
@@ -4598,7 +4647,7 @@ func lfxV2CampaignServiceConnectionsUsage() {
 	fmt.Fprintln(os.Stderr, `    list-microsoft-ads-remarketing-lists: List the remarketing lists on the Microsoft Advertising account a Microsoft create for this project uses, live from Campaign Management v13 GetAudiencesByIds (POST Audiences/QueryByIds with no ids and Type RemarketingList, which returns every list of the type), for picking microsoftConfig.audienceIds and excludedAudienceIds (#563). The same call, with ids, is the check a create makes before anything is created, so every id listed is one it accepts. System lists (All Visitors, All Converters, Smart lists) are not returned by that call and are not listed. Sorted by name, ignoring case, then id. Credentials resolve as for a create: the project's own Microsoft connection, or the LF system account when the deployment forces it. The Microsoft Advertising account is shared by every foundation, so the response lists EVERY foundation's lists; like list-twitter-ads-custom-audiences it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. Disabled (400 not supported) unless MICROSOFT_REMARKETING_LISTS_ENABLED is "true": the read is built from the v13 reference and has not been exercised against a live account. An answer this service cannot believe (no Audiences array, a null entry, an unusable or repeated id, an entry that is not a remarketing list, any partial error) is 503 with nothing partial. A pure read: nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    list-microsoft-ads-conversion-goals: List the conversion goals on the Microsoft Advertising account a Microsoft create for this project uses, live from Campaign Management v13 GetConversionGoalsByIds (POST ConversionGoals/QueryByIds with no ids and every ConversionGoalType, which returns every goal of those types), for picking microsoftConfig.conversionGoalIds (#563). The same call, with ids, is the check a create makes before anything is created, so every Active goal listed is one it accepts (any other status is listed but refused by a create). This service never creates a goal or a UET tag: marketing ops owns both. Sorted by name, ignoring case, then id. Credentials resolve as for a create: the project's own Microsoft connection, or the LF system account when the deployment forces it. The Microsoft Advertising account is shared by every foundation, so the response lists EVERY foundation's goals; like list-microsoft-ads-remarketing-lists it is therefore gated on global_marketing_ops of {project_id}, not campaign_manager, which also admits a foundation's executive director. Disabled (400 not supported) unless MICROSOFT_CONVERSION_GOALS_ENABLED is "true": the read is built from the v13 reference and has not been exercised against a live account. An answer this service cannot believe (no ConversionGoals array, a null entry, an unusable or repeated id, any partial error) is 503 with nothing partial. A pure read: nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    get-meta-ads-audience: Read Meta audience insights — age and gender (one combined breakdown) and placement (publisher_platform and platform_position) — for this project's own campaigns, live from the Meta Marketing API Insights edge of the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the request filters on those campaign ids and every returned row is checked against them, because the account is shared across foundations. A pure read-through; nothing is persisted. A project with no Meta campaigns of its own receives an empty `+"`"+`buckets`+"`"+` array and Meta is not contacted. Both breakdowns must load or the request fails (503): each covers the same traffic independently, and one presented without the other is a partial picture. Spend is in the account's own currency (`+"`"+`account_currency`+"`"+`); no FX conversion is performed. There is no conversions counter: Meta reports conversions only as per-action-type entries, not as one scalar.`)
-	fmt.Fprintln(os.Stderr, `    get-twitter-ads-audience: Read X (Twitter) Ads audience insights — age, gender and device platform — for this project's own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `+"`"+`buckets`+"`"+` array and X is not contacted. The window NAMES are the X metrics read's — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT's calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time, because each read holds stats-job slots on an account shared across foundations; these limits are per service process, so only the instance holding a per-account database lease runs X stats jobs and any other instance answers 503 (retry). `+"`"+`all_counters_null`+"`"+` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account's own currency (`+"`"+`account_currency`+"`"+`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.`)
+	fmt.Fprintln(os.Stderr, `    get-twitter-ads-audience: Read X (Twitter) Ads audience insights — age, gender and device platform — for this project's own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `+"`"+`buckets`+"`"+` array and X is not contacted. The window NAMES are the X metrics read's — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT's calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time per service instance, because each read holds stats-job slots on an account shared across foundations; the account's budget of outstanding stats jobs is shared by every instance through the database, so any instance serves the read, and a read the database cannot budget is refused (503, retry) before X is contacted. `+"`"+`all_counters_null`+"`"+` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account's own currency (`+"`"+`account_currency`+"`"+`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.`)
 	fmt.Fprintln(os.Stderr, `    get-linkedin-ads-audience: Read LinkedIn professional demographics — job function, seniority, industry, company size and country — for this project's own campaigns, live from LinkedIn's Ad Analytics API. Scoped to the campaigns this service holds for the project, NOT to the connected ad account, and read with the project's own connection when it is bound to the account those campaigns record (a campaign that records no account is accepted there), otherwise with the LF system credential when that account is its default or a grant, on which every campaign must record that account (409 otherwise). LinkedIn serves MEMBER_* pivots only through its single-pivot Analytics finder, so the read issues one Ad Analytics request per (pivot, campaign), each filtered to that one campaign and that account, and sums the answers; at most 10 campaigns (50 requests), because the account is shared across foundations and the read must fit one request budget. A pure read-through; nothing is persisted. A project with no LinkedIn campaigns of its own receives an empty `+"`"+`buckets`+"`"+` array and LinkedIn is not contacted. All five pivots must load or the request fails (503). Values are LinkedIn URNs, verbatim, not names. Every counter is APPROXIMATE (see `+"`"+`approximate`+"`"+`): LinkedIn drops values under 3 events, withholds values for ads reaching too few members, keeps only the top 100 values per creative per day, and delays demographics 12-24 hours. Cost is USD (costInUsd). No conversions. Not gated: LinkedIn has no metrics feature flag.`)
 	fmt.Fprintln(os.Stderr, `    list-linkedin-ads-audiences: List the ad segments (matched and retargeting audiences) on the LinkedIn ad account a create for this project uses, live from LinkedIn's Ad Segments finder, for picking linkedInConfig.targeting audienceMatchingSegments and dynamicSegments (#552). EXPIRED and FAILED segments are left out. Credentials resolve as for a LinkedIn create: the project's own connection, or the shared LF system account when it has none (or when the deployment forces the LF account), so the ids are on the account the create sends them to. The LF system account is the fallback of every project without its own connection, so the read can list resources built for other foundations; it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. The read pages LinkedIn's finder 100 at a time and never truncates: more than 1000 entries, a page that repeats an earlier one, or an entry of another ad account fails it with 503. account_id (optional, #581) names the account to list instead: the resolved account itself, or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account's operator-installed grants (the accounts linkedInConfig.adAccountId may name); any other account is a 400. A pure read: nothing is persisted.`)
 	fmt.Fprintln(os.Stderr, `    list-linkedin-ads-conversions: List the conversion rules on the LinkedIn ad account a create for this project uses, live from LinkedIn's Conversions finder, for picking linkedInConfig.conversions (#552). Disabled rules are listed with enabled false. Credentials resolve as for a LinkedIn create: the project's own connection, or the shared LF system account when it has none (or when the deployment forces the LF account), so the ids are on the account the create sends them to. The LF system account is the fallback of every project without its own connection, so the read can list resources built for other foundations; it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. The read pages LinkedIn's finder 100 at a time and never truncates: more than 1000 entries, a page that repeats an earlier one, or an entry of another ad account fails it with 503. account_id (optional, #581) names the account to list instead: the resolved account itself, or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account's operator-installed grants (the accounts linkedInConfig.adAccountId may name); any other account is a 400. A pure read: nothing is persisted.`)
@@ -5666,6 +5715,26 @@ func lfxV2CampaignServiceConnectionsListGoogleAdsConversionActionsUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections list-google-ads-conversion-actions --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
 }
 
+func lfxV2CampaignServiceConnectionsListGoogleAdsSharedNegativeKeywordListsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-connections list-google-ads-shared-negative-keyword-lists", os.Args[0])
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `List the ENABLED shared negative keyword lists (shared sets of type NEGATIVE_KEYWORDS) on the Google Ads customer a Google create for this project uses, live from GAQL on shared_set, for picking googleAdsConfig.sharedNegativeKeywordLists (#714). Each resource_name is in exactly the form that field accepts; the field is honoured on Search creates only. Credentials resolve as for a create: the project's own connection, or the shared LF system credential when it has none (or when the deployment forces the LF account). The Google Ads customer is shared by every foundation, so the response lists EVERY foundation's negative keyword lists, not only this project's; like list-google-ads-conversion-actions it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation's executive director. Sorted by name, capped at 500 with `+"`"+`truncated`+"`"+` set when the customer holds more. A pure read: the only upstream call is googleAds:search, and nothing is persisted.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections list-google-ads-shared-negative-keyword-lists --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
+}
+
 func lfxV2CampaignServiceConnectionsListGoogleAdsAudiencesUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-connections list-google-ads-audiences", os.Args[0])
@@ -5888,7 +5957,7 @@ func lfxV2CampaignServiceConnectionsGetTwitterAdsAudienceUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Read X (Twitter) Ads audience insights — age, gender and device platform — for this project's own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `+"`"+`buckets`+"`"+` array and X is not contacted. The window NAMES are the X metrics read's — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT's calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time, because each read holds stats-job slots on an account shared across foundations; these limits are per service process, so only the instance holding a per-account database lease runs X stats jobs and any other instance answers 503 (retry). `+"`"+`all_counters_null`+"`"+` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account's own currency (`+"`"+`account_currency`+"`"+`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.`)
+	fmt.Fprintln(os.Stderr, `Read X (Twitter) Ads audience insights — age, gender and device platform — for this project's own campaigns, live from the X Ads API on the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the stats requests name those campaign ids and every returned row is checked against them, because the account is shared across foundations. X serves segmented stats ONLY through its asynchronous stats-jobs API, so one read creates one job per segmentation per 20 campaigns (at most 40 campaigns), waits for them inside the request and downloads the results; nothing is persisted. A project with no X campaigns of its own receives an empty `+"`"+`buckets`+"`"+` array and X is not contacted. The window NAMES are the X metrics read's — today, yesterday or the last 7 days including today — but the days are taken on the ad ACCOUNT's calendar (its timezone), whereas the metrics read uses UTC days, so on a non-UTC account the two cover different instants and their totals are not directly comparable; longer windows are refused (400). Identical reads are shared and successful results reused for a few minutes, and at most one read per ad account runs at a time per service instance, because each read holds stats-job slots on an account shared across foundations; the account's budget of outstanding stats jobs is shared by every instance through the database, so any instance serves the read, and a read the database cannot budget is refused (503, retry) before X is contacted. `+"`"+`all_counters_null`+"`"+` flags segment rows that carried no measurement. All three segmentations must load or the request fails (503). Billed charge is in the account's own currency (`+"`"+`account_currency`+"`"+`); no FX conversion is performed. There is no conversions counter. Disabled (400 not supported) unless TWITTER_METRICS_ENABLED is "true", like the X account monitor that shares the stats-jobs contract.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
@@ -6574,6 +6643,7 @@ func lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountUsage() {
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -account-id STRING")
 	fmt.Fprint(os.Stderr, " -days INT")
+	fmt.Fprint(os.Stderr, " -scope STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprintln(os.Stderr)
 
@@ -6585,11 +6655,12 @@ func lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountUsage() {
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
 	fmt.Fprintln(os.Stderr, `    -account-id STRING: `)
 	fmt.Fprintln(os.Stderr, `    -days INT: `)
+	fmt.Fprintln(os.Stderr, `    -scope STRING: `)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections monitor-microsoft-ads-account --project-id \"cncf\" --account-id \"187654321\" --days 30 --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections monitor-microsoft-ads-account --project-id \"cncf\" --account-id \"187654321\" --days 30 --scope \"account\" --bearer-token \"eyJhbGci...\"")
 }
 
 func lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountUsage() {

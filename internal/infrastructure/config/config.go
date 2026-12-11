@@ -81,6 +81,9 @@ type Config struct {
 	// IndexerRequestTimeout is the per-request wait for request/reply deliveries; 0 means
 	// indexer.DefaultRequestTimeout.
 	IndexerRequestTimeout time.Duration
+	// IndexerSyncWait is the total wait for an X-Sync write's index updates, at most
+	// constants.MaxIndexerSyncWait; 0 means constants.DefaultIndexerSyncWait.
+	IndexerSyncWait time.Duration
 
 	// DatabaseURL is the PostgreSQL DSN. Empty disables the database layer
 	// (e.g. for tests or a metadata-only run). Prefer composing from PG*
@@ -202,6 +205,7 @@ func LoadConfig() *Config {
 		IndexerResolveProjectUID: os.Getenv(constants.EnvIndexerResolveProjectUID) == "true",
 		IndexerRequestReply:      os.Getenv(constants.EnvIndexerRequestReply) == "true",
 		IndexerRequestTimeout:    parseIndexerRequestTimeout(os.Getenv(constants.EnvIndexerRequestTimeout)),
+		IndexerSyncWait:          parseIndexerSyncWait(os.Getenv(constants.EnvIndexerSyncWait)),
 		DatabaseURL:              os.Getenv(constants.EnvDatabaseURL),
 		CredentialEncryptionKey:  os.Getenv(constants.EnvCredentialEncryptionKey),
 		EventURLNAT64Prefixes:    splitCSV(os.Getenv(constants.EnvEventURLNAT64Prefixes)),
@@ -549,6 +553,27 @@ func parseIndexerRequestTimeout(v string) time.Duration {
 		slog.Warn("ignoring unusable indexer request timeout; using the default",
 			"env", constants.EnvIndexerRequestTimeout, "value", v)
 		return 0
+	}
+	return d
+}
+
+// parseIndexerSyncWait reads INDEXER_SYNC_WAIT. An unusable value returns 0, which means the
+// default, and a value above the maximum returns the maximum; both are logged rather than fatal.
+func parseIndexerSyncWait(v string) time.Duration {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		slog.Warn("ignoring unusable X-Sync wait; using the default",
+			"env", constants.EnvIndexerSyncWait, "value", v, "default", constants.DefaultIndexerSyncWait)
+		return 0
+	}
+	if d > constants.MaxIndexerSyncWait {
+		slog.Warn("X-Sync wait above the maximum; using the maximum",
+			"env", constants.EnvIndexerSyncWait, "value", v, "max", constants.MaxIndexerSyncWait)
+		return constants.MaxIndexerSyncWait
 	}
 	return d
 }

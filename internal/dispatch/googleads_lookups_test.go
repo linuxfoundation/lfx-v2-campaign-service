@@ -767,3 +767,121 @@ func TestGoogleAdsListAudiences_UpstreamFailureIsNotAConnectionDefect(t *testing
 		t.Errorf("err = %v, want an upstream error, not a local connection state", err)
 	}
 }
+
+var _ service.SharedNegativeKeywordListReader = (*GoogleAdsDispatcher)(nil)
+
+const sharedNegativeListBody = `{"results":[` +
+	`{"sharedSet":{"resourceName":"customers/1234567890/sharedSets/111","id":"111","name":"Brand negatives","memberCount":"177","type":"NEGATIVE_KEYWORDS","status":"ENABLED"}}` +
+	`]}`
+
+// The shared negative keyword list read (#714) is one googleAds:search on the account a create
+// uses, asking for the published cap plus one, and nothing else is sent.
+func TestGoogleAdsListSharedNegativeKeywordLists_OneSearchOnTheConnectionsAccount(t *testing.T) {
+	var (
+		mu       sync.Mutex
+		requests []string
+		queries  []string
+	)
+	opts, _ := keywordActionServers(t, func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		var req struct {
+			Query string `json:"query"`
+		}
+		_ = json.Unmarshal(b, &req)
+		mu.Lock()
+		requests = append(requests, r.Method+" "+r.URL.Path)
+		queries = append(queries, req.Query)
+		mu.Unlock()
+		_, _ = io.WriteString(w, sharedNegativeListBody)
+	})
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+
+	res, called, err := d.ListSharedNegativeKeywordLists(context.Background(), "proj-1", model.ProviderGoogleAds)
+	if err != nil || !called {
+		t.Fatalf("ListSharedNegativeKeywordLists: err=%v called=%v, want success with Google contacted", err, called)
+	}
+	if res.AccountID != "1234567890" || len(res.Lists) != 1 {
+		t.Fatalf("res = %+v", res)
+	}
+	l := res.Lists[0]
+	if l.ResourceName != "customers/1234567890/sharedSets/111" || l.ID != "111" || l.Name != "Brand negatives" ||
+		l.Status != "ENABLED" || l.MemberCount == nil || *l.MemberCount != 177 {
+		t.Errorf("list = %+v", l)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(requests) != 1 || !strings.HasPrefix(requests[0], http.MethodPost+" ") || !strings.HasSuffix(requests[0], "/customers/1234567890/googleAds:search") {
+		t.Fatalf("requests = %v, want exactly one googleAds:search on customer 1234567890", requests)
+	}
+	if !strings.Contains(queries[0], "FROM shared_set WHERE shared_set.type = 'NEGATIVE_KEYWORDS' AND shared_set.status = 'ENABLED'") ||
+		!strings.HasSuffix(queries[0], fmt.Sprintf("LIMIT %d", 501)) {
+		t.Errorf("query = %q, want the ENABLED NEGATIVE_KEYWORDS shared_set search with LIMIT 501", queries[0])
+	}
+}
+
+// The read resolves like a create: the LF system fallback for a project without a connection,
+// the forced system account while the deployment forces it, and 404 with no connection anywhere.
+func TestGoogleAdsListSharedNegativeKeywordLists_ResolvesLikeACreate(t *testing.T) {
+	cases := []struct {
+		name        string
+		reader      splitConnReader
+		force       bool
+		wantAccount string
+		wantErr     error
+	}{
+		{"system fallback", splitConnReader{system: googleAdsConnFor("5555555555")}, false, "5555555555", nil},
+		{"own connection", splitConnReader{own: googleAdsConnFor("1234567890"), system: googleAdsConnFor("5555555555")}, false, "1234567890", nil},
+		{"forced system account", splitConnReader{own: googleAdsConnFor("1234567890"), system: googleAdsConnFor("5555555555")}, true, "5555555555", nil},
+		{"no connection anywhere", splitConnReader{}, false, "", domain.ErrNotFound},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := &pathRecorder{}
+			opts, _ := keywordActionServers(t, func(w http.ResponseWriter, r *http.Request) {
+				rec.add(r.URL.Path)
+				_, _ = io.WriteString(w, `{"results":[]}`)
+			})
+			if tc.force {
+				// Set before the dispatcher is built: credsSource reads the flag at construction.
+				t.Setenv(constants.EnvForceSystemAdsAccount, "true")
+			}
+			d := NewGoogleAdsDispatcher(tc.reader, identityEncryptor{}, opts...)
+			res, called, err := d.ListSharedNegativeKeywordLists(context.Background(), "proj-1", model.ProviderGoogleAds)
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) || called {
+					t.Fatalf("err=%v called=%v, want %v and called=false", err, called, tc.wantErr)
+				}
+				if got := rec.all(); len(got) != 0 {
+					t.Errorf("paths = %v, want Google not contacted", got)
+				}
+				return
+			}
+			if err != nil || !called {
+				t.Fatalf("err=%v called=%v, want success with Google contacted", err, called)
+			}
+			if res.AccountID != tc.wantAccount || res.Lists == nil || len(res.Lists) != 0 {
+				t.Errorf("res = %#v, want account %s and a non-nil empty list", res, tc.wantAccount)
+			}
+			if got := rec.all(); len(got) != 1 || !strings.Contains(got[0], "/customers/"+tc.wantAccount+"/googleAds:search") {
+				t.Errorf("paths = %v", got)
+			}
+		})
+	}
+}
+
+// An upstream failure is returned as one, never as a connection defect, so the service maps it
+// to 503.
+func TestGoogleAdsListSharedNegativeKeywordLists_UpstreamFailureIsNotAConnectionDefect(t *testing.T) {
+	opts, _ := keywordActionServers(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":{"code":400,"message":"bad","status":"INVALID_ARGUMENT"}}`)
+	})
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	_, called, err := d.ListSharedNegativeKeywordLists(context.Background(), "proj-1", model.ProviderGoogleAds)
+	if err == nil || !called {
+		t.Fatalf("err=%v called=%v, want an error with Google contacted", err, called)
+	}
+	if errors.Is(err, domain.ErrConnectionNotUsable) || errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("err = %v, want an upstream error, not a local connection state", err)
+	}
+}

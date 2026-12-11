@@ -63,11 +63,10 @@ func shrinkDBTimers(t *testing.T) {
 func TestShutdownBudgetComposes(t *testing.T) {
 	// The container-close phase reserves EVERY term Close actually spends: the sweeper-stop
 	// wait, the index relay's stop wait, the dispatch drain, the post-cancel grace, the
-	// index publisher's connection drain, the UNCONFIRMED lock cooldown stop wait, AND the X
-	// stats-job lease's session close.
+	// index publisher's connection drain, AND the UNCONFIRMED lock cooldown stop wait.
 	// Omitting any one of these understates the phase and lets the two phases sum past
 	// DefaultShutdownTimeout — the SIGKILL-mid-drain this budget exists to prevent.
-	assert.Equal(t, sweeperStopTimeout+relayStopTimeout+dispatchDrainTimeout+service.CancelGracePeriod+indexer.DrainTimeout+cooldownStopTimeout+statsLeaseCloseTimeout, ContainerCloseTimeout)
+	assert.Equal(t, sweeperStopTimeout+relayStopTimeout+dispatchDrainTimeout+service.CancelGracePeriod+indexer.DrainTimeout+cooldownStopTimeout, ContainerCloseTimeout)
 	// The HTTP phase gets a positive share of the remaining budget.
 	assert.Positive(t, HTTPShutdownTimeout, "HTTP shutdown phase must have a positive budget")
 	// The two phases together stay within the overall budget.
@@ -204,13 +203,13 @@ func (stubCampaignRepo) ResolvePlatformCampaign(context.Context, string, model.P
 func (stubCampaignRepo) GetCampaignByPlatform(context.Context, string, string, model.Provider, string) (*model.Campaign, error) {
 	return nil, domain.ErrNotFound
 }
-func (stubCampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(context.Context, string, string, model.Provider, string) (*model.Campaign, int, error) {
-	return nil, 0, domain.ErrNotFound
+func (stubCampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(context.Context, string, string, model.Provider, string) (*model.Campaign, int, []string, error) {
+	return nil, 0, nil, domain.ErrNotFound
 }
 func (stubCampaignRepo) ClaimCampaignDispatch(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels) (bool, *model.Campaign, error) {
 	return true, &model.Campaign{Status: "pending"}, nil
 }
-func (stubCampaignRepo) ClaimNewCampaignVersion(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels) (bool, *model.Campaign, error) {
+func (stubCampaignRepo) ClaimNewCampaignVersion(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels, *domain.SlotSeen) (bool, *model.Campaign, error) {
 	return true, &model.Campaign{Status: "pending"}, nil
 }
 func (stubCampaignRepo) DeleteDispatchClaim(context.Context, string, model.Provider, string, int, string) error {
@@ -1813,6 +1812,22 @@ func TestRegisterDispatchers_BindsLinkedInCreativeAssets(t *testing.T) {
 	assert.False(t, lu.CreativeAssetRepoIsSet(), "a nil *CreativeAssetRepo must leave the LinkedIn dispatcher UNBOUND")
 }
 
+// TestRegisterDispatchers_BindsHubSpotCreativeAssets pins the same wiring for the HubSpot
+// dispatcher (hubspotConfig.heroAssetId, the newsletter header image): without the bind every
+// asset-backed header is refused pre-create with "the creative-asset store is not configured".
+func TestRegisterDispatchers_BindsHubSpotCreativeAssets(t *testing.T) {
+	m := registerDispatchers(nil, nil, nil, postgres.NewCreativeAssetRepo(nil), nil)
+	hd, ok := m[model.ProviderHubSpot].(*dispatch.HubSpotDispatcher)
+	require.True(t, ok, "the hubspot entry must be a *dispatch.HubSpotDispatcher")
+	assert.True(t, hd.CreativeAssetRepoIsSet(), "registerDispatchers must bind the creative-asset repo onto the HubSpot dispatcher")
+	assert.True(t, hd.AssetReserverIsSet(), "registerDispatchers must bind the shared asset budget onto the HubSpot dispatcher")
+
+	unbound := registerDispatchers(nil, nil, nil, nil, nil)
+	hu, ok := unbound[model.ProviderHubSpot].(*dispatch.HubSpotDispatcher)
+	require.True(t, ok)
+	assert.False(t, hu.CreativeAssetRepoIsSet(), "a nil *CreativeAssetRepo must leave the HubSpot dispatcher UNBOUND")
+}
+
 // orderRecordingBriefSetter records the ORDER in which the live-wiring helper publishes each
 // dependency. The order is the property under test, so it is captured rather than the values.
 type orderRecordingBriefSetter struct {
@@ -1837,6 +1852,10 @@ func (r *orderRecordingBriefSetter) SetWizardBackend(domain.WizardSessionReposit
 
 func (r *orderRecordingBriefSetter) SetEmailReferenceSource(*service.EmailReferenceSource) {
 	r.calls = append(r.calls, "reference")
+}
+
+func (r *orderRecordingBriefSetter) SetIndexWaiter(domain.IndexWaiter) {
+	r.calls = append(r.calls, "index-waiter")
 }
 
 // TestBindBriefLiveBackends_PublishesTheBoundBeforeTheGate pins the ORDER of two independently
@@ -1958,21 +1977,4 @@ func TestRegisterDispatchers_AcceptsNAT64Prefixes(t *testing.T) {
 	if _, ok := registerDispatchers(nil, nil, nil, nil, nil)[model.ProviderHubSpot]; !ok {
 		t.Fatal("no HubSpot dispatcher was registered without prefixes")
 	}
-}
-
-// stubOpsChecker grants every global_marketing_ops check.
-type stubOpsChecker struct{}
-
-func (stubOpsChecker) IsGlobalMarketingOps(context.Context, string, string) (bool, error) {
-	return true, nil
-}
-
-// TestNewConnectionService_InjectsMarketingOpsChecker pins the wiring the account monitors'
-// scope=account read needs (#672): without it every such read is refused with 503.
-func TestNewConnectionService_InjectsMarketingOpsChecker(t *testing.T) {
-	c := &Container{indexPublisher: indexer.Noop{}, opsChecker: stubOpsChecker{}}
-	assert.True(t, c.newConnectionService(nil, nil).HasMarketingOpsChecker(),
-		"the container's marketing-ops checker must reach the ConnectionService")
-	assert.False(t, (&Container{indexPublisher: indexer.Noop{}}).newConnectionService(nil, nil).HasMarketingOpsChecker(),
-		"a Noop publisher has no NATS connection, so there is no checker")
 }

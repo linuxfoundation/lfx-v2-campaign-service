@@ -1,7 +1,7 @@
 ---
 type: "Code Concept"
 title: "internal/utm"
-description: "Tags outbound email links with UTM parameters so email traffic is attributable in the warehouse."
+description: "Tags outbound email links with UTM parameters so email traffic is attributable in the warehouse, and writes the HubSpot UTM token into paid ad URLs encoded once."
 resource: "internal/utm"
 ---
 
@@ -116,6 +116,33 @@ invisible.
   silently returns the fragment untagged.
 - **`utm_content` numbering counts only links actually TAGGED**, so labels have no gaps and
   correspond to what a reader can count in the email.
+
+## The HubSpot token on paid ad URLs (#734)
+
+`hstoken.go` is the one place the paid clients write the HubSpot UTM token (`hsToken`) into a
+destination's `utm_campaign`. Self-serve sends the token in HubSpot's already percent-encoded form
+(`52245355-Open%20Source%20Summit%20Europe%202027`), and HubSpot matches a click on the value
+decoded once. Passing it through `url.Values.Encode` or `url.QueryEscape` sent `%2520`, a value no
+HubSpot campaign has.
+
+- `HSTokenQueryValue` keeps unreserved bytes, `+` and well-formed `%XX` escapes as sent, and
+  escapes anything else (space, `&`, `#`, `=`, a bare `%`, non-ASCII), so a raw token still
+  cannot split the parameter. It is blank for a blank token.
+- `EncodeQuery(q, hsToken)` is `q.Encode()` with that token as `utm_campaign`, in Encode's
+  sorted position. With no token it is exactly `q.Encode()`, and a token with nothing to escape
+  gives the same bytes as before.
+- LinkedIn, Meta and Reddit (real and display URLs) use `EncodeQuery`. X's
+  `appendUTMToRawQuery` writes `HSTokenQueryValue` for `utm_campaign`. Microsoft appends it after
+  its query (#732). Google's `buildTaggedFinalURL` uses `EncodeQuery` on the ad and on every
+  sitelink, promotion and price URL (#736).
+
+## The campaign name as utm_term (#736)
+
+`term.go`'s `CampaignNameTerm` is the `utm_term` LinkedIn and Google ads carry: the campaign
+name with each ` | ` as `_`, every other run of whitespace as `-`, lower-cased
+(`Events | KubeCon Japan 2026 | APAC` gives `events_kubecon-japan-2026_apac`). It was LinkedIn's
+inline rule. One helper keeps the two platforms from drifting. Other characters (`+`, `&`) are
+left to the caller's query encoder to escape.
 
 ## Best-effort at the dispatcher
 

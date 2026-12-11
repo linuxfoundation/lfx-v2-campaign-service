@@ -54,6 +54,8 @@ type BriefService struct {
 	// indexingDisabled is a CONFIGURATION fact (NATS_URL empty), not an observation of the
 	// publisher: a Noop also appears when the broker is merely unreachable. See DisableIndexing.
 	indexingDisabled bool
+	// indexWaiter honours the X-Sync header (SetIndexWaiter). Nil ignores it.
+	indexWaiter domain.IndexWaiter
 	// eventFetcher and eventParser back FetchEventURL only. Nil in every construction that
 	// does not call SetEventURL, which is why that handler checks them rather than ready().
 	eventFetcher EventFetcher
@@ -244,7 +246,11 @@ func campaignDoc(c *briefs.Campaign) indexer.CampaignDoc {
 		// too. Both pointers pass through: nil stays absent in the document.
 		BiddingStrategy: c.BiddingStrategy,
 		MaxCPCBid:       c.MaxCpcBid,
-		Adopted:         c.Adopted != nil && *c.Adopted,
+		// The recorded budget (#712), so a list read from the Query Service can show what a
+		// reused campaign spends. Both pointers pass through: nil stays absent in the document.
+		BudgetAmount: c.BudgetAmount,
+		BudgetType:   c.BudgetType,
+		Adopted:      c.Adopted != nil && *c.Adopted,
 		// Which of the brief's campaigns on this platform it is (cs-1), as the API returns it.
 		Variant:     derefStr(c.Variant),
 		FunnelStage: c.FunnelStage,
@@ -382,6 +388,12 @@ func validateProjectSlug(projectID string) error {
 // ─── Briefs ───
 
 func (s *BriefService) CreateBrief(ctx context.Context, p *briefs.CreateBriefPayload) (*briefs.Brief, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "create-brief")
+	res, err := s.createBrief(ctx, p)
+	return xs.finishBrief(ctx, res, err)
+}
+
+func (s *BriefService) createBrief(ctx context.Context, p *briefs.CreateBriefPayload) (*briefs.Brief, error) {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -537,6 +549,12 @@ func (s *BriefService) GetBrief(ctx context.Context, p *briefs.GetBriefPayload) 
 }
 
 func (s *BriefService) UpdateBrief(ctx context.Context, p *briefs.UpdateBriefPayload) (*briefs.Brief, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "update-brief")
+	res, err := s.updateBrief(ctx, p)
+	return xs.finishBrief(ctx, res, err)
+}
+
+func (s *BriefService) updateBrief(ctx context.Context, p *briefs.UpdateBriefPayload) (*briefs.Brief, error) {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -584,6 +602,12 @@ func (s *BriefService) UpdateBrief(ctx context.Context, p *briefs.UpdateBriefPay
 }
 
 func (s *BriefService) ApproveBrief(ctx context.Context, p *briefs.ApproveBriefPayload) (*briefs.Brief, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "approve-brief")
+	res, err := s.approveBrief(ctx, p)
+	return xs.finishBrief(ctx, res, err)
+}
+
+func (s *BriefService) approveBrief(ctx context.Context, p *briefs.ApproveBriefPayload) (*briefs.Brief, error) {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -600,6 +624,14 @@ func (s *BriefService) ApproveBrief(ctx context.Context, p *briefs.ApproveBriefP
 }
 
 func (s *BriefService) DeleteBrief(ctx context.Context, p *briefs.DeleteBriefPayload) error {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "delete-brief")
+	if err := s.deleteBrief(ctx, p); err != nil || xs == nil {
+		return err
+	}
+	return xs.finish(ctx, nil, p.BriefID, nil)
+}
+
+func (s *BriefService) deleteBrief(ctx context.Context, p *briefs.DeleteBriefPayload) error {
 	briefRepo, _, _, _, err := s.ready()
 	if err != nil {
 		return err
@@ -810,6 +842,12 @@ func (s *BriefService) GetCampaign(ctx context.Context, p *briefs.GetCampaignPay
 // the deleter retires it. Binding an unverified id aims all three at whatever campaign happens
 // to carry it, which on an ad platform is somebody's live paid spend.
 func (s *BriefService) AdoptCampaign(ctx context.Context, p *briefs.AdoptCampaignPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "adopt-campaign")
+	res, err := s.adoptCampaign(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) adoptCampaign(ctx context.Context, p *briefs.AdoptCampaignPayload) (*briefs.Campaign, error) {
 	briefRepo, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -1258,7 +1296,7 @@ func (s *BriefService) GetCampaignMetrics(ctx context.Context, p *briefs.GetCamp
 			slog.InfoContext(ctx, "campaign metrics read returned no data for the window",
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "window", string(window))
-			return nil, &briefs.ConflictError{Code: "409", Message: "the platform reported no data for this campaign in the requested window — it may not have run inside the window, may not have been sent or started yet, or may no longer exist upstream"}
+			return nil, &briefs.ConflictError{Code: "409", Message: noMetricsInWindowReason(existing.Platform)}
 		case errors.Is(merr, domain.ErrCampaignProvenanceUnknown):
 			// Split out from the general mismatch arm below, and placed ABOVE it: this row
 			// does not name a tenant to be mismatched against, so "reconnect the original
@@ -1497,6 +1535,12 @@ func defaultMetricsWindowFor(platform model.Provider) model.MetricsWindow {
 }
 
 func (s *BriefService) UpdateCampaign(ctx context.Context, p *briefs.UpdateCampaignPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "update-campaign")
+	res, err := s.updateCampaign(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) updateCampaign(ctx context.Context, p *briefs.UpdateCampaignPayload) (*briefs.Campaign, error) {
 	_, campaignRepo, _, _, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -1662,6 +1706,12 @@ const conflictReasonCreativeAssetReferenceMissing = "creative_asset_reference_mi
 // status. Unlike UpdateCampaign (DB-only), the platform call happens FIRST — the row is
 // updated only after the platform confirms, so a persisted "paused" always reflects reality.
 func (s *BriefService) ToggleCampaignStatus(ctx context.Context, p *briefs.ToggleCampaignStatusPayload) (*briefs.Campaign, error) {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "toggle-campaign-status")
+	res, err := s.toggleCampaignStatus(ctx, p)
+	return xs.finishCampaign(ctx, res, err)
+}
+
+func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.ToggleCampaignStatusPayload) (*briefs.Campaign, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -2112,6 +2162,14 @@ func (s *BriefService) ToggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 // but destroy the sole record needed to find and stop the campaign that is still
 // spending — the audit trail matters most in exactly the case that motivates deleting.
 func (s *BriefService) DeleteCampaign(ctx context.Context, p *briefs.DeleteCampaignPayload) error {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "delete-campaign")
+	if err := s.deleteCampaign(ctx, p); err != nil || xs == nil {
+		return err
+	}
+	return xs.finish(ctx, nil, p.CampaignID, nil)
+}
+
+func (s *BriefService) deleteCampaign(ctx context.Context, p *briefs.DeleteCampaignPayload) error {
 	_, campaignRepo, _, _, err := s.ready()
 	if err != nil {
 		return err
@@ -2167,6 +2225,8 @@ func (s *BriefService) GetJob(ctx context.Context, p *briefs.GetJobPayload) (*br
 			FunnelStage   string `json:"funnel_stage"`
 			Tactic        string `json:"tactic"`
 			Reused        bool   `json:"reused"`
+			// What the platform reported about a campaign it found by name and kept (#722).
+			ReusedCampaign *reusedCampaignFacts `json:"reused_campaign"`
 		}
 		if err := json.Unmarshal(j.Result, &stored); err != nil {
 			// A persisted result that won't decode is corruption, not a valid empty
@@ -2200,6 +2260,7 @@ func (s *BriefService) GetJob(ctx context.Context, p *briefs.GetJobPayload) (*br
 			if r.Reused {
 				reused := true
 				pr.Reused = &reused
+				pr.ReusedCampaign = reusedCampaignResponse(r.ReusedCampaign)
 			}
 			if r.CampaignID != "" {
 				id := r.CampaignID
@@ -2421,6 +2482,7 @@ func campaignLabels(stage, tactic *string, platforms []model.Provider) (model.Ca
 }
 
 func campaignResult(c *model.Campaign) *briefs.Campaign {
+	budgetAmount, budgetType := budgetResult(c.BudgetAmount, c.BudgetType)
 	return &briefs.Campaign{
 		ID:                 c.ID,
 		ProjectID:          c.ProjectID,
@@ -2436,6 +2498,8 @@ func campaignResult(c *model.Campaign) *briefs.Campaign {
 		CreatedAt:          createdAtResult(c.CreatedAt),
 		BiddingStrategy:    biddingStrategyResult(c.BiddingStrategy),
 		MaxCpcBid:          c.MaxCPCBid,
+		BudgetAmount:       budgetAmount,
+		BudgetType:         budgetType,
 		Adopted:            adoptedFlag(c),
 		Version:            c.Version,
 		Etag:               optStr(briefETag(c.Version)),
@@ -2467,6 +2531,18 @@ func createdAtResult(t time.Time) *string {
 	}
 	v := t.UTC().Format(time.RFC3339)
 	return &v
+}
+
+// budgetResult renders the recorded budget (#712) as a pair: both or neither. Every writer sets
+// the two columns together, but nothing in the schema ties them, and an amount without its pacing
+// (or a pacing without an amount) says nothing a caller can show — pacingFor refuses the same
+// half-recorded row for the same reason.
+func budgetResult(amount *float64, bt *model.BudgetType) (*float64, *string) {
+	if amount == nil || bt == nil {
+		return nil, nil
+	}
+	a, t := *amount, string(*bt)
+	return &a, &t
 }
 
 // biddingStrategyResult renders the recorded create-time bidding strategy; nil (not recorded)
@@ -2867,6 +2943,23 @@ type briefMetricsRow struct {
 	windowOverlapDays float64
 }
 
+// noMetricsInWindowReason is the consumer-facing sentence for domain.ErrNoMetricsInWindow,
+// shared by the campaign-scoped 409 and the aggregate not_ready row so the two never drift.
+//
+// HubSpot gets its own wording. On the email channel this is the ORDINARY state -- Dispatch
+// stages a draft and a human sends it in HubSpot -- and the generic sentence ("may not have
+// run inside the window ... may no longer exist upstream") read as an error to the operators
+// who saw it on every unsent draft (product feedback, 2026-12-03). The three causes are still
+// indistinguishable upstream, so the sentence still names all three; it names them in the
+// email channel's own terms and leads with the one that is almost always true. Other
+// platforms keep the generic sentence, whose causes are the right ones for an ad campaign.
+func noMetricsInWindowReason(platform model.Provider) string {
+	if platform == model.ProviderHubSpot {
+		return "HubSpot has no send statistics for this email yet. It is still an unsent draft, was sent outside the selected window, or was deleted in HubSpot."
+	}
+	return "the platform reported no data for this campaign in the requested window — it may not have run inside the window, may not have been sent or started yet, or may no longer exist upstream"
+}
+
 // classifyBriefMetricsErr maps a per-campaign read failure onto the row status vocabulary
 // and a consumer-safe sentence.
 //
@@ -2893,7 +2986,7 @@ func classifyBriefMetricsErr(err error, platform model.Provider) (status, reason
 		// NOT an error state. The email channel stages a DRAFT, so every read before a human
 		// presses send looks exactly like this; classifying it as a failure would send an
 		// operator to investigate a healthy integration.
-		return "not_ready", "the platform reported no data for this campaign in the requested window — it may not have run inside the window, may not have been sent or started yet, or may no longer exist upstream"
+		return "not_ready", noMetricsInWindowReason(platform)
 	case errors.Is(err, domain.ErrCampaignProvenanceUnknown):
 		return "connection_problem", "this campaign does not record which platform account it was created under, so its metrics cannot be resolved safely — it must be re-dispatched before it can be read"
 	case errors.Is(err, ErrCampaignAccountMismatch):
@@ -3432,4 +3525,25 @@ func (s *BriefService) GetCampaignSettings(ctx context.Context, p *briefs.GetCam
 		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's settings could not be read from its channel"}
 	}
 	return settingsReadbackResult(rb), nil
+}
+
+// reusedCampaignResponse is PlatformResult.reused_campaign from the facts a job recorded (#722), or
+// nil when there are none (this service reused its own row). Recorded facts always give an object,
+// empty when no field survives, because its presence says the platform found the campaign by name.
+// A field outside the published contract is left out rather than returned:
+// a budget without a known pacing (budget_type is daily or lifetime, present exactly with the
+// amount), or a creation time that is not RFC 3339.
+func reusedCampaignResponse(f *reusedCampaignFacts) *briefs.ReusedCampaign {
+	if f == nil {
+		return nil
+	}
+	out := &briefs.ReusedCampaign{Status: optStr(f.Status)}
+	if f.BudgetAmount > 0 && (f.BudgetType == "daily" || f.BudgetType == "lifetime") {
+		amount, pacing := f.BudgetAmount, f.BudgetType
+		out.BudgetAmount, out.BudgetType = &amount, &pacing
+	}
+	if _, err := time.Parse(time.RFC3339, f.CreatedAt); err == nil {
+		out.CreatedAt = optStr(f.CreatedAt)
+	}
+	return out
 }

@@ -84,6 +84,12 @@ type RebuildEmailContentInput struct {
 	// preview_text widget the clone source already had, since that's usually more
 	// useful than showing no preheader at all.
 	PreviewText string
+	// ImageSlots writes BodyHTML as a newsletter body: its `[Image N]` slot lines become this
+	// issue's own images (BodyImages, by slot) as image modules of their own, or are left out
+	// (addSlottedBodySections). Off, the body is one rich-text module, as for every other email.
+	ImageSlots bool
+	// BodyImages are the slots' images when ImageSlots is set, hosted in HubSpot, by slot.
+	BodyImages []HeaderImage
 	// Layout selects the chrome built around the body: the event layout (the zero value, and what
 	// every caller before the survey surface got) or the LF Research survey layout. Sponsors are
 	// ignored by the survey layout, which has no sponsor tiers.
@@ -110,6 +116,12 @@ func (c *Client) RebuildEmailContent(ctx context.Context, id string, in RebuildE
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, fmt.Errorf("hubspot: RebuildEmailContent requires a non-empty id")
+	}
+
+	// A newsletter body (ImageSlots) with no text and no slot line is refused before anything is
+	// read or written, as ReplaceEmailBodyKeepingChrome refuses it.
+	if in.ImageSlots && !HasNewsletterContent(stripStagedMarkers(in.BodyHTML)) {
+		return nil, fmt.Errorf("%w: email %s", ErrNoNewsletterContent, id)
 	}
 
 	current, err := c.readDraftContent(ctx, id)
@@ -167,7 +179,15 @@ func (c *Client) RebuildEmailContent(ctx context.Context, id string, in RebuildE
 	// than re-read from the html, which is where an earlier staging's token could be found.
 	bodyToken := ""
 	if strings.TrimSpace(in.BodyHTML) != "" {
-		bodyToken = addBodySection(widgets, &sections, in.BodyHTML)
+		if in.ImageSlots {
+			token, serr := addSlottedBodySections(widgets, &sections, in.BodyHTML, in.BodyImages)
+			if serr != nil {
+				return nil, fmt.Errorf("hubspot: build email %s image slots: %w", id, serr)
+			}
+			bodyToken = token
+		} else {
+			bodyToken = addBodySection(widgets, &sections, in.BodyHTML)
+		}
 	}
 
 	if strings.TrimSpace(in.ButtonURL) != "" {

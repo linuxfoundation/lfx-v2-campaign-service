@@ -33,8 +33,9 @@
 //   - every upstream request passes a transport that refuses any method other than GET/HEAD,
 //     except the named POSTs the selected read on the selected provider is made of
 //     (postAllowlist in capture.go), before the request leaves the process;
-//   - the X stats jobs a run creates are taken under the service's own stats-job lease, so a run
-//     never creates them alongside a service pod that owns the account;
+//   - the X stats jobs a run creates are budgeted by a process-local stats-job ledger (the
+//     read-only session cannot write the service's shared one), so a run's jobs are not counted
+//     by the service: at most one audience budget more on the account — run it off-peak;
 //   - write selectors (keyword targeting, keyword actions, negative keywords) are refused.
 //
 // Nothing secret is printed: every decrypted credential value and every Authorization header

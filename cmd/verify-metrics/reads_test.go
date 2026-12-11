@@ -684,18 +684,10 @@ func TestRun_ServiceWarningsAreScrubbedOntoStderr(t *testing.T) {
 	}
 }
 
-// refusingLease is an X stats-job lease held elsewhere: the service's pod owns the account.
-type refusingLease struct{ asked atomic.Int32 }
-
-func (l *refusingLease) Own(context.Context, string) error {
-	l.asked.Add(1)
-	return domain.ErrStatsJobLeaseNotHeld
-}
-
-// The X dispatcher a run builds takes the backend's stats-job lease, so a run never creates X
-// stats jobs alongside a service pod (or another run) that owns the account: refused before
-// any request reaches X.
-func TestRun_TwitterAudienceTakesTheStatsJobLease(t *testing.T) {
+// The X dispatcher a run builds is bound to a process-local stats-job ledger (its read-only
+// session cannot write the service's shared one), so the audience read is budgeted and reaches X
+// rather than failing closed on an unbound ledger.
+func TestRun_TwitterAudienceHasAStatsJobLedger(t *testing.T) {
 	t.Setenv(constants.EnvTwitterMetricsEnabled, "")
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -712,15 +704,13 @@ func TestRun_TwitterAudienceTakesTheStatsJobLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lease := &refusingLease{}
 	be := &backend{
 		conns: &fakeConns{conn: &model.Connection{
 			Provider: model.ProviderTwitterAds, AccountID: "18ce54d4x5t", EncryptedCredentials: ciphertext, Status: model.StatusActive,
 		}},
-		campaigns:  &fakeScopes{scopes: []model.ProjectCampaignScope{{PlatformCampaignID: "abc1", Result: json.RawMessage(`{"accountId":"18ce54d4x5t"}`)}}},
-		enc:        enc,
-		statsLease: lease,
-		close:      func() {},
+		campaigns: &fakeScopes{scopes: []model.ProjectCampaignScope{{PlatformCampaignID: "abc1", Result: json.RawMessage(`{"accountId":"18ce54d4x5t"}`)}}},
+		enc:       enc,
+		close:     func() {},
 	}
 	var stdout, stderr bytes.Buffer
 	a := &app{stdout: &stdout, stderr: &stderr, openBackend: func(context.Context) (*backend, error) { return be, nil }, endpoints: endpoints{api: srv.URL}}
@@ -728,8 +718,8 @@ func TestRun_TwitterAudienceTakesTheStatsJobLease(t *testing.T) {
 	if code != exitError {
 		t.Fatalf("exit = %d, want %d; output:\n%s%s", code, exitError, stdout.String(), stderr.String())
 	}
-	if lease.asked.Load() == 0 || hits.Load() != 0 {
-		t.Errorf("lease asked %d time(s), X saw %d request(s); want the lease consulted and X untouched", lease.asked.Load(), hits.Load())
+	if hits.Load() == 0 || strings.Contains(stderr.String(), domain.ErrXStatsJobLedgerUnavailable.Error()) {
+		t.Errorf("X saw %d request(s); want the read budgeted by a local ledger and sent, not refused:\n%s", hits.Load(), stderr.String())
 	}
 	assertNoSecrets(t, stdout.String()+stderr.String())
 }
@@ -803,8 +793,8 @@ func TestRenderResponse_DecodesGzip(t *testing.T) {
 	}
 }
 
-// Every session is READ ONLY by its startup parameter, which survives the config copy the X
-// stats-job lease opens its out-of-pool session from (AfterConnect does not run for it).
+// Every session is READ ONLY by its startup parameter, which survives a copy of the config a
+// session opened outside the pool would use (AfterConnect does not run for it).
 func TestReadOnlyPoolConfig_CoversSessionsOutsideThePool(t *testing.T) {
 	cfg, err := readOnlyPoolConfig("postgres://u@127.0.0.1:1/db?sslmode=disable") // secretlint-disable-line -- synthetic DSN, no credential
 	if err != nil {
@@ -815,33 +805,5 @@ func TestReadOnlyPoolConfig_CoversSessionsOutsideThePool(t *testing.T) {
 	}
 	if cfg.AfterConnect == nil {
 		t.Error("the pooled sessions' AfterConnect guard is gone")
-	}
-}
-
-// errLease answers Own with a fixed error.
-type errLease struct{ err error }
-
-func (l errLease) Own(context.Context, string) error { return l.err }
-
-// A lease connect failure carries pgconn's identifier fragment; safeLease withholds it and
-// keeps the sentinel, so the dispatcher's classification still works.
-func TestSafeLease_WithholdsDSNIdentifiers(t *testing.T) {
-	const dsn = "postgres://leakuser:s3cretpw@127.0.0.1:1/leakdb?sslmode=disable" // secretlint-disable-line -- synthetic DSN
-	raw := fmt.Errorf("%w: failed to connect to `user=leakuser database=leakdb`: dial error", domain.ErrStatsJobLeaseUnavailable)
-	err := (&safeLease{inner: errLease{raw}, dsn: dsn}).Own(context.Background(), "abc")
-	if !errors.Is(err, domain.ErrStatsJobLeaseUnavailable) {
-		t.Errorf("err = %v, want ErrStatsJobLeaseUnavailable kept", err)
-	}
-	for _, leak := range []string{"leakuser", "leakdb", "s3cretpw"} {
-		if strings.Contains(err.Error(), leak) {
-			t.Errorf("lease error leaked %q: %v", leak, err)
-		}
-	}
-	held := (&safeLease{inner: errLease{fmt.Errorf("%w: account abc", domain.ErrStatsJobLeaseNotHeld)}, dsn: dsn}).Own(context.Background(), "abc")
-	if !errors.Is(held, domain.ErrStatsJobLeaseNotHeld) || errors.Is(held, domain.ErrStatsJobLeaseUnavailable) {
-		t.Errorf("held elsewhere = %v, want ErrStatsJobLeaseNotHeld only", held)
-	}
-	if err := (&safeLease{inner: errLease{nil}, dsn: dsn}).Own(context.Background(), "abc"); err != nil {
-		t.Errorf("owned lease = %v, want nil", err)
 	}
 }

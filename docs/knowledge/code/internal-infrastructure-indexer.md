@@ -277,8 +277,9 @@ this pod's predecessor died mid-publish.
   interleave with a live one for the same resource.
 - Wired for **archiving a brief** — the terminal write with no "next write" to repair it, which
   is the case that motivated this. Every index write now goes through the outbox (brief and
-  campaign writes and `cmd/reindex`); nothing in production calls `Publisher.Publish`, so the
-  relay is the only sender on either subject.
+  campaign writes and `cmd/reindex`); nothing in production calls `Publisher.Publish`. Outbox
+  rows are sent only by the relay and, for its own rows, an `X-Sync` request, which uses the
+  relay's claim and settle (see below); with request/reply off only the relay sends.
 
 Publishes are also correct when they succeed, bounded so they cannot overrun shutdown, and
 serialized per resource so a late message cannot overwrite a newer one.
@@ -368,10 +369,20 @@ Any other value keeps the legacy subject, wait and reply handling.
      the pause: its acknowledgement floor is at or past the stream's last sequence when step 1
      finished.
   3. In one rollout, set `INDEXER_REQUEST_REPLY` to `"true"` and restore the token.
+- **Turning request/reply off needs the same pause.** A rolling restart would again deliver both
+  ways at once: a legacy update stored by an already-flipped pod can be applied after a newer
+  request/reply delete for the same resource. Turn it off in three steps:
+  1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
+     finish.
+  2. Wait at least `INDEXER_REQUEST_TIMEOUT`, so that a request a stopped pod abandoned has
+     finished at the indexer. No consumer drain is needed: every request/reply row was applied
+     when the indexer replied `OK`, and an abandoned row stays pending.
+  3. In one rollout, set `INDEXER_REQUEST_REPLY` to `"false"` and restore the token.
 - **Rollback: retire failed rows first.** A binary that predates 000061 treats every row with
   `published_at` NULL as pending, so it would retry a failed row for good and hold back every
-  later row for that resource, including a delete. Turning the switch off is safe on its own:
-  this release skips failed rows in both modes. The down migration stamps `published_at` from
+  later row for that resource, including a delete. Turning the switch off does not need this
+  step, because this release skips failed rows in both modes; it needs the pause above. The
+  down migration stamps `published_at` from
   `failed_at` before it drops the column. An image-only rollback leaves the column, so do it in
   three steps:
   1. Pause the relay: roll out an empty `INDEXER_SERVICE_TOKEN` and wait for the rollout to
@@ -382,6 +393,86 @@ Any other value keeps the legacy subject, wait and reply handling.
 - **No FGA operation is sent.** Nothing in this service publishes to `lfx.fga-sync.*`, so the
   request carries no `fga` block; access stays gated on the owning project's `campaign_manager`
   relation.
+
+## `X-Sync: true`: answer once the write is searchable (GH-2024)
+
+A brief or campaign write sent with `X-Sync: true` answers only after the indexer has replied
+`OK`, with refresh, to every outbox row the write queued. The header is on the eleven write
+methods (`design/brief.go`, `xSyncAttr` / `indexWaitErrors` / `indexWaitResponses`):
+`create-brief`, `update-brief`, `approve-brief`, `delete-brief`, `adopt-campaign`,
+`update-campaign`, `toggle-campaign-status`, `update-campaign-budget`, `update-campaign-bid`,
+`update-campaign-targeting`, `delete-campaign`. Without it, or with `false`, nothing changes.
+
+- **Where the ids come from.** `BriefService.withIndexSync` (`internal/service/index_sync.go`)
+  puts a `domain.IndexWait` on the request context; `enqueueIndexMessage` sees it, inserts with
+  `sync_requested = true` and `RETURNING id`, and records the id. Every indexed repository write
+  goes through that one helper, so the repositories' signatures do not change. An id from a
+  transaction that rolled back names no row and counts as done.
+- **Who sends.** `Relay.WaitForIndex` (`sync_waiter.go`) claims each of the request's rows with
+  the relay's own claim narrowed to the ids (`DeliverIndexMessagesByID`, `$4` in
+  `drainClaimQuery`), stamps it as the relay does, and sends it with `sync: true` and what is
+  left of the wait (`SendIndexRequestWithin`). It settles through the relay's settle, under the
+  relay's lease. A row it cannot claim (behind an older pending row for the same resource, or
+  leased by a peer) is polled every 200ms until it is claimable or someone else settles it. The
+  waiter never sends a row it did not queue, so a resource's rows reach the indexer in order
+  whichever pod sends them. The relay also sends a `sync_requested` row with `sync`, so a row the
+  wait did not reach in time keeps the flag. `sync` is set on the request and never stored in
+  the payload: the legacy `lfx.index.*` subject rejects it.
+- **The wait.** `INDEXER_SYNC_WAIT`, default 10s (the indexer-service demo's `WAIT_TIMEOUT`).
+  It is one total for all of the write's rows. Values above 30s, LFX One's API client timeout,
+  are held to 30s. The 30s also bounds the whole write: the wait is cut so the request answers
+  within 30s of the service method starting (`IndexWait.Started`), because the four campaign
+  updates that call an ad platform first can spend seconds there. It is separate from
+  `INDEXER_REQUEST_TIMEOUT`, the relay's per-request wait.
+- **Answers.** Every row published: the normal success. Any row failed (by this request or a
+  peer): `502` `IndexRejected`. The wait ended, or this request's own send got a transient or
+  unexpected reply: `504` `IndexPending`, answered at once without retrying inside the wait. In
+  both cases the write is committed. The body is `{code, message, id, version}` (no `version`
+  for a delete), so a caller must not repeat a create, and may repeat an update with `version`
+  as `If-Match`. A rejection is logged once, by the settle; a pending result is logged at warn
+  with the outbox ids. The message carries only the indexer's own reply (from `ERROR: ` on); a
+  send that failed without one (no responder, a failed stamp) gets a fixed sentence, and its
+  error is logged instead.
+- **Bounded side calls.** The stamp runs detached from the request, because its project-UID
+  lookup is cached for the relay too and a cached cancellation would fail every row of the
+  project for 30s; the resolver bounds each lookup (5s). Each read of the rows' states is
+  detached and bounded at 1s (`syncStateReadTimeout`), so a stuck pool cannot hold the handler
+  past the wait. The polling runs in its own goroutine, and `WaitForIndex` answers `504` when
+  the wait ends even if a stamp, send, settle or read is still running; that step finishes in
+  the background under its own bounds. Without this, the stamp (5s), settle (5s) and read (1s)
+  could hold a 30s wait about 11s past LFX One's 30s client timeout.
+  `TestWaitForIndex_ASlowProjectLookupDoesNotHoldTheAnswerPastTheWait` pins it.
+- **A claimed row that is not sent is released.** A row is claimed only with at least 250ms
+  (`syncMinSend`) left, and sent only if that much is still left after the stamp. A row given
+  up in between, or still claimed when the wait ends, is settled with
+  `model.ErrIndexDeliveryNotSent` (`releaseUnsentSQL`): the lease is released and no attempt
+  or backoff is charged, so neither the row nor its resource's later rows wait out a lease
+  for a request that never went out. `TestLiveDeliverByIDReleasesRowsItDidNotSend` pins it.
+- **Rolling upgrades.** A pod on the previous release does not know `sync_requested`, so it can
+  send a waiting request's row without `sync`. The indexer still replies `OK` before the row is
+  marked published, so the answer still waits for the indexer, but the document may become
+  searchable only after OpenSearch's next refresh rather than at once. Callers should start
+  sending `X-Sync` only once every pod runs this release.
+- **An inline timeout keeps the lease.** With a wait shorter than `INDEXER_REQUEST_TIMEOUT`, no
+  reply within it is `ErrIndexDeliveryAbandoned`, not a retry: the indexer has not given up on
+  the request, so the row keeps the relay's lease (`recordAbandonedSQL`; one request wait plus
+  130s, 180s at the 50s default). The cost: after a `504` the document normally appears as
+  soon as the indexer finishes, but if that attempt fails the relay resends only after the
+  lease expires.
+- **Not honoured.** The header is ignored, with one warn line naming the reason, when indexing is
+  disabled (`NATS_URL` empty), request/reply is off or the publisher is not connected, or
+  `INDEXER_SERVICE_TOKEN` is empty (the relay sends nothing then). The answer is then as without
+  the header, so a caller can treat success as confirmed only where request/reply is on.
+- **Shutdown.** The HTTP drain is about 2s (`HTTPShutdownTimeout` is
+  `DefaultShutdownTimeout` 25s minus `ContainerCloseTimeout` 23s, and
+  `HTTPShutdownTimeout - HandlerDrainTimeout` is 0, so `server.go` falls back to the full 2s),
+  well inside a 10s wait. A request cut off mid-send stops its send at once: the send's context
+  keeps the request's cancellation. It is settled as abandoned on the settle's detached context,
+  keeping the lease, and the relay delivers the row later.
+  `TestWaitForIndex_ARequestEndingMidSendIsPendingAndKeepsTheLease` pins it.
+- **Other writers.** The Meta ad-set and ad toggles (`meta_ad_sets.go`) and the orchestrator's
+  asynchronous dispatch also queue index rows. They do not declare the header and are not
+  waited for.
 
 What core NATS does buy is that indexing can never fail a write — the property the service
 actually depends on, since the database is the source of truth.
@@ -418,6 +509,9 @@ See [internal/infrastructure/indexer](../../../internal/infrastructure/indexer).
 
 `CampaignDoc` also carries the campaign resource's optional `bidding_strategy` and `max_cpc_bid`
 (LFXV2-2665), both `omitempty`, so they are absent from the document exactly when the API omits them.
+Likewise `budget_amount` and `budget_type` (#712), the budget the row records, both `omitempty`
+and present together, so a list read from the Query Service can show what a reused campaign
+spends. Existing documents gain them on each campaign's next write or on a `cmd/reindex`.
 
 ## `CampaignDoc.adopted` (lfx-self-serve #3741)
 

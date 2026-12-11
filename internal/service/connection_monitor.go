@@ -471,7 +471,7 @@ func (s *ConnectionService) monitorReportedAccount(
 // campaigns recorded on Google Ads gets an empty monitor with an empty account_id, without any
 // upstream call, as it would naming any customer.
 func (s *ConnectionService) MonitorGoogleAdsAccount(ctx context.Context, p *conn.MonitorGoogleAdsAccountPayload) (*conn.AccountMonitor, error) {
-	accountWide, err := s.admitAccountWideMonitor(ctx, p.ProjectID, p.Scope)
+	accountWide, err := s.admitAccountWideMonitor(p.Scope)
 	if err != nil {
 		return nil, err
 	}
@@ -515,7 +515,7 @@ func (s *ConnectionService) MonitorGoogleAdsAccount(ctx context.Context, p *conn
 // recorded campaigns were created under (Orchestrator.DefaultMonitorAccount), which is how a
 // project creating through the system row names the default or granted account they live in.
 func (s *ConnectionService) MonitorLinkedinAdsAccount(ctx context.Context, p *conn.MonitorLinkedinAdsAccountPayload) (*conn.AccountMonitor, error) {
-	accountWide, err := s.admitAccountWideMonitor(ctx, p.ProjectID, p.Scope)
+	accountWide, err := s.admitAccountWideMonitor(p.Scope)
 	if err != nil {
 		return nil, err
 	}
@@ -565,7 +565,7 @@ func (s *ConnectionService) defaultMonitorAccountID(ctx context.Context, project
 // shared across foundations, so the read is scoped to the campaigns this service recorded for the
 // project.
 func (s *ConnectionService) MonitorMetaAdsAccount(ctx context.Context, p *conn.MonitorMetaAdsAccountPayload) (*conn.AccountMonitor, error) {
-	accountWide, err := s.admitAccountWideMonitor(ctx, p.ProjectID, p.Scope)
+	accountWide, err := s.admitAccountWideMonitor(p.Scope)
 	if err != nil {
 		return nil, err
 	}
@@ -580,8 +580,17 @@ func (s *ConnectionService) MonitorMetaAdsAccount(ctx context.Context, p *conn.M
 // MonitorMicrosoftAdsAccount reads every live campaign on a Microsoft Advertising account, with
 // metrics from the last finished Microsoft report — see Orchestrator.ReadReportedAccountCampaigns
 // for why Microsoft cannot be read live like the other four.
+//
+// Without scope the read is account-wide already (Microsoft is not a shared-tenancy platform) and
+// lists every live campaign. scope=account (#751), behind the same admission as the other
+// platforms, is the Monitor and Optimize view: the Active campaigns only, each labeled with its
+// recording project.
 func (s *ConnectionService) MonitorMicrosoftAdsAccount(ctx context.Context, p *conn.MonitorMicrosoftAdsAccountPayload) (*conn.AccountMonitor, error) {
-	return s.monitorReportedAccount(ctx, p.ProjectID, p.AccountID, p.Days, false, model.ProviderMicrosoftAds, microsoftAdsMonitorDiscovery,
+	accountWide, err := s.admitAccountWideMonitor(p.Scope)
+	if err != nil {
+		return nil, err
+	}
+	return s.monitorReportedAccount(ctx, p.ProjectID, p.AccountID, p.Days, accountWide, model.ProviderMicrosoftAds, microsoftAdsMonitorDiscovery,
 		func(read *model.ReportedAccountRead) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
 			return rules.EvaluateMicrosoftMonitor(read.Rows, p.Days, read.Currency)
 		})
@@ -596,7 +605,7 @@ func (s *ConnectionService) MonitorMicrosoftAdsAccount(ctx context.Context, p *c
 // disagree with the account's days (and with the line items' account-local flight dates) for
 // part of every day.
 func (s *ConnectionService) MonitorTwitterAdsAccount(ctx context.Context, p *conn.MonitorTwitterAdsAccountPayload) (*conn.AccountMonitor, error) {
-	accountWide, err := s.admitAccountWideMonitor(ctx, p.ProjectID, p.Scope)
+	accountWide, err := s.admitAccountWideMonitor(p.Scope)
 	if err != nil {
 		return nil, err
 	}
@@ -613,7 +622,7 @@ func (s *ConnectionService) MonitorTwitterAdsAccount(ctx context.Context, p *con
 // of the returned rows, the same as every other platform — see model.AccountMonitorTotals' own
 // doc comment for why the BFF's separate account-level call was not carried over.
 func (s *ConnectionService) MonitorRedditAdsAccount(ctx context.Context, p *conn.MonitorRedditAdsAccountPayload) (*conn.AccountMonitor, error) {
-	accountWide, err := s.admitAccountWideMonitor(ctx, p.ProjectID, p.Scope)
+	accountWide, err := s.admitAccountWideMonitor(p.Scope)
 	if err != nil {
 		return nil, err
 	}

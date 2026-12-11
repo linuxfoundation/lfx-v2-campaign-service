@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
@@ -84,11 +85,17 @@ func NewOutboxRepo(db *Pool) *OutboxRepo { return &OutboxRepo{db: db} }
 // predecessor check: the indexer rejected them, a retry fails identically, and the contract's
 // answer is to drop them so the resource's later rows proceed. Both predicates hold whether or
 // not request/reply is switched on, so every pod of one release agrees on what a failed row is.
+//
+// $4 narrows the claim to the given ids, for an X-Sync request sending its own rows (see
+// DeliverIndexMessagesByID); the relay passes NULL. It is a filter on the SAME query, not a
+// second one, so both senders agree on eligibility and on the predecessor rule: an X-Sync row
+// is claimable only when the relay could have claimed it.
 const drainClaimQuery = `WITH claimable AS (
 	SELECT o.id
 	FROM index_outbox o
 	WHERE o.published_at IS NULL
 	  AND o.failed_at IS NULL
+	  AND ($4::bigint[] IS NULL OR o.id = ANY($4::bigint[]))
 	  AND (o.leased_until IS NULL OR o.leased_until < clock_timestamp())
 	  AND (
 	      o.last_attempt_at IS NULL
@@ -114,7 +121,7 @@ SET leased_until = clock_timestamp() + ($2::text)::interval,
     leased_by    = $3
 FROM claimable c
 WHERE o.id = c.id
-RETURNING o.id, o.object_type, o.object_id, o.payload, o.attempts, o.leased_until`
+RETURNING o.id, o.object_type, o.object_id, o.payload, o.attempts, o.sync_requested, o.leased_until`
 
 // Backoff bounds, inlined into drainClaimQuery. A failed row waits 2^attempts seconds before it
 // is eligible again, capped so a long-failing message still retries roughly hourly rather than
@@ -212,14 +219,56 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 		limit = defaultOutboxBatch
 	}
 	// PHASE 1 — claim. A SHORT transaction: stamp the lease, commit, release the connection.
-	claimed, err := r.claimBatch(ctx, limit, claimLease(lease))
+	claimed, err := r.claimBatch(ctx, limit, claimLease(lease), nil)
 	if err != nil {
 		return 0, 0, err
 	}
-	if len(claimed) == 0 {
-		return 0, 0, nil
-	}
+	published, rejected, _ = r.deliverClaimed(ctx, claimed, deliver)
+	return published, rejected, nil
+}
 
+// DeliverIndexMessagesByID claims those of ids that are claimable now and delivers each through
+// deliver, settling it exactly as DrainPendingIndexMessages does. An X-Sync request uses it to
+// send the rows its own write queued.
+//
+// The claim is the relay's (see drainClaimQuery), narrowed to ids: a row behind an older pending
+// row for the same resource, or leased by a peer, is not claimed, and the caller waits for it
+// instead. That is what keeps a resource's updates in order whichever sender delivers them.
+//
+// A row still claimed when ctx ends is released unsent rather than left to its lease: nothing
+// reached the indexer, and a held lease would hold back the resource's later rows for all of it.
+//
+// claimed is how many rows were claimed.
+func (r *OutboxRepo) DeliverIndexMessagesByID(
+	ctx context.Context,
+	ids []int64,
+	lease time.Duration,
+	deliver func(context.Context, *model.OutboxMessage) error,
+) (claimed int, err error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	rows, err := r.claimBatch(ctx, len(ids), claimLease(lease), ids)
+	if err != nil {
+		return 0, err
+	}
+	_, _, reached := r.deliverClaimed(ctx, rows, deliver)
+	for _, c := range rows[reached:] {
+		if _, serr := r.settle(ctx, c, model.ErrIndexDeliveryNotSent); serr != nil {
+			slog.WarnContext(ctx, "failed to release an unsent index message (its lease expires on its own)",
+				"message_id", c.msg.ID, "error", serr)
+		}
+	}
+	return len(rows), nil
+}
+
+// deliverClaimed delivers claimed rows in order and settles each one. reached is how many rows
+// it got to before ctx ended; the rest are still claimed.
+func (r *OutboxRepo) deliverClaimed(
+	ctx context.Context,
+	claimed []claimedRow,
+	deliver func(context.Context, *model.OutboxMessage) error,
+) (published, rejected, reached int) {
 	// PHASE 2 — publish, with NO transaction and NO pool connection held.
 	//
 	// deliver is a NATS request/reply that waits on the indexer, and the pass budget allows up to
@@ -234,6 +283,7 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 		if ctx.Err() != nil {
 			break
 		}
+		reached++
 		derr := deliver(ctx, c.msg)
 
 		// PHASE 3 — retire, in its own short transaction, guarded on still holding the lease.
@@ -257,7 +307,7 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 			rejected++
 		}
 	}
-	return published, rejected, nil
+	return published, rejected, reached
 }
 
 // claimedRow pairs a claimed message with the lease token that authorises retiring it.
@@ -267,8 +317,8 @@ type claimedRow struct {
 }
 
 // claimBatch runs the claim in one short transaction and commits before returning, so no pool
-// connection is held across the publish that follows.
-func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Duration) ([]claimedRow, error) {
+// connection is held across the publish that follows. A nil ids claims from the whole table.
+func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Duration, ids []int64) ([]claimedRow, error) {
 	owner := leaseOwner()
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -278,7 +328,7 @@ func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Durat
 
 	// See drainClaimQuery for the properties this claim holds at once: exclusivity via the
 	// lease, per-resource ordering, and backoff so a poison row cannot starve the batch.
-	rows, qerr := tx.Query(ctx, drainClaimQuery, limit, lease.String(), owner)
+	rows, qerr := tx.Query(ctx, drainClaimQuery, limit, lease.String(), owner, ids)
 	if qerr != nil {
 		return nil, fmt.Errorf("claim pending index messages: %w", qerr)
 	}
@@ -289,7 +339,7 @@ func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Durat
 			raw   []byte
 			until time.Time
 		)
-		if serr := rows.Scan(&m.ID, &m.ObjectType, &m.ObjectID, &raw, &m.Attempts, &until); serr != nil {
+		if serr := rows.Scan(&m.ID, &m.ObjectType, &m.ObjectID, &raw, &m.Attempts, &m.SyncRequested, &until); serr != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan pending index message: %w", serr)
 		}
@@ -342,6 +392,10 @@ func (r *OutboxRepo) settle(ctx context.Context, c claimedRow, deliverErr error)
 	case errors.Is(deliverErr, model.ErrIndexDeliveryAbandoned):
 		if aerr := recordAbandonedTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); aerr != nil {
 			return false, fmt.Errorf("record index message %d abandoned: %w", c.msg.ID, aerr)
+		}
+	case errors.Is(deliverErr, model.ErrIndexDeliveryNotSent):
+		if _, rerr := tx.Exec(settleCtx, releaseUnsentSQL, c.msg.ID, c.owner); rerr != nil {
+			return false, fmt.Errorf("release unsent index message %d: %w", c.msg.ID, rerr)
 		}
 	default:
 		if rerr := recordFailureTx(settleCtx, tx, c.msg.ID, deliverErr.Error(), c.owner); rerr != nil {
@@ -440,6 +494,19 @@ func recordAbandonedTx(ctx context.Context, tx pgx.Tx, id int64, cause, leaseOwn
 	return err
 }
 
+// releaseUnsentSQL hands back a claimed row that was never sent. Unlike recordFailureSQL it
+// counts no attempt and stamps no attempt time, so the row serves no backoff: nothing reached the
+// indexer, and the row is claimable again at once.
+//
+// Guarded on the lease like the other settle writes, for the same reason.
+const releaseUnsentSQL = `UPDATE index_outbox
+	SET leased_until = NULL,
+	    leased_by = NULL
+	WHERE id = $1
+	  AND published_at IS NULL
+	  AND leased_by = $2
+	  AND leased_until > clock_timestamp()`
+
 // markFailedSQL moves a row the indexer REJECTED to failed. The claim and the predecessor check
 // both skip failed rows (see drainClaimQuery), so it is never sent again and no longer holds back
 // its resource's later rows. published_at stays NULL, so the prune keeps the row for inspection.
@@ -530,13 +597,70 @@ func (r *OutboxRepo) PrunePublishedIndexMessages(ctx context.Context, olderThan 
 	return tag.RowsAffected(), nil
 }
 
+// indexMessageStatesSQL reads where rows stand. Pending is the default, so a row that is neither
+// published nor failed needs no third state column.
+const indexMessageStatesSQL = `SELECT id, published_at IS NOT NULL, failed_at IS NOT NULL
+	FROM index_outbox WHERE id = ANY($1::bigint[])`
+
+// IndexMessageStates reports where each of ids stands. An id with no row is absent from the
+// result: within an X-Sync wait that means its transaction rolled back, because published rows
+// are pruned only after outboxRetention.
+func (r *OutboxRepo) IndexMessageStates(ctx context.Context, ids []int64) (map[int64]model.OutboxRowState, error) {
+	states := make(map[int64]model.OutboxRowState, len(ids))
+	if len(ids) == 0 {
+		return states, nil
+	}
+	rows, err := r.db.Query(ctx, indexMessageStatesSQL, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read index message states: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			id                int64
+			published, failed bool
+		)
+		if serr := rows.Scan(&id, &published, &failed); serr != nil {
+			return nil, fmt.Errorf("scan index message state: %w", serr)
+		}
+		switch {
+		case published:
+			states[id] = model.OutboxRowPublished
+		case failed:
+			states[id] = model.OutboxRowFailed
+		default:
+			states[id] = model.OutboxRowPending
+		}
+	}
+	if rerr := rows.Err(); rerr != nil {
+		return nil, fmt.Errorf("iterate index message states: %w", rerr)
+	}
+	return states, nil
+}
+
+const (
+	enqueueIndexMessageSQL     = `INSERT INTO index_outbox (object_type, object_id, payload) VALUES ($1,$2,$3)`
+	enqueueSyncIndexMessageSQL = `INSERT INTO index_outbox (object_type, object_id, payload, sync_requested) VALUES ($1,$2,$3,true) RETURNING id`
+)
+
 // enqueueIndexMessage writes an outbox row inside an EXISTING transaction. Unexported and
 // tx-scoped by signature: an outbox row that does not co-commit with its resource provides none
 // of the guarantee the table exists for.
+//
+// When ctx carries a domain.IndexWait (an X-Sync request), the row is marked sync_requested and
+// its id is recorded so the request can wait for it after the commit.
 func enqueueIndexMessage(ctx context.Context, tx pgx.Tx, objectType, objectID string, payload []byte) error {
-	q := `INSERT INTO index_outbox (object_type, object_id, payload) VALUES ($1,$2,$3)`
-	if _, err := tx.Exec(ctx, q, objectType, objectID, payload); err != nil {
+	wait := domain.IndexWaitFrom(ctx)
+	if wait == nil {
+		if _, err := tx.Exec(ctx, enqueueIndexMessageSQL, objectType, objectID, payload); err != nil {
+			return fmt.Errorf("enqueue index message for %s %s: %w", objectType, objectID, err)
+		}
+		return nil
+	}
+	var id int64
+	if err := tx.QueryRow(ctx, enqueueSyncIndexMessageSQL, objectType, objectID, payload).Scan(&id); err != nil {
 		return fmt.Errorf("enqueue index message for %s %s: %w", objectType, objectID, err)
 	}
+	wait.Add(id)
 	return nil
 }

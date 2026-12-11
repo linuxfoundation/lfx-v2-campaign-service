@@ -7410,6 +7410,146 @@ func EncodeListGoogleAdsConversionActionsError(encoder func(context.Context, htt
 	}
 }
 
+// EncodeListGoogleAdsSharedNegativeKeywordListsResponse returns an encoder for
+// responses returned by the lfx-v2-campaign-service-connections
+// list-google-ads-shared-negative-keyword-lists endpoint.
+func EncodeListGoogleAdsSharedNegativeKeywordListsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignserviceconnections.GoogleAdsSharedNegativeKeywordLists)
+		enc := encoder(ctx, w)
+		body := NewListGoogleAdsSharedNegativeKeywordListsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListGoogleAdsSharedNegativeKeywordListsRequest returns a decoder for
+// requests sent to the lfx-v2-campaign-service-connections
+// list-google-ads-shared-negative-keyword-lists endpoint.
+func DecodeListGoogleAdsSharedNegativeKeywordListsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignserviceconnections.ListGoogleAdsSharedNegativeKeywordListsPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignserviceconnections.ListGoogleAdsSharedNegativeKeywordListsPayload, error) {
+		var payload *lfxv2campaignserviceconnections.ListGoogleAdsSharedNegativeKeywordListsPayload
+		var (
+			projectID   string
+			bearerToken *string
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		payload = NewListGoogleAdsSharedNegativeKeywordListsPayload(projectID, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeListGoogleAdsSharedNegativeKeywordListsError returns an encoder for
+// errors returned by the list-google-ads-shared-negative-keyword-lists
+// lfx-v2-campaign-service-connections endpoint.
+func EncodeListGoogleAdsSharedNegativeKeywordListsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignserviceconnections.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListGoogleAdsSharedNegativeKeywordListsBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignserviceconnections.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListGoogleAdsSharedNegativeKeywordListsServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignserviceconnections.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListGoogleAdsSharedNegativeKeywordListsInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignserviceconnections.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListGoogleAdsSharedNegativeKeywordListsNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignserviceconnections.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListGoogleAdsSharedNegativeKeywordListsPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignserviceconnections.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListGoogleAdsSharedNegativeKeywordListsUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListGoogleAdsAudiencesResponse returns an encoder for responses
 // returned by the lfx-v2-campaign-service-connections
 // list-google-ads-audiences endpoint.
@@ -13186,19 +13326,6 @@ func EncodeMonitorGoogleAdsAccountError(encoder func(context.Context, http.Respo
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorGoogleAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
 			errors.As(v, &res)
@@ -13398,19 +13525,6 @@ func EncodeMonitorLinkedinAdsAccountError(encoder func(context.Context, http.Res
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorLinkedinAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
 			errors.As(v, &res)
@@ -13603,19 +13717,6 @@ func EncodeMonitorMetaAdsAccountError(encoder func(context.Context, http.Respons
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
-			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorMetaAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
@@ -13810,19 +13911,6 @@ func EncodeMonitorRedditAdsAccountError(encoder func(context.Context, http.Respo
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorRedditAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
 			errors.As(v, &res)
@@ -13905,6 +13993,7 @@ func DecodeMonitorMicrosoftAdsAccountRequest(mux goahttp.Muxer, decoder func(*ht
 			projectID   string
 			accountID   string
 			days        int
+			scope       *string
 			bearerToken *string
 			err         error
 
@@ -13937,6 +14026,15 @@ func DecodeMonitorMicrosoftAdsAccountRequest(mux goahttp.Muxer, decoder func(*ht
 		if days > 90 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("days", days, 90, false))
 		}
+		scopeRaw := qp.Get("scope")
+		if scopeRaw != "" {
+			scope = &scopeRaw
+		}
+		if scope != nil {
+			if !(*scope == "account") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("scope", *scope, []any{"account"}))
+			}
+		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {
 			bearerToken = &bearerTokenRaw
@@ -13944,7 +14042,7 @@ func DecodeMonitorMicrosoftAdsAccountRequest(mux goahttp.Muxer, decoder func(*ht
 		if err != nil {
 			return payload, err
 		}
-		payload = NewMonitorMicrosoftAdsAccountPayload(projectID, accountID, days, bearerToken)
+		payload = NewMonitorMicrosoftAdsAccountPayload(projectID, accountID, days, scope, bearerToken)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -14188,19 +14286,6 @@ func EncodeMonitorTwitterAdsAccountError(encoder func(context.Context, http.Resp
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
-			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorTwitterAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
@@ -14720,6 +14805,22 @@ func marshalLfxv2campaignserviceconnectionsGoogleAdsConversionActionToGoogleAdsC
 		Type:           v.Type,
 		Category:       v.Category,
 		PrimaryForGoal: v.PrimaryForGoal,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsGoogleAdsSharedNegativeKeywordListToGoogleAdsSharedNegativeKeywordListResponseBody
+// builds a value of type *GoogleAdsSharedNegativeKeywordListResponseBody from
+// a value of type
+// *lfxv2campaignserviceconnections.GoogleAdsSharedNegativeKeywordList.
+func marshalLfxv2campaignserviceconnectionsGoogleAdsSharedNegativeKeywordListToGoogleAdsSharedNegativeKeywordListResponseBody(v *lfxv2campaignserviceconnections.GoogleAdsSharedNegativeKeywordList) *GoogleAdsSharedNegativeKeywordListResponseBody {
+	res := &GoogleAdsSharedNegativeKeywordListResponseBody{
+		ResourceName: v.ResourceName,
+		ID:           v.ID,
+		Name:         v.Name,
+		MemberCount:  v.MemberCount,
+		Status:       v.Status,
 	}
 
 	return res

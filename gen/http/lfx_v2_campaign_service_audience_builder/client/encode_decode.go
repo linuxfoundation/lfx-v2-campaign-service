@@ -3927,6 +3927,19 @@ func unmarshalAudienceLastSentEmailResponseBodyToLfxv2campaignserviceaudiencebui
 		}
 		res.SuppressionLists[i] = unmarshalAudienceListBriefResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceListBrief(val)
 	}
+	if v.HeaderImage != nil {
+		res.HeaderImage = unmarshalAudienceHeaderImageResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceHeaderImage(v.HeaderImage)
+	}
+	if v.BodyImages != nil {
+		res.BodyImages = make([]*lfxv2campaignserviceaudiencebuilder.AudienceContentImage, len(v.BodyImages))
+		for i, val := range v.BodyImages {
+			if val == nil {
+				res.BodyImages[i] = nil
+				continue
+			}
+			res.BodyImages[i] = unmarshalAudienceContentImageResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceContentImage(val)
+		}
+	}
 
 	return res
 }
@@ -3944,6 +3957,35 @@ func unmarshalAudienceListBriefResponseBodyToLfxv2campaignserviceaudiencebuilder
 		Unresolved:           *v.Unresolved,
 		ResolvedFromLegacyID: v.ResolvedFromLegacyID,
 		HubspotURL:           v.HubspotURL,
+	}
+
+	return res
+}
+
+// unmarshalAudienceHeaderImageResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceHeaderImage
+// builds a value of type
+// *lfxv2campaignserviceaudiencebuilder.AudienceHeaderImage from a value of
+// type *AudienceHeaderImageResponseBody.
+func unmarshalAudienceHeaderImageResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceHeaderImage(v *AudienceHeaderImageResponseBody) *lfxv2campaignserviceaudiencebuilder.AudienceHeaderImage {
+	res := &lfxv2campaignserviceaudiencebuilder.AudienceHeaderImage{
+		Src:  *v.Src,
+		Alt:  v.Alt,
+		Link: v.Link,
+	}
+
+	return res
+}
+
+// unmarshalAudienceContentImageResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceContentImage
+// builds a value of type
+// *lfxv2campaignserviceaudiencebuilder.AudienceContentImage from a value of
+// type *AudienceContentImageResponseBody.
+func unmarshalAudienceContentImageResponseBodyToLfxv2campaignserviceaudiencebuilderAudienceContentImage(v *AudienceContentImageResponseBody) *lfxv2campaignserviceaudiencebuilder.AudienceContentImage {
+	res := &lfxv2campaignserviceaudiencebuilder.AudienceContentImage{
+		Src:      *v.Src,
+		Alt:      v.Alt,
+		Link:     v.Link,
+		Position: *v.Position,
 	}
 
 	return res

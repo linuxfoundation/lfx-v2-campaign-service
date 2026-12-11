@@ -22,7 +22,7 @@ import (
 	"testing"
 )
 
-// tinyGIF is a 1x1 GIF, so each format UploadImageBytes accepts has a real, decodable fixture.
+// tinyGIF is a 1x1 GIF, so each format UploadUserImageBytes accepts has a real, decodable fixture.
 func tinyGIF(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -41,7 +41,7 @@ type uploadedPart struct {
 	options     string
 }
 
-// readUpload parses the multipart body UploadImageBytes sends, failing the test on anything but
+// readUpload parses the multipart body UploadUserImageBytes sends, failing the test on anything but
 // the one POST to the Files API a re-host is supposed to make.
 func readUpload(t *testing.T, r *http.Request) uploadedPart {
 	t.Helper()
@@ -78,7 +78,7 @@ func readUpload(t *testing.T, r *http.Request) uploadedPart {
 	return got
 }
 
-func TestUploadImageBytes_RehostsEachAllowedFormat(t *testing.T) {
+func TestUploadUserImageBytes_RehostsEachAllowedFormat(t *testing.T) {
 	for _, tc := range []struct {
 		name, declared, ext string
 		body                []byte
@@ -99,16 +99,16 @@ func TestUploadImageBytes_RehostsEachAllowedFormat(t *testing.T) {
 				_, _ = io.WriteString(w, `{"url":"https://hubspot.example/hubfs/email-staging/hero.`+tc.ext+`"}`)
 			})
 
-			img, err := c.UploadImageBytes(context.Background(), tc.body, tc.declared)
+			img, err := c.UploadUserImageBytes(context.Background(), tc.body, tc.declared)
 			if err != nil {
-				t.Fatalf("UploadImageBytes: %v", err)
+				t.Fatalf("UploadUserImageBytes: %v", err)
 			}
 			mu.Lock()
 			got := captured
 			mu.Unlock()
 			want := &UploadedImage{URL: "https://hubspot.example/hubfs/email-staging/hero." + tc.ext, ContentType: tc.declared, ByteSize: len(tc.body), Width: 1, Height: 1}
 			if *img != *want {
-				t.Errorf("UploadImageBytes = %+v, want %+v", *img, *want)
+				t.Errorf("UploadUserImageBytes = %+v, want %+v", *img, *want)
 			}
 			if !regexp.MustCompile(`^email-hero-[0-9a-f]{12}\.` + tc.ext + `$`).MatchString(got.filename) {
 				t.Errorf("filename = %q, want email-hero-<12 hex>.%s", got.filename, tc.ext)
@@ -128,7 +128,7 @@ func TestUploadImageBytes_RehostsEachAllowedFormat(t *testing.T) {
 
 // Every refusal here must happen BEFORE a request leaves the process: the upload is public the
 // moment it lands, so "uploaded, then discovered to be wrong" is not an acceptable order.
-func TestUploadImageBytes_RefusesWhatIsNotAnImageBeforeAnyRequest(t *testing.T) {
+func TestUploadUserImageBytes_RefusesWhatIsNotAnImageBeforeAnyRequest(t *testing.T) {
 	wide := func() []byte {
 		var buf bytes.Buffer
 		if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, maxUploadedImageDimension+1, 1))); err != nil {
@@ -153,7 +153,7 @@ func TestUploadImageBytes_RefusesWhatIsNotAnImageBeforeAnyRequest(t *testing.T) 
 			var calls atomic.Int32
 			c, _ := newTestClient(t, func(http.ResponseWriter, *http.Request) { calls.Add(1) })
 
-			img, err := c.UploadImageBytes(context.Background(), tc.body, tc.declared)
+			img, err := c.UploadUserImageBytes(context.Background(), tc.body, tc.declared)
 			if img != nil {
 				t.Errorf("got an image %+v for invalid bytes", *img)
 			}
@@ -176,10 +176,10 @@ func TestUploadImageBytes_RefusesWhatIsNotAnImageBeforeAnyRequest(t *testing.T) 
 // The operator picked a file and gave no URL, so an undecodable upload must not be reported as a
 // source URL that failed to return an image. The fetched-URL path keeps its wording: the dispatcher
 // keys on it (see undecodableFromURL).
-func TestUploadImageBytes_UndecodableBytesDoNotBlameASourceURL(t *testing.T) {
+func TestUploadUserImageBytes_UndecodableBytesDoNotBlameASourceURL(t *testing.T) {
 	c, _ := newTestClient(t, func(http.ResponseWriter, *http.Request) {})
 
-	_, err := c.UploadImageBytes(context.Background(), []byte("<html>not an image</html>"), "image/png")
+	_, err := c.UploadUserImageBytes(context.Background(), []byte("<html>not an image</html>"), "image/png")
 	if !errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("error = %v, want ErrInvalidImage", err)
 	}
@@ -196,21 +196,21 @@ func TestUploadImageBytes_UndecodableBytesDoNotBlameASourceURL(t *testing.T) {
 	}
 }
 
-func TestUploadImageBytes_DeclaredTypeIsComparedCaseInsensitively(t *testing.T) {
+func TestUploadUserImageBytes_DeclaredTypeIsComparedCaseInsensitively(t *testing.T) {
 	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"url":"https://hubspot.example/hubfs/h.png"}`)
 	})
-	if _, err := c.UploadImageBytes(context.Background(), tinyPNG(t), " Image/PNG "); err != nil {
+	if _, err := c.UploadUserImageBytes(context.Background(), tinyPNG(t), " Image/PNG "); err != nil {
 		t.Fatalf("a differently-cased declared type was refused: %v", err)
 	}
 }
 
-func TestUploadImageBytes_RequiresAToken(t *testing.T) {
+func TestUploadUserImageBytes_RequiresAToken(t *testing.T) {
 	c, _ := newTestClient(t, func(http.ResponseWriter, *http.Request) {
 		t.Errorf("no request should be made without a token")
 	})
 	c.creds.PrivateAppToken = ""
-	_, err := c.UploadImageBytes(context.Background(), tinyPNG(t), "image/png")
+	_, err := c.UploadUserImageBytes(context.Background(), tinyPNG(t), "image/png")
 	if err == nil || errors.Is(err, ErrInvalidImage) {
 		t.Fatalf("error = %v, want a missing-token error that is not ErrInvalidImage", err)
 	}
@@ -219,12 +219,12 @@ func TestUploadImageBytes_RequiresAToken(t *testing.T) {
 // A refusal by HubSpot is the upstream's verdict and must stay classifiable as one: the missing
 // files scope shows up as a 403 here, and the operator's remedy depends on telling it apart from a
 // bad image.
-func TestUploadImageBytes_UpstreamRefusalStaysAnAPIError(t *testing.T) {
+func TestUploadUserImageBytes_UpstreamRefusalStaysAnAPIError(t *testing.T) {
 	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = io.WriteString(w, `{"message":"missing scope"}`)
 	})
-	img, err := c.UploadImageBytes(context.Background(), tinyPNG(t), "image/png")
+	img, err := c.UploadUserImageBytes(context.Background(), tinyPNG(t), "image/png")
 	if img != nil || err == nil {
 		t.Fatalf("got (%v, %v), want an error and no image", img, err)
 	}
@@ -233,7 +233,7 @@ func TestUploadImageBytes_UpstreamRefusalStaysAnAPIError(t *testing.T) {
 	}
 }
 
-func TestUploadImageBytes_SameBytesSameFileDifferentBytesDifferentFile(t *testing.T) {
+func TestUploadUserImageBytes_SameBytesSameFileDifferentBytesDifferentFile(t *testing.T) {
 	var mu sync.Mutex
 	var names []string
 	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -248,8 +248,8 @@ func TestUploadImageBytes_SameBytesSameFileDifferentBytesDifferentFile(t *testin
 		if bytes.Equal(b, tinyJPEG(t)) {
 			declared = "image/jpeg"
 		}
-		if _, err := c.UploadImageBytes(context.Background(), b, declared); err != nil {
-			t.Fatalf("UploadImageBytes: %v", err)
+		if _, err := c.UploadUserImageBytes(context.Background(), b, declared); err != nil {
+			t.Fatalf("UploadUserImageBytes: %v", err)
 		}
 	}
 	mu.Lock()
