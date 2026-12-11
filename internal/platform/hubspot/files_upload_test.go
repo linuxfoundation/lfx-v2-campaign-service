@@ -161,6 +161,29 @@ func TestUploadImageBytes_RefusesWhatIsNotAnImageBeforeAnyRequest(t *testing.T) 
 	}
 }
 
+// The operator picked a file and gave no URL, so an undecodable upload must not be reported as a
+// source URL that failed to return an image. The fetched-URL path keeps its wording: the dispatcher
+// keys on it (see undecodableFromURL).
+func TestUploadImageBytes_UndecodableBytesDoNotBlameASourceURL(t *testing.T) {
+	c, _ := newTestClient(t, func(http.ResponseWriter, *http.Request) {})
+
+	_, err := c.UploadImageBytes(context.Background(), []byte("<html>not an image</html>"), "image/png")
+	if !errors.Is(err, ErrInvalidImage) {
+		t.Fatalf("error = %v, want ErrInvalidImage", err)
+	}
+	if strings.Contains(err.Error(), "source URL") {
+		t.Errorf("an uploaded file was reported as a source URL problem: %v", err)
+	}
+	if !strings.Contains(err.Error(), "the uploaded file is not a decodable image") {
+		t.Errorf("error = %v, want it to say the uploaded file is not a decodable image", err)
+	}
+
+	_, _, urlErr := sniffImageFormat([]byte("<html>not an image</html>"))
+	if urlErr == nil || !strings.Contains(urlErr.Error(), "source URL did not return a decodable image") {
+		t.Errorf("fetched-URL wording changed: %v", urlErr)
+	}
+}
+
 func TestUploadImageBytes_DeclaredTypeIsComparedCaseInsensitively(t *testing.T) {
 	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"url":"https://hubspot.example/hubfs/h.png"}`)

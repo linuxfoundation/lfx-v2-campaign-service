@@ -120,7 +120,7 @@ func (c *Client) UploadImageBytes(ctx context.Context, data []byte, declaredType
 	if len(data) > MaxUploadedImageBytes {
 		return nil, fmt.Errorf("%w: the image is larger than %d bytes", ErrInvalidImage, MaxUploadedImageBytes)
 	}
-	cfg, ext, mime, err := inspectImage(data)
+	cfg, ext, mime, err := inspectImage(data, undecodableFromUpload)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidImage, err)
 	}
@@ -357,21 +357,31 @@ var allowedImageFormats = map[string]struct{ ext, mime string }{
 // hostable rendition of the same URL (an Accept header, then one retry under a fresh cache key);
 // transcoding would be the only way to accept an origin that serves nothing else.
 
+// The two ways bytes reach inspectImage, named so its refusal says which one failed. The URL wording
+// is also what the dispatcher keys on to tell the operator the format is unusable (hubspot.go,
+// "did not return a decodable image"), so it must not change; the upload wording must not claim a
+// URL was involved, because the operator picked a file and gave none.
+const (
+	undecodableFromURL    = "source URL did not return"
+	undecodableFromUpload = "the uploaded file is not"
+)
+
 // sniffImageFormat decodes just the image header and returns the canonical extension and the
-// registered MIME type for the format the BYTES are in.
+// registered MIME type for the format the BYTES are in. It is the fetched-URL path.
 func sniffImageFormat(body []byte) (ext, mime string, err error) {
-	_, ext, mime, err = inspectImage(body)
+	_, ext, mime, err = inspectImage(body, undecodableFromURL)
 	return ext, mime, err
 }
 
 // inspectImage is sniffImageFormat that also returns the decoded header, so a caller that needs
 // the pixel dimensions (UploadImageBytes) reads them from the same decode that proved the format.
 // Only the header is decoded, never the pixels, so a small file that claims a huge canvas costs
-// nothing here.
-func inspectImage(body []byte) (cfg image.Config, ext, mime string, err error) {
+// nothing here. undecodable is the subject of the "a decodable image" refusal (see the constants
+// above).
+func inspectImage(body []byte, undecodable string) (cfg image.Config, ext, mime string, err error) {
 	cfg, format, derr := image.DecodeConfig(bytes.NewReader(body))
 	if derr != nil {
-		return image.Config{}, "", "", fmt.Errorf("hubspot: source URL did not return a decodable image: %w", derr)
+		return image.Config{}, "", "", fmt.Errorf("hubspot: %s a decodable image: %w", undecodable, derr)
 	}
 	allowed, ok := allowedImageFormats[format]
 	if !ok {
