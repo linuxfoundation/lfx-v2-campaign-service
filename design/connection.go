@@ -54,17 +54,36 @@ const (
 // monitorScopeAttr declares the account monitors' opt-in `scope` (#672). Absent, the read is
 // project-scoped as before (lfx-self-serve-ops#897). "account" asks for every campaign on the
 // account, whoever created it, and is admitted for any campaign_manager of the project (#748;
-// global_marketing_ops only before that) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on. Declared on the five shared-tenancy monitors;
-// Microsoft's monitor is account-wide already.
+// global_marketing_ops only before that) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on. Since #751 the
+// account read returns only the campaigns enabled now, served in the window or not. Declared on the five
+// shared-tenancy monitors; Microsoft declares microsoftMonitorScopeAttr.
 func monitorScopeAttr() {
 	Attribute("scope", String, "Optional (#672). Omitted, only this project's own recorded campaigns are returned. "+
-		"\"account\" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "+
+		"\"account\" returns every ENABLED campaign on the account (#751: ACTIVE on LinkedIn, Meta, Reddit and X; "+
+		"ENABLED on Google Ads), whether or not it served in the window, whoever created it, and no paused one "+
+		"(on Google Ads, except the operator's "+
 		"\"zz\" scratch campaigns, which its rules hide on every read), each row naming the project it is "+
 		"recorded for (recorded_project_id, absent when it was not created or adopted through this service). "+
 		"Admitted for any campaign manager of the project (#748) while "+
 		"ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional "+
 		"(Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created "+
 		"under, so a project with none recorded gets an empty monitor; name account_id to read another.", func() {
+		Enum("account")
+		Example("account")
+	})
+}
+
+// microsoftMonitorScopeAttr is monitorScopeAttr for Microsoft Advertising (#751), whose monitor is
+// account-wide without it: omitted, the read is unchanged (every live campaign, paused ones included);
+// "account" is the Monitor and Optimize view of the account, its Active campaigns only, labeled, behind
+// the same ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED gate as the other platforms.
+func microsoftMonitorScopeAttr() {
+	Attribute("scope", String, "Optional (#751). Omitted, every live campaign the project's connection reaches on "+
+		"the account is returned, paused ones included. \"account\" returns only the Active campaigns on the "+
+		"account, whether or not they served in the window, whoever created them (no Paused, BudgetPaused, "+
+		"BudgetAndManualPaused or Suspended one), each row naming the project it is recorded for "+
+		"(recorded_project_id, absent when it was not created or adopted through this service). Admitted for "+
+		"any campaign manager of the project while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise).", func() {
 		Enum("account")
 		Example("account")
 	})
@@ -2916,6 +2935,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 				Maximum(monitorDaysMax)
 				Example(30)
 			})
+			microsoftMonitorScopeAttr()
 			Required("project_id", "account_id", "days")
 		})
 		Result(AccountMonitor)
@@ -2929,6 +2949,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			connectionAuthErrorResponses()
 			Param("account_id")
 			Param("days")
+			Param("scope")
 			Response(StatusOK, accountMonitorExampleBody(microsoftAccountMonitorBody, microsoftAccountMonitorExample()))
 			Response("NotFound", StatusNotFound)
 			Response("InternalServerError", StatusInternalServerError)

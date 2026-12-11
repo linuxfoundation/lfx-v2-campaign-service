@@ -951,6 +951,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag        = new(cliStringFlag)
+		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScopeFlag       = new(cliStringFlag)
 		lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag = new(cliStringFlag)
 
 		lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountFlags           = flag.NewFlagSet("monitor-twitter-ads-account", flag.ExitOnError)
@@ -1496,6 +1497,7 @@ func ParseEndpoint(
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag, "account-id", "")
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag, "days", "")
+	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScopeFlag, "scope", "")
 	lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountFlags.Var(lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountAccountIDFlag, "account-id", "")
@@ -2745,7 +2747,7 @@ func ParseEndpoint(
 				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorRedditAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountScopeFlag.value, lfxV2CampaignServiceConnectionsMonitorRedditAdsAccountBearerTokenFlag.value)
 			case "monitor-microsoft-ads-account":
 				endpoint = c.MonitorMicrosoftAdsAccount()
-				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag.value)
+				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorMicrosoftAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountScopeFlag.value, lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountBearerTokenFlag.value)
 			case "monitor-twitter-ads-account":
 				endpoint = c.MonitorTwitterAdsAccount()
 				data, err = lfxv2campaignserviceconnectionsc.BuildMonitorTwitterAdsAccountPayload(lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountProjectIDFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountAccountIDFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountDaysFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountScopeFlag.value, lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountBearerTokenFlag.value)
@@ -6603,6 +6605,7 @@ func lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountUsage() {
 	fmt.Fprint(os.Stderr, " -project-id STRING")
 	fmt.Fprint(os.Stderr, " -account-id STRING")
 	fmt.Fprint(os.Stderr, " -days INT")
+	fmt.Fprint(os.Stderr, " -scope STRING")
 	fmt.Fprint(os.Stderr, " -bearer-token STRING")
 	fmt.Fprintln(os.Stderr)
 
@@ -6614,11 +6617,12 @@ func lfxV2CampaignServiceConnectionsMonitorMicrosoftAdsAccountUsage() {
 	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
 	fmt.Fprintln(os.Stderr, `    -account-id STRING: `)
 	fmt.Fprintln(os.Stderr, `    -days INT: `)
+	fmt.Fprintln(os.Stderr, `    -scope STRING: `)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections monitor-microsoft-ads-account --project-id \"cncf\" --account-id \"187654321\" --days 30 --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections monitor-microsoft-ads-account --project-id \"cncf\" --account-id \"187654321\" --days 30 --scope \"account\" --bearer-token \"eyJhbGci...\"")
 }
 
 func lfxV2CampaignServiceConnectionsMonitorTwitterAdsAccountUsage() {

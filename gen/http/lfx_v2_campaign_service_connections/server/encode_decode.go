@@ -13836,6 +13836,7 @@ func DecodeMonitorMicrosoftAdsAccountRequest(mux goahttp.Muxer, decoder func(*ht
 			projectID   string
 			accountID   string
 			days        int
+			scope       *string
 			bearerToken *string
 			err         error
 
@@ -13868,6 +13869,15 @@ func DecodeMonitorMicrosoftAdsAccountRequest(mux goahttp.Muxer, decoder func(*ht
 		if days > 90 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("days", days, 90, false))
 		}
+		scopeRaw := qp.Get("scope")
+		if scopeRaw != "" {
+			scope = &scopeRaw
+		}
+		if scope != nil {
+			if !(*scope == "account") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("scope", *scope, []any{"account"}))
+			}
+		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {
 			bearerToken = &bearerTokenRaw
@@ -13875,7 +13885,7 @@ func DecodeMonitorMicrosoftAdsAccountRequest(mux goahttp.Muxer, decoder func(*ht
 		if err != nil {
 			return payload, err
 		}
-		payload = NewMonitorMicrosoftAdsAccountPayload(projectID, accountID, days, bearerToken)
+		payload = NewMonitorMicrosoftAdsAccountPayload(projectID, accountID, days, scope, bearerToken)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
