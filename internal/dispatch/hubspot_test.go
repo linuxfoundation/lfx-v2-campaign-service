@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -822,6 +823,10 @@ func TestHubSpot_ContentAbsentLeavesTemplateCopy(t *testing.T) {
 	}
 	if resultContentStaged(t, camp) {
 		t.Error("result contentStaged = true, but the draft keeps the template's copy")
+	}
+	// No copy was supplied, so keeping the template's is the request, not a failure to warn about.
+	if w := resultWarnings(t, camp); slices.Contains(w, generatedCopyNotWrittenWarning) {
+		t.Errorf("Warnings = %v, want no generated-copy warning when no copy was supplied", w)
 	}
 
 	subject, body := rec.snapshotContent()
@@ -2025,6 +2030,11 @@ func TestHubSpot_AContentRevertIsLoggedAsAnErrorNotAWarning(t *testing.T) {
 	// The body write failed, so the row must not claim the draft carries this campaign's copy.
 	if resultContentStaged(t, camp) {
 		t.Error("result contentStaged = true for a draft whose body write did not persist")
+	}
+	// And SAID, not only recorded: contentStaged is read by the send workflow alone, so without a warning the operator's
+	// page showed a draft holding its template's copy as staged.
+	if w := resultWarnings(t, camp); !slices.Contains(w, generatedCopyNotWrittenWarning) {
+		t.Errorf("Warnings = %v, want the generated-copy-not-written warning", w)
 	}
 
 	logged := buf.String()

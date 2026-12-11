@@ -754,6 +754,14 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 			}
 		}
 		contentStaged = applyEmailContentWithHero(ctx, client, email.ID, cfg.Subject, cfg.BodyHTML, hostedHeroURL, heroLinkURL, heroImageAlt, cfg.ButtonText, cfg.ButtonURL, sponsors, cfg.SentByOrg, cfg.PreviewText, layout)
+		// The write is best-effort, so a failed subject PATCH or body rebuild still returns a working draft -- but one
+		// that holds the TEMPLATE's subject or body under this campaign's name. contentStaged alone recorded that, and no
+		// caller that shows the draft to an operator reads it, so the draft read as staged. Said in a warning, which
+		// every caller already surfaces. Only when the caller supplied both: a subject-only or copy-less stage keeps the
+		// template's content by design.
+		if !contentStaged && strings.TrimSpace(cfg.Subject) != "" && strings.TrimSpace(cfg.BodyHTML) != "" {
+			warnings = append(warnings, generatedCopyNotWrittenWarning)
+		}
 	}
 
 	// STEP 3B (mutating, BEST-EFFORT, OPT-IN): create a native A/B test variant of the clone and
@@ -951,6 +959,10 @@ func applyEmailContentWithHero(ctx context.Context, client *hubspot.Client, emai
 		"email_id", emailID, "has_hero", strings.TrimSpace(hostedHeroURL) != "", "sponsor_count", len(sponsors))
 	return subjectStaged && bodyHTML != ""
 }
+
+// generatedCopyNotWrittenWarning is the warning a dispatch carries when the caller supplied a subject and body but they
+// did not both land on the clone, so the draft still holds its template's copy.
+const generatedCopyNotWrittenWarning = "The draft still holds its template's subject or body: the generated copy could not be written to it. Check the draft in HubSpot before sending it."
 
 // abVariantNameSuffix names the variant HubSpot creates from parentName, mirroring the naming the
 // prototype used ("<name> - Variant B (Existing Flow)") minus the flow label, which described
