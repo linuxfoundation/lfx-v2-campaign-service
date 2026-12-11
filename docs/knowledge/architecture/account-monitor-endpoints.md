@@ -394,7 +394,12 @@ defects, since fixed:
    `metrics.impressions > 0` filters that
    `campaign-metrics.service.ts`'s `getMonitorData` applies — without them
    the query returns every campaign the account has ever run (including
-   years of `REMOVED` history), not just currently active ones.
+   years of `REMOVED` history), not just currently active ones. That
+   `impressions > 0` filter also hid a project's own recorded campaigns
+   until they served, and every create starts PAUSED, so the
+   project-scoped read now goes through `ListAccountCampaignsIn` instead
+   (#744): only the recorded ids, with unserved ones returned at zero.
+   The account-wide read keeps the filter.
 2. `monitorAccount`'s totals fallback summed the raw pre-rule-engine rows
    (`metricsRows`) instead of the post-filter rows the response's
    `campaigns` array actually contains (`rows`) — a rule engine like
@@ -719,7 +724,7 @@ so it keeps the account-wide read. X's saved report
 response is filtered, and the report's `metrics_as_of`, window and
 `metrics_pending` are returned unchanged.
 
-### Account-wide read for the LF marketing team (#672, off)
+### Account-wide read (#672; every campaign manager since #748, off)
 
 `scope=account` on the five scoped monitors skips the project scope: every
 campaign the account read returns comes back, with rules and totals over all
@@ -741,13 +746,16 @@ creates starts PAUSED at $0. A
 failed label lookup fails the read rather than labelling every row
 "outside LFX". The precheck still runs.
 
-Admission (`ConnectionService.admitAccountWideMonitor`) is fail-closed: 400
-while `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` is not exactly `true`, then
-`global_marketing_ops` on the project (403 on a denial, 503 when it cannot be
-checked). The project-api gateway rule adds the same relation to any
-`/account-monitor` request carrying a `scope` key. `campaign_manager` alone is
-never enough, since it also admits a foundation's executive director. The
-flag stays off until Misha and David agree on widening #897 for this role.
+Admission (`ConnectionService.admitAccountWideMonitor`): 400 while
+`ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` is not exactly `true` or `scope` has
+another value; otherwise admitted for any caller the project-api gateway rule
+admitted (`campaign_manager`). Until #748 it also required `global_marketing_ops`,
+in the service and as two extra gateway checks on any `/account-monitor`
+request carrying a `scope` key. #748 dropped both: on 11 Dec 2026 Shiv and
+Misha decided that self-serve's Monitor and Optimize tabs show every campaign
+on the ad account the operator picks, to everyone with campaign access, since
+foundations and ad accounts do not map one-to-one. That knowingly widens #897's
+project scoping. The flag is the switch that withdraws the read.
 
 ### Google Ads: read with the credential configured for the account (#591)
 

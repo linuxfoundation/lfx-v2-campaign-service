@@ -180,9 +180,14 @@ func TestMaxSlotVersion_CountsSoftDeletedRows(t *testing.T) {
 	require.Contains(t, outer, "ORDER BY ("+livePredicate+") DESC, slot_version DESC",
 		"the campaign it returns must still be the latest LIVE one when the slot has one")
 	require.Contains(t, outer, livePredicate+" AS is_live", "a deleted fallback row must be flagged, or it would be reused as live")
-	require.NotContains(t, outer[strings.Index(outer, "WHERE"):strings.Index(outer, "ORDER BY")], livePredicate,
+	outerWhere := outer[strings.LastIndex(outer, "FROM campaigns WHERE"):strings.Index(outer, "ORDER BY")]
+	require.NotContains(t, outerWhere, livePredicate,
 		"the outer WHERE must not drop deleted rows: with every version deleted it would return no row, "+
 			"lose the maximum, and a new_version would restart at slot 1")
+	// live_ids (#740): every LIVE row on the slot, from the same statement, for a claim's SlotSeen.
+	liveIDs := outer[strings.Index(outer, "(SELECT COALESCE(array_agg"):strings.Index(outer, "AS live_ids")]
+	require.Contains(t, liveIDs, "l.status <> 'deleted'", "live_ids must list live rows only")
+	require.Contains(t, liveIDs, "l.project_id=$3", "live_ids must stay scoped by project like the rest of the read")
 }
 
 // TestListProjectPlatformCampaignIDs_IsScopedInSQL pins the authorization boundary for the

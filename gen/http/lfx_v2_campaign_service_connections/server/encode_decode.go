@@ -13169,19 +13169,6 @@ func EncodeMonitorGoogleAdsAccountError(encoder func(context.Context, http.Respo
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorGoogleAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
 			errors.As(v, &res)
@@ -13381,19 +13368,6 @@ func EncodeMonitorLinkedinAdsAccountError(encoder func(context.Context, http.Res
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorLinkedinAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
 			errors.As(v, &res)
@@ -13587,19 +13561,6 @@ func EncodeMonitorMetaAdsAccountError(encoder func(context.Context, http.Respons
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorMetaAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
 			errors.As(v, &res)
@@ -13792,19 +13753,6 @@ func EncodeMonitorRedditAdsAccountError(encoder func(context.Context, http.Respo
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
-			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorRedditAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError
@@ -14171,19 +14119,6 @@ func EncodeMonitorTwitterAdsAccountError(encoder func(context.Context, http.Resp
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusServiceUnavailable)
-			return enc.Encode(body)
-		case "Forbidden":
-			var res *lfxv2campaignserviceconnections.ForbiddenError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewMonitorTwitterAdsAccountForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
 			return enc.Encode(body)
 		case "InternalServerError":
 			var res *lfxv2campaignserviceconnections.InternalServerError

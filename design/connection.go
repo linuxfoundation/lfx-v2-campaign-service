@@ -53,17 +53,16 @@ const (
 
 // monitorScopeAttr declares the account monitors' opt-in `scope` (#672). Absent, the read is
 // project-scoped as before (lfx-self-serve-ops#897). "account" asks for every campaign on the
-// account, whoever created it, and is admitted only for global_marketing_ops of the project (the
-// LF marketing team; campaign_manager also admits a foundation's executive director) and only
-// while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on. Declared on the five shared-tenancy monitors;
+// account, whoever created it, and is admitted for any campaign_manager of the project (#748;
+// global_marketing_ops only before that) while ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on. Declared on the five shared-tenancy monitors;
 // Microsoft's monitor is account-wide already.
 func monitorScopeAttr() {
 	Attribute("scope", String, "Optional (#672). Omitted, only this project's own recorded campaigns are returned. "+
 		"\"account\" returns every campaign on the account, whoever created it (on Google Ads, except the operator's "+
 		"\"zz\" scratch campaigns, which its rules hide on every read), each row naming the project it is "+
 		"recorded for (recorded_project_id, absent when it was not created or adopted through this service). "+
-		"Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked) and "+
-		"ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED on the deployment (400 otherwise). Where account_id is optional "+
+		"Admitted for any campaign manager of the project (#748) while "+
+		"ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED is on (400 otherwise). Where account_id is optional "+
 		"(Google Ads, LinkedIn) and omitted, the account is still the one this project's campaigns were created "+
 		"under, so a project with none recorded gets an empty monitor; name account_id to read another.", func() {
 		Enum("account")
@@ -2696,7 +2695,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 		Result(AccountMonitor)
 		Error("NotFound", NotFoundError, "Resource not found")
 		Error("Conflict", AccountMonitorScopeConflictError, "A campaign recorded for this project does not fit the monitored account: created under a different customer than account_id, or recording none (see reason); the same for account_id omitted")
-		Error("Forbidden", ForbiddenError, "scope=account from a caller without global_marketing_ops on the project")
 		authErrors()
 		Error("InternalServerError", InternalServerError, "Internal server error")
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
@@ -2710,7 +2708,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Response(StatusOK, accountMonitorExampleBody(googleAccountMonitorBody, googleAccountMonitorExample()))
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
-			Response("Forbidden", StatusForbidden)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)
 		})
@@ -2764,7 +2761,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 		Result(AccountMonitor)
 		Error("NotFound", NotFoundError, "Resource not found")
 		Error("Conflict", AccountMonitorScopeConflictError, "A campaign recorded for this project does not fit the monitored account: created under a different account than account_id, or carrying an id the platform cannot read (see reason); with account_id omitted, also when no live campaign records an account")
-		Error("Forbidden", ForbiddenError, "scope=account from a caller without global_marketing_ops on the project")
 		authErrors()
 		Error("InternalServerError", InternalServerError, "Internal server error")
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
@@ -2778,7 +2774,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Response(StatusOK, accountMonitorExampleBody(linkedinAccountMonitorBody, linkedinAccountMonitorExample()))
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
-			Response("Forbidden", StatusForbidden)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)
 		})
@@ -2821,7 +2816,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 		Result(AccountMonitor)
 		Error("NotFound", NotFoundError, "Resource not found")
 		Error("Conflict", AccountMonitorScopeConflictError, "A campaign recorded for this project does not fit the monitored account: created under a different account, or carrying an id the platform cannot read (see reason)")
-		Error("Forbidden", ForbiddenError, "scope=account from a caller without global_marketing_ops on the project")
 		authErrors()
 		Error("InternalServerError", InternalServerError, "Internal server error")
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
@@ -2835,7 +2829,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Response(StatusOK, accountMonitorExampleBody(metaAccountMonitorBody, metaAccountMonitorExample()))
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
-			Response("Forbidden", StatusForbidden)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)
 		})
@@ -2878,7 +2871,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 		Result(AccountMonitor)
 		Error("NotFound", NotFoundError, "Resource not found")
 		Error("Conflict", AccountMonitorScopeConflictError, "A campaign recorded for this project does not fit the monitored account: created under a different account, recording none, or carrying an id the platform cannot read (see reason)")
-		Error("Forbidden", ForbiddenError, "scope=account from a caller without global_marketing_ops on the project")
 		authErrors()
 		Error("InternalServerError", InternalServerError, "Internal server error")
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
@@ -2892,7 +2884,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Response(StatusOK, accountMonitorExampleBody(redditAccountMonitorBody, redditAccountMonitorExample()))
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
-			Response("Forbidden", StatusForbidden)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)
 		})
@@ -2997,7 +2988,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 		Result(AccountMonitor)
 		Error("NotFound", NotFoundError, "Resource not found")
 		Error("Conflict", AccountMonitorConflictError, "The account cannot be monitored as it stands: too many active campaigns on the shared account, a timezone off the whole UTC hour, or a recorded campaign that does not fit the account (see reason)")
-		Error("Forbidden", ForbiddenError, "scope=account from a caller without global_marketing_ops on the project")
 		authErrors()
 		Error("InternalServerError", InternalServerError, "Internal server error")
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
@@ -3011,7 +3001,6 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Response(StatusOK, accountMonitorExampleBody(twitterAccountMonitorBody, twitterAccountMonitorExample()))
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
-			Response("Forbidden", StatusForbidden)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)
 		})

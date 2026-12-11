@@ -203,13 +203,13 @@ func (stubCampaignRepo) ResolvePlatformCampaign(context.Context, string, model.P
 func (stubCampaignRepo) GetCampaignByPlatform(context.Context, string, string, model.Provider, string) (*model.Campaign, error) {
 	return nil, domain.ErrNotFound
 }
-func (stubCampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(context.Context, string, string, model.Provider, string) (*model.Campaign, int, error) {
-	return nil, 0, domain.ErrNotFound
+func (stubCampaignRepo) GetCampaignByPlatformWithMaxSlotVersion(context.Context, string, string, model.Provider, string) (*model.Campaign, int, []string, error) {
+	return nil, 0, nil, domain.ErrNotFound
 }
 func (stubCampaignRepo) ClaimCampaignDispatch(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels) (bool, *model.Campaign, error) {
 	return true, &model.Campaign{Status: "pending"}, nil
 }
-func (stubCampaignRepo) ClaimNewCampaignVersion(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels) (bool, *model.Campaign, error) {
+func (stubCampaignRepo) ClaimNewCampaignVersion(context.Context, string, string, model.Provider, string, int, string, *model.Actor, model.CampaignLabels, *domain.SlotSeen) (bool, *model.Campaign, error) {
 	return true, &model.Campaign{Status: "pending"}, nil
 }
 func (stubCampaignRepo) DeleteDispatchClaim(context.Context, string, model.Provider, string, int, string) error {
@@ -1977,21 +1977,4 @@ func TestRegisterDispatchers_AcceptsNAT64Prefixes(t *testing.T) {
 	if _, ok := registerDispatchers(nil, nil, nil, nil, nil)[model.ProviderHubSpot]; !ok {
 		t.Fatal("no HubSpot dispatcher was registered without prefixes")
 	}
-}
-
-// stubOpsChecker grants every global_marketing_ops check.
-type stubOpsChecker struct{}
-
-func (stubOpsChecker) IsGlobalMarketingOps(context.Context, string, string) (bool, error) {
-	return true, nil
-}
-
-// TestNewConnectionService_InjectsMarketingOpsChecker pins the wiring the account monitors'
-// scope=account read needs (#672): without it every such read is refused with 503.
-func TestNewConnectionService_InjectsMarketingOpsChecker(t *testing.T) {
-	c := &Container{indexPublisher: indexer.Noop{}, opsChecker: stubOpsChecker{}}
-	assert.True(t, c.newConnectionService(nil, nil).HasMarketingOpsChecker(),
-		"the container's marketing-ops checker must reach the ConnectionService")
-	assert.False(t, (&Container{indexPublisher: indexer.Noop{}}).newConnectionService(nil, nil).HasMarketingOpsChecker(),
-		"a Noop publisher has no NATS connection, so there is no checker")
 }
