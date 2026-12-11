@@ -431,6 +431,32 @@ func lastSentRows(emails []audience.LastSentEmail) []*explore.AudienceLastSentEm
 		if source := strings.TrimSpace(e.SourceURL); source != "" {
 			row.SourceURL = &source
 		}
+		// Absent, not an object with an empty src, when the newest issue opens with text or its
+		// draft could not be read: the UI's "keep last issue's header" default needs a src.
+		if img := e.HeaderImage; img != nil && strings.TrimSpace(img.Src) != "" {
+			header := &explore.AudienceHeaderImage{Src: strings.TrimSpace(img.Src)}
+			if alt := strings.TrimSpace(img.Alt); alt != "" {
+				header.Alt = &alt
+			}
+			if link := strings.TrimSpace(img.Link); link != "" {
+				header.Link = &link
+			}
+			row.HeaderImage = header
+		}
+		for _, img := range e.BodyImages {
+			src := strings.TrimSpace(img.Src)
+			if src == "" {
+				continue
+			}
+			slot := &explore.AudienceContentImage{Src: src, Position: img.Position}
+			if alt := strings.TrimSpace(img.Alt); alt != "" {
+				slot.Alt = &alt
+			}
+			if link := strings.TrimSpace(img.Link); link != "" {
+				slot.Link = &link
+			}
+			row.BodyImages = append(row.BodyImages, slot)
+		}
 		// Left absent rather than sent as "": a published-at the portal did not report
 		// is not a send that happened at the zero time.
 		if sentAt := strings.TrimSpace(e.SentAt); sentAt != "" {

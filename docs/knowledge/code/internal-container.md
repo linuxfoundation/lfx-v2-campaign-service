@@ -145,6 +145,14 @@ That gap is undetectable from outside the process, because the handler's `503` i
 deliberately identical to the no-database mode's, so the coupling is made structural instead
 of remembered. A caller that bypasses the helper entirely is still not caught by a test.
 
+`registerDispatchers` binds the same creative-asset repo and the shared asset budget onto every
+dispatcher that holds asset bytes, the HubSpot dispatcher included (`hubspotConfig.heroAssetId`,
+an email's hero or a newsletter's header image), under the same concrete-pointer guard: a nil
+`*CreativeAssetRepo` leaves the dispatcher unbound rather than bound to a typed nil.
+`bindCreativeAssetSharing` then re-points each at the container's one reserver. Pinned per
+dispatcher in `container_test.go` (`TestRegisterDispatchers_Binds*CreativeAssets`) and
+`signed_asset_wiring_test.go` (identity, not presence).
+
 See [internal/container](../../../internal/container).
 
 ## A failed `NewContainer` must not leave a live NATS connection behind

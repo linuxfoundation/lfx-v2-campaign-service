@@ -95,6 +95,9 @@ func TestBindCreativeAssetSharing(t *testing.T) {
 	gd, ok := m[model.ProviderGoogleAds].(*dispatch.GoogleAdsDispatcher)
 	require.True(t, ok)
 	assert.True(t, gd.SharesAssetReserver(cont.assetReserver), "Google must charge the shared reserver")
+	hd, ok := m[model.ProviderHubSpot].(*dispatch.HubSpotDispatcher)
+	require.True(t, ok)
+	assert.True(t, hd.SharesAssetReserver(cont.assetReserver), "HubSpot must charge the shared reserver")
 	assert.True(t, cont.SignedAssets.UsesBudget(cont.assetReserver), "the signed-asset route must charge the shared reserver")
 
 	unbound := registerDispatchers(nil, nil, nil, nil, nil)

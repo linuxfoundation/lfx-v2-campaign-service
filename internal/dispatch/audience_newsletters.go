@@ -16,6 +16,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/audience"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/hubspot"
+	"golang.org/x/sync/errgroup"
 )
 
 // newsletterKeyword is the word a brand's newsletter carries in its HubSpot email name. The
@@ -86,6 +87,10 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 	if brand == "" {
 		return []audience.LastSentEmail{}, nil
 	}
+	// A whole-portal read has to fail BEFORE the caller's own deadline: the BFF cuts this request
+	// at 120 s, and an answer after that is work nobody receives.
+	ctx, cancel := context.WithTimeout(ctx, brandNewslettersDeadline)
+	defer cancel()
 	client, fromSystem, err := x.builder.client(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -97,19 +102,25 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 	}
 	now := x.now()
 
-	// The predicate is the NAME RULE ALONE and the send gates run below, for the reason
-	// LastSent gives: gating inside the predicate turns "matched, but only drafts" into the
-	// walk's false-absence error on a portal past the scan bound.
-	emails, searchBounded, serr := client.SearchEmailsMatchingBounded(ctx, func(e hubspot.Email) bool {
-		return IsBrandNewsletter(e.Name, brand)
-	})
-	if serr != nil {
-		return nil, serr
+	// The brand picker has just walked the portal for every newsletter name and cached what it
+	// matched; this brand's issues are a subset of those rows, so a walk read moments ago is not
+	// repeated. Only moments: this listing picks the issue the next one is cloned from, so a walk
+	// older than newsletterIssuesMaxAge is read again (newsletterIssuesMaxAge says why).
+	walk, werr := x.newsletterWalk(ctx, client, projectID, now, newsletterIssuesMaxAge)
+	if werr != nil {
+		return nil, werr
 	}
+	searchBounded := walk.bounded
 
+	// The send gates run here, not in the walk's predicate, for the reason LastSent gives:
+	// gating inside the predicate turns "matched, but only drafts" into the walk's
+	// false-absence error on a portal past the scan bound.
 	seen := map[string]struct{}{}
 	candidates := make([]ranked, 0, 8)
-	for _, email := range emails {
+	for _, email := range walk.rows {
+		if !IsBrandNewsletter(email.Name, brand) {
+			continue
+		}
 		if _, dup := seen[email.ID]; dup {
 			continue
 		}
@@ -117,40 +128,20 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 		if !isSentIssue(email, now) {
 			continue
 		}
-		candidates = append(candidates, ranked{email: email, sentAt: hubspot.ParseEmailTime(string(email.PublishDate))})
+		sentAt := hubspot.ParseEmailTime(string(email.PublishDate))
+		candidates = append(candidates, ranked{email: email, sentAt: sentAt})
 	}
 	if searchBounded && len(candidates) == 0 {
 		return nil, fmt.Errorf("brand newsletters: the email search stopped at its scan bound and every row it matched was a draft or a scheduled send: %w", hubspot.ErrSearchIncomplete)
 	}
 
 	sort.SliceStable(candidates, func(i, j int) bool { return beforeInSendOrder(candidates[i], candidates[j]) })
-	shortlist := limit + shortlistHeadroom
-	if shortlist > maxSendDateReads {
-		shortlist = maxSendDateReads
-	}
-	if len(candidates) > shortlist {
-		candidates = candidates[:shortlist]
-	}
+	candidates = newsletterShortlist(candidates, limit)
 
-	shortlisted := make([]sendDateRead, 0, len(candidates))
-	for _, c := range candidates {
-		r := sendDateRead{row: c}
-		sendLists, lerr := client.GetEmailSendLists(ctx, c.email.ID)
-		if lerr != nil {
-			slog.WarnContext(ctx, "could not read a brand newsletter's lists",
-				"project_id", projectID, "email_id", c.email.ID, "error", lerr)
-			r.unread = true
-		} else {
-			r.lists = sendLists
-			if authoritative := hubspot.ParseEmailTime(sendLists.PublishDate); !authoritative.IsZero() {
-				if authoritative.After(now) {
-					continue
-				}
-				r.row.sentAt = authoritative
-			}
-		}
-		shortlisted = append(shortlisted, r)
-	}
+	shortlisted := readSendDates(ctx, client, candidates, now, func(id string, lerr error) {
+		slog.WarnContext(ctx, "could not read a brand newsletter's lists",
+			"project_id", projectID, "email_id", id, "error", lerr)
+	})
 	if searchBounded && len(shortlisted) == 0 {
 		return nil, fmt.Errorf("brand newsletters: the email search stopped at its scan bound and every row it matched proved not to be a send: %w", hubspot.ErrSearchIncomplete)
 	}
@@ -162,52 +153,156 @@ func (x *AudienceExplorer) BrandNewsletters(ctx context.Context, projectID, bran
 		shortlisted = shortlisted[:limit]
 	}
 
-	out := make([]audience.LastSentEmail, 0, len(shortlisted))
-	for _, r := range shortlisted {
-		row := audience.LastSentEmail{
-			EmailID:          r.row.email.ID,
-			EmailName:        r.row.email.Name,
-			Subject:          r.row.email.Subject,
-			HubSpotURL:       sendDetailsURL(client, r.row.email),
-			IncludedLists:    []audience.ListBrief{},
-			SuppressionLists: []audience.ListBrief{},
-		}
-		if r.unread {
-			row.ListsUnavailable = true
-		} else {
-			row.IncludedLists = x.listBriefs(ctx, client, r.lists.Include, r.lists.LegacyInclude)
-			row.SuppressionLists = x.listBriefs(ctx, client, r.lists.Exclude, r.lists.LegacyExclude)
-		}
-		if !r.row.sentAt.IsZero() {
-			row.SentAt = r.row.sentAt.Format(time.RFC3339)
-		}
-		out = append(out, row)
+	// The rows' list names and the newest issue's draft are independent reads; they run side by
+	// side, each slot written by exactly one goroutine.
+	out := make([]audience.LastSentEmail, len(shortlisted))
+	var hints newestIssueHints
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(hubspotFanout)
+	for i, r := range shortlisted {
+		g.Go(func() error {
+			out[i] = x.newsletterRow(gctx, client, r)
+			return nil
+		})
 	}
-	// The newest issue's links name where the brand publishes, so the next issue's offers and
-	// news can be looked up there. Best-effort: one extra read, and a failure only loses the hint.
+	if len(shortlisted) > 0 {
+		newest := shortlisted[0].row.email.ID
+		g.Go(func() error {
+			hints = x.readNewestIssueHints(gctx, client, projectID, newest)
+			return nil
+		})
+	}
+	_ = g.Wait()
 	if len(out) > 0 {
-		if blocks, berr := client.GetEmailHTMLWidgets(ctx, out[0].EmailID); berr != nil {
-			slog.DebugContext(ctx, "could not read the newest newsletter's content for its source site",
-				"project_id", projectID, "email_id", out[0].EmailID, "error", berr)
-		} else {
-			out[0].SourceURL = newsletterSourceURL(blocks)
-		}
+		out[0].SourceURL = hints.sourceURL
+		out[0].HeaderImage = hints.header
+		out[0].BodyImages = hints.bodyImages
 	}
 	return out, nil
 }
 
-// newsletterBrandsTTL is how long a project's brand listing is served from memory. Long enough
-// that opening the dropdown is instant after the first read; short enough that a brand's first
-// newsletter shows up the same morning.
+// brandNewslettersDeadline bounds one brand-newsletters read. Under the BFF's 120 s cutoff with
+// room for the error to travel; above the walk's worst case (20 pages at ~0.8 s) plus the
+// per-row reads behind it.
+const brandNewslettersDeadline = 90 * time.Second
+
+// newsletterShortlistHeadroom is how many candidates past `limit` have their authoritative send
+// date read when the walk already dated them. Two, not shortlistHeadroom's twelve: an issue's
+// list-row publishDate is the date it went out, and the authoritative read moves a row only
+// when that date was missing -- and every undated candidate is read anyway (newsletterShortlist).
+const newsletterShortlistHeadroom = 2
+
+// newsletterShortlist is the candidates BrandNewsletters reads the send date of: the newest
+// `limit` dated candidates plus a little headroom, and every candidate the walk could not date,
+// capped together at maxSendDateReads (also the cap on a portal that dates nothing).
+//
+// `candidates` is in projected send order, which puts every undated candidate after every
+// dated one. The two groups are taken separately: cutting one prefix of the joined list keeps
+// the dated head and drops the undated tail whenever the dated rows outnumber the cut, and an
+// undated row is exactly the one whose authoritative date can make it the newest send.
+func newsletterShortlist(candidates []ranked, limit int) []ranked {
+	split := len(candidates)
+	for i, c := range candidates {
+		if c.sentAt.IsZero() {
+			split = i
+			break
+		}
+	}
+	dated, undated := candidates[:split], candidates[split:]
+	if head := limit + newsletterShortlistHeadroom; len(dated) > head {
+		dated = dated[:head]
+	}
+	if len(dated) > maxSendDateReads {
+		dated = dated[:maxSendDateReads]
+	}
+	if room := maxSendDateReads - len(dated); len(undated) > room {
+		undated = undated[:room]
+	}
+	out := make([]ranked, 0, len(dated)+len(undated))
+	return append(append(out, dated...), undated...)
+}
+
+// newsletterRow is one returned issue with its list names resolved. listBriefs is sequential
+// within the row; rows resolve side by side (BrandNewsletters).
+func (x *AudienceExplorer) newsletterRow(ctx context.Context, client *hubspot.Client, r sendDateRead) audience.LastSentEmail {
+	row := audience.LastSentEmail{
+		EmailID:          r.row.email.ID,
+		EmailName:        r.row.email.Name,
+		Subject:          r.row.email.Subject,
+		HubSpotURL:       sendDetailsURL(client, r.row.email),
+		IncludedLists:    []audience.ListBrief{},
+		SuppressionLists: []audience.ListBrief{},
+	}
+	if r.unread {
+		row.ListsUnavailable = true
+	} else {
+		row.IncludedLists = x.listBriefs(ctx, client, r.lists.Include, r.lists.LegacyInclude)
+		row.SuppressionLists = x.listBriefs(ctx, client, r.lists.Exclude, r.lists.LegacyExclude)
+	}
+	if !r.row.sentAt.IsZero() {
+		row.SentAt = r.row.sentAt.Format(time.RFC3339)
+	}
+	return row
+}
+
+// newestIssueHints is what one read of the newest issue's draft tells the next issue: where the
+// brand publishes (its links) and the header it opens with.
+type newestIssueHints struct {
+	sourceURL  string
+	header     *audience.HeaderImage
+	bodyImages []audience.ContentImage
+}
+
+// readNewestIssueHints reads the newest issue's draft once. Best-effort: a failure only loses the
+// hints, never the listing.
+func (x *AudienceExplorer) readNewestIssueHints(ctx context.Context, client *hubspot.Client, projectID, emailID string) newestIssueHints {
+	issue, err := client.NewestIssueHints(ctx, emailID)
+	if err != nil {
+		slog.DebugContext(ctx, "could not read the newest newsletter's draft for its source site, header and images",
+			"project_id", projectID, "email_id", emailID, "error", err)
+		return newestIssueHints{}
+	}
+	hints := newestIssueHints{sourceURL: newsletterSourceURL(issue.Blocks)}
+	if issue.HasHeader {
+		hints.header = &audience.HeaderImage{Src: issue.Header.Src, Alt: issue.Header.Alt, Link: issue.Header.Link}
+	}
+	for _, img := range issue.BodyImages {
+		hints.bodyImages = append(hints.bodyImages, audience.ContentImage{
+			HeaderImage: audience.HeaderImage{Src: img.Image.Src, Alt: img.Image.Alt, Link: img.Image.Link},
+			Position:    img.Position,
+		})
+	}
+	return hints
+}
+
+// newsletterBrandsTTL is how long a project's newsletter walk is served from memory. Long enough
+// that opening the brand dropdown, and then picking a brand, is instant after the first read;
+// short enough that a brand's first newsletter shows up the same morning.
 const newsletterBrandsTTL = 15 * time.Minute
 
-type cachedNewsletterBrands struct {
-	at     time.Time
-	brands []audience.NewsletterBrand
-	// credential is the fingerprint of the connection the listing was read with. A hit counts
-	// only for the same one: a project that connects its own portal, replaces it, or falls back
-	// to the shared one must not keep getting the previous portal's brands.
+// newsletterIssuesMaxAge is how old a cached walk BrandNewsletters still uses. Its listing is not
+// a picker: its newest row is the issue the next one is cloned from, with that issue's audience,
+// header and image slots. Served from a 15-minute walk, an issue sent after the walk was read
+// would still be offered its predecessor, N-1, as "the previous issue". Two minutes keeps the one
+// reuse the shared walk exists for (open the brand dropdown, then pick a brand) and bounds that
+// window to a send made in the same two minutes as the staging.
+const newsletterIssuesMaxAge = 2 * time.Minute
+
+// cachedNewsletterWalk is one project's walk of its portal for newsletter names: the rows the
+// walk matched, whether it stopped at the scan bound, and the brand listing derived from them.
+// The rows are kept because BrandNewsletters selects from the same walk, and repeating it was
+// the larger half of the surface's wait.
+type cachedNewsletterWalk struct {
+	at time.Time
+	// credential is the fingerprint of the connection the walk was read with. A hit counts only
+	// for the same one: a project that connects its own portal, replaces it, or falls back to
+	// the shared one must not keep getting the previous portal's newsletters.
 	credential string
+	// rows are every email whose name parses as a newsletter (NewsletterBrandFromName), in walk
+	// order; the send gates have NOT been applied, for the reason BrandNewsletters gives.
+	rows    []hubspot.Email
+	bounded bool
+	brands  []audience.NewsletterBrand
 }
 
 // quarterCode matches the "26Q2" code the LF naming convention puts first, also when it is
@@ -311,7 +406,6 @@ func NewsletterBrandFromName(name string) (string, bool) {
 // Only sent emails count, by the same gates as LastSent, so a brand whose only "newsletter" is a
 // draft is not offered: the surface clones the previous issue, and a draft is no issue.
 func (x *AudienceExplorer) NewsletterBrands(ctx context.Context, projectID string) (out []audience.NewsletterBrand, err error) {
-	now := x.now()
 	// The connection is resolved BEFORE the cache is consulted: the cache is keyed by project,
 	// and which portal a project reads can change under it.
 	client, fromSystem, err := x.builder.client(ctx, projectID)
@@ -319,33 +413,60 @@ func (x *AudienceExplorer) NewsletterBrands(ctx context.Context, projectID strin
 		return nil, err
 	}
 	defer func() { err = systemScopedHubSpot(err, fromSystem) }()
-	credential := client.CredentialFingerprint()
-
-	x.brandsMu.Lock()
-	if hit, ok := x.brandsCache[projectID]; ok && hit.credential == credential && now.Sub(hit.at) < newsletterBrandsTTL {
-		x.brandsMu.Unlock()
-		return hit.brands, nil
+	walk, werr := x.newsletterWalk(ctx, client, projectID, x.now(), newsletterBrandsTTL)
+	if werr != nil {
+		return nil, werr
 	}
+	return walk.brands, nil
+}
+
+// newsletterWalk is the project's walk of its portal for newsletter names, from the cache when
+// it holds one read with the same credential less than maxAge ago, else read now (and cached).
+//
+// A bounded walk that found no sent issue at all cannot be told from an unread portal, so that
+// one is the recoverable failure BrandNewsletters reports too, and is not cached: the next
+// request reads again rather than serving the failure for the TTL.
+func (x *AudienceExplorer) newsletterWalk(ctx context.Context, client *hubspot.Client, projectID string, now time.Time, maxAge time.Duration) (cachedNewsletterWalk, error) {
+	credential := client.CredentialFingerprint()
+	x.brandsMu.Lock()
+	hit, ok := x.brandsCache[projectID]
 	x.brandsMu.Unlock()
+	if ok && hit.credential == credential && now.Sub(hit.at) < maxAge {
+		return hit, nil
+	}
 
 	emails, bounded, serr := client.SearchEmailsMatchingBounded(ctx, func(e hubspot.Email) bool {
-		_, ok := NewsletterBrandFromName(e.Name)
-		return ok
+		_, isNewsletter := NewsletterBrandFromName(e.Name)
+		return isNewsletter
 	})
 	if serr != nil {
-		return nil, serr
+		return cachedNewsletterWalk{}, serr
 	}
 	// The walk reads the portal's most recently updated emails and stops at a scan bound. On a
 	// large portal it always stops there, so this is a listing of the brands with a RECENT
 	// newsletter, which is what the published contract says and what a picker for "the previous
-	// issue" needs. A bounded walk that found no sent issue at all cannot be told from an unread
-	// portal, so that one is the same recoverable failure BrandNewsletters reports, and is not
-	// cached.
+	// issue" needs.
 	if bounded {
 		slog.InfoContext(ctx, "newsletter brands: the email walk stopped at its scan bound; brands whose issues are all older are not listed",
 			"project_id", projectID, "matched", len(emails))
 	}
+	walk := cachedNewsletterWalk{at: now, credential: credential, rows: emails, bounded: bounded, brands: newsletterBrandsOf(emails, now)}
+	if bounded && len(walk.brands) == 0 {
+		return cachedNewsletterWalk{}, fmt.Errorf("newsletter brands: the email search stopped at its scan bound and none of the rows it matched was a sent issue, so an empty brand list cannot be distinguished from an unread one: %w", hubspot.ErrSearchIncomplete)
+	}
 
+	x.brandsMu.Lock()
+	if x.brandsCache == nil {
+		x.brandsCache = map[string]cachedNewsletterWalk{}
+	}
+	x.brandsCache[projectID] = walk
+	x.brandsMu.Unlock()
+	return walk, nil
+}
+
+// newsletterBrandsOf derives the brand listing from the walk's rows: the brands with a SENT
+// issue, most recently sent first, each with its newest issue's name and date and its count.
+func newsletterBrandsOf(emails []hubspot.Email, now time.Time) []audience.NewsletterBrand {
 	type acc struct {
 		brand  audience.NewsletterBrand
 		sentAt time.Time
@@ -388,21 +509,11 @@ func (x *AudienceExplorer) NewsletterBrands(ctx context.Context, projectID strin
 		}
 		return strings.ToLower(accs[i].brand.Brand) < strings.ToLower(accs[j].brand.Brand)
 	})
-	out = make([]audience.NewsletterBrand, 0, len(accs))
+	out := make([]audience.NewsletterBrand, 0, len(accs))
 	for _, a := range accs {
 		out = append(out, a.brand)
 	}
-	if bounded && len(out) == 0 {
-		return nil, fmt.Errorf("newsletter brands: the email search stopped at its scan bound and none of the rows it matched was a sent issue, so an empty brand list cannot be distinguished from an unread one: %w", hubspot.ErrSearchIncomplete)
-	}
-
-	x.brandsMu.Lock()
-	if x.brandsCache == nil {
-		x.brandsCache = map[string]cachedNewsletterBrands{}
-	}
-	x.brandsCache[projectID] = cachedNewsletterBrands{at: now, brands: out, credential: credential}
-	x.brandsMu.Unlock()
-	return out, nil
+	return out
 }
 
 // hrefPattern finds the href attributes in a rich-text block.

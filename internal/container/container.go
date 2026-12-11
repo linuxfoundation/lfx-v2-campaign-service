@@ -615,13 +615,20 @@ func registerDispatchers(repo *postgres.ConnectionRepo, enc domain.Encryptor, au
 	twitterDispatcher.SetAssetReserver(assets)
 	linkedinDispatcher.SetAssetReserver(assets)
 	googleDispatcher.SetAssetReserver(assets)
+	// HubSpot uploads a stored asset as an email's hero or a newsletter's header image
+	// (hubspotConfig.heroAssetId): the same concrete-pointer guard and the same budget.
+	hubspotDispatcher := dispatch.NewHubSpotDispatcher(repo, enc, audiences, hubspot.WithNAT64Prefixes(nat64...))
+	if creatives != nil {
+		hubspotDispatcher.SetCreativeAssetRepo(creatives)
+	}
+	hubspotDispatcher.SetAssetReserver(assets)
 	return map[model.Provider]service.PlatformDispatcher{
 		model.ProviderRedditAds:    dispatch.NewRedditDispatcher(repo, enc),
 		model.ProviderLinkedInAds:  linkedinDispatcher,
 		model.ProviderMetaAds:      metaDispatcher,
 		model.ProviderTwitterAds:   twitterDispatcher,
 		model.ProviderGoogleAds:    googleDispatcher,
-		model.ProviderHubSpot:      dispatch.NewHubSpotDispatcher(repo, enc, audiences, hubspot.WithNAT64Prefixes(nat64...)),
+		model.ProviderHubSpot:      hubspotDispatcher,
 		model.ProviderMicrosoftAds: microsoftDispatcher,
 	}
 }
@@ -701,6 +708,10 @@ func (c *Container) bindCreativeAssetSharing(dispatchers map[model.Provider]serv
 		// X arm above records.
 		if gd, ok := dispatchers[model.ProviderGoogleAds].(*dispatch.GoogleAdsDispatcher); ok {
 			gd.SetAssetReserver(c.assetReserver)
+		}
+		// HubSpot holds asset bytes for the one hero or header image a config names.
+		if hd, ok := dispatchers[model.ProviderHubSpot].(*dispatch.HubSpotDispatcher); ok {
+			hd.SetAssetReserver(c.assetReserver)
 		}
 	}
 	if creatives == nil {

@@ -136,6 +136,14 @@ type hubspotRec struct {
 	// abVariantFails makes the ab-test/create-variation endpoint return 429, exercising the
 	// best-effort contract: a failed variant must not fail the dispatch.
 	abVariantFails bool
+	// abVariantRefused makes ab-test/create-variation answer a DEFINITE 400 (nothing created),
+	// where abVariantFails's 429 is ambiguous (hubspot.IsUnconfirmed). createVariationCalls
+	// counts the creation requests.
+	abVariantRefused     bool
+	createVariationCalls int
+	// variantContentFails makes a content write to the variant (id "998") answer 500: the
+	// variant exists but could not be finished.
+	variantContentFails bool
 	// sawCreateVariation / createVariationBody / variantWidgets record what the fake variant
 	// (id "998") saw, independent of the clone's own rec state above.
 	sawCreateVariation  bool
@@ -145,6 +153,7 @@ type hubspotRec struct {
 	variantTaggedHTML   string
 	variantSubjectSet   string
 	variantBodyHTMLSet  string
+	variantPreviewText  string
 	// sourceEmailType is the `type` the fake reports for the SOURCE email (id "555") on a plain
 	// GET /marketing/v3/emails/555 -- the read PreflightCreate makes. Empty omits the key, the
 	// shape the pre-check must fail open on. sourceEmailStatus, when non-zero, makes that GET
@@ -160,6 +169,17 @@ type hubspotRec struct {
 	// sendListAnswer, when set, is the body the fake answers the send-list PATCH with, in place
 	// of the bare draft: a portal that reports the recipient settings it ended up with.
 	sendListAnswer string
+	// fileUploads are the file names POSTed to the file manager, in order; fileUploadFails makes
+	// that route answer 500, as a file manager that refuses the upload would.
+	fileUploads     []string
+	fileUploadFails bool
+}
+
+// FileUploads is what reached the fake file manager, in order.
+func (r *hubspotRec) FileUploads() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.fileUploads...)
 }
 
 // richModule is a rich-text drag-and-drop module: a body carrying `html`, plus the scaffolding
@@ -215,12 +235,15 @@ func (r *hubspotRec) variantDraftPayload() []byte {
 	if r.variantLayout == nil {
 		r.variantLayout = []string{"module_v1"}
 	}
-	widgetIDs := make([]string, len(r.variantLayout))
-	copy(widgetIDs, r.variantLayout)
-	sections := []any{map[string]any{
-		"id":      "section_module_v1",
-		"columns": []any{map[string]any{"id": "column_module_v1", "width": 12, "widgets": widgetIDs}},
-	}}
+	// One section per placed widget, as draftPayload renders the clone: a variant copied from a
+	// newsletter clone keeps its header and footer sections apart from the content between them.
+	sections := make([]any, 0, len(r.variantLayout))
+	for _, id := range r.variantLayout {
+		sections = append(sections, map[string]any{
+			"id":      "section_" + id,
+			"columns": []any{map[string]any{"id": "column_" + id, "width": 12, "widgets": []string{id}}},
+		})
+	}
 	content := map[string]any{
 		"templatePath":  "@hubspot/email/dnd/Start_from_scratch.html",
 		"styleSettings": map[string]any{"backgroundColor": "#ffffff"},
@@ -278,6 +301,36 @@ func (r *hubspotRec) applyVariantContent(raw string, content map[string]any) {
 		}
 		r.variantBodyHTMLSet = html
 	}
+	if body, _ := r.variantWidgets["preview_text"]["body"].(map[string]any); body != nil {
+		r.variantPreviewText = fmt.Sprint(body["value"])
+	}
+}
+
+// copyWidgets deep-copies a widget map through JSON, so a later PATCH against the copy cannot
+// reach into the original's nested maps.
+func copyWidgets(widgets map[string]map[string]any) map[string]map[string]any {
+	if widgets == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(widgets)
+	var out map[string]map[string]any
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+// variantDraftState is the fake variant as it stands: the keys its layout places and its
+// rich-text bodies, the counterpart of draftState for the clone.
+func (r *hubspotRec) variantDraftState() ([]string, map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	bodies := make(map[string]string, len(r.variantWidgets))
+	for key, w := range r.variantWidgets {
+		body, _ := w["body"].(map[string]any)
+		if html, ok := body["html"].(string); ok {
+			bodies[key] = html
+		}
+	}
+	return append([]string(nil), r.variantLayout...), bodies
 }
 
 // SawCreateVariation / CreateVariationBody / VariantTaggedHTML / VariantBodyHTML /
@@ -306,6 +359,11 @@ func (r *hubspotRec) VariantSubject() string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.variantSubjectSet
+}
+func (r *hubspotRec) VariantPreviewText() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.variantPreviewText
 }
 
 func (r *hubspotRec) markClone() {
@@ -523,14 +581,50 @@ func hubspotServer(t *testing.T) (*httptest.Server, *hubspotRec) {
 		case r.Method == http.MethodPost && r.URL.Path == "/marketing/v3/emails/clone":
 			rec.markClone()
 			_, _ = io.WriteString(w, `{"id":"999","name":"KubeCon NA 2026 — brief-1","state":"DRAFT"}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/files/v3/files":
+			// The file manager: records the file's name and answers with where it is hosted.
+			if err := r.ParseMultipartForm(32 << 20); err != nil {
+				t.Errorf("file upload is not multipart: %v", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, header, err := r.FormFile("file")
+			if err != nil {
+				t.Errorf("file upload carries no file part: %v", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			rec.mu.Lock()
+			rec.fileUploads = append(rec.fileUploads, header.Filename)
+			fails := rec.fileUploadFails
+			rec.mu.Unlock()
+			if fails {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = io.WriteString(w, `{"status":"error","message":"file manager unavailable"}`)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "f-1", "url": "https://f.example/hubfs/email-staging/" + header.Filename})
 		case r.Method == http.MethodPost && r.URL.Path == "/marketing/v3/emails/ab-test/create-variation":
 			raw, _ := io.ReadAll(r.Body)
 			var body map[string]any
 			_ = json.Unmarshal(raw, &body)
 			rec.mu.Lock()
 			rec.sawCreateVariation = true
+			rec.createVariationCalls++
 			rec.createVariationBody = body
 			fails := rec.abVariantFails
+			refused := rec.abVariantRefused
+			if refused {
+				rec.mu.Unlock()
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, `{"status":"error","message":"this email cannot have a variation"}`)
+				return
+			}
+			if !fails {
+				// HubSpot makes the variant as a copy of the parent as it stands: the clone's
+				// widgets and layout after its own content apply, chrome included.
+				rec.variantWidgets, rec.variantLayout = copyWidgets(rec.widgets), append([]string(nil), rec.layout...)
+			}
 			rec.mu.Unlock()
 			if fails {
 				w.WriteHeader(http.StatusTooManyRequests)
@@ -562,6 +656,14 @@ func hubspotServer(t *testing.T) (*httptest.Server, *hubspotRec) {
 			raw, _ := io.ReadAll(r.Body)
 			var body map[string]any
 			_ = json.Unmarshal(raw, &body)
+			rec.mu.Lock()
+			contentFails := rec.variantContentFails
+			rec.mu.Unlock()
+			if contentFails && body["content"] != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = io.WriteString(w, `{"message":"internal error"}`)
+				return
+			}
 			switch {
 			case body["content"] != nil:
 				content, _ := body["content"].(map[string]any)
@@ -2504,4 +2606,11 @@ func TestHubSpot_AFailedSubjectIsNotRecordedAsStagedCopy(t *testing.T) {
 	if resultContentStaged(t, camp) {
 		t.Error("result contentStaged = true although the subject write failed")
 	}
+}
+
+// CreateVariationCalls counts the A/B variant creation requests, under the lock.
+func (r *hubspotRec) CreateVariationCalls() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.createVariationCalls
 }

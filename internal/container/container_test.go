@@ -1812,6 +1812,22 @@ func TestRegisterDispatchers_BindsLinkedInCreativeAssets(t *testing.T) {
 	assert.False(t, lu.CreativeAssetRepoIsSet(), "a nil *CreativeAssetRepo must leave the LinkedIn dispatcher UNBOUND")
 }
 
+// TestRegisterDispatchers_BindsHubSpotCreativeAssets pins the same wiring for the HubSpot
+// dispatcher (hubspotConfig.heroAssetId, the newsletter header image): without the bind every
+// asset-backed header is refused pre-create with "the creative-asset store is not configured".
+func TestRegisterDispatchers_BindsHubSpotCreativeAssets(t *testing.T) {
+	m := registerDispatchers(nil, nil, nil, postgres.NewCreativeAssetRepo(nil), nil)
+	hd, ok := m[model.ProviderHubSpot].(*dispatch.HubSpotDispatcher)
+	require.True(t, ok, "the hubspot entry must be a *dispatch.HubSpotDispatcher")
+	assert.True(t, hd.CreativeAssetRepoIsSet(), "registerDispatchers must bind the creative-asset repo onto the HubSpot dispatcher")
+	assert.True(t, hd.AssetReserverIsSet(), "registerDispatchers must bind the shared asset budget onto the HubSpot dispatcher")
+
+	unbound := registerDispatchers(nil, nil, nil, nil, nil)
+	hu, ok := unbound[model.ProviderHubSpot].(*dispatch.HubSpotDispatcher)
+	require.True(t, ok)
+	assert.False(t, hu.CreativeAssetRepoIsSet(), "a nil *CreativeAssetRepo must leave the HubSpot dispatcher UNBOUND")
+}
+
 // orderRecordingBriefSetter records the ORDER in which the live-wiring helper publishes each
 // dependency. The order is the property under test, so it is captured rather than the values.
 type orderRecordingBriefSetter struct {

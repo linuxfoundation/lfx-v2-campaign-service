@@ -60,6 +60,40 @@ func (c *Client) UploadImage(ctx context.Context, imageURL string) (string, erro
 	return c.uploadFileBytes(ctx, data, contentType, filename)
 }
 
+// MaxImageUploadBytes is the largest image UploadImageBytes re-hosts: the same bound the
+// download path applies, so a stored asset and a fetched one are held to one limit.
+const MaxImageUploadBytes = maxImageDownloadBytes
+
+// UploadImageBytes re-hosts an image this service already holds (a creative asset stored
+// through upload-creative-asset) in HubSpot's file manager under /email-staging, and returns
+// the hosted URL. MUTATING (creates a file in the portal).
+//
+// The bytes are sniffed, never trusted: the extension and MIME type come from the image header,
+// exactly as a downloaded image's do, and a format this service does not re-host is refused.
+// The file name is `stem` plus a content hash, so the same image uploads to one file and two
+// different images never share a name in the shared folder.
+func (c *Client) UploadImageBytes(ctx context.Context, data []byte, stem string) (string, error) {
+	if len(data) == 0 {
+		return "", fmt.Errorf("hubspot: UploadImageBytes requires image bytes")
+	}
+	if len(data) > MaxImageUploadBytes {
+		return "", fmt.Errorf("hubspot: image is %d bytes; at most %d are re-hosted", len(data), MaxImageUploadBytes)
+	}
+	if c.creds.PrivateAppToken == "" {
+		return "", fmt.Errorf("hubspot: missing private-app token")
+	}
+	ext, contentType, err := sniffImageFormat(data)
+	if err != nil {
+		return "", err
+	}
+	stem = strings.TrimSpace(stem)
+	if stem == "" {
+		stem = "email_img"
+	}
+	sum := sha256.Sum256(data)
+	return c.uploadFileBytes(ctx, data, contentType, fmt.Sprintf("%s-%x.%s", stem, sum[:6], ext))
+}
+
 // imageAcceptHeader is what the download advertises. Go sends no Accept header of its own, which
 // leaves a content-negotiating origin free to answer with a format this service cannot decode. It
 // can only decode (and so only re-host) the three formats named here, so ask for those first. This
