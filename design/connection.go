@@ -848,6 +848,23 @@ var MarketingEmail = Type("marketing-email", func() {
 	Required("id")
 })
 
+// HubSpotImage is an image the service re-hosted in the connection's HubSpot file manager.
+//
+// The URL is the point of this type: it is what a later request refers to the image by, as the
+// hero image of an email it stages (hubspotConfig.heroImageUrl). It is a PUBLIC address.
+var HubSpotImage = Type("hubspot-image", func() {
+	Attribute("url", String, "Where HubSpot serves the image from. PUBLIC: anyone holding the address can fetch the file, because an email's recipients must be able to.", func() {
+		Example("https://www.linuxfoundation.org/hubfs/email-staging/email-hero-0123456789ab.png")
+	})
+	Attribute("content_type", String, "The image's type as the BYTES turned out to be, which equals the declared one: a mismatch is refused.", func() {
+		Enum("image/png", "image/jpeg", "image/gif")
+	})
+	Attribute("byte_size", Int, "Size of the hosted file in bytes.", func() { Example(184320) })
+	Attribute("width", Int, "Width in pixels, read from the image header.", func() { Example(1200) })
+	Attribute("height", Int, "Height in pixels, read from the image header.", func() { Example(628) })
+	Required("url", "content_type", "byte_size", "width", "height")
+})
+
 // ─── LinkedIn Ads ───
 
 var LinkedInAdsCredentials = Type("linkedin-ads-credentials", func() {
@@ -2642,6 +2659,71 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			POST("/projects/{project_id}/connection-hubspot/campaigns")
+			Header("bearer_token:Authorization")
+			Response(StatusCreated)
+			Response("NotFound", StatusNotFound)
+			connectionAuthErrorResponses()
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("upload-hubspot-image", func() {
+		Description("Re-host an image in the HubSpot file manager of the connection this project resolves, " +
+			"returning the public URL it is served from. It exists so a user can supply the HERO image of " +
+			"a survey or report email as a FILE: the URL it returns is what the email staging request then " +
+			"carries as hubspotConfig.heroImageUrl, and the staged draft renders it at the top of the email. " +
+			"**The image travels in the JSON body as base64**, for the reason the creative-asset upload does " +
+			"(see upload-creative-asset). The DECODED image is at most 2 MiB (2,097,152 bytes), which keeps the " +
+			"encoded body inside the 4 MiB cap every non-upload route is held to. " +
+			"**The bytes are checked, not trusted.** The declared `content_type` is a claim; the service " +
+			"decodes the image header and refuses (400) bytes that are not a PNG, JPEG or GIF, that are a " +
+			"different one of those than declared, that are empty or over the limit, or whose sides are " +
+			"outside 1 to 8192 pixels. Nothing reaches HubSpot in any of those cases. " +
+			"**The file is PUBLIC.** HubSpot serves it to anyone with the address, because an email's " +
+			"recipients must be able to load it. It is stored in the portal's `/email-staging` folder under " +
+			"a name made of the image's own content hash, never a caller-chosen name. " +
+			"**Safe to retry.** The same bytes always produce the same file name and the upload overwrites, " +
+			"so repeating a call yields the same file and URL rather than a second copy. That is why an " +
+			"unconfirmed outcome is a retryable 503 here, unlike create-hubspot-campaign's. " +
+			"Failures fall into four classes, and the status tells them apart. " +
+			"**400 — nothing was stored, and the request is correctable:** the image was refused as above, " +
+			"or HubSpot refused the upload. A refusal on permissions says so in its own words, because the " +
+			"remedy is the token, not the file: the connection's private-app token needs the files write " +
+			"scope. The same refusal on the shared LF connection (a project with none of its own) is a 500, " +
+			"because that row is not the caller's to repair. **404 — no HubSpot connection is configured for " +
+			"this project.** **500 — the shared LF connection was refused on permissions, the stored credential " +
+			"could not be decrypted,** or the service faulted before the request went out. **503 — the upload " +
+			"never reached HubSpot, or its outcome could not be confirmed.** Both are retryable-when-things-recover; " +
+			"the message says which.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Attribute("content_type", String, "Declared MIME type of the image. The bytes are re-sniffed server-side and must match.", func() {
+				Enum("image/png", "image/jpeg", "image/gif")
+			})
+			// A base64 STRING, not a Goa Bytes attribute, for the reason upload-creative-asset gives:
+			// Bytes is published as `format: binary` (raw octets), which this JSON body is not.
+			//
+			// 2,796,204 = base64.StdEncoding.EncodedLen(2 << 20): the ENCODED ceiling of the 2 MiB
+			// decoded limit, in the unit the wire carries. It is deliberately NOT the decoded figure,
+			// and it must stay below constants.MaxNonUploadRequestBodyBytes (4 MiB): the route has no
+			// body-limit tier of its own, so that cap is the only pre-auth bound on it. The decoded
+			// 2 MiB bound is enforced after decoding, by the handler and by the HubSpot client.
+			Attribute("bytes", String, "The image, base64-encoded (RFC 4648 standard alphabet, padded). Decoded server-side; the decoded image must not exceed 2 MiB.", func() {
+				MinLength(1)
+				MaxLength(2796204)
+				Example("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+			})
+			Required("project_id", "content_type", "bytes")
+		})
+		Result(HubSpotImage)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			POST("/projects/{project_id}/connection-hubspot/images")
 			Header("bearer_token:Authorization")
 			Response(StatusCreated)
 			Response("NotFound", StatusNotFound)

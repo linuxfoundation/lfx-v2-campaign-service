@@ -192,6 +192,11 @@ const accountsCallTimeout = 20 * time.Second
 // budget for this route, so the service still answers before the caller gives up.
 const emailSearchCallTimeout = 40 * time.Second
 
+// imageUploadCallTimeout bounds the SYNCHRONOUS image upload to a platform's file store. The body
+// is at most 2 MiB, so the transfer itself is quick; the ceiling sits just above the HubSpot
+// client's own 30s request timeout so the client's verdict arrives first and is the one reported.
+const imageUploadCallTimeout = 35 * time.Second
+
 // upstreamPresenceTimeout bounds the one read a reuse makes to ask whether its upstream object
 // still exists (UpstreamPresenceChecker). A reuse used to answer from the database alone, so this
 // is the whole of the latency it adds; past it the row is reused as before.
@@ -731,6 +736,21 @@ type CampaignSearcher interface {
 	CreateCampaign(ctx context.Context, projectID string, platform model.Provider, name string) (*model.HubSpotCampaign, error)
 }
 
+// ImageUploader is implemented by a dispatcher that can host an image the caller uploaded, so a
+// later request can refer to it by URL.
+//
+// SEPARATE from the search capabilities, which are independent of it: see CampaignSearcher.
+type ImageUploader interface {
+	// UploadImage hosts the image and returns where it is served from. The bytes are validated
+	// by the platform layer, not trusted: a refused image is reported as domain.ErrInvalidImage
+	// before anything reaches the platform.
+	//
+	// IDEMPOTENT. Repeating the call for the same bytes yields the same hosted file and URL
+	// rather than a second copy, so a caller may retry any failure, including an unconfirmed
+	// one, without looking first.
+	UploadImage(ctx context.Context, projectID string, platform model.Provider, image model.ImageUpload) (*model.HostedImage, error)
+}
+
 // CampaignAdopter is an OPTIONAL dispatcher capability: look a campaign up BY ITS PLATFORM ID,
 // so an existing one can be bound to a brief without creating anything. Type-asserted like
 // StatusToggler, MetricsReader and AccountLister, so a dispatcher without it yields a clean
@@ -938,6 +958,8 @@ var (
 	ErrEmailSearchUnsupported = domain.ErrEmailSearchUnsupported
 	// ErrCampaignSearchUnsupported re-exports the domain sentinel, as the siblings above do.
 	ErrCampaignSearchUnsupported = domain.ErrCampaignSearchUnsupported
+	// ErrImageUploadUnsupported: the platform has no image-hosting capability wired.
+	ErrImageUploadUnsupported = domain.ErrImageUploadUnsupported
 	// ErrABTestUnsupportedSendType: the email asks for an A/B test but its source email sends by
 	// recipients' time zones, which HubSpot does not allow together.
 	ErrABTestUnsupportedSendType = domain.ErrABTestUnsupportedSendType
@@ -1116,6 +1138,7 @@ const (
 	opPreflightCreate            = "preflight_create"
 	opSearchCampaign             = "search_campaign"
 	opCreateCampaign             = "create_campaign"
+	opUploadImage                = "upload_image"
 	opReadKeywords               = "read_keywords"
 	opReadAudience               = "read_audience"
 	opKeywordActions             = "keyword_actions"
@@ -4223,6 +4246,70 @@ func (o *Orchestrator) campaignSearcherFor(platform model.Provider) (CampaignSea
 		return nil, fmt.Errorf("%w: %s", ErrCampaignSearchUnsupported, platform)
 	}
 	return searcher, nil
+}
+
+// UploadImage hosts an image on platform and returns where it is served from.
+//
+// Recorded as an upstream call whenever the platform was called, the failing calls included: an
+// upload the platform refuses on permissions is how a missing scope shows up, and the failure count
+// is what tells an operator it is happening. A failure that never reached the platform is not
+// recorded (see uploadNeverReachedPlatform).
+func (o *Orchestrator) UploadImage(ctx context.Context, projectID string, platform model.Provider, upload model.ImageUpload) (*model.HostedImage, error) {
+	uploader, err := o.imageUploaderFor(platform)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, imageUploadCallTimeout)
+	defer cancel()
+	start := time.Now()
+	hosted, uerr := uploader.UploadImage(callCtx, projectID, platform, upload)
+	// Not recorded when the platform was never called: an image the client refused on its own checks is the caller's
+	// input, and a missing, unusable or undecryptable connection is LFX's state. Counted as upload failures, either would
+	// bury the signal this operation exists for -- a portal refusing every upload, as a missing files scope does.
+	if !uploadNeverReachedPlatform(uerr) {
+		o.recordUpstream(ctx, platform, opUploadImage, start, uerr)
+	}
+	if uerr != nil {
+		return nil, uerr
+	}
+	// (nil, nil) is a CONTRACT VIOLATION, refused here rather than forwarded: the service layer
+	// would dereference it to build the response.
+	if hosted == nil {
+		return nil, fmt.Errorf("image upload for platform %s returned no image and no error", platform)
+	}
+	return hosted, nil
+}
+
+// uploadNeverReachedPlatform reports whether an image upload failed before any request reached the
+// platform, so it is not counted as a platform call:
+//   - the image itself was refused by the client's own checks (ErrInvalidImage);
+//   - the request was stopped before it was sent, a context done before the send included
+//     (ErrPlatformNeverSent);
+//   - the connection could not be resolved -- absent, unusable, undecryptable, or not loadable
+//     (dispatchErrIsPreCreate, the marker every connection-resolution failure carries, plus the
+//     sentinels it wraps).
+func uploadNeverReachedPlatform(err error) bool {
+	return errors.Is(err, domain.ErrInvalidImage) ||
+		errors.Is(err, domain.ErrPlatformNeverSent) ||
+		dispatchErrIsPreCreate(err) ||
+		errors.Is(err, domain.ErrConnectionLoadFailed) ||
+		errors.Is(err, domain.ErrNotFound) ||
+		errors.Is(err, domain.ErrConnectionNotUsable) ||
+		errors.Is(err, domain.ErrCredentialDecryptionFailed)
+}
+
+// imageUploaderFor resolves the dispatcher's image-hosting capability, or reports that the
+// platform has none.
+func (o *Orchestrator) imageUploaderFor(platform model.Provider) (ImageUploader, error) {
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", ErrImageUploadUnsupported, platform)
+	}
+	uploader, ok := d.(ImageUploader)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrImageUploadUnsupported, platform)
+	}
+	return uploader, nil
 }
 
 // SearchEmails returns the marketing emails reachable through the project's stored connection

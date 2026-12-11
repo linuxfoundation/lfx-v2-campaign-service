@@ -80,14 +80,15 @@ spec:
     # route/rule parity violation.
     #
     # hubspot is spelled out separately for the same reason, but its extra sub-paths are
-    # /emails, /campaigns and /account-monitor, NOT /accounts: a HubSpot connection is already
+    # /emails, /campaigns, /images and /account-monitor, NOT /accounts: a HubSpot connection is already
     # scoped to the portal its token authenticates against, so there is no account to discover —
     # what the caller picks is which marketing email a campaign clones (LFXV2-3197) and which
     # existing HubSpot campaign owns the UTM token (LFXV2-2641). Its /account-monitor
     # (LFXV2-2665) is the email monitor: project-scoped to the emails this service recorded, with
     # no account_id. It therefore cannot join the discovery branch; admitting /accounts for
     # hubspot would rule a path the service does not serve, and /emails or /campaigns for
-    # google-ads or meta-ads the same.
+    # google-ads or meta-ads the same. Its /images is the hero-image upload for survey and report
+    # emails: it re-hosts one image in the connection's HubSpot file manager.
     #
     # audience-builder (LFXV2-2770) is a sibling of /briefs, not a descendant, so it
     # inherits nothing and needs its own alternation branch here plus its own RuleSet
@@ -121,7 +122,7 @@ spec:
     - matches:
       - path:
           type: RegularExpression
-          value: ^/projects/[^/]+/(connection-(google-ads|meta-ads|linkedin-ads|microsoft-ads|twitter-ads|reddit-ads)(/(test|set-credential|accounts|account-monitor))?|connection-hubspot(/(test|set-credential|emails|campaigns|account-monitor))?|(briefs|jobs|hubspot)(/.*)?|fetch-event-url|send-workflows)$
+          value: ^/projects/[^/]+/(connection-(google-ads|meta-ads|linkedin-ads|microsoft-ads|twitter-ads|reddit-ads)(/(test|set-credential|accounts|account-monitor))?|connection-hubspot(/(test|set-credential|emails|campaigns|images|account-monitor))?|(briefs|jobs|hubspot)(/.*)?|fetch-event-url|send-workflows)$
       - path:
           type: RegularExpression
           value: ^/projects/[^/]+/(google-ads/(keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions|shared-negative-keyword-lists)|microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)|(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience|linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities)|meta-ads/(custom-audiences|targeting-search|lead-forms)|reddit-ads/(keywords|custom-audiences|pixels)|twitter-ads/custom-audiences|(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref)$

@@ -17591,6 +17591,209 @@ func DecodeCreateHubspotCampaignResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
+// BuildUploadHubspotImageRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-connections"
+// service "upload-hubspot-image" endpoint
+func (c *Client) BuildUploadHubspotImageRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.UploadHubspotImagePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "upload-hubspot-image", "*lfxv2campaignserviceconnections.UploadHubspotImagePayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UploadHubspotImageLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "upload-hubspot-image", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUploadHubspotImageRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-connections upload-hubspot-image server.
+func EncodeUploadHubspotImageRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.UploadHubspotImagePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "upload-hubspot-image", "*lfxv2campaignserviceconnections.UploadHubspotImagePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUploadHubspotImageRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUploadHubspotImageResponse returns a decoder for responses returned by
+// the lfx-v2-campaign-service-connections upload-hubspot-image endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeUploadHubspotImageResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUploadHubspotImageResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body UploadHubspotImageResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			err = ValidateUploadHubspotImageResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			res := NewUploadHubspotImageHubspotImageCreated(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UploadHubspotImageBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			err = ValidateUploadHubspotImageBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			return nil, NewUploadHubspotImageBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UploadHubspotImageServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			err = ValidateUploadHubspotImageServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			return nil, NewUploadHubspotImageServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UploadHubspotImageInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			err = ValidateUploadHubspotImageInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			return nil, NewUploadHubspotImageInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UploadHubspotImageNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			err = ValidateUploadHubspotImageNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			return nil, NewUploadHubspotImageNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UploadHubspotImagePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			err = ValidateUploadHubspotImagePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			return nil, NewUploadHubspotImagePayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UploadHubspotImageUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			err = ValidateUploadHubspotImageUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			return nil, NewUploadHubspotImageUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "upload-hubspot-image", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildMonitorGoogleAdsAccountRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-connections"
 // service "monitor-google-ads-account" endpoint

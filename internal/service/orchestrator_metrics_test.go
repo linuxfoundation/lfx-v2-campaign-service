@@ -523,6 +523,15 @@ func (d upstreamCapableDispatcher) CreateCampaign(context.Context, string, model
 	return &model.HubSpotCampaign{ID: "1", Name: "n"}, nil
 }
 
+func (d upstreamCapableDispatcher) UploadImage(context.Context, string, model.Provider, model.ImageUpload) (*model.HostedImage, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	// A non-nil image: the orchestrator refuses (nil, nil) as a contract violation, and the
+	// success arm asserts the call actually succeeded.
+	return &model.HostedImage{URL: "https://hubspot.example/hubfs/h.png", ContentType: "image/png", ByteSize: 1, Width: 1, Height: 1}, nil
+}
+
 func (d upstreamCapableDispatcher) ReadKeywordPerformance(context.Context, string, model.Provider, model.MetricsWindow, []model.ProjectCampaignScope) (*model.KeywordPerformance, error) {
 	if d.err != nil {
 		return nil, d.err
@@ -985,6 +994,16 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opCreateCampaign,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.CreateCampaign(ctx, "p1", platform, "n")
+				return err
+			},
+		},
+		{
+			// A WRITE that a missing files scope fails with a 403: the failure count on this
+			// operation is how an operator learns every hero upload is being refused.
+			name: "upload image",
+			op:   opUploadImage,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.UploadImage(ctx, "p1", platform, model.ImageUpload{ContentType: "image/png", Bytes: []byte{1}})
 				return err
 			},
 		},
@@ -1920,5 +1939,26 @@ func TestKeywordTargetingLockIsNotUpstream(t *testing.T) {
 		if got[0].seconds < 0 || got[0].seconds >= (wait/2).Seconds() {
 			t.Errorf("%s: recorded %.3fs; the %s lock wait must not count as platform latency", op, got[0].seconds, wait)
 		}
+	}
+}
+
+// An upload refused before any request reached the platform -- an invalid image, or a connection LFX cannot use -- is
+// not a platform call, so it must not feed the upload failure count an operator reads for a portal refusing uploads.
+func TestUploadImageRefusedBeforeThePlatformIsNotRecorded(t *testing.T) {
+	for _, refusal := range []error{domain.ErrInvalidImage, domain.ErrPlatformNeverSent, domain.ErrConnectionLoadFailed, domain.ErrNotFound, domain.ErrConnectionNotUsable, domain.ErrCredentialDecryptionFailed} {
+		t.Run(refusal.Error(), func(t *testing.T) {
+			rec := &recordingMetrics{}
+			orch := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{
+				model.ProviderHubSpot: upstreamCapableDispatcher{err: fmt.Errorf("wrapped: %w", refusal)},
+			})
+			orch.SetMetrics(rec)
+
+			if _, err := orch.UploadImage(context.Background(), "p1", model.ProviderHubSpot, model.ImageUpload{ContentType: "image/png", Bytes: []byte{1}}); !errors.Is(err, refusal) {
+				t.Fatalf("err = %v, want %v surfaced", err, refusal)
+			}
+			if got := rec.upstreamCalls(); len(got) != 0 {
+				t.Errorf("recorded %d upstream calls for a refusal that never reached the platform: %+v", len(got), got)
+			}
+		})
 	}
 }

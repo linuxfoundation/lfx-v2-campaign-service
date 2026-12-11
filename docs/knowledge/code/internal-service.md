@@ -2180,6 +2180,29 @@ The classification itself is read from DOMAIN sentinels the dispatcher tags, nev
 platform client to inspect its unexported error types — that would invert service → dispatch →
 platform. See [internal/dispatch](internal-dispatch.md).
 
+## HubSpot image upload (`connection_hubspot_image.go`)
+
+`UploadHubspotImage` backs the hero image a user uploads for a survey or report email: it decodes
+the base64 body, hosts the image through the `ImageUploader` capability (HubSpot's dispatcher
+implements it, resolved by the same dynamic type assertion as `CampaignSearcher`, with the same
+compile-time `var _ ImageUploader` in the mock) and returns the public URL. The ENCODING is checked
+before the connection is looked up (base64, emptiness, size); the format, declared-type match and
+dimensions are checked by the platform client after the connection resolves, still before any request
+reaches HubSpot. The decoded 2 MiB ceiling is enforced from the encoded length
+first (so an oversized string never reaches the decoder) and from the real length after, because the
+generated `MaxLength` bounds the encoded string and only after the JSON decoder has read all of it.
+
+**The one classification difference from the campaign create is the unconfirmed arm.** The hosted
+file's name is derived from the bytes and the upload overwrites, so repeating it lands on the same
+file; an unconfirmed outcome is therefore a plain retryable 503 rather than "check HubSpot first".
+Everything else answers the same question the same way, so one incident cannot look like two faults
+depending on which write hit it: setup failures go through `classifyDiscoveryError`; a permission
+refusal is a 400 that names the files write scope, except on the shared LF connection, which is a
+500 and an ERROR log because no caller can repair that row; a refused image is a 400 that states
+the whole rule and echoes none of the platform layer's text. The orchestrator records the call as
+`upload_image` (and `TestUpstreamCallsAreInstrumented` drives it), so a missing scope shows up as a
+failure rate rather than only as users reporting a missing banner.
+
 ## Audience-builder handlers (LFXV2-2770)
 
 `audience_explore.go` serves ten of the thirteen `audience-builder` endpoints
@@ -2786,6 +2809,26 @@ the operator pasted — rendered into the prompt's facts block as `Source docume
 promoted asset, so it flows through `resolveRegistrationURL` unchanged. The prompts are ported from
 the LF Research survey/report tool and reproduce its specification verbatim, including the 100-word
 body cap and the anti-invention rule.
+
+The three participation stages (`Survey Promo`, `Survey Reminder`, `Survey Closing`; not `Report
+Promo`, which collects nothing) close with the research team's PRIVACY / VISIBILITY / QUESTIONS
+block. The text is `emailstage.SurveyDisclosureHTML`, copied character for character from the team's
+signed-off copy docs, and `emailstage.HasDisclosure(stage)` says which stages carry it. The prompt
+embeds the block and asks for it unchanged, with an explicit exception so the anti-invention rule does
+not delete it, but a prompt is not a guarantee: the first live generation paraphrased it under a
+heading of its own and dropped the Privacy Policy link. So it is also put on the copy in code, on
+BOTH generation paths, which do not share a parser. `GenerateEmailCopy` calls `ensureSurveyDisclosure`
+(`email_survey_disclosure.go`) after the parse and styles the block with `styleEmailBodyHTML`;
+`generateWizardVariant` calls `ensureWizardSurveyDisclosure` on each variant's blocks and sanitizes it
+with `sanitizeWizardHTML`. Both remove every `rich_text` block that reads as a disclosure
+(`isSurveyDisclosureHTML`: it mentions "personally identifiable" or `research@linuxfoundation.org`) and
+append the approved block as the last one, so the result is the same whether the model paraphrased
+it, copied it, omitted it or wrote it twice, and a second run changes nothing. A block is removed
+whole: a model that folded another paragraph into its disclosure section loses that paragraph too,
+which is why the replaced count is logged. The approved block never counts as the email's message: the
+usable-copy check skips it, so a response whose own body was empty, or was removed whole as a disclosure,
+is refused (503) rather than answered with a privacy notice alone; the wizard applies the same rule and
+requires a non-blank `rich_text` block of the model's own, because a button alone renders as a body.
 
 ### The newsletter delivery surface
 

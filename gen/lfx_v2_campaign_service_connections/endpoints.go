@@ -101,6 +101,7 @@ type Endpoints struct {
 	ListHubspotEmails                       goa.Endpoint
 	SearchHubspotCampaigns                  goa.Endpoint
 	CreateHubspotCampaign                   goa.Endpoint
+	UploadHubspotImage                      goa.Endpoint
 	MonitorGoogleAdsAccount                 goa.Endpoint
 	MonitorLinkedinAdsAccount               goa.Endpoint
 	MonitorMetaAdsAccount                   goa.Endpoint
@@ -201,6 +202,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListHubspotEmails:                       NewListHubspotEmailsEndpoint(s, a.JWTAuth),
 		SearchHubspotCampaigns:                  NewSearchHubspotCampaignsEndpoint(s, a.JWTAuth),
 		CreateHubspotCampaign:                   NewCreateHubspotCampaignEndpoint(s, a.JWTAuth),
+		UploadHubspotImage:                      NewUploadHubspotImageEndpoint(s, a.JWTAuth),
 		MonitorGoogleAdsAccount:                 NewMonitorGoogleAdsAccountEndpoint(s, a.JWTAuth),
 		MonitorLinkedinAdsAccount:               NewMonitorLinkedinAdsAccountEndpoint(s, a.JWTAuth),
 		MonitorMetaAdsAccount:                   NewMonitorMetaAdsAccountEndpoint(s, a.JWTAuth),
@@ -299,6 +301,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListHubspotEmails = m(e.ListHubspotEmails)
 	e.SearchHubspotCampaigns = m(e.SearchHubspotCampaigns)
 	e.CreateHubspotCampaign = m(e.CreateHubspotCampaign)
+	e.UploadHubspotImage = m(e.UploadHubspotImage)
 	e.MonitorGoogleAdsAccount = m(e.MonitorGoogleAdsAccount)
 	e.MonitorLinkedinAdsAccount = m(e.MonitorLinkedinAdsAccount)
 	e.MonitorMetaAdsAccount = m(e.MonitorMetaAdsAccount)
@@ -2317,6 +2320,30 @@ func NewCreateHubspotCampaignEndpoint(s Service, authJWTFn security.AuthJWTFunc)
 			return nil, err
 		}
 		return s.CreateHubspotCampaign(ctx, p)
+	}
+}
+
+// NewUploadHubspotImageEndpoint returns an endpoint function that calls the
+// method "upload-hubspot-image" of service
+// "lfx-v2-campaign-service-connections".
+func NewUploadHubspotImageEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UploadHubspotImagePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UploadHubspotImage(ctx, p)
 	}
 }
 

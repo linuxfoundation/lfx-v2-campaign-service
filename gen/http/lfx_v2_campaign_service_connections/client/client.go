@@ -358,6 +358,10 @@ type Client struct {
 	// create-hubspot-campaign endpoint.
 	CreateHubspotCampaignDoer goahttp.Doer
 
+	// UploadHubspotImage Doer is the HTTP client used to make requests to the
+	// upload-hubspot-image endpoint.
+	UploadHubspotImageDoer goahttp.Doer
+
 	// MonitorGoogleAdsAccount Doer is the HTTP client used to make requests to the
 	// monitor-google-ads-account endpoint.
 	MonitorGoogleAdsAccountDoer goahttp.Doer
@@ -492,6 +496,7 @@ func NewClient(
 		ListHubspotEmailsDoer:                       doer,
 		SearchHubspotCampaignsDoer:                  doer,
 		CreateHubspotCampaignDoer:                   doer,
+		UploadHubspotImageDoer:                      doer,
 		MonitorGoogleAdsAccountDoer:                 doer,
 		MonitorLinkedinAdsAccountDoer:               doer,
 		MonitorMetaAdsAccountDoer:                   doer,
@@ -2570,6 +2575,30 @@ func (c *Client) CreateHubspotCampaign() goa.Endpoint {
 		resp, err := c.CreateHubspotCampaignDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-hubspot-campaign", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UploadHubspotImage returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service upload-hubspot-image server.
+func (c *Client) UploadHubspotImage() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUploadHubspotImageRequest(c.encoder)
+		decodeResponse = DecodeUploadHubspotImageResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUploadHubspotImageRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UploadHubspotImageDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "upload-hubspot-image", err)
 		}
 		return decodeResponse(resp)
 	}

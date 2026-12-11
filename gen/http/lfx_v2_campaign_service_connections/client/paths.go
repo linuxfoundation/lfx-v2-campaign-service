@@ -434,6 +434,11 @@ func CreateHubspotCampaignLfxV2CampaignServiceConnectionsPath(projectID string) 
 	return fmt.Sprintf("/projects/%v/connection-hubspot/campaigns", projectID)
 }
 
+// UploadHubspotImageLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service upload-hubspot-image HTTP endpoint.
+func UploadHubspotImageLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/connection-hubspot/images", projectID)
+}
+
 // MonitorGoogleAdsAccountLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service monitor-google-ads-account HTTP endpoint.
 func MonitorGoogleAdsAccountLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/connection-google-ads/account-monitor", projectID)

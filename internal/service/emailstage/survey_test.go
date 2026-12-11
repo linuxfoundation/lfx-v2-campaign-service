@@ -103,3 +103,78 @@ func TestSurveyPromptsCarryTheirNonNegotiableRules(t *testing.T) {
 		}
 	}
 }
+
+// TestHasDisclosure pins which stages close with the approved disclosure: the three that ask for a
+// response, and not the report promo, which collects nothing. An event stage, an empty stage and an
+// unknown one carry none either -- the function must not be a "survey surface" check in disguise.
+func TestHasDisclosure(t *testing.T) {
+	for _, stage := range []string{SurveyPromo, SurveyReminder, SurveyClosing, "  " + SurveyReminder + " "} {
+		if !HasDisclosure(stage) {
+			t.Errorf("HasDisclosure(%q) = false, want true", stage)
+		}
+	}
+	for _, stage := range []string{ReportPromo, RegistrationPush, NewsletterIssue, "", "Nonsense"} {
+		if HasDisclosure(stage) {
+			t.Errorf("HasDisclosure(%q) = true, want false", stage)
+		}
+	}
+}
+
+// TestSurveyDisclosureCarriesTheApprovedWording guards the promises the block makes to a
+// respondent. Each phrase below is one the research team's copy docs carry word for word and a
+// paraphrase dropped or reworded in the first live generation: the no-personal-information
+// sentence, the Privacy Policy link, the "shared with all survey participants" promise, and the
+// address for questions. Editing the constant has to be a deliberate act that updates this test.
+func TestSurveyDisclosureCarriesTheApprovedWording(t *testing.T) {
+	for _, want := range []string{
+		"<h3>PRIVACY</h3>",
+		"You will not be asked for any personally identifiable information.",
+		"Reviews are attributed to your role, company size, and industry.",
+		`<a href="https://linuxfoundation.org/privacy">https://linuxfoundation.org/privacy</a>`,
+		"<h3>VISIBILITY</h3>",
+		"will be shared with all survey participants and will be published on the Linux Foundation website",
+		"publicly available on the Linux Foundation’s Zenodo account",
+		"<h3>QUESTIONS</h3>",
+		"please email us at research@linuxfoundation.org",
+	} {
+		if !strings.Contains(SurveyDisclosureHTML, want) {
+			t.Errorf("SurveyDisclosureHTML is missing %q", want)
+		}
+	}
+	if strings.Contains(SurveyDisclosureHTML, "Privacy & Data Use") {
+		t.Error("the model's invented heading must not be part of the approved block")
+	}
+}
+
+// TestSurveyParticipationPromptsAskForTheApprovedDisclosureVerbatim: the three participation
+// prompts embed the block itself, so the model is shown the exact text rather than told to
+// describe one, and the NEVER INVENT rule is told it does not apply to it. The report promo
+// carries no such block and must not be told to write one. The old instruction ("a short PRIVACY
+// note ... in your own words") is what produced the paraphrase, so it must stay gone.
+func TestSurveyParticipationPromptsAskForTheApprovedDisclosureVerbatim(t *testing.T) {
+	for _, name := range SurveyNames() {
+		prompt := SurveyTemplates[name].ContentPrompt
+		if !HasDisclosure(name) {
+			if strings.Contains(prompt, SurveyDisclosureHTML) || strings.Contains(prompt, "EXCEPTION TO THE RULE ABOVE") {
+				t.Errorf("%q has no disclosure but its prompt carries one", name)
+			}
+			continue
+		}
+		if !strings.Contains(prompt, SurveyDisclosureHTML) {
+			t.Errorf("%q: the prompt does not embed the approved disclosure block verbatim", name)
+		}
+		if !strings.Contains(prompt, "reproduced EXACTLY") || !strings.Contains(prompt, "Do not paraphrase") {
+			t.Errorf("%q: the prompt does not forbid rewording the disclosure", name)
+		}
+		if !strings.Contains(prompt, "EXCEPTION TO THE RULE ABOVE") {
+			t.Errorf("%q: nothing tells NEVER INVENT that the disclosure is standing text, so the rule may delete it", name)
+		}
+		if strings.Contains(prompt, "own words") {
+			t.Errorf("%q: the prompt still asks for the disclosure in the model's own words", name)
+		}
+		// The exception only works if it comes after the rule it modifies.
+		if strings.Index(prompt, "EXCEPTION TO THE RULE ABOVE") < strings.Index(prompt, "NEVER INVENT") {
+			t.Errorf("%q: the exception precedes the rule it is an exception to", name)
+		}
+	}
+}
