@@ -4250,9 +4250,10 @@ func (o *Orchestrator) campaignSearcherFor(platform model.Provider) (CampaignSea
 
 // UploadImage hosts an image on platform and returns where it is served from.
 //
-// Recorded as an upstream call on every arm, the failing ones included: an upload that the
-// platform refuses on permissions is how a missing scope shows up, and the failure count is what
-// tells an operator it is happening.
+// Recorded as an upstream call whenever the platform was called, the failing calls included: an
+// upload the platform refuses on permissions is how a missing scope shows up, and the failure count
+// is what tells an operator it is happening. A failure that never reached the platform is not
+// recorded (see uploadNeverReachedPlatform).
 func (o *Orchestrator) UploadImage(ctx context.Context, projectID string, platform model.Provider, upload model.ImageUpload) (*model.HostedImage, error) {
 	uploader, err := o.imageUploaderFor(platform)
 	if err != nil {
@@ -4279,16 +4280,26 @@ func (o *Orchestrator) UploadImage(ctx context.Context, projectID string, platfo
 	return hosted, nil
 }
 
-// imageUploaderFor resolves the dispatcher's image-hosting capability, or reports that the
-// platform has none.
-// uploadNeverReachedPlatform reports whether an image upload failed before any request reached the platform.
+// uploadNeverReachedPlatform reports whether an image upload failed before any request reached the
+// platform, so it is not counted as a platform call:
+//   - the image itself was refused by the client's own checks (ErrInvalidImage);
+//   - the request was stopped before it was sent, a context done before the send included
+//     (ErrPlatformNeverSent);
+//   - the connection could not be resolved -- absent, unusable, undecryptable, or not loadable
+//     (dispatchErrIsPreCreate, the marker every connection-resolution failure carries, plus the
+//     sentinels it wraps).
 func uploadNeverReachedPlatform(err error) bool {
 	return errors.Is(err, domain.ErrInvalidImage) ||
+		errors.Is(err, domain.ErrPlatformNeverSent) ||
+		dispatchErrIsPreCreate(err) ||
+		errors.Is(err, domain.ErrConnectionLoadFailed) ||
 		errors.Is(err, domain.ErrNotFound) ||
 		errors.Is(err, domain.ErrConnectionNotUsable) ||
 		errors.Is(err, domain.ErrCredentialDecryptionFailed)
 }
 
+// imageUploaderFor resolves the dispatcher's image-hosting capability, or reports that the
+// platform has none.
 func (o *Orchestrator) imageUploaderFor(platform model.Provider) (ImageUploader, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {

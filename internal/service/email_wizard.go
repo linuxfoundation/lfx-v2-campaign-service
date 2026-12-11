@@ -936,15 +936,24 @@ func generateWizardVariant(ctx context.Context, client *llm.Client, systemPrompt
 		// requires of its copy: a button alone is not one. A variant with none (the model wrote nothing,
 		// or every rich_text block it wrote read as a disclosure and was removed) is refused here, not
 		// passed on as a button and a privacy notice.
+		//
+		// A block over maxWizardSectionHTML is not a message either: renderWizardSections drops it, so
+		// counting it would accept a variant whose only rendered content is the disclosure.
 		hasMessage := false
 		for _, sec := range parsed.Sections[:len(parsed.Sections)-1] {
-			if sec.Type == "rich_text" && strings.TrimSpace(sec.HTML) != "" {
+			if sec.Type == "rich_text" && strings.TrimSpace(sec.HTML) != "" && utf8.RuneCountInString(sec.HTML) <= maxWizardSectionHTML {
 				hasMessage = true
 				break
 			}
 		}
 		if !hasMessage {
 			return nil, errors.New("the model's sections have no message of their own besides the survey disclosure")
+		}
+		// Appending the block can take an answer that was at the section cap one past it, and an
+		// over-cap variant loses its LAST block -- the disclosure -- when the sections are cloned, and
+		// is refused by UpdateWizardSections. Refused here instead, before it is returned or persisted.
+		if len(parsed.Sections) > maxWizardSections || len(parsed.RawSections) > maxWizardSections {
+			return nil, fmt.Errorf("the model's sections leave no room for the survey disclosure within %d content blocks", maxWizardSections)
 		}
 	}
 	body := renderWizardSections(parsed.Sections)

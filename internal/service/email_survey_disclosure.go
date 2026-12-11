@@ -4,6 +4,7 @@
 package service
 
 import (
+	"html"
 	"strings"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
@@ -18,25 +19,56 @@ import (
 // as the team's wording while not being it. So it is written here, in code, on the model's answer --
 // the same split enforceSourceLinks makes for a newsletter's links.
 
-// surveyDisclosureMarkers are the lower-cased phrases that only a disclosure section carries: the
-// no-personal-information sentence and the research team's address. A rich_text section holding
-// either is the model's own version of the block (or a copy of the approved one) and is replaced.
+// surveyDisclosureMarkers are lower-cased phrases from the approved block that only a disclosure
+// carries, one or more from EACH of its three parts, so a model that splits the block into separate
+// PRIVACY, VISIBILITY and QUESTIONS sections has every one of them recognised: PRIVACY's
+// no-personal-information sentence and its Privacy Policy, VISIBILITY's report-sharing promise and
+// the Zenodo dataset, and QUESTIONS' research address. A rich_text section holding any of them is
+// the model's own version of (part of) the block, or a copy of it, and is replaced.
 var surveyDisclosureMarkers = []string{
 	"personally identifiable",
+	"privacy policy",
+	"shared with all survey participants",
+	"zenodo",
 	"research@linuxfoundation.org",
+}
+
+// surveyDisclosureHeadings are the block's own headings, plus the one the first live generation
+// invented ("Privacy & Data Use"). A section whose readable text OPENS with one of them is a
+// disclosure section even when its body paraphrases every marker away.
+var surveyDisclosureHeadings = []string{"privacy", "visibility", "questions", "data use"}
+
+// surveyReadableText is markup as a reader sees it (htmlTagPattern is email_reference.go's): tags become spaces (so a word split by inline
+// markup, as in "personally <b>identifiable</b>", reads whole and block boundaries still separate
+// words), entities are decoded ("&amp;", "&#64;"), whitespace is collapsed, and the result is
+// lower-cased. The markers and headings are matched against this, never against raw markup.
+func surveyReadableText(markup string) string {
+	text := html.UnescapeString(htmlTagPattern.ReplaceAllString(markup, " "))
+	return strings.ToLower(strings.Join(strings.Fields(text), " "))
 }
 
 // isSurveyDisclosureHTML reports whether a rich_text block's markup reads as a disclosure. It is
 // the one place the markers are applied, so the two generation paths -- the email-copy endpoint and
 // the wizard -- cannot disagree about what counts as the model's own version of the block.
 func isSurveyDisclosureHTML(markup string) bool {
-	text := strings.ToLower(markup)
+	text := surveyReadableText(markup)
 	for _, marker := range surveyDisclosureMarkers {
 		if strings.Contains(text, marker) {
 			return true
 		}
 	}
+	for _, heading := range surveyDisclosureHeadings {
+		if rest, ok := strings.CutPrefix(text, heading); ok && (rest == "" || !isWordByte(rest[0])) {
+			return true
+		}
+	}
 	return false
+}
+
+// isWordByte reports whether b continues a word, so "privacy" opens "privacy & data use" but not
+// "privacyless" (and "questions" does not open "questionsheet").
+func isWordByte(b byte) bool {
+	return b == '_' || ('a' <= b && b <= 'z') || ('0' <= b && b <= '9')
 }
 
 // isSurveyDisclosureSection reports whether s is a rich_text section the model wrote as (or folded
@@ -69,7 +101,9 @@ func ensureSurveyDisclosure(copy *briefs.EmailCopy) int {
 	if copy == nil {
 		return 0
 	}
-	kept := make([]*briefs.EmailCopySection, 0, len(copy.Sections)+1)
+	// Capacity is the input's length, not one more: append grows it for the approved block, and an
+	// arithmetic capacity is what CodeQL reads as an allocation size that may overflow.
+	kept := make([]*briefs.EmailCopySection, 0, len(copy.Sections))
 	removed := 0
 	for _, section := range copy.Sections {
 		if isSurveyDisclosureSection(section) {
@@ -101,7 +135,7 @@ func ensureWizardSurveyDisclosure(content *wizardGeneratedContent) int {
 	}
 	block := sanitizeWizardHTML(emailstage.SurveyDisclosureHTML)
 
-	rawKept := make([]any, 0, len(content.RawSections)+1)
+	rawKept := make([]any, 0, len(content.RawSections))
 	removed := 0
 	for _, raw := range content.RawSections {
 		if obj, ok := raw.(map[string]any); ok && obj["type"] == "rich_text" {
@@ -112,7 +146,7 @@ func ensureWizardSurveyDisclosure(content *wizardGeneratedContent) int {
 		}
 		rawKept = append(rawKept, raw)
 	}
-	typedKept := make([]wizardSection, 0, len(content.Sections)+1)
+	typedKept := make([]wizardSection, 0, len(content.Sections))
 	for _, sec := range content.Sections {
 		if sec.Type == "rich_text" && isSurveyDisclosureHTML(sec.HTML) {
 			continue

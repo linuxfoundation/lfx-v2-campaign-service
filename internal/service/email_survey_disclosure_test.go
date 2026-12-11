@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -229,6 +230,18 @@ func TestIsSurveyDisclosureSection(t *testing.T) {
 		{"the approved block itself", disclosureTestRich(emailstage.SurveyDisclosureHTML), true},
 		{"ordinary body", disclosureTestRich(`<p>Tell us how your team runs Kubernetes.</p>`), false},
 		{"a body that mentions privacy", disclosureTestRich(`<p>Your privacy matters to us.</p>`), false},
+		// A model that splits the block into its three parts: every part is recognised, not only the
+		// two that carry the original markers.
+		{"split VISIBILITY section", disclosureTestRich(`<h3>VISIBILITY</h3><p>A report will be shared with all survey participants.</p>`), true},
+		{"VISIBILITY paraphrased under its heading", disclosureTestRich(`<h3>Visibility</h3><p>We will publish what we learn.</p>`), true},
+		{"Zenodo dataset sentence alone", disclosureTestRich(`<p>The dataset will be on our Zenodo account.</p>`), true},
+		{"split QUESTIONS section", disclosureTestRich(`<h3>QUESTIONS</h3><p>Write to us any time.</p>`), true},
+		{"the invented heading", disclosureTestRich(`<h3>Privacy &amp; Data Use</h3><p>Results are anonymised.</p>`), true},
+		// Inline markup and entities no longer hide a marker: it is read as the reader sees it.
+		{"marker split by inline markup", disclosureTestRich(`<p>No personally <b>identifiable</b> data.</p>`), true},
+		{"address written as entities", disclosureTestRich(`<p>Email research&#64;linuxfoundation.org</p>`), true},
+		{"a heading word that only begins another word", disclosureTestRich(`<p>Questionsheet results are in.</p>`), false},
+		{"questions mid-sentence", disclosureTestRich(`<p>Five quick questions about your stack.</p>`), false},
 		{"button", disclosureTestButton(), false},
 		{"rich_text without html", &briefs.EmailCopySection{Type: "rich_text"}, false},
 		{"nil", nil, false},
@@ -600,5 +613,79 @@ func TestWizard_SurveyVariantWhoseOnlyBlockWasADisclosureIsRefused(t *testing.T)
 	var unavailable *briefs.ConnServiceUnavailableError
 	if !errors.As(err, &unavailable) {
 		t.Fatalf("err = %v (out %+v), want *briefs.ConnServiceUnavailableError for a variant with no body of its own", err, out)
+	}
+}
+
+// A model that writes the disclosure as three separate sections leaves none of them behind: the
+// email ends with exactly one approved block, and no part of the model's own wording remains.
+func TestEnsureSurveyDisclosure_RemovesABlockSplitIntoItsThreeParts(t *testing.T) {
+	copy := &briefs.EmailCopy{Sections: []*briefs.EmailCopySection{
+		disclosureTestRich(`<p>Do you run Kubernetes in production?</p>`),
+		disclosureTestRich(`<h3>PRIVACY</h3><p>No personally identifiable information is collected.</p>`),
+		disclosureTestRich(`<h3>VISIBILITY</h3><p>The report will be shared with all survey participants.</p>`),
+		disclosureTestRich(`<h3>QUESTIONS</h3><p>Email us with any questions.</p>`),
+	}}
+	if removed := ensureSurveyDisclosure(copy); removed != 3 {
+		t.Errorf("removed = %d, want all three parts of the model's block", removed)
+	}
+	if len(copy.Sections) != 2 {
+		t.Fatalf("sections = %d, want the message and the approved block", len(copy.Sections))
+	}
+	if !strings.Contains(*copy.Sections[1].HTML, "Zenodo") {
+		t.Errorf("last section = %q, want the approved block", *copy.Sections[1].HTML)
+	}
+}
+
+// runSurveyWizard drives a survey wizard generation against a model that answers with modelJSON and
+// returns its outcome.
+func runSurveyWizard(t *testing.T, modelJSON string) (*briefs.WizardContent, error) {
+	t.Helper()
+	h := newWizardHarness(t, nil)
+	h.briefs.briefs[briefKey(wizardTestProject, wizardTestBrief)] = &model.CampaignBrief{
+		ID: wizardTestBrief, ProjectID: wizardTestProject,
+		DeliveryType: model.DeliverySurvey, Stage: emailstage.SurveyPromo,
+		URL:          "https://survey.example.org/s",
+		EventDetails: json.RawMessage(`{"eventName":"CNCF Annual Survey 2026","sourceText":"The survey asks how teams run Kubernetes in production."}`),
+	}
+	srv, _ := disclosureModelServer(t, modelJSON)
+	h.svc.SetLLMClient(newTestLLMClient(t, srv))
+	started := h.start(t)
+	if _, err := h.svc.PlanEmailWizard(context.Background(), &briefs.PlanEmailWizardPayload{
+		ProjectID: wizardTestProject, BriefID: wizardTestBrief, SessionID: started.SessionID,
+	}); err != nil {
+		t.Fatalf("PlanEmailWizard: %v", err)
+	}
+	return h.svc.GenerateWizardContent(context.Background(), &briefs.GenerateWizardContentPayload{
+		ProjectID: wizardTestProject, BriefID: wizardTestBrief, SessionID: started.SessionID,
+	})
+}
+
+// A sole message over maxWizardSectionHTML is dropped by the render, so it is not a message: the
+// variant would otherwise be accepted with the disclosure as its only content.
+func TestWizard_SurveyVariantWhoseOnlyMessageIsOversizedIsRefused(t *testing.T) {
+	huge := "<p>" + strings.Repeat("a", maxWizardSectionHTML+1) + "</p>"
+	modelJSON := `{"subject":"Take the survey","preview_text":"Five minutes","sections":[` +
+		`{"type":"rich_text","html":"` + huge + `"},{"type":"button","text":"Take the Survey","url":"https://survey.example.org/s"}]}`
+
+	out, err := runSurveyWizard(t, modelJSON)
+	var unavailable *briefs.ConnServiceUnavailableError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("err = %v (out %+v), want a refusal: the only message is dropped by the render", err, out)
+	}
+}
+
+// An answer already at the section cap has no room for the disclosure: appended, the variant would
+// be one over the cap and lose its last block -- the disclosure -- when the sections are cloned.
+func TestWizard_SurveyVariantAtTheSectionCapIsRefused(t *testing.T) {
+	sections := make([]string, 0, maxWizardSections)
+	for i := 0; i < maxWizardSections; i++ {
+		sections = append(sections, fmt.Sprintf(`{"type":"rich_text","html":"<p>Paragraph %d about running Kubernetes.</p>"}`, i))
+	}
+	modelJSON := `{"subject":"Take the survey","preview_text":"Five minutes","sections":[` + strings.Join(sections, ",") + `]}`
+
+	out, err := runSurveyWizard(t, modelJSON)
+	var unavailable *briefs.ConnServiceUnavailableError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("err = %v (out %+v), want a refusal: the disclosure would take the variant past %d blocks", err, out, maxWizardSections)
 	}
 }
