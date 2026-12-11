@@ -2821,7 +2821,11 @@ BOTH generation paths, which do not share a parser. `GenerateEmailCopy` calls `e
 (`email_survey_disclosure.go`) after the parse and styles the block with `styleEmailBodyHTML`;
 `generateWizardVariant` calls `ensureWizardSurveyDisclosure` on each variant's blocks and sanitizes it
 with `sanitizeWizardHTML`. Both remove every `rich_text` block that reads as a disclosure
-(`isSurveyDisclosureHTML`: it mentions "personally identifiable" or `research@linuxfoundation.org`) and
+(`isSurveyDisclosureHTML`, matched on the text as a reader sees it -- tags dropped, entities decoded:
+it carries a phrase from any of the block's three parts -- "personally identifiable", "privacy
+policy", "shared with all survey participants", "zenodo", `research@linuxfoundation.org` -- or it
+LEADS with a block whose whole text is one of the block's headings, such as `<h3>VISIBILITY</h3>`.
+A whole heading, never a first word, so survey copy that opens "Questions about..." is kept) and
 append the approved block as the last one, so the result is the same whether the model paraphrased
 it, copied it, omitted it or wrote it twice, and a second run changes nothing. A block is removed
 whole: a model that folded another paragraph into its disclosure section loses that paragraph too,

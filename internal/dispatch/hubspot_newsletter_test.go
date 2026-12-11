@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -127,6 +128,28 @@ func TestHubSpot_NewsletterKeepsThePreviousIssuesHeaderAndFooter(t *testing.T) {
 	}
 	if subject, _ := rec.snapshotContent(); subject != "Acme Newsletter: November" {
 		t.Errorf("subject = %q", subject)
+	}
+}
+
+// A newsletter whose issue is written between the kept header and footer but whose subject PATCH is
+// refused goes out under the previous issue's subject line unless the operator is told: the general
+// copy-not-written check sits on the full-rebuild path, so the kept-chrome path says it itself.
+func TestHubSpot_NewsletterSaysWhenOnlyItsSubjectCouldNotBeWritten(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	rec.failSubject = true
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(newsletterCfg))
+	if err != nil {
+		t.Fatalf("Dispatch should stay best-effort: %v", err)
+	}
+	if resultContentStaged(t, camp) {
+		t.Error("result contentStaged = true, but the subject did not land")
+	}
+	if w := resultWarnings(t, camp); !slices.Contains(w, generatedCopyNotWrittenWarning) {
+		t.Errorf("warnings = %v, want the generated-copy-not-written warning", w)
 	}
 }
 

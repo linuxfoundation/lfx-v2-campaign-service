@@ -242,6 +242,12 @@ func TestIsSurveyDisclosureSection(t *testing.T) {
 		{"address written as entities", disclosureTestRich(`<p>Email research&#64;linuxfoundation.org</p>`), true},
 		{"a heading word that only begins another word", disclosureTestRich(`<p>Questionsheet results are in.</p>`), false},
 		{"questions mid-sentence", disclosureTestRich(`<p>Five quick questions about your stack.</p>`), false},
+		// Survey copy that merely OPENS with a heading word is not the disclosure: only a whole heading is.
+		{"prose opening with Questions", disclosureTestRich(`<p>Questions about Kubernetes adoption? Share your experience.</p>`), false},
+		{"prose opening with Questions, no punctuation", disclosureTestRich(`<p>Questions cover deployment, security, and cost.</p>`), false},
+		{"a heading that opens with Visibility", disclosureTestRich(`<h3>Visibility into open source adoption</h3><p>Tell us what you see.</p>`), false},
+		{"prose opening with Privacy", disclosureTestRich(`<p>Privacy and security teams: this survey is for you.</p>`), false},
+		{"a bold-paragraph heading", disclosureTestRich(`<p><strong>Privacy:</strong></p><p>We keep your answers safe.</p>`), true},
 		{"button", disclosureTestButton(), false},
 		{"rich_text without html", &briefs.EmailCopySection{Type: "rich_text"}, false},
 		{"nil", nil, false},

@@ -5,6 +5,7 @@ package service
 
 import (
 	"html"
+	"regexp"
 	"strings"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
@@ -33,10 +34,36 @@ var surveyDisclosureMarkers = []string{
 	"research@linuxfoundation.org",
 }
 
-// surveyDisclosureHeadings are the block's own headings, plus the one the first live generation
-// invented ("Privacy & Data Use"). A section whose readable text OPENS with one of them is a
+// surveyDisclosureHeadings are the block's own headings, plus the ones a model has invented for it
+// ("Privacy & Data Use"). A section that LEADS with one of them as a heading of its own is a
 // disclosure section even when its body paraphrases every marker away.
-var surveyDisclosureHeadings = []string{"privacy", "visibility", "questions", "data use"}
+//
+// A whole heading, never a first word: "Questions about Kubernetes adoption? Share your experience."
+// and a heading "Visibility into open source adoption" are survey copy, not the disclosure.
+var surveyDisclosureHeadings = map[string]bool{
+	"privacy":              true,
+	"visibility":           true,
+	"questions":            true,
+	"data use":             true,
+	"privacy & data use":   true,
+	"privacy and data use": true,
+}
+
+// leadingBlockPattern captures the first block element of a section -- a heading, a paragraph or a
+// div -- so its whole text can be compared with surveyDisclosureHeadings. A model sets the
+// disclosure's headings as h3 (the approved block's own) or as a bold paragraph of their own.
+var leadingBlockPattern = regexp.MustCompile(`(?is)^\s*<(h[1-6]|p|div)\b[^>]*>(.*?)</(?:h[1-6]|p|div)\s*>`)
+
+// leadsWithDisclosureHeading reports whether markup opens with a block whose ENTIRE readable text
+// is a disclosure heading (a trailing colon allowed), as "<h3>VISIBILITY</h3>" or
+// "<p><strong>Privacy:</strong></p>" do and "<p>Questions about your stack?</p>" does not.
+func leadsWithDisclosureHeading(markup string) bool {
+	m := leadingBlockPattern.FindStringSubmatch(markup)
+	if m == nil {
+		return false
+	}
+	return surveyDisclosureHeadings[strings.TrimSuffix(surveyReadableText(m[2]), ":")]
+}
 
 // surveyReadableText is markup as a reader sees it (htmlTagPattern is email_reference.go's): tags become spaces (so a word split by inline
 // markup, as in "personally <b>identifiable</b>", reads whole and block boundaries still separate
@@ -57,18 +84,7 @@ func isSurveyDisclosureHTML(markup string) bool {
 			return true
 		}
 	}
-	for _, heading := range surveyDisclosureHeadings {
-		if rest, ok := strings.CutPrefix(text, heading); ok && (rest == "" || !isWordByte(rest[0])) {
-			return true
-		}
-	}
-	return false
-}
-
-// isWordByte reports whether b continues a word, so "privacy" opens "privacy & data use" but not
-// "privacyless" (and "questions" does not open "questionsheet").
-func isWordByte(b byte) bool {
-	return b == '_' || ('a' <= b && b <= 'z') || ('0' <= b && b <= '9')
+	return leadsWithDisclosureHeading(markup)
 }
 
 // isSurveyDisclosureSection reports whether s is a rich_text section the model wrote as (or folded
