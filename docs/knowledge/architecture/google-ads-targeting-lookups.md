@@ -82,7 +82,7 @@ create form offer them in a picker instead of making an operator type them (self
 #458).
 
 - Upstream: one GAQL search, `SELECT conversion_action.id, resource_name, name, status, type,
-  category, primary_for_goal FROM conversion_action WHERE conversion_action.status = 'ENABLED'
+  category, origin, primary_for_goal FROM conversion_action WHERE conversion_action.status = 'ENABLED'
   ORDER BY conversion_action.name` (`googleads.ListConversionActions`). REMOVED and PAUSED
   actions are not listed. More than 500 rows fails the read (503) rather than truncating it, and
   that 503 does not clear on retry: the account holds more enabled actions than the read

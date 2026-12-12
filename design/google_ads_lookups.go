@@ -78,7 +78,7 @@ var GoogleAdsConversionAction = Type("google-ads-conversion-action", func() {
 	Attribute("status", String, "Always ENABLED: only enabled actions are listed", func() { Example("ENABLED") })
 	Attribute("type", String, "Google's ConversionActionType, verbatim: how the conversion is measured (e.g. WEBPAGE, UPLOAD_CLICKS)", func() { Example("WEBPAGE") })
 	Attribute("category", String, "Google's ConversionActionCategory, verbatim: what the conversion means (e.g. SIGNUP, PURCHASE, LEAD)", func() { Example("SIGNUP") })
-	Attribute("origin", String, "Google's ConversionOrigin, verbatim: where the conversion happens (e.g. WEBSITE, APP). An account goal is a category and origin pair, so the enabled primary actions sharing both are one account goal: a pick of exactly those bids toward that goal and creates no custom goal.", func() {
+	Attribute("origin", String, "Google's ConversionOrigin, verbatim: where the conversion happens (e.g. WEBSITE, APP). Empty when Google does not report it; such an action belongs to no account goal. An account goal is a category and origin pair, so the enabled primary actions sharing both are one account goal: a pick of exactly those bids toward that goal, when the campaign has that goal, and creates no custom goal. If any primary action has an empty category or origin, every pick takes the custom-goal path.", func() {
 		Example("WEBSITE")
 	})
 	Attribute("primary_for_goal", Boolean, "Whether the action counts toward the account's Conversions column and so drives bidding by default. A secondary action is still selectable.", func() { Example(true) })

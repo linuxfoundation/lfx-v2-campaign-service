@@ -19645,7 +19645,7 @@ definitions:
                 example: Event Registrations
             origin:
                 type: string
-                description: 'Google''s ConversionOrigin, verbatim: where the conversion happens (e.g. WEBSITE, APP). An account goal is a category and origin pair, so the enabled primary actions sharing both are one account goal: a pick of exactly those bids toward that goal and creates no custom goal.'
+                description: 'Google''s ConversionOrigin, verbatim: where the conversion happens (e.g. WEBSITE, APP). Empty when Google does not report it; such an action belongs to no account goal. An account goal is a category and origin pair, so the enabled primary actions sharing both are one account goal: a pick of exactly those bids toward that goal, when the campaign has that goal, and creates no custom goal. If any primary action has an empty category or origin, every pick takes the custom-goal path.'
                 example: WEBSITE
             primary_for_goal:
                 type: boolean
