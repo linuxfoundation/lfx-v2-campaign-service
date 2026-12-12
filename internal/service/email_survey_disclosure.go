@@ -6,6 +6,9 @@ package service
 import (
 	"html"
 	"strings"
+	"unicode"
+
+	xhtml "golang.org/x/net/html"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service/emailstage"
@@ -33,10 +36,97 @@ var surveyDisclosureMarkers = []string{
 	"research@linuxfoundation.org",
 }
 
-// surveyDisclosureHeadings are the block's own headings, plus the one the first live generation
-// invented ("Privacy & Data Use"). A section whose readable text OPENS with one of them is a
+// surveyDisclosureHeadings are the block's own headings, plus the ones a model has invented for it
+// ("Privacy & Data Use"). A section that LEADS with one of them as a heading of its own is a
 // disclosure section even when its body paraphrases every marker away.
-var surveyDisclosureHeadings = []string{"privacy", "visibility", "questions", "data use"}
+//
+// A whole heading, never a first word: "Questions about Kubernetes adoption? Share your experience."
+// and a heading "Visibility into open source adoption" are survey copy, not the disclosure.
+var surveyDisclosureHeadings = map[string]bool{
+	"privacy":              true,
+	"visibility":           true,
+	"questions":            true,
+	"data use":             true,
+	"privacy & data use":   true,
+	"privacy and data use": true,
+}
+
+// leadingBlockText is the text of a section's FIRST block element -- a heading, a paragraph or a div
+// -- read with the HTML tokenizer rather than a pattern, so the block is bounded the way a browser
+// bounds it: it ends at its own closing tag, or where the next block begins when the model left it
+// unclosed. Inline markup inside it (bold, links) is read through. ok is false when the section does
+// not open with such a block (leading text, or an inline element first).
+func leadingBlockText(markup string) (text string, ok bool) {
+	z := xhtml.NewTokenizer(strings.NewReader(markup))
+	lead := ""
+	var b strings.Builder
+	for {
+		tt := z.Next()
+		switch tt {
+		case xhtml.ErrorToken:
+			return b.String(), lead != ""
+		case xhtml.TextToken:
+			if lead == "" {
+				if strings.TrimSpace(string(z.Text())) != "" {
+					return "", false
+				}
+				continue
+			}
+			b.Write(z.Text())
+		case xhtml.StartTagToken, xhtml.SelfClosingTagToken:
+			name, _ := z.TagName()
+			block := isLeadingBlockTag(string(name))
+			if lead == "" {
+				if !block {
+					return "", false
+				}
+				lead = string(name)
+				continue
+			}
+			if block {
+				// A block inside or after the leading one ends it: its own text is what was read so far.
+				return b.String(), true
+			}
+			b.WriteByte(' ')
+		case xhtml.EndTagToken:
+			name, _ := z.TagName()
+			if lead != "" && string(name) == lead {
+				return b.String(), true
+			}
+			b.WriteByte(' ')
+		}
+	}
+}
+
+// isLeadingBlockTag reports whether a tag can carry a heading of its own: h1-h6, p or div.
+func isLeadingBlockTag(name string) bool {
+	switch name {
+	case "h1", "h2", "h3", "h4", "h5", "h6", "p", "div":
+		return true
+	}
+	return false
+}
+
+// headingKey normalizes a heading for the surveyDisclosureHeadings lookup: lower-cased, every rune
+// that is not a letter, digit or "&" read as a space, and spaces collapsed -- so "Privacy:",
+// "<strong>Privacy</strong>:", "Questions?" and "VISIBILITY." all read as their heading word.
+func headingKey(text string) string {
+	mapped := strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '&' {
+			return unicode.ToLower(r)
+		}
+		return ' '
+	}, text)
+	return strings.Join(strings.Fields(mapped), " ")
+}
+
+// leadsWithDisclosureHeading reports whether markup opens with a block whose ENTIRE text is a
+// disclosure heading, punctuation aside, as "<h3>VISIBILITY</h3>", "<p><strong>Privacy</strong>:</p>"
+// and "<p>Questions?</p>" do and "<p>Questions about your stack?</p>" does not.
+func leadsWithDisclosureHeading(markup string) bool {
+	text, ok := leadingBlockText(markup)
+	return ok && surveyDisclosureHeadings[headingKey(text)]
+}
 
 // surveyReadableText is markup as a reader sees it (htmlTagPattern is email_reference.go's): tags become spaces (so a word split by inline
 // markup, as in "personally <b>identifiable</b>", reads whole and block boundaries still separate
@@ -57,18 +147,7 @@ func isSurveyDisclosureHTML(markup string) bool {
 			return true
 		}
 	}
-	for _, heading := range surveyDisclosureHeadings {
-		if rest, ok := strings.CutPrefix(text, heading); ok && (rest == "" || !isWordByte(rest[0])) {
-			return true
-		}
-	}
-	return false
-}
-
-// isWordByte reports whether b continues a word, so "privacy" opens "privacy & data use" but not
-// "privacyless" (and "questions" does not open "questionsheet").
-func isWordByte(b byte) bool {
-	return b == '_' || ('a' <= b && b <= 'z') || ('0' <= b && b <= '9')
+	return leadsWithDisclosureHeading(markup)
 }
 
 // isSurveyDisclosureSection reports whether s is a rich_text section the model wrote as (or folded

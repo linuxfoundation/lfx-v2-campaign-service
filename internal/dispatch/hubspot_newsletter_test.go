@@ -130,6 +130,41 @@ func TestHubSpot_NewsletterKeepsThePreviousIssuesHeaderAndFooter(t *testing.T) {
 	}
 }
 
+// A newsletter whose issue is written between the kept header and footer but whose subject PATCH is
+// refused goes out under the previous issue's subject line unless the operator is told: the general
+// copy-not-written check sits on the full-rebuild path, so the kept-chrome path says it itself.
+func TestHubSpot_NewsletterSaysWhenOnlyItsSubjectCouldNotBeWritten(t *testing.T) {
+	srv, rec := hubspotServer(t)
+	seedNewsletter(rec, "Acme Foundation")
+	rec.failSubject = true
+	aud := fakeAudienceReader{auds: builtHubSpotAudience("26724", nil)}
+	d := NewHubSpotDispatcher(fakeConnReader{conn: activeHubSpotConn(goodHubSpotCreds)}, identityEncryptor{}, aud, hubspot.WithBaseURL(srv.URL))
+
+	camp, err := d.Dispatch(context.Background(), newsletterBrief(), model.ProviderHubSpot, json.RawMessage(newsletterCfg))
+	if err != nil {
+		t.Fatalf("Dispatch should stay best-effort: %v", err)
+	}
+	if resultContentStaged(t, camp) {
+		t.Error("result contentStaged = true, but the subject did not land")
+	}
+	// Exactly once: the caller's general check must not add a second copy on this path.
+	w := resultWarnings(t, camp)
+	if n := countOf(w, generatedCopyNotWrittenWarning); n != 1 {
+		t.Errorf("warnings = %v, want the generated-copy-not-written warning exactly once, got %d", w, n)
+	}
+}
+
+// countOf counts the entries of s equal to v.
+func countOf(s []string, v string) int {
+	n := 0
+	for _, e := range s {
+		if e == v {
+			n++
+		}
+	}
+	return n
+}
+
 // TestHubSpot_NewsletterWithANamedCampaignTagsOnlyItsOwnLinks: an explicit utmCampaign is a
 // deliberate request and is honoured, on the modules this dispatch wrote and no others. The
 // brand's footer link is the previous issue's own and is not this send's to rewrite.

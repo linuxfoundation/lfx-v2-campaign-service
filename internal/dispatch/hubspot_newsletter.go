@@ -162,6 +162,12 @@ func applyNewsletterContent(ctx context.Context, client *hubspot.Client, emailID
 		"header_replaced", kept.HeaderReplaced,
 		"images_kept", keptImages, "images_own", ownImages, "images_dropped", kept.BodyImagesDropped)
 	warnings = append(warnings, newsletterWriteWarnings(kept, false)...)
+	// The body landed but the subject did not: the draft goes out under the previous issue's subject line unless the
+	// operator sees it. Said here, where that is known, rather than by the caller's general check, which cannot tell a
+	// failed subject from the cases this path already explains.
+	if !subjectStaged && strings.TrimSpace(cfg.Subject) != "" {
+		warnings = append(warnings, generatedCopyNotWrittenWarning)
+	}
 	return subjectStaged, warnings, true, kept.ContentKeys
 }
 

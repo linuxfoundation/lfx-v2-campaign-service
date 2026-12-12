@@ -868,7 +868,8 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		// that holds the TEMPLATE's subject or body under this campaign's name. contentStaged alone recorded that, and no
 		// caller that shows the draft to an operator reads it, so the draft read as staged. Said in a warning, which
 		// every caller already surfaces. Only when the caller supplied both: a subject-only or copy-less stage keeps the
-		// template's content by design.
+		// template's content by design. The newsletter path that keeps the previous issue's chrome says the same thing
+		// itself (applyNewsletterContent), where it knows the body landed and only the subject did not.
 		if !contentStaged && strings.TrimSpace(cfg.Subject) != "" && strings.TrimSpace(cfg.BodyHTML) != "" {
 			warnings = append(warnings, generatedCopyNotWrittenWarning)
 		}
