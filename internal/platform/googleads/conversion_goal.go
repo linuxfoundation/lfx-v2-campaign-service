@@ -177,6 +177,21 @@ func (c *Client) applyCampaignConversionGoal(ctx context.Context, campaignID str
 	notApplied := func(err error) error {
 		return fmt.Errorf("google-ads conversion goal NOT applied to campaign %s (it bids toward the account's conversion goals until one is set in Google Ads; %s): %w", campaignID, goalStoppedHere, err)
 	}
+	// Exactly one account goal's actions: the campaign bids toward that goal, and no custom goal is
+	// created (#763). A campaign with no row for it falls through to a custom goal.
+	goal, isStandard, err := c.standardGoalFor(ctx, actions)
+	if err != nil {
+		return "", notApplied(err)
+	}
+	if isStandard {
+		rows, err := c.campaignGoalRows(ctx, campaignID)
+		if err != nil {
+			return "", notApplied(err)
+		}
+		if step, err := c.applyStandardCampaignGoal(ctx, campaignID, plan, goal, rows); err != nil || step != "" {
+			return step, err
+		}
+	}
 	goalResource, how, err := c.ensureCustomConversionGoal(ctx, actions)
 	if err != nil {
 		return "", notApplied(err)
@@ -250,28 +265,14 @@ func goalMutateConfirmed(raw []byte, configResource string, competing []string) 
 // biddable, which the atomic write takes out of bidding. Each is checked to belong to this
 // account and this campaign before it is written to.
 func (c *Client) biddableCampaignConversionGoals(ctx context.Context, campaignID string) ([]string, error) {
-	if !numericID(campaignID) {
-		return nil, fmt.Errorf("campaign id %q is not numeric", campaignID)
-	}
-	rows, err := c.gaqlSearch(ctx, "SELECT campaign_conversion_goal.resource_name, campaign_conversion_goal.biddable FROM campaign_conversion_goal WHERE campaign.id = "+campaignID)
+	rows, err := c.campaignGoalRows(ctx, campaignID)
 	if err != nil {
-		return nil, fmt.Errorf("look up campaign %s conversion goals: %w", campaignID, err)
+		return nil, err
 	}
 	var out []string
-	for _, raw := range rows {
-		var row gaqlCampaignConversionGoalRow
-		if err := json.Unmarshal(raw, &row); err != nil {
-			return nil, fmt.Errorf("decode campaign %s conversion goal: %w", campaignID, err)
-		}
-		g := row.CampaignConversionGoal
-		if err := c.validateResourceKind("campaignConversionGoals", g.ResourceName, false); err != nil {
-			return nil, fmt.Errorf("look up campaign %s conversion goals: %w", campaignID, err)
-		}
-		if !strings.HasPrefix(resourceID(g.ResourceName), campaignID+"~") {
-			return nil, fmt.Errorf("look up campaign %s conversion goals: %q belongs to another campaign", campaignID, g.ResourceName)
-		}
-		if g.Biddable {
-			out = append(out, g.ResourceName)
+	for _, r := range rows {
+		if r.biddable {
+			out = append(out, r.resourceName)
 		}
 	}
 	return out, nil
