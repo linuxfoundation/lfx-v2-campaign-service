@@ -313,11 +313,13 @@ type CampaignInput struct {
 	ExcludedPlacements []string
 	// ExcludedAudienceSegments are EXISTING user lists on this campaign's own account
 	// (customers/{id}/userLists/{id}) excluded from the whole campaign, as CAMPAIGN-level
-	// negative user-list criteria, so they cover every ad group (#475). DISPLAY ONLY,
-	// refused on every other channel. A list also targeted by an ad group is refused; a
-	// named ad group can exclude lists of its own (DisplayAdGroup.ExcludedAudienceSegments).
-	// See display_adgroups.go. Account-checked, and the dispatch adapter gates it with the
-	// Display audience lists (GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED, a per-deployment opt-in).
+	// negative user-list criteria, so they cover every ad group (#475). DISPLAY AND SEARCH
+	// (#762), refused on every other channel. On Display a list also targeted by an ad group is
+	// refused, and a named ad group can exclude lists of its own
+	// (DisplayAdGroup.ExcludedAudienceSegments; see display_adgroups.go); on Search a list the
+	// campaign or an ad group also observes is refused (search_audience_exclusions.go).
+	// Account-checked. The dispatch adapter gates Display's with the Display audience lists
+	// (GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED, a per-deployment opt-in); Search's are not gated.
 	ExcludedAudienceSegments []string
 	// GeoTargets are ISO 3166-1 alpha-2 country codes the campaign should serve
 	// in (LFXV2-3283), resolved to Google's numeric geo target constants by
@@ -775,7 +777,7 @@ type CampaignResult struct {
 	CampaignTargetingCriterionIDs []string `json:"campaignTargetingCriterionIds,omitempty"`
 	// ExcludedAudienceCriteriaIDs are the campaign-level negative user-list criteria created
 	// for CampaignInput.ExcludedAudienceSegments (#475) — campaignCriterion ids, on the
-	// Display path only, with the same three-way ambiguity on empty. A named ad group's own
+	// Display and Search paths (#762), with the same three-way ambiguity on empty. A named ad group's own
 	// exclusions are in its AdGroups entry.
 	ExcludedAudienceCriteriaIDs []string `json:"excludedAudienceCriteriaIds,omitempty"`
 	// CampaignAudienceCriteriaIDs are the Search campaign's positive campaign-level
@@ -1369,6 +1371,9 @@ type campaignPreflight struct {
 	// campaignAudienceSegments are the validated Search campaign-level observed user lists
 	// (#513); empty when none were asked for.
 	campaignAudienceSegments []string
+	// searchExcludedUserLists are the validated Search campaign-level user-list exclusions
+	// (#762); empty when none were asked for, and on every other channel.
+	searchExcludedUserLists []string
 	// demandGenAudience is the validated Audience resource name for the Demand Gen ad
 	// group's single `audience` criterion, empty when none was asked for. Checked here
 	// for shape and for THIS account, because Google refuses a foreign customer id only
@@ -2009,6 +2014,11 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	// Search's campaign-level user-list exclusions (#762), under the same account rule.
+	searchExcludedUserLists, err := validateSearchExcludedUserLists(kind, c.account.CustomerID, in)
+	if err != nil {
+		return nil, err
+	}
 	// AFTER validateCPCBid, because the bidding plan refuses a CPC bid under an
 	// automated strategy and the caller is better served by hearing that their bid is
 	// out of range than that it is incompatible with a strategy they would then fix
@@ -2091,6 +2101,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		audienceSegments:         audienceSegments,
 		demandGenAudience:        demandGenAudience,
 		campaignAudienceSegments: campaignAudienceSegments,
+		searchExcludedUserLists:  searchExcludedUserLists,
 		demandGenGroups:          demandGenGroups,
 		geo:                      geo,
 		criteria:                 criteria,
@@ -2437,6 +2448,18 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		res.CampaignAudienceCriteriaIDs = audIDs
 		steps = append(steps, fmt.Sprintf("Campaign audiences observed: %d user list(s), observation only (AUDIENCE bidOnly on the campaign)", len(audIDs)))
+		res.Steps = steps
+	}
+
+	// The campaign-level user-list exclusions (#762), after the observed lists and in their own
+	// mutate, so a failure names only the exclusions. Same partial-result contract.
+	if len(pf.searchExcludedUserLists) > 0 {
+		exclIDs, exclErr := c.createCampaignAudienceExclusions(ctx, campaignResource, campaignID, pf.searchExcludedUserLists)
+		res.ExcludedAudienceCriteriaIDs = exclIDs
+		if exclErr != nil {
+			return res, exclErr
+		}
+		steps = append(steps, fmt.Sprintf("Audience exclusions applied: %d campaign negative user list criteria", len(exclIDs)))
 		res.Steps = steps
 	}
 

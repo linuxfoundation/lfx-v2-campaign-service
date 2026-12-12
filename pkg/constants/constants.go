@@ -560,7 +560,8 @@ const (
 
 	// EnvGoogleAdsDisplayAudiencesEnabled opts a deployment IN to the Display audience lists
 	// that name an ACCOUNT-OWNED segment (#462): googleAdsConfig.audienceSegments on the
-	// "display" channel, customAudiences and customAffinities. Only the exact value "true"
+	// "display" channel, customAudiences and customAffinities, and the Display user-list
+	// exclusions (#475; a Search campaign's, #762, are not behind it). Only the exact value "true"
 	// enables them; unset or any other value fails closed, and a create naming one is refused
 	// before anything upstream exists.
 	//

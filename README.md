@@ -575,7 +575,8 @@ openssl rand -base64 32
   opts a deployment IN to the Display audience lists that name an
   account-owned segment (#462): `googleAdsConfig.audienceSegments` on the
   `display` channel, `customAudiences` and `customAffinities`, and since
-  #475 the user-list exclusions `excludedAudienceSegments` and, on each
+  #475 the user-list exclusions `excludedAudienceSegments` on `display`
+  (a Search campaign's, #762, are not behind it) and, on each
   `displayAdGroups` entry, its `audienceSegments`, `customAudiences`,
   `customAffinities` and `excludedAudienceSegments`. Only the exact value
   `true` enables them; anything else fails closed, and a create naming

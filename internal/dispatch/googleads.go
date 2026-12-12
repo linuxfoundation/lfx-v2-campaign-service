@@ -382,12 +382,14 @@ type googleAdsConfig struct {
 	ExcludedPlacements []string `json:"excludedPlacements"`
 	// ExcludedAudienceSegments are EXISTING user lists, customers/{id}/userLists/{id} on the
 	// campaign's own account, excluded from the whole campaign as campaign-level negative
-	// user-list criteria (#475), so they cover every ad group. DISPLAY ONLY, refused on
-	// every other channel; a list also targeted is refused. See
+	// user-list criteria (#475), so they cover every ad group. DISPLAY AND SEARCH (#762),
+	// refused on every other channel; a list also targeted or observed is refused. See
 	// googleads.CampaignInput.ExcludedAudienceSegments.
 	//
-	// Refused outright unless GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED is "true" — see
-	// googleAdsDisplayAudiencesEnabled: a user list is account-owned, excluded or not.
+	// On Display refused outright unless GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED is "true" — see
+	// googleAdsDisplayAudiencesEnabled. Search's are not behind that flag, as its observed lists
+	// are not, but on every channel the create path requires global_marketing_ops for them, since
+	// they name the shared account's user lists (service.GoogleAdsMarketingOpsInputs).
 	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
 	// NegativeKeywords are optional CAMPAIGN-level keyword exclusions — queries the
 	// campaign must never pay for, however broadly Keywords match. SEARCH ONLY, and
@@ -828,7 +830,8 @@ func googleAdsDemandGenAdGroupAudiencesSet(cfg googleAdsConfig) string {
 // googleAdsDisplayAudiencesEnabled reports whether this deployment opted in to the Display
 // audience lists that name an account-owned segment (#462): audienceSegments on Display,
 // customAudiences and customAffinities, and since #475 the user-list exclusions
-// (excludedAudienceSegments, on the campaign and on a displayAdGroups entry) and the same three
+// (excludedAudienceSegments, on a Display campaign and on a displayAdGroups entry; a Search
+// campaign's are outside it, #762) and the same three
 // lists on each displayAdGroups entry. Read per call, like googleAdsDemandGenAudienceEnabled,
 // and a per-deployment opt-in like it; the client checks each segment against the connected
 // Google Ads account. That account is shared by every foundation, so, as for Demand Gen
@@ -916,7 +919,10 @@ func googleAdsDisplayAudienceFieldsSet(cfg googleAdsConfig) []string {
 	if len(cfg.CustomAffinities) > 0 {
 		set = append(set, "customAffinities")
 	}
-	if len(cfg.ExcludedAudienceSegments) > 0 {
+	// Like audienceSegments, the campaign-level exclusions count only on Display: Search excludes
+	// user lists too (#762), outside this gate, as its observed lists are.
+	if len(cfg.ExcludedAudienceSegments) > 0 &&
+		strings.ToLower(strings.TrimSpace(cfg.Channel)) == googleAdsChannelDisplay {
 		set = append(set, "excludedAudienceSegments")
 	}
 	// The list replaces the single ad group, so without this a caller could move a gated list

@@ -1235,6 +1235,23 @@ showed a campaign `targetingSetting` and an ad group's own (`observedDemographic
 Bid modifiers on the lists are not sent: the live campaign's 0.8 / 1.3 have no effect under its
 Maximize conversion value strategy.
 
+### Campaign-level user-list exclusions on Search (#762)
+
+`CampaignInput.ExcludedAudienceSegments` also excludes user lists from a Search campaign
+(`search_audience_exclusions.go`), so a campaign can be kept off the event's current registrants
+(a user list built in Google Ads from Segment or HubSpot). It is the request the Display cascade
+sends (#475, `createCampaignAudienceExclusions`): each list a negative `campaignCriterion.userList`
+in ONE `campaignCriteria:mutate`, after the campaign's observed lists and before the extensions and
+any ad group. The ids are `ExcludedAudienceCriteriaIDs`; a definite refusal is a partial result with
+the campaign recorded, an ambiguous one or a result naming another campaign is UNCONFIRMED.
+`validateSearchExcludedUserLists` applies Display's rules (`validateDisplayExcludedUserLists`: user
+lists only, on this account, canonical ids, at most 20 distinct) and refuses a list the campaign or
+an ad group also observes. Unlike Display's, they are not behind
+`GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED`, as Search's observed lists are not; they name the shared
+account's user lists, so the create path requires `global_marketing_ops`
+(`service.GoogleAdsMarketingOpsInputs`, which already named the field on every channel). The Search
+request has not been run with validateOnly; Display's identical criterion was.
+
 ## Campaign settings readback (LFXV2-3067)
 
 `GetCampaignSettings` (in `campaign_settings.go`) reads a campaign's CURRENT
@@ -3585,7 +3602,8 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
   bound) names groups, each with a `Name`, a REQUIRED `Creative` under `DisplayCreative`'s
   rules, the four audience lists under #462's rules, and `ExcludedAudienceSegments` for that
   group alone. `CampaignInput.ExcludedAudienceSegments` excludes user lists from the whole
-  campaign. Both are DISPLAY ONLY and refused elsewhere by name. Only USER LISTS can be
+  campaign. Both are DISPLAY ONLY and refused elsewhere by name, except that a Search campaign
+  takes the campaign-level list too (#762, see "Campaign-level user-list exclusions on Search"). Only USER LISTS can be
   excluded — the probed exclusion — so `validateDisplayExcludedUserLists` refuses another
   segment kind with its own reason before `validateDisplayAudienceList` applies the shape and
   account rules; the same deployment gate applies. That validator also refuses an id not in
