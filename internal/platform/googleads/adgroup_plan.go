@@ -73,9 +73,9 @@ type AdSpec struct {
 // Name and Keywords and inherits the rest. That fallback is per field and not
 // all-or-nothing: a group may override only its bid.
 type AdGroupSpec struct {
-	// Name is the theme label, appended to the campaign's composed ad group name
-	// so the result is still the pipe-delimited form the rest of this client
-	// reconciles by: "LFX | Ad Group | <project> | <event> | <suffix> | <Name>".
+	// Name is the theme label. On a convention-named campaign (#697) it is the whole ad group
+	// name (#766); otherwise it is appended to the campaign's composed ad group name:
+	// "LFX | Ad Group | <project> | <event> | <suffix> | <Name>" (namedAdGroupName).
 	// Required and must be distinct within the campaign — Google rejects a
 	// duplicate ad group name, and discovering that mid-cascade strands the
 	// groups already created.
@@ -178,17 +178,44 @@ const (
 	adGroupBaseFieldsEventName = "EventName"
 )
 
-// namedAdGroupNameTooLong refuses a named ad group's composed "<base> | <label>" name
-// over Google's limit, naming the group by its 1-based position. Its own message, not
+// namedAdGroupName is a named ad group's name, shared by the Search, Demand Gen and Display
+// lists. A convention-named campaign's group (#697) is its theme label alone, such as `Event` or
+// `Topics` (#766): Google needs ad group names unique only within their campaign, the labels are
+// already distinct, nothing here looks an ad group up by name, and a group is only ever created
+// inside the campaign the same request just created (an existing campaign is adopted or refused
+// whole), so the long `<base> | <label>` form only made the paid-media reviewer's Google Ads
+// screens harder to read. Without a convention name the legacy `<base> | <label>` stays.
+func namedAdGroupName(in CampaignInput, base, label string) string {
+	if HasNameBase(in.NameBase) {
+		return label
+	}
+	return base + " | " + label
+}
+
+// namedAdGroupBaseFields is the baseFields namedAdGroupNameTooLong names for a group of in: none for
+// a convention-named campaign, whose group name is the label alone (#766), else legacy.
+func namedAdGroupBaseFields(in CampaignInput, legacy string) string {
+	if HasNameBase(in.NameBase) {
+		return ""
+	}
+	return legacy
+}
+
+// namedAdGroupNameTooLong refuses a named ad group's name (namedAdGroupName) over Google's limit, naming the group by its 1-based position. Its own message, not
 // validateEntityName's: that one calls the suffix fixed, but here the suffix is the
 // caller's own label and the likeliest thing to cut. baseFields names the caller fields
 // the channel's base is built from (adGroupBaseFieldsSearch or
-// adGroupBaseFieldsEventName), so the advice names only fields that shorten it. Shared by
+// adGroupBaseFieldsEventName), so the advice names only fields that shorten it; empty when the
+// name is the label alone, and the advice names the label only. Shared by
 // the Search, Demand Gen and Display lists.
 func namedAdGroupNameTooLong(position int, name, baseFields string) error {
 	if n := utf8.RuneCountInString(name); n > maxAdGroupNameRunes {
-		return fmt.Errorf("ad group %d name %q is %d characters, over Google's limit of %d; "+
-			"shorten %s or this group's name", position, name, n, maxAdGroupNameRunes, baseFields)
+		advice := "shorten " + baseFields + " or this group's name"
+		if baseFields == "" {
+			advice = "shorten this group's name"
+		}
+		return fmt.Errorf("ad group %d name %q is %d characters, over Google's limit of %d; %s",
+			position, name, n, maxAdGroupNameRunes, advice)
 	}
 	return nil
 }
@@ -253,12 +280,8 @@ func validateAdGroupPlans(kind string, in CampaignInput, base adGroupPlan) ([]ad
 		if label == "" {
 			return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %d has no name; each ad group needs a distinct theme label)", i+1)
 		}
-		name := base.name + " | " + label
-		baseFields := adGroupBaseFieldsSearch
-		if HasNameBase(in.NameBase) {
-			baseFields = "campaignName" // #697: the convention name is the base
-		}
-		if err := namedAdGroupNameTooLong(i+1, name, baseFields); err != nil {
+		name := namedAdGroupName(in, base.name, label)
+		if err := namedAdGroupNameTooLong(i+1, name, namedAdGroupBaseFields(in, adGroupBaseFieldsSearch)); err != nil {
 			return nil, fmt.Errorf(
 				"google-ads campaign creation aborted before any request (%w)", err)
 		}

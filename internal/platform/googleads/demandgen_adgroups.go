@@ -39,9 +39,10 @@ const maxDemandGenAdGroups = 5
 // serve worldwide in every language — a split by audience is not meant to also be a
 // split by geography. Per-group targeting is a separate feature with its own refusals.
 type DemandGenAdGroup struct {
-	// Name labels the group. It is sanitized like every other name part and appended to
-	// the campaign's ad group name ("<event> - Display | <Name>"), as the Search
-	// ad-group list does; two names equal under simple case folding (adGroupNameKey, as
+	// Name labels the group. It is sanitized like every other name part. On a convention-named
+	// campaign it is the whole ad group name (#766); otherwise it is appended to the campaign's
+	// ad group name ("<event> - Display | <Name>"), as on the Search ad-group list
+	// (namedAdGroupName); two names equal under simple case folding (adGroupNameKey, as
 	// on the Search and Display lists) are refused, because Google refuses
 	// DUPLICATE_ADGROUP_NAME only after the earlier groups exist.
 	Name string
@@ -125,8 +126,8 @@ func validateDemandGenAdGroups(kind, customerID string, in CampaignInput, base d
 		if label == "" {
 			return nil, fmt.Errorf("google-ads: Demand Gen ad group %d has no name; each ad group needs a distinct label", i+1)
 		}
-		name := base.name + " | " + label
-		if err := namedAdGroupNameTooLong(i+1, name, adGroupBaseFieldsEventName); err != nil {
+		name := namedAdGroupName(in, base.name, label)
+		if err := namedAdGroupNameTooLong(i+1, name, namedAdGroupBaseFields(in, adGroupBaseFieldsEventName)); err != nil {
 			return nil, fmt.Errorf("google-ads: Demand Gen %w", err)
 		}
 		// Simple case folding, the key the Search and Display lists use (adGroupNameKey).

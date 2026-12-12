@@ -51,9 +51,10 @@ const maxDisplayAdGroups = 5
 // Geo, the other campaign criteria and the placement exclusions are NOT per group: Display
 // attaches them at the campaign level, so they already cover every group.
 type DisplayAdGroup struct {
-	// Name labels the group. It is sanitized like every other name part and appended to the
-	// campaign's ad group name ("<event> - Display Network | <Name>"), as the Search
-	// ad-group list does; two names equal under simple case folding (adGroupNameKey, the
+	// Name labels the group. It is sanitized like every other name part. On a convention-named
+	// campaign it is the whole ad group name (#766); otherwise it is appended to the campaign's
+	// ad group name ("<event> - Display Network | <Name>"), as on the Search ad-group list
+	// (namedAdGroupName); two names equal under simple case folding (adGroupNameKey, the
 	// strings.EqualFold relation) are refused, because Google refuses
 	// DUPLICATE_ADGROUP_NAME only after the earlier groups exist.
 	Name string
@@ -116,8 +117,8 @@ func validateDisplayAdGroups(kind, customerID string, in CampaignInput, base dis
 		if label == "" {
 			return nil, fmt.Errorf("google-ads: Display ad group %d has no name; each ad group needs a distinct label", i+1)
 		}
-		name := base.name + " | " + label
-		if err := namedAdGroupNameTooLong(i+1, name, adGroupBaseFieldsEventName); err != nil {
+		name := namedAdGroupName(in, base.name, label)
+		if err := namedAdGroupNameTooLong(i+1, name, namedAdGroupBaseFields(in, adGroupBaseFieldsEventName)); err != nil {
 			return nil, fmt.Errorf("google-ads: Display %w", err)
 		}
 		key := adGroupNameKey(name)
