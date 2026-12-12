@@ -5,6 +5,9 @@ package googleads
 
 // Campaign-level conversion goals (#436).
 //
+// A pick that is exactly one account goal's primary actions uses that account goal instead of
+// the custom goal below (conversion_goal_standard.go, #763). What follows is every other pick.
+//
 // A campaign the operator gave conversion actions bids toward EXACTLY those actions, not the
 // account's primary goal set. Google expresses that in three parts, all written after the
 // campaign exists:
@@ -167,7 +170,8 @@ type gaqlCampaignConversionGoalRow struct {
 }
 
 // applyCampaignConversionGoal makes campaignID bid toward plan.conversionActions and returns
-// the step line that says so. It does nothing, and returns "", when no actions were named:
+// the step line that says so: through the account goal holding exactly those actions when there
+// is one (applyStandardCampaignGoal, #763), and otherwise through a custom goal. It does nothing, and returns "", when no actions were named:
 // the campaign then inherits the account's goals, as every campaign before #436 did.
 func (c *Client) applyCampaignConversionGoal(ctx context.Context, campaignID string, plan biddingPlan) (string, error) {
 	actions := plan.conversionActions

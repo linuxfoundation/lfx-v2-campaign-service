@@ -14,6 +14,11 @@ package googleads
 // Google sets the campaign's goal_config_level to CAMPAIGN itself when one of its campaign goals
 // is updated.
 //
+// The campaign then follows the account goal, not a fixed action set: the account is shared by
+// every foundation, and when someone marks another action of that pair primary, or a picked one
+// not, the campaign's bidding changes with it. That is what picking the account goal means. A
+// pick that must stay fixed is any other pick, and gets a custom goal.
+//
 // Any other pick (actions from two goals, part of a goal, or an action that is not primary) still
 // gets a custom goal, as before (see conversion_goal.go).
 
@@ -116,8 +121,11 @@ func (c *Client) campaignGoalRows(ctx context.Context, campaignID string) ([]cam
 			return nil, fmt.Errorf("look up campaign %s conversion goals: %w", campaignID, err)
 		}
 		parts := strings.Split(resourceID(g.ResourceName), "~")
-		if len(parts) != 3 || parts[0] != campaignID {
+		if parts[0] != campaignID {
 			return nil, fmt.Errorf("look up campaign %s conversion goals: %q belongs to another campaign", campaignID, g.ResourceName)
+		}
+		if len(parts) != 3 {
+			return nil, fmt.Errorf("look up campaign %s conversion goals: %q is not <campaign>~<category>~<origin>", campaignID, g.ResourceName)
 		}
 		out = append(out, campaignGoalRow{resourceName: g.ResourceName, goal: standardGoal{category: parts[1], origin: parts[2]}, biddable: g.Biddable})
 	}

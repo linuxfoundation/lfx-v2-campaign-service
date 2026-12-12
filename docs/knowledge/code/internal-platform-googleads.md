@@ -3042,7 +3042,10 @@ campaign goals is updated, and the target stays biddable, so the write cannot le
 with no goal. The pair is read from the goal's resource name
 (`<campaignId>~<category>~<origin>`), which `campaignGoalRows` checks belongs to this campaign.
 Any other pick (part of a goal, two goals, an action that is not primary or not enabled), or a
-campaign with no row for the pair, takes the custom-goal path below, as before. A refused write
+campaign with no row for the pair, takes the custom-goal path below, as before. The campaign then
+follows the account goal rather than a fixed set: on the shared account, marking another action of
+the pair primary, or a picked one not, changes its bidding with no LFX write. A pick that must stay
+fixed is any other pick, and gets a custom goal. A refused write
 reports the goal NOT applied, and an unknown outcome or a result naming anything else reports it
 UNCONFIRMED, as the custom-goal write does. The paid-media reviewer picked the account's
 purchase goal on 11 Dec and found the campaign on a new LFX goal instead. This write follows

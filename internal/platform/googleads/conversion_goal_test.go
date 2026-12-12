@@ -1070,6 +1070,10 @@ func TestApplyCampaignConversionGoal_AnAccountGoalWriteThatFailsSaysSo(t *testin
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = io.WriteString(w, `{"error":{"code":400}}`)
 		}, false},
+		{"an unknown outcome", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = io.WriteString(w, `{"error":{"code":500}}`)
+		}, true},
 		{"names something else", func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"mutateOperationResponses":[{"campaignConversionGoalResult":{"resourceName":"customers/1234567890/campaignConversionGoals/999~PURCHASE~WEBSITE"}}]}`)
 		}, true},
@@ -1086,6 +1090,33 @@ func TestApplyCampaignConversionGoal_AnAccountGoalWriteThatFailsSaysSo(t *testin
 			}
 			if !tc.unconfirmed && !strings.Contains(err.Error(), "NOT applied") {
 				t.Errorf("err = %v, want it to say the goal was NOT applied", err)
+			}
+		})
+	}
+}
+
+// A failed read before the account-goal write, or a goal row of another campaign, writes nothing
+// and says the goal was not applied (#763).
+func TestApplyCampaignConversionGoal_AnAccountGoalReadThatFailsWritesNothing(t *testing.T) {
+	actions := actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"})
+	for _, tc := range []struct {
+		name          string
+		actions       string
+		campaignGoals string
+	}{
+		{"actions read refused", `not json`, ""},
+		{"another campaign's goal row", actions, `{"results":[{"campaignConversionGoal":{"resourceName":"customers/1234567890/campaignConversionGoals/999~PURCHASE~WEBSITE","biddable":true}}]}`},
+		{"a goal row of another shape", actions, `{"results":[{"campaignConversionGoal":{"resourceName":"customers/1234567890/campaignConversionGoals/222~PURCHASE","biddable":true}}]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &goalFake{actions: tc.actions, campaignGoals: tc.campaignGoals}
+			c := goalClient(t, f)
+			_, err := c.applyCampaignConversionGoal(context.Background(), "222", goalPlan(biddingMaximizeConversions, goalTestAction1))
+			if err == nil || !strings.Contains(err.Error(), "NOT applied") {
+				t.Fatalf("err = %v, want the goal NOT applied", err)
+			}
+			if n := len(f.sent("atomic")) + len(f.sent("goal")); n != 0 {
+				t.Errorf("made %d writes after a failed read", n)
 			}
 		})
 	}
