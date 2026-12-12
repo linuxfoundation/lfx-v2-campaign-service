@@ -3030,6 +3030,29 @@ its own (`EMPTY_CONVERSION_GOALS`); both halves together pass `validateOnly` aga
 account (2026-11-03), as does the custom goal create. The campaign goals are read first
 (`biddableCampaignConversionGoals`) and each must belong to this account and campaign.
 
+**A pick that is exactly one account goal uses that goal, not a custom one**
+(`conversion_goal_standard.go`, #763). An account goal is a category and origin pair (PURCHASE /
+WEBSITE), and it bids toward that pair's ENABLED actions marked `primary_for_goal`. Before any
+custom goal lookup, `standardGoalFor` reads every enabled action's category, origin and primary
+flag. When the pick is exactly one pair's primary actions, `applyStandardCampaignGoal` sends ONE
+`googleAds:mutate` that sets that pair's `CampaignConversionGoal` `biddable=true` (first) and
+every other biddable one `biddable=false`. It writes no `ConversionGoalCampaignConfig` and creates
+no custom goal: Google moves the campaign to `goal_config_level` CAMPAIGN itself when one of its
+campaign goals is updated, and the target stays biddable, so the write cannot leave the campaign
+with no goal. The pair is read from the goal's resource name
+(`<campaignId>~<category>~<origin>`), which `campaignGoalRows` checks belongs to this campaign.
+Any other pick (part of a goal, two goals, an action that is not primary or not enabled), a read
+with a primary action missing its category or origin (it could be one the pick leaves out), or a
+campaign with no row for the pair, takes the custom-goal path below, as before. The campaign then
+follows the account goal rather than a fixed set: on the shared account, marking another action of
+the pair primary, or a picked one not, changes its bidding with no LFX write. A pick that must stay
+fixed is any other pick, and gets a custom goal. A refused write
+reports the goal NOT applied, and an unknown outcome or a result naming anything else reports it
+UNCONFIRMED, as the custom-goal write does. The paid-media reviewer picked the account's
+purchase goal on 11 Dec and found the campaign on a new LFX goal instead. This write follows
+Google's documented campaign-goal pattern but has not yet been checked with `validateOnly`
+against the LF account.
+
 NO GOAL IN USE IS EVER WRITTEN. The Google Ads account is shared by every foundation
 (`docs/architecture.md`, Account Tenancy), so an enabled goal may be counting conversions for
 live campaigns in other projects, and a goal edited by hand was edited on purpose. The LFX goal

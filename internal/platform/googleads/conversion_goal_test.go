@@ -32,7 +32,8 @@ var goalTestCampaignGoals = `{"results":[` +
 
 // goalFake scripts the calls the goal step makes. searches answers each custom-goal GAQL
 // lookup in turn; campaignGoals answers the read of the campaign's own goals (the default
-// above when empty). An unset create fails the test. The one update this client may send is a
+// above when empty); actions answers the read of the account's conversion actions (none when
+// empty, so no pick matches an account goal). An unset create fails the test. The one update this client may send is a
 // status-only re-enable of a removed goal, recorded as "reenable" and answered by reenable or
 // an echo of the goal; any other update fails the test. atomic overrides the default 2xx that
 // echoes what was sent.
@@ -40,6 +41,7 @@ type goalFake struct {
 	mu            sync.Mutex
 	searches      []string
 	campaignGoals string
+	actions       string
 	create        http.HandlerFunc
 	reenable      http.HandlerFunc
 	atomic        http.HandlerFunc
@@ -74,6 +76,13 @@ func goalClient(t *testing.T, f *goalFake) *Client {
 			out := f.campaignGoals
 			if out == "" {
 				out = goalTestCampaignGoals
+			}
+			_, _ = io.WriteString(w, out)
+		case strings.HasSuffix(r.URL.Path, "googleAds:search") && strings.Contains(string(body), "FROM conversion_action"):
+			f.record("actions", body)
+			out := f.actions
+			if out == "" {
+				out = `{"results":[]}`
 			}
 			_, _ = io.WriteString(w, out)
 		case strings.HasSuffix(r.URL.Path, "googleAds:search"):
@@ -970,5 +979,146 @@ func TestCreateDemandGenCampaign_APartialAfterTheGoalReportsIt(t *testing.T) {
 	}
 	if res == nil || !strings.Contains(strings.Join(res.Steps, "\n"), "Conversion goal applied") {
 		t.Errorf("partial steps %v do not report the goal that was applied", res)
+	}
+}
+
+// actionRows is a conversion_action page: each entry is resource, category, origin, primary.
+func actionRows(rows ...[4]string) string {
+	parts := make([]string, 0, len(rows))
+	for _, r := range rows {
+		parts = append(parts, `{"conversionAction":{"resourceName":"`+r[0]+`","category":"`+r[1]+`","origin":"`+r[2]+`","primaryForGoal":`+r[3]+`}}`)
+	}
+	return `{"results":[` + strings.Join(parts, ",") + `]}`
+}
+
+const goalTestAction3 = "customers/1234567890/conversionActions/33"
+
+// The pick is exactly the account's PURCHASE / WEBSITE goal: that campaign goal is made biddable
+// and the other biddable ones are not, in one write, and no custom goal is looked up or created (#763).
+func TestApplyCampaignConversionGoal_UsesTheAccountGoalThePickMatches(t *testing.T) {
+	f := &goalFake{
+		actions: actionRows(
+			[4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"},
+			[4]string{goalTestAction2, "PURCHASE", "WEBSITE", "true"},
+			[4]string{goalTestAction3, "PURCHASE", "WEBSITE", "false"},
+		),
+		campaignGoals: `{"results":[` +
+			`{"campaignConversionGoal":{"resourceName":"customers/1234567890/campaignConversionGoals/222~SIGNUP~WEBSITE","biddable":true}},` +
+			`{"campaignConversionGoal":{"resourceName":"` + goalTestBiddable + `"}},` +
+			`{"campaignConversionGoal":{"resourceName":"customers/1234567890/campaignConversionGoals/222~LEAD~WEBSITE"}}]}`,
+	}
+	c := goalClient(t, f)
+	step, err := c.applyCampaignConversionGoal(context.Background(), "222", goalPlan(biddingMaximizeConversions, goalTestAction2, goalTestAction1))
+	if err != nil {
+		t.Fatalf("applyCampaignConversionGoal: %v", err)
+	}
+	if n := len(f.sent("search")) + len(f.sent("goal")); n != 0 {
+		t.Errorf("made %d custom goal requests for a pick an account goal holds", n)
+	}
+	atomic := f.sent("atomic")
+	if len(atomic) != 1 {
+		t.Fatalf("sent %d googleAds:mutate writes, want 1", len(atomic))
+	}
+	want := `{"mutateOperations":[` +
+		`{"campaignConversionGoalOperation":{"update":{"resourceName":"` + goalTestBiddable + `","biddable":true},"updateMask":"biddable"}},` +
+		`{"campaignConversionGoalOperation":{"update":{"resourceName":"customers/1234567890/campaignConversionGoals/222~SIGNUP~WEBSITE","biddable":false},"updateMask":"biddable"}}]}`
+	if atomic[0] != want {
+		t.Errorf("atomic write\n got %s\nwant %s", atomic[0], want)
+	}
+	if !strings.Contains(step, "account's PURCHASE / WEBSITE goal (2 conversion action(s))") || !strings.Contains(step, "no custom goal created; 1 other goal(s) set not biddable") {
+		t.Errorf("step = %q, want it to name the account goal and the goal taken out of bidding", step)
+	}
+}
+
+// Any pick that is not exactly one account goal's primary actions keeps the custom goal (#763).
+func TestApplyCampaignConversionGoal_APickNoAccountGoalHoldsGetsACustomGoal(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		actions string
+		pick    []string
+	}{
+		{"part of a goal", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}, [4]string{goalTestAction2, "PURCHASE", "WEBSITE", "true"}), []string{goalTestAction1}},
+		{"two goals", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}, [4]string{goalTestAction2, "SIGNUP", "WEBSITE", "true"}), []string{goalTestAction1, goalTestAction2}},
+		{"an action that is not primary", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}, [4]string{goalTestAction2, "PURCHASE", "WEBSITE", "false"}), []string{goalTestAction1, goalTestAction2}},
+		{"an action the account does not list as enabled", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}), []string{goalTestAction1, goalTestAction2}},
+		{"a primary row without its origin", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}, [4]string{goalTestAction2, "PURCHASE", "", "true"}), []string{goalTestAction1}},
+		{"a goal the campaign has no row for", actionRows([4]string{goalTestAction1, "LEAD", "WEBSITE", "true"}), []string{goalTestAction1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &goalFake{actions: tc.actions, searches: []string{`{"results":[]}`}, create: okGoalCreate}
+			c := goalClient(t, f)
+			step, err := c.applyCampaignConversionGoal(context.Background(), "222", goalPlan(biddingMaximizeConversions, tc.pick...))
+			if err != nil {
+				t.Fatalf("applyCampaignConversionGoal: %v", err)
+			}
+			if len(f.sent("goal")) != 1 || !strings.Contains(step, "custom goal 777, created") {
+				t.Errorf("step = %q with %d custom goal writes, want the custom goal created", step, len(f.sent("goal")))
+			}
+		})
+	}
+}
+
+// A refused account-goal write says the goal was not applied; one whose result names anything else
+// is unconfirmed, as the custom-goal write is (#763).
+func TestApplyCampaignConversionGoal_AnAccountGoalWriteThatFailsSaysSo(t *testing.T) {
+	actions := actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"})
+	for _, tc := range []struct {
+		name        string
+		atomic      http.HandlerFunc
+		unconfirmed bool
+	}{
+		{"refused", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"code":400}}`)
+		}, false},
+		{"an unknown outcome", func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = io.WriteString(w, `{"error":{"code":500}}`)
+		}, true},
+		{"names something else", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `{"mutateOperationResponses":[{"campaignConversionGoalResult":{"resourceName":"customers/1234567890/campaignConversionGoals/999~PURCHASE~WEBSITE"}}]}`)
+		}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &goalFake{actions: actions, atomic: tc.atomic}
+			c := goalClient(t, f)
+			_, err := c.applyCampaignConversionGoal(context.Background(), "222", goalPlan(biddingMaximizeConversions, goalTestAction1))
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if IsOutcomeUnconfirmed(err) != tc.unconfirmed {
+				t.Errorf("unconfirmed = %v, want %v: %v", IsOutcomeUnconfirmed(err), tc.unconfirmed, err)
+			}
+			if !tc.unconfirmed && !strings.Contains(err.Error(), "NOT applied") {
+				t.Errorf("err = %v, want it to say the goal was NOT applied", err)
+			}
+		})
+	}
+}
+
+// A failed read before the account-goal write, or a goal row of another campaign, writes nothing
+// and says the goal was not applied (#763).
+func TestApplyCampaignConversionGoal_AnAccountGoalReadThatFailsWritesNothing(t *testing.T) {
+	actions := actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"})
+	for _, tc := range []struct {
+		name          string
+		actions       string
+		campaignGoals string
+	}{
+		{"actions read refused", `not json`, ""},
+		{"another campaign's goal row", actions, `{"results":[{"campaignConversionGoal":{"resourceName":"customers/1234567890/campaignConversionGoals/999~PURCHASE~WEBSITE","biddable":true}}]}`},
+		{"a goal row of another shape", actions, `{"results":[{"campaignConversionGoal":{"resourceName":"customers/1234567890/campaignConversionGoals/222~PURCHASE","biddable":true}}]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &goalFake{actions: tc.actions, campaignGoals: tc.campaignGoals}
+			c := goalClient(t, f)
+			_, err := c.applyCampaignConversionGoal(context.Background(), "222", goalPlan(biddingMaximizeConversions, goalTestAction1))
+			if err == nil || !strings.Contains(err.Error(), "NOT applied") {
+				t.Fatalf("err = %v, want the goal NOT applied", err)
+			}
+			if n := len(f.sent("atomic")) + len(f.sent("goal")); n != 0 {
+				t.Errorf("made %d writes after a failed read", n)
+			}
+		})
 	}
 }

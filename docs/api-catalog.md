@@ -3033,8 +3033,17 @@ conversionActions?: string[]    — OPTIONAL the conversion actions THIS campaig
                                   when the check cannot be made; see the create row). Until 2026-11-05
                                   any campaign_manager could send it.
 
-                                  ACCEPTED on every channel (#436). After the campaign is created the
-                                  actions become a campaign-level conversion goal: one
+                                  ACCEPTED on every channel (#436). When the actions are exactly one
+                                  account goal's enabled primary actions (one category and origin,
+                                  such as PURCHASE / WEBSITE), the campaign bids toward that account
+                                  goal (#763): its campaign goal for the pair is set biddable and
+                                  every other one not, in one write, with no custom goal and no
+                                  `ConversionGoalCampaignConfig` write. It then follows that goal as
+                                  the shared account changes which actions are primary for it. A
+                                  refused write says NOT applied, and an unknown outcome says
+                                  UNCONFIRMED, as below. Any other pick, or a campaign with no goal
+                                  for the pair, takes the custom goal path: after the campaign is
+                                  created the actions become a campaign-level conversion goal: one
                                   `CustomConversionGoal` per action set (named
                                   `LFX | conversion goal | <hash>` and shared by every campaign naming
                                   the same set), and, in one atomic write, the campaign's
