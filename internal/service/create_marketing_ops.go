@@ -59,7 +59,9 @@ func (s *BriefService) marketingOpsChecker() MarketingOpsChecker {
 //   - audienceSegments on Search, at the campaign level and on each adGroups entry. Search
 //     attaches them as observation-only user-list criteria and they predate every deployment
 //     flag, but they still name the shared account's user lists;
-//   - campaignAudienceSegments (#513), the same user lists observed at the Search campaign level.
+//   - campaignAudienceSegments (#513), the same user lists observed at the Search campaign level;
+//   - excludedAudienceSegments on Search (#762), user lists excluded at the Search campaign
+//     level, which no deployment flag gates.
 //
 // dispatch's TestEveryGoogleAdsConfigFieldIsClassifiedForTheMarketingOpsGate requires every
 // googleAdsConfig field to be classified as gated or not.
@@ -70,7 +72,8 @@ func (s *BriefService) marketingOpsChecker() MarketingOpsChecker {
 // Any non-empty value or list counts, whitespace included and whatever its entries hold, on any
 // channel, exactly as the dispatcher's deployment gates count them (googleAdsDisplayAudiencesEnabled
 // and its siblings), so the two cannot disagree about whether a request carries one; the
-// campaign-level audienceSegments count on every channel, a superset of the Display gate. It
+// campaign-level audienceSegments and excludedAudienceSegments count on every channel, a superset
+// of the Display gate. It
 // decodes the envelope the way the dispatcher's unmarshalPlatformConfig does (exact envelope key,
 // then encoding/json into the same field names and types), and dispatch's tests pin the
 // agreement with the dispatcher's gates.

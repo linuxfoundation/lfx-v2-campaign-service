@@ -18,8 +18,8 @@ import (
 // the shared Google Ads account, built from its own deployment gates: the Demand Gen audience
 // gate, googleAdsDisplayAudienceFieldsSet, the Performance Max audience signal gate and the
 // shared negative list gate. Plus Search's observation-only audienceSegments (campaign level off
-// Display, and each adGroups entry), which no flag gates but which name the shared account's
-// user lists.
+// Display, and each adGroups entry) and campaign-level excludedAudienceSegments off Display
+// (#762), which no flag gates but which name the shared account's user lists.
 func dispatcherSharedAccountInputs(cfg googleAdsConfig) []string {
 	var set []string
 	if cfg.DemandGenAudience != "" {
@@ -36,6 +36,10 @@ func dispatcherSharedAccountInputs(cfg googleAdsConfig) []string {
 	if len(cfg.AudienceSegments) > 0 &&
 		strings.ToLower(strings.TrimSpace(cfg.Channel)) != googleAdsChannelDisplay {
 		set = append(set, "audienceSegments")
+	}
+	if len(cfg.ExcludedAudienceSegments) > 0 &&
+		strings.ToLower(strings.TrimSpace(cfg.Channel)) != googleAdsChannelDisplay {
+		set = append(set, "excludedAudienceSegments")
 	}
 	for i, g := range cfg.AdGroups {
 		if len(g.AudienceSegments) > 0 {
@@ -72,6 +76,8 @@ func TestSharedAccountInputDetectionAgreesWithTheCreateGate(t *testing.T) {
 		`{"googleAdsConfig":{"demandGenAdGroups":[{"name":"a"},{"name":"b","audience":"customers/1/audiences/3"}]}}`,
 		`{"googleAdsConfig":{"demandGenAdGroups":[{"name":"a","Audience":"\t"}]}}`,
 		`{"googleAdsConfig":{"channel":"display","audienceSegments":["a"],"customAudiences":["b"],"customAffinities":["c"],"excludedAudienceSegments":["d"],"userInterests":["e"],"excludedPlacements":["example.com"]}}`,
+		`{"googleAdsConfig":{"channel":"search","excludedAudienceSegments":["customers/1/userLists/2"]}}`,
+		`{"googleAdsConfig":{"excludedAudienceSegments":["customers/1/userLists/2"]}}`,
 		`{"googleAdsConfig":{"channel":" Display ","audienceSegments":["a"]}}`,
 		`{"googleAdsConfig":{"channel":"search","customAudiences":["b"]}}`,
 		`{"googleAdsConfig":{"customAudiences":[]}}`,

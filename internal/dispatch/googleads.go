@@ -901,8 +901,9 @@ func googleAdsInputDisabled(subject, env, fields string) error {
 
 // googleAdsDisplayAudienceFieldsSet names, in config order, the gated Display audience fields
 // this config sets: the campaign-level lists, then each displayAdGroups entry's by 1-based
-// position ("displayAdGroups entry 2 excludedAudienceSegments"). audienceSegments counts only
-// on Display at the campaign level: on Search they are observation-only and predate the gate.
+// position ("displayAdGroups entry 2 excludedAudienceSegments"). audienceSegments and
+// excludedAudienceSegments count only on Display at the campaign level: on Search the first are
+// observation-only and predate the gate, and the second are outside it too (#762).
 // A displayAdGroups entry's lists count on any channel, as customAudiences does, because the
 // list exists only for Display. Every non-empty list counts, whatever its entries hold, so the
 // refusal never depends on the client's own validation of the values; the names are
