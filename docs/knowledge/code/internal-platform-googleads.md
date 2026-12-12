@@ -2096,7 +2096,8 @@ same function as its campaign-level counterpart — `validateKeywords`,
 `validateAudienceSegments`, `validateCPCBid` — so a group's vocabulary cannot
 drift from the campaign's.
 
-A group's name is a THEME LABEL appended to the composed campaign name, and
+A group's name is a THEME LABEL appended to the composed campaign name (on a
+convention-named campaign, #697, the label alone since #766: `namedAdGroupName`), and
 duplicates are refused CASE-INSENSITIVELY: Google's own duplicate check is, and a
 collision surfaces at the mutate, by which point the earlier groups in the list
 already exist. The key is `adGroupNameKey` (`textfold.Key`, the `strings.EqualFold`
@@ -2648,7 +2649,8 @@ refuses any group's Audience unless `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is 
 list (#474) — a named group with no ad cannot serve, and the list has no older callers to
 keep. Names
 are `sanitizeNamePart`ed and appended to the single group's name
-(`<event> - Display | <label>`, as the Search list does); a duplicate under simple case
+(`<event> - Display | <label>`, or the label alone on a convention-named campaign since #766,
+as the Search list does); a duplicate under simple case
 folding (`adGroupNameKey`, shared with the Search and Display lists since #480) is refused
 before the budget, because Google's `DUPLICATE_ADGROUP_NAME` arrives after the earlier
 groups exist, and a composed name over 255 characters is refused by
@@ -3640,7 +3642,8 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
   list it returns ONE group built from the campaign-level creative and audience lists, named
   `displayAdGroupName`, which keeps that path byte-identical. With it: the campaign-level
   `DisplayCreative` and four audience lists must be empty; each group is named
-  `"<event> - Display Network | <label>"`, held to 255 characters (`namedAdGroupNameTooLong`,
+  `"<event> - Display Network | <label>"` (the label alone on a convention-named campaign,
+  #766), held to 255 characters (`namedAdGroupNameTooLong`,
   which the Search and Demand Gen lists share, names the group and says to shorten `EventName`
   or the label) and unique under `adGroupNameKey` — `textfold.Key`, the `strings.EqualFold`
   relation, also shared with Search and Demand Gen, so `ſ`/`s` and final sigma `ς`/`Σ` collide
@@ -4428,3 +4431,25 @@ Three details the conversion has to get right:
   does not read it; only the asset plan does, to keep a logo-role asset in these slots and an
   image-role asset out of them. `TestImageSlotCatalog_LogoSlotsArePinned` pins the exact set in
   both directions.
+
+## Named ad groups are their theme on convention-named campaigns (#766)
+
+The paid-media reviewer found Search ad group names such as `Events | KubeCon + CloudNativeCon
+Europe | EMEA | Conversions | Prospecting | Search | CNCF | BoFU | Ad Group | e9292fed3858-2 | Event`
+too long to read, and asked for the theme alone. On a campaign with a convention name
+(`NameBase`, #697), `namedAdGroupName` now names every Search, Demand Gen and Display ad group
+from a list (`AdGroups`, `DemandGenAdGroups`, `DisplayAdGroups`) by its label alone (`Event`,
+`Topics`). It is safe because:
+
+- Google needs ad group names to be unique only within their campaign, and the list validators
+  already refuse two labels equal under `adGroupNameKey`.
+- Nothing in the service looks an ad group up by name. A `DUPLICATE_ADGROUP_NAME` is reported,
+  not reconciled.
+- Ad groups are only created inside the campaign the same request just created. An existing
+  campaign is adopted or refused as a whole (`refuseIfCampaignExists`).
+
+A request without a convention name keeps the legacy `<base> | <label>`. Single-group names are
+unchanged, and so are live ad groups, which are never renamed. An over-long label is refused by
+`namedAdGroupNameTooLong` with advice to shorten the label only (`namedAdGroupBaseFields`). The
+composed single-group name `<campaignName> | Ad Group | <suffix>` is not sent when there is a named
+list, so `precomputeAdGroupAdInputs` does not hold it to the 255-character limit there either.

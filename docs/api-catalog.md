@@ -2387,10 +2387,12 @@ campaignName?: string           — OPTIONAL name in the marketing convention (#
                                   against the brief. When it is set, every name this create composes is
                                   built from it in place of the `LFX | <kind> | <project> | <event>` head:
                                   the campaign is `<campaignName> | <suffix>`, its budget `<campaignName> |
-                                  <budget kind> | <suffix>` and the Search ad group `<campaignName> | Ad
-                                  Group | <suffix>`, so the campaign name has the convention's 8 segments
-                                  plus the suffix. The suffix is the brief id's first 12 hex characters,
-                                  then `-<channel>` on every channel but Search (two channels of one brief
+                                  <budget kind> | <suffix>` and the single Search ad group `<campaignName> |
+                                  Ad Group | <suffix>`, so the campaign name has the convention's 8 segments
+                                  plus the suffix. A NAMED ad group (`adGroups`, `demandGenAdGroups`,
+                                  `displayAdGroups`) is its label alone, e.g. `Event` (#766): ad group names
+                                  need be unique only within their campaign. The suffix is the brief id's
+                                  first 12 hex characters, then `-<channel>` on every channel but Search (two channels of one brief
                                   never share a name, whatever the text), then `-<n>` on a later slot. The
                                   stage and tactic labels are not appended: the convention's funnel and
                                   targeting segments carry them. Each `|`-separated segment is cleaned as
@@ -3483,7 +3485,8 @@ adGroups?:                      — OPTIONAL multiple themed ad groups (LFXV2-26
                                   and 60-entry cap. An ad's `path1`/`path2` follow the campaign-level
                                   rules above; an ad that sets neither takes the campaign-level pair.
                                   `name` is REQUIRED per group and is a THEME LABEL, not the full name:
-                                  the created ad group is named `<composed campaign name> | <label>`.
+                                  the created ad group is named `<composed campaign name> | <label>`,
+                                  or `<label>` alone when `campaignName` is set (#766).
                                   Names must be distinct under simple case folding (Go's
                                   `strings.EqualFold`) — Google rejects duplicates at the mutate, by
                                   which point the earlier groups already exist.
@@ -3659,7 +3662,8 @@ demandGenAdGroups?:             — OPTIONAL several Demand Gen ad groups (#460)
    creative?:                     and every group adds mutates after the campaign exists).
      <demandGenCreative>,
    videoCreative?:                `name` is REQUIRED and a label: the ad group is named
-     <demandGenVideoCreative>,    `<event name> - Display | <name>`, at most 255 characters; names
+     <demandGenVideoCreative>,    `<event name> - Display | <name>` (`<name>` alone when `campaignName`
+                                  is set, #766), at most 255 characters; names
    ads?: <demandGenAds>}[]        equal under simple case folding (Go's `strings.EqualFold`, as on
                                   Search's `adGroups` and `displayAdGroups`) are REFUSED (Google
                                   refuses `DUPLICATE_ADGROUP_NAME`, but only after the earlier
@@ -3906,7 +3910,8 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
    customAudiences?,              REFUSED on every other `channel`. At most 5 groups.
    customAffinities?,
    userInterests?,                `name` is REQUIRED and is a label: the ad group is named
-   excludedAudienceSegments?}[]   `<event> - Display Network | <name>`, at most 255 characters, and
+   excludedAudienceSegments?}[]   `<event> - Display Network | <name>` (`<name>` alone when
+                                  `campaignName` is set, #766), at most 255 characters, and
                                   two names equal under simple case folding (Go's
                                   `strings.EqualFold`, so `ſ` matches `s` and KELVIN SIGN matches
                                   `k`) are refused, as on Search's `adGroups`. `creative` is
