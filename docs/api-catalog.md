@@ -2391,8 +2391,8 @@ campaignName?: string           — OPTIONAL name in the marketing convention (#
                                   Ad Group | <suffix>`, so the campaign name has the convention's 8 segments
                                   plus the suffix. A NAMED ad group (`adGroups`, `demandGenAdGroups`,
                                   `displayAdGroups`) is its label alone, e.g. `Event` (#766): ad group names
-                                  need be unique only within their campaign. The suffix is the brief id's first 12 hex characters,
-                                  then `-<channel>` on every channel but Search (two channels of one brief
+                                  need be unique only within their campaign. The suffix is the brief id's
+                                  first 12 hex characters, then `-<channel>` on every channel but Search (two channels of one brief
                                   never share a name, whatever the text), then `-<n>` on a later slot. The
                                   stage and tactic labels are not appended: the convention's funnel and
                                   targeting segments carry them. Each `|`-separated segment is cleaned as

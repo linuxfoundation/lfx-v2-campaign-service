@@ -201,7 +201,8 @@ func namedAdGroupBaseFields(in CampaignInput, legacy string) string {
 	return legacy
 }
 
-// namedAdGroupNameTooLong refuses a named ad group's name (namedAdGroupName) over Google's limit, naming the group by its 1-based position. Its own message, not
+// namedAdGroupNameTooLong refuses a named ad group's name (namedAdGroupName) over Google's
+// limit, naming the group by its 1-based position. Its own message, not
 // validateEntityName's: that one calls the suffix fixed, but here the suffix is the
 // caller's own label and the likeliest thing to cut. baseFields names the caller fields
 // the channel's base is built from (adGroupBaseFieldsSearch or

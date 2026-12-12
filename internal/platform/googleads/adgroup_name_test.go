@@ -62,15 +62,34 @@ func TestNamedAdGroups_ConventionNameUsesTheLabelAlone(t *testing.T) {
 	}
 }
 
-// A label alone over Google's limit is refused with advice to shorten the label only, since the
-// convention name is no longer part of the ad group's name.
+// A label alone over Google's limit is refused on every channel with advice to shorten the label
+// only: neither the convention name nor EventName is part of the ad group's name any more.
 func TestNamedAdGroups_TooLongLabelAdvisesTheLabelOnly(t *testing.T) {
 	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
-	in := twoThemeInput()
-	in.NameBase = "Events | KubeCon EU 2027"
-	in.AdGroups[0].Name = strings.Repeat("a", maxAdGroupNameRunes+1)
-	_, err := c.preflightCampaignKind(campaignKindSearch, in)
-	if err == nil || !strings.Contains(err.Error(), "shorten this group's name") || strings.Contains(err.Error(), "campaignName") {
-		t.Errorf("err = %v, want advice to shorten the group's name alone", err)
+	long := strings.Repeat("a", maxAdGroupNameRunes+1)
+	search := twoThemeInput()
+	search.AdGroups[0].Name = long
+	demandGen := twoGroupInput("https://cdn.example.org")
+	demandGen.DemandGenAdGroups[0].Name = long
+	display := twoDisplayGroupInput("https://cdn.example.org")
+	display.DisplayAdGroups[0].Name = long
+	cases := []struct {
+		kind string
+		in   CampaignInput
+	}{
+		{campaignKindSearch, search},
+		{campaignKindDemandGen, demandGen},
+		{campaignKindDisplay, display},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			in := tc.in
+			in.NameBase = "Events | KubeCon EU 2027"
+			_, err := c.preflightCampaignKind(tc.kind, in)
+			if err == nil || !strings.Contains(err.Error(), "shorten this group's name") ||
+				strings.Contains(err.Error(), "campaignName") || strings.Contains(err.Error(), "EventName") {
+				t.Errorf("err = %v, want advice to shorten the group's name alone", err)
+			}
+		})
 	}
 }
