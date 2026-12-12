@@ -13,6 +13,11 @@ left `pending` with the upstream id recorded, and it blocked every Demand Gen cr
 `model.CampaignAbandonable` admits a reconciliation-marker row only when its claiming job is
 terminal, or gone (retention prunes terminal jobs only). `CampaignRepo.retireCampaign` is now the
 body of both `DeleteCampaign` and `AbandonCampaign`, so the locks, version gate, soft delete and
-index delete are shared. Nothing is sent to the ad platform. Misha's unmerged
+index delete are shared. Nothing is sent to the ad platform. The unmerged
 `feat/LFXV2-reconciliation` release covers only claims with no upstream evidence, and this row has
 one.
+
+`delete-campaign`'s 409 for an unresolved row now names abandon as the way out.
+`dbtest.TestLiveAbandonCampaignGuardsOnTheClaimingJob` drives the real repo method: it refuses
+while the claiming job is queued or running, and when no job is recorded. It allows abandon once
+the job has failed or been pruned.

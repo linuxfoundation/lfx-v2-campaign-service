@@ -2187,7 +2187,7 @@ func (s *BriefService) deleteCampaign(ctx context.Context, p *briefs.DeleteCampa
 		// "the resource already exists", which describes a uniqueness violation and tells
 		// the caller nothing actionable. Name the real cause and both remedies instead: an
 		// in-flight dispatch clears on its own, an orphan needs reconciling.
-		return &briefs.ConflictError{Code: "409", Message: "the campaign cannot be deleted while its dispatch is unresolved; if a dispatch is in flight, wait for it to finish and retry, otherwise the campaign is a partially-created orphan that must be reconciled first"}
+		return &briefs.ConflictError{Code: "409", Message: "the campaign cannot be deleted while its dispatch is unresolved; if a dispatch is in flight, wait for it to finish and retry, otherwise the campaign is a partially-created orphan: reconcile it upstream, or have global_marketing_ops abandon it with POST .../campaigns/{campaign_id}/abandon once its create has finished"}
 	}
 	return mapBriefErr(derr)
 }

@@ -2305,7 +2305,7 @@ func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, i
 	// delete never had a stale ETag, it merely arrived mid-toggle.
 	conn, err := r.db.Acquire(ctx)
 	if err != nil {
-		return fmt.Errorf(op+": acquire connection: %w", err)
+		return fmt.Errorf("%s: acquire connection: %w", op, err)
 	}
 	lockKey := hashCampaignID(id)
 	var acquired bool
@@ -2316,7 +2316,7 @@ func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, i
 		// destroy it instead — same reasoning as ClaimCampaignVersion.
 		closeLockConn(ctx, conn, id, "failed to close campaign connection after delete advisory lock acquire error")
 		conn.Release()
-		return fmt.Errorf(op+": claim advisory lock: %w", lerr)
+		return fmt.Errorf("%s: claim advisory lock: %w", op, lerr)
 	}
 	if !acquired {
 		// Postgres answered, so nothing is stranded on this session: release, don't destroy.
@@ -2346,7 +2346,7 @@ func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, i
 	// it): the delete would wait for a connection that only it could free.
 	tx, err := conn.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf(op+": begin tx: %w", err)
+		return fmt.Errorf("%s: begin tx: %w", op, err)
 	}
 	// Roll back unless we explicitly commit. A no-op after a successful Commit
 	// (pgx returns ErrTxClosed, which we ignore) — this guards every error path.
@@ -2364,10 +2364,10 @@ func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, i
 		if errors.Is(serr, pgx.ErrNoRows) {
 			return domain.ErrNotFound
 		}
-		return fmt.Errorf(op+": read slot: %w", serr)
+		return fmt.Errorf("%s: read slot: %w", op, serr)
 	}
 	if lerr := lockCampaignSlot(ctx, tx, briefID, model.Provider(slotPlatform), slotVariant); lerr != nil {
-		return fmt.Errorf(op+": %w", lerr)
+		return fmt.Errorf("%s: %w", op, lerr)
 	}
 
 	var (
@@ -2386,7 +2386,7 @@ func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, i
 		if errors.Is(serr, pgx.ErrNoRows) {
 			return domain.ErrNotFound
 		}
-		return fmt.Errorf(op+": lock campaign: %w", serr)
+		return fmt.Errorf("%s: lock campaign: %w", op, serr)
 	}
 	// Already deleted reads as absent, matching GetCampaign — a second DELETE of the
 	// same campaign is a 404, not a silent success that would imply it deleted
@@ -2428,10 +2428,10 @@ func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, i
 
 	deletedBy, merr := marshalActor(by)
 	if merr != nil {
-		return fmt.Errorf(op+": %w", merr)
+		return fmt.Errorf("%s: %w", op, merr)
 	}
 	if _, uerr := tx.Exec(ctx, deleteCampaignQuery, id, deletedBy); uerr != nil {
-		return fmt.Errorf(op+": soft delete: %w", uerr)
+		return fmt.Errorf("%s: soft delete: %w", op, uerr)
 	}
 	// Enqueue the deletion to the index, just as every other write does. A nil
 	// indexPayload means the caller does not want this delete indexed; the write
@@ -2445,11 +2445,11 @@ func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, i
 			Status:    model.CampaignStatusDeleted,
 		}
 		if ierr := enqueueCampaignIndex(ctx, tx, deleted, indexPayload); ierr != nil {
-			return fmt.Errorf(op+": %w", ierr)
+			return fmt.Errorf("%s: %w", op, ierr)
 		}
 	}
 	if cerr := tx.Commit(ctx); cerr != nil {
-		return fmt.Errorf(op+": commit: %w", cerr)
+		return fmt.Errorf("%s: commit: %w", op, cerr)
 	}
 	return nil
 }
