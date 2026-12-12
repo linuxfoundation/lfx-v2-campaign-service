@@ -12,6 +12,7 @@ type ConversionAction struct {
 	Status         string
 	Type           string
 	Category       string
+	Origin         string
 	PrimaryForGoal bool
 }
 

@@ -385,7 +385,7 @@ func TestGoogleAdsSuggestGeoTargets_LocalRefusalReportsNotCalled(t *testing.T) {
 }
 
 const conversionActionBody = `{"results":[` +
-	`{"conversionAction":{"resourceName":"customers/1234567890/conversionActions/111","id":"111","name":"Event Registrations","status":"ENABLED","type":"WEBPAGE","category":"SIGNUP","primaryForGoal":true}}` +
+	`{"conversionAction":{"resourceName":"customers/1234567890/conversionActions/111","id":"111","name":"Event Registrations","status":"ENABLED","type":"WEBPAGE","category":"SIGNUP","origin":"WEBSITE","primaryForGoal":true}}` +
 	`]}`
 
 // splitConnReader holds a project's own Google Ads connection and the LF system row, so a test
@@ -444,7 +444,7 @@ func TestGoogleAdsListConversionActions_OneSearchOnTheConnectionsAccount(t *test
 		t.Fatalf("res = %+v", res)
 	}
 	want := model.ConversionAction{ID: "111", ResourceName: "customers/1234567890/conversionActions/111", Name: "Event Registrations",
-		Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", PrimaryForGoal: true}
+		Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", Origin: "WEBSITE", PrimaryForGoal: true}
 	if res.Actions[0] != want {
 		t.Errorf("action = %+v, want %+v", res.Actions[0], want)
 	}

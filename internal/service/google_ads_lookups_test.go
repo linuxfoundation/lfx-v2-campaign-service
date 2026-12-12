@@ -404,7 +404,7 @@ func TestReadUserLists_RecordsOnlyCallsThatReachedGoogle(t *testing.T) {
 func TestListGoogleAdsConversionActions_MapsEveryField(t *testing.T) {
 	d := &mockLookupDispatcher{actions: &model.ConversionActions{AccountID: "1234567890", Actions: []model.ConversionAction{
 		{ID: "111", ResourceName: "customers/1234567890/conversionActions/111", Name: "Event Registrations",
-			Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", PrimaryForGoal: true},
+			Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", Origin: "WEBSITE", PrimaryForGoal: true},
 		{ID: "222", ResourceName: "customers/1234567890/conversionActions/222", Name: "Newsletter",
 			Status: "ENABLED", Type: "UPLOAD_CLICKS", Category: "LEAD"},
 	}}}
@@ -417,7 +417,7 @@ func TestListGoogleAdsConversionActions_MapsEveryField(t *testing.T) {
 	}
 	want := []conn.GoogleAdsConversionAction{
 		{ID: "111", ResourceName: "customers/1234567890/conversionActions/111", Name: "Event Registrations",
-			Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", PrimaryForGoal: true},
+			Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", Origin: "WEBSITE", PrimaryForGoal: true},
 		{ID: "222", ResourceName: "customers/1234567890/conversionActions/222", Name: "Newsletter",
 			Status: "ENABLED", Type: "UPLOAD_CLICKS", Category: "LEAD"},
 	}

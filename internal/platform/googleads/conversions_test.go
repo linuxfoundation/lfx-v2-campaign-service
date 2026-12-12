@@ -46,7 +46,7 @@ func TestListConversionActions_QueryAndParse(t *testing.T) {
 		gotQuery = req.Query
 		mu.Unlock()
 		_, _ = io.WriteString(w, `{"results":[`+
-			`{"conversionAction":{"resourceName":"customers/1234567890/conversionActions/111","id":"111","name":"Event Registrations","status":"ENABLED","type":"WEBPAGE","category":"SIGNUP","primaryForGoal":true}},`+
+			`{"conversionAction":{"resourceName":"customers/1234567890/conversionActions/111","id":"111","name":"Event Registrations","status":"ENABLED","type":"WEBPAGE","category":"SIGNUP","origin":"WEBSITE","primaryForGoal":true}},`+
 			`{"conversionAction":{"resourceName":"customers/1234567890/conversionActions/222","id":"222","name":"Newsletter","status":"ENABLED","type":"UPLOAD_CLICKS","category":"LEAD"}}`+
 			`]}`)
 	}))
@@ -64,13 +64,13 @@ func TestListConversionActions_QueryAndParse(t *testing.T) {
 	if !strings.Contains(gotQuery, "WHERE conversion_action.status = 'ENABLED'") {
 		t.Errorf("query %q does not restrict to ENABLED actions", gotQuery)
 	}
-	for _, f := range []string{"conversion_action.id", "conversion_action.resource_name", "conversion_action.name", "conversion_action.type", "conversion_action.category", "conversion_action.primary_for_goal", "FROM conversion_action", "ORDER BY conversion_action.name"} {
+	for _, f := range []string{"conversion_action.id", "conversion_action.resource_name", "conversion_action.name", "conversion_action.type", "conversion_action.category", "conversion_action.origin", "conversion_action.primary_for_goal", "FROM conversion_action", "ORDER BY conversion_action.name"} {
 		if !strings.Contains(gotQuery, f) {
 			t.Errorf("query %q is missing %s", gotQuery, f)
 		}
 	}
 	want := []ConversionAction{
-		{ID: "111", ResourceName: "customers/1234567890/conversionActions/111", Name: "Event Registrations", Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", PrimaryForGoal: true},
+		{ID: "111", ResourceName: "customers/1234567890/conversionActions/111", Name: "Event Registrations", Status: "ENABLED", Type: "WEBPAGE", Category: "SIGNUP", Origin: "WEBSITE", PrimaryForGoal: true},
 		{ID: "222", ResourceName: "customers/1234567890/conversionActions/222", Name: "Newsletter", Status: "ENABLED", Type: "UPLOAD_CLICKS", Category: "LEAD"},
 	}
 	if len(got) != len(want) {

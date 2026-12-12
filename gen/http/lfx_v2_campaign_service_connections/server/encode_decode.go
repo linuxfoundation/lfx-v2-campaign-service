@@ -14804,6 +14804,7 @@ func marshalLfxv2campaignserviceconnectionsGoogleAdsConversionActionToGoogleAdsC
 		Status:         v.Status,
 		Type:           v.Type,
 		Category:       v.Category,
+		Origin:         v.Origin,
 		PrimaryForGoal: v.PrimaryForGoal,
 	}
 

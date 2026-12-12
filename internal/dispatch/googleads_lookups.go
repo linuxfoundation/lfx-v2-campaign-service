@@ -169,6 +169,7 @@ func (d *GoogleAdsDispatcher) ListConversionActions(ctx context.Context, project
 			Status:         r.Status,
 			Type:           r.Type,
 			Category:       r.Category,
+			Origin:         r.Origin,
 			PrimaryForGoal: r.PrimaryForGoal,
 		})
 	}

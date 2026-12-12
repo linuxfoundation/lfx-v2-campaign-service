@@ -543,6 +543,7 @@ func (s *ConnectionService) ListGoogleAdsConversionActions(ctx context.Context, 
 			Status:         a.Status,
 			Type:           a.Type,
 			Category:       a.Category,
+			Origin:         a.Origin,
 			PrimaryForGoal: a.PrimaryForGoal,
 		})
 	}

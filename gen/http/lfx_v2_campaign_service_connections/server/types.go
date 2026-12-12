@@ -7795,6 +7795,11 @@ type GoogleAdsConversionActionResponseBody struct {
 	// Google's ConversionActionCategory, verbatim: what the conversion means (e.g.
 	// SIGNUP, PURCHASE, LEAD)
 	Category string `form:"category" json:"category" xml:"category"`
+	// Google's ConversionOrigin, verbatim: where the conversion happens (e.g.
+	// WEBSITE, APP). An account goal is a category and origin pair, so the enabled
+	// primary actions sharing both are one account goal: a pick of exactly those
+	// bids toward that goal and creates no custom goal.
+	Origin string `form:"origin" json:"origin" xml:"origin"`
 	// Whether the action counts toward the account's Conversions column and so
 	// drives bidding by default. A secondary action is still selectable.
 	PrimaryForGoal bool `form:"primary_for_goal" json:"primary_for_goal" xml:"primary_for_goal"`
