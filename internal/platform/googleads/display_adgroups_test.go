@@ -292,11 +292,12 @@ func TestValidateDisplayAdGroups_Refusals(t *testing.T) {
 	}
 }
 
-// The campaign-level exclusion list is Display only, account-checked, user lists only, and
-// may not exclude a list the single ad group targets.
+// The campaign-level exclusion list is Display and Search only (Search since #762; see
+// search_audience_exclusions_test.go), account-checked, user lists only, and may not exclude a
+// list the single ad group targets.
 func TestPreflight_CampaignAudienceExclusions(t *testing.T) {
 	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
-	for _, kind := range []string{campaignKindSearch, campaignKindDemandGen, campaignKindPerformanceMax, campaignKindVideo} {
+	for _, kind := range []string{campaignKindDemandGen, campaignKindPerformanceMax, campaignKindVideo} {
 		t.Run("off display/"+kind, func(t *testing.T) {
 			in := demandGenInput()
 			if kind == campaignKindPerformanceMax {
@@ -304,7 +305,7 @@ func TestPreflight_CampaignAudienceExclusions(t *testing.T) {
 			}
 			in.ExcludedAudienceSegments = []string{"customers/1234567890/userLists/70"}
 			_, err := c.preflightCampaignKind(kind, in)
-			for _, sub := range []string{"audience exclusions are not supported on " + kind, "omit ExcludedAudienceSegments", "create a Display campaign"} {
+			for _, sub := range []string{"audience exclusions are not supported on " + kind, "omit ExcludedAudienceSegments", "create a Display or Search campaign"} {
 				if err == nil || !strings.Contains(err.Error(), sub) {
 					t.Errorf("err = %v, want it to contain %q", err, sub)
 				}

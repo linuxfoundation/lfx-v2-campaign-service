@@ -123,14 +123,14 @@ func TestGoogleAds_DisplayAdGroupsReachThePreflight(t *testing.T) {
 	}
 }
 
-// Off Display both new fields are refused before anything is created. The Display audiences
-// gate is open here so the client's own refusal is what is tested; with it shut, the gate
-// refuses excludedAudienceSegments first (TestGoogleAds_DisplayAudienceExclusionsGate).
+// Off Display, displayAdGroups is refused before anything is created. The Display audiences gate
+// is open here so the client's own refusal is what is tested. excludedAudienceSegments is no
+// longer refused on Search (#762), and a Demand Gen create still refuses it.
 func TestGoogleAds_DisplayAdGroupFieldsRefusedOnSearch(t *testing.T) {
 	t.Setenv(constants.EnvGoogleAdsDisplayAudiencesEnabled, "true")
 	for name, tc := range map[string]struct{ cfg, want string }{
-		"excludedAudienceSegments": {`{"googleAdsConfig":{"budget":50,"excludedAudienceSegments":["customers/1234567890/userLists/70"]}}`,
-			"audience exclusions are not supported on Search Campaign"},
+		"excludedAudienceSegments on demand gen": {`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","excludedAudienceSegments":["customers/1234567890/userLists/70"]}}`,
+			"audience exclusions are not supported on DemandGen Campaign"},
 		"displayAdGroups": {`{"googleAdsConfig":{"budget":50,"displayAdGroups":[{"name":"A"}]}}`,
 			"Display ad groups are not supported on Search Campaign"},
 	} {
@@ -398,6 +398,24 @@ func TestGoogleAds_DisplayAudienceExclusionsGate(t *testing.T) {
 					t.Error("the refusal must happen BEFORE the budget mutate")
 				}
 			})
+		}
+	}
+}
+
+// A Search campaign's exclusions are outside the Display gate (#762), as its observed lists are;
+// on Display they are inside it.
+func TestGoogleAdsDisplayAudienceFieldsSet_SearchExclusionsAreNotGated(t *testing.T) {
+	for _, tc := range []struct {
+		channel string
+		want    []string
+	}{
+		{"", nil},
+		{"search", nil},
+		{" Display ", []string{"excludedAudienceSegments"}},
+	} {
+		cfg := googleAdsConfig{Channel: tc.channel, ExcludedAudienceSegments: []string{"x"}}
+		if got := googleAdsDisplayAudienceFieldsSet(cfg); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("channel %q: fields = %q, want %q", tc.channel, got, tc.want)
 		}
 	}
 }

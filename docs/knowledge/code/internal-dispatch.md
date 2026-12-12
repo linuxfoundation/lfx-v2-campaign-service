@@ -1283,7 +1283,8 @@ refusal, and `googleAdsDemandGenDemographicSegmentsSet` also names each entry's 
 segments (`googleAdsDisplayAudiencesEnabled`, `googleAdsDisplayAudienceFieldsSet`): unless it is
 exactly `"true"`, `Dispatch` refuses a non-empty `customAudiences` or `customAffinities` on any
 channel, and a non-empty `audienceSegments` on `display`, right after the Demand Gen gate.
-Since #475 it also refuses a non-empty `excludedAudienceSegments` on any channel and, on any
+Since #475 it also refuses a non-empty `excludedAudienceSegments` on `display` (on any channel
+until #762, which took a Search campaign's out of the gate, as its observed lists are) and, on any
 `displayAdGroups` entry, a non-empty `audienceSegments`, `customAudiences`,
 `customAffinities` or `excludedAudienceSegments`, named by 1-based position
 (`displayAdGroups entry 2 excludedAudienceSegments`): the group list replaces the single ad

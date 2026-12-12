@@ -710,7 +710,8 @@ app:
     # Opts this deployment IN to the Display audience lists that name an
     # account-owned segment (#462): googleAdsConfig.audienceSegments on the
     # "display" channel, customAudiences and customAffinities, and (#475) the
-    # user-list exclusions excludedAudienceSegments plus each displayAdGroups
+    # user-list exclusions excludedAudienceSegments on "display" (a Search
+    # campaign's, #762, are not behind it) plus each displayAdGroups
     # entry's audienceSegments, customAudiences, customAffinities and
     # excludedAudienceSegments. A per-deployment opt-in, off by default, like
     # GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED; set it to exactly "true" in

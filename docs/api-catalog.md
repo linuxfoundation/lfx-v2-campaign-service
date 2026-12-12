@@ -2698,9 +2698,15 @@ excludedPlacements?: string[]   — OPTIONAL websites a Display campaign must ne
                                   Google's exclusion of one covers the other is Google's rule, not
                                   checked here). A definite refusal of the mutate fails the job with
                                   the campaign recorded; an ambiguous one is UNCONFIRMED.
-excludedAudienceSegments?:      — OPTIONAL user lists excluded from the whole Display campaign (#475),
-  string[]                        each an EXISTING `customers/{id}/userLists/{id}` on the campaign's
-                                  OWN account. DISPLAY ONLY, and REFUSED on every other `channel`.
+excludedAudienceSegments?:      — OPTIONAL user lists excluded from the whole Display (#475) or Search
+  string[]                        (#762) campaign, each an EXISTING `customers/{id}/userLists/{id}` on
+                                  the campaign's OWN account. DISPLAY AND SEARCH, REFUSED on every
+                                  other `channel`. On Search the same negative criteria go in one
+                                  mutate after the observed `campaignAudienceSegments` and before any
+                                  ad group, a list the campaign or an ad group also observes is
+                                  refused, and the field is NOT behind
+                                  GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED (global_marketing_ops still
+                                  applies). What follows is Display's.
                                   Attached at the CAMPAIGN level as negative user-list criteria, so
                                   they cover every ad group, in ONE atomic `campaignCriteria:mutate`
                                   after the placement exclusions and before any ad; the ids are
@@ -2713,8 +2719,8 @@ excludedAudienceSegments?:      — OPTIONAL user lists excluded from the whole 
                                   excluded by an entry, is refused: name it once. The field is a
                                   per-deployment opt-in, OFF by default, like Display
                                   `audienceSegments`: unless the deployment sets
-                                  GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED to exactly "true", a create
-                                  naming it, on any `channel`, is refused before the budget mutate,
+                                  GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED to exactly "true", a Display
+                                  create naming it is refused before the budget mutate,
                                   whatever the value. It also requires global_marketing_ops on the
                                   project at create (403 without it). A definite refusal of the mutate fails the job
                                   with the campaign recorded; an ambiguous one is UNCONFIRMED.

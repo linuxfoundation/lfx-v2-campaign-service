@@ -165,8 +165,9 @@ func validateDisplayTargeting(kind, customerID string, in CampaignInput) (displa
 		if len(in.ExcludedPlacements) > 0 {
 			return displayTargetingPlan{}, fmt.Errorf("google-ads: placement exclusions are not supported on %s (this client attaches placement criteria only on the Display cascade); omit ExcludedPlacements, or create a Display campaign to keep its ads off a site", kind)
 		}
-		if len(in.ExcludedAudienceSegments) > 0 {
-			return displayTargetingPlan{}, fmt.Errorf("google-ads: audience exclusions are not supported on %s (this client attaches negative user lists only on the Display cascade); omit ExcludedAudienceSegments, or create a Display campaign to exclude a user list", kind)
+		// Search excludes them too (#762, validateSearchExcludedUserLists).
+		if len(in.ExcludedAudienceSegments) > 0 && kind != campaignKindSearch {
+			return displayTargetingPlan{}, fmt.Errorf("google-ads: audience exclusions are not supported on %s (this client attaches negative user lists only on the Display and Search cascades); omit ExcludedAudienceSegments, or create a Display or Search campaign to exclude a user list", kind)
 		}
 		return displayTargetingPlan{}, nil
 	}
