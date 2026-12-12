@@ -40,8 +40,9 @@ func TestGoogleAds_ReadAdStrength_RefusesBeforeContact(t *testing.T) {
 	}
 }
 
-// settingsDispatcher answers every search with one body, so the row carries both the ad and the
-// asset group shape; each query decodes the half it selects.
+// ReadAdStrength reads under the customer the campaign recorded and maps both the ad and the asset
+// group rows. (The fixture answers every search with one body, so its row carries both shapes and
+// each query decodes the half it selects.)
 func TestGoogleAds_ReadAdStrength_ReadsUnderTheRecordedCustomer(t *testing.T) {
 	d, _ := settingsDispatcher(t, `{"results":[{"campaign":{"id":"777"},"adGroup":{"id":"11","name":"K8s"},`+
 		`"adGroupAd":{"status":"ENABLED","adStrength":"GOOD","ad":{"id":"101","type":"RESPONSIVE_SEARCH_AD"}},`+
