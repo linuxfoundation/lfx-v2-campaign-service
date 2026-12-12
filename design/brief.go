@@ -2360,7 +2360,7 @@ var CreativeAsset = Type("creative-asset", func() {
 		Minimum(1)
 	})
 	// role is OPTIONAL for the reason width/height are: absent is a real answer ("unset"), and
-	// the asset plan treats an unset asset exactly as it treated every asset before #716.
+	// the asset plan places an unset asset by shape in ad-image slots but never in a logo slot (#772).
 	Attribute("role", String, creativeAssetRoleDescription, func() {
 		Enum("logo", "image")
 	})

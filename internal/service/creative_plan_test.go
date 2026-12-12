@@ -117,8 +117,13 @@ func TestGetAssetPlan_EmptyListsAreArraysNotNull(t *testing.T) {
 	// is precisely the combination that would otherwise serialize as three nulls.
 	plan := getPlan(t, planService(
 		planAsset("landscape", 1910, 1000), planAsset("square", 1200, 1200), planAsset("portrait", 960, 1200),
-		planAsset("tall", 900, 1600), planAsset("logo-wide", 1200, 300),
+		planAsset("tall", 900, 1600), logoAsset("logo-sq", 1200, 1200), logoAsset("logo-wide", 1200, 300),
 	))
+	// The precondition, checked rather than only stated: with an unset logo (#772) the logo
+	// slots would be gaps and the 4:1 asset unused, and the empty case would go untested.
+	if len(plan.Gaps) != 0 || len(plan.Unused) != 0 || len(plan.Unclassified) != 0 {
+		t.Fatalf("fixture must fill everything: gaps=%d unused=%d unclassified=%d", len(plan.Gaps), len(plan.Unused), len(plan.Unclassified))
+	}
 
 	if plan.Gaps == nil || plan.Unclassified == nil || plan.Unused == nil || plan.Assignments == nil {
 		t.Fatalf("nil slice in the result: assignments=%v gaps=%v unclassified=%v unused=%v",
@@ -326,7 +331,7 @@ func TestGetAssetPlan_RowsCarryTheirChannelAndRequirement(t *testing.T) {
 // the gaps were computed from.
 func TestGetAssetPlan_CountsComeFromTheCatalog(t *testing.T) {
 	plan := getPlan(t, planService(
-		planAsset("landscape", 1910, 1000), planAsset("square", 1200, 1200), planAsset("logo-wide", 1200, 300),
+		planAsset("landscape", 1910, 1000), planAsset("square", 1200, 1200), logoAsset("logo-wide", 1200, 300),
 	), "google-ads")
 
 	byKey := map[string]int{}

@@ -72,7 +72,8 @@ type Plan struct {
 //     and the slot's byte cap. A gate failure is never silent — the slot either fills or
 //     produces a gap naming what it wanted. An asset's Role narrows it first (#716): a
 //     logo is eligible only for a Logo slot, an image never for one, and an asset with no
-//     role is judged on shape alone. A role-refused asset is simply not eligible, so it
+//     role is judged on shape alone in every slot that is not a Logo slot and never fills
+//     one (#772). A role-refused asset is simply not eligible, so it
 //     counts toward neither a slot's qualifying total nor its placement, and an asset its
 //     role keeps out of every slot lands in Unused like any other unplaced asset.
 //   - RANKING among eligible assets prefers the closest fit to the slot's target ratio,
