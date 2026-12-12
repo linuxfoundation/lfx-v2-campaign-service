@@ -867,6 +867,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// otherwise be caught by nothing, and an unroutable read is indistinguishable from
 		// a platform that cannot be reached.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/settings", true},
+		// The Google Ad Strength read (#768), get-campaign-ad-strength.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/ad-strength", true},
 		// keyword-actions (LFXV2-2641) is the same shape again, and it is the one route in
 		// this set that MUTATES what serves: it pauses or removes live keywords, and REMOVE
 		// is irreversible upstream. Pinned for exactly the reason the rows above are — a

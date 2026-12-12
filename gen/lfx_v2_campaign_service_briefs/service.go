@@ -822,6 +822,20 @@ type Service interface {
 	// gone or reports another campaign, or its targeting could not be read as a
 	// keyword list. **503** when the platform could not be read.
 	GetKeywordTargeting(context.Context, *GetKeywordTargetingPayload) (res *KeywordTargeting, err error)
+	// Read Google's Ad Strength for a Google Ads campaign (#768): the rating of
+	// every live ad (Search responsive search ads, Display responsive display ads,
+	// Demand Gen ads) and, for Performance Max, every live asset group, with
+	// Google's own suggestions for raising it. This service creates Google
+	// campaigns PAUSED, so this is how an operator sees the rating before enabling
+	// one. Read live and never persisted. Scoped to this ONE campaign: the query
+	// filters on its Google id and every returned row must name it, because the
+	// Google Ads customer is shared across foundations. Any other platform is
+	// **400**. **409** when the campaign is unprovisioned, does not record which
+	// customer it was created under (re-dispatch), or belongs to a different
+	// customer than the project's connection, or when the connection is unusable.
+	// **404** with no connection. **503** when Google could not be read or its
+	// answer could not be trusted.
+	GetCampaignAdStrength(context.Context, *GetCampaignAdStrengthPayload) (res *CampaignAdStrength, err error)
 	// Remove keywords from the keyword TARGETING of a Reddit or X campaign
 	// (LFXV2-2665). A MUTATION on a live paid campaign, guarded like the keyword
 	// actions: the batch, the campaign's provisioning, its recorded ad account (a
@@ -1106,7 +1120,38 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [44]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session"}
+var MethodNames = [45]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session"}
+
+type AdStrengthAd struct {
+	// Google's ad group id
+	AdGroupID string
+	// The ad group's name as Google holds it
+	AdGroupName string
+	// Google's ad id
+	AdID string
+	// Google's ad type, verbatim (e.g. RESPONSIVE_SEARCH_AD,
+	// RESPONSIVE_DISPLAY_AD, DEMAND_GEN_MULTI_ASSET_AD)
+	AdType string
+	// The ad's status on Google: ENABLED or PAUSED
+	Status string
+	// Google's Ad Strength. ABSENT when Google returned no rating, which means not
+	// rated, never POOR. Ad types Google does not rate report UNSPECIFIED.
+	AdStrength *string
+	// Google's own suggestions for raising the rating, in Google's order and
+	// wording (at most 20). Empty when it has none.
+	ActionItems []string
+}
+
+type AdStrengthAssetGroup struct {
+	// Google's asset group id
+	AssetGroupID string
+	// The asset group's name as Google holds it
+	AssetGroupName string
+	// The asset group's status on Google: ENABLED or PAUSED
+	Status string
+	// Google's Ad Strength for the asset group; absent when not rated.
+	AdStrength *string
+}
 
 // AddKeywordTargetingPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service add-keyword-targeting method.
@@ -1424,6 +1469,28 @@ type CampaignActionItem struct {
 	Issue string
 	// What to do about it.
 	Action string
+}
+
+// CampaignAdStrength is the result type of the lfx-v2-campaign-service-briefs
+// service get-campaign-ad-strength method.
+type CampaignAdStrength struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// When the platform was read (RFC 3339, UTC)
+	ReadAt string
+	// Every ENABLED or PAUSED ad in the campaign's ENABLED or PAUSED ad groups,
+	// ordered by ad group then ad id; at most 50.
+	Ads []*AdStrengthAd
+	// Performance Max only: every ENABLED or PAUSED asset group, by id; at most
+	// 50. Empty for any other campaign type.
+	AssetGroups []*AdStrengthAssetGroup
+	// True when the campaign holds more than 50 ads or 50 asset groups and the
+	// extra ones are not listed.
+	Truncated bool
 }
 
 type CampaignCreateInput struct {
@@ -2857,6 +2924,19 @@ type GetBriefPayload struct {
 	ProjectID string
 	// Brief UUID
 	BriefID string
+}
+
+// GetCampaignAdStrengthPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-ad-strength method.
+type GetCampaignAdStrengthPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
 }
 
 // GetCampaignMetricsPayload is the payload type of the

@@ -6320,3 +6320,11 @@ otherwise, on the kept-chrome write and the rebuild alike. Every warning a write
 and on B's: images kept from the previous issue (`keptBodyImagesWarning`, B's named as B's) and a
 kept issue-specific header; B's are appended with `appendNewWarnings`, so a warning both halves
 share is told once.
+
+**Ad Strength (#768).** `GoogleAdsDispatcher.ReadAdStrength` (`googleads_ad_strength.go`)
+implements `service.AdStrengthReader`, with `ReadSettings`'s guard order:
+1. A row that records no creating customer fails closed (provenance unknown, joined with the
+   account mismatch) before the client is resolved.
+2. A recorded customer that differs from the connection's is refused after the resolve.
+
+Only then is `googleads.GetAdStrength` called. Nothing is persisted.

@@ -149,6 +149,11 @@ func GetKeywordTargetingLfxV2CampaignServiceBriefsPath(projectID string, briefID
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/keyword-targeting", projectID, briefID, campaignID)
 }
 
+// GetCampaignAdStrengthLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-ad-strength HTTP endpoint.
+func GetCampaignAdStrengthLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/ad-strength", projectID, briefID, campaignID)
+}
+
 // RemoveKeywordTargetingLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service remove-keyword-targeting HTTP endpoint.
 func RemoveKeywordTargetingLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/keyword-targeting/removals", projectID, briefID, campaignID)

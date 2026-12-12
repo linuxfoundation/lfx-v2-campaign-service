@@ -4453,3 +4453,14 @@ unchanged, and so are live ad groups, which are never renamed. An over-long labe
 `namedAdGroupNameTooLong` with advice to shorten the label only (`namedAdGroupBaseFields`). The
 composed single-group name `<campaignName> | Ad Group | <suffix>` is not sent when there is a named
 list, so `precomputeAdGroupAdInputs` does not hold it to the 255-character limit there either.
+
+**Ad Strength (#768, `ad_strength.go`).** `GetAdStrength(ctx, campaignID)` runs two read-only
+GAQL searches for one campaign:
+- `ad_group_ad.ad_strength` with `action_items`;
+- `asset_group.ad_strength`, for Performance Max.
+
+Each is filtered by `campaignScopePredicate` and live status, and capped at `maxAdStrengthRows`
+(50) with a probe row. Every row, the probe included, passes `assertCampaignInScope` and the
+UTF-8, surrogate and duplicate-key guards. A strength outside `adStrengthValues` becomes
+`UNKNOWN`, and a missing one stays nil. Blank suggestions are dropped and the list is capped at
+20.

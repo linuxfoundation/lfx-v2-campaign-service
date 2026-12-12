@@ -130,6 +130,10 @@ type Client struct {
 	// get-keyword-targeting endpoint.
 	GetKeywordTargetingDoer goahttp.Doer
 
+	// GetCampaignAdStrength Doer is the HTTP client used to make requests to the
+	// get-campaign-ad-strength endpoint.
+	GetCampaignAdStrengthDoer goahttp.Doer
+
 	// RemoveKeywordTargeting Doer is the HTTP client used to make requests to the
 	// remove-keyword-targeting endpoint.
 	RemoveKeywordTargetingDoer goahttp.Doer
@@ -242,6 +246,7 @@ func NewClient(
 		ApplyKeywordActionsDoer:     doer,
 		AddNegativeKeywordsDoer:     doer,
 		GetKeywordTargetingDoer:     doer,
+		GetCampaignAdStrengthDoer:   doer,
 		RemoveKeywordTargetingDoer:  doer,
 		AddKeywordTargetingDoer:     doer,
 		ListMetaAdSetsDoer:          doer,
@@ -933,6 +938,30 @@ func (c *Client) GetKeywordTargeting() goa.Endpoint {
 		resp, err := c.GetKeywordTargetingDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-keyword-targeting", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignAdStrength returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-campaign-ad-strength server.
+func (c *Client) GetCampaignAdStrength() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignAdStrengthRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignAdStrengthResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignAdStrengthRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignAdStrengthDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-ad-strength", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -1144,6 +1144,7 @@ const (
 	opKeywordActions             = "keyword_actions"
 	opNegativeKeywords           = "negative_keywords"
 	opReadKeywordTargeting       = "read_keyword_targeting"
+	opReadAdStrength             = "read_ad_strength"
 	opRemoveKeywordTargeting     = "remove_keyword_targeting"
 	opAddKeywordTargeting        = "add_keyword_targeting"
 	opReadMetaAdSets             = "read_meta_ad_sets"
@@ -4622,6 +4623,14 @@ type KeywordTargetingReader interface {
 	ReadKeywordTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.KeywordTargeting, error)
 }
 
+// AdStrengthReader is an OPTIONAL dispatcher capability (#768, Google Ads only): read the platform's
+// Ad Strength rating of a campaign's ads. Type-asserted, so a dispatcher without it yields
+// ErrAdStrengthUnsupported → 400. campaign is the persisted row, so the adapter can enforce
+// provenance and the account-identity invariant before the platform is contacted.
+type AdStrengthReader interface {
+	ReadAdStrength(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignAdStrength, error)
+}
+
 // KeywordTargetingRemover is an OPTIONAL dispatcher capability (LFXV2-2665, Reddit and X): take
 // keywords out of that targeting. It returns exactly one outcome per removal, in request order,
 // or an error when no removal got a definite answer. revision is Reddit's compare-and-set token
@@ -5147,6 +5156,35 @@ func (o *Orchestrator) ReadKeywordTargeting(ctx context.Context, projectID strin
 		kt.Keywords = []model.KeywordTargetingEntry{}
 	}
 	return kt, nil
+}
+
+// ReadCampaignAdStrength reads a campaign's Ad Strength through its dispatcher's AdStrengthReader.
+// An unprovisioned row is refused here, before any platform is contacted; every other guard is the
+// adapter's. A read, so it gets the metrics timeout.
+func (o *Orchestrator) ReadCampaignAdStrength(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignAdStrength, error) {
+	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
+		return nil, ErrCampaignNotProvisioned
+	}
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrAdStrengthUnsupported, platform)
+	}
+	reader, ok := d.(AdStrengthReader)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", domain.ErrAdStrengthUnsupported, platform)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, metricsCallTimeout)
+	defer cancel()
+	start := time.Now()
+	as, rerr := reader.ReadAdStrength(callCtx, projectID, platform, campaign)
+	o.recordUpstream(ctx, platform, opReadAdStrength, start, rerr)
+	if rerr != nil {
+		return nil, rerr
+	}
+	if as == nil {
+		return nil, fmt.Errorf("%s ad strength reader returned a nil result with no error", platform)
+	}
+	return as, nil
 }
 
 // RemoveKeywordTargeting removes keywords from a campaign's keyword targeting. Shaped like

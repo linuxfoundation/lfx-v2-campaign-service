@@ -4997,6 +4997,160 @@ paths:
                                 version: 4
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/ad-strength:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-ad-strength lfx-v2-campaign-service-briefs
+            description: 'Read Google''s Ad Strength for a Google Ads campaign (#768): the rating of every live ad (Search responsive search ads, Display responsive display ads, Demand Gen ads) and, for Performance Max, every live asset group, with Google''s own suggestions for raising it. This service creates Google campaigns PAUSED, so this is how an operator sees the rating before enabling one. Read live and never persisted. Scoped to this ONE campaign: the query filters on its Google id and every returned row must name it, because the Google Ads customer is shared across foundations. Any other platform is **400**. **409** when the campaign is unprovisioned, does not record which customer it was created under (re-dispatch), or belongs to a different customer than the project''s connection, or when the connection is unusable. **404** with no connection. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-ad-strength
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: b76018ca-426d-46c5-8718-4bdde002be40
+                    format: uuid
+                  example: b76018ca-426d-46c5-8718-4bdde002be40
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 59e17038-3e93-4c5a-850c-d4b4ef77bdff
+                    format: uuid
+                  example: 59e17038-3e93-4c5a-850c-d4b4ef77bdff
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignAdStrength'
+                            example:
+                                ads:
+                                    - action_items:
+                                        - Add more headlines
+                                      ad_group_id: "123456789"
+                                      ad_group_name: Kubernetes
+                                      ad_id: "987654321"
+                                      ad_strength: AVERAGE
+                                      ad_type: RESPONSIVE_SEARCH_AD
+                                      status: ENABLED
+                                    - action_items:
+                                        - Add more headlines
+                                      ad_group_id: "123456789"
+                                      ad_group_name: Kubernetes
+                                      ad_id: "987654321"
+                                      ad_strength: AVERAGE
+                                      ad_type: RESPONSIVE_SEARCH_AD
+                                      status: ENABLED
+                                asset_groups:
+                                    - ad_strength: GOOD
+                                      asset_group_id: "555000111"
+                                      asset_group_name: KubeCon EU
+                                      status: ENABLED
+                                    - ad_strength: GOOD
+                                      asset_group_id: "555000111"
+                                      asset_group_name: KubeCon EU
+                                      status: ENABLED
+                                    - ad_strength: GOOD
+                                      asset_group_id: "555000111"
+                                      asset_group_name: KubeCon EU
+                                      status: ENABLED
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                platform: google-ads
+                                platform_campaign_id: "24623363261"
+                                read_at: "2026-12-12T10:00:00Z"
+                                truncated: true
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/bid:
         patch:
             tags:
@@ -21643,6 +21797,103 @@ components:
                 - clicks
                 - campaign_count
                 - unmeasured_campaigns
+        AdStrengthAd:
+            type: object
+            properties:
+                action_items:
+                    type: array
+                    items:
+                        type: string
+                        example: Maxime ut ratione autem nulla nihil qui.
+                    description: Google's own suggestions for raising the rating, in Google's order and wording (at most 20). Empty when it has none.
+                    example:
+                        - Add more headlines
+                ad_group_id:
+                    type: string
+                    description: Google's ad group id
+                    example: "123456789"
+                ad_group_name:
+                    type: string
+                    description: The ad group's name as Google holds it
+                    example: Kubernetes
+                ad_id:
+                    type: string
+                    description: Google's ad id
+                    example: "987654321"
+                ad_strength:
+                    type: string
+                    description: Google's Ad Strength. ABSENT when Google returned no rating, which means not rated, never POOR. Ad types Google does not rate report UNSPECIFIED.
+                    example: AVERAGE
+                    enum:
+                        - UNSPECIFIED
+                        - UNKNOWN
+                        - PENDING
+                        - NO_ADS
+                        - POOR
+                        - AVERAGE
+                        - GOOD
+                        - EXCELLENT
+                ad_type:
+                    type: string
+                    description: Google's ad type, verbatim (e.g. RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, DEMAND_GEN_MULTI_ASSET_AD)
+                    example: RESPONSIVE_SEARCH_AD
+                status:
+                    type: string
+                    description: 'The ad''s status on Google: ENABLED or PAUSED'
+                    example: ENABLED
+            example:
+                action_items:
+                    - Add more headlines
+                ad_group_id: "123456789"
+                ad_group_name: Kubernetes
+                ad_id: "987654321"
+                ad_strength: AVERAGE
+                ad_type: RESPONSIVE_SEARCH_AD
+                status: ENABLED
+            required:
+                - ad_group_id
+                - ad_group_name
+                - ad_id
+                - ad_type
+                - status
+                - action_items
+        AdStrengthAssetGroup:
+            type: object
+            properties:
+                ad_strength:
+                    type: string
+                    description: Google's Ad Strength for the asset group; absent when not rated.
+                    example: GOOD
+                    enum:
+                        - UNSPECIFIED
+                        - UNKNOWN
+                        - PENDING
+                        - NO_ADS
+                        - POOR
+                        - AVERAGE
+                        - GOOD
+                        - EXCELLENT
+                asset_group_id:
+                    type: string
+                    description: Google's asset group id
+                    example: "555000111"
+                asset_group_name:
+                    type: string
+                    description: The asset group's name as Google holds it
+                    example: KubeCon EU
+                status:
+                    type: string
+                    description: 'The asset group''s status on Google: ENABLED or PAUSED'
+                    example: ENABLED
+            example:
+                ad_strength: GOOD
+                asset_group_id: "555000111"
+                asset_group_name: KubeCon EU
+                status: ENABLED
+            required:
+                - asset_group_id
+                - asset_group_name
+                - status
         AddKeywordTargetingRequestBody:
             type: object
             properties:
@@ -24871,6 +25122,116 @@ components:
                 - platform
                 - issue
                 - action
+        CampaignAdStrength:
+            type: object
+            properties:
+                ads:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AdStrengthAd'
+                    description: Every ENABLED or PAUSED ad in the campaign's ENABLED or PAUSED ad groups, ordered by ad group then ad id; at most 50.
+                    example:
+                        - action_items:
+                            - Add more headlines
+                          ad_group_id: "123456789"
+                          ad_group_name: Kubernetes
+                          ad_id: "987654321"
+                          ad_strength: AVERAGE
+                          ad_type: RESPONSIVE_SEARCH_AD
+                          status: ENABLED
+                        - action_items:
+                            - Add more headlines
+                          ad_group_id: "123456789"
+                          ad_group_name: Kubernetes
+                          ad_id: "987654321"
+                          ad_strength: AVERAGE
+                          ad_type: RESPONSIVE_SEARCH_AD
+                          status: ENABLED
+                asset_groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AdStrengthAssetGroup'
+                    description: 'Performance Max only: every ENABLED or PAUSED asset group, by id; at most 50. Empty for any other campaign type.'
+                    example:
+                        - ad_strength: GOOD
+                          asset_group_id: "555000111"
+                          asset_group_name: KubeCon EU
+                          status: ENABLED
+                        - ad_strength: GOOD
+                          asset_group_id: "555000111"
+                          asset_group_name: KubeCon EU
+                          status: ENABLED
+                        - ad_strength: GOOD
+                          asset_group_id: "555000111"
+                          asset_group_name: KubeCon EU
+                          status: ENABLED
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: google-ads
+                    enum:
+                        - google-ads
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "24623363261"
+                read_at:
+                    type: string
+                    description: When the platform was read (RFC 3339, UTC)
+                    example: "2026-12-12T10:00:00Z"
+                    format: date-time
+                truncated:
+                    type: boolean
+                    description: True when the campaign holds more than 50 ads or 50 asset groups and the extra ones are not listed.
+                    example: true
+            example:
+                ads:
+                    - action_items:
+                        - Add more headlines
+                      ad_group_id: "123456789"
+                      ad_group_name: Kubernetes
+                      ad_id: "987654321"
+                      ad_strength: AVERAGE
+                      ad_type: RESPONSIVE_SEARCH_AD
+                      status: ENABLED
+                    - action_items:
+                        - Add more headlines
+                      ad_group_id: "123456789"
+                      ad_group_name: Kubernetes
+                      ad_id: "987654321"
+                      ad_strength: AVERAGE
+                      ad_type: RESPONSIVE_SEARCH_AD
+                      status: ENABLED
+                asset_groups:
+                    - ad_strength: GOOD
+                      asset_group_id: "555000111"
+                      asset_group_name: KubeCon EU
+                      status: ENABLED
+                    - ad_strength: GOOD
+                      asset_group_id: "555000111"
+                      asset_group_name: KubeCon EU
+                      status: ENABLED
+                    - ad_strength: GOOD
+                      asset_group_id: "555000111"
+                      asset_group_name: KubeCon EU
+                      status: ENABLED
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                platform: google-ads
+                platform_campaign_id: "24623363261"
+                read_at: "2026-12-12T10:00:00Z"
+                truncated: true
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - read_at
+                - ads
+                - asset_groups
+                - truncated
         CampaignCreateInput:
             type: object
             properties:

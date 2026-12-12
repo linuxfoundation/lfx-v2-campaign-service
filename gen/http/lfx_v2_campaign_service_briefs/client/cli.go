@@ -1790,6 +1790,55 @@ func BuildGetKeywordTargetingPayload(lfxV2CampaignServiceBriefsGetKeywordTargeti
 	return v, nil
 }
 
+// BuildGetCampaignAdStrengthPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-ad-strength endpoint from CLI
+// flags.
+func BuildGetCampaignAdStrengthPayload(lfxV2CampaignServiceBriefsGetCampaignAdStrengthProjectID *string, lfxV2CampaignServiceBriefsGetCampaignAdStrengthBriefID *string, lfxV2CampaignServiceBriefsGetCampaignAdStrengthCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignAdStrengthBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignAdStrengthPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignAdStrengthProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignAdStrengthProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignAdStrengthBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignAdStrengthBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignAdStrengthCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignAdStrengthCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignAdStrengthBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignAdStrengthBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignAdStrengthPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildRemoveKeywordTargetingPayload builds the payload for the
 // lfx-v2-campaign-service-briefs remove-keyword-targeting endpoint from CLI
 // flags.
