@@ -23,7 +23,11 @@ and Google's own suggestions for raising it, for one campaign the caller owns.
   `ReadCampaignAdStrength` (optional `AdStrengthReader` capability, metrics timeout,
   instrumented as `read_ad_strength`), then dispatcher `GoogleAdsDispatcher.ReadAdStrength`,
   then client `googleads.(*Client).GetAdStrength`.
-- **GAQL:** two searches, each filtered on `campaign.id IN (<id>)` and on
+- **Campaign check first:** `SELECT campaign.id FROM campaign`, scoped, `ENABLED`/`PAUSED`. No
+  row means Google no longer holds the campaign live (deleted, or removed: removal does not change
+  its ads' status), and the read is a 404 via `domain.ErrPlatformCampaignAbsent`, as the settings
+  readback reports it, never an empty rating. More than one row, or a foreign one, is a 503.
+- **GAQL:** then two searches, each filtered on `campaign.id IN (<id>)` and on
   `ENABLED`/`PAUSED` status, ordered, `LIMIT 51` (one probe row past the cap of 50):
   - `FROM ad_group_ad`: `ad_strength` and `action_items`. Covers Search RSA, Display RDA
     and Demand Gen ads.

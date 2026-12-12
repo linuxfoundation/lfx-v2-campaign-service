@@ -94,6 +94,10 @@ func classifyAdStrengthError(ctx context.Context, projectID, briefID, campaignID
 		return &briefs.BadRequestError{Code: "400", Message: "ad strength is not supported for this campaign's platform"}
 	case errors.Is(rerr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet"}
+	case errors.Is(rerr, domain.ErrPlatformCampaignAbsent):
+		// The most actionable outcome here: not a 503 to retry, but the campaign gone upstream.
+		slog.WarnContext(ctx, "ad strength read: google holds no live campaign with this id", logFields...)
+		return &briefs.NotFoundError{Code: "404", Message: "Google holds no live campaign with this id — it may have been removed or deleted upstream"}
 	case errors.Is(rerr, domain.ErrCampaignProvenanceUnknown):
 		slog.WarnContext(ctx, "ad strength read blocked: campaign does not record which customer it was created under",
 			append(logFields, "error", safeErrSummary(rerr))...)

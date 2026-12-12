@@ -40,6 +40,11 @@ func (d *GoogleAdsDispatcher) ReadAdStrength(ctx context.Context, projectID stri
 	if err != nil {
 		return nil, fmt.Errorf("read google ads ad strength: %w", err)
 	}
+	if as == nil {
+		// Google holds no live campaign with this id: deleted, or removed upstream. Reported as an
+		// absent campaign, as ReadSettings does, never as an empty rating.
+		return nil, fmt.Errorf("%w: google-ads campaign %s", domain.ErrPlatformCampaignAbsent, campaign.PlatformCampaignID)
+	}
 	out := &model.CampaignAdStrength{
 		CampaignID:         campaign.ID,
 		PlatformCampaignID: as.CampaignID,

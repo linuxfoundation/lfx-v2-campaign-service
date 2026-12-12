@@ -98,6 +98,9 @@ func TestGetCampaignAdStrength_ClassifiesFailures(t *testing.T) {
 	}{
 		{errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch), "409 re-dispatched"},
 		{domain.ErrCampaignAccountMismatch, "409 reconnect"},
+		{fmt.Errorf("%w: google-ads campaign 555", domain.ErrPlatformCampaignAbsent), "404"},
+		{fmt.Errorf("%w: google-ads", domain.ErrAdStrengthUnsupported), "400"},
+		{errors.Join(domain.ErrSystemConnectionNotUsable, domain.ErrConnectionNotUsable), "500"},
 		{fmt.Errorf("wrapped: %w", domain.ErrNotFound), "404"},
 		{errors.Join(domain.ErrAccountNotSelected, domain.ErrConnectionNotUsable), "409 no ad account"},
 		{domain.ErrConnectionNotUsable, "409 not usable"},
@@ -114,6 +117,8 @@ func TestGetCampaignAdStrength_ClassifiesFailures(t *testing.T) {
 			got = "409 " + e.Message
 		case *briefs.NotFoundError:
 			got = "404"
+		case *briefs.BadRequestError:
+			got = "400"
 		case *briefs.InternalServerError:
 			got = "500"
 		case *briefs.ConnServiceUnavailableError:

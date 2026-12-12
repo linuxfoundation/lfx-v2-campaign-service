@@ -3880,7 +3880,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"returned row must name it, because the Google Ads customer is shared across foundations. " +
 			"Any other platform is **400**. **409** when the campaign is unprovisioned, does not record which " +
 			"customer it was created under (re-dispatch), or belongs to a different customer than the " +
-			"project's connection, or when the connection is unusable. **404** with no connection. **503** when " +
+			"project's connection, or when the connection is unusable. **404** with no connection, or when Google " +
+			"holds no ENABLED or PAUSED campaign with this id (removed or deleted upstream). **503** when " +
 			"Google could not be read or its answer could not be trusted.")
 		Payload(func() {
 			bearerToken()

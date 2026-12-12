@@ -56,3 +56,23 @@ func TestGoogleAds_ReadAdStrength_ReadsUnderTheRecordedCustomer(t *testing.T) {
 		t.Errorf("read = %+v", got)
 	}
 }
+
+// The local, deterministic provenance refusal must outrank a broken connection, as ReadSettings's
+// does: otherwise the operator is told to retry a read that can never succeed.
+func TestGoogleAds_ReadAdStrength_AbsentProvenanceOutranksAnUnusableConnection(t *testing.T) {
+	connErr := errors.New("google ads connection is not usable")
+	d := NewGoogleAdsDispatcher(fakeConnReader{err: connErr}, identityEncryptor{})
+	camp := &model.Campaign{ID: "camp-1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "777"}
+	_, err := d.ReadAdStrength(context.Background(), "proj", model.ProviderGoogleAds, camp)
+	if !errors.Is(err, domain.ErrCampaignProvenanceUnknown) || errors.Is(err, connErr) {
+		t.Fatalf("err = %v, want ErrCampaignProvenanceUnknown and not the connection failure", err)
+	}
+}
+
+func TestGoogleAds_ReadAdStrength_AbsentCampaignIsPlatformCampaignAbsent(t *testing.T) {
+	d, _ := settingsDispatcher(t, `{"results":[]}`)
+	camp := &model.Campaign{ID: "camp-1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "777", Result: []byte(`{"customerId":"1234567890"}`)}
+	if _, err := d.ReadAdStrength(context.Background(), "proj", model.ProviderGoogleAds, camp); !errors.Is(err, domain.ErrPlatformCampaignAbsent) {
+		t.Fatalf("err = %v, want ErrPlatformCampaignAbsent", err)
+	}
+}

@@ -833,8 +833,9 @@ type Service interface {
 	// **400**. **409** when the campaign is unprovisioned, does not record which
 	// customer it was created under (re-dispatch), or belongs to a different
 	// customer than the project's connection, or when the connection is unusable.
-	// **404** with no connection. **503** when Google could not be read or its
-	// answer could not be trusted.
+	// **404** with no connection, or when Google holds no ENABLED or PAUSED
+	// campaign with this id (removed or deleted upstream). **503** when Google
+	// could not be read or its answer could not be trusted.
 	GetCampaignAdStrength(context.Context, *GetCampaignAdStrengthPayload) (res *CampaignAdStrength, err error)
 	// Remove keywords from the keyword TARGETING of a Reddit or X campaign
 	// (LFXV2-2665). A MUTATION on a live paid campaign, guarded like the keyword

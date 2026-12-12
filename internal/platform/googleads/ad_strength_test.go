@@ -14,9 +14,15 @@ import (
 	"testing"
 )
 
-// adStrengthServer answers the ad query with adRows and the asset group query with agRows,
-// routing on the FROM clause, and records every query and request it sees.
+// adStrengthServer answers the campaign existence check with one live campaign 555 (or campRows,
+// when set via adStrengthServerWith), the ad query with adRows and the asset group query with
+// agRows, routing on the FROM clause, and records every query and request it sees.
 func adStrengthServer(t *testing.T, adRows, agRows []json.RawMessage) (*httptest.Server, func() []string, func() []string) {
+	t.Helper()
+	return adStrengthServerWith(t, []json.RawMessage{json.RawMessage(`{"campaign":{"id":"555"}}`)}, adRows, agRows)
+}
+
+func adStrengthServerWith(t *testing.T, campRows, adRows, agRows []json.RawMessage) (*httptest.Server, func() []string, func() []string) {
 	t.Helper()
 	var (
 		mu      sync.Mutex
@@ -39,6 +45,8 @@ func adStrengthServer(t *testing.T, adRows, agRows []json.RawMessage) (*httptest
 		mu.Unlock()
 		rows := []json.RawMessage{}
 		switch {
+		case strings.Contains(req.Query, "FROM campaign ") && campRows != nil:
+			rows = campRows
 		case strings.Contains(req.Query, "FROM ad_group_ad") && adRows != nil:
 			rows = adRows
 		case strings.Contains(req.Query, "FROM asset_group") && agRows != nil:
@@ -107,9 +115,13 @@ func TestGetAdStrength_ReadsRatingsAndSuggestions(t *testing.T) {
 	}
 
 	q := queries()
-	if len(q) != 2 {
-		t.Fatalf("queries = %d, want 2", len(q))
+	if len(q) != 3 {
+		t.Fatalf("queries = %d, want 3", len(q))
 	}
+	if !strings.Contains(q[0], "FROM campaign WHERE campaign.id IN (555) AND campaign.status IN ('ENABLED', 'PAUSED')") {
+		t.Errorf("campaign check = %s", q[0])
+	}
+	q = q[1:]
 	for _, want := range []string{"ad_group_ad.ad_strength", "ad_group_ad.action_items", "campaign.id IN (555)", "ad_group_ad.status IN ('ENABLED', 'PAUSED')", "LIMIT 51"} {
 		if !strings.Contains(q[0], want) {
 			t.Errorf("ad query missing %q: %s", want, q[0])
@@ -194,5 +206,25 @@ func TestGetAdStrength_RefusesDuplicateKeys(t *testing.T) {
 	srv, _, _ := adStrengthServer(t, []json.RawMessage{row}, nil)
 	if _, err := newAccountsTestClient(t, srv).GetAdStrength(context.Background(), "555"); err == nil {
 		t.Fatal("a row with a duplicate key was accepted")
+	}
+}
+
+// An absent or removed campaign is (nil, nil) — the caller reports it gone — and the ad and
+// asset group reads are never sent, so it can never read as "no ads".
+func TestGetAdStrength_AbsentCampaignIsNilWithoutReadingAds(t *testing.T) {
+	srv, queries, _ := adStrengthServerWith(t, []json.RawMessage{}, []json.RawMessage{adRow("555", "11", "101", "GOOD")}, nil)
+	got, err := newAccountsTestClient(t, srv).GetAdStrength(context.Background(), "555")
+	if err != nil || got != nil {
+		t.Fatalf("got %+v, %v; want nil, nil", got, err)
+	}
+	if n := len(queries()); n != 1 {
+		t.Errorf("queries = %d, want only the campaign check", n)
+	}
+}
+
+func TestGetAdStrength_RefusesAForeignCampaignRow(t *testing.T) {
+	srv, _, _ := adStrengthServerWith(t, []json.RawMessage{json.RawMessage(`{"campaign":{"id":"999"}}`)}, nil, nil)
+	if _, err := newAccountsTestClient(t, srv).GetAdStrength(context.Background(), "555"); err == nil {
+		t.Fatal("a campaign row for another campaign was accepted")
 	}
 }

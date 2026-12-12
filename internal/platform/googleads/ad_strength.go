@@ -20,7 +20,7 @@ import (
 // reads EXCELLENT. This read surfaces the rating, and Google's own suggestions for raising
 // it, for ONE campaign the caller already owns.
 //
-// Strictly read-only: two GAQL searches, nothing mutated and nothing persisted.
+// Strictly read-only: three GAQL searches, nothing mutated and nothing persisted.
 // ---------------------------------------------------------------------------
 
 const (
@@ -93,6 +93,13 @@ type gaqlAdStrengthAdRow struct {
 	} `json:"adGroupAd"`
 }
 
+// gaqlAdStrengthCampaignRow is one row of the campaign existence check.
+type gaqlAdStrengthCampaignRow struct {
+	Campaign struct {
+		ID string `json:"id"`
+	} `json:"campaign"`
+}
+
 // gaqlAdStrengthAssetGroupRow is one row of the asset group query.
 type gaqlAdStrengthAssetGroupRow struct {
 	Campaign struct {
@@ -157,7 +164,7 @@ func (c *Client) decodeAdStrengthRow(raw json.RawMessage, i int, what string, in
 // GetAdStrength reads Google's Ad Strength for every live ad, and every live Performance Max
 // asset group, of ONE campaign.
 //
-// Two GAQL reads, each filtered on the campaign's own id and on ENABLED/PAUSED status (a
+// Two GAQL reads after the campaign check, each filtered on the campaign's own id and on ENABLED/PAUSED status (a
 // removed ad or ad group is not one an operator can still fix). The filter is the request;
 // every returned row is then checked to name that campaign, because the customer is shared
 // across foundations and a filter Google did not honour would otherwise hand back another
@@ -165,6 +172,15 @@ func (c *Client) decodeAdStrengthRow(raw json.RawMessage, i int, what string, in
 //
 // The asset group read runs for every campaign rather than only for PMax: the row does not
 // reliably record the channel, and the read is cheap and returns nothing for a non-PMax one.
+//
+// The campaign itself is read FIRST, and only an ENABLED or PAUSED one is rated. Without that, a
+// campaign deleted upstream reads as "no ads" (both searches return nothing), and a REMOVED one
+// reads as live, because removing a campaign does not change its ad groups' or ads' status.
+// Contract, mirroring GetCampaignSettings:
+//
+//   - a live campaign          -> (ad strength, nil)
+//   - absent or removed        -> (nil, nil)   — the caller reports the campaign as gone
+//   - anything unverifiable    -> (nil, error)
 func (c *Client) GetAdStrength(ctx context.Context, campaignID string) (*AdStrength, error) {
 	if err := c.validateAccountIDs(); err != nil {
 		return nil, err
@@ -176,6 +192,25 @@ func (c *Client) GetAdStrength(ctx context.Context, campaignID string) (*AdStren
 		return nil, err
 	}
 	live := "('" + StatusEnabled + "', '" + StatusPaused + "')"
+
+	campRows, err := c.gaqlSearch(ctx, "SELECT campaign.id FROM campaign WHERE "+scope+" AND campaign.status IN "+live)
+	if err != nil {
+		return nil, fmt.Errorf("google-ads ad strength: %w", err)
+	}
+	if len(campRows) == 0 {
+		return nil, nil
+	}
+	// The filter is on a unique id, so more than one row means the response is not what it seems.
+	if len(campRows) > 1 {
+		return nil, fmt.Errorf("google-ads ad strength: expected at most 1 campaign row, got %d; refusing to trust this response", len(campRows))
+	}
+	var camp gaqlAdStrengthCampaignRow
+	if err := c.decodeAdStrengthRow(campRows[0], 0, "campaign", &camp); err != nil {
+		return nil, err
+	}
+	if err := assertCampaignInScope(camp.Campaign.ID, inScope, "get ad strength: campaign row"); err != nil {
+		return nil, err
+	}
 
 	adQuery := fmt.Sprintf(
 		"SELECT campaign.id, ad_group.id, ad_group.name, "+
