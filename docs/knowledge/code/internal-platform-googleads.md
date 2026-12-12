@@ -3041,7 +3041,8 @@ no custom goal: Google moves the campaign to `goal_config_level` CAMPAIGN itself
 campaign goals is updated, and the target stays biddable, so the write cannot leave the campaign
 with no goal. The pair is read from the goal's resource name
 (`<campaignId>~<category>~<origin>`), which `campaignGoalRows` checks belongs to this campaign.
-Any other pick (part of a goal, two goals, an action that is not primary or not enabled), or a
+Any other pick (part of a goal, two goals, an action that is not primary or not enabled), a read
+with a primary action missing its category or origin (it could be one the pick leaves out), or a
 campaign with no row for the pair, takes the custom-goal path below, as before. The campaign then
 follows the account goal rather than a fixed set: on the shared account, marking another action of
 the pair primary, or a picked one not, changes its bidding with no LFX write. A pick that must stay

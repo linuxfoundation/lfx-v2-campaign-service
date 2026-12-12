@@ -1041,6 +1041,7 @@ func TestApplyCampaignConversionGoal_APickNoAccountGoalHoldsGetsACustomGoal(t *t
 		{"two goals", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}, [4]string{goalTestAction2, "SIGNUP", "WEBSITE", "true"}), []string{goalTestAction1, goalTestAction2}},
 		{"an action that is not primary", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}, [4]string{goalTestAction2, "PURCHASE", "WEBSITE", "false"}), []string{goalTestAction1, goalTestAction2}},
 		{"an action the account does not list as enabled", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}), []string{goalTestAction1, goalTestAction2}},
+		{"a primary row without its origin", actionRows([4]string{goalTestAction1, "PURCHASE", "WEBSITE", "true"}, [4]string{goalTestAction2, "PURCHASE", "", "true"}), []string{goalTestAction1}},
 		{"a goal the campaign has no row for", actionRows([4]string{goalTestAction1, "LEAD", "WEBSITE", "true"}), []string{goalTestAction1}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -63,7 +63,9 @@ type campaignGoalRow struct {
 
 // standardGoalFor returns the account goal whose enabled primary actions are exactly actions, and
 // false when there is none: an action is not enabled or not primary, the actions span two goals,
-// or the goal has other primary actions the pick leaves out.
+// or the goal has other primary actions the pick leaves out. A primary row without its category or
+// origin could be one of those left-out actions, so any such row also means false, and the pick
+// gets a custom goal holding exactly what was picked.
 func (c *Client) standardGoalFor(ctx context.Context, actions []string) (standardGoal, bool, error) {
 	rows, err := c.gaqlSearch(ctx, conversionActionGoalQuery)
 	if err != nil {
@@ -77,8 +79,11 @@ func (c *Client) standardGoalFor(ctx context.Context, actions []string) (standar
 			return standardGoal{}, false, fmt.Errorf("decode conversion action row %d: %w", i, err)
 		}
 		ca := row.ConversionAction
-		if !ca.PrimaryForGoal || ca.Category == "" || ca.Origin == "" {
+		if !ca.PrimaryForGoal {
 			continue
+		}
+		if ca.Category == "" || ca.Origin == "" {
+			return standardGoal{}, false, nil
 		}
 		g := standardGoal{category: ca.Category, origin: ca.Origin}
 		members[g] = append(members[g], ca.ResourceName)
