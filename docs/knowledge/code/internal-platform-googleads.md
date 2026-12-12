@@ -4450,4 +4450,6 @@ from a list (`AdGroups`, `DemandGenAdGroups`, `DisplayAdGroups`) by its label al
 
 A request without a convention name keeps the legacy `<base> | <label>`. Single-group names are
 unchanged, and so are live ad groups, which are never renamed. An over-long label is refused by
-`namedAdGroupNameTooLong` with advice to shorten the label only (`namedAdGroupBaseFields`).
+`namedAdGroupNameTooLong` with advice to shorten the label only (`namedAdGroupBaseFields`). The
+composed single-group name `<campaignName> | Ad Group | <suffix>` is not sent when there is a named
+list, so `precomputeAdGroupAdInputs` does not hold it to the 255-character limit there either.

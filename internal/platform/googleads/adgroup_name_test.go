@@ -93,3 +93,25 @@ func TestNamedAdGroups_TooLongLabelAdvisesTheLabelOnly(t *testing.T) {
 		})
 	}
 }
+
+// A convention name long enough that the unused `<campaignName> | Ad Group | <suffix>` would exceed
+// Google's limit no longer refuses a Search campaign with named groups, whose names are the labels
+// alone; the same name with no groups, where that composed name is sent, is still refused.
+func TestNamedAdGroups_UnusedSingleGroupNameDoesNotRefuse(t *testing.T) {
+	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
+	named := twoThemeInput()
+	named.NameSuffix = "e9292fed3858"
+	// 231 characters: the campaign (246) and budget (255) names fit, the unused ad group name (257) does not.
+	named.NameBase = "Events | " + strings.Repeat("x", 231-len("Events | "))
+	if n := len(ComposeName("Ad Group", named)); n <= maxAdGroupNameRunes {
+		t.Fatalf("fixture: composed single-group name is %d characters, want over %d", n, maxAdGroupNameRunes)
+	}
+	if _, err := c.preflightCampaignKind(campaignKindSearch, named); err != nil {
+		t.Errorf("named groups: err = %v, want none", err)
+	}
+	single := named
+	single.AdGroups = nil
+	if _, err := c.preflightCampaignKind(campaignKindSearch, single); err == nil {
+		t.Error("single group: want the composed ad group name refused as too long")
+	}
+}
