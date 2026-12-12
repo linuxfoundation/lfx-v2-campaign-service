@@ -602,15 +602,15 @@ func (c *Client) invalidateAccessToken(presented string) {
 var errTokenContextAlreadyDone = errors.New("google-ads: the caller context was already done before any token request")
 
 // errRequestNotTransmitted marks a doRequest failure that happened BEFORE this process handed
-// the request to the transport, on an attempt no 429 preceded — so every earlier attempt, if any,
-// was a CONCURRENT_MODIFICATION refusal that applied nothing (#760), and the call as a whole
-// changed nothing on the platform.
+// the request to the transport, on an attempt that is provably the FIRST — so no earlier attempt
+// put anything on the wire either, and the call as a whole reached no platform.
 //
 // doRequestValidated attaches it at the three places that return before httpClient.Do: encoding
-// the body, acquiring the token, and building the *http.Request. Only while no attempt has been
-// answered with a 429, because the retry loop re-acquires the token after a 429 backoff; a token
-// failure after one says nothing about the attempt that already transmitted, and marking it would
-// convert the retry-ambiguity defect tracked in #347 into a confident false negative.
+// the body, acquiring the token, and building the *http.Request. Only on attempt 0, because the
+// retry loop re-acquires the token after a 429 or CONCURRENT_MODIFICATION backoff; a token failure
+// on a LATER attempt follows an attempt that was transmitted, and marking it would convert the
+// retry-ambiguity defect tracked in #347 into a confident false negative. A refused
+// CONCURRENT_MODIFICATION attempt applied nothing, but it was sent, so "never sent" stays false.
 //
 // It is deliberately NOT read by ProbeNotSent, and that separation is the whole point. The
 // metrics/connection-test arm must keep seeing a refused credential as ProbeCredentialRejected —
@@ -1010,9 +1010,8 @@ func (c *Client) doRequestCounted(ctx context.Context, method, path string, body
 // errRequestNotTransmitted failure on a LATER attempt — the token refresh or request build that
 // fails on attempt 2 — reports NotAttempted(), which makes IsOutcomeUnconfirmed return FALSE,
 // so this wraps it. That is correct and deliberate. "Not attempted" is true of the attempt that
-// failed, and an earlier attempt was transmitted and answered 429; the mutate may be applied. The
-// marker is already gated on no 429 having been retried for exactly this reason — see
-// errRequestNotTransmitted.
+// failed, and attempt 0 was transmitted and answered 429; the mutate may be applied. The marker
+// is already gated on attempt == 0 for exactly this reason — see errRequestNotTransmitted.
 func retriedUnconfirmed(what string, retries int, err error) error {
 	if err == nil || retries == 0 || IsOutcomeUnconfirmed(err) {
 		return err
@@ -1089,10 +1088,10 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 		// fast path, so this is cheap when no refresh is due.
 		token, err := c.accessTokenValue(ctx)
 		if err != nil {
-			// Marked only on the FIRST attempt. A later one follows a 429 whose request was
-			// already transmitted, and "not sent" would then be false. The wrap preserves the
+			// Marked only on the FIRST attempt. A later one follows a 429 or a refusal whose
+			// request was already transmitted, and "not sent" would then be false. The wrap preserves the
 			// chain, so ProbeCredentialRejected and ProbeInconclusive answer exactly as before.
-			if rateLimited == 0 {
+			if attempt == 0 {
 				return nil, rateLimited, fmt.Errorf("%w: %w", errRequestNotTransmitted, err)
 			}
 			return nil, rateLimited, err
@@ -1105,7 +1104,7 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 		req, err := http.NewRequestWithContext(attemptCtx, method, u, reqBody)
 		if err != nil {
 			cancel()
-			if rateLimited == 0 {
+			if attempt == 0 {
 				return nil, rateLimited, fmt.Errorf("%w: build request: %w", errRequestNotTransmitted, err)
 			}
 			return nil, rateLimited, fmt.Errorf("build request: %w", err)
@@ -1214,8 +1213,9 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 			// Google refuses a mutate whole with CONCURRENT_MODIFICATION when another request is
 			// changing the same resource, and says to retry it (#760): a Search and a Demand Gen
 			// campaign created together on one account hit it in prod. Nothing was applied, so it
-			// is retried on every call, creates included, with the 429 backoff and attempt bound.
-			if resp.StatusCode == http.StatusBadRequest && attempt < retryMax && onlyConcurrentModification(codes) {
+			// is retried on every call, creates included, with the 429 backoff and attempt bound. A
+			// list at the parse cap may have dropped another code, so it is not retried.
+			if resp.StatusCode == http.StatusBadRequest && attempt < retryMax && len(codes) < maxRetainedErrorCodes && onlyConcurrentModification(codes) {
 				slog.WarnContext(ctx, "google-ads request refused for a concurrent modification; retrying",
 					"method", method, "path", path, "attempt", attempt+1)
 				wait := c.retryBaseDelay * time.Duration(1<<uint(attempt))
@@ -1224,6 +1224,8 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 				}
 				if err := sleepCtx(ctx, wait); err != nil {
 					// The refused attempt applied nothing, so this is the definite refusal it was.
+					slog.WarnContext(ctx, "google-ads request refused",
+						"method", method, "path", path, "status", resp.StatusCode, "google_errors", parseErrorSummaries(raw))
 					return nil, rateLimited, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: string(raw[:min(len(raw), maxErrorBodyChars)]), ErrorCodes: codes}
 				}
 				continue

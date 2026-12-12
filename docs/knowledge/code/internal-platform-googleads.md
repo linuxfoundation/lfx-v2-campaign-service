@@ -121,7 +121,9 @@ A 400 whose only Google error code is `CONCURRENT_MODIFICATION` is the exception
 the whole mutate and applied nothing, and its remedy is to retry, so it is retried on every call,
 creates included, with the same backoff and `retryMax` (#760). Those retries are not counted as
 rate-limited ones, so they never make a later failure UNCONFIRMED. A refusal naming any other code
-beside it is returned at once.
+beside it is returned at once, and so is one whose code list reached the `maxRetainedErrorCodes`
+parse cap, since a dropped code could be a real one. A backoff cut short by the caller's context
+logs the refusal before returning it.
 `customer_id`/`login_customer_id` are validated as digits-only before any request.
 
 ### A retried mutate's failure is UNCONFIRMED (#347)
@@ -4253,10 +4255,10 @@ there, so the same claim would be false. It WRAPS rather than replaces, so
 `errRequestNotTransmitted`, exported through `RequestNotTransmitted(err) bool`.
 `doRequestValidated` attaches it at the three returns that happen before `httpClient.Do` —
 encoding the body, acquiring the token, building the `*http.Request` — and, for the latter two,
-only while no attempt has been answered with a 429, because the retry loop re-acquires the token
-after a 429 backoff and a failure after one says nothing about the attempt that already
-transmitted. A `CONCURRENT_MODIFICATION` refusal before it does not clear the marker: that attempt
-applied nothing (#760). `ProbeNotSent`
+only on attempt 0, because the retry loop re-acquires the token after a 429 backoff and a failure
+on a later attempt says nothing about the attempt that already transmitted. A
+`CONCURRENT_MODIFICATION` retry (#760) keeps the same rule: the refused attempt applied nothing, but
+it was sent, so a later failure is not reported as never sent. `ProbeNotSent`
 deliberately does NOT read it: the metrics/connection-test arm must keep seeing a refused
 credential as `ProbeCredentialRejected` so the operator is told to replace it, while the
 per-keyword outcome arm needs the opposite reading of the same fact — Google never saw these

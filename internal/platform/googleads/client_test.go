@@ -458,10 +458,10 @@ func TestDoRequest_ConcurrentModificationExhaustsRetries(t *testing.T) {
 	}
 }
 
-// TestDoRequest_TokenFailureAfterAConcurrentModificationIsNotTransmitted verifies a token failure on
-// the retry after a CONCURRENT_MODIFICATION refusal still reports the call as never transmitted: the
-// refused attempt applied nothing, so the call as a whole changed nothing (#760).
-func TestDoRequest_TokenFailureAfterAConcurrentModificationIsNotTransmitted(t *testing.T) {
+// TestDoRequest_TokenFailureAfterAConcurrentModificationIsNotMarkedNotSent verifies a token failure
+// on the retry after a CONCURRENT_MODIFICATION refusal is not reported as never transmitted: the
+// refused attempt was sent, so "never sent" would be false (#760).
+func TestDoRequest_TokenFailureAfterAConcurrentModificationIsNotMarkedNotSent(t *testing.T) {
 	var tokenHits atomic.Int32
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if tokenHits.Add(1) > 1 {
@@ -487,8 +487,8 @@ func TestDoRequest_TokenFailureAfterAConcurrentModificationIsNotTransmitted(t *t
 	if tokenHits.Load() < 2 {
 		t.Fatalf("the retry never re-acquired the token (%d hits), so this is not the path under test: %v", tokenHits.Load(), err)
 	}
-	if !RequestNotTransmitted(err) {
-		t.Fatalf("a token failure after a refusal that applied nothing must report never-transmitted: %v", err)
+	if RequestNotTransmitted(err) {
+		t.Fatalf("a token failure after a transmitted attempt must not report never-transmitted: %v", err)
 	}
 }
 
@@ -541,6 +541,40 @@ func TestDoRequest_DoesNotRetryARefusalWithAnotherCode(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"error":{"code":400,"details":[{"@type":"type.googleapis.com/google.ads.googleads.v21.errors.GoogleAdsFailure","errors":[{"errorCode":{"databaseError":"CONCURRENT_MODIFICATION"}},{"errorCode":{"fieldError":"REQUIRED"}}]}]}}`)
+	}))
+	defer apiSrv.Close()
+
+	c := NewClient(testCreds(), testAccount(),
+		WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL), WithClock(fixedClock()),
+		withRetryBaseDelay(time.Millisecond))
+	if _, err := c.doRequest(context.Background(), http.MethodPost, "customers/1/adGroupAds:mutate", map[string]any{"x": 1}, false); err == nil {
+		t.Fatal("expected the 400, got nil")
+	}
+	if got := atomic.LoadInt32(&calls); got != 1 {
+		t.Errorf("server saw %d calls, want 1", got)
+	}
+}
+
+// TestDoRequest_DoesNotRetryARefusalAtTheCodeCap verifies a refusal whose code list reached the parse
+// cap is not retried, even when every kept code is CONCURRENT_MODIFICATION: a dropped code could be a
+// real problem with the request (#760).
+func TestDoRequest_DoesNotRetryARefusalAtTheCodeCap(t *testing.T) {
+	cm := `{"errorCode":{"databaseError":"CONCURRENT_MODIFICATION"}}`
+	errs := make([]string, 0, maxRetainedErrorCodes+1)
+	for i := 0; i < maxRetainedErrorCodes; i++ {
+		errs = append(errs, cm)
+	}
+	errs = append(errs, `{"errorCode":{"fieldError":"REQUIRED"}}`)
+	body := `{"error":{"code":400,"details":[{"@type":"type.googleapis.com/google.ads.googleads.v21.errors.GoogleAdsFailure","errors":[` + strings.Join(errs, ",") + `]}]}}`
+
+	var calls int32
+	tokenSrv := httptest.NewServer(http.HandlerFunc(tokenHandler))
+	defer tokenSrv.Close()
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, body)
 	}))
 	defer apiSrv.Close()
 
