@@ -2150,6 +2150,13 @@ connection to the pool, so a failed unlock strands it and blocks every future cl
 delete for that campaign. Pinned by
 `TestDeleteCampaign_ParticipatesInAdvisoryLockProtocol`.
 
+`AbandonCampaign` (#774) runs the same body (`retireCampaign`, which the source test above reads)
+with the opposite status guard: `abandonCampaignLockQuery` reads the row `FOR UPDATE OF c` and
+LEFT JOINs `campaign_jobs` on `job_id`, and `model.CampaignAbandonable` admits only an unresolved
+row whose job is terminal or gone. The join is LEFT because the retention sweep deletes old
+terminal jobs, and an inner join would make such a row unreadable (404) for good. Pinned by
+`TestAbandonCampaign_LocksRowAndReadsItsJob` and `TestCampaignAbandonable`.
+
 **Every release path spends a budget that is a term of the shutdown budget.** A campaign
 lock holds a pooled connection, and `pgxpool.Close` blocks until every checked-out
 connection is returned — so any unlock that outlives `Container.Close`'s wait pushes

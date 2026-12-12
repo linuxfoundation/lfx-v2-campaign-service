@@ -4985,6 +4985,139 @@ type DeleteCampaignUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// AbandonCampaignBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "BadRequest" error.
+type AbandonCampaignBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "Conflict" error.
+type AbandonCampaignConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AbandonCampaignServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type AbandonCampaignServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "Forbidden" error.
+type AbandonCampaignForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "IndexPending" error.
+type AbandonCampaignIndexPendingResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// AbandonCampaignIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "IndexRejected" error.
+type AbandonCampaignIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// AbandonCampaignInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "InternalServerError" error.
+type AbandonCampaignInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "NotFound" error.
+type AbandonCampaignNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type AbandonCampaignPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "PreconditionFailed" error.
+type AbandonCampaignPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "PreconditionRequired" error.
+type AbandonCampaignPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AbandonCampaignUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "Unauthorized" error.
+type AbandonCampaignUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetJobBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-job" endpoint HTTP response
 // body for the "BadRequest" error.
@@ -11845,6 +11978,146 @@ func NewDeleteCampaignUnauthorized(body *DeleteCampaignUnauthorizedResponseBody,
 	return v
 }
 
+// NewAbandonCampaignBadRequest builds a lfx-v2-campaign-service-briefs service
+// abandon-campaign endpoint BadRequest error.
+func NewAbandonCampaignBadRequest(body *AbandonCampaignBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignConflict builds a lfx-v2-campaign-service-briefs service
+// abandon-campaign endpoint Conflict error.
+func NewAbandonCampaignConflict(body *AbandonCampaignConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service abandon-campaign endpoint ServiceUnavailable error.
+func NewAbandonCampaignServiceUnavailable(body *AbandonCampaignServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignForbidden builds a lfx-v2-campaign-service-briefs service
+// abandon-campaign endpoint Forbidden error.
+func NewAbandonCampaignForbidden(body *AbandonCampaignForbiddenResponseBody) *lfxv2campaignservicebriefs.ForbiddenError {
+	v := &lfxv2campaignservicebriefs.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignIndexPending builds a lfx-v2-campaign-service-briefs
+// service abandon-campaign endpoint IndexPending error.
+func NewAbandonCampaignIndexPending(body *AbandonCampaignIndexPendingResponseBody) *lfxv2campaignservicebriefs.IndexPendingError {
+	v := &lfxv2campaignservicebriefs.IndexPendingError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		ID:      *body.ID,
+		Version: body.Version,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignIndexRejected builds a lfx-v2-campaign-service-briefs
+// service abandon-campaign endpoint IndexRejected error.
+func NewAbandonCampaignIndexRejected(body *AbandonCampaignIndexRejectedResponseBody) *lfxv2campaignservicebriefs.IndexRejectedError {
+	v := &lfxv2campaignservicebriefs.IndexRejectedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		ID:      *body.ID,
+		Version: body.Version,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignInternalServerError builds a
+// lfx-v2-campaign-service-briefs service abandon-campaign endpoint
+// InternalServerError error.
+func NewAbandonCampaignInternalServerError(body *AbandonCampaignInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignNotFound builds a lfx-v2-campaign-service-briefs service
+// abandon-campaign endpoint NotFound error.
+func NewAbandonCampaignNotFound(body *AbandonCampaignNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service abandon-campaign endpoint PayloadTooLarge error.
+func NewAbandonCampaignPayloadTooLarge(body *AbandonCampaignPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignPreconditionFailed builds a lfx-v2-campaign-service-briefs
+// service abandon-campaign endpoint PreconditionFailed error.
+func NewAbandonCampaignPreconditionFailed(body *AbandonCampaignPreconditionFailedResponseBody) *lfxv2campaignservicebriefs.PreconditionFailedError {
+	v := &lfxv2campaignservicebriefs.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignPreconditionRequired builds a
+// lfx-v2-campaign-service-briefs service abandon-campaign endpoint
+// PreconditionRequired error.
+func NewAbandonCampaignPreconditionRequired(body *AbandonCampaignPreconditionRequiredResponseBody) *lfxv2campaignservicebriefs.PreconditionRequiredError {
+	v := &lfxv2campaignservicebriefs.PreconditionRequiredError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAbandonCampaignUnauthorized builds a lfx-v2-campaign-service-briefs
+// service abandon-campaign endpoint Unauthorized error.
+func NewAbandonCampaignUnauthorized(body *AbandonCampaignUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetJobJobPollResponseOK builds a "lfx-v2-campaign-service-briefs" service
 // "get-job" endpoint result from a HTTP "OK" response.
 func NewGetJobJobPollResponseOK(body *GetJobResponseBody) *lfxv2campaignservicebriefs.JobPollResponse {
@@ -18194,6 +18467,161 @@ func ValidateDeleteCampaignPreconditionRequiredResponseBody(body *DeleteCampaign
 // ValidateDeleteCampaignUnauthorizedResponseBody runs the validations defined
 // on DeleteCampaignUnauthorizedResponseBody
 func ValidateDeleteCampaignUnauthorizedResponseBody(body *DeleteCampaignUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignBadRequestResponseBody runs the validations defined
+// on AbandonCampaignBadRequestResponseBody
+func ValidateAbandonCampaignBadRequestResponseBody(body *AbandonCampaignBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignConflictResponseBody runs the validations defined on
+// AbandonCampaignConflictResponseBody
+func ValidateAbandonCampaignConflictResponseBody(body *AbandonCampaignConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateAbandonCampaignServiceUnavailableResponseBody runs the validations
+// defined on AbandonCampaignServiceUnavailableResponseBody
+func ValidateAbandonCampaignServiceUnavailableResponseBody(body *AbandonCampaignServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignForbiddenResponseBody runs the validations defined on
+// AbandonCampaignForbiddenResponseBody
+func ValidateAbandonCampaignForbiddenResponseBody(body *AbandonCampaignForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignIndexPendingResponseBody runs the validations defined
+// on AbandonCampaignIndexPendingResponseBody
+func ValidateAbandonCampaignIndexPendingResponseBody(body *AbandonCampaignIndexPendingResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignIndexRejectedResponseBody runs the validations
+// defined on AbandonCampaignIndexRejectedResponseBody
+func ValidateAbandonCampaignIndexRejectedResponseBody(body *AbandonCampaignIndexRejectedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignInternalServerErrorResponseBody runs the validations
+// defined on AbandonCampaignInternalServerErrorResponseBody
+func ValidateAbandonCampaignInternalServerErrorResponseBody(body *AbandonCampaignInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignNotFoundResponseBody runs the validations defined on
+// AbandonCampaignNotFoundResponseBody
+func ValidateAbandonCampaignNotFoundResponseBody(body *AbandonCampaignNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignPayloadTooLargeResponseBody runs the validations
+// defined on AbandonCampaignPayloadTooLargeResponseBody
+func ValidateAbandonCampaignPayloadTooLargeResponseBody(body *AbandonCampaignPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignPreconditionFailedResponseBody runs the validations
+// defined on AbandonCampaignPreconditionFailedResponseBody
+func ValidateAbandonCampaignPreconditionFailedResponseBody(body *AbandonCampaignPreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignPreconditionRequiredResponseBody runs the validations
+// defined on AbandonCampaignPreconditionRequiredResponseBody
+func ValidateAbandonCampaignPreconditionRequiredResponseBody(body *AbandonCampaignPreconditionRequiredResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAbandonCampaignUnauthorizedResponseBody runs the validations defined
+// on AbandonCampaignUnauthorizedResponseBody
+func ValidateAbandonCampaignUnauthorizedResponseBody(body *AbandonCampaignUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

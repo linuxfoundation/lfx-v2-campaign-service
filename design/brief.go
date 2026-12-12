@@ -4180,6 +4180,35 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 	})
 
+	Method("abandon-campaign", func() {
+		Description("Abandon a campaign whose create was left UNRESOLVED (#774), so its slot can be created again. delete-campaign refuses such a row (409) because its status is a reconciliation marker ('pending', 'group_created' or 'unconfirmed'); this accepts ONLY such a row, and only once the job that claimed it has finished, so no create still owns it. A settled campaign, or one whose job is still queued or running, is refused with 409. global_marketing_ops only: the shared ad accounts hold every foundation's campaigns, so giving one up is an operations decision (403 otherwise, 503 when the role cannot be checked). Soft delete with If-Match, exactly as delete-campaign: the row keeps platform_campaign_id and result, so the upstream object stays traceable. LOCAL ONLY: nothing is changed on the ad platform, so whatever the failed create left there (a paused campaign with no ad, a campaign group) stays until someone removes it there. The next create on the slot then follows the usual rules: a versioned slot numbers past every version it has used, and new_version builds on the latest live campaign.")
+		Payload(func() {
+			bearerToken()
+			xSyncAttr()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			ifMatchAttr()
+			Required("project_id", "brief_id", "campaign_id")
+		})
+		commonBriefErrors()
+		indexWaitErrors()
+		Error("Forbidden", ForbiddenError, "The caller lacks global_marketing_ops")
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusNoContent)
+			briefErrorResponses()
+			indexWaitResponses()
+			Response("Forbidden", StatusForbidden)
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
 	Method("get-job", func() {
 		Description("Poll campaign-creation job status.")
 		Payload(func() {

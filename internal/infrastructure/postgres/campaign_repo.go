@@ -2197,6 +2197,15 @@ func hashCampaignID(id string) int64 {
 const deleteCampaignLockQuery = `SELECT status, version FROM campaigns
 	WHERE id=$1 AND brief_id=$2 AND project_id=$3 FOR UPDATE`
 
+// abandonCampaignLockQuery is deleteCampaignLockQuery for AbandonCampaign (#774): the same
+// FOR UPDATE read of the campaign row, plus whether it records a claiming job and that job's
+// status. The job is LEFT JOINed because the retention sweep deletes old terminal jobs, so an
+// absent job reads as finished (model.CampaignAbandonable). FOR UPDATE OF c locks only the
+// campaign row: the job row is read, not written.
+const abandonCampaignLockQuery = `SELECT c.status, c.version, c.job_id IS NOT NULL, j.status
+	FROM campaigns c LEFT JOIN campaign_jobs j ON j.id = c.job_id
+	WHERE c.id=$1 AND c.brief_id=$2 AND c.project_id=$3 FOR UPDATE OF c`
+
 // deleteCampaignSlotQuery reads the slot a campaign is on, so DeleteCampaign can take the slot
 // lock before its row lock. platform and variant never change after the row is written, so
 // reading them before the lock is safe.
@@ -2258,6 +2267,27 @@ const deleteCampaignQuery = `UPDATE campaigns SET status='deleted',
 // see model.CampaignStatusNeedsReconciliation), and domain.ErrPreconditionFailed on a
 // version mismatch.
 func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, id string, expectedVersion int64, by *model.Actor, indexPayload domain.CampaignIndexPayloadFunc) error {
+	return r.retireCampaign(ctx, projectID, briefID, id, expectedVersion, by, indexPayload, false)
+}
+
+// AbandonCampaign soft-deletes a campaign whose create was left unresolved (#774): its status is
+// a reconciliation marker and the job that claimed it has finished (model.CampaignAbandonable).
+// It is DeleteCampaign with the opposite status guard, and everything else the same: the advisory
+// lock, the slot lock before the row lock, the FOR UPDATE read, the version check, the soft
+// delete that keeps platform_campaign_id and result, and the index delete. Returns
+// domain.ErrConflict for a row that is settled or whose dispatch may still be running.
+func (r *CampaignRepo) AbandonCampaign(ctx context.Context, projectID, briefID, id string, expectedVersion int64, by *model.Actor, indexPayload domain.CampaignIndexPayloadFunc) error {
+	return r.retireCampaign(ctx, projectID, briefID, id, expectedVersion, by, indexPayload, true)
+}
+
+// retireCampaign is the soft delete behind DeleteCampaign and AbandonCampaign. abandon selects
+// the status guard: false admits only a settled row (model.CampaignStatusDeletable), true only an
+// unresolved row whose claiming job has finished (model.CampaignAbandonable).
+func (r *CampaignRepo) retireCampaign(ctx context.Context, projectID, briefID, id string, expectedVersion int64, by *model.Actor, indexPayload domain.CampaignIndexPayloadFunc, abandon bool) error {
+	op := "delete campaign"
+	if abandon {
+		op = "abandon campaign"
+	}
 	// Participate in the SAME advisory-lock protocol as ClaimCampaignVersion before
 	// taking the row lock. FOR UPDATE alone serializes this against the dispatch path
 	// (which UPDATEs the row) but NOT against an in-flight run-state toggle: a toggle
@@ -2275,7 +2305,7 @@ func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, i
 	// delete never had a stale ETag, it merely arrived mid-toggle.
 	conn, err := r.db.Acquire(ctx)
 	if err != nil {
-		return fmt.Errorf("delete campaign: acquire connection: %w", err)
+		return fmt.Errorf(op+": acquire connection: %w", err)
 	}
 	lockKey := hashCampaignID(id)
 	var acquired bool
@@ -2286,7 +2316,7 @@ func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, i
 		// destroy it instead — same reasoning as ClaimCampaignVersion.
 		closeLockConn(ctx, conn, id, "failed to close campaign connection after delete advisory lock acquire error")
 		conn.Release()
-		return fmt.Errorf("delete campaign: claim advisory lock: %w", lerr)
+		return fmt.Errorf(op+": claim advisory lock: %w", lerr)
 	}
 	if !acquired {
 		// Postgres answered, so nothing is stranded on this session: release, don't destroy.
@@ -2316,7 +2346,7 @@ func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, i
 	// it): the delete would wait for a connection that only it could free.
 	tx, err := conn.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("delete campaign: begin tx: %w", err)
+		return fmt.Errorf(op+": begin tx: %w", err)
 	}
 	// Roll back unless we explicitly commit. A no-op after a successful Commit
 	// (pgx returns ErrTxClosed, which we ignore) — this guards every error path.
@@ -2334,21 +2364,29 @@ func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, i
 		if errors.Is(serr, pgx.ErrNoRows) {
 			return domain.ErrNotFound
 		}
-		return fmt.Errorf("delete campaign: read slot: %w", serr)
+		return fmt.Errorf(op+": read slot: %w", serr)
 	}
 	if lerr := lockCampaignSlot(ctx, tx, briefID, model.Provider(slotPlatform), slotVariant); lerr != nil {
-		return fmt.Errorf("delete campaign: %w", lerr)
+		return fmt.Errorf(op+": %w", lerr)
 	}
 
 	var (
-		status  string
-		version int64
+		status    string
+		version   int64
+		hasJob    bool
+		jobStatus *string
 	)
-	if serr := tx.QueryRow(ctx, deleteCampaignLockQuery, id, briefID, projectID).Scan(&status, &version); serr != nil {
+	var serr error
+	if abandon {
+		serr = tx.QueryRow(ctx, abandonCampaignLockQuery, id, briefID, projectID).Scan(&status, &version, &hasJob, &jobStatus)
+	} else {
+		serr = tx.QueryRow(ctx, deleteCampaignLockQuery, id, briefID, projectID).Scan(&status, &version)
+	}
+	if serr != nil {
 		if errors.Is(serr, pgx.ErrNoRows) {
 			return domain.ErrNotFound
 		}
-		return fmt.Errorf("delete campaign: lock campaign: %w", serr)
+		return fmt.Errorf(op+": lock campaign: %w", serr)
 	}
 	// Already deleted reads as absent, matching GetCampaign — a second DELETE of the
 	// same campaign is a 404, not a silent success that would imply it deleted
@@ -2365,7 +2403,20 @@ func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, i
 	// no indication that a half-created one may already exist upstream. An unresolved row
 	// (a live/died dispatch claim, or a partial orphan) must be reconciled first. This
 	// mirrors the run-state toggle's refusal to act on an unreconciled row.
-	if !model.CampaignStatusDeletable(status) {
+	//
+	// Abandoning (#774) is the deliberate exception: it admits ONLY an unresolved row, and only
+	// once the job that claimed it has finished, so no dispatch still owns it. The row keeps its
+	// platform_campaign_id and result, which are what reconciling upstream needs.
+	if abandon {
+		var js *model.JobStatus
+		if jobStatus != nil {
+			s := model.JobStatus(*jobStatus)
+			js = &s
+		}
+		if !model.CampaignAbandonable(status, hasJob, js) {
+			return domain.ErrConflict
+		}
+	} else if !model.CampaignStatusDeletable(status) {
 		return domain.ErrConflict
 	}
 	// Version is checked AFTER the state guards so a caller holding a stale ETag for
@@ -2377,10 +2428,10 @@ func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, i
 
 	deletedBy, merr := marshalActor(by)
 	if merr != nil {
-		return fmt.Errorf("delete campaign: %w", merr)
+		return fmt.Errorf(op+": %w", merr)
 	}
 	if _, uerr := tx.Exec(ctx, deleteCampaignQuery, id, deletedBy); uerr != nil {
-		return fmt.Errorf("delete campaign: soft delete: %w", uerr)
+		return fmt.Errorf(op+": soft delete: %w", uerr)
 	}
 	// Enqueue the deletion to the index, just as every other write does. A nil
 	// indexPayload means the caller does not want this delete indexed; the write
@@ -2394,11 +2445,11 @@ func (r *CampaignRepo) DeleteCampaign(ctx context.Context, projectID, briefID, i
 			Status:    model.CampaignStatusDeleted,
 		}
 		if ierr := enqueueCampaignIndex(ctx, tx, deleted, indexPayload); ierr != nil {
-			return fmt.Errorf("delete campaign: %w", ierr)
+			return fmt.Errorf(op+": %w", ierr)
 		}
 	}
 	if cerr := tx.Commit(ctx); cerr != nil {
-		return fmt.Errorf("delete campaign: commit: %w", cerr)
+		return fmt.Errorf(op+": commit: %w", cerr)
 	}
 	return nil
 }

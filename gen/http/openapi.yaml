@@ -3148,6 +3148,139 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: abandon-campaign lfx-v2-campaign-service-briefs
+            description: 'Abandon a campaign whose create was left UNRESOLVED (#774), so its slot can be created again. delete-campaign refuses such a row (409) because its status is a reconciliation marker (''pending'', ''group_created'' or ''unconfirmed''); this accepts ONLY such a row, and only once the job that claimed it has finished, so no create still owns it. A settled campaign, or one whose job is still queued or running, is refused with 409. global_marketing_ops only: the shared ad accounts hold every foundation''s campaigns, so giving one up is an operations decision (403 otherwise, 503 when the role cannot be checked). Soft delete with If-Match, exactly as delete-campaign: the row keeps platform_campaign_id and result, so the upstream object stays traceable. LOCAL ONLY: nothing is changed on the ad platform, so whatever the failed create left there (a paused campaign with no ad, a campaign group) stays until someone removes it there. The next create on the slot then follows the usual rules: a versioned slot numbers past every version it has used, and new_version builds on the latest live campaign.'
+            operationId: lfx-v2-campaign-service-briefs#abandon-campaign
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  required: false
+                  type: string
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  required: false
+                  type: boolean
+                  default: false
+            responses:
+                "204":
+                    description: No Content response.
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "403":
+                    description: 'Forbidden: The caller lacks global_marketing_ops'
+                    schema:
+                        $ref: '#/definitions/ForbiddenError'
+                        required:
+                            - code
+                            - message
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    schema:
+                        $ref: '#/definitions/PreconditionFailedError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    schema:
+                        $ref: '#/definitions/PreconditionRequiredError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    schema:
+                        $ref: '#/definitions/IndexRejectedError'
+                        required:
+                            - code
+                            - message
+                            - id
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    schema:
+                        $ref: '#/definitions/IndexPendingError'
+                        required:
+                            - code
+                            - message
+                            - id
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/ad-strength:
         get:
             tags:

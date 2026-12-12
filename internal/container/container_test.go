@@ -230,6 +230,9 @@ func (stubCampaignRepo) VerifyClaimedVersion(context.Context, string, string, st
 func (stubCampaignRepo) DeleteCampaign(context.Context, string, string, string, int64, *model.Actor, domain.CampaignIndexPayloadFunc) error {
 	return nil
 }
+func (stubCampaignRepo) AbandonCampaign(context.Context, string, string, string, int64, *model.Actor, domain.CampaignIndexPayloadFunc) error {
+	return nil
+}
 func (stubCampaignRepo) ClaimCampaignVersion(context.Context, string, string, string, int64) (*model.Campaign, domain.CampaignLockToken, error) {
 	return nil, domain.CampaignLockToken{}, domain.ErrNotFound
 }

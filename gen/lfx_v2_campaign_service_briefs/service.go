@@ -1060,6 +1060,23 @@ type Service interface {
 	// the status-toggle endpoint to pause it first. A campaign that is
 	// mid-dispatch returns 409.
 	DeleteCampaign(context.Context, *DeleteCampaignPayload) (err error)
+	// Abandon a campaign whose create was left UNRESOLVED (#774), so its slot can
+	// be created again. delete-campaign refuses such a row (409) because its
+	// status is a reconciliation marker ('pending', 'group_created' or
+	// 'unconfirmed'); this accepts ONLY such a row, and only once the job that
+	// claimed it has finished, so no create still owns it. A settled campaign, or
+	// one whose job is still queued or running, is refused with 409.
+	// global_marketing_ops only: the shared ad accounts hold every foundation's
+	// campaigns, so giving one up is an operations decision (403 otherwise, 503
+	// when the role cannot be checked). Soft delete with If-Match, exactly as
+	// delete-campaign: the row keeps platform_campaign_id and result, so the
+	// upstream object stays traceable. LOCAL ONLY: nothing is changed on the ad
+	// platform, so whatever the failed create left there (a paused campaign with
+	// no ad, a campaign group) stays until someone removes it there. The next
+	// create on the slot then follows the usual rules: a versioned slot numbers
+	// past every version it has used, and new_version builds on the latest live
+	// campaign.
+	AbandonCampaign(context.Context, *AbandonCampaignPayload) (err error)
 	// Poll campaign-creation job status.
 	GetJob(context.Context, *GetJobPayload) (res *JobPollResponse, err error)
 	// Open an email-creation wizard session for a brief and return its progress
@@ -1123,7 +1140,27 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [45]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session"}
+var MethodNames = [46]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session"}
+
+// AbandonCampaignPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service abandon-campaign method.
+type AbandonCampaignPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+}
 
 type AdStrengthAd struct {
 	// Google's ad group id

@@ -189,6 +189,11 @@ func DeleteCampaignLfxV2CampaignServiceBriefsPath(projectID string, briefID stri
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v", projectID, briefID, campaignID)
 }
 
+// AbandonCampaignLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service abandon-campaign HTTP endpoint.
+func AbandonCampaignLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/abandon", projectID, briefID, campaignID)
+}
+
 // GetJobLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-job HTTP endpoint.
 func GetJobLfxV2CampaignServiceBriefsPath(projectID string, jobID string) string {
 	return fmt.Sprintf("/projects/%v/jobs/%v", projectID, jobID)

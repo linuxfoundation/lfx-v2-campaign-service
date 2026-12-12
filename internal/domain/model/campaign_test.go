@@ -164,6 +164,38 @@ func TestCampaignStatusDeletable(t *testing.T) {
 	}
 }
 
+// TestCampaignAbandonable pins which rows abandon-campaign may retire (#774): only an unresolved
+// row whose claiming job has finished, or was pruned (the retention sweep deletes terminal jobs
+// only). Every job status is classified from AllJobStatuses, so a status added later fails here
+// until it is placed deliberately.
+func TestCampaignAbandonable(t *testing.T) {
+	finished := map[JobStatus]bool{JobQueued: false, JobRunning: false, JobSucceeded: true, JobPartial: true, JobFailed: true}
+	for _, js := range AllJobStatuses {
+		want, ok := finished[js]
+		if !ok {
+			t.Fatalf("job status %q is not classified for abandoning", js)
+		}
+		for _, status := range []string{CampaignStatusPending, CampaignStatusGroupCreated, CampaignStatusUnconfirmed} {
+			s := js
+			if got := CampaignAbandonable(status, true, &s); got != want {
+				t.Errorf("CampaignAbandonable(%q, job %q) = %v, want %v", status, js, got, want)
+			}
+		}
+	}
+	if !CampaignAbandonable(CampaignStatusPending, true, nil) {
+		t.Error("a pending row whose job was pruned must be abandonable: only terminal jobs are pruned")
+	}
+	if CampaignAbandonable(CampaignStatusPending, false, nil) {
+		t.Error("a pending row with no job id must not be abandonable: nothing proves no dispatch owns it")
+	}
+	failed := JobFailed
+	for _, status := range []string{CampaignStatusCreated, CampaignStatusCreatedDegraded, CampaignRunActive, CampaignRunPaused, CampaignStatusDeleted, "something_new"} {
+		if CampaignAbandonable(status, true, &failed) {
+			t.Errorf("CampaignAbandonable(%q) = true, want false: only an unresolved row is abandoned; a settled one is deleted", status)
+		}
+	}
+}
+
 // TestCompareSettingsField_AbsentIsNeverAMatch is the rule the whole readback rests on: a
 // verdict of `match` requires BOTH sides to have been read. Absence on either side is
 // `unknown`, because agreement asserted from an observation nobody made is a fabricated

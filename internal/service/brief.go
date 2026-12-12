@@ -2192,6 +2192,41 @@ func (s *BriefService) deleteCampaign(ctx context.Context, p *briefs.DeleteCampa
 	return mapBriefErr(derr)
 }
 
+// AbandonCampaign implements abandon-campaign (#774): it soft-deletes a campaign whose create was
+// left unresolved, so its slot can be created again. See the repository's AbandonCampaign for the
+// guard and model.CampaignAbandonable for which rows qualify.
+func (s *BriefService) AbandonCampaign(ctx context.Context, p *briefs.AbandonCampaignPayload) error {
+	ctx, xs := s.withIndexSync(ctx, p != nil && p.XSync, "abandon-campaign")
+	if err := s.abandonCampaign(ctx, p); err != nil || xs == nil {
+		return err
+	}
+	return xs.finish(ctx, nil, p.CampaignID, nil)
+}
+
+func (s *BriefService) abandonCampaign(ctx context.Context, p *briefs.AbandonCampaignPayload) error {
+	_, campaignRepo, _, _, err := s.ready()
+	if err != nil {
+		return err
+	}
+	version, err := parseBriefIfMatch(p.IfMatch)
+	if err != nil {
+		return err
+	}
+	// Ops only, fail closed: the shared ad accounts hold every foundation's campaigns, and
+	// giving up on one decides what happens to something another team may be relying on.
+	if err := s.requireGlobalMarketingOps(ctx, p.ProjectID, "abandon-campaign",
+		&briefs.ConnServiceUnavailableError{Code: "503", Message: "could not verify the global_marketing_ops role that abandoning a campaign requires; retry"},
+		&briefs.ForbiddenError{Code: "403", Message: "abandoning a campaign requires global_marketing_ops"}); err != nil {
+		return err
+	}
+	aerr := campaignRepo.AbandonCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID, version,
+		attributedActor(ctx, "abandon campaign"), s.campaignIndexPayload(indexer.ActionDeleted))
+	if errors.Is(aerr, domain.ErrConflict) {
+		return &briefs.ConflictError{Code: "409", Message: "only a campaign whose create was left unresolved can be abandoned, and only once that create has finished; delete a completed campaign with delete-campaign, or retry once a create that is still running ends"}
+	}
+	return mapBriefErr(aerr)
+}
+
 func (s *BriefService) GetJob(ctx context.Context, p *briefs.GetJobPayload) (*briefs.JobPollResponse, error) {
 	_, _, jobRepo, _, err := s.ready()
 	if err != nil {

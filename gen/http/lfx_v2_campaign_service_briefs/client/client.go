@@ -162,6 +162,10 @@ type Client struct {
 	// delete-campaign endpoint.
 	DeleteCampaignDoer goahttp.Doer
 
+	// AbandonCampaign Doer is the HTTP client used to make requests to the
+	// abandon-campaign endpoint.
+	AbandonCampaignDoer goahttp.Doer
+
 	// GetJob Doer is the HTTP client used to make requests to the get-job endpoint.
 	GetJobDoer goahttp.Doer
 
@@ -254,6 +258,7 @@ func NewClient(
 		ToggleMetaAdSetStatusDoer:   doer,
 		ToggleMetaAdStatusDoer:      doer,
 		DeleteCampaignDoer:          doer,
+		AbandonCampaignDoer:         doer,
 		GetJobDoer:                  doer,
 		StartEmailWizardPlanDoer:    doer,
 		PlanEmailWizardDoer:         doer,
@@ -1130,6 +1135,30 @@ func (c *Client) DeleteCampaign() goa.Endpoint {
 		resp, err := c.DeleteCampaignDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "delete-campaign", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AbandonCampaign returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service abandon-campaign server.
+func (c *Client) AbandonCampaign() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAbandonCampaignRequest(c.encoder)
+		decodeResponse = DecodeAbandonCampaignResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAbandonCampaignRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AbandonCampaignDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "abandon-campaign", err)
 		}
 		return decodeResponse(resp)
 	}

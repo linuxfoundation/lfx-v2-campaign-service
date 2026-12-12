@@ -989,6 +989,10 @@ func (r *campaignEditRepo) DeleteCampaign(_ context.Context, _ string, _ string,
 	return nil
 }
 
+func (r *campaignEditRepo) AbandonCampaign(context.Context, string, string, string, int64, *model.Actor, domain.CampaignIndexPayloadFunc) error {
+	return nil
+}
+
 // UpdateCampaign must NOT wipe the stored config when the caller omits config, and it must
 // leave the run status untouched (the caller round-trips the CURRENT status on a name edit;
 // run-state changes go through the toggle, not this DB-only path).

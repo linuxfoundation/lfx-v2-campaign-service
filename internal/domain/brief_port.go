@@ -446,6 +446,18 @@ type CampaignWriter interface {
 	// rather than whoever last edited it; nil (an unauthenticated, system-initiated
 	// delete) leaves the column at its previous value rather than clearing it.
 	DeleteCampaign(ctx context.Context, projectID, briefID, id string, expectedVersion int64, by *model.Actor, indexPayload CampaignIndexPayloadFunc) error
+
+	// AbandonCampaign soft-deletes a campaign whose create was left UNRESOLVED (#774): its
+	// status is a reconciliation marker and the job that claimed it has finished
+	// (model.CampaignAbandonable). DeleteCampaign refuses exactly these rows, so without this a
+	// stranded orphan blocks its slot for good. Same locks, version gate, soft delete and
+	// index delete as DeleteCampaign; the row keeps platform_campaign_id and result. LOCAL
+	// ONLY: the upstream object is left as it is.
+	//
+	// Returns ErrNotFound if absent or already deleted, ErrConflict if the row is settled or
+	// its dispatch may still be running, ErrPreconditionFailed on a version mismatch, and
+	// ErrCampaignWriteInProgress while a toggle holds the campaign's claim.
+	AbandonCampaign(ctx context.Context, projectID, briefID, id string, expectedVersion int64, by *model.Actor, indexPayload CampaignIndexPayloadFunc) error
 }
 
 // SlotSeen is what a create read of its campaign slot before it claimed a version there, for

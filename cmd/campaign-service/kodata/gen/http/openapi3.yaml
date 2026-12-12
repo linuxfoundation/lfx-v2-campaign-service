@@ -4996,6 +4996,186 @@ paths:
                                 version: 4
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: abandon-campaign lfx-v2-campaign-service-briefs
+            description: 'Abandon a campaign whose create was left UNRESOLVED (#774), so its slot can be created again. delete-campaign refuses such a row (409) because its status is a reconciliation marker (''pending'', ''group_created'' or ''unconfirmed''); this accepts ONLY such a row, and only once the job that claimed it has finished, so no create still owns it. A settled campaign, or one whose job is still queued or running, is refused with 409. global_marketing_ops only: the shared ad accounts hold every foundation''s campaigns, so giving one up is an operations decision (403 otherwise, 503 when the role cannot be checked). Soft delete with If-Match, exactly as delete-campaign: the row keeps platform_campaign_id and result, so the upstream object stays traceable. LOCAL ONLY: nothing is changed on the ad platform, so whatever the failed create left there (a paused campaign with no ad, a campaign group) stays until someone removes it there. The next create on the slot then follows the usual rules: a versioned slot numbers past every version it has used, and new_version builds on the latest live campaign.'
+            operationId: lfx-v2-campaign-service-briefs#abandon-campaign
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 8b6671b8-cb19-431c-b9b1-fd653e795a94
+                    format: uuid
+                  example: 8b6671b8-cb19-431c-b9b1-fd653e795a94
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 358fd2a4-9bcb-41df-93a6-1b9e85c1283a
+                    format: uuid
+                  example: 358fd2a4-9bcb-41df-93a6-1b9e85c1283a
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  schema:
+                    type: string
+                    description: If-Match header carrying the current ETag/version
+                    example: "3"
+                  example: "3"
+                - name: X-Sync
+                  in: header
+                  description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                  schema:
+                    type: boolean
+                    description: Answer only after the search index confirms this write's updates, waiting at most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the response as without it, when the service does not deliver to the indexer over request/reply, has no indexer service token, or has indexing disabled.
+                    default: false
+                    example: true
+                  example: true
+            responses:
+                "204":
+                    description: No Content response.
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller lacks global_marketing_ops'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PreconditionFailedError'
+                            example:
+                                code: "412"
+                                message: The supplied ETag does not match the current version.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PreconditionRequiredError'
+                            example:
+                                code: "428"
+                                message: An If-Match header is required.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "502":
+                    description: 'IndexRejected: Saved, but the search index rejected the update; it will not be retried'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexRejectedError'
+                            example:
+                                code: "502"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: 'saved, but the search index rejected the update: ERROR: rejected: index: missing object_id; it will not be retried'
+                                version: 4
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+                "504":
+                    description: 'IndexPending: Saved, but the search index did not confirm the update in time; it will appear later'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IndexPendingError'
+                            example:
+                                code: "504"
+                                id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
+                                message: saved, but the search index did not confirm the update within 10s; it will appear shortly
+                                version: 4
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/ad-strength:
         get:
             tags:

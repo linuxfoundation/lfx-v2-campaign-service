@@ -620,6 +620,27 @@ func CampaignStatusDeletable(status string) bool {
 	}
 }
 
+// CampaignAbandonable reports whether a campaign row may be ABANDONED (#774): soft-deleted
+// although its status is an unresolved reconciliation marker, because an operator has decided
+// to give up on it. The two conditions keep it to rows nothing is still working on:
+//
+//   - status is one of the reconciliation markers (CampaignStatusNeedsReconciliation). A settled
+//     row is deleted with delete-campaign instead, and an unknown status fails closed.
+//   - the job that claimed the row has finished. hasJob is whether the row records a job id;
+//     jobStatus is that job's status, or nil when the job row no longer exists. The retention
+//     sweep deletes only terminal jobs (pruneTerminalJobsQuery), so an absent job has
+//     finished. A row with no job id at all is refused: nothing then proves no dispatch owns it.
+//
+// A queued or running job may still be creating the campaign upstream, and releasing its slot
+// would let a second create pay for a duplicate, so it is refused. The stuck-job sweep
+// (FailStuckJobs) moves a job whose worker died to 'failed', after which its row qualifies.
+func CampaignAbandonable(status string, hasJob bool, jobStatus *JobStatus) bool {
+	if !CampaignStatusNeedsReconciliation(status) || !hasJob {
+		return false
+	}
+	return jobStatus == nil || jobStatus.Terminal()
+}
+
 // MetricsWindow is a platform-agnostic reporting window for a live metrics read. It is a
 // closed vocabulary (not a platform-defined literal) so the API surface never leaks one
 // platform's dialect — each MetricsReader adapter maps these values to its own platform's

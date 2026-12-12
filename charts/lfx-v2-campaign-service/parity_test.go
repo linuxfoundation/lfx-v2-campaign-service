@@ -885,6 +885,10 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// set — it changes what a live campaign pays per click — and is pinned for the budget
 		// row's reason.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/bid", true},
+		// abandon-campaign (#774) retires an unresolved create's row so its slot can be created
+		// again. It inherits the briefs match and the campaign_manager rule (the service adds the
+		// global_marketing_ops check); this row fails if a narrowing drops it.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/abandon", true},
 		// The LinkedIn targeting update (#666, update-campaign-targeting) replaces a live campaign's
 		// audience. It inherits the briefs match and the campaign_manager rule (its segment facets
 		// are ops-gated in the service); this row fails if a narrowing drops it.

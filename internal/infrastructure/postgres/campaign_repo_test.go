@@ -344,6 +344,22 @@ func TestDeleteCampaign_LocksRowBeforeGuards(t *testing.T) {
 		"the locking read must fetch status and version so both guards are evaluated against the locked row")
 }
 
+// TestAbandonCampaign_LocksRowAndReadsItsJob pins abandonCampaignLockQuery (#774): it takes the
+// same FOR UPDATE lock on the campaign row as the delete read, scoped to the campaign so the
+// job row is only read, and it LEFT JOINs the job so a job the retention sweep removed reads as
+// absent (finished) instead of dropping the campaign row from the result, which would answer 404.
+func TestAbandonCampaign_LocksRowAndReadsItsJob(t *testing.T) {
+	q := strings.ToUpper(normalizeWS(abandonCampaignLockQuery))
+	require.Contains(t, q, "FOR UPDATE OF C",
+		"the abandon read must lock the campaign row, as the delete read does, and only that row")
+	require.Contains(t, q, "SELECT C.STATUS, C.VERSION",
+		"the guards and the version check must read the locked row")
+	require.Contains(t, q, "LEFT JOIN CAMPAIGN_JOBS",
+		"an inner join would make a campaign whose job was pruned unreadable, so it could never be abandoned")
+	require.Contains(t, q, "C.JOB_ID IS NOT NULL",
+		"a row with no job id must be told apart from one whose job was pruned")
+}
+
 // TestMigration000014_GuardChecksIndexDefinition pins that the drop-guard verifies the
 // replacement index's DEFINITION and not merely its name.
 //
@@ -419,9 +435,9 @@ func TestDeleteCampaign_ParticipatesInAdvisoryLockProtocol(t *testing.T) {
 	src, err := os.ReadFile("campaign_repo.go")
 	require.NoError(t, err)
 
-	const start = "func (r *CampaignRepo) DeleteCampaign("
+	const start = "func (r *CampaignRepo) retireCampaign("
 	i := strings.Index(string(src), start)
-	require.NotEqual(t, -1, i, "DeleteCampaign not found; update this test if the method was renamed")
+	require.NotEqual(t, -1, i, "retireCampaign (the body behind DeleteCampaign and AbandonCampaign) not found; update this test if it was renamed")
 	body := string(src)[i:]
 	// Bound the body at the next top-level func so later methods cannot satisfy these
 	// assertions on DeleteCampaign's behalf.

@@ -2414,6 +2414,69 @@ func BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectI
 	return v, nil
 }
 
+// BuildAbandonCampaignPayload builds the payload for the
+// lfx-v2-campaign-service-briefs abandon-campaign endpoint from CLI flags.
+func BuildAbandonCampaignPayload(lfxV2CampaignServiceBriefsAbandonCampaignProjectID *string, lfxV2CampaignServiceBriefsAbandonCampaignBriefID *string, lfxV2CampaignServiceBriefsAbandonCampaignCampaignID *string, lfxV2CampaignServiceBriefsAbandonCampaignBearerToken *string, lfxV2CampaignServiceBriefsAbandonCampaignIfMatch *string, lfxV2CampaignServiceBriefsAbandonCampaignXSync string) (*lfxv2campaignservicebriefs.AbandonCampaignPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsAbandonCampaignProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsAbandonCampaignProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsAbandonCampaignBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsAbandonCampaignBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsAbandonCampaignCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsAbandonCampaignCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsAbandonCampaignBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsAbandonCampaignBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsAbandonCampaignIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsAbandonCampaignIfMatch
+		}
+	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsAbandonCampaignXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
+	v := &lfxv2campaignservicebriefs.AbandonCampaignPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+	v.XSync = xSync
+
+	return v, nil
+}
+
 // BuildGetJobPayload builds the payload for the lfx-v2-campaign-service-briefs
 // get-job endpoint from CLI flags.
 func BuildGetJobPayload(lfxV2CampaignServiceBriefsGetJobProjectID *string, lfxV2CampaignServiceBriefsGetJobJobID *string, lfxV2CampaignServiceBriefsGetJobBearerToken *string) (*lfxv2campaignservicebriefs.GetJobPayload, error) {

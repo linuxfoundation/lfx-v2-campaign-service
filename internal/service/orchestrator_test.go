@@ -844,13 +844,27 @@ func (r *fakeCampaignRepo) ReleaseCampaignLockAfterCooldown(domain.CampaignLockT
 // the version check, and finally a status flip to 'deleted' that leaves the row in
 // place (so a re-dispatch to the same pair can claim the freed slot).
 func (r *fakeCampaignRepo) DeleteCampaign(_ context.Context, _, _, campaignID string, expectedVersion int64, _ *model.Actor, _ domain.CampaignIndexPayloadFunc) error {
+	return r.retire(campaignID, expectedVersion, func(c *model.Campaign) bool { return c.Status != model.CampaignStatusPending })
+}
+
+// AbandonCampaign mirrors the repository's guard (#774): only an unresolved row, and only when it
+// records a job. The fake keeps no job rows, so every recorded job reads as finished (pruned).
+func (r *fakeCampaignRepo) AbandonCampaign(_ context.Context, _, _, campaignID string, expectedVersion int64, _ *model.Actor, _ domain.CampaignIndexPayloadFunc) error {
+	return r.retire(campaignID, expectedVersion, func(c *model.Campaign) bool {
+		return model.CampaignAbandonable(c.Status, c.JobID != nil && *c.JobID != "", nil)
+	})
+}
+
+// retire is the fake soft delete behind DeleteCampaign and AbandonCampaign; allowed is the status
+// guard, ErrConflict when it refuses.
+func (r *fakeCampaignRepo) retire(campaignID string, expectedVersion int64, allowed func(*model.Campaign) bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c, ok := r.byID[campaignID]
 	if !ok || c.Status == model.CampaignStatusDeleted {
 		return domain.ErrNotFound
 	}
-	if c.Status == model.CampaignStatusPending {
+	if !allowed(c) {
 		return domain.ErrConflict
 	}
 	if c.Version != expectedVersion {

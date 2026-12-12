@@ -52,6 +52,7 @@ type Endpoints struct {
 	ToggleMetaAdSetStatus   goa.Endpoint
 	ToggleMetaAdStatus      goa.Endpoint
 	DeleteCampaign          goa.Endpoint
+	AbandonCampaign         goa.Endpoint
 	GetJob                  goa.Endpoint
 	StartEmailWizardPlan    goa.Endpoint
 	PlanEmailWizard         goa.Endpoint
@@ -105,6 +106,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ToggleMetaAdSetStatus:   NewToggleMetaAdSetStatusEndpoint(s, a.JWTAuth),
 		ToggleMetaAdStatus:      NewToggleMetaAdStatusEndpoint(s, a.JWTAuth),
 		DeleteCampaign:          NewDeleteCampaignEndpoint(s, a.JWTAuth),
+		AbandonCampaign:         NewAbandonCampaignEndpoint(s, a.JWTAuth),
 		GetJob:                  NewGetJobEndpoint(s, a.JWTAuth),
 		StartEmailWizardPlan:    NewStartEmailWizardPlanEndpoint(s, a.JWTAuth),
 		PlanEmailWizard:         NewPlanEmailWizardEndpoint(s, a.JWTAuth),
@@ -156,6 +158,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ToggleMetaAdSetStatus = m(e.ToggleMetaAdSetStatus)
 	e.ToggleMetaAdStatus = m(e.ToggleMetaAdStatus)
 	e.DeleteCampaign = m(e.DeleteCampaign)
+	e.AbandonCampaign = m(e.AbandonCampaign)
 	e.GetJob = m(e.GetJob)
 	e.StartEmailWizardPlan = m(e.StartEmailWizardPlan)
 	e.PlanEmailWizard = m(e.PlanEmailWizard)
@@ -996,6 +999,29 @@ func NewDeleteCampaignEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.En
 			return nil, err
 		}
 		return nil, s.DeleteCampaign(ctx, p)
+	}
+}
+
+// NewAbandonCampaignEndpoint returns an endpoint function that calls the
+// method "abandon-campaign" of service "lfx-v2-campaign-service-briefs".
+func NewAbandonCampaignEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AbandonCampaignPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.AbandonCampaign(ctx, p)
 	}
 }
 

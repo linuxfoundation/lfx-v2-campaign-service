@@ -4985,6 +4985,139 @@ type DeleteCampaignUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// AbandonCampaignBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "BadRequest" error.
+type AbandonCampaignBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "Conflict" error.
+type AbandonCampaignConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AbandonCampaignServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type AbandonCampaignServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "Forbidden" error.
+type AbandonCampaignForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "IndexPending" error.
+type AbandonCampaignIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// AbandonCampaignIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "IndexRejected" error.
+type AbandonCampaignIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// AbandonCampaignInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "InternalServerError" error.
+type AbandonCampaignInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "NotFound" error.
+type AbandonCampaignNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type AbandonCampaignPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "PreconditionFailed" error.
+type AbandonCampaignPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "PreconditionRequired" error.
+type AbandonCampaignPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AbandonCampaignUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint HTTP
+// response body for the "Unauthorized" error.
+type AbandonCampaignUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetJobBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-job" endpoint HTTP response
 // body for the "BadRequest" error.
@@ -11619,6 +11752,143 @@ func NewDeleteCampaignUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.U
 	return body
 }
 
+// NewAbandonCampaignBadRequestResponseBody builds the HTTP response body from
+// the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *AbandonCampaignBadRequestResponseBody {
+	body := &AbandonCampaignBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignConflictResponseBody builds the HTTP response body from
+// the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *AbandonCampaignConflictResponseBody {
+	body := &AbandonCampaignConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewAbandonCampaignServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *AbandonCampaignServiceUnavailableResponseBody {
+	body := &AbandonCampaignServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignForbiddenResponseBody builds the HTTP response body from
+// the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignForbiddenResponseBody(res *lfxv2campaignservicebriefs.ForbiddenError) *AbandonCampaignForbiddenResponseBody {
+	body := &AbandonCampaignForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignIndexPendingResponseBody builds the HTTP response body
+// from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *AbandonCampaignIndexPendingResponseBody {
+	body := &AbandonCampaignIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewAbandonCampaignIndexRejectedResponseBody builds the HTTP response body
+// from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *AbandonCampaignIndexRejectedResponseBody {
+	body := &AbandonCampaignIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewAbandonCampaignInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *AbandonCampaignInternalServerErrorResponseBody {
+	body := &AbandonCampaignInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignNotFoundResponseBody builds the HTTP response body from
+// the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *AbandonCampaignNotFoundResponseBody {
+	body := &AbandonCampaignNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *AbandonCampaignPayloadTooLargeResponseBody {
+	body := &AbandonCampaignPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignPreconditionFailedResponseBody builds the HTTP response
+// body from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *AbandonCampaignPreconditionFailedResponseBody {
+	body := &AbandonCampaignPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignPreconditionRequiredResponseBody builds the HTTP response
+// body from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *AbandonCampaignPreconditionRequiredResponseBody {
+	body := &AbandonCampaignPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAbandonCampaignUnauthorizedResponseBody builds the HTTP response body
+// from the result of the "abandon-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAbandonCampaignUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *AbandonCampaignUnauthorizedResponseBody {
+	body := &AbandonCampaignUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetJobBadRequestResponseBody builds the HTTP response body from the
 // result of the "get-job" endpoint of the "lfx-v2-campaign-service-briefs"
 // service.
@@ -12822,6 +13092,20 @@ func NewToggleMetaAdStatusPayload(body *ToggleMetaAdStatusRequestBody, projectID
 // delete-campaign endpoint payload.
 func NewDeleteCampaignPayload(projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.DeleteCampaignPayload {
 	v := &lfxv2campaignservicebriefs.DeleteCampaignPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+	v.XSync = xSync
+
+	return v
+}
+
+// NewAbandonCampaignPayload builds a lfx-v2-campaign-service-briefs service
+// abandon-campaign endpoint payload.
+func NewAbandonCampaignPayload(projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.AbandonCampaignPayload {
+	v := &lfxv2campaignservicebriefs.AbandonCampaignPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID

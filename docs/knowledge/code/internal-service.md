@@ -2053,6 +2053,22 @@ statement (and the claim INSERTs rather than updates, so there is no row conflic
 serialize on) — deleting under an in-flight dispatch could let a concurrent claim
 double-create upstream.
 
+## Campaign abandon (#774)
+
+`BriefService.AbandonCampaign` (backing `POST .../campaigns/{id}/abandon`, `If-Match` required,
+`global_marketing_ops` only through `requireGlobalMarketingOps`) is the way out for the row the
+delete refuses: a create that failed after the platform made something leaves a retained orphan
+(`pending`, `group_created` or `unconfirmed`, usually with `platform_campaign_id` set). Until it
+is resolved the slot is stuck: a plain create re-claims that version and answers
+"reconciliation required", a `new_version` create answers the same because the latest campaign
+is unfinished, and delete-campaign returns 409. `CampaignRepository.AbandonCampaign` soft-deletes
+the row under `model.CampaignAbandonable`, which admits only an unresolved row whose claiming job
+has finished (or was pruned, since retention deletes terminal jobs only), so no running create
+loses its claim. Everything else is the delete's: locks, version gate, soft delete that keeps
+`platform_campaign_id` and `result`, and the index delete. Like delete, it never contacts the
+platform. The next create then numbers past every used version
+(`TestOrchestrator_AbandoningAnOrphanLetsNewVersionCreateTheNextSlot`).
+
 ## FetchEventURL does not consult the repositories
 
 `event_url.go` holds the one brief-service handler that does not call `ready()`. It needs

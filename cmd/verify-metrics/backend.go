@@ -187,6 +187,10 @@ func (*readOnlyCampaigns) DeleteCampaign(context.Context, string, string, string
 	return errReadOnly
 }
 
+func (*readOnlyCampaigns) AbandonCampaign(context.Context, string, string, string, int64, *model.Actor, domain.CampaignIndexPayloadFunc) error {
+	return errReadOnly
+}
+
 // recordingDecryptor decrypts exactly as the wrapped encryptor does and records every value of
 // the plaintext in the secret set, so whatever credential the dispatcher actually used is
 // scrubbed from all output. Encrypt is refused: nothing in a read needs it.

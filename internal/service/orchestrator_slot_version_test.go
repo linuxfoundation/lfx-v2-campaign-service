@@ -325,3 +325,42 @@ func TestOrchestrator_NewVersionOnAnUnfinishedSlotDoesNotReclaimItOnceDeleted(t 
 		t.Errorf("result = %s, want it reported as skipped", j.Result)
 	}
 }
+
+// #774, the KubeCon EU 2027 case: slot 2 is an orphan, a 'pending' row that recorded its upstream
+// id when its create failed after the campaign was made, and its job has finished. While it is
+// there new_version is refused without dispatching. Abandoning it retires the row, and the next
+// new_version creates slot 3: slot 2 is skipped because the orphan upstream still holds the "-2"
+// name. (This fake keeps one live row per slot, so the finished slot 1 the real brief also holds
+// is not modelled; TestOrchestrator_NewVersionSkipsADeletedCampaignsSlotVersion covers numbering
+// past a retired version with slot 1 live.)
+func TestOrchestrator_AbandoningAnOrphanLetsNewVersionCreateTheNextSlot(t *testing.T) {
+	jobs := newFakeJobRepo()
+	camps := &fakeCampaignRepo{}
+	job := "job-failed"
+	orphan := &model.Campaign{
+		ID: "row-2", ProjectID: "cncf", BriefID: "b1", Platform: model.ProviderGoogleAds,
+		Variant: model.VariantDefault, SlotVersion: 2, PlatformCampaignID: "pc-orphan",
+		Status: model.CampaignStatusPending, JobID: &job, Version: 1,
+	}
+	camps.storeRow(orphan)
+	camps.byID = map[string]*model.Campaign{orphan.ID: orphan}
+	disp := &slotRecordingDispatcher{}
+	orch := NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: disp})
+
+	blocked := startAndWait(t, orch, jobs, newVersionSaw(2))
+	if !strings.Contains(string(blocked.Result), "reconciliation required") || len(disp.seen()) != 0 {
+		t.Fatalf("result = %s, dispatched %v: an unresolved slot 2 must block new_version without dispatching", blocked.Result, disp.seen())
+	}
+
+	if err := camps.AbandonCampaign(context.Background(), "cncf", "b1", "row-2", 1, nil, nil); err != nil {
+		t.Fatalf("AbandonCampaign: %v", err)
+	}
+
+	j := startAndWait(t, orch, jobs, newVersionSaw(1))
+	if j.Status != model.JobSucceeded {
+		t.Fatalf("status = %s (%s), want succeeded", j.Status, j.Result)
+	}
+	if got := disp.seen(); len(got) != 1 || got[0] != 3 {
+		t.Fatalf("dispatcher saw slot versions %v, want [3]: the abandoned orphan keeps slot 2's upstream name", got)
+	}
+}

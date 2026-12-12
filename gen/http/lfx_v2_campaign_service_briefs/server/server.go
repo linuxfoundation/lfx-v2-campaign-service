@@ -56,6 +56,7 @@ type Server struct {
 	ToggleMetaAdSetStatus   http.Handler
 	ToggleMetaAdStatus      http.Handler
 	DeleteCampaign          http.Handler
+	AbandonCampaign         http.Handler
 	GetJob                  http.Handler
 	StartEmailWizardPlan    http.Handler
 	PlanEmailWizard         http.Handler
@@ -130,6 +131,7 @@ func New(
 			{"ToggleMetaAdSetStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/status"},
 			{"ToggleMetaAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/status"},
 			{"DeleteCampaign", "DELETE", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}"},
+			{"AbandonCampaign", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon"},
 			{"GetJob", "GET", "/projects/{project_id}/jobs/{job_id}"},
 			{"StartEmailWizardPlan", "POST", "/projects/{project_id}/briefs/{brief_id}/wizard/plan-start"},
 			{"PlanEmailWizard", "POST", "/projects/{project_id}/briefs/{brief_id}/wizard/plan"},
@@ -176,6 +178,7 @@ func New(
 		ToggleMetaAdSetStatus:   NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleMetaAdStatus:      NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
 		DeleteCampaign:          NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
+		AbandonCampaign:         NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
 		GetJob:                  NewGetJobHandler(e.GetJob, mux, decoder, encoder, errhandler, formatter),
 		StartEmailWizardPlan:    NewStartEmailWizardPlanHandler(e.StartEmailWizardPlan, mux, decoder, encoder, errhandler, formatter),
 		PlanEmailWizard:         NewPlanEmailWizardHandler(e.PlanEmailWizard, mux, decoder, encoder, errhandler, formatter),
@@ -229,6 +232,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ToggleMetaAdSetStatus = m(s.ToggleMetaAdSetStatus)
 	s.ToggleMetaAdStatus = m(s.ToggleMetaAdStatus)
 	s.DeleteCampaign = m(s.DeleteCampaign)
+	s.AbandonCampaign = m(s.AbandonCampaign)
 	s.GetJob = m(s.GetJob)
 	s.StartEmailWizardPlan = m(s.StartEmailWizardPlan)
 	s.PlanEmailWizard = m(s.PlanEmailWizard)
@@ -282,6 +286,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountToggleMetaAdSetStatusHandler(mux, h.ToggleMetaAdSetStatus)
 	MountToggleMetaAdStatusHandler(mux, h.ToggleMetaAdStatus)
 	MountDeleteCampaignHandler(mux, h.DeleteCampaign)
+	MountAbandonCampaignHandler(mux, h.AbandonCampaign)
 	MountGetJobHandler(mux, h.GetJob)
 	MountStartEmailWizardPlanHandler(mux, h.StartEmailWizardPlan)
 	MountPlanEmailWizardHandler(mux, h.PlanEmailWizard)
@@ -2220,6 +2225,60 @@ func NewDeleteCampaignHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "delete-campaign")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountAbandonCampaignHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "abandon-campaign" endpoint.
+func MountAbandonCampaignHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon", f)
+}
+
+// NewAbandonCampaignHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "abandon-campaign" endpoint.
+func NewAbandonCampaignHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeAbandonCampaignRequest(mux, decoder)
+		encodeResponse = EncodeAbandonCampaignResponse(encoder)
+		encodeError    = EncodeAbandonCampaignError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "abandon-campaign")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {
