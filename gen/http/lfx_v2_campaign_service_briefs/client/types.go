@@ -1482,6 +1482,29 @@ type GetKeywordTargetingResponseBody struct {
 	Revision *string `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
 }
 
+// GetCampaignAdStrengthResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body.
+type GetCampaignAdStrengthResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// When the platform was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// Every ENABLED or PAUSED ad in the campaign's ENABLED or PAUSED ad groups,
+	// ordered by ad group then ad id; at most 50.
+	Ads []*AdStrengthAdResponseBody `form:"ads,omitempty" json:"ads,omitempty" xml:"ads,omitempty"`
+	// Performance Max only: every ENABLED or PAUSED asset group, by id; at most
+	// 50. Empty for any other campaign type.
+	AssetGroups []*AdStrengthAssetGroupResponseBody `form:"asset_groups,omitempty" json:"asset_groups,omitempty" xml:"asset_groups,omitempty"`
+	// True when the campaign holds more than 50 ads or 50 asset groups and the
+	// extra ones are not listed.
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
 // RemoveKeywordTargetingResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-keyword-targeting" endpoint
 // HTTP response body.
@@ -4285,6 +4308,79 @@ type GetKeywordTargetingUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignAdStrengthBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetCampaignAdStrengthBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAdStrengthConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "Conflict" error.
+type GetCampaignAdStrengthConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignAdStrengthServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignAdStrengthServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAdStrengthInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetCampaignAdStrengthInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAdStrengthNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "NotFound" error.
+type GetCampaignAdStrengthNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAdStrengthPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignAdStrengthPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAdStrengthUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetCampaignAdStrengthUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // RemoveKeywordTargetingBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-keyword-targeting" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -5955,6 +6051,40 @@ type KeywordTargetingEntryResponseBody struct {
 	// X only: the keyword targeting type X reports (BROAD_KEYWORD, PHRASE_KEYWORD,
 	// EXACT_KEYWORD or UNORDERED_KEYWORD). Absent on Reddit.
 	MatchType *string `form:"match_type,omitempty" json:"match_type,omitempty" xml:"match_type,omitempty"`
+}
+
+// AdStrengthAdResponseBody is used to define fields on response body types.
+type AdStrengthAdResponseBody struct {
+	// Google's ad group id
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// The ad group's name as Google holds it
+	AdGroupName *string `form:"ad_group_name,omitempty" json:"ad_group_name,omitempty" xml:"ad_group_name,omitempty"`
+	// Google's ad id
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// Google's ad type, verbatim (e.g. RESPONSIVE_SEARCH_AD,
+	// RESPONSIVE_DISPLAY_AD, DEMAND_GEN_MULTI_ASSET_AD)
+	AdType *string `form:"ad_type,omitempty" json:"ad_type,omitempty" xml:"ad_type,omitempty"`
+	// The ad's status on Google: ENABLED or PAUSED
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Google's Ad Strength. ABSENT when Google returned no rating, which means not
+	// rated, never POOR. Ad types Google does not rate report UNSPECIFIED.
+	AdStrength *string `form:"ad_strength,omitempty" json:"ad_strength,omitempty" xml:"ad_strength,omitempty"`
+	// Google's own suggestions for raising the rating, in Google's order and
+	// wording (at most 20). Empty when it has none.
+	ActionItems []string `form:"action_items,omitempty" json:"action_items,omitempty" xml:"action_items,omitempty"`
+}
+
+// AdStrengthAssetGroupResponseBody is used to define fields on response body
+// types.
+type AdStrengthAssetGroupResponseBody struct {
+	// Google's asset group id
+	AssetGroupID *string `form:"asset_group_id,omitempty" json:"asset_group_id,omitempty" xml:"asset_group_id,omitempty"`
+	// The asset group's name as Google holds it
+	AssetGroupName *string `form:"asset_group_name,omitempty" json:"asset_group_name,omitempty" xml:"asset_group_name,omitempty"`
+	// The asset group's status on Google: ENABLED or PAUSED
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Google's Ad Strength for the asset group; absent when not rated.
+	AdStrength *string `form:"ad_strength,omitempty" json:"ad_strength,omitempty" xml:"ad_strength,omitempty"`
 }
 
 // KeywordTargetingRemovalResultResponseBody is used to define fields on
@@ -10815,6 +10945,119 @@ func NewGetKeywordTargetingUnauthorized(body *GetKeywordTargetingUnauthorizedRes
 	return v
 }
 
+// NewGetCampaignAdStrengthCampaignAdStrengthOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// result from a HTTP "OK" response.
+func NewGetCampaignAdStrengthCampaignAdStrengthOK(body *GetCampaignAdStrengthResponseBody) *lfxv2campaignservicebriefs.CampaignAdStrength {
+	v := &lfxv2campaignservicebriefs.CampaignAdStrength{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		ReadAt:             *body.ReadAt,
+		Truncated:          *body.Truncated,
+	}
+	v.Ads = make([]*lfxv2campaignservicebriefs.AdStrengthAd, len(body.Ads))
+	for i, val := range body.Ads {
+		if val == nil {
+			v.Ads[i] = nil
+			continue
+		}
+		v.Ads[i] = unmarshalAdStrengthAdResponseBodyToLfxv2campaignservicebriefsAdStrengthAd(val)
+	}
+	v.AssetGroups = make([]*lfxv2campaignservicebriefs.AdStrengthAssetGroup, len(body.AssetGroups))
+	for i, val := range body.AssetGroups {
+		if val == nil {
+			v.AssetGroups[i] = nil
+			continue
+		}
+		v.AssetGroups[i] = unmarshalAdStrengthAssetGroupResponseBodyToLfxv2campaignservicebriefsAdStrengthAssetGroup(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignAdStrengthBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-campaign-ad-strength endpoint BadRequest error.
+func NewGetCampaignAdStrengthBadRequest(body *GetCampaignAdStrengthBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAdStrengthConflict builds a lfx-v2-campaign-service-briefs
+// service get-campaign-ad-strength endpoint Conflict error.
+func NewGetCampaignAdStrengthConflict(body *GetCampaignAdStrengthConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignAdStrengthServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-ad-strength endpoint
+// ServiceUnavailable error.
+func NewGetCampaignAdStrengthServiceUnavailable(body *GetCampaignAdStrengthServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAdStrengthInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-ad-strength endpoint
+// InternalServerError error.
+func NewGetCampaignAdStrengthInternalServerError(body *GetCampaignAdStrengthInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAdStrengthNotFound builds a lfx-v2-campaign-service-briefs
+// service get-campaign-ad-strength endpoint NotFound error.
+func NewGetCampaignAdStrengthNotFound(body *GetCampaignAdStrengthNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAdStrengthPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-ad-strength endpoint
+// PayloadTooLarge error.
+func NewGetCampaignAdStrengthPayloadTooLarge(body *GetCampaignAdStrengthPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAdStrengthUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-campaign-ad-strength endpoint Unauthorized error.
+func NewGetCampaignAdStrengthUnauthorized(body *GetCampaignAdStrengthUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewRemoveKeywordTargetingKeywordTargetingRemovalsOK builds a
 // "lfx-v2-campaign-service-briefs" service "remove-keyword-targeting" endpoint
 // result from a HTTP "OK" response.
@@ -13668,6 +13911,55 @@ func ValidateGetKeywordTargetingResponseBody(body *GetKeywordTargetingResponseBo
 	for _, e := range body.Keywords {
 		if e != nil {
 			if err2 := validateKeywordTargetingEntryResponseBody(e, "body.keywords[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignAdStrengthResponseBody runs the validations defined on
+// GetCampaignAdStrengthResponseBody
+func ValidateGetCampaignAdStrengthResponseBody(body *GetCampaignAdStrengthResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Ads == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ads", "body"))
+	}
+	if body.AssetGroups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_groups", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "google-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"google-ads"}))
+		}
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Ads {
+		if e != nil {
+			if err2 := validateAdStrengthAdResponseBody(e, "body.ads[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AssetGroups {
+		if e != nil {
+			if err2 := validateAdStrengthAssetGroupResponseBody(e, "body.asset_groups[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -17093,6 +17385,95 @@ func ValidateGetKeywordTargetingUnauthorizedResponseBody(body *GetKeywordTargeti
 	return
 }
 
+// ValidateGetCampaignAdStrengthBadRequestResponseBody runs the validations
+// defined on GetCampaignAdStrengthBadRequestResponseBody
+func ValidateGetCampaignAdStrengthBadRequestResponseBody(body *GetCampaignAdStrengthBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAdStrengthConflictResponseBody runs the validations
+// defined on GetCampaignAdStrengthConflictResponseBody
+func ValidateGetCampaignAdStrengthConflictResponseBody(body *GetCampaignAdStrengthConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignAdStrengthServiceUnavailableResponseBody runs the
+// validations defined on GetCampaignAdStrengthServiceUnavailableResponseBody
+func ValidateGetCampaignAdStrengthServiceUnavailableResponseBody(body *GetCampaignAdStrengthServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAdStrengthInternalServerErrorResponseBody runs the
+// validations defined on GetCampaignAdStrengthInternalServerErrorResponseBody
+func ValidateGetCampaignAdStrengthInternalServerErrorResponseBody(body *GetCampaignAdStrengthInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAdStrengthNotFoundResponseBody runs the validations
+// defined on GetCampaignAdStrengthNotFoundResponseBody
+func ValidateGetCampaignAdStrengthNotFoundResponseBody(body *GetCampaignAdStrengthNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAdStrengthPayloadTooLargeResponseBody runs the
+// validations defined on GetCampaignAdStrengthPayloadTooLargeResponseBody
+func ValidateGetCampaignAdStrengthPayloadTooLargeResponseBody(body *GetCampaignAdStrengthPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAdStrengthUnauthorizedResponseBody runs the validations
+// defined on GetCampaignAdStrengthUnauthorizedResponseBody
+func ValidateGetCampaignAdStrengthUnauthorizedResponseBody(body *GetCampaignAdStrengthUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateRemoveKeywordTargetingBadRequestResponseBody runs the validations
 // defined on RemoveKeywordTargetingBadRequestResponseBody
 func ValidateRemoveKeywordTargetingBadRequestResponseBody(body *RemoveKeywordTargetingBadRequestResponseBody) (err error) {
@@ -19335,6 +19716,104 @@ func ValidateKeywordTargetingEntryResponseBody(body *KeywordTargetingEntryRespon
 func validateKeywordTargetingEntryResponseBody(body *KeywordTargetingEntryResponseBody, path string) (err error) {
 	if body.Keyword == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("keyword", path))
+	}
+	return
+}
+
+// ValidateAdStrengthAdResponseBody runs the validations defined on
+// ad-strength-ad
+func ValidateAdStrengthAdResponseBody(body *AdStrengthAdResponseBody) (err error) {
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", "body"))
+	}
+	if body.AdGroupName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_name", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.AdType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_type", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.ActionItems == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action_items", "body"))
+	}
+	if body.AdStrength != nil {
+		if !(*body.AdStrength == "UNSPECIFIED" || *body.AdStrength == "UNKNOWN" || *body.AdStrength == "PENDING" || *body.AdStrength == "NO_ADS" || *body.AdStrength == "POOR" || *body.AdStrength == "AVERAGE" || *body.AdStrength == "GOOD" || *body.AdStrength == "EXCELLENT") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.ad_strength", *body.AdStrength, []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}))
+		}
+	}
+	return
+}
+
+// validateAdStrengthAdResponseBody checks ad-strength-ad and reports errors
+// using the path supplied by its caller
+func validateAdStrengthAdResponseBody(body *AdStrengthAdResponseBody, path string) (err error) {
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", path))
+	}
+	if body.AdGroupName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_name", path))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", path))
+	}
+	if body.AdType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_type", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.ActionItems == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action_items", path))
+	}
+	if body.AdStrength != nil {
+		if !(*body.AdStrength == "UNSPECIFIED" || *body.AdStrength == "UNKNOWN" || *body.AdStrength == "PENDING" || *body.AdStrength == "NO_ADS" || *body.AdStrength == "POOR" || *body.AdStrength == "AVERAGE" || *body.AdStrength == "GOOD" || *body.AdStrength == "EXCELLENT") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".ad_strength", *body.AdStrength, []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}))
+		}
+	}
+	return
+}
+
+// ValidateAdStrengthAssetGroupResponseBody runs the validations defined on
+// ad-strength-asset-group
+func ValidateAdStrengthAssetGroupResponseBody(body *AdStrengthAssetGroupResponseBody) (err error) {
+	if body.AssetGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_id", "body"))
+	}
+	if body.AssetGroupName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_name", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.AdStrength != nil {
+		if !(*body.AdStrength == "UNSPECIFIED" || *body.AdStrength == "UNKNOWN" || *body.AdStrength == "PENDING" || *body.AdStrength == "NO_ADS" || *body.AdStrength == "POOR" || *body.AdStrength == "AVERAGE" || *body.AdStrength == "GOOD" || *body.AdStrength == "EXCELLENT") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.ad_strength", *body.AdStrength, []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}))
+		}
+	}
+	return
+}
+
+// validateAdStrengthAssetGroupResponseBody checks ad-strength-asset-group and
+// reports errors using the path supplied by its caller
+func validateAdStrengthAssetGroupResponseBody(body *AdStrengthAssetGroupResponseBody, path string) (err error) {
+	if body.AssetGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_id", path))
+	}
+	if body.AssetGroupName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_name", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.AdStrength != nil {
+		if !(*body.AdStrength == "UNSPECIFIED" || *body.AdStrength == "UNKNOWN" || *body.AdStrength == "PENDING" || *body.AdStrength == "NO_ADS" || *body.AdStrength == "POOR" || *body.AdStrength == "AVERAGE" || *body.AdStrength == "GOOD" || *body.AdStrength == "EXCELLENT") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".ad_strength", *body.AdStrength, []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}))
+		}
 	}
 	return
 }

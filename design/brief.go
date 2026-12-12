@@ -1981,6 +1981,57 @@ var KeywordTargeting = Type("keyword-targeting", func() {
 	Required("campaign_id", "platform", "targeting_entity_id", "keywords")
 })
 
+// adStrengthEnum is Google's AdStrengthEnum (v23). The platform client reports any value
+// outside it as UNKNOWN, so the closed enum cannot fail a response when Google adds one.
+var adStrengthEnum = []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}
+
+// AdStrengthAd is Google's Ad Strength rating of one ad (#768).
+var AdStrengthAd = Type("ad-strength-ad", func() {
+	Attribute("ad_group_id", String, "Google's ad group id", func() { Example("123456789") })
+	Attribute("ad_group_name", String, "The ad group's name as Google holds it", func() { Example("Kubernetes") })
+	Attribute("ad_id", String, "Google's ad id", func() { Example("987654321") })
+	Attribute("ad_type", String, "Google's ad type, verbatim (e.g. RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, DEMAND_GEN_MULTI_ASSET_AD)", func() { Example("RESPONSIVE_SEARCH_AD") })
+	Attribute("status", String, "The ad's status on Google: ENABLED or PAUSED", func() { Example("ENABLED") })
+	Attribute("ad_strength", String, "Google's Ad Strength. ABSENT when Google returned no rating, which means not rated, never POOR. Ad types Google does not rate report UNSPECIFIED.", func() {
+		Enum(adStrengthEnum...)
+		Example("AVERAGE")
+	})
+	Attribute("action_items", ArrayOf(String), "Google's own suggestions for raising the rating, in Google's order and wording (at most 20). Empty when it has none.", func() {
+		Example([]string{"Add more headlines"})
+	})
+	Required("ad_group_id", "ad_group_name", "ad_id", "ad_type", "status", "action_items")
+})
+
+// AdStrengthAssetGroup is the rating of one Performance Max asset group (#768).
+var AdStrengthAssetGroup = Type("ad-strength-asset-group", func() {
+	Attribute("asset_group_id", String, "Google's asset group id", func() { Example("555000111") })
+	Attribute("asset_group_name", String, "The asset group's name as Google holds it", func() { Example("KubeCon EU") })
+	Attribute("status", String, "The asset group's status on Google: ENABLED or PAUSED", func() { Example("ENABLED") })
+	Attribute("ad_strength", String, "Google's Ad Strength for the asset group; absent when not rated.", func() {
+		Enum(adStrengthEnum...)
+		Example("GOOD")
+	})
+	Required("asset_group_id", "asset_group_name", "status")
+})
+
+// CampaignAdStrength is a live read of one Google campaign's Ad Strength (#768).
+var CampaignAdStrength = Type("campaign-ad-strength", func() {
+	Attribute("campaign_id", String, "This service's campaign id", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("platform_campaign_id", String, "Google's campaign id that was read", func() { Example("24623363261") })
+	Attribute("platform", String, "The campaign's platform", func() {
+		Enum("google-ads")
+		Example("google-ads")
+	})
+	Attribute("read_at", String, "When the platform was read (RFC 3339, UTC)", func() {
+		Format(FormatDateTime)
+		Example("2026-12-12T10:00:00Z")
+	})
+	Attribute("ads", ArrayOf(AdStrengthAd), "Every ENABLED or PAUSED ad in the campaign's ENABLED or PAUSED ad groups, ordered by ad group then ad id; at most 50.")
+	Attribute("asset_groups", ArrayOf(AdStrengthAssetGroup), "Performance Max only: every ENABLED or PAUSED asset group, by id; at most 50. Empty for any other campaign type.")
+	Attribute("truncated", Boolean, "True when the campaign holds more than 50 ads or 50 asset groups and the extra ones are not listed.")
+	Required("campaign_id", "platform_campaign_id", "platform", "read_at", "ads", "asset_groups", "truncated")
+})
+
 // KeywordTargetingRemovalInput names one keyword to take out of the targeting. Exactly one field
 // applies per platform; the adapter refuses an item that names the other.
 var KeywordTargetingRemovalInput = Type("keyword-targeting-removal-input", func() {
@@ -3814,6 +3865,35 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		commonBriefErrors()
 		HTTP(func() {
 			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-targeting")
+			Header("bearer_token:Authorization")
+			Response(StatusOK)
+			briefErrorResponses()
+		})
+	})
+
+	Method("get-campaign-ad-strength", func() {
+		Description("Read Google's Ad Strength for a Google Ads campaign (#768): the rating of every live ad " +
+			"(Search responsive search ads, Display responsive display ads, Demand Gen ads) and, for Performance " +
+			"Max, every live asset group, with Google's own suggestions for raising it. This service creates " +
+			"Google campaigns PAUSED, so this is how an operator sees the rating before enabling one. Read live " +
+			"and never persisted. Scoped to this ONE campaign: the query filters on its Google id and every " +
+			"returned row must name it, because the Google Ads customer is shared across foundations. " +
+			"Any other platform is **400**. **409** when the campaign is unprovisioned, does not record which " +
+			"customer it was created under (re-dispatch), or belongs to a different customer than the " +
+			"project's connection, or when the connection is unusable. **404** with no connection, or when Google " +
+			"holds no ENABLED or PAUSED campaign with this id (removed or deleted upstream). **503** when " +
+			"Google could not be read or its answer could not be trusted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			Required("project_id", "brief_id", "campaign_id")
+		})
+		Result(CampaignAdStrength)
+		commonBriefErrors()
+		HTTP(func() {
+			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/ad-strength")
 			Header("bearer_token:Authorization")
 			Response(StatusOK)
 			briefErrorResponses()

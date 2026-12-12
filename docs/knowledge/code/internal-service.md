@@ -2965,3 +2965,14 @@ found. `TargetingUpdateMarketingOpsInputs` names segment facets (`audienceMatchi
 `dynamicSegments`) in any clause or in exclude; any of them takes `requireGlobalMarketingOps`
 before the row is loaded (403/503). A credential-decrypt failure is logged against `credentialOwnerProject` with
 `requested_by_project_id` beside it and no error text, as the bid and budget handlers log it.
+
+**Ad Strength (#768, `brief_ad_strength.go`).** `GetCampaignAdStrength` loads the
+(project, brief, campaign) row and refuses any platform but Google Ads with a 400 before the
+orchestrator runs. It then calls `Orchestrator.ReadCampaignAdStrength`:
+- an unprovisioned row gets `ErrCampaignNotProvisioned`;
+- `AdStrengthReader` is type-asserted, and a dispatcher without it gives
+  `domain.ErrAdStrengthUnsupported`;
+- the call uses the metrics timeout and is instrumented as `read_ad_strength`.
+
+`classifyAdStrengthError` follows `GetCampaignSettings`'s arm order, and its default is a 503
+with no platform text. Both arrays are always serialised, as `[]` when empty.

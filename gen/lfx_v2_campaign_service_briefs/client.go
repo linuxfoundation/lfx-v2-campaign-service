@@ -43,6 +43,7 @@ type Client struct {
 	ApplyKeywordActionsEndpoint     goa.Endpoint
 	AddNegativeKeywordsEndpoint     goa.Endpoint
 	GetKeywordTargetingEndpoint     goa.Endpoint
+	GetCampaignAdStrengthEndpoint   goa.Endpoint
 	RemoveKeywordTargetingEndpoint  goa.Endpoint
 	AddKeywordTargetingEndpoint     goa.Endpoint
 	ListMetaAdSetsEndpoint          goa.Endpoint
@@ -63,7 +64,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, deleteCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, deleteCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:             createBrief,
 		FindBriefEndpoint:               findBrief,
@@ -93,6 +94,7 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		ApplyKeywordActionsEndpoint:     applyKeywordActions,
 		AddNegativeKeywordsEndpoint:     addNegativeKeywords,
 		GetKeywordTargetingEndpoint:     getKeywordTargeting,
+		GetCampaignAdStrengthEndpoint:   getCampaignAdStrength,
 		RemoveKeywordTargetingEndpoint:  removeKeywordTargeting,
 		AddKeywordTargetingEndpoint:     addKeywordTargeting,
 		ListMetaAdSetsEndpoint:          listMetaAdSets,
@@ -699,6 +701,26 @@ func (c *Client) GetKeywordTargeting(ctx context.Context, p *GetKeywordTargeting
 		return
 	}
 	return ires.(*KeywordTargeting), nil
+}
+
+// GetCampaignAdStrength calls the "get-campaign-ad-strength" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetCampaignAdStrength may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignAdStrength(ctx context.Context, p *GetCampaignAdStrengthPayload) (res *CampaignAdStrength, err error) {
+	var ires any
+	ires, err = c.GetCampaignAdStrengthEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignAdStrength), nil
 }
 
 // RemoveKeywordTargeting calls the "remove-keyword-targeting" endpoint of the

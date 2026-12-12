@@ -44,6 +44,7 @@ type Endpoints struct {
 	ApplyKeywordActions     goa.Endpoint
 	AddNegativeKeywords     goa.Endpoint
 	GetKeywordTargeting     goa.Endpoint
+	GetCampaignAdStrength   goa.Endpoint
 	RemoveKeywordTargeting  goa.Endpoint
 	AddKeywordTargeting     goa.Endpoint
 	ListMetaAdSets          goa.Endpoint
@@ -96,6 +97,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ApplyKeywordActions:     NewApplyKeywordActionsEndpoint(s, a.JWTAuth),
 		AddNegativeKeywords:     NewAddNegativeKeywordsEndpoint(s, a.JWTAuth),
 		GetKeywordTargeting:     NewGetKeywordTargetingEndpoint(s, a.JWTAuth),
+		GetCampaignAdStrength:   NewGetCampaignAdStrengthEndpoint(s, a.JWTAuth),
 		RemoveKeywordTargeting:  NewRemoveKeywordTargetingEndpoint(s, a.JWTAuth),
 		AddKeywordTargeting:     NewAddKeywordTargetingEndpoint(s, a.JWTAuth),
 		ListMetaAdSets:          NewListMetaAdSetsEndpoint(s, a.JWTAuth),
@@ -146,6 +148,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApplyKeywordActions = m(e.ApplyKeywordActions)
 	e.AddNegativeKeywords = m(e.AddNegativeKeywords)
 	e.GetKeywordTargeting = m(e.GetKeywordTargeting)
+	e.GetCampaignAdStrength = m(e.GetCampaignAdStrength)
 	e.RemoveKeywordTargeting = m(e.RemoveKeywordTargeting)
 	e.AddKeywordTargeting = m(e.AddKeywordTargeting)
 	e.ListMetaAdSets = m(e.ListMetaAdSets)
@@ -806,6 +809,30 @@ func NewGetKeywordTargetingEndpoint(s Service, authJWTFn security.AuthJWTFunc) g
 			return nil, err
 		}
 		return s.GetKeywordTargeting(ctx, p)
+	}
+}
+
+// NewGetCampaignAdStrengthEndpoint returns an endpoint function that calls the
+// method "get-campaign-ad-strength" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignAdStrengthEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignAdStrengthPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignAdStrength(ctx, p)
 	}
 }
 

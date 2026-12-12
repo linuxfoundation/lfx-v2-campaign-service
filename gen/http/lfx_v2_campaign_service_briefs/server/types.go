@@ -1482,6 +1482,29 @@ type GetKeywordTargetingResponseBody struct {
 	Revision *string `form:"revision,omitempty" json:"revision,omitempty" xml:"revision,omitempty"`
 }
 
+// GetCampaignAdStrengthResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body.
+type GetCampaignAdStrengthResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// When the platform was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// Every ENABLED or PAUSED ad in the campaign's ENABLED or PAUSED ad groups,
+	// ordered by ad group then ad id; at most 50.
+	Ads []*AdStrengthAdResponseBody `form:"ads" json:"ads" xml:"ads"`
+	// Performance Max only: every ENABLED or PAUSED asset group, by id; at most
+	// 50. Empty for any other campaign type.
+	AssetGroups []*AdStrengthAssetGroupResponseBody `form:"asset_groups" json:"asset_groups" xml:"asset_groups"`
+	// True when the campaign holds more than 50 ads or 50 asset groups and the
+	// extra ones are not listed.
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
 // RemoveKeywordTargetingResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-keyword-targeting" endpoint
 // HTTP response body.
@@ -4285,6 +4308,79 @@ type GetKeywordTargetingUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignAdStrengthBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetCampaignAdStrengthBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAdStrengthConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "Conflict" error.
+type GetCampaignAdStrengthConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignAdStrengthServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignAdStrengthServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAdStrengthInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetCampaignAdStrengthInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAdStrengthNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "NotFound" error.
+type GetCampaignAdStrengthNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAdStrengthPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignAdStrengthPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAdStrengthUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-ad-strength" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetCampaignAdStrengthUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // RemoveKeywordTargetingBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-keyword-targeting" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -5955,6 +6051,40 @@ type KeywordTargetingEntryResponseBody struct {
 	// X only: the keyword targeting type X reports (BROAD_KEYWORD, PHRASE_KEYWORD,
 	// EXACT_KEYWORD or UNORDERED_KEYWORD). Absent on Reddit.
 	MatchType *string `form:"match_type,omitempty" json:"match_type,omitempty" xml:"match_type,omitempty"`
+}
+
+// AdStrengthAdResponseBody is used to define fields on response body types.
+type AdStrengthAdResponseBody struct {
+	// Google's ad group id
+	AdGroupID string `form:"ad_group_id" json:"ad_group_id" xml:"ad_group_id"`
+	// The ad group's name as Google holds it
+	AdGroupName string `form:"ad_group_name" json:"ad_group_name" xml:"ad_group_name"`
+	// Google's ad id
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// Google's ad type, verbatim (e.g. RESPONSIVE_SEARCH_AD,
+	// RESPONSIVE_DISPLAY_AD, DEMAND_GEN_MULTI_ASSET_AD)
+	AdType string `form:"ad_type" json:"ad_type" xml:"ad_type"`
+	// The ad's status on Google: ENABLED or PAUSED
+	Status string `form:"status" json:"status" xml:"status"`
+	// Google's Ad Strength. ABSENT when Google returned no rating, which means not
+	// rated, never POOR. Ad types Google does not rate report UNSPECIFIED.
+	AdStrength *string `form:"ad_strength,omitempty" json:"ad_strength,omitempty" xml:"ad_strength,omitempty"`
+	// Google's own suggestions for raising the rating, in Google's order and
+	// wording (at most 20). Empty when it has none.
+	ActionItems []string `form:"action_items" json:"action_items" xml:"action_items"`
+}
+
+// AdStrengthAssetGroupResponseBody is used to define fields on response body
+// types.
+type AdStrengthAssetGroupResponseBody struct {
+	// Google's asset group id
+	AssetGroupID string `form:"asset_group_id" json:"asset_group_id" xml:"asset_group_id"`
+	// The asset group's name as Google holds it
+	AssetGroupName string `form:"asset_group_name" json:"asset_group_name" xml:"asset_group_name"`
+	// The asset group's status on Google: ENABLED or PAUSED
+	Status string `form:"status" json:"status" xml:"status"`
+	// Google's Ad Strength for the asset group; absent when not rated.
+	AdStrength *string `form:"ad_strength,omitempty" json:"ad_strength,omitempty" xml:"ad_strength,omitempty"`
 }
 
 // KeywordTargetingRemovalResultResponseBody is used to define fields on
@@ -7790,6 +7920,44 @@ func NewGetKeywordTargetingResponseBody(res *lfxv2campaignservicebriefs.KeywordT
 		}
 	} else {
 		body.Keywords = []*KeywordTargetingEntryResponseBody{}
+	}
+	return body
+}
+
+// NewGetCampaignAdStrengthResponseBody builds the HTTP response body from the
+// result of the "get-campaign-ad-strength" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthResponseBody(res *lfxv2campaignservicebriefs.CampaignAdStrength) *GetCampaignAdStrengthResponseBody {
+	body := &GetCampaignAdStrengthResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Platform:           res.Platform,
+		ReadAt:             res.ReadAt,
+		Truncated:          res.Truncated,
+	}
+	if res.Ads != nil {
+		body.Ads = make([]*AdStrengthAdResponseBody, len(res.Ads))
+		for i, val := range res.Ads {
+			if val == nil {
+				body.Ads[i] = nil
+				continue
+			}
+			body.Ads[i] = marshalLfxv2campaignservicebriefsAdStrengthAdToAdStrengthAdResponseBody(val)
+		}
+	} else {
+		body.Ads = []*AdStrengthAdResponseBody{}
+	}
+	if res.AssetGroups != nil {
+		body.AssetGroups = make([]*AdStrengthAssetGroupResponseBody, len(res.AssetGroups))
+		for i, val := range res.AssetGroups {
+			if val == nil {
+				body.AssetGroups[i] = nil
+				continue
+			}
+			body.AssetGroups[i] = marshalLfxv2campaignservicebriefsAdStrengthAssetGroupToAdStrengthAssetGroupResponseBody(val)
+		}
+	} else {
+		body.AssetGroups = []*AdStrengthAssetGroupResponseBody{}
 	}
 	return body
 }
@@ -10731,6 +10899,84 @@ func NewGetKeywordTargetingUnauthorizedResponseBody(res *lfxv2campaignservicebri
 	return body
 }
 
+// NewGetCampaignAdStrengthBadRequestResponseBody builds the HTTP response body
+// from the result of the "get-campaign-ad-strength" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignAdStrengthBadRequestResponseBody {
+	body := &GetCampaignAdStrengthBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAdStrengthConflictResponseBody builds the HTTP response body
+// from the result of the "get-campaign-ad-strength" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignAdStrengthConflictResponseBody {
+	body := &GetCampaignAdStrengthConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignAdStrengthServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-ad-strength" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignAdStrengthServiceUnavailableResponseBody {
+	body := &GetCampaignAdStrengthServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAdStrengthInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-campaign-ad-strength" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignAdStrengthInternalServerErrorResponseBody {
+	body := &GetCampaignAdStrengthInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAdStrengthNotFoundResponseBody builds the HTTP response body
+// from the result of the "get-campaign-ad-strength" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignAdStrengthNotFoundResponseBody {
+	body := &GetCampaignAdStrengthNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAdStrengthPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "get-campaign-ad-strength" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignAdStrengthPayloadTooLargeResponseBody {
+	body := &GetCampaignAdStrengthPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAdStrengthUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "get-campaign-ad-strength" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAdStrengthUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignAdStrengthUnauthorizedResponseBody {
+	body := &GetCampaignAdStrengthUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewRemoveKeywordTargetingBadRequestResponseBody builds the HTTP response
 // body from the result of the "remove-keyword-targeting" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -12450,6 +12696,18 @@ func NewAddNegativeKeywordsPayload(body *AddNegativeKeywordsRequestBody, project
 // service get-keyword-targeting endpoint payload.
 func NewGetKeywordTargetingPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetKeywordTargetingPayload {
 	v := &lfxv2campaignservicebriefs.GetKeywordTargetingPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignAdStrengthPayload builds a lfx-v2-campaign-service-briefs
+// service get-campaign-ad-strength endpoint payload.
+func NewGetCampaignAdStrengthPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignAdStrengthPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignAdStrengthPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
