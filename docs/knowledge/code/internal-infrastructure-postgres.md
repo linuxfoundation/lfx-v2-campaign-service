@@ -610,8 +610,9 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   `creative_assets_role_check CHECK (role IN ('logo', 'image'))`. NULL is "unset" and the CHECK
   admits it. Expand-only, safe in one release: no default, so no row is rewritten, and an N-1
   binary's INSERT, which does not name the column, stores NULL. The down drops the constraint
-  then the column, so a rollback discards every recorded role and the plan places every asset
-  by shape alone. Pinned by `TestMigration000063_IsExpandOnly` and, live,
+  then the column, so a rollback discards every recorded role. With the binary rolled back too,
+  the plan places every asset by shape alone; under a #772 binary no asset fills a logo slot
+  until roles are recorded again. Pinned by `TestMigration000063_IsExpandOnly` and, live,
   `TestCreativeAssets_RoleCheckRejectsUnknown`.
 
 ## Terminal-job retention (`JobRepo.PruneTerminalJobs`)

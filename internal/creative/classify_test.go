@@ -491,8 +491,9 @@ func withRole(a Asset, role string) Asset {
 }
 
 // A square fits the square ad-image slot and the square logo slot alike, so shape alone puts a
-// logo in an ad-image slot (the bug #716 fixes). The role decides between them; no role keeps
-// today's shape-only placement in both.
+// logo in an ad-image slot (the bug #716 fixes). The role decides between them. An asset with no
+// role fills the ad-image slot by shape but never the logo slot (#772): self-serve never applies
+// one there, so a plan that did would call a logo covered that the create form still asks for.
 func TestClassify_RoleKeepsLogosAndImagesApart(t *testing.T) {
 	catalog := Catalog{Slots: []SlotSpec{squareSlot(), logoSlot()}}
 	square, logo := squareSlot().Key(), logoSlot().Key()
@@ -504,8 +505,8 @@ func TestClassify_RoleKeepsLogosAndImagesApart(t *testing.T) {
 	}{
 		{"a logo-role square never lands in the square ad-image slot but does fill the logo slot", RoleLogo, false, true},
 		{"an image-role square never fills the logo slot", RoleImage, true, false},
-		{"no role is unchanged: placed by shape in both", "", true, true},
-		{"an unknown role is treated as unset", "banner", true, true},
+		{"no role fills the square ad-image slot by shape but never the logo slot", "", true, false},
+		{"an unknown role is treated as unset", "banner", true, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -112,9 +112,11 @@ type Service interface {
 	// (Google: Performance Max LOGO and LANDSCAPE_LOGO, Demand Gen logoImages,
 	// Display logoImages and squareLogoImages, Search businessLogoImages), an
 	// `image` asset is never eligible for a logo slot, and an asset with no role
-	// is placed by shape alone, as before; an asset its role keeps out of every
-	// slot it fits is reported under `unused`. An archived brief returns 404,
-	// matching every other read of a brief's children.
+	// is placed by shape in ad-image slots but never fills a logo slot (#772), so
+	// a photo stored before roles existed cannot make a logo look covered; an
+	// asset its role keeps out of every slot it fits is reported under `unused`.
+	// An archived brief returns 404, matching every other read of a brief's
+	// children.
 	GetAssetPlan(context.Context, *GetAssetPlanPayload) (res *CreativeAssetPlan, err error)
 	// Permanently delete a stored creative asset, freeing its bytes against the
 	// brief's quota. Refused with 409 reason=creative_asset_in_use when any live
@@ -2569,7 +2571,8 @@ type CreativeAsset struct {
 	// What the asset is for (#716): "logo" or "image". It marks the asset so the
 	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
 	// them: a logo is eligible only for a logo slot, and an image never fills one.
-	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// Absent means unset: the asset fills ad-image slots by shape but never a logo
+	// slot (#772), so only a logo-role asset makes a logo slot covered. A
 	// re-upload of the same bytes fills an unset role and never changes a set one.
 	Role *string
 	// "true" when this request stored the asset; "false" when an identical upload
@@ -4046,7 +4049,8 @@ type UploadCreativeAssetPayload struct {
 	// What the asset is for (#716): "logo" or "image". It marks the asset so the
 	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
 	// them: a logo is eligible only for a logo slot, and an image never fills one.
-	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// Absent means unset: the asset fills ad-image slots by shape but never a logo
+	// slot (#772), so only a logo-role asset makes a logo slot covered. A
 	// re-upload of the same bytes fills an unset role and never changes a set one.
 	Role *string
 }

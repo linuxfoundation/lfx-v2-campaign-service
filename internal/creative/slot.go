@@ -108,9 +108,11 @@ type SlotSpec struct {
 	// Logo marks a slot that takes a LOGO rather than an ad image (#716). It is an explicit
 	// flag the platform sets on its own rows, never inferred from Slot or Label: three Google
 	// channels name their logo slots three different ways, and a name match would silently
-	// drop a slot whose wording changes. It matters only to an asset that carries a Role — a
-	// RoleLogo asset is eligible only where this is true, a RoleImage asset only where it is
-	// false — and an asset with no role ignores it entirely.
+	// drop a slot whose wording changes. Only a RoleLogo asset is eligible where this is true
+	// (#772): an image-role asset never is, and neither is an asset with no role, which self-serve
+	// never applies to a logo slot either, so the plan cannot call a logo covered that the
+	// create form then asks for. Where it is false, a RoleLogo asset is refused and any other
+	// asset is placed by shape.
 	Logo bool
 }
 
@@ -193,9 +195,9 @@ type Asset struct {
 	Width    int
 	Height   int
 	ByteSize int64
-	// Role is RoleLogo, RoleImage or empty for UNSET. An unset asset is placed by shape alone,
-	// exactly as every asset was before roles existed; see SlotSpec.Logo for what a set role
-	// changes. Any other value is treated as unset.
+	// Role is RoleLogo, RoleImage or empty for UNSET. An unset asset is placed by shape alone in
+	// every slot that is not a logo slot, as every asset was before roles existed; a logo slot
+	// takes only a RoleLogo asset (#772, see SlotSpec.Logo). Any other value is treated as unset.
 	Role string
 	// Ordinal breaks ranking ties in a STABLE way. The caller fills it from the list
 	// order, which the repository returns oldest first, so an unchanged library produces
@@ -279,8 +281,8 @@ func (r ShapeRule) ratioDrift(a Asset) float64 {
 // dimensions are known, at drift 0.
 //
 // The asset's Role is checked before shape: a RoleLogo asset is refused by every slot that is
-// not Logo, and a RoleImage asset by every slot that is, however well it fits. An asset with no
-// role is judged on shape and bytes alone.
+// not Logo, and a Logo slot refuses every asset that is not RoleLogo (#772), however well it
+// fits. Elsewhere an asset with no role is judged on shape and bytes alone.
 func (s SlotSpec) Eligible(a Asset) (ok bool, drift float64) {
 	if !a.known() {
 		return false, 0
@@ -309,17 +311,14 @@ func (s SlotSpec) Eligible(a Asset) (ok bool, drift float64) {
 	return true, best
 }
 
-// admitsRole reports whether an asset with this role may go in this slot. Only a set role
-// narrows anything: a logo belongs in a logo slot, an image in any other slot.
+// admitsRole reports whether an asset with this role may go in this slot: a logo slot takes
+// only a logo (#772), and a logo goes nowhere else. An image, or an asset with no role, fills
+// any slot that is not a logo slot.
 func (s SlotSpec) admitsRole(role string) bool {
-	switch role {
-	case RoleLogo:
+	if role == RoleLogo {
 		return s.Logo
-	case RoleImage:
-		return !s.Logo
-	default:
-		return true
 	}
+	return !s.Logo
 }
 
 // Describe renders the slot's requirement as the sentence an operator takes back to their
