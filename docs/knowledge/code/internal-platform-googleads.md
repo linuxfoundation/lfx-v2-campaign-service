@@ -117,6 +117,13 @@ and the job result are unchanged (#208). A rate-limited (429) **idempotent** cal
 `retryMax` times with a bounded backoff honoring `Retry-After`; retry eligibility
 is an explicit parameter (not the HTTP method) because GAQL `:search` is
 POST-but-read-only — a `:mutate` create must NOT be retried (double-create risk).
+A 400 whose only Google error code is `CONCURRENT_MODIFICATION` is the exception: Google refused
+the whole mutate and applied nothing, and its remedy is to retry, so it is retried on every call,
+creates included, with the same backoff and `retryMax` (#760). Those retries are not counted as
+rate-limited ones, so they never make a later failure UNCONFIRMED. A refusal naming any other code
+beside it is returned at once, and so is one whose code list reached the `maxRetainedErrorCodes`
+parse cap, since a dropped code could be a real one. A backoff cut short by the caller's context
+logs the refusal before returning it.
 `customer_id`/`login_customer_id` are validated as digits-only before any request.
 
 ### A retried mutate's failure is UNCONFIRMED (#347)
@@ -131,8 +138,8 @@ nothing. Reporting it as "the platform was not modified" is then false, and on t
 budget and bid levers it is false about money.
 
 `doRequestCounted` is `doRequest` additionally returning how many attempts were
-**retried** — the loop's `attempt` index at the point of return, so `0` means the
-outcome answers the one and only request that was sent. `doRequest` and
+**answered with a 429 and retried**, so `0` means no earlier attempt can have been applied. A
+`CONCURRENT_MODIFICATION` retry (#760) is not counted, because Google refused that attempt whole. `doRequest` and
 `doRequestValidated` are thin delegations to the counted forms, so no existing caller
 changed. `retriedUnconfirmed(what, retries, err)` is the single place the rule is
 applied, and it wraps in `retriedUnconfirmedError` (`Unconfirmed() bool` → true,
@@ -155,7 +162,8 @@ Five of the six idempotent mutating call sites are routed through the counted fo
 the CPC bid (`bid_update.go`) and `campaigns:mutate` (`campaign.go`). The sixth,
 `adGroupAds:mutate`, is deliberately left on `doRequest`: every failure there is already
 wrapped in `partialCascadeError`, which reports `Unconfirmed()`, so the wrap would be a
-guaranteed no-op. Every CREATE passes `idempotent=false` and is never retried, and reads
+guaranteed no-op. Every CREATE passes `idempotent=false` and is never retried on a 429 (only a
+`CONCURRENT_MODIFICATION`-only 400, which applied nothing, is retried; #760), and reads
 have no commit to be ambiguous about. This mirrors the `reddit`, `twitter` and
 `microsoft` clients, which already carry the same type and gate.
 
@@ -4248,7 +4256,9 @@ there, so the same claim would be false. It WRAPS rather than replaces, so
 `doRequestValidated` attaches it at the three returns that happen before `httpClient.Do` —
 encoding the body, acquiring the token, building the `*http.Request` — and, for the latter two,
 only on attempt 0, because the retry loop re-acquires the token after a 429 backoff and a failure
-on a later attempt says nothing about the attempt that already transmitted. `ProbeNotSent`
+on a later attempt says nothing about the attempt that already transmitted. A
+`CONCURRENT_MODIFICATION` retry (#760) keeps the same rule: the refused attempt applied nothing, but
+it was sent, so a later failure is not reported as never sent. `ProbeNotSent`
 deliberately does NOT read it: the metrics/connection-test arm must keep seeing a refused
 credential as `ProbeCredentialRejected` so the operator is told to replace it, while the
 per-keyword outcome arm needs the opposite reading of the same fact — Google never saw these
