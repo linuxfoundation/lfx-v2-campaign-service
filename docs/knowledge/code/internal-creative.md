@@ -59,12 +59,13 @@ Two rules are worth stating because they are easy to get backwards:
   *unclassified* — never as *the wrong shape*. The two are different answers and only one of
   them is fixed by a designer; telling an operator their whole existing library is mis-sized
   would send them to redo work a dimension backfill does for free.
-- **A role narrows eligibility; no role changes nothing (#716).** `SlotSpec.Logo` marks a slot
+- **A role narrows eligibility; no role keeps an asset out of logo slots (#716, #772).** `SlotSpec.Logo` marks a slot
   that takes a logo, set explicitly by the platform on its own rows and never inferred from a
   name. `Asset.Role` is `RoleLogo`, `RoleImage` or empty. `Eligible` checks it before shape: a
   `RoleLogo` asset is refused by every slot that is not `Logo`, a `RoleImage` asset by every slot
-  that is, and an unset (or unrecognised) role is judged on shape and bytes alone, exactly as
-  before. So a square logo no longer fills Demand Gen's `squareMarketingImages` or Search's
+  that is, and an unset (or unrecognised) role is refused by every `Logo` slot and judged on
+  shape and bytes alone everywhere else (#772): `admitsRole` returns `s.Logo` for a logo and
+  `!s.Logo` for anything else. So a square logo no longer fills Demand Gen's `squareMarketingImages` or Search's
   `adImages` just because it is square, and a square ad image no longer fills a logo slot.
 - **`MaxCount` is a per-slot ceiling; `GroupMax` is a shared one.** Google's marketing-image
   fields share a single budget across several slots, so the group ceiling is spent in catalog

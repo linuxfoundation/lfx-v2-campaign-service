@@ -202,7 +202,11 @@ An upload may now carry `role` (`logo` | `image`), stored in `creative_assets.ro
   Demand Gen `logoImages`, Display `logoImages` and `squareLogoImages`, Search
   `businessLogoImages`;
 - an `image` asset is never eligible for one of those;
-- an asset with no role is placed by shape alone, exactly as before.
+- an asset with no role fills ad-image slots by shape but never a logo slot (#772). Before
+  #772 it could fill both, so a square photo stored before roles existed made the Demand Gen
+  and Performance Max logo look covered when no logo was in the library. Now a logo slot is
+  covered only by a `logo`-role asset; an operator whose logo predates roles re-uploads the same
+  bytes with `role: logo`, which fills the unset role.
 
 The role affects only the plan. Dispatch does not read it: an `imageAssetId` a caller puts in a
 logo field is still accepted on shape, as it was. A re-upload of the same bytes fills a role that

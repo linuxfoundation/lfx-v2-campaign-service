@@ -53,8 +53,8 @@ func AssetKindPhrase(mimeType string) string {
 // Creative-asset roles (#716). A role says what an uploaded image is FOR, so the asset plan
 // (internal/creative) keeps a logo in logo slots and an ad image out of them. These mirror the
 // CHECK constraint on creative_assets.role (migration 000063) and the upload contract's Enum.
-// The empty string is UNSET (NULL in the table): the asset is placed by shape alone, exactly as
-// every asset was before roles existed.
+// The empty string is UNSET (NULL in the table): the asset fills ad-image slots by shape but
+// never a logo slot (#772), so only a logo-role asset covers a logo.
 const (
 	// CreativeAssetRoleLogo marks a logo: eligible only for a slot the catalog marks Logo.
 	CreativeAssetRoleLogo = "logo"
@@ -128,7 +128,7 @@ type CreativeAsset struct {
 	Height int
 	// Role is CreativeAssetRoleLogo, CreativeAssetRoleImage or empty for UNSET (NULL in the
 	// table). The asset plan reads it: a logo fills only logo slots, an image never fills one,
-	// and an unset asset is placed by shape alone. It is the one column a re-upload may write,
+	// and an unset asset fills ad-image slots by shape but never a logo slot (#772). It is the one column a re-upload may write,
 	// and only while it is unset — see the type doc.
 	Role string
 	// Bytes is the raw image. It is not a secret (unlike connection credentials) and is

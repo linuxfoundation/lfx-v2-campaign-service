@@ -517,7 +517,7 @@ at; an index rather than a `created_at`, because two files uploaded in one batch
 timestamp and an index cannot. `classifierAssets` also copies the stored `Role` (#716) unchanged:
 `model.CreativeAssetRole*` and `creative.Role*` are the same strings, pinned together by
 `TestCreativeAssetRoles_MatchTheClassifier`, and the empty "unset" stays unset so that asset is
-placed by shape alone. `TestGetAssetPlan_RoleReachesThePlan` pins the pass-through end to end.
+placed by shape in ad-image slots and never in a logo slot (#772). `TestGetAssetPlan_RoleReachesThePlan` pins the pass-through end to end.
 
 **The upload carries the role (#716).** `UploadCreativeAsset` maps the optional `role` through
 `creativeAssetRole` before any decode: absent is unset, and a value outside

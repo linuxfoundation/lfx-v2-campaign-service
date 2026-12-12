@@ -46,7 +46,8 @@ type UploadCreativeAssetRequestBody struct {
 	// What the asset is for (#716): "logo" or "image". It marks the asset so the
 	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
 	// them: a logo is eligible only for a logo slot, and an image never fills one.
-	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// Absent means unset: the asset fills ad-image slots by shape but never a logo
+	// slot (#772), so only a logo-role asset makes a logo slot covered. A
 	// re-upload of the same bytes fills an unset role and never changes a set one.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 }
@@ -543,7 +544,8 @@ type UploadCreativeAssetOKResponseBody struct {
 	// What the asset is for (#716): "logo" or "image". It marks the asset so the
 	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
 	// them: a logo is eligible only for a logo slot, and an image never fills one.
-	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// Absent means unset: the asset fills ad-image slots by shape but never a logo
+	// slot (#772), so only a logo-role asset makes a logo slot covered. A
 	// re-upload of the same bytes fills an unset role and never changes a set one.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// "true" when this request stored the asset; "false" when an identical upload
@@ -601,7 +603,8 @@ type GetCreativeAssetResponseBody struct {
 	// What the asset is for (#716): "logo" or "image". It marks the asset so the
 	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
 	// them: a logo is eligible only for a logo slot, and an image never fills one.
-	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// Absent means unset: the asset fills ad-image slots by shape but never a logo
+	// slot (#772), so only a logo-role asset makes a logo slot covered. A
 	// re-upload of the same bytes fills an unset role and never changes a set one.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// "true" when this request stored the asset; "false" when an identical upload
@@ -5664,7 +5667,8 @@ type CreativeAssetResponseBody struct {
 	// What the asset is for (#716): "logo" or "image". It marks the asset so the
 	// asset plan (get-asset-plan) keeps a logo in logo slots and an image out of
 	// them: a logo is eligible only for a logo slot, and an image never fills one.
-	// Absent means unset, today's behaviour: the asset is placed by shape alone. A
+	// Absent means unset: the asset fills ad-image slots by shape but never a logo
+	// slot (#772), so only a logo-role asset makes a logo slot covered. A
 	// re-upload of the same bytes fills an unset role and never changes a set one.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// "true" when this request stored the asset; "false" when an identical upload

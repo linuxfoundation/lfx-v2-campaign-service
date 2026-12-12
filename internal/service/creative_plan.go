@@ -124,7 +124,8 @@ func requestedCatalog(requested []string) ([]string, creative.Catalog) {
 // unclassified instead of judging them against a shape they never declared.
 //
 // Role is copied as stored (#716): model.CreativeAssetRole* and creative.Role* are the same
-// strings, so the empty "unset" stays unset and the classifier places that asset by shape alone.
+// strings, so the empty "unset" stays unset and the classifier places that asset by shape, never in a
+// logo slot (#772).
 func classifierAssets(assets []*model.CreativeAsset) []creative.Asset {
 	out := make([]creative.Asset, 0, len(assets))
 	for i, a := range assets {

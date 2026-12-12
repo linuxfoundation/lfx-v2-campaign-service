@@ -81,8 +81,9 @@ func TestUploadCreativeAsset_CarriesRole(t *testing.T) {
 }
 
 // The stored role reaches the plan: a logo-role square fills only logo slots and an image-role
-// square only ad-image ones, while an unset square (planned on its own, so nothing outranks it)
-// still goes to both kinds by shape alone.
+// square only ad-image ones. An unset square (planned on its own, so nothing outranks it) fills
+// ad-image slots by shape but never a logo slot (#772): a photo stored before roles existed must
+// not make a logo look covered.
 func TestGetAssetPlan_RoleReachesThePlan(t *testing.T) {
 	logoSlots := map[string]bool{}
 	for _, spec := range slotCatalogs()["google-ads"].Slots {
@@ -117,7 +118,7 @@ func TestGetAssetPlan_RoleReachesThePlan(t *testing.T) {
 	}
 
 	plain := getPlan(t, planService(planAsset("plain", 1200, 1200)), "google-ads")
-	if inLogo, inImage := placements(plain, "plain"); !inLogo || !inImage {
-		t.Errorf("unset asset: in logo slot=%v, in ad-image slot=%v; want both, as before roles", inLogo, inImage)
+	if inLogo, inImage := placements(plain, "plain"); inLogo || !inImage {
+		t.Errorf("unset asset: in logo slot=%v, in ad-image slot=%v; want only ad-image slots", inLogo, inImage)
 	}
 }
