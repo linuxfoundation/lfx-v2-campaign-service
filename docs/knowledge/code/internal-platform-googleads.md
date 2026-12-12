@@ -3133,7 +3133,7 @@ against the live account only under `validateOnly`; a real create is still unexe
 
 `conversions.go` is the read half and is strictly read-only:
 `ListConversionActions` is one GAQL search returning id, resource name, name,
-status, type, category and `primaryForGoal`, so a caller can build a picker
+status, type, category, origin (#770) and `primaryForGoal`, so a caller can build a picker
 instead of hand-copying an id out of the Google Ads UI. It is served as
 `GET /projects/{project_id}/google-ads/conversion-actions` (#458; see the Google Ads
 Targeting Lookups architecture concept). Only ENABLED actions are selected, in the

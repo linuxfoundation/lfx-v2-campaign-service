@@ -19803,6 +19803,7 @@ func unmarshalGoogleAdsConversionActionResponseBodyToLfxv2campaignserviceconnect
 		Status:         *v.Status,
 		Type:           *v.Type,
 		Category:       *v.Category,
+		Origin:         *v.Origin,
 		PrimaryForGoal: *v.PrimaryForGoal,
 	}
 

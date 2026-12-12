@@ -17373,6 +17373,7 @@ paths:
                                     - category: SIGNUP
                                       id: "1111111111"
                                       name: Event Registrations
+                                      origin: WEBSITE
                                       primary_for_goal: true
                                       resource_name: customers/1234567890/conversionActions/1111111111
                                       status: ENABLED
@@ -17380,6 +17381,7 @@ paths:
                                     - category: SIGNUP
                                       id: "1111111111"
                                       name: Event Registrations
+                                      origin: WEBSITE
                                       primary_for_goal: true
                                       resource_name: customers/1234567890/conversionActions/1111111111
                                       status: ENABLED
@@ -17387,6 +17389,7 @@ paths:
                                     - category: SIGNUP
                                       id: "1111111111"
                                       name: Event Registrations
+                                      origin: WEBSITE
                                       primary_for_goal: true
                                       resource_name: customers/1234567890/conversionActions/1111111111
                                       status: ENABLED
@@ -27550,6 +27553,10 @@ components:
                     type: string
                     description: The action's display name. Not an identifier.
                     example: Event Registrations
+                origin:
+                    type: string
+                    description: 'Google''s ConversionOrigin, verbatim: where the conversion happens (e.g. WEBSITE, APP). Empty when Google does not report it; such an action belongs to no account goal. An account goal is a category and origin pair, so the enabled primary actions sharing both are one account goal: a pick of exactly those bids toward that goal, when the campaign has that goal, and creates no custom goal. If any primary action has an empty category or origin, every pick takes the custom-goal path.'
+                    example: WEBSITE
                 primary_for_goal:
                     type: boolean
                     description: Whether the action counts toward the account's Conversions column and so drives bidding by default. A secondary action is still selectable.
@@ -27570,6 +27577,7 @@ components:
                 category: SIGNUP
                 id: "1111111111"
                 name: Event Registrations
+                origin: WEBSITE
                 primary_for_goal: true
                 resource_name: customers/1234567890/conversionActions/1111111111
                 status: ENABLED
@@ -27581,6 +27589,7 @@ components:
                 - status
                 - type
                 - category
+                - origin
                 - primary_for_goal
         GoogleAdsConversionActions:
             type: object
@@ -27603,6 +27612,7 @@ components:
                         - category: SIGNUP
                           id: "1111111111"
                           name: Event Registrations
+                          origin: WEBSITE
                           primary_for_goal: true
                           resource_name: customers/1234567890/conversionActions/1111111111
                           status: ENABLED
@@ -27610,6 +27620,7 @@ components:
                         - category: SIGNUP
                           id: "1111111111"
                           name: Event Registrations
+                          origin: WEBSITE
                           primary_for_goal: true
                           resource_name: customers/1234567890/conversionActions/1111111111
                           status: ENABLED
@@ -27617,6 +27628,7 @@ components:
                         - category: SIGNUP
                           id: "1111111111"
                           name: Event Registrations
+                          origin: WEBSITE
                           primary_for_goal: true
                           resource_name: customers/1234567890/conversionActions/1111111111
                           status: ENABLED
@@ -27628,6 +27640,7 @@ components:
                     - category: SIGNUP
                       id: "1111111111"
                       name: Event Registrations
+                      origin: WEBSITE
                       primary_for_goal: true
                       resource_name: customers/1234567890/conversionActions/1111111111
                       status: ENABLED
@@ -27635,6 +27648,7 @@ components:
                     - category: SIGNUP
                       id: "1111111111"
                       name: Event Registrations
+                      origin: WEBSITE
                       primary_for_goal: true
                       resource_name: customers/1234567890/conversionActions/1111111111
                       status: ENABLED
@@ -27642,6 +27656,7 @@ components:
                     - category: SIGNUP
                       id: "1111111111"
                       name: Event Registrations
+                      origin: WEBSITE
                       primary_for_goal: true
                       resource_name: customers/1234567890/conversionActions/1111111111
                       status: ENABLED

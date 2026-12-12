@@ -47,6 +47,10 @@ type ConversionAction struct {
 	// differently.
 	Type     string `json:"type"`
 	Category string `json:"category"`
+	// Origin is where the conversion happens (WEBSITE, APP, CALL_FROM_ADS …). An account goal is
+	// a Category and Origin pair (#763), so a caller needs both to tell which enabled primary
+	// actions make up one account goal (#770).
+	Origin string `json:"origin"`
 	// PrimaryForGoal reports whether this action currently counts toward the account's
 	// "Conversions" column and therefore drives bidding by default. An action with it
 	// false is still selectable — naming it in a campaign's conversion goal is exactly how a
@@ -65,6 +69,7 @@ type gaqlConversionActionRow struct {
 		Status         string `json:"status"`
 		Type           string `json:"type"`
 		Category       string `json:"category"`
+		Origin         string `json:"origin"`
 		PrimaryForGoal bool   `json:"primaryForGoal"`
 	} `json:"conversionAction"`
 }
@@ -76,7 +81,7 @@ type gaqlConversionActionRow struct {
 // cannot be attached to a campaign at all. PAUSED is excluded too (#458): the picker this
 // read serves offers only actions enabled now, and validateConversionActions does not check
 // status, so a paused action's id can still be entered into CampaignInput.ConversionActions.
-const conversionActionQuery = `SELECT conversion_action.id, conversion_action.resource_name, conversion_action.name, conversion_action.status, conversion_action.type, conversion_action.category, conversion_action.primary_for_goal FROM conversion_action WHERE conversion_action.status = 'ENABLED' ORDER BY conversion_action.name`
+const conversionActionQuery = `SELECT conversion_action.id, conversion_action.resource_name, conversion_action.name, conversion_action.status, conversion_action.type, conversion_action.category, conversion_action.origin, conversion_action.primary_for_goal FROM conversion_action WHERE conversion_action.status = 'ENABLED' ORDER BY conversion_action.name`
 
 // ListConversionActions returns the enabled conversion actions on this client's account, for a
 // caller building a picker over CampaignInput.ConversionActions.
@@ -114,6 +119,7 @@ func (c *Client) ListConversionActions(ctx context.Context) ([]ConversionAction,
 			Status:         ca.Status,
 			Type:           ca.Type,
 			Category:       ca.Category,
+			Origin:         ca.Origin,
 			PrimaryForGoal: ca.PrimaryForGoal,
 		})
 	}
