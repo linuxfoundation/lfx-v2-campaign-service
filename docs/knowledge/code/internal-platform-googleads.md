@@ -117,6 +117,11 @@ and the job result are unchanged (#208). A rate-limited (429) **idempotent** cal
 `retryMax` times with a bounded backoff honoring `Retry-After`; retry eligibility
 is an explicit parameter (not the HTTP method) because GAQL `:search` is
 POST-but-read-only — a `:mutate` create must NOT be retried (double-create risk).
+A 400 whose only Google error code is `CONCURRENT_MODIFICATION` is the exception: Google refused
+the whole mutate and applied nothing, and its remedy is to retry, so it is retried on every call,
+creates included, with the same backoff and `retryMax` (#760). Those retries are not counted as
+rate-limited ones, so they never make a later failure UNCONFIRMED. A refusal naming any other code
+beside it is returned at once.
 `customer_id`/`login_customer_id` are validated as digits-only before any request.
 
 ### A retried mutate's failure is UNCONFIRMED (#347)

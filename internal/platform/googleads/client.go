@@ -951,6 +951,10 @@ func (c *Client) customerPath(action string) string {
 // apiError immediately (and createOutcomeAmbiguous, GA-2+, treats a mutating 429
 // as "may exist"). Note: GAQL :search is POST-but-read-only, so the caller passes
 // idempotent explicitly rather than inferring it from the HTTP method.
+//
+// Every call, idempotent or not, is retried on a 400 whose only Google error code is
+// CONCURRENT_MODIFICATION (#760). Unlike a 429, that refusal says the whole mutate was rejected
+// and nothing applied, and Google's remedy for it is to retry.
 func (c *Client) doRequest(ctx context.Context, method, path string, body any, idempotent bool) ([]byte, error) {
 	raw, _, err := c.doRequestCounted(ctx, method, path, body, idempotent)
 	return raw, err
@@ -1048,9 +1052,9 @@ func (c *Client) doRequestValidated(ctx context.Context, method, path string, bo
 }
 
 // doRequestValidatedCounted is doRequestValidated additionally returning how many attempts
-// were RETRIED — each of which was answered with a 429, the only status this loop retries.
-// The count is the loop's `attempt` index at the point of return, which is exactly the
-// number of attempts that preceded the one being reported on.
+// were answered with a 429 and RETRIED before the one being reported on. A 400 carrying only
+// CONCURRENT_MODIFICATION is retried too (#760), but not counted: Google refused that attempt
+// whole, so it cannot have been applied.
 func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path string, body any, idempotent bool) ([]byte, int, error) {
 	var encoded []byte
 	if body != nil {
@@ -1064,6 +1068,10 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 
 	u := c.baseURL + "/" + c.apiVersion + "/" + strings.TrimPrefix(path, "/")
 
+	// rateLimited counts the attempts answered with a 429 and retried: the count this function
+	// reports. A CONCURRENT_MODIFICATION retry (below) is not counted, because Google refused that
+	// attempt whole and applied nothing, so it leaves no outcome to be unsure of.
+	rateLimited := 0
 	for attempt := 0; attempt <= retryMax; attempt++ {
 		var reqBody io.Reader
 		if encoded != nil {
@@ -1080,9 +1088,9 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 			// already transmitted, and "not sent" would then be false. The wrap preserves the
 			// chain, so ProbeCredentialRejected and ProbeInconclusive answer exactly as before.
 			if attempt == 0 {
-				return nil, attempt, fmt.Errorf("%w: %w", errRequestNotTransmitted, err)
+				return nil, rateLimited, fmt.Errorf("%w: %w", errRequestNotTransmitted, err)
 			}
-			return nil, attempt, err
+			return nil, rateLimited, err
 		}
 
 		// Bound EACH attempt with its own deadline (the caller ctx is the parent so
@@ -1093,9 +1101,9 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 		if err != nil {
 			cancel()
 			if attempt == 0 {
-				return nil, attempt, fmt.Errorf("%w: build request: %w", errRequestNotTransmitted, err)
+				return nil, rateLimited, fmt.Errorf("%w: build request: %w", errRequestNotTransmitted, err)
 			}
-			return nil, attempt, fmt.Errorf("build request: %w", err)
+			return nil, rateLimited, fmt.Errorf("build request: %w", err)
 		}
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("developer-token", c.creds.DeveloperToken)
@@ -1110,9 +1118,9 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 		if err != nil {
 			cancel()
 			if isPreSendDialError(err) {
-				return nil, attempt, fmt.Errorf("google-ads %s %s: %w", method, path, err)
+				return nil, rateLimited, fmt.Errorf("google-ads %s %s: %w", method, path, err)
 			}
-			return nil, attempt, &transportError{Method: method, Path: path, Err: err}
+			return nil, rateLimited, &transportError{Method: method, Path: path, Err: err}
 		}
 
 		// Retry a 429 only for idempotent calls with attempts remaining.
@@ -1134,7 +1142,7 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 				slog.WarnContext(ctx, "google-ads request refused",
 					"method", method, "path", path, "status", http.StatusTooManyRequests,
 					"retry_after", loggedRetryAfter(rawRetryAfter), "google_errors", parseErrorSummaries(body429))
-				return nil, attempt, &apiError{StatusCode: http.StatusTooManyRequests, Method: method, Path: path, Body: fmt.Sprintf("rate-limit reset (Retry-After: %q) exceeds max wait %s; aborting", rawRetryAfter, maxRetryWait)}
+				return nil, rateLimited, &apiError{StatusCode: http.StatusTooManyRequests, Method: method, Path: path, Body: fmt.Sprintf("rate-limit reset (Retry-After: %q) exceeds max wait %s; aborting", rawRetryAfter, maxRetryWait)}
 			}
 			if wait <= 0 {
 				wait = c.retryBaseDelay * time.Duration(1<<uint(attempt))
@@ -1150,8 +1158,9 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 				// and the caller would be told the mutation definitely did not apply. Wrap it
 				// so the ambiguity survives. (Harmless on the idempotent GAQL :search path —
 				// a read has no commit to be ambiguous about.)
-				return nil, attempt, &transportError{Method: method, Path: path, Err: err}
+				return nil, rateLimited, &transportError{Method: method, Path: path, Err: err}
 			}
+			rateLimited++
 			continue
 		}
 
@@ -1176,18 +1185,18 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 			// A read failure on a 2xx is ambiguous (the mutation may have committed but
 			// we can't read the result); a non-2xx read failure carries the status.
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				return nil, attempt, &transportError{Method: method, Path: path, Err: fmt.Errorf("read response body: %w", err)}
+				return nil, rateLimited, &transportError{Method: method, Path: path, Err: fmt.Errorf("read response body: %w", err)}
 			}
-			return nil, attempt, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: fmt.Sprintf("read response body: %v", err)}
+			return nil, rateLimited, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: fmt.Sprintf("read response body: %v", err)}
 		}
 		_ = resp.Body.Close()
 		cancel()
 
 		if int64(buf.Len()) > maxResponseBytes {
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				return nil, attempt, &transportError{Method: method, Path: path, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBytes)}
+				return nil, rateLimited, &transportError{Method: method, Path: path, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBytes)}
 			}
-			return nil, attempt, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: fmt.Sprintf("response exceeds %d bytes", maxResponseBytes)}
+			return nil, rateLimited, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: fmt.Sprintf("response exceeds %d bytes", maxResponseBytes)}
 		}
 
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -1197,6 +1206,23 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 			// parsing the truncated (mid-JSON) snapshot would fail and silently drop the
 			// codes — breaking duplicate/field-error classification.
 			codes := parseErrorCodes(raw)
+			// Google refuses a mutate whole with CONCURRENT_MODIFICATION when another request is
+			// changing the same resource, and says to retry it (#760): a Search and a Demand Gen
+			// campaign created together on one account hit it in prod. Nothing was applied, so it
+			// is retried on every call, creates included, with the 429 backoff and attempt bound.
+			if resp.StatusCode == http.StatusBadRequest && attempt < retryMax && onlyConcurrentModification(codes) {
+				slog.WarnContext(ctx, "google-ads request refused for a concurrent modification; retrying",
+					"method", method, "path", path, "attempt", attempt+1)
+				wait := c.retryBaseDelay * time.Duration(1<<uint(attempt))
+				if wait > maxRetryWait {
+					wait = maxRetryWait
+				}
+				if err := sleepCtx(ctx, wait); err != nil {
+					// The refused attempt applied nothing, so this is the definite refusal it was.
+					return nil, rateLimited, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: string(raw[:min(len(raw), maxErrorBodyChars)]), ErrorCodes: codes}
+				}
+				continue
+			}
 			// Slice the BYTES to the cap BEFORE converting to string. Truncating the
 			// string after `string(raw)` would keep the 400-char result sharing the full
 			// (up-to-maxResponseBytes) backing array, so every retained apiError would
@@ -1213,15 +1239,34 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 			slog.WarnContext(ctx, "google-ads request refused",
 				"method", method, "path", path, "status", resp.StatusCode,
 				"google_errors", parseErrorSummaries(raw))
-			return nil, attempt, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: text, ErrorCodes: codes}
+			return nil, rateLimited, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: text, ErrorCodes: codes}
 		}
 
-		return buf.Bytes(), attempt, nil
+		return buf.Bytes(), rateLimited, nil
 	}
 
 	// Exhausted retryMax retries, all 429 (idempotent path). Surface as a 429
 	// apiError so the caller sees the rate-limit cause.
-	return nil, retryMax, &apiError{StatusCode: http.StatusTooManyRequests, Method: method, Path: path, Body: "rate limited: exhausted retries"}
+	return nil, rateLimited, &apiError{StatusCode: http.StatusTooManyRequests, Method: method, Path: path, Body: "rate limited: exhausted retries"}
+}
+
+// googleAdsConcurrentModification is the DatabaseError code Google returns when several requests
+// change one resource at once. Its documented remedy is to retry the request.
+const googleAdsConcurrentModification = "CONCURRENT_MODIFICATION"
+
+// onlyConcurrentModification reports whether a refusal carries CONCURRENT_MODIFICATION and no other
+// code. A refusal that also names a real problem with the request is not retried: resending it
+// would fail the same way.
+func onlyConcurrentModification(codes []string) bool {
+	if len(codes) == 0 {
+		return false
+	}
+	for _, code := range codes {
+		if code != googleAdsConcurrentModification {
+			return false
+		}
+	}
+	return true
 }
 
 // overCapRetryAfter is a sentinel (> maxRetryWait) that parseRetryAfter returns
