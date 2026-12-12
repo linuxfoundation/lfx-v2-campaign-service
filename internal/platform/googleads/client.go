@@ -602,14 +602,15 @@ func (c *Client) invalidateAccessToken(presented string) {
 var errTokenContextAlreadyDone = errors.New("google-ads: the caller context was already done before any token request")
 
 // errRequestNotTransmitted marks a doRequest failure that happened BEFORE this process handed
-// the request to the transport, on an attempt that is provably the FIRST — so no earlier attempt
-// put anything on the wire either, and the call as a whole reached no platform.
+// the request to the transport, on an attempt no 429 preceded — so every earlier attempt, if any,
+// was a CONCURRENT_MODIFICATION refusal that applied nothing (#760), and the call as a whole
+// changed nothing on the platform.
 //
 // doRequestValidated attaches it at the three places that return before httpClient.Do: encoding
-// the body, acquiring the token, and building the *http.Request. Only on attempt 0, because the
-// retry loop re-acquires the token after a 429 backoff; a token failure on a LATER attempt says
-// nothing about the attempt that already transmitted, and marking it would convert the
-// retry-ambiguity defect tracked in #347 into a confident false negative.
+// the body, acquiring the token, and building the *http.Request. Only while no attempt has been
+// answered with a 429, because the retry loop re-acquires the token after a 429 backoff; a token
+// failure after one says nothing about the attempt that already transmitted, and marking it would
+// convert the retry-ambiguity defect tracked in #347 into a confident false negative.
 //
 // It is deliberately NOT read by ProbeNotSent, and that separation is the whole point. The
 // metrics/connection-test arm must keep seeing a refused credential as ProbeCredentialRejected —
@@ -945,9 +946,10 @@ func (c *Client) customerPath(action string) string {
 // idempotent gates 429 retry behavior. Google Ads throttles under normal use, so
 // a rate-limited IDEMPOTENT call (a GAQL :search read) is retried up to retryMax
 // times with a bounded backoff honoring Retry-After. A NON-idempotent call (a
-// :mutate that creates a paid resource) is NOT retried: the create endpoints have
+// :mutate that creates a paid resource) is NOT retried on a 429: the create endpoints have
 // no idempotency key, so a 429 whose first attempt may already have committed
-// upstream would double-create on retry. For those the 429 is returned as an
+// upstream would double-create on retry (the CONCURRENT_MODIFICATION exception
+// below applied nothing). For those the 429 is returned as an
 // apiError immediately (and createOutcomeAmbiguous, GA-2+, treats a mutating 429
 // as "may exist"). Note: GAQL :search is POST-but-read-only, so the caller passes
 // idempotent explicitly rather than inferring it from the HTTP method.
@@ -974,7 +976,9 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body any, i
 // money.
 //
 // Only the IDEMPOTENT mutating call sites need this; reads have no commit to be
-// ambiguous about, and the creates pass idempotent=false and are never retried at all.
+// ambiguous about, and the creates pass idempotent=false and are never retried on a 429. A 400
+// carrying only CONCURRENT_MODIFICATION is retried on every call (#760), but not counted: Google
+// refused that attempt whole, so it applied nothing.
 // adGroupAds:mutate is idempotent too but deliberately stays on doRequest: its failures
 // already surface as partialCascadeError, which reports Unconfirmed() (see adgroup_ad.go).
 // Mirrors internal/platform/microsoft's doRequestCounted, which solves the same problem
@@ -1006,8 +1010,9 @@ func (c *Client) doRequestCounted(ctx context.Context, method, path string, body
 // errRequestNotTransmitted failure on a LATER attempt — the token refresh or request build that
 // fails on attempt 2 — reports NotAttempted(), which makes IsOutcomeUnconfirmed return FALSE,
 // so this wraps it. That is correct and deliberate. "Not attempted" is true of the attempt that
-// failed, and attempt 0 was transmitted and answered 429; the mutate may be applied. The marker
-// is already gated on attempt == 0 for exactly this reason — see errRequestNotTransmitted.
+// failed, and an earlier attempt was transmitted and answered 429; the mutate may be applied. The
+// marker is already gated on no 429 having been retried for exactly this reason — see
+// errRequestNotTransmitted.
 func retriedUnconfirmed(what string, retries int, err error) error {
 	if err == nil || retries == 0 || IsOutcomeUnconfirmed(err) {
 		return err
@@ -1087,7 +1092,7 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 			// Marked only on the FIRST attempt. A later one follows a 429 whose request was
 			// already transmitted, and "not sent" would then be false. The wrap preserves the
 			// chain, so ProbeCredentialRejected and ProbeInconclusive answer exactly as before.
-			if attempt == 0 {
+			if rateLimited == 0 {
 				return nil, rateLimited, fmt.Errorf("%w: %w", errRequestNotTransmitted, err)
 			}
 			return nil, rateLimited, err
@@ -1100,7 +1105,7 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 		req, err := http.NewRequestWithContext(attemptCtx, method, u, reqBody)
 		if err != nil {
 			cancel()
-			if attempt == 0 {
+			if rateLimited == 0 {
 				return nil, rateLimited, fmt.Errorf("%w: build request: %w", errRequestNotTransmitted, err)
 			}
 			return nil, rateLimited, fmt.Errorf("build request: %w", err)

@@ -136,8 +136,8 @@ nothing. Reporting it as "the platform was not modified" is then false, and on t
 budget and bid levers it is false about money.
 
 `doRequestCounted` is `doRequest` additionally returning how many attempts were
-**retried** — the loop's `attempt` index at the point of return, so `0` means the
-outcome answers the one and only request that was sent. `doRequest` and
+**answered with a 429 and retried**, so `0` means no earlier attempt can have been applied. A
+`CONCURRENT_MODIFICATION` retry (#760) is not counted, because Google refused that attempt whole. `doRequest` and
 `doRequestValidated` are thin delegations to the counted forms, so no existing caller
 changed. `retriedUnconfirmed(what, retries, err)` is the single place the rule is
 applied, and it wraps in `retriedUnconfirmedError` (`Unconfirmed() bool` → true,
@@ -160,7 +160,8 @@ Five of the six idempotent mutating call sites are routed through the counted fo
 the CPC bid (`bid_update.go`) and `campaigns:mutate` (`campaign.go`). The sixth,
 `adGroupAds:mutate`, is deliberately left on `doRequest`: every failure there is already
 wrapped in `partialCascadeError`, which reports `Unconfirmed()`, so the wrap would be a
-guaranteed no-op. Every CREATE passes `idempotent=false` and is never retried, and reads
+guaranteed no-op. Every CREATE passes `idempotent=false` and is never retried on a 429 (only a
+`CONCURRENT_MODIFICATION`-only 400, which applied nothing, is retried; #760), and reads
 have no commit to be ambiguous about. This mirrors the `reddit`, `twitter` and
 `microsoft` clients, which already carry the same type and gate.
 
@@ -4252,8 +4253,10 @@ there, so the same claim would be false. It WRAPS rather than replaces, so
 `errRequestNotTransmitted`, exported through `RequestNotTransmitted(err) bool`.
 `doRequestValidated` attaches it at the three returns that happen before `httpClient.Do` —
 encoding the body, acquiring the token, building the `*http.Request` — and, for the latter two,
-only on attempt 0, because the retry loop re-acquires the token after a 429 backoff and a failure
-on a later attempt says nothing about the attempt that already transmitted. `ProbeNotSent`
+only while no attempt has been answered with a 429, because the retry loop re-acquires the token
+after a 429 backoff and a failure after one says nothing about the attempt that already
+transmitted. A `CONCURRENT_MODIFICATION` refusal before it does not clear the marker: that attempt
+applied nothing (#760). `ProbeNotSent`
 deliberately does NOT read it: the metrics/connection-test arm must keep seeing a refused
 credential as `ProbeCredentialRejected` so the operator is told to replace it, while the
 per-keyword outcome arm needs the opposite reading of the same fact — Google never saw these

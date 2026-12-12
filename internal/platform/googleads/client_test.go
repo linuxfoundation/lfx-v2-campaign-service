@@ -458,6 +458,78 @@ func TestDoRequest_ConcurrentModificationExhaustsRetries(t *testing.T) {
 	}
 }
 
+// TestDoRequest_TokenFailureAfterAConcurrentModificationIsNotTransmitted verifies a token failure on
+// the retry after a CONCURRENT_MODIFICATION refusal still reports the call as never transmitted: the
+// refused attempt applied nothing, so the call as a whole changed nothing (#760).
+func TestDoRequest_TokenFailureAfterAConcurrentModificationIsNotTransmitted(t *testing.T) {
+	var tokenHits atomic.Int32
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if tokenHits.Add(1) > 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"error":"temporarily_unavailable"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"access_token":"tok","expires_in":1,"token_type":"Bearer"}`)
+	}))
+	defer tokenSrv.Close()
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, concurrentModificationBody)
+	}))
+	defer apiSrv.Close()
+
+	c := NewClient(testCreds(), testAccount(), WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL), withRetryBaseDelay(time.Millisecond))
+	_, err := c.doRequest(context.Background(), http.MethodPost, "customers/1/adGroupAds:mutate", map[string]any{"x": 1}, false)
+	if err == nil {
+		t.Fatal("expected the retry's token failure")
+	}
+	if tokenHits.Load() < 2 {
+		t.Fatalf("the retry never re-acquired the token (%d hits), so this is not the path under test: %v", tokenHits.Load(), err)
+	}
+	if !RequestNotTransmitted(err) {
+		t.Fatalf("a token failure after a refusal that applied nothing must report never-transmitted: %v", err)
+	}
+}
+
+// TestDoRequest_RateLimitThenConcurrentModificationCountsOnlyThe429 verifies the reported count is the
+// 429 retries alone, so a mutate that was rate-limited once still reads as possibly applied (#347).
+func TestDoRequest_RateLimitThenConcurrentModificationCountsOnlyThe429(t *testing.T) {
+	var calls int32
+	tokenSrv := httptest.NewServer(http.HandlerFunc(tokenHandler))
+	defer tokenSrv.Close()
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch atomic.AddInt32(&calls, 1) {
+		case 1:
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+		case 2:
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, concurrentModificationBody)
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"code":400,"details":[{"@type":"type.googleapis.com/google.ads.googleads.v21.errors.GoogleAdsFailure","errors":[{"errorCode":{"fieldError":"REQUIRED"}}]}]}}`)
+		}
+	}))
+	defer apiSrv.Close()
+
+	c := NewClient(testCreds(), testAccount(),
+		WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL), WithClock(fixedClock()),
+		withRetryBaseDelay(time.Millisecond))
+	_, retries, err := c.doRequestCounted(context.Background(), http.MethodPost, "customers/1/adGroups:mutate", map[string]any{"x": 1}, true)
+	if err == nil {
+		t.Fatal("expected the final 400")
+	}
+	if got := atomic.LoadInt32(&calls); got != 3 {
+		t.Errorf("server saw %d calls, want 3", got)
+	}
+	if retries != 1 {
+		t.Errorf("retries = %d, want 1 (the 429 alone)", retries)
+	}
+}
+
 // TestDoRequest_DoesNotRetryARefusalWithAnotherCode verifies a 400 that names another error beside
 // CONCURRENT_MODIFICATION is returned at once: resending a request with a real problem fails again.
 func TestDoRequest_DoesNotRetryARefusalWithAnotherCode(t *testing.T) {
