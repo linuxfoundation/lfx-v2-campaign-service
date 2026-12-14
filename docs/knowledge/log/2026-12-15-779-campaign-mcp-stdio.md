@@ -18,7 +18,7 @@ the real portal. `get_event_registrants` composes `suppression-lists?registrants
 
 Errors reach the operator as one mapped sentence per Goa error name or recorded HTTP status;
 a transport error is classified and never quoted. Per-tool deadlines (30s, discover 120s,
-preview/describe 60s, attach 90s) are capped by the configured timeout. One INFO log line per
+preview/describe 60s, attach the whole 120s ceiling) are capped by the configured timeout. One INFO log line per
 call on stderr, never the token, a body, a query or a list name at ERROR.
 
 `github.com/modelcontextprotocol/go-sdk` v1.9.1 joins `go.mod`. `make build-mcp`, `make run-mcp`

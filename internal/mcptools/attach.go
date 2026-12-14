@@ -94,13 +94,22 @@ func handleAttachAudienceLists(ctx context.Context, _ *mcp.CallToolRequest, args
 	// A blank entry is refused, never dropped. The suppression lookup returns a blank id for a
 	// standard list it could not resolve, and the service refuses a blank exclusion; dropping
 	// it here would turn that refusal into a write with an incomplete suppression set.
+	// Each field's message says what a blank means there. A blank suppression id is never to be
+	// dropped: it is a standard list the lookup could not resolve, and attaching without it would
+	// record an audience missing a mandatory exclusion.
 	for _, field := range []struct {
 		name string
 		ids  []string
-	}{{"include_list_ids", args.IncludeListIDs}, {"suppression_list_ids", args.SuppressionListIDs}, {"current_registrants_events", args.CurrentRegistrantsEvents}} {
+		fix  string
+	}{
+		{"include_list_ids", args.IncludeListIDs, "remove the blank entry"},
+		{"suppression_list_ids", args.SuppressionListIDs,
+			"a blank suppression id is a standard suppression list that could not be resolved; do not attach without it. Call get_audience_suppressions again and attach once every standard list has an id"},
+		{"current_registrants_events", args.CurrentRegistrantsEvents, "remove the blank entry"},
+	} {
 		for _, id := range field.ids {
 			if strings.TrimSpace(id) == "" {
-				return toolError("invalid request: " + field.name + " has a blank entry; a blank suppression id is a standard list that could not be resolved, so resolve it (or leave it out deliberately) before attaching"), out, nil
+				return toolError("invalid request: " + field.name + " has a blank entry: " + field.fix), out, nil
 			}
 		}
 	}
@@ -162,11 +171,11 @@ func handleAttachAudienceLists(ctx context.Context, _ *mcp.CallToolRequest, args
 		Attach:      attach,
 	})
 	if err != nil {
-		if isTransportFailure(err) {
+		if isTransportFailure(err) && !neverSent(err) {
 			// No answer is not a failure: the service may have recorded the audience and created
 			// the lists after the deadline. Say so; the attach is safe to repeat.
 			k.fail("failed to attach the lists", err)
-			return toolError("the attach was not confirmed: the service did not answer in time, and it may still have recorded the audience and created the lists. " +
+			return toolError("the attach was not confirmed: the request was sent but no answer came back (a timeout, a dropped connection or a cancellation), so the service may still have recorded the audience and created the lists. " +
 				"It is safe to retry: a repeat re-records the same lists and reuses the standing lists."), out, nil
 		}
 		return k.fail("failed to attach the lists", err), out, nil

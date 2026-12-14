@@ -151,8 +151,11 @@ build-mcp: ## Build the campaign-mcp stdio MCP server for local OS
 		-o bin/$(MCP_APP_NAME) ./cmd/campaign-mcp/
 
 .PHONY: run-mcp
-run-mcp: build-mcp ## Run campaign-mcp over stdio (needs CAMPAIGN_MCP_API_URL and CAMPAIGN_MCP_LFX_TOKEN)
-	./bin/$(MCP_APP_NAME)
+run-mcp: ## Run campaign-mcp over stdio (needs CAMPAIGN_MCP_API_URL and CAMPAIGN_MCP_LFX_TOKEN)
+	@# stdout is the MCP transport: the build's banner and echoed commands go to stderr, and
+	@# the recipes are silent, so the first byte on stdout is the server's own JSON-RPC.
+	@$(MAKE) --no-print-directory build-mcp 1>&2
+	@exec ./bin/$(MCP_APP_NAME)
 
 .PHONY: smoke-mcp
 smoke-mcp: build-mcp ## Protocol smoke test of campaign-mcp over stdio; needs no service or token

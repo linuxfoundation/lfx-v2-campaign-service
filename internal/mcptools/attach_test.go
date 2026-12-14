@@ -6,8 +6,11 @@ package mcptools
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -150,4 +153,48 @@ func TestAttachRefusesABlankIDInsteadOfDroppingIt(t *testing.T) {
 		assert.Contains(t, textOf(t, res), "has a blank entry")
 	}
 	assert.Empty(t, f.calls())
+}
+
+// TestAttachBlankSuppressionMessageNeverSuggestsDroppingIt: a model follows the message, so the
+// blank-suppression refusal must say to resolve the list, never to leave it out.
+func TestAttachBlankSuppressionMessageNeverSuggestsDroppingIt(t *testing.T) {
+	f := newFakeService(t, nil)
+	f.install(0)
+	res, _, err := handleAttachAudienceLists(context.Background(), nil, AttachAudienceListsArgs{
+		ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", SuppressionListIDs: []string{"301", ""}, Confirm: true})
+	require.NoError(t, err)
+	msg := textOf(t, res)
+	assert.Contains(t, msg, "do not attach without it")
+	assert.NotContains(t, msg, "deliberately")
+	res, _, err = handleAttachAudienceLists(context.Background(), nil, AttachAudienceListsArgs{
+		ProjectID: "tlf", BriefID: "b-1", IncludeListIDs: []string{"101", ""}})
+	require.NoError(t, err)
+	assert.NotContains(t, textOf(t, res), "suppression", "an include blank gets its own message")
+}
+
+// TestAttachUnconfirmedOnlyWhenTheRequestWasSent: a refused connection never reached the
+// service, so it is a plain failure; a timeout after sending is unconfirmed.
+func TestAttachUnconfirmedOnlyWhenTheRequestWasSent(t *testing.T) {
+	c, err := NewClients(Config{APIURL: "http://127.0.0.1:9", LFXToken: testToken, Timeout: time.Second}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	require.NoError(t, err)
+	SetClients(c)
+	t.Cleanup(func() { SetClients(nil) })
+	res, _, err := handleAttachAudienceLists(context.Background(), nil, AttachAudienceListsArgs{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", Confirm: true})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	assert.Contains(t, textOf(t, res), "unreachable")
+	assert.NotContains(t, textOf(t, res), "not confirmed")
+
+	slow := newFakeService(t, map[string]http.HandlerFunc{
+		"POST /projects/tlf/audience-builder/attach-existing": func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-r.Context().Done():
+			case <-time.After(2 * time.Second):
+			}
+		},
+	})
+	slow.install(50 * time.Millisecond)
+	res, _, err = handleAttachAudienceLists(context.Background(), nil, AttachAudienceListsArgs{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", Confirm: true})
+	require.NoError(t, err)
+	assert.Contains(t, textOf(t, res), "not confirmed")
 }

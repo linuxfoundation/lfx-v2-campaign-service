@@ -92,7 +92,8 @@ func handleFindBrief(ctx context.Context, _ *mcp.CallToolRequest, args FindBrief
 		EventName:    eventNameOf(res.EventDetails),
 		Version:      res.Version,
 	}
-	k.ok("status", out.Status)
+	// brief_status, not status: k.ok already logs the HTTP status under "status".
+	k.ok("brief_status", out.Status)
 	return jsonResult(out), out, nil
 }
 

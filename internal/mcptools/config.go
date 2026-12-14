@@ -197,7 +197,9 @@ func parseOrigin(raw string) (scheme, host string, err error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", "", fmt.Errorf("invalid campaign service origin: %w", err)
+		// A fixed message, never the parser's: url.Parse errors quote the input, and an origin
+		// carrying user info would print its password into the MCP client's logs.
+		return "", "", errors.New("invalid campaign service origin: set CAMPAIGN_MCP_API_URL to scheme://host[:port]")
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return "", "", errors.New("the campaign service origin must start with http:// or https://")
