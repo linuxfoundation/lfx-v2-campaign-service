@@ -1391,6 +1391,62 @@ the service does, forces the flag on in its own process only, is read-only
 redacts every secret. `google-ads` is refused. See
 [docs/knowledge/code/cmd-verify-metrics.md](docs/knowledge/code/cmd-verify-metrics.md).
 
+### Campaign MCP server (stdio, `cmd/campaign-mcp`)
+
+`campaign-mcp` serves the audience-builder and brief endpoints as MCP tools over
+stdio for one operator's MCP client (Claude Code, Claude Desktop, ...). It is a
+plain HTTP client of the service with the operator's own LFX bearer token: no
+HubSpot credential, no database, and neither Heimdall nor OpenFGA is bypassed.
+
+```sh
+make build-mcp                      # bin/campaign-mcp
+make smoke-mcp                      # protocol smoke test, no service needed
+CAMPAIGN_MCP_API_URL=https://<lfx api gateway> \
+CAMPAIGN_MCP_LFX_TOKEN="$(lfx auth token)" ./bin/campaign-mcp
+CAMPAIGN_MCP_API_URL=http://localhost:8080 CAMPAIGN_MCP_LFX_TOKEN=local ./bin/campaign-mcp   # local service with JWT_AUTH_DISABLED_MOCK_LOCAL_PRINCIPAL
+```
+
+| Variable / flag | Meaning |
+| --- | --- |
+| `CAMPAIGN_MCP_API_URL` / `-api_url` | Service origin, scheme and host only. Required. |
+| `CAMPAIGN_MCP_LFX_TOKEN` / `-lfx_token` | The caller's LFX bearer token. Required; the variable wins over the flag (a flag shows in process listings). An expired JWT is refused at startup. |
+| `CAMPAIGN_MCP_TOOLS` / `-tools` | Comma-separated allowlist; default every tool. An unknown name refuses to start. |
+| `CAMPAIGN_MCP_TIMEOUT` / `-timeout` | HTTP timeout per request (default `120s`, at most `10m`); per-tool deadlines are shorter. |
+| `CAMPAIGN_MCP_DEBUG` / `-debug` | DEBUG logging, including the SDK's session events. Logs are JSON on stderr. |
+
+Tools (all read-only except the last): `list_upcoming_events`,
+`list_audience_lists`, `discover_audience_lists`, `get_audience_suppressions`,
+`get_event_registrants`, `describe_audience_lists`, `preview_audience_count`,
+`find_brief`, and **`attach_audience_lists`**, which records lists as a brief's
+audience and can create the project's standing suppression list and an
+edition's current-registrants list in the real HubSpot portal. It makes no
+request unless `confirm` is `true`; the default is a dry run to show the
+operator first. Nothing sends or schedules an email.
+
+Claude Code configuration (`.mcp.json` in the project you work from, or
+`claude mcp add`); leave `CAMPAIGN_MCP_TOOLS` out to include the write tool:
+
+```json
+{
+  "mcpServers": {
+    "campaign": {
+      "command": "/path/to/lfx-v2-campaign-service/bin/campaign-mcp",
+      "env": {
+        "CAMPAIGN_MCP_API_URL": "https://<lfx api gateway>",
+        "CAMPAIGN_MCP_LFX_TOKEN": "<lfx auth token>",
+        "CAMPAIGN_MCP_TOOLS": "list_upcoming_events,list_audience_lists,discover_audience_lists,get_audience_suppressions,get_event_registrants,describe_audience_lists,preview_audience_count,find_brief"
+      }
+    }
+  }
+}
+```
+
+Pass the project **slug** as `project_id`: the standing suppression list is named
+from the exact string, and a UUID can answer 503 when the HubSpot connection is
+keyed on the slug. An HTTP (Streamable) mode with its own token exchange and
+Helm resources is a follow-up; see
+[docs/knowledge/code/cmd-campaign-mcp.md](docs/knowledge/code/cmd-campaign-mcp.md).
+
 ### MegaLinter (local)
 
 CI runs MegaLinter on pull requests and merge-queue entries

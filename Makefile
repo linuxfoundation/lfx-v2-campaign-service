@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 APP_NAME := lfx-v2-campaign-service
+MCP_APP_NAME := campaign-mcp
 VERSION := $(shell git describe --tags --always)
 BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 GIT_COMMIT := $(shell git rev-parse HEAD)
@@ -40,7 +41,7 @@ clean: ## Remove temporary build artifacts (binaries, coverage)
 	rm -f coverage.out coverage-postgres.out
 
 .PHONY: all
-all: clean apigen fmt lint test build ## Clean, generate, format, lint, test, and build
+all: clean apigen fmt lint test build build-mcp ## Clean, generate, format, lint, test, and build
 	@echo "==> Ready for local testing: bin/$(APP_NAME)"
 
 .PHONY: setup-dev
@@ -141,6 +142,21 @@ build: ## Build the application for local OS
 	go build \
 		-ldflags "-X main.version=$(VERSION) -X main.buildTime=$(BUILD_TIME) -X main.gitCommit=$(GIT_COMMIT)" \
 		-o bin/$(APP_NAME) ./cmd/campaign-service/
+
+.PHONY: build-mcp
+build-mcp: ## Build the campaign-mcp stdio MCP server for local OS
+	@echo "Building campaign-mcp..."
+	go build \
+		-ldflags "-X main.version=$(VERSION)" \
+		-o bin/$(MCP_APP_NAME) ./cmd/campaign-mcp/
+
+.PHONY: run-mcp
+run-mcp: build-mcp ## Run campaign-mcp over stdio (needs CAMPAIGN_MCP_API_URL and CAMPAIGN_MCP_LFX_TOKEN)
+	./bin/$(MCP_APP_NAME)
+
+.PHONY: smoke-mcp
+smoke-mcp: build-mcp ## Protocol smoke test of campaign-mcp over stdio; needs no service or token
+	./scripts/test_campaign_mcp.sh
 
 .PHONY: build-release
 build-release: ## Build a static release binary for Linux (distinct from the container image)

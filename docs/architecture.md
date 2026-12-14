@@ -43,7 +43,7 @@ flowchart TD
         frontend -->|"partial-page loads /<br />client-side rendering"| ssr
     end
 
-    mcp[MCP Server]
+    mcp["MCP Server<br />(cmd/campaign-mcp, stdio,<br />the operator's own LFX token)"]
 
     mobile["Mobile app<br />(theoretical)"]
 
