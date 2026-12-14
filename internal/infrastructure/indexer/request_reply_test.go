@@ -238,7 +238,7 @@ func TestPublishRaw_RequestReplyIsNeverDeliveredAfterAReconnect(t *testing.T) {
 
 // Neither subject keeps nats.go's reconnect buffer (#776): a buffered legacy request could be
 // stored after its row was superseded and its successor sent.
-func TestNewNATSPublisher_ReconnectBufferFollowsTheSwitch(t *testing.T) {
+func TestNewNATSPublisher_NeverKeepsTheReconnectBuffer(t *testing.T) {
 	s := runNATS(t)
 	assert.Equal(t, -1, newTestPublisher(t, s).Conn().Opts.ReconnectBufSize)
 	assert.Equal(t, -1, newTestPublisher(t, s, WithRequestReply(0)).Conn().Opts.ReconnectBufSize)

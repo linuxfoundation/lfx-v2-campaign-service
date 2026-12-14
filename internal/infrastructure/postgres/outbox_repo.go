@@ -96,13 +96,6 @@ func NewOutboxRepo(db *Pool) *OutboxRepo { return &OutboxRepo{db: db} }
 // (#776). The spacing lives in the shared table, not in one relay's loop, so it holds across
 // replicas and across a pass that ran long. See DrainPendingIndexMessagesSpaced.
 //
-// $5 is the PUBLISH SPACING, NULL for none: a row is claimable only when no row for its resource
-// was published within it. A legacy-subject row is retired on JetStream's PubAck, before the
-// indexer applies it, and the indexer's stream consumer applies messages concurrently and
-// redelivers a failed one, so a resource's next row sent right behind it could be applied first
-// (#776). The spacing lives in the shared table, not in one relay's loop, so it holds across
-// replicas and across a pass that ran long. See DrainPendingIndexMessagesSpaced.
-//
 // $4 narrows the claim to the given ids, for an X-Sync request sending its own rows (see
 // DeliverIndexMessagesByID); the relay passes NULL. It is a filter on the SAME query, not a
 // second one, so both senders agree on eligibility and on the predecessor rule: an X-Sync row
@@ -130,16 +123,6 @@ const drainClaimQuery = `WITH claimable AS (
 	        AND p.object_type = o.object_type
 	        AND p.object_id = o.object_id
 	        AND p.id < o.id
-	  )
-	  AND (
-	      $5::interval IS NULL
-	      OR NOT EXISTS (
-	          SELECT 1 FROM index_outbox q
-	          WHERE q.published_at IS NOT NULL
-	            AND q.object_type = o.object_type
-	            AND q.object_id = o.object_id
-	            AND q.published_at > clock_timestamp() - $5::interval
-	      )
 	  )
 	  AND (
 	      $5::interval IS NULL

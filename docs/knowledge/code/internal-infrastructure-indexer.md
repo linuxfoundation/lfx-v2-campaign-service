@@ -300,6 +300,13 @@ this pod's predecessor died mid-publish.
   plain retry with backoff, never a rejection. A context that ended first is not a timeout
   (`ackTimedOut`), and on request/reply an X-Sync wait cut short stays
   `ErrIndexDeliveryAbandoned`.
+- **An interrupted legacy request is abandoned, not failed.** A legacy request cut short by the
+  caller (the relay's shutdown) or by its connection closing may already be stored for the
+  indexer, so `PublishRaw` reports `model.ErrIndexDeliveryAbandoned`, as `sendIndexRequest` does.
+  The outbox keeps the row's lease (`recordAbandonedSQL`), so until it expires the row still
+  blocks its resource and supersession skips it: the resource's next row, a delete say, is not
+  sent ahead of a create that may still be applied. `TestPublishRaw_LegacyInterruptedRequestIsAbandoned`
+  pins it.
 - **Nor may a publisher that never FLUSHED.** `conn.Publish` only buffers, so `PublishRaw`
   returns the context error when the context has already ended rather than reporting a delivery
   it never confirmed. Checked FIRST — before the connection guard and the per-object lock —

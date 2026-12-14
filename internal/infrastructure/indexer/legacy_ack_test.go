@@ -142,6 +142,48 @@ func TestPublishRaw_NoReplyWithinTheWaitIsAnAckTimeout(t *testing.T) {
 	})
 }
 
+// A legacy request cut short by the caller, or by its connection closing, may already be stored
+// for the indexer: it is abandoned, so the outbox keeps its lease and nothing for the resource is
+// sent or superseded past it until the lease expires (#776). It is not a timeout or a rejection.
+func TestPublishRaw_LegacyInterruptedRequestIsAbandoned(t *testing.T) {
+	t.Run("caller cancelled mid-request", func(t *testing.T) {
+		s := runNATS(t)
+		got := respond(t, s, "lfx.index.>", "")
+		p := newTestPublisher(t, s, WithAckTimeout(5*time.Second))
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(100*time.Millisecond, cancel)
+
+		err := p.PublishRaw(ctx, ObjectTypeBrief, "b1", storedBrief(t))
+
+		require.Error(t, err)
+		assert.Equal(t, 1, got.count(), "the request was sent")
+		assert.ErrorIs(t, err, model.ErrIndexDeliveryAbandoned)
+		assert.NotErrorIs(t, err, model.ErrIndexAckTimeout)
+		assert.NotErrorIs(t, err, model.ErrIndexMessageRejected)
+	})
+	t.Run("connection closed mid-request", func(t *testing.T) {
+		s := runNATS(t)
+		_ = respond(t, s, "lfx.index.>", "")
+		p := newTestPublisher(t, s, WithAckTimeout(5*time.Second))
+		time.AfterFunc(100*time.Millisecond, p.Conn().Close)
+
+		err := p.PublishRaw(context.Background(), ObjectTypeBrief, "b1", storedBrief(t))
+
+		require.Error(t, err)
+		assert.ErrorIs(t, err, nats.ErrConnectionClosed)
+		assert.ErrorIs(t, err, model.ErrIndexDeliveryAbandoned)
+	})
+	t.Run("no responders is not abandoned", func(t *testing.T) {
+		s := runNATS(t)
+		p := newTestPublisher(t, s, WithAckTimeout(time.Second))
+
+		err := p.PublishRaw(context.Background(), ObjectTypeBrief, "b1", storedBrief(t))
+
+		require.Error(t, err)
+		assert.NotErrorIs(t, err, model.ErrIndexDeliveryAbandoned, "nothing was stored")
+	})
+}
+
 func TestAckTimedOut(t *testing.T) {
 	live := context.Background()
 	ended, cancel := context.WithCancel(context.Background())

@@ -351,6 +351,14 @@ func (p *NATSPublisher) PublishRaw(ctx context.Context, objectType, objectID str
 		if ackTimedOut(ctx, err) {
 			return fmt.Errorf("indexer: %s not acknowledged: %w after %s: %w", subject, model.ErrIndexAckTimeout, wait, err)
 		}
+		// A request cut short by the caller (the relay's shutdown) or by its connection closing
+		// may already have been stored for the indexer, which applies it later. Like
+		// sendIndexRequest, report it as model.ErrIndexDeliveryAbandoned so the outbox keeps the
+		// row's lease: until the lease expires the row still blocks its resource and is not
+		// superseded past, so the resource's next row cannot be sent ahead of it (#776).
+		if ctx.Err() != nil || errors.Is(err, nats.ErrConnectionClosed) {
+			return fmt.Errorf("indexer: %s %w: %w", subject, model.ErrIndexDeliveryAbandoned, err)
+		}
 		return fmt.Errorf("indexer: %s not acknowledged: %w", subject, err)
 	}
 	body := strings.TrimSpace(string(reply.Data))

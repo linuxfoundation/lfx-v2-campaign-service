@@ -74,5 +74,5 @@ func TestSupersedeQueryGuards(t *testing.T) {
 		assert.Contains(t, q, "superseded_at IS NULL", "a superseded row is settled: not claimable and not stale")
 	}
 	assert.Contains(t, drainClaimQuery, "p.superseded_at IS NULL", "a superseded row must not block its resource")
-	assert.Contains(t, drainClaimQuery, "q.published_at > clock_timestamp() - $5::interval", "the publish spacing is enforced in the shared claim")
+	assert.Equal(t, 1, strings.Count(drainClaimQuery, "q.published_at > clock_timestamp() - $5::interval"), "the publish spacing is enforced once, in the shared claim")
 }
