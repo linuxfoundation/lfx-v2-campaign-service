@@ -112,6 +112,8 @@ func TestPruneNeverTouchesPendingRows(t *testing.T) {
 		"only DELIVERED history is eligible for pruning")
 	assert.NotContains(t, pruneQuery, "published_at IS NULL",
 		"a pending row must never be selected for deletion, at any age")
+	assert.Contains(t, pruneQuery, "superseded_at IS NOT NULL",
+		"a superseded row is delivered history: the row that replaced it carries its content (#776)")
 	assert.NotContains(t, pruneQuery, "created_at",
 		"aging by created_at would sweep undelivered work, which is unrecoverable here")
 }

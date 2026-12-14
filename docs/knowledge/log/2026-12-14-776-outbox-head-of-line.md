@@ -1,0 +1,25 @@
+# 2026-12-14 — An index delete no longer waits behind a stuck row (#776)
+
+**Fix** — Abandoned and deleted campaigns stayed listed by the Query Service in prod because their
+index `deleted` was never sent. Two faults combined.
+
+On the legacy subject (`INDEXER_REQUEST_REPLY` off, as in prod) `PublishRaw` retired a row only on
+a literal `OK`. The deployed indexer reads `lfx.index.>` through its `index-events` JetStream
+stream, so the reply is a JetStream PubAck (`{"stream":"index-events","seq":N}`), which was read
+as a rejection. Every row stayed pending and was re-stored, and re-applied, on every retry, at
+most hourly: the repeated `created` messages the indexer logged for the three campaigns in the
+issue. `isIndexStreamPubAck` now counts a PubAck from that stream as delivered. The legacy ACK
+wait is also `INDEXER_REQUEST_TIMEOUT` (default 50s) instead of 3s, because an indexer answering
+on its core subscription replies only after a `refresh=wait_for`. A wait that runs out is named
+`model.ErrIndexAckTimeout`.
+
+The claim sends one row per resource, oldest first, so the stuck `created` held the `deleted`
+behind it for good. Migration 000065 adds `index_outbox.superseded_at`/`superseded_by`;
+`supersedeQuery` runs before each claim and, for a resource whose oldest pending row has failed
+at least once, supersedes every pending row but the newest. Leased and failed rows are never
+touched and `published_at` is never faked. X-Sync reads a superseded row through its replacement.
+
+`settle` now logs every retried failure, and the relay logs rows pending longer than 10 minutes
+every 5 minutes (`index outbox rows pending past the stale threshold`). Deploying clears prod's
+stuck rows on the first relay pass without a manual step.
+`dbtest.TestLiveAStuckHeadDoesNotHoldBackTheResourcesDelete` fails on the tree before the fix.

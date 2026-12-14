@@ -6,6 +6,7 @@ package model
 import (
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 // ErrIndexMessageRejected marks a delivery the indexer rejected as invalid ("ERROR: rejected:
@@ -24,6 +25,13 @@ var ErrIndexDeliveryAbandoned = errors.New("index request abandoned before its w
 // wait that ended, or had too little left to send). Nothing reached the indexer, so the outbox
 // releases the lease without counting an attempt.
 var ErrIndexDeliveryNotSent = errors.New("index request not sent")
+
+// ErrIndexAckTimeout marks a delivery whose whole wait ran out with no reply from the indexer.
+// The indexer may still have applied it (it replies only after its refresh), so the outbox keeps
+// the row pending and retries it after the backoff, like any other unconfirmed delivery; the
+// sentinel exists so the failure is named in the row's last_error and in the log rather than
+// read as a generic error (#776).
+var ErrIndexAckTimeout = errors.New("no reply from the indexer within the wait")
 
 // OutboxMessage is a pending Query Service index message.
 //
@@ -47,10 +55,22 @@ type OutboxRowState int
 
 const (
 	// OutboxRowPending is neither published nor failed; a relay or an X-Sync handler may still
-	// send it.
+	// send it. A superseded row reports the state of the row that replaced it.
 	OutboxRowPending OutboxRowState = iota
 	// OutboxRowPublished is confirmed: the indexer replied OK (or, on the legacy path, acked).
 	OutboxRowPublished
 	// OutboxRowFailed is terminal: the indexer rejected it.
 	OutboxRowFailed
 )
+
+// StaleOutboxMessage is a pending outbox row older than the stale threshold: one the relay has
+// not managed to deliver, reported so a stuck resource is visible (#776).
+type StaleOutboxMessage struct {
+	ID            int64
+	ObjectType    string
+	ObjectID      string
+	Attempts      int
+	LastError     string
+	CreatedAt     time.Time
+	LastAttemptAt *time.Time
+}

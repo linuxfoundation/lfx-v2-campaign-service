@@ -522,9 +522,10 @@ func TestRelay_StopsStartingRequestsWhenTheBudgetCannotCoverOne(t *testing.T) {
 	assert.Len(t, out.pending, 2)
 }
 
-// With request/reply on, the pass and the lease grow with the request wait, because the wait
-// must outlast the indexer's own timeout, which audit raises well past the default. With the
-// switch off they stay at the 30s and 60s the relay used before request/reply.
+// The pass and the lease grow with the request wait, because the wait must outlast the
+// indexer's own timeout, which audit raises well past the default. Since #776 the legacy subject
+// waits as long (an indexer answering it replies after its refresh), so only a publisher that
+// waits for nothing keeps the 30s and 60s the relay used before request/reply.
 func TestRelay_SizesItsPassAndLeaseFromTheRequestWait(t *testing.T) {
 	for name, tc := range map[string]struct {
 		pub         RawPublisher
@@ -532,7 +533,7 @@ func TestRelay_SizesItsPassAndLeaseFromTheRequestWait(t *testing.T) {
 	}{
 		"no publisher":                  {pub: nil, pass: 30 * time.Second, lease: 60 * time.Second},
 		"Noop":                          {pub: Noop{}, pass: 30 * time.Second, lease: 60 * time.Second},
-		"switch off":                    {pub: &NATSPublisher{}, pass: 30 * time.Second, lease: 60 * time.Second},
+		"switch off":                    {pub: &NATSPublisher{}, pass: 120 * time.Second, lease: 180 * time.Second},
 		"default wait":                  {pub: &capturingPublisher{wait: DefaultRequestTimeout}, pass: 120 * time.Second, lease: 180 * time.Second},
 		"an audited indexer's wait":     {pub: &capturingPublisher{wait: 250 * time.Second}, pass: 320 * time.Second, lease: 380 * time.Second},
 		"the longest configurable wait": {pub: &capturingPublisher{wait: maxRequestTimeout}, pass: maxRequestTimeout + 70*time.Second, lease: maxRequestTimeout + 130*time.Second},

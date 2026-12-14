@@ -78,8 +78,8 @@ type Config struct {
 	// IndexerRequestReply switches the relay to the indexer's request/reply subject; see
 	// indexer.WithRequestReply. True only when the env value is exactly "true".
 	IndexerRequestReply bool
-	// IndexerRequestTimeout is the per-request wait for request/reply deliveries; 0 means
-	// indexer.DefaultRequestTimeout.
+	// IndexerRequestTimeout is the per-request wait for the indexer's reply, on the request/reply
+	// subject and (since #776) the legacy one; 0 means indexer.DefaultRequestTimeout.
 	IndexerRequestTimeout time.Duration
 	// IndexerSyncWait is the total wait for an X-Sync write's index updates, at most
 	// constants.MaxIndexerSyncWait; 0 means constants.DefaultIndexerSyncWait.

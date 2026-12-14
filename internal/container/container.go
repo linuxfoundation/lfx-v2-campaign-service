@@ -1747,6 +1747,10 @@ func newIndexPublisher(cfg *config.Config) (indexer.Publisher, error) {
 	var opts []indexer.PublisherOption
 	if cfg.IndexerRequestReply {
 		opts = append(opts, indexer.WithRequestReply(cfg.IndexerRequestTimeout))
+	} else {
+		// The legacy subject waits for the indexer's OK too, and the indexer replies only after
+		// its refresh, so the same wait applies (#776).
+		opts = append(opts, indexer.WithAckTimeout(cfg.IndexerRequestTimeout))
 	}
 	p, err := indexer.NewNATSPublisher(cfg.NATSUrl, opts...)
 	if err != nil {
@@ -1766,6 +1770,8 @@ func newIndexPublisher(cfg *config.Config) (indexer.Publisher, error) {
 		slog.Info("query-service indexing disabled (no NATS URL configured)")
 	} else if np, ok := p.(*indexer.NATSPublisher); ok && cfg.IndexerRequestReply {
 		slog.Info("index relay delivers over indexer request/reply (lfx.indexer.index.*)", "request_timeout", np.RequestWait())
+	} else if ok {
+		slog.Info("index relay delivers over the legacy indexer subject (lfx.index.*)", "ack_timeout", np.RequestWait())
 	}
 	return p, nil
 }

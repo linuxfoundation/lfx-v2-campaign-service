@@ -629,7 +629,8 @@ func TestNewIndexPublisher_WiresTheRequestReplySwitch(t *testing.T) {
 		wait   time.Duration
 		bufOff bool
 	}{
-		{name: "switch off keeps the legacy wait", cfg: config.Config{NATSUrl: unreachableNATS, IndexerRequestTimeout: 55 * time.Second}, wait: 3 * time.Second},
+		{name: "switch off uses the configured wait on the legacy subject", cfg: config.Config{NATSUrl: unreachableNATS, IndexerRequestTimeout: 55 * time.Second}, wait: 55 * time.Second},
+		{name: "switch off without a configured wait uses the default", cfg: config.Config{NATSUrl: unreachableNATS}, wait: indexer.DefaultRequestTimeout},
 		{name: "switch on uses the configured wait", cfg: config.Config{NATSUrl: unreachableNATS, IndexerRequestReply: true, IndexerRequestTimeout: 55 * time.Second}, wait: 55 * time.Second, bufOff: true},
 	}
 	for _, tc := range cases {

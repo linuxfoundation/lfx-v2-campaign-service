@@ -285,7 +285,7 @@ func TestPublishRaw_LegacySubjectKeepsEveryNonOKReplyPending(t *testing.T) {
 
 // The relay sizes its pass budget on RequestWait, so it must report the wait PublishRaw uses.
 func TestRequestWait(t *testing.T) {
-	assert.Equal(t, publishTimeout, (&NATSPublisher{}).RequestWait(), "switch off: today's wait")
+	assert.Equal(t, DefaultRequestTimeout, (&NATSPublisher{}).RequestWait(), "switch off: the legacy subject waits as long (#776)")
 	assert.Zero(t, Noop{}.RequestWait(), "Noop fails at once")
 
 	for name, tc := range map[string]struct{ in, want time.Duration }{

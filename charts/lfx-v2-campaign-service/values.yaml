@@ -1400,14 +1400,13 @@ app:
     INDEXER_REQUEST_REPLY:
       value: "false"
 
-    # INDEXER_REQUEST_TIMEOUT is how long one request/reply delivery waits for the indexer's
-    # reply. It MUST exceed the INDEXER_REQUEST_TIMEOUT of the indexer in the same
+    # INDEXER_REQUEST_TIMEOUT is how long one delivery waits for its reply, on either
+    # subject (#776: the legacy lfx.index.* request waited a fixed 3s before). It MUST exceed the INDEXER_REQUEST_TIMEOUT of the indexer in the same
     # environment, or a request still being applied is retried and can land after the
     # resource's next row. That is 48.2s at the indexer's defaults, which 50s covers; with
     # indexer audit enabled the indexer derives a much longer one (its ack wait plus 8s), so
     # raise this past it. Values above 10m are capped at 10m. The relay's pass budget (this
-    # value plus 70s) and claim lease (the pass plus 60s) grow with it. Used only when
-    # INDEXER_REQUEST_REPLY is "true".
+    # value plus 70s) and claim lease (the pass plus 60s) grow with it.
     INDEXER_REQUEST_TIMEOUT:
       value: "50s"
 
