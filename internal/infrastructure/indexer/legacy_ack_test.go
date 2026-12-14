@@ -221,18 +221,29 @@ type storedOnlyPublisher struct{ capturingPublisher }
 
 func (*storedOnlyPublisher) AckMeansStoredOnly() bool { return true }
 
-// On the legacy subject a delivery is retired once JetStream stores it, and the indexer applies
-// stored messages concurrently, so the relay sends a resource's rows one relay interval apart
-// rather than in back-to-back passes (#776). Request/reply keeps draining a backlog in one tick.
-func TestRelay_StoredOnlyAcksGetOnePassPerTick(t *testing.T) {
-	out := &fakeOutbox{pending: []*model.OutboxMessage{outboxMsg(1, ObjectTypeBrief), outboxMsg(2, ObjectTypeBrief)}}
-	pub := &storedOnlyPublisher{}
+// spacingOutbox records the spacing each drain asked for.
+type spacingOutbox struct {
+	*fakeOutbox
+	spacings []time.Duration
+}
 
-	r := NewRelay(out, pub, "Bearer service-token")
-	r.drain(context.Background())
-	assert.Equal(t, []int64{1}, out.published, "one row per resource per tick")
-	r.drain(context.Background())
-	assert.Equal(t, []int64{1, 2}, out.published, "the next tick sends the next row")
+func (s *spacingOutbox) DrainPendingIndexMessagesSpaced(ctx context.Context, limit int, lease, spacing time.Duration, deliver func(context.Context, *model.OutboxMessage) error) (int, int, error) {
+	s.spacings = append(s.spacings, spacing)
+	return s.DrainPendingIndexMessages(ctx, limit, lease, deliver)
+}
+
+// On the legacy subject a delivery is retired once JetStream stores it, and the indexer applies
+// stored messages concurrently, so the relay asks the outbox to space a resource's rows in the
+// claim, which holds across replicas (#776). Request/reply asks for no spacing.
+func TestRelay_StoredOnlyAcksAreSpacedInTheClaim(t *testing.T) {
+	out := &spacingOutbox{fakeOutbox: &fakeOutbox{pending: []*model.OutboxMessage{outboxMsg(1, ObjectTypeBrief)}}}
+	NewRelay(out, &storedOnlyPublisher{}, "Bearer service-token").drain(context.Background())
+	require.NotEmpty(t, out.spacings)
+	assert.Equal(t, storedOnlySpacing, out.spacings[0])
+
+	plain := &spacingOutbox{fakeOutbox: &fakeOutbox{pending: []*model.OutboxMessage{outboxMsg(1, ObjectTypeBrief)}}}
+	NewRelay(plain, &capturingPublisher{}, "Bearer service-token").drain(context.Background())
+	assert.Empty(t, plain.spacings, "a publisher that acknowledges once applied is not spaced")
 
 	assert.True(t, (&NATSPublisher{}).AckMeansStoredOnly(), "legacy subject")
 	p := &NATSPublisher{}

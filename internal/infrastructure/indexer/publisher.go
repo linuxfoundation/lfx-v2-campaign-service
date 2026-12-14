@@ -208,12 +208,12 @@ func NewNATSPublisher(url string, opts ...PublisherOption) (Publisher, error) {
 		nats.MaxReconnects(-1), // reconnect forever; a broker restart must not permanently mute indexing
 		nats.RetryOnFailedConnect(true),
 	}
-	if p.requestReply {
-		// No reconnect buffer: a request sent while disconnected would otherwise be flushed on
-		// reconnect after its wait ran out, when its row may already have been retried and the
-		// resource's next row applied. Failing at once leaves the row pending for the backoff.
-		natsOpts = append(natsOpts, nats.ReconnectBufSize(-1))
-	}
+	// No reconnect buffer, on either subject: a request sent while disconnected would otherwise
+	// be flushed on reconnect after its wait ran out, when its row may already have been retried,
+	// superseded, or followed by the resource's next row, and the stale snapshot would land last
+	// (#776). Failing at once leaves the row pending for the backoff. Nothing in production
+	// calls Publish, the only caller that buffering helped.
+	natsOpts = append(natsOpts, nats.ReconnectBufSize(-1))
 	conn, err := nats.Connect(url, natsOpts...)
 	if err != nil {
 		// Redact the URL in BOTH halves. Redacting only our own prefix is not enough: %w
@@ -449,7 +449,8 @@ func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string,
 
 // AckMeansStoredOnly reports whether a successful PublishRaw may mean only that JetStream stored
 // the message (the legacy subject's PubAck) rather than that the indexer applied it. The relay
-// then spaces a resource's rows one relay interval apart (see Relay.drain).
+// then has the outbox space a resource's rows in its claim, across every pod (see
+// Relay.drainOnce and storedOnlySpacing).
 func (p *NATSPublisher) AckMeansStoredOnly() bool { return !p.requestReply }
 
 // RequestReplyEnabled reports whether deliveries use the indexer's request/reply subject, the

@@ -12,15 +12,20 @@ issue. `isIndexStreamPubAck` now counts a PubAck from that stream as delivered. 
 wait is also `INDEXER_REQUEST_TIMEOUT` (default 50s) instead of 3s, because an indexer answering
 on its core subscription replies only after a `refresh=wait_for`. A wait that runs out is named
 `model.ErrIndexAckTimeout`. A PubAck means stored, not applied, and the indexer's stream consumer
-does not keep a resource's order, so on the legacy subject the relay now runs one pass per tick:
-a resource's rows reach the stream 15s apart. That narrows the reorder window without closing
-it; `INDEXER_REQUEST_REPLY=true` closes it.
+does not keep a resource's order, so on the legacy subject the claim now takes a row only when
+nothing for its resource was published in the last 30s, checked on the shared table so it holds
+across replicas. That narrows the reorder window without closing it;
+`INDEXER_REQUEST_REPLY=true` closes it. The legacy connection also drops nats.go's reconnect
+buffer, so a request made while disconnected fails instead of landing late.
 
 The claim sends one row per resource, oldest first, so the stuck `created` held the `deleted`
 behind it for good. Migration 000065 adds `index_outbox.superseded_at`/`superseded_by`;
-`supersedeQuery` runs before each claim and, for a resource whose oldest pending row has failed
-at least once, supersedes every pending row but the newest. Leased and failed rows are never
-touched, `published_at` is never faked, and an X-Sync claim never supersedes. X-Sync reads a superseded row through its replacement.
+`supersedeQuery` runs before each relay claim and, for at most 100 resources whose oldest pending
+row has failed at least once, supersedes every pending row but the newest. The replacement is
+locked with the rows it replaces and `sync_requested` moves in the same statement, so two pods
+cannot strand the flag. Leased and failed rows are never touched, `published_at` is never
+faked, and an X-Sync claim never supersedes. X-Sync follows the `superseded_by` chain to the
+replacement's state.
 
 `settle` now logs every retried failure, and the relay logs rows pending longer than 10 minutes
 every 5 minutes (`index outbox rows pending past the stale threshold`). Deploying clears prod's

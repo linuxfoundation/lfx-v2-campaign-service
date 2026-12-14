@@ -89,6 +89,20 @@ func NewOutboxRepo(db *Pool) *OutboxRepo { return &OutboxRepo{db: db} }
 // SUPERSEDED rows (superseded_at set, see supersedeQuery) are skipped by both as well: a newer
 // row for the same resource carries their content, so they no longer block it.
 //
+// $5 is the PUBLISH SPACING, NULL for none: a row is claimable only when no row for its resource
+// was published within it. A legacy-subject row is retired on JetStream's PubAck, before the
+// indexer applies it, and the indexer's stream consumer applies messages concurrently and
+// redelivers a failed one, so a resource's next row sent right behind it could be applied first
+// (#776). The spacing lives in the shared table, not in one relay's loop, so it holds across
+// replicas and across a pass that ran long. See DrainPendingIndexMessagesSpaced.
+//
+// $5 is the PUBLISH SPACING, NULL for none: a row is claimable only when no row for its resource
+// was published within it. A legacy-subject row is retired on JetStream's PubAck, before the
+// indexer applies it, and the indexer's stream consumer applies messages concurrently and
+// redelivers a failed one, so a resource's next row sent right behind it could be applied first
+// (#776). The spacing lives in the shared table, not in one relay's loop, so it holds across
+// replicas and across a pass that ran long. See DrainPendingIndexMessagesSpaced.
+//
 // $4 narrows the claim to the given ids, for an X-Sync request sending its own rows (see
 // DeliverIndexMessagesByID); the relay passes NULL. It is a filter on the SAME query, not a
 // second one, so both senders agree on eligibility and on the predecessor rule: an X-Sync row
@@ -116,6 +130,26 @@ const drainClaimQuery = `WITH claimable AS (
 	        AND p.object_type = o.object_type
 	        AND p.object_id = o.object_id
 	        AND p.id < o.id
+	  )
+	  AND (
+	      $5::interval IS NULL
+	      OR NOT EXISTS (
+	          SELECT 1 FROM index_outbox q
+	          WHERE q.published_at IS NOT NULL
+	            AND q.object_type = o.object_type
+	            AND q.object_id = o.object_id
+	            AND q.published_at > clock_timestamp() - $5::interval
+	      )
+	  )
+	  AND (
+	      $5::interval IS NULL
+	      OR NOT EXISTS (
+	          SELECT 1 FROM index_outbox q
+	          WHERE q.published_at IS NOT NULL
+	            AND q.object_type = o.object_type
+	            AND q.object_id = o.object_id
+	            AND q.published_at > clock_timestamp() - $5::interval
+	      )
 	  )
 	ORDER BY o.id ASC
 	LIMIT $1
@@ -156,24 +190,81 @@ RETURNING o.id, o.object_type, o.object_id, o.payload, o.attempts, o.sync_reques
 //     stays NULL: a superseded row was not delivered, and saying so is what the column is for.
 //
 // It runs in its own short transaction just before the relay's claim (see claimBatch; never
-// before an X-Sync claim), so the newest row is claimable in the same pass. Rows are locked in id order with SKIP LOCKED, so two pods running it
-// at once neither deadlock nor block each other; a row a peer is claiming right now is left for
-// a later pass. The lease predicate is re-checked on the locked row version, so a row a peer
-// leased between the scan and the lock is not superseded.
-const supersedeQuery = `WITH stuck AS (
-	SELECT object_type, object_id, MAX(id) AS newest_id
-	FROM index_outbox
-	WHERE published_at IS NULL
-	  AND failed_at IS NULL
-	  AND superseded_at IS NULL
-	GROUP BY object_type, object_id
-	HAVING COUNT(*) > 1
-	   AND (ARRAY_AGG(attempts ORDER BY id))[1] > 0
+// before an X-Sync claim), so the newest row is claimable in the same pass.
+//
+// BOUNDED: it starts from pending rows that have been tried (attempts > 0, a partial index in
+// migration 000065, so a healthy backlog of untried rows costs nothing), keeps those that are
+// their resource's head and have a newer pending row, and takes at most supersedeBatch of them
+// in id order. A larger set of stuck resources is worked through over later passes.
+//
+// CONCURRENCY: the REPLACEMENT row is locked along with the rows it replaces, all with SKIP
+// LOCKED, and the replacement must still be pending when locked. So while one pod moves rows
+// (and their sync_requested) onto a replacement, no other pod can supersede that replacement
+// onto a newer row; it takes it on a later pass, after the commit, flag included. SKIP LOCKED
+// never waits, so two pods running it at once neither deadlock nor block each other. The lease
+// and pending predicates are re-checked on the locked row versions, so a row a peer leased or
+// superseded between the scan and the lock is left alone.
+//
+// sync_requested moves in the SAME statement as the supersession (the inherited CTE), onto a
+// row this statement holds locked and that is not superseded, so an X-Sync request's sync is
+// never left on a row that will not be sent.
+const supersedeQuery = `WITH heads AS (
+	SELECT h.object_type, h.object_id
+	FROM index_outbox h
+	WHERE h.published_at IS NULL
+	  AND h.failed_at IS NULL
+	  AND h.superseded_at IS NULL
+	  AND h.attempts > 0
+	  AND NOT EXISTS (
+	      SELECT 1 FROM index_outbox p
+	      WHERE p.published_at IS NULL
+	        AND p.failed_at IS NULL
+	        AND p.superseded_at IS NULL
+	        AND p.object_type = h.object_type
+	        AND p.object_id = h.object_id
+	        AND p.id < h.id
+	  )
+	  AND EXISTS (
+	      SELECT 1 FROM index_outbox n
+	      WHERE n.published_at IS NULL
+	        AND n.failed_at IS NULL
+	        AND n.superseded_at IS NULL
+	        AND n.object_type = h.object_type
+	        AND n.object_id = h.object_id
+	        AND n.id > h.id
+	  )
+	ORDER BY h.id
+	LIMIT $1
+),
+stuck AS (
+	SELECT hd.object_type, hd.object_id, nw.id AS newest_id
+	FROM heads hd
+	CROSS JOIN LATERAL (
+		SELECT n.id FROM index_outbox n
+		WHERE n.published_at IS NULL
+		  AND n.failed_at IS NULL
+		  AND n.superseded_at IS NULL
+		  AND n.object_type = hd.object_type
+		  AND n.object_id = hd.object_id
+		ORDER BY n.id DESC
+		LIMIT 1
+	) nw
+),
+replacement AS (
+	SELECT n.id
+	FROM index_outbox n
+	JOIN stuck s ON n.id = s.newest_id
+	WHERE n.published_at IS NULL
+	  AND n.failed_at IS NULL
+	  AND n.superseded_at IS NULL
+	ORDER BY n.id
+	FOR UPDATE OF n SKIP LOCKED
 ),
 doomed AS (
 	SELECT o.id, s.newest_id
 	FROM index_outbox o
 	JOIN stuck s ON s.object_type = o.object_type AND s.object_id = o.object_id
+	JOIN replacement r ON r.id = s.newest_id
 	WHERE o.id < s.newest_id
 	  AND o.published_at IS NULL
 	  AND o.failed_at IS NULL
@@ -181,23 +272,30 @@ doomed AS (
 	  AND (o.leased_until IS NULL OR o.leased_until < clock_timestamp())
 	ORDER BY o.id
 	FOR UPDATE OF o SKIP LOCKED
-)
-UPDATE index_outbox o
-SET superseded_at = clock_timestamp(),
-    superseded_by = d.newest_id,
-    leased_until  = NULL,
-    leased_by     = NULL
-FROM doomed d
-WHERE o.id = d.id
-RETURNING o.id, o.object_type, o.object_id, o.attempts, COALESCE(o.last_error, ''), o.sync_requested, d.newest_id`
-
-// inheritSyncRequestedSQL carries an X-Sync request's sync_requested onto the row that replaced
-// its row, so the document the request waits on is still delivered with sync.
-const inheritSyncRequestedSQL = `UPDATE index_outbox
+),
+moved AS (
+	UPDATE index_outbox o
+	SET superseded_at = clock_timestamp(),
+	    superseded_by = d.newest_id,
+	    leased_until  = NULL,
+	    leased_by     = NULL
+	FROM doomed d
+	WHERE o.id = d.id
+	RETURNING o.id, o.object_type, o.object_id, o.attempts, COALESCE(o.last_error, '') AS last_error,
+	          o.sync_requested, d.newest_id
+),
+inherited AS (
+	UPDATE index_outbox n
 	SET sync_requested = true
-	WHERE id = ANY($1::bigint[])
-	  AND published_at IS NULL
-	  AND sync_requested = false`
+	WHERE n.id IN (SELECT m.newest_id FROM moved m WHERE m.sync_requested)
+	  AND n.sync_requested = false
+	  AND n.superseded_at IS NULL
+	RETURNING n.id
+)
+SELECT id, object_type, object_id, attempts, last_error, sync_requested, newest_id FROM moved`
+
+// supersedeBatch bounds how many stuck resources one supersede pass takes.
+const supersedeBatch = 100
 
 // supersededRow is one row supersedeQuery retired.
 type supersededRow struct {
@@ -216,7 +314,7 @@ func (r *OutboxRepo) supersedeStuck(ctx context.Context) error {
 		return fmt.Errorf("supersede stuck index messages: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	rows, err := tx.Query(ctx, supersedeQuery)
+	rows, err := tx.Query(ctx, supersedeQuery, supersedeBatch)
 	if err != nil {
 		return fmt.Errorf("supersede stuck index messages: %w", err)
 	}
@@ -232,17 +330,6 @@ func (r *OutboxRepo) supersedeStuck(ctx context.Context) error {
 	rows.Close()
 	if rerr := rows.Err(); rerr != nil {
 		return fmt.Errorf("iterate superseded index messages: %w", rerr)
-	}
-	var inherit []int64
-	for _, row := range retired {
-		if row.syncRequested {
-			inherit = append(inherit, row.newestID)
-		}
-	}
-	if len(inherit) > 0 {
-		if _, err := tx.Exec(ctx, inheritSyncRequestedSQL, inherit); err != nil {
-			return fmt.Errorf("carry sync_requested to the superseding index messages: %w", err)
-		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("supersede stuck index messages: commit: %w", err)
@@ -349,11 +436,23 @@ func (r *OutboxRepo) DrainPendingIndexMessages(
 	lease time.Duration,
 	deliver func(context.Context, *model.OutboxMessage) error,
 ) (published, rejected int, err error) {
+	return r.DrainPendingIndexMessagesSpaced(ctx, limit, lease, 0, deliver)
+}
+
+// DrainPendingIndexMessagesSpaced is DrainPendingIndexMessages with a publish spacing: a row is
+// claimed only when no row for its resource was published within spacing (zero for none), so a
+// resource's deliveries are at least spacing apart across every pod (see drainClaimQuery).
+func (r *OutboxRepo) DrainPendingIndexMessagesSpaced(
+	ctx context.Context,
+	limit int,
+	lease, spacing time.Duration,
+	deliver func(context.Context, *model.OutboxMessage) error,
+) (published, rejected int, err error) {
 	if limit <= 0 {
 		limit = defaultOutboxBatch
 	}
 	// PHASE 1 — claim. A SHORT transaction: stamp the lease, commit, release the connection.
-	claimed, err := r.claimBatch(ctx, limit, claimLease(lease), nil)
+	claimed, err := r.claimBatch(ctx, limit, claimLease(lease), spacing, nil)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -382,7 +481,7 @@ func (r *OutboxRepo) DeliverIndexMessagesByID(
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	rows, err := r.claimBatch(ctx, len(ids), claimLease(lease), ids)
+	rows, err := r.claimBatch(ctx, len(ids), claimLease(lease), 0, ids)
 	if err != nil {
 		return 0, err
 	}
@@ -452,7 +551,7 @@ type claimedRow struct {
 
 // claimBatch runs the claim in one short transaction and commits before returning, so no pool
 // connection is held across the publish that follows. A nil ids claims from the whole table.
-func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Duration, ids []int64) ([]claimedRow, error) {
+func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease, spacing time.Duration, ids []int64) ([]claimedRow, error) {
 	// Retire stuck heads first, so the row that replaces them is claimable in this same claim.
 	// Its own short transaction: a failure here is logged and the claim goes ahead exactly as it
 	// did before supersession existed, rather than stopping every delivery.
@@ -475,7 +574,12 @@ func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Durat
 
 	// See drainClaimQuery for the properties this claim holds at once: exclusivity via the
 	// lease, per-resource ordering, and backoff so a poison row cannot starve the batch.
-	rows, qerr := tx.Query(ctx, drainClaimQuery, limit, lease.String(), owner, ids)
+	var spacingArg *string
+	if spacing > 0 {
+		s := spacing.String()
+		spacingArg = &s
+	}
+	rows, qerr := tx.Query(ctx, drainClaimQuery, limit, lease.String(), owner, ids, spacingArg)
 	if qerr != nil {
 		return nil, fmt.Errorf("claim pending index messages: %w", qerr)
 	}
@@ -822,27 +926,37 @@ func (r *OutboxRepo) StalePendingIndexMessages(ctx context.Context, olderThan ti
 //
 // A SUPERSEDED row stands where the row that replaced it stands: that row carries its content,
 // so an X-Sync request waiting on the older row is answered when the newer one is published or
-// failed. The replacing row is the first row from superseded_by on for the resource that is not
-// itself superseded: supersession always moves every older row onto the newest one, so a chain
-// only moves forward, and starting at superseded_by skips any unrelated row (a failed one, say)
-// that sits between the two. If that row is gone, it was pruned, which only happens after it was
-// published.
-const indexMessageStatesSQL = `SELECT o.id,
-	CASE WHEN o.superseded_at IS NULL THEN o.published_at IS NOT NULL ELSE COALESCE(n.published, true) END,
-	CASE WHEN o.superseded_at IS NULL THEN o.failed_at IS NOT NULL ELSE COALESCE(n.failed, false) END
+// failed. The lookup follows the actual superseded_by links (chain), so a row of the same
+// resource that is not on the chain (one that committed late and failed, say) never answers for
+// it. A hop to a row that is gone ends at a pruned row, which was published, since the prune
+// removes only published and superseded rows and a superseded row's link is followed first. A
+// chain longer than maxSupersedeHops, or a superseded row with no link, reads as pending.
+const indexMessageStatesSQL = `WITH RECURSIVE chain AS (
+	SELECT o.id AS start_id, o.id AS cur, 0 AS depth
 	FROM index_outbox o
-	LEFT JOIN LATERAL (
-		SELECT s.published_at IS NOT NULL AS published, s.failed_at IS NOT NULL AS failed
-		FROM index_outbox s
-		WHERE o.superseded_at IS NOT NULL
-		  AND s.object_type = o.object_type
-		  AND s.object_id = o.object_id
-		  AND s.id >= COALESCE(o.superseded_by, o.id + 1)
-		  AND s.superseded_at IS NULL
-		ORDER BY s.id
-		LIMIT 1
-	) n ON true
-	WHERE o.id = ANY($1::bigint[])`
+	WHERE o.id = ANY($1::bigint[])
+	UNION ALL
+	SELECT c.start_id, n.superseded_by, c.depth + 1
+	FROM chain c
+	JOIN index_outbox n ON n.id = c.cur
+	WHERE n.superseded_at IS NOT NULL
+	  AND n.superseded_by IS NOT NULL
+	  AND c.depth < ` + maxSupersedeHopsSQL + `
+),
+last AS (
+	SELECT DISTINCT ON (start_id) start_id, cur
+	FROM chain
+	ORDER BY start_id, depth DESC
+)
+SELECT l.start_id,
+	CASE WHEN r.id IS NULL THEN true ELSE r.superseded_at IS NULL AND r.published_at IS NOT NULL END,
+	CASE WHEN r.id IS NULL THEN false ELSE r.superseded_at IS NULL AND r.failed_at IS NOT NULL END
+FROM last l
+LEFT JOIN index_outbox r ON r.id = l.cur`
+
+// maxSupersedeHopsSQL bounds the superseded_by chain indexMessageStatesSQL follows. Each hop is a
+// supersession of a stuck resource, so a real chain is a handful of hops.
+const maxSupersedeHopsSQL = "32"
 
 // IndexMessageStates reports where each of ids stands. An id with no row is absent from the
 // result: within an X-Sync wait that means its transaction rolled back, because published rows

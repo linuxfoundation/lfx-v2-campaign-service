@@ -11,6 +11,8 @@ SET published_at = superseded_at
 WHERE superseded_at IS NOT NULL
   AND published_at IS NULL;
 
+DROP INDEX IF EXISTS idx_index_outbox_recent_published;
+DROP INDEX IF EXISTS idx_index_outbox_attempted_pending;
 DROP INDEX IF EXISTS idx_index_outbox_superseded;
 
 ALTER TABLE index_outbox

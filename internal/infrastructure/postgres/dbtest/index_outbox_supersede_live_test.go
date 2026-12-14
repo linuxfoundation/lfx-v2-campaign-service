@@ -226,6 +226,56 @@ func TestLiveAnXSyncClaimDoesNotSupersede(t *testing.T) {
 	}
 }
 
+// The legacy-subject publish spacing is enforced in the shared claim, so it holds across
+// replicas: once one pod has published a resource's row, another pod does not claim the next row
+// for that resource until the spacing has passed (#776 review). Other resources are unaffected,
+// and an unspaced claim (request/reply) is not held back.
+func TestLivePublishSpacingHoldsAcrossReplicas(t *testing.T) {
+	ctx := context.Background()
+	pool := scratchOutboxPool(ctx, t)
+	podA := postgres.NewOutboxRepo(&postgres.Pool{Pool: pool})
+	podB := postgres.NewOutboxRepo(&postgres.Pool{Pool: pool})
+	const spacing = 30 * time.Second
+
+	obj := dbtest.UniqueID(t, "campaign")
+	created := insertOutboxRow(ctx, t, pool, obj, indexer.ActionCreated)
+	deleted := insertOutboxRow(ctx, t, pool, obj, indexer.ActionDeleted)
+	other := insertOutboxRow(ctx, t, pool, dbtest.UniqueID(t, "other"), indexer.ActionCreated)
+
+	drain := func(repo *postgres.OutboxRepo, spacing time.Duration) []int64 {
+		t.Helper()
+		var got []int64
+		if _, _, err := repo.DrainPendingIndexMessagesSpaced(ctx, 0, time.Minute, spacing, func(_ context.Context, m *model.OutboxMessage) error {
+			got = append(got, m.ID)
+			return nil
+		}); err != nil {
+			t.Fatalf("drain: %v", err)
+		}
+		return got
+	}
+
+	if got := drain(podA, spacing); len(got) != 2 || got[0] != created || got[1] != other {
+		t.Fatalf("pod A delivered %v, want the create (%d) and the other resource's row (%d)", got, created, other)
+	}
+	if got := drain(podB, spacing); len(got) != 0 {
+		t.Fatalf("pod B delivered %v right after pod A published the create, want nothing until the spacing passes", got)
+	}
+	if got := drain(podB, 0); len(got) != 1 || got[0] != deleted {
+		t.Fatalf("an unspaced claim delivered %v, want the delete (%d)", got, deleted)
+	}
+	// Put the delete back for the spaced check below.
+	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET published_at = NULL WHERE id = $1`, deleted); err != nil {
+		t.Fatalf("put the delete back: %v", err)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET published_at = clock_timestamp() - INTERVAL '31 seconds' WHERE id = $1`, created); err != nil {
+		t.Fatalf("age the create's publish: %v", err)
+	}
+	if got := drain(podB, spacing); len(got) != 1 || got[0] != deleted {
+		t.Fatalf("pod B delivered %v once the spacing passed, want the delete (%d)", got, deleted)
+	}
+}
+
 // An X-Sync request waiting on a superseded row is answered by the row that replaced it.
 func TestLiveASupersededRowReportsTheStateOfItsReplacement(t *testing.T) {
 	ctx := context.Background()
@@ -252,16 +302,17 @@ func TestLiveASupersededRowReportsTheStateOfItsReplacement(t *testing.T) {
 	}
 	assertState(model.OutboxRowPending)
 
-	// A failed row between the two (here: one that committed late, after the supersession) is not
-	// the replacement and must not answer for it. Rewire the chain to skip over it.
+	// Two successive supersessions, A -> B -> D, with A's own link left pointing at B. A row C of
+	// the same resource between B and D (one that committed late, after B was superseded) failed,
+	// but it is not on the chain and must not answer for A: the lookup follows the links to D.
 	between := insertOutboxRow(ctx, t, pool, obj, indexer.ActionUpdated)
 	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET failed_at = clock_timestamp() WHERE id = $1`, between); err != nil {
 		t.Fatalf("fail the row between: %v", err)
 	}
 	replacement := insertOutboxRow(ctx, t, pool, obj, indexer.ActionUpdated)
-	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET superseded_at = clock_timestamp(), superseded_by = $2 WHERE id = ANY($1::bigint[])`,
-		[]int64{head, newest}, replacement); err != nil {
-		t.Fatalf("supersede onto the replacement: %v", err)
+	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET superseded_at = clock_timestamp(), superseded_by = $2 WHERE id = $1`,
+		newest, replacement); err != nil {
+		t.Fatalf("supersede B onto D: %v", err)
 	}
 	assertState(model.OutboxRowPending)
 	newest = replacement

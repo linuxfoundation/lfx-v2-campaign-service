@@ -236,12 +236,39 @@ func TestPublishRaw_RequestReplyIsNeverDeliveredAfterAReconnect(t *testing.T) {
 	assert.Zero(t, got.count(), "the failed request must never reach the indexer")
 }
 
-// Only request/reply delivery gives up the reconnect buffer; the switch-off connection keeps
-// nats.go's default.
+// Neither subject keeps nats.go's reconnect buffer (#776): a buffered legacy request could be
+// stored after its row was superseded and its successor sent.
 func TestNewNATSPublisher_ReconnectBufferFollowsTheSwitch(t *testing.T) {
 	s := runNATS(t)
-	assert.Equal(t, nats.DefaultReconnectBufSize, newTestPublisher(t, s).Conn().Opts.ReconnectBufSize)
+	assert.Equal(t, -1, newTestPublisher(t, s).Conn().Opts.ReconnectBufSize)
 	assert.Equal(t, -1, newTestPublisher(t, s, WithRequestReply(0)).Conn().Opts.ReconnectBufSize)
+}
+
+// The legacy subject fails at once while reconnecting, and the failed request never reaches the
+// stream after the reconnect (#776).
+func TestPublishRaw_LegacyIsNeverDeliveredAfterAReconnect(t *testing.T) {
+	opts := natsserver.DefaultTestOptions
+	opts.Port = -1
+	s := natsserver.RunServer(&opts)
+	port := s.Addr().(*net.TCPAddr).Port
+	p := newTestPublisher(t, s, WithAckTimeout(300*time.Millisecond))
+
+	s.Shutdown()
+	require.Eventually(t, p.Conn().IsReconnecting, 5*time.Second, 10*time.Millisecond)
+
+	err := p.PublishRaw(context.Background(), ObjectTypeBrief, "b1", storedBrief(t))
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, nats.ErrReconnectBufExceeded, "the request must not be buffered")
+
+	opts.Port = port
+	s = natsserver.RunServer(&opts)
+	t.Cleanup(s.Shutdown)
+	got := respond(t, s, "lfx.index.>", "OK")
+	require.Eventually(t, p.Conn().IsConnected, 10*time.Second, 10*time.Millisecond)
+	require.NoError(t, p.Conn().Flush())
+	time.Sleep(200 * time.Millisecond)
+	assert.Zero(t, got.count(), "the failed request must never reach the indexer")
 }
 
 // With the switch on, nothing reaches lfx.index.*.

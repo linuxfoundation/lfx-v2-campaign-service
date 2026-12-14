@@ -141,9 +141,9 @@ EARLIER timestamp, so sorting by it can invert the committed order of two mutati
 
 Because a pass takes one row per resource, `drain` LOOPS while it makes progress (bounded by a
 pass cap and the pass deadline) — otherwise a queued create+update+delete would need three ticks
-and take 45s to drain a backlog that is ready immediately. The exception, since #776, is a
-publisher whose acknowledgement means only "stored" (the legacy subject): it gets one pass per
-tick, so a resource's rows reach the indexer's stream a relay interval apart (see below).
+and take 45s to drain a backlog that is ready immediately. Since #776 a publisher whose
+acknowledgement means only "stored" (the legacy subject) has its rows spaced in the claim
+instead (see below); the loop still runs and moves other resources along.
 
 **Campaign writes co-commit too.** Campaign creation is ASYNC — the dispatch runs on the
 orchestrator's root context, long after the request returned — so publishing with the JWT
@@ -270,17 +270,21 @@ this pod's predecessor died mid-publish.
   cutover note below already assumed. A PubAck from another stream, or one carrying an error (the
   stream refused the message), is not. `TestPublishRaw_LegacySubjectAcceptsTheIndexStreamsPubAck`
   runs it against an embedded JetStream server.
-- **A PubAck means stored, not applied, so legacy rows go one pass per tick.** The indexer's
+- **A PubAck means stored, not applied, so legacy rows are spaced in the claim.** The indexer's
   stream consumer applies messages on a worker pool with no per-object order, and NAKs and
-  redelivers a failed one (MaxDeliver 5, about 15s). Back-to-back passes would publish a
-  resource's next row milliseconds after the last, close enough to be applied out of order (a
-  late `created` after its `deleted` re-lists the resource). `NATSPublisher.AckMeansStoredOnly`
-  is true on the legacy subject, and `Relay.drain` then runs one pass per relay interval, so a
-  resource's rows reach the stream at least 15s apart. That narrows the window; it does not close
-  it. Two limits remain on the legacy subject: a message the indexer fails five times is dropped
-  there after its row was retired, and a redelivery slower than 15s can still land after the next
-  row. Request/reply (`INDEXER_REQUEST_REPLY=true`) retires a row only once applied and has
-  neither limit; it is the real fix.
+  redelivers a failed one with delays of 1, 2, 4 and 8s (MaxDeliver 5). A resource's next row
+  sent right behind the last could be applied first (a late `created` after its `deleted`
+  re-lists the resource). `NATSPublisher.AckMeansStoredOnly` is true on the legacy subject, and
+  `Relay.drainOnce` then claims through `OutboxRepo.DrainPendingIndexMessagesSpaced` with
+  `storedOnlySpacing` (30s): `drainClaimQuery` ($5) claims a row only when no row for its
+  resource was published within the spacing. The check is on the shared table (partial index
+  `idx_index_outbox_recent_published`), so it holds across replicas and after a pass that ran
+  long, not only within one pod's loop; `TestLivePublishSpacingHoldsAcrossReplicas` pins it with
+  two repos. That narrows the window; it does not close it. Two limits remain on the legacy
+  subject: a message the indexer fails five times is dropped there after its row was retired, and
+  a redelivery whose processing runs past 30s can still land after the next row. Request/reply
+  (`INDEXER_REQUEST_REPLY=true`) retires a row only once applied, is not spaced, and has neither
+  limit; it is the real fix.
 - **The legacy ACK wait is `INDEXER_REQUEST_TIMEOUT`, not 3s (#776).** An indexer answering
   `lfx.index.*` on its core subscription replies only after indexing with `refresh=wait_for`,
   under its `OPENSEARCH_TIMEOUT` (30s by default), so the old 3s wait could fail a slow success.
@@ -346,13 +350,22 @@ used to hold every later row for its resource forever. `OutboxRepo.supersedeStuc
   only the newest row reaches the state the whole sequence would. The one difference is the
   indexer's per-action event (`lfx.campaign.created`): a superseded `created` never emits one.
   No consumer of those events exists in this service.
-- **Leases.** A row under a live lease is in flight, or abandoned with a lease that outlasts the
-  indexer's timeout; it is never superseded and keeps blocking its successor. Rows are locked in
-  id order with `SKIP LOCKED`, so two pods never deadlock.
-- **X-Sync.** `IndexMessageStates` reports a superseded row with the state of the first row from
-  its `superseded_by` on that is not superseded (published if that row was pruned), so an
-  unrelated failed row between the two never answers for it. A superseded row's
-  `sync_requested` moves to the row that replaced it.
+- **Bounded.** It starts from pending rows that have been tried (partial index
+  `idx_index_outbox_attempted_pending`, normally a handful), keeps those that head their resource
+  and have a newer pending row, and takes at most `supersedeBatch` (100) resources per pass. An
+  untried backlog costs nothing; a larger stuck set is worked through over later passes.
+- **Leases and concurrency.** A row under a live lease is in flight, or abandoned with a lease
+  that outlasts the indexer's timeout; it is never superseded and keeps blocking its successor.
+  The REPLACEMENT row is locked together with the rows it replaces, all with `SKIP LOCKED`, and
+  must still be pending when locked. So while one pod moves rows onto a replacement, no other
+  pod can supersede that replacement onto a newer row until the first commits. Nothing waits, so
+  two pods never deadlock. `TestLiveConcurrentSupersessionKeepsTheSyncFlagOnARowThatIsSent`
+  holds one pod's transaction open while a second pod runs.
+- **X-Sync.** `IndexMessageStates` follows the actual `superseded_by` links (a recursive CTE, at
+  most 32 hops) to the row at the end of the chain and reports its state; a link to a pruned row
+  reads as published. A row of the same resource that is not on the chain never answers for it.
+  A superseded row's `sync_requested` moves to its replacement in the same statement as the
+  supersession (the `inherited` CTE), and never onto a row that is already superseded.
 - **Prune.** Superseded rows are delivered history: `pruneQuery` removes them after the
   retention window, through their own partial index.
 - **Signal.** Each superseded row logs one WARN, `index message superseded by a newer message for
@@ -438,14 +451,16 @@ Any other value keeps the legacy subject, wait and reply handling.
   no pod resends the row, or lets the resource's next row through, until the indexer has given
   up on the first attempt (indexer contract, "Ordering": wait for one reply before sending the
   resource's next request). `TestLiveAbandonedRequestKeepsItsLease` pins it.
-- **No reconnect buffer.** With the switch on, `NewNATSPublisher` dials with
+- **No reconnect buffer, on either subject.** `NewNATSPublisher` dials with
   `nats.ReconnectBufSize(-1)`. nats.go otherwise buffers a request sent while the connection is
   down and flushes it on reconnect; the request's timeout removes only the reply waiter, so the
   indexer could receive it after its row was retried and the resource's next row applied.
   Unbuffered, the request fails at once with `nats.ErrReconnectBufExceeded`, which the helper
   reports as `Retry`. The access-check lookups share the connection and also fail at once while
-  it reconnects. `TestPublishRaw_RequestReplyIsNeverDeliveredAfterAReconnect` pins it. The
-  switch-off connection keeps the default buffer.
+  it reconnects. `TestPublishRaw_RequestReplyIsNeverDeliveredAfterAReconnect` pins it. Since
+  #776 the legacy subject drops the buffer too: a buffered legacy request could be stored after
+  its row was superseded and its successor sent, putting a deleted resource back in search.
+  `TestPublishRaw_LegacyIsNeverDeliveredAfterAReconnect` pins it.
 - **Rollout.** Turn the switch on in an environment only after the first indexer release that
   answers `lfx.indexer.index.*` is live there, with `INDEXER_REQUEST_TIMEOUT` set past that
   indexer's timeout, and only after this service's rollout has finished (a pod from the

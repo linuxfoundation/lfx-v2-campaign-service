@@ -58,6 +58,21 @@ type StoredOnlyAcker interface {
 	AckMeansStoredOnly() bool
 }
 
+// SpacedOutbox is an outbox that can space a resource's deliveries in its claim. postgres.OutboxRepo
+// implements it.
+type SpacedOutbox interface {
+	// DrainPendingIndexMessagesSpaced is DrainPendingIndexMessages, claiming a row only when no
+	// row for its resource was published within spacing, by any pod.
+	DrainPendingIndexMessagesSpaced(ctx context.Context, limit int, lease, spacing time.Duration, deliver func(context.Context, *model.OutboxMessage) error) (published, rejected int, err error)
+}
+
+// storedOnlySpacing is the least time between two stored-only deliveries for one resource. The
+// indexer's stream consumer NAKs a failed message and redelivers it with delays of 1, 2, 4 and
+// 8s (MaxDeliver 5), about 15s before processing time; 30s covers that window with room for
+// processing. It narrows the reorder window rather than closing it: a redelivery whose
+// processing runs past it can still land after the next row. Request/reply closes it.
+const storedOnlySpacing = 30 * time.Second
+
 // StaleIndexScanner lists pending outbox rows older than a threshold. postgres.OutboxRepo
 // implements it; the relay checks for it rather than widening OutboxReader, so a test outbox
 // needs nothing new.
@@ -463,7 +478,7 @@ func (r *Relay) drain(parent context.Context) {
 	// what keeps a resource's messages in order), so a brief with a queued create+update+delete
 	// needs three passes. Waiting a full relayInterval between them would take 45s to drain a
 	// backlog that is ready NOW — the recovery this table exists for should not be that slow.
-	// The exception is a stored-only acknowledgement (StoredOnlyAcker), below. Bounded by the pass budget on the context and by a pass that neither publishes nor
+	// A stored-only acknowledgement is spaced in the claim instead (see drainOnce). Bounded by the pass budget on the context and by a pass that neither publishes nor
 	// rejects anything.
 	// maxPasses bounds the loop. A pass is only supposed to repeat while it drains a backlog,
 	// but progress is what the outbox REPORTS — a bug that published without
@@ -490,16 +505,6 @@ func (r *Relay) drain(parent context.Context) {
 		}
 		// Re-check the budget: the pass budget bounds the whole drain, not one pass.
 		if start.Err() != nil {
-			break
-		}
-		// A publisher whose acknowledgement means only "stored" (the legacy subject, retired on
-		// JetStream's PubAck before the indexer applies it) gets one pass per relay interval. The
-		// indexer's stream consumer applies messages concurrently and redelivers a failed one for
-		// about 15s (#776), so back-to-back passes would publish a resource's next row
-		// milliseconds after the previous one, close enough to be applied out of order; one pass
-		// per tick keeps a resource's rows relayInterval apart. Request/reply rows are retired only
-		// once applied, so they loop.
-		if sp, ok := r.pub.(StoredOnlyAcker); ok && sp.AckMeansStoredOnly() {
 			break
 		}
 	}
@@ -586,7 +591,7 @@ func (r *Relay) prune(ctx context.Context, parent context.Context) {
 // drainOnce runs a single claim-and-publish pass. The outbox claims and starts each delivery
 // under start; the delivery itself runs under pass, so a request started in time is waited out.
 func (r *Relay) drainOnce(pass, start context.Context) (published, rejected int, err error) {
-	return r.outbox.DrainPendingIndexMessages(start, 0, r.lease, func(_ context.Context, m *model.OutboxMessage) error {
+	deliver := func(_ context.Context, m *model.OutboxMessage) error {
 		payload, aerr := r.stamp(pass, m.Payload)
 		if aerr != nil {
 			// A row we cannot parse can never be published, and one whose project could not be
@@ -598,7 +603,17 @@ func (r *Relay) drainOnce(pass, start context.Context) (published, rejected int,
 			return rq.SendIndexRequestWithin(pass, m.ObjectType, m.ObjectID, payload, r.pub.RequestWait(), true)
 		}
 		return r.pub.PublishRaw(pass, m.ObjectType, m.ObjectID, payload)
-	})
+	}
+	// A publisher whose acknowledgement means only "stored" (the legacy subject, retired on
+	// JetStream's PubAck before the indexer applies it) has its rows spaced in the claim: a row
+	// is claimed only when nothing for its resource was published within storedOnlySpacing, by
+	// any pod (#776). Request/reply rows are retired only once applied and need no spacing.
+	if sp, ok := r.pub.(StoredOnlyAcker); ok && sp.AckMeansStoredOnly() {
+		if spaced, ok := r.outbox.(SpacedOutbox); ok {
+			return spaced.DrainPendingIndexMessagesSpaced(start, 0, r.lease, storedOnlySpacing, deliver)
+		}
+	}
+	return r.outbox.DrainPendingIndexMessages(start, 0, r.lease, deliver)
 }
 
 // requester returns the publisher as an IndexRequester when it delivers over request/reply,
