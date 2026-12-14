@@ -447,6 +447,11 @@ func (p *NATSPublisher) sendIndexRequest(ctx context.Context, objectType string,
 	}
 }
 
+// AckMeansStoredOnly reports whether a successful PublishRaw may mean only that JetStream stored
+// the message (the legacy subject's PubAck) rather than that the indexer applied it. The relay
+// then spaces a resource's rows one relay interval apart (see Relay.drain).
+func (p *NATSPublisher) AckMeansStoredOnly() bool { return !p.requestReply }
+
 // RequestReplyEnabled reports whether deliveries use the indexer's request/reply subject, the
 // only one that replies when a document is applied.
 func (p *NATSPublisher) RequestReplyEnabled() bool { return p.requestReply && p.conn != nil }

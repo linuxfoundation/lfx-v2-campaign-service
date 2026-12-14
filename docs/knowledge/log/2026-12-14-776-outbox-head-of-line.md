@@ -11,13 +11,16 @@ most hourly: the repeated `created` messages the indexer logged for the three ca
 issue. `isIndexStreamPubAck` now counts a PubAck from that stream as delivered. The legacy ACK
 wait is also `INDEXER_REQUEST_TIMEOUT` (default 50s) instead of 3s, because an indexer answering
 on its core subscription replies only after a `refresh=wait_for`. A wait that runs out is named
-`model.ErrIndexAckTimeout`.
+`model.ErrIndexAckTimeout`. A PubAck means stored, not applied, and the indexer's stream consumer
+does not keep a resource's order, so on the legacy subject the relay now runs one pass per tick:
+a resource's rows reach the stream 15s apart. That narrows the reorder window without closing
+it; `INDEXER_REQUEST_REPLY=true` closes it.
 
 The claim sends one row per resource, oldest first, so the stuck `created` held the `deleted`
 behind it for good. Migration 000065 adds `index_outbox.superseded_at`/`superseded_by`;
 `supersedeQuery` runs before each claim and, for a resource whose oldest pending row has failed
 at least once, supersedes every pending row but the newest. Leased and failed rows are never
-touched and `published_at` is never faked. X-Sync reads a superseded row through its replacement.
+touched, `published_at` is never faked, and an X-Sync claim never supersedes. X-Sync reads a superseded row through its replacement.
 
 `settle` now logs every retried failure, and the relay logs rows pending longer than 10 minutes
 every 5 minutes (`index outbox rows pending past the stale threshold`). Deploying clears prod's

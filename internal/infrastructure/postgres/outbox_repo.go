@@ -155,8 +155,8 @@ RETURNING o.id, o.object_type, o.object_id, o.payload, o.attempts, o.sync_reques
 //   - failed rows are never touched (never clear or reinterpret failed_at), and published_at
 //     stays NULL: a superseded row was not delivered, and saying so is what the column is for.
 //
-// It runs in its own short transaction just before the claim (see claimBatch), so the newest row
-// is claimable in the same pass. Rows are locked in id order with SKIP LOCKED, so two pods running it
+// It runs in its own short transaction just before the relay's claim (see claimBatch; never
+// before an X-Sync claim), so the newest row is claimable in the same pass. Rows are locked in id order with SKIP LOCKED, so two pods running it
 // at once neither deadlock nor block each other; a row a peer is claiming right now is left for
 // a later pass. The lease predicate is re-checked on the locked row version, so a row a peer
 // leased between the scan and the lock is not superseded.
@@ -456,8 +456,14 @@ func (r *OutboxRepo) claimBatch(ctx context.Context, limit int, lease time.Durat
 	// Retire stuck heads first, so the row that replaces them is claimable in this same claim.
 	// Its own short transaction: a failure here is logged and the claim goes ahead exactly as it
 	// did before supersession existed, rather than stopping every delivery.
-	if serr := r.supersedeStuck(ctx); serr != nil && ctx.Err() == nil {
-		slog.WarnContext(ctx, "could not supersede stuck index messages (the claim goes ahead)", "error", serr)
+	//
+	// The relay's claim only (ids == nil). An X-Sync wait claims once per row on every 200ms poll,
+	// and running the table-wide supersede there would multiply it by every in-flight request; a
+	// row an X-Sync request waits on behind a stuck head is unblocked by the relay's next pass.
+	if ids == nil {
+		if serr := r.supersedeStuck(ctx); serr != nil && ctx.Err() == nil {
+			slog.WarnContext(ctx, "could not supersede stuck index messages (the claim goes ahead)", "error", serr)
+		}
 	}
 
 	owner := leaseOwner()
@@ -816,9 +822,11 @@ func (r *OutboxRepo) StalePendingIndexMessages(ctx context.Context, olderThan ti
 //
 // A SUPERSEDED row stands where the row that replaced it stands: that row carries its content,
 // so an X-Sync request waiting on the older row is answered when the newer one is published or
-// failed. The replacing row is the first later row for the resource that is not itself
-// superseded (supersession always moves every older row onto the newest one). If that row is
-// gone, it was pruned, which only happens after it was published.
+// failed. The replacing row is the first row from superseded_by on for the resource that is not
+// itself superseded: supersession always moves every older row onto the newest one, so a chain
+// only moves forward, and starting at superseded_by skips any unrelated row (a failed one, say)
+// that sits between the two. If that row is gone, it was pruned, which only happens after it was
+// published.
 const indexMessageStatesSQL = `SELECT o.id,
 	CASE WHEN o.superseded_at IS NULL THEN o.published_at IS NOT NULL ELSE COALESCE(n.published, true) END,
 	CASE WHEN o.superseded_at IS NULL THEN o.failed_at IS NOT NULL ELSE COALESCE(n.failed, false) END
@@ -829,7 +837,7 @@ const indexMessageStatesSQL = `SELECT o.id,
 		WHERE o.superseded_at IS NOT NULL
 		  AND s.object_type = o.object_type
 		  AND s.object_id = o.object_id
-		  AND s.id > o.id
+		  AND s.id >= COALESCE(o.superseded_by, o.id + 1)
 		  AND s.superseded_at IS NULL
 		ORDER BY s.id
 		LIMIT 1

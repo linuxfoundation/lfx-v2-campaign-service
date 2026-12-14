@@ -4,7 +4,11 @@
 package dbtest_test
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,6 +62,42 @@ func drainAll(ctx context.Context, t *testing.T, repo *postgres.OutboxRepo) []in
 		}
 	}
 	return delivered
+}
+
+// settle logs every failure it records, once, with ack_timeout set from the error; a failure
+// settled after the lease passed to a peer records nothing and logs nothing.
+func TestLiveSettleLogsEachRecordedFailure(t *testing.T) {
+	ctx := context.Background()
+	pool := scratchOutboxPool(ctx, t)
+	repo := postgres.NewOutboxRepo(&postgres.Pool{Pool: pool})
+
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	timedOut := insertOutboxRow(ctx, t, pool, dbtest.UniqueID(t, "brief"), indexer.ActionCreated)
+	lost := insertOutboxRow(ctx, t, pool, dbtest.UniqueID(t, "brief"), indexer.ActionCreated)
+	if _, _, err := repo.DrainPendingIndexMessages(ctx, 0, time.Minute, func(_ context.Context, m *model.OutboxMessage) error {
+		if m.ID == lost {
+			// A peer takes the row mid-publish: this pod's settle no longer owns it.
+			if _, err := pool.Exec(ctx, `UPDATE index_outbox SET leased_by = 'peer' WHERE id = $1`, lost); err != nil {
+				t.Fatalf("hand the lease to a peer: %v", err)
+			}
+		}
+		return fmt.Errorf("indexer: not acknowledged: %w: %w", model.ErrIndexAckTimeout, context.DeadlineExceeded)
+	}); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+
+	out := buf.String()
+	const msg = `msg="index message delivery failed; it stays pending and retries after a backoff"`
+	if n := strings.Count(out, msg); n != 1 {
+		t.Fatalf("delivery-failure lines = %d, want 1 (the lost-lease settle must not log):\n%s", n, out)
+	}
+	if want := fmt.Sprintf("message_id=%d", timedOut); !strings.Contains(out, want) || !strings.Contains(out, "ack_timeout=true") || !strings.Contains(out, "attempts=1") {
+		t.Fatalf("the failure line does not name row %d as an ack timeout on its first attempt:\n%s", timedOut, out)
+	}
 }
 
 // Supersession applies only to a STUCK resource. A head that has never been tried is delivered
@@ -162,6 +202,30 @@ func TestLiveALeasedHeadIsNotSuperseded(t *testing.T) {
 	}
 }
 
+// Only the relay's claim supersedes. An X-Sync wait claims on every 200ms poll, so it leaves the
+// stuck head for the relay's next pass and claims nothing behind it.
+func TestLiveAnXSyncClaimDoesNotSupersede(t *testing.T) {
+	ctx := context.Background()
+	pool := scratchOutboxPool(ctx, t)
+	repo := postgres.NewOutboxRepo(&postgres.Pool{Pool: pool})
+
+	obj := dbtest.UniqueID(t, "brief")
+	head := insertOutboxRow(ctx, t, pool, obj, indexer.ActionCreated)
+	markAttempted(ctx, t, pool, head)
+	newest := insertOutboxRow(ctx, t, pool, obj, indexer.ActionUpdated)
+
+	n, err := repo.DeliverIndexMessagesByID(ctx, []int64{newest}, time.Minute, func(context.Context, *model.OutboxMessage) error { return nil })
+	if err != nil || n != 0 {
+		t.Fatalf("X-Sync claim = (%d, %v), want nothing claimed behind the stuck head", n, err)
+	}
+	if v := readOutboxRow(ctx, t, pool, head); v.superseded {
+		t.Fatalf("an X-Sync claim superseded the head: %+v", v)
+	}
+	if delivered := drainAll(ctx, t, repo); len(delivered) != 1 || delivered[0] != newest {
+		t.Fatalf("relay delivered %v, want only %d", delivered, newest)
+	}
+}
+
 // An X-Sync request waiting on a superseded row is answered by the row that replaced it.
 func TestLiveASupersededRowReportsTheStateOfItsReplacement(t *testing.T) {
 	ctx := context.Background()
@@ -187,6 +251,20 @@ func TestLiveASupersededRowReportsTheStateOfItsReplacement(t *testing.T) {
 		}
 	}
 	assertState(model.OutboxRowPending)
+
+	// A failed row between the two (here: one that committed late, after the supersession) is not
+	// the replacement and must not answer for it. Rewire the chain to skip over it.
+	between := insertOutboxRow(ctx, t, pool, obj, indexer.ActionUpdated)
+	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET failed_at = clock_timestamp() WHERE id = $1`, between); err != nil {
+		t.Fatalf("fail the row between: %v", err)
+	}
+	replacement := insertOutboxRow(ctx, t, pool, obj, indexer.ActionUpdated)
+	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET superseded_at = clock_timestamp(), superseded_by = $2 WHERE id = ANY($1::bigint[])`,
+		[]int64{head, newest}, replacement); err != nil {
+		t.Fatalf("supersede onto the replacement: %v", err)
+	}
+	assertState(model.OutboxRowPending)
+	newest = replacement
 
 	if _, err := pool.Exec(ctx, `UPDATE index_outbox SET failed_at = clock_timestamp() WHERE id = $1`, newest); err != nil {
 		t.Fatalf("fail the replacement: %v", err)

@@ -141,7 +141,9 @@ EARLIER timestamp, so sorting by it can invert the committed order of two mutati
 
 Because a pass takes one row per resource, `drain` LOOPS while it makes progress (bounded by a
 pass cap and the pass deadline) — otherwise a queued create+update+delete would need three ticks
-and take 45s to drain a backlog that is ready immediately.
+and take 45s to drain a backlog that is ready immediately. The exception, since #776, is a
+publisher whose acknowledgement means only "stored" (the legacy subject): it gets one pass per
+tick, so a resource's rows reach the indexer's stream a relay interval apart (see below).
 
 **Campaign writes co-commit too.** Campaign creation is ASYNC — the dispatch runs on the
 orchestrator's root context, long after the request returned — so publishing with the JWT
@@ -268,6 +270,17 @@ this pod's predecessor died mid-publish.
   cutover note below already assumed. A PubAck from another stream, or one carrying an error (the
   stream refused the message), is not. `TestPublishRaw_LegacySubjectAcceptsTheIndexStreamsPubAck`
   runs it against an embedded JetStream server.
+- **A PubAck means stored, not applied, so legacy rows go one pass per tick.** The indexer's
+  stream consumer applies messages on a worker pool with no per-object order, and NAKs and
+  redelivers a failed one (MaxDeliver 5, about 15s). Back-to-back passes would publish a
+  resource's next row milliseconds after the last, close enough to be applied out of order (a
+  late `created` after its `deleted` re-lists the resource). `NATSPublisher.AckMeansStoredOnly`
+  is true on the legacy subject, and `Relay.drain` then runs one pass per relay interval, so a
+  resource's rows reach the stream at least 15s apart. That narrows the window; it does not close
+  it. Two limits remain on the legacy subject: a message the indexer fails five times is dropped
+  there after its row was retired, and a redelivery slower than 15s can still land after the next
+  row. Request/reply (`INDEXER_REQUEST_REPLY=true`) retires a row only once applied and has
+  neither limit; it is the real fix.
 - **The legacy ACK wait is `INDEXER_REQUEST_TIMEOUT`, not 3s (#776).** An indexer answering
   `lfx.index.*` on its core subscription replies only after indexing with `refresh=wait_for`,
   under its `OPENSEARCH_TIMEOUT` (30s by default), so the old 3s wait could fail a slow success.
@@ -323,7 +336,9 @@ used to hold every later row for its resource forever. `OutboxRepo.supersedeStuc
 - **What.** Every pending row older than the newest one, middle rows included, gets
   `superseded_at` and `superseded_by` (the newest row's id) and loses its lease. The newest row
   is then claimable in the same pass. `published_at` stays NULL (nothing was delivered) and
-  `failed_at` is never touched.
+  `failed_at` is never touched. Only the relay's claim runs it: an X-Sync wait claims once per
+  row on every 200ms poll, so a row it waits on behind a stuck head is unblocked by the relay's
+  next pass instead.
 - **Why it is safe.** Every payload is a full snapshot (`created`/`updated` carry the whole
   document; `deleted` is terminal), and the indexer writes the document with a bulk `index`
   (full overwrite by `object_ref`) and accepts an `updated` or `deleted` for an object whose
@@ -334,9 +349,10 @@ used to hold every later row for its resource forever. `OutboxRepo.supersedeStuc
 - **Leases.** A row under a live lease is in flight, or abandoned with a lease that outlasts the
   indexer's timeout; it is never superseded and keeps blocking its successor. Rows are locked in
   id order with `SKIP LOCKED`, so two pods never deadlock.
-- **X-Sync.** `IndexMessageStates` reports a superseded row with the state of the first later row
-  for the resource that is not superseded (published if that row was pruned), and a superseded
-  row's `sync_requested` moves to the row that replaced it.
+- **X-Sync.** `IndexMessageStates` reports a superseded row with the state of the first row from
+  its `superseded_by` on that is not superseded (published if that row was pruned), so an
+  unrelated failed row between the two never answers for it. A superseded row's
+  `sync_requested` moves to the row that replaced it.
 - **Prune.** Superseded rows are delivered history: `pruneQuery` removes them after the
   retention window, through their own partial index.
 - **Signal.** Each superseded row logs one WARN, `index message superseded by a newer message for

@@ -216,6 +216,48 @@ func TestScanStaleIndexMessagesIsQuietWhenNothingIsStale(t *testing.T) {
 	assert.Empty(t, buf.String())
 }
 
+// storedOnlyPublisher acknowledges like the legacy subject: stored, not yet applied.
+type storedOnlyPublisher struct{ capturingPublisher }
+
+func (*storedOnlyPublisher) AckMeansStoredOnly() bool { return true }
+
+// On the legacy subject a delivery is retired once JetStream stores it, and the indexer applies
+// stored messages concurrently, so the relay sends a resource's rows one relay interval apart
+// rather than in back-to-back passes (#776). Request/reply keeps draining a backlog in one tick.
+func TestRelay_StoredOnlyAcksGetOnePassPerTick(t *testing.T) {
+	out := &fakeOutbox{pending: []*model.OutboxMessage{outboxMsg(1, ObjectTypeBrief), outboxMsg(2, ObjectTypeBrief)}}
+	pub := &storedOnlyPublisher{}
+
+	r := NewRelay(out, pub, "Bearer service-token")
+	r.drain(context.Background())
+	assert.Equal(t, []int64{1}, out.published, "one row per resource per tick")
+	r.drain(context.Background())
+	assert.Equal(t, []int64{1, 2}, out.published, "the next tick sends the next row")
+
+	assert.True(t, (&NATSPublisher{}).AckMeansStoredOnly(), "legacy subject")
+	p := &NATSPublisher{}
+	WithRequestReply(time.Second)(p)
+	assert.False(t, p.AckMeansStoredOnly(), "request/reply replies once applied")
+}
+
+// drain runs the stale scan, and before its token check: an idle relay's backlog is stuck too.
+func TestRelay_DrainScansForStaleRowsEvenWhenIdle(t *testing.T) {
+	buf := captureLogs(t)
+	type staleOutbox struct {
+		OutboxReader
+		*staticStaleScanner
+	}
+	scanner := &staticStaleScanner{rows: []model.StaleOutboxMessage{
+		{ID: 9, ObjectType: "campaign", ObjectID: "c9", CreatedAt: time.Now().Add(-time.Hour)},
+	}}
+	r := NewRelay(staleOutbox{staticStaleScanner: scanner}, Noop{}, "") // no token: the pass is skipped
+
+	r.drain(context.Background())
+
+	assert.Equal(t, 1, scanner.calls)
+	assert.Contains(t, buf.String(), `msg="index outbox rows pending past the stale threshold" count=1`)
+}
+
 // The relay scans at most once per staleScanInterval, and only through an outbox that can.
 func TestRelay_ScansForStaleRowsOnItsInterval(t *testing.T) {
 	_ = captureLogs(t)
