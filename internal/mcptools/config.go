@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"sync"
@@ -220,6 +221,18 @@ func withStatus(ctx context.Context) (context.Context, *int) {
 	return context.WithValue(ctx, statusKey{}, status), status
 }
 
+// sentKey carries a *bool set when a request's body has been fully written to the connection.
+type sentKey struct{}
+
+// withSent attaches a "request written" flag statusDoer sets from the transport's own trace, so
+// a caller can tell a write that never left (cancelled first, refused dial, TLS handshake
+// timeout) from one whose answer was lost. Guessing that from the error's shape cannot be done:
+// a pre-send cancellation and a post-send one wrap the same context.Canceled.
+func withSent(ctx context.Context) (context.Context, *bool) {
+	sent := new(bool)
+	return context.WithValue(ctx, sentKey{}, sent), sent
+}
+
 // statusDoer is the goahttp.Doer behind every client: the plain http.Client plus the status
 // recording above.
 type statusDoer struct {
@@ -233,6 +246,15 @@ func (d *statusDoer) Do(req *http.Request) (*http.Response, error) {
 		// (get_event_registrants reads, then counts), and a request that gets no response must
 		// not leave the previous request's 200 behind to be read as this one's answer.
 		*p = 0
+	}
+	if sent, ok := req.Context().Value(sentKey{}).(*bool); ok {
+		*sent = false
+		trace := &httptrace.ClientTrace{WroteRequest: func(info httptrace.WroteRequestInfo) {
+			if info.Err == nil {
+				*sent = true
+			}
+		}}
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), trace))
 	}
 	resp, err := d.inner.Do(req)
 	if resp != nil && p != nil {

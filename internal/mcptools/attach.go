@@ -171,7 +171,9 @@ func handleAttachAudienceLists(ctx context.Context, _ *mcp.CallToolRequest, args
 		Attach:      attach,
 	})
 	if err != nil {
-		if isTransportFailure(err) && !neverSent(err) {
+		// Unconfirmed only when the request was actually written: a call cancelled first, a
+		// refused dial or a TLS handshake timeout never sent it, so nothing happened.
+		if isTransportFailure(err) && *k.sent {
 			// No answer is not a failure: the service may have recorded the audience and created
 			// the lists after the deadline. Say so; the attach is safe to repeat.
 			k.fail("failed to attach the lists", err)

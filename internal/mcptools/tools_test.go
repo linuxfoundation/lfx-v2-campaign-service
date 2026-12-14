@@ -4,9 +4,12 @@
 package mcptools
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -296,4 +299,27 @@ func TestFindBriefHappyPathAndNotFound(t *testing.T) {
 	assert.True(t, res.IsError)
 	assert.Contains(t, textOf(t, res), "delivery_type must be one of")
 	assert.Len(t, f.calls(), 2)
+}
+
+// TestFindBriefLogsTheLifecycleUnderItsOwnKey: k.ok logs the HTTP status as "status"; the brief's
+// lifecycle must not reuse that key, or a parser keeping the last value reads "approved".
+func TestFindBriefLogsTheLifecycleUnderItsOwnKey(t *testing.T) {
+	f := newFakeService(t, map[string]http.HandlerFunc{
+		"GET /projects/tlf/briefs": func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, 200, map[string]any{"id": "b-1", "project_id": "tlf", "program_type": "events", "event_slug": "e",
+				"delivery_type": "email", "stage": "Registration Push", "status": "approved", "version": 1})
+		},
+	})
+	var buf bytes.Buffer
+	c, err := NewClients(Config{APIURL: f.srv.URL, LFXToken: testToken}, slog.New(slog.NewJSONHandler(&buf, nil)))
+	require.NoError(t, err)
+	SetClients(c)
+	t.Cleanup(func() { SetClients(nil) })
+
+	_, _, err = handleFindBrief(context.Background(), nil, FindBriefArgs{ProjectID: "tlf", EventSlug: "e", DeliveryType: "email", Stage: "Registration Push"})
+	require.NoError(t, err)
+	line := buf.String()
+	assert.Equal(t, 1, strings.Count(line, `"status":`), "one status key: the HTTP status")
+	assert.Contains(t, line, `"status":200`)
+	assert.Contains(t, line, `"brief_status":"approved"`)
 }

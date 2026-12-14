@@ -237,14 +237,6 @@ func isTransportFailure(err error) bool {
 		errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &netErr)
 }
 
-// neverSent reports whether err proves the request never reached the service: the dial failed,
-// or the call was cancelled before a connection existed. Only then is a write's outcome known
-// (nothing happened); after a timeout or a dropped connection it is unconfirmed.
-func neverSent(err error) bool {
-	var opErr *net.OpError
-	return errors.As(err, &opErr) && opErr.Op == "dial"
-}
-
 // transportReason classifies an error that produced no HTTP answer without echoing it.
 func transportReason(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -286,9 +278,13 @@ func callTimeout(tool string) time.Duration {
 // the Goa error name only). It never logs the token, a body, a query, an event URL, an
 // inclusion summary, brief contents or list names.
 type call struct {
-	ctx       context.Context
-	cancel    context.CancelFunc
-	status    *int
+	ctx    context.Context
+	cancel context.CancelFunc
+	status *int
+	// sent is true once the request was written to the connection (statusDoer's trace). A write
+	// whose request was never written did nothing; one that was written and got no answer is
+	// unconfirmed.
+	sent      *bool
 	tool      string
 	projectID string
 	started   time.Time
@@ -302,7 +298,8 @@ func (c *Clients) start(ctx context.Context, tool, projectID string) *call {
 	}
 	ctx, cancel := context.WithTimeout(ctx, d)
 	ctx, status := withStatus(ctx)
-	return &call{ctx: ctx, cancel: cancel, status: status, tool: tool, projectID: projectID, started: time.Now(), clients: c}
+	ctx, sent := withSent(ctx)
+	return &call{ctx: ctx, cancel: cancel, status: status, sent: sent, tool: tool, projectID: projectID, started: time.Now(), clients: c}
 }
 
 func (k *call) done() { k.cancel() }

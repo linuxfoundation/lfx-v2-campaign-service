@@ -198,3 +198,21 @@ func TestAttachUnconfirmedOnlyWhenTheRequestWasSent(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, textOf(t, res), "not confirmed")
 }
+
+// TestAttachCancelledBeforeSendingIsAPlainFailure: a call cancelled before the request was
+// written did nothing, so it must not be reported as possibly recorded. Whether the request was
+// written comes from the transport's own trace, not from the error's shape.
+func TestAttachCancelledBeforeSendingIsAPlainFailure(t *testing.T) {
+	f := newFakeService(t, map[string]http.HandlerFunc{
+		"POST /projects/tlf/audience-builder/attach-existing": func(w http.ResponseWriter, _ *http.Request) {
+			t.Error("a pre-cancelled call must not reach the service")
+		},
+	})
+	f.install(0)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	res, _, err := handleAttachAudienceLists(ctx, nil, AttachAudienceListsArgs{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", Confirm: true})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	assert.NotContains(t, textOf(t, res), "not confirmed")
+}
