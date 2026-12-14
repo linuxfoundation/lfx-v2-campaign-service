@@ -91,6 +91,19 @@ func handleAttachAudienceLists(ctx context.Context, _ *mcp.CallToolRequest, args
 	if briefID == "" {
 		return toolError("invalid request: brief_id is required; find it with find_brief"), out, nil
 	}
+	// A blank entry is refused, never dropped. The suppression lookup returns a blank id for a
+	// standard list it could not resolve, and the service refuses a blank exclusion; dropping
+	// it here would turn that refusal into a write with an incomplete suppression set.
+	for _, field := range []struct {
+		name string
+		ids  []string
+	}{{"include_list_ids", args.IncludeListIDs}, {"suppression_list_ids", args.SuppressionListIDs}, {"current_registrants_events", args.CurrentRegistrantsEvents}} {
+		for _, id := range field.ids {
+			if strings.TrimSpace(id) == "" {
+				return toolError("invalid request: " + field.name + " has a blank entry; a blank suppression id is a standard list that could not be resolved, so resolve it (or leave it out deliberately) before attaching"), out, nil
+			}
+		}
+	}
 	master := strings.TrimSpace(args.MasterListID)
 	include := cleanIDs(args.IncludeListIDs)
 	switch {
@@ -149,6 +162,13 @@ func handleAttachAudienceLists(ctx context.Context, _ *mcp.CallToolRequest, args
 		Attach:      attach,
 	})
 	if err != nil {
+		if isTransportFailure(err) {
+			// No answer is not a failure: the service may have recorded the audience and created
+			// the lists after the deadline. Say so; the attach is safe to repeat.
+			k.fail("failed to attach the lists", err)
+			return toolError("the attach was not confirmed: the service did not answer in time, and it may still have recorded the audience and created the lists. " +
+				"It is safe to retry: a repeat re-records the same lists and reuses the standing lists."), out, nil
+		}
 		return k.fail("failed to attach the lists", err), out, nil
 	}
 	out = AttachAudienceListsResult{

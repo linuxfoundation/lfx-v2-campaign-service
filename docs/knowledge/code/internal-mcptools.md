@@ -55,7 +55,8 @@ service versions may differ.
 ## Timeouts and logging
 
 `callTimeout(tool)`: 30s default, `discover_audience_lists` 120s, `preview_audience_count` and
-`describe_audience_lists` 60s, `attach_audience_lists` 90s, each capped by the configured
+`describe_audience_lists` 60s, `attach_audience_lists` the whole ceiling (its work grows with the
+editions it names; a timeout is reported as unconfirmed and safe to retry), each capped by the configured
 `Timeout`, which is also the `http.Client` hard bound. `Clients.start` opens a `call` holding
 the deadline context and the status pointer; `call.ok(counts...)` logs one INFO line (`tool`,
 `project_id`, `status`, `elapsed_ms`, result counts) and `call.fail(op, err)` one ERROR line
@@ -104,3 +105,14 @@ timeout, the registrants composition (year rule, `will_create`, reported size, p
 with exactly `[list_id]`, `count: false`), and attach's dry run, exclusivity checks, confirmed
 body and 409 text. `helpers_test.go` pins the error text per generated error type and the
 edition rule.
+
+## Recorded status and transport failures
+
+`statusDoer` resets the recorded status to 0 before each request, because one call can make
+several requests on one pointer (`get_event_registrants` reads, then counts). An untyped error
+that a deadline, a cancellation, a network error or a truncated body explains is a transport
+failure even when headers arrived (`isTransportFailure`), so a body that never finished is never
+reported as a version mismatch. `get_event_registrants` reports an empty list id as absence only
+when the service says `will_create`; otherwise HubSpot's search failed and it says so. A failed
+count keeps the list it found and notes the missing count. `attach_audience_lists` refuses a blank
+id in any list argument rather than dropping it.

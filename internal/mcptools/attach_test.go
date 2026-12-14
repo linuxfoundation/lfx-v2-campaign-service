@@ -134,3 +134,20 @@ func TestAttachIncludeListsAndConflict(t *testing.T) {
 	assert.Nil(t, sent.Attach["master_list_id"])
 	assert.Equal(t, []any{"101", "102"}, sent.Attach["include_list_ids"])
 }
+
+// TestAttachRefusesABlankIDInsteadOfDroppingIt: a blank suppression id is a standard list the
+// lookup could not resolve; dropping it would record an incomplete suppression set.
+func TestAttachRefusesABlankIDInsteadOfDroppingIt(t *testing.T) {
+	f := newFakeService(t, nil)
+	f.install(0)
+	for _, args := range []AttachAudienceListsArgs{
+		{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", SuppressionListIDs: []string{"301", ""}, Confirm: true},
+		{ProjectID: "tlf", BriefID: "b-1", IncludeListIDs: []string{"101", " "}},
+	} {
+		res, _, err := handleAttachAudienceLists(context.Background(), nil, args)
+		require.NoError(t, err)
+		assert.True(t, res.IsError)
+		assert.Contains(t, textOf(t, res), "has a blank entry")
+	}
+	assert.Empty(t, f.calls())
+}

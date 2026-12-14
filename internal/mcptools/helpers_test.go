@@ -6,9 +6,11 @@ package mcptools
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"testing"
 	"time"
 
@@ -91,7 +93,7 @@ func TestRegistrantsEditionOK(t *testing.T) {
 
 func TestCallTimeoutIsCappedByTheConfiguredTimeout(t *testing.T) {
 	assert.Equal(t, 120*time.Second, callTimeout(toolDiscoverAudienceLists))
-	assert.Equal(t, 90*time.Second, callTimeout(toolAttachAudienceLists))
+	assert.Equal(t, DefaultTimeout, callTimeout(toolAttachAudienceLists), "attach gets the whole ceiling: its work grows with the editions")
 	assert.Equal(t, 60*time.Second, callTimeout(toolPreviewAudienceCount))
 	assert.Equal(t, 30*time.Second, callTimeout(toolFindBrief))
 
@@ -136,4 +138,30 @@ func TestRegisterRejectsUnknownNames(t *testing.T) {
 	for _, name := range ToolNames {
 		assert.True(t, IsToolName(name), name)
 	}
+}
+
+// TestFriendlyAPIErrorABodyThatNeverArrivedIsATransportFailure: headers arrived (200 recorded)
+// but the body was cut off; that is not a version mismatch.
+func TestFriendlyAPIErrorABodyThatNeverArrivedIsATransportFailure(t *testing.T) {
+	got := friendlyAPIError("op", "h", 200, fmt.Errorf("decode: %w", io.ErrUnexpectedEOF))
+	assert.Contains(t, got, "unreachable")
+	assert.NotContains(t, got, "could not be decoded")
+	assert.Contains(t, friendlyAPIError("op", "h", 200, errors.New("json: cannot unmarshal")), "could not be decoded",
+		"a body that arrived and did not decode is still reported as such")
+}
+
+// TestStatusDoerResetsTheRecordedStatus: one call can make several requests on one status
+// pointer; a request that gets no response must leave 0, not the previous request's status.
+func TestStatusDoerResetsTheRecordedStatus(t *testing.T) {
+	ctx, status := withStatus(context.Background())
+	*status = http.StatusOK // the previous request's answer
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:9/unreachable", nil)
+	require.NoError(t, err)
+	d := &statusDoer{inner: &http.Client{Timeout: time.Second}}
+	resp, derr := d.Do(req)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+	require.Error(t, derr)
+	assert.Equal(t, 0, *status)
 }

@@ -88,6 +88,13 @@ func handleGetEventRegistrants(ctx context.Context, _ *mcp.CallToolRequest, args
 		return toolError("the service returned no current-registrants row for that edition; check the edition spelling against the registration event"), out, nil
 	}
 
+	// An empty id is absence only when the service says the list will be created. With
+	// will_create unset the search itself failed, and whether the list exists is unknown:
+	// reporting "does not exist" then would tell the operator an existing list is missing.
+	if row.ListID == "" && (row.WillCreate == nil || !*row.WillCreate) {
+		k.clients.logger.Error("campaign-mcp tool call failed", "tool", toolGetEventRegistrants, "project_id", projectID, "status", *k.status, "goa_error", "", "elapsed_ms", k.elapsedMS())
+		return toolError("could not tell whether the registrants list for that edition exists: HubSpot's search did not answer; retry shortly"), GetEventRegistrantsResult{}, nil
+	}
 	out = GetEventRegistrantsResult{
 		Edition:    edition,
 		ListName:   row.Name,
@@ -114,7 +121,11 @@ func handleGetEventRegistrants(ctx context.Context, _ *mcp.CallToolRequest, args
 			ListIds:     []string{row.ListID},
 		})
 		if err != nil {
-			return k.fail("failed to count the registrants list", err), out, nil
+			// The list was found; only the count failed. Keep what the first read established
+			// and say the count is missing, rather than replacing the whole answer with an error.
+			k.clients.logger.Warn("campaign-mcp registrants count failed", "tool", toolGetEventRegistrants, "project_id", projectID, "status", *k.status)
+			out.Note = "The list exists, but its count could not be read (" + friendlyAPIError("preview_audience_count", c.host, *k.status, err) + "); call preview_audience_count to retry."
+			break
 		}
 		count := pc.Count
 		out.Count = &count

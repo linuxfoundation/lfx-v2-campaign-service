@@ -225,11 +225,16 @@ type statusDoer struct {
 }
 
 func (d *statusDoer) Do(req *http.Request) (*http.Response, error) {
+	p, _ := req.Context().Value(statusKey{}).(*int)
+	if p != nil {
+		// Reset first: one tool call can make several requests on one status pointer
+		// (get_event_registrants reads, then counts), and a request that gets no response must
+		// not leave the previous request's 200 behind to be read as this one's answer.
+		*p = 0
+	}
 	resp, err := d.inner.Do(req)
-	if resp != nil {
-		if p, ok := req.Context().Value(statusKey{}).(*int); ok {
-			*p = resp.StatusCode
-		}
+	if resp != nil && p != nil {
+		*p = resp.StatusCode
 	}
 	return resp, err
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"reflect"
@@ -178,6 +179,12 @@ func goaMessage(err error) string {
 // where it helps; a transport error never is, because it can carry the URL and query.
 func friendlyAPIError(op, host string, recorded int, err error) string {
 	status, _, msg := upstreamStatus(recorded, err)
+	if status != 0 && isTransportFailure(err) {
+		// Headers arrived (a status was recorded) but the body never did: the connection dropped
+		// or the deadline passed mid-read. That is a transport failure, not an answer that could
+		// not be decoded, and reporting a version mismatch would send the operator the wrong way.
+		status = 0
+	}
 	withMsg := func(lead string) string {
 		if msg == "" {
 			return lead
@@ -217,6 +224,19 @@ func friendlyAPIError(op, host string, recorded int, err error) string {
 	}
 }
 
+// isTransportFailure reports whether err is a connection or deadline failure rather than an
+// answer: an untyped error a deadline, a cancellation, a network error or a truncated body
+// explains. A generated typed error is never one: it IS the service's answer.
+func isTransportFailure(err error) bool {
+	var ge goaError
+	if errors.As(err, &ge) {
+		return false
+	}
+	var netErr net.Error
+	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) ||
+		errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &netErr)
+}
+
 // transportReason classifies an error that produced no HTTP answer without echoing it.
 func transportReason(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -245,7 +265,9 @@ func callTimeout(tool string) time.Duration {
 	case toolPreviewAudienceCount, toolDescribeAudienceLists:
 		return 60 * time.Second
 	case toolAttachAudienceLists:
-		return 90 * time.Second
+		// The whole ceiling: one attach can find or create a registrants list per edition
+		// named, so its work grows with the editions. A timeout is reported as unconfirmed.
+		return DefaultTimeout
 	default:
 		return 30 * time.Second
 	}

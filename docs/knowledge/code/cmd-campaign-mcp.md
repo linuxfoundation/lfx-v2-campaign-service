@@ -25,8 +25,8 @@ Flags and their environment variables: `-mode` (`stdio`; `http` exits "not imple
 `-api_url` / `CAMPAIGN_MCP_API_URL` (scheme and host only), `-lfx_token` /
 `CAMPAIGN_MCP_LFX_TOKEN` (the variable wins over the flag, because a flag value shows in process
 listings), `-tools` / `CAMPAIGN_MCP_TOOLS` (comma-separated allowlist, default every tool; an
-unknown name refuses to start), `-timeout` / `CAMPAIGN_MCP_TIMEOUT` (default 120s, at most
-10m), `-debug` / `CAMPAIGN_MCP_DEBUG`. Logs are JSON on stderr, one INFO line per tool call;
+unknown name refuses to start), `-timeout` / `CAMPAIGN_MCP_TIMEOUT` (default and at most 120s,
+the longest per-tool deadline; a ceiling that can only shorten them), `-debug` / `CAMPAIGN_MCP_DEBUG`. Logs are JSON on stderr, one INFO line per tool call;
 stdout is the MCP transport. The SDK's own session events are logged only under `-debug`.
 
 At startup the token's `exp` claim is read **without verification** and an expired JWT is
@@ -61,7 +61,7 @@ when every standard suppression id is listed, plus one `<edition> - Current Regi
 edition named. With
 `confirm` false (the default) it makes **no request** and returns a dry run: what would be
 recorded, which lists may be created, and that it must be shown to the operator first. The
-tool's annotations say so (`readOnlyHint: false`, `destructiveHint: false`,
+tool's annotations say so (`readOnlyHint: false`, `destructiveHint: true`,
 `idempotentHint: true`); every other tool is `readOnlyHint: true`.
 
 `project_id` should be the project **slug**: the standing suppression list is named from the

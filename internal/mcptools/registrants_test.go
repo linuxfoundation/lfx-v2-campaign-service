@@ -110,3 +110,44 @@ func TestGetEventRegistrantsWithoutARowIsAnError(t *testing.T) {
 	assert.Contains(t, textOf(t, res), "no current-registrants row")
 	assert.Len(t, f.calls(), 1)
 }
+
+// TestGetEventRegistrantsAFailedSearchIsNotAbsence: an empty id with will_create unset means the
+// service's HubSpot search failed, so whether the list exists is unknown; it must not be reported
+// as "does not exist".
+func TestGetEventRegistrantsAFailedSearchIsNotAbsence(t *testing.T) {
+	registrantsFake(t, suppressionRow("current_registrants", "", edition+" - Current Registrants", "current_registrants", nil, nil), nil)
+	res, out, err := handleGetEventRegistrants(context.Background(), nil, GetEventRegistrantsArgs{ProjectID: "tlf", Edition: edition})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	assert.Contains(t, textOf(t, res), "could not tell whether")
+	assert.False(t, out.Exists)
+	assert.Empty(t, out.Note)
+}
+
+// TestGetEventRegistrantsCountFailureKeepsTheList: the list was found; a failed count must keep
+// what the first read established, and the count request's own failure must be reported as a
+// transport failure, not as the first request's 200 that could not be decoded.
+func TestGetEventRegistrantsCountFailureKeepsTheList(t *testing.T) {
+	f := newFakeService(t, map[string]http.HandlerFunc{
+		"GET /projects/tlf/audience-builder/suppression-lists": func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, 200, map[string]any{"lists": []map[string]any{
+				suppressionRow("current_registrants", "777", edition+" - Current Registrants", "current_registrants", nil, nil)}})
+		},
+		"POST /projects/tlf/audience-builder/preview-count": func(w http.ResponseWriter, _ *http.Request) {
+			// Drop the connection without an answer.
+			conn, _, herr := w.(http.Hijacker).Hijack()
+			require.NoError(t, herr)
+			_ = conn.Close()
+		},
+	})
+	f.install(0)
+	res, out, err := handleGetEventRegistrants(context.Background(), nil, GetEventRegistrantsArgs{ProjectID: "tlf", Edition: edition})
+	require.NoError(t, err)
+	require.False(t, res.IsError, textOf(t, res))
+	assert.True(t, out.Exists)
+	assert.Equal(t, "777", out.ListID)
+	assert.Nil(t, out.Count)
+	assert.Contains(t, out.Note, "count could not be read")
+	assert.Contains(t, out.Note, "unreachable", "no answer is a transport failure, not the lookup's 200")
+	assert.NotContains(t, out.Note, "could not be decoded")
+}
