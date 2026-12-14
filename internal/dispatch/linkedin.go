@@ -1800,7 +1800,7 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 	// RuntimeConfig is left ZERO, same rationale as ListAccounts: the monitor read is scoped
 	// to accountID by the platform-client call itself, not by the client's own AccountConfig.
 	client := linkedin.NewClient(linkedinCredentials(creds, linkedinConnectionLabel(res), linkedinConnID(res)), linkedin.RuntimeConfig{}, d.opts...)
-	rows, currency, lerr := client.ListAccountCampaignsWithCurrency(ctx, scopedAccountID, days)
+	rows, currency, totals, lerr := client.ListAccountCampaignsWithTotals(ctx, scopedAccountID, days)
 	if lerr != nil {
 		// Defense in depth only, mirroring reddit.go's equivalent remap: reachable if
 		// ListAccountCampaigns' own shape check ever diverges from ValidateAccountID's above it.
@@ -1834,7 +1834,9 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 			FailureClass:       r.FailureClass,
 		})
 	}
-	return &model.AccountMonitorRead{Rows: out, Currency: currency}, nil
+	// totals is the account's whole delivery, campaigns outside the ACTIVE/PAUSED list included
+	// (#784); the orchestrator publishes it on the account-wide read only.
+	return &model.AccountMonitorRead{Rows: out, Currency: currency, AccountTotals: totals}, nil
 }
 
 // resolveLinkedInMonitorCredentials resolves the credential for the account-monitor read of

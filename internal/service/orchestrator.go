@@ -3765,12 +3765,70 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 		read.Rows = filterMonitorRows(read.Rows, scopeIDs)
 	}
 	if accountWide {
-		read.Rows = keepEnabledAccountWideRows(platform, read.Rows)
+		read.Rows, read.AccountTotals = filterAccountWideRead(ctx, platform, accountID, read.Rows, read.AccountTotals)
 		if err := o.labelRecordedProjects(ctx, platform, accountID, read.Rows); err != nil {
 			return nil, err
 		}
+	} else {
+		// The account's whole delivery is the account-wide read's alone: on a shared account it
+		// includes other foundations' spend, which a project-scoped read must never publish.
+		read.AccountTotals = nil
 	}
 	return read, nil
+}
+
+// AccountTotalsSourceListedRows is the account-wide read's totals source when the dispatcher
+// supplied no account-level figure: the rows it listed, summed before the status filter (#784).
+const AccountTotalsSourceListedRows = "listed_rows"
+
+// filterAccountWideRead is the account-wide read's status filter (keepEnabledAccountWideRows,
+// #751) with its totals taken FIRST (#784): the list shows only the campaigns enabled now, but the
+// totals cover the account's whole delivery in the window. totals is the dispatcher's account-level
+// figure; when it is nil, every row the dispatcher listed is summed before any is dropped, which
+// covers the account only where the read lists every campaign that delivered.
+//
+// It logs one line per read with how many rows were listed, per status and kept, and where the
+// totals came from, so a list filtered down to nothing is visible next to the spend it left out.
+func filterAccountWideRead(ctx context.Context, platform model.Provider, accountID string, rows []model.AccountCampaignMetrics, totals *model.AccountDeliveryTotals) ([]model.AccountCampaignMetrics, *model.AccountDeliveryTotals) {
+	listed := len(rows)
+	byStatus := make(map[string]int)
+	for _, r := range rows {
+		byStatus[r.Status]++
+	}
+	if totals == nil {
+		totals = &model.AccountDeliveryTotals{Source: AccountTotalsSourceListedRows}
+		for _, r := range rows {
+			totals.Add(r.Spend, r.Impressions, r.Clicks, r.Conversions)
+			if r.FetchFailed {
+				totals.Unmeasured++
+			}
+		}
+	}
+	rows = keepEnabledAccountWideRows(platform, rows)
+
+	statuses := make([]string, 0, len(byStatus))
+	for st := range byStatus {
+		statuses = append(statuses, st)
+	}
+	sort.Strings(statuses)
+	counts := make([]any, 0, len(statuses))
+	for _, st := range statuses {
+		key := st
+		if key == "" {
+			key = "(none)"
+		}
+		counts = append(counts, slog.Int(key, byStatus[st]))
+	}
+	slog.InfoContext(ctx, "account monitor: account-wide read",
+		"platform", string(platform),
+		"account_id", accountID,
+		"rows_listed", listed,
+		slog.Group("rows_by_status", counts...),
+		"rows_kept", len(rows),
+		"totals_source", totals.Source,
+		"totals_unmeasured", totals.Unmeasured,
+	)
+	return rows, totals
 }
 
 // accountWideEnabledStatus is the one campaign status the account-wide monitor read (#672)

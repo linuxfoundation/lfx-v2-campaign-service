@@ -118,24 +118,47 @@ func (c *Client) ListAccountCampaigns(ctx context.Context, accountID string, day
 // on every row whose budget named a currency: one account has one currency, so the list cannot be
 // trusted to say which budgets are in the spend's. None of these fails the read.
 func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, string, error) {
+	rows, currency, _, err := c.ListAccountCampaignsWithTotals(ctx, accountID, days)
+	return rows, currency, err
+}
+
+// AccountTotalsSourceAnalyticsPivot names the LinkedIn account-wide totals' source (#784): the
+// whole Ad Analytics pivot=CAMPAIGN read.
+const AccountTotalsSourceAnalyticsPivot = "linkedin_analytics_pivot"
+
+// ListAccountCampaignsWithTotals is ListAccountCampaignsWithCurrency plus the account's whole
+// delivery over the window, at no extra call (#784). The campaign list asks only for ACTIVE and
+// PAUSED campaigns, but the Ad Analytics pivot=CAMPAIGN read is filtered by the account alone, so
+// it holds every campaign that delivered in the window: a COMPLETED or ARCHIVED one too, whose
+// metrics the rows never carry. The totals sum that whole map. An element whose
+// costInLocalCurrency would not parse adds its impressions and clicks but no spend, and is
+// counted in Unmeasured.
+func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, string, *model.AccountDeliveryTotals, error) {
 	// Same guard client.go:654 and targeting.go apply before interpolating an account/campaign
 	// id into a URN or path: the Goa design layer's Pattern(`^[0-9]+$`) already rejects a
 	// malformed id at the HTTP boundary, but this dispatcher method is also reachable directly
 	// (e.g. from tests or a future non-HTTP caller), so it re-checks rather than trusting the
 	// caller.
 	if err := ValidateAccountID(accountID); err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	campaigns, budgetCurrency, err := c.fetchAccountCampaignList(ctx, accountID)
 	mismatch := budgetCurrency.disagree()
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	end := c.now().UTC()
 	start := end.AddDate(0, 0, -(days - 1))
 	metricsByID, err := c.fetchAccountCampaignAnalytics(ctx, accountID, start, end)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
+	}
+	totals := &model.AccountDeliveryTotals{Source: AccountTotalsSourceAnalyticsPivot}
+	for _, m := range metricsByID {
+		totals.Add(m.Spend, m.Impressions, m.Clicks, m.Conversions)
+		if m.FetchFailed {
+			totals.Unmeasured++
+		}
 	}
 
 	out := make([]AccountCampaignRow, 0, len(campaigns))
@@ -171,7 +194,7 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 		out = append(out, row)
 	}
 	c.fillSpendBeforeWindow(ctx, accountID, out, start)
-	return out, budgetCurrency.code(), nil
+	return out, budgetCurrency.code(), totals, nil
 }
 
 // fillSpendBeforeWindow sets SpendBeforeWindow on every row that is a lifetime budget with a

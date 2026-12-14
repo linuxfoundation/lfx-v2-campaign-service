@@ -2959,7 +2959,21 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 			CampaignURL: buildGoogleAdsCampaignURL(r.CampaignID),
 		})
 	}
-	return &model.AccountMonitorRead{Rows: out, Currency: googleAdsAccountCurrency(rows)}, nil
+	read := &model.AccountMonitorRead{Rows: out, Currency: googleAdsAccountCurrency(rows)}
+	if only == nil {
+		// The account read (only nil) serves the account-wide monitor, whose totals cover every
+		// campaign that delivered in the window (#784), and its rows hold only the ENABLED ones
+		// that have not ended. One customer-level query supplies that figure. It is best-effort:
+		// on failure the orchestrator sums the listed rows instead and logs that source.
+		totals, terr := client.ReadAccountDeliveryTotals(ctx, accountID, days)
+		if terr != nil {
+			slog.WarnContext(ctx, "google ads monitor: account delivery totals were not read; account-wide totals fall back to the listed campaigns",
+				"error", terr)
+		} else {
+			read.AccountTotals = totals
+		}
+	}
+	return read, nil
 }
 
 // googleAdsAccountCurrency is the account's currency from the campaign rows' customer.currency_code:

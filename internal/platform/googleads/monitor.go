@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
 // AccountCampaignRow is one campaign read live from an ad account for the account-monitor
@@ -366,4 +368,48 @@ func microsToUSD(s string) (usd float64, ok bool) {
 		return 0, false
 	}
 	return float64(n) / 1_000_000, true
+}
+
+// AccountTotalsSourceCustomerMetrics names the Google Ads account-wide totals' source (#784): the
+// customer-level metrics query ReadAccountDeliveryTotals makes.
+const AccountTotalsSourceCustomerMetrics = "google_customer_metrics"
+
+// ReadAccountDeliveryTotals is the account's whole delivery over the same window
+// ListAccountCampaigns reads (#784): one GAQL query FROM customer, which Google aggregates over
+// every campaign on the customer whatever its status or channel, PAUSED, ENDED and REMOVED ones
+// included. The account read itself returns only ENABLED campaigns that have not ended (#751), so
+// its rows cannot supply this figure; the Google Ads UI's account total is this one.
+//
+// segments.date is filtered by BETWEEN but not selected, so Google returns one aggregated row, or
+// none when nothing served (a zero total, as Google omits zero metrics). Several rows are summed.
+// A row whose counters will not parse adds nothing and is counted in Unmeasured, the way
+// readAccountMonitorRows marks a campaign row FetchFailed rather than failing the read.
+func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID string, days int) (*model.AccountDeliveryTotals, error) {
+	end := c.now().UTC()
+	start := end.AddDate(0, 0, -(days - 1))
+	query := fmt.Sprintf(
+		"SELECT metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '%s' AND '%s'",
+		start.Format("2006-01-02"), end.Format("2006-01-02"),
+	)
+	raw, err := c.gaqlSearchForCustomer(ctx, customerID, query)
+	if err != nil {
+		return nil, fmt.Errorf("read account delivery totals: %w", err)
+	}
+	totals := &model.AccountDeliveryTotals{Source: AccountTotalsSourceCustomerMetrics}
+	for _, r := range raw {
+		var row monitorGaqlRow
+		if err := json.Unmarshal(r, &row); err != nil {
+			totals.Unmeasured++
+			continue
+		}
+		impressions, errI := parseMetricInt(row.Metrics.Impressions)
+		clicks, errC := parseMetricInt(row.Metrics.Clicks)
+		cost, errCost := parseMetricInt(row.Metrics.CostMicros)
+		if errI != nil || errC != nil || errCost != nil {
+			totals.Unmeasured++
+			continue
+		}
+		totals.Add(float64(cost)/1_000_000, impressions, clicks, row.Metrics.Conversions)
+	}
+	return totals, nil
 }

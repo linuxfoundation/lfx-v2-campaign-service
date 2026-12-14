@@ -1,0 +1,14 @@
+# 2026-12-14 — monitor: account-wide totals cover the whole account (#784)
+
+**Fix** — The account-wide monitor (`scope=account`) listed only the campaigns enabled now
+(#751) and summed its totals from that list, so spend from campaigns that served in the window but
+have since paused or completed disappeared from the KPI strip (prod: LinkedIn LF Events, 30 days,
+$0 against Campaign Manager's $969.81 from two COMPLETED ad sets). Per Misha's 14 Dec decision the
+list stays enabled-only and the totals now cover the account's whole delivery: each dispatcher
+reports `model.AccountDeliveryTotals` read before any status filter (LinkedIn's whole analytics
+pivot, Meta's whole Insights read, a Google Ads `FROM customer` query, one unfiltered Reddit
+report, the finished report on Microsoft Ads and X), `Orchestrator.filterAccountWideRead` keeps it
+on the account-wide read only and logs rows listed, per status and kept with the totals source,
+and `buildAccountMonitor` uses it for spend, impressions, clicks, conversions and
+`unmeasured_campaigns`. The project-scoped read, the rule engine and action items are unchanged.
+See [Account-Monitor Endpoints](../architecture/account-monitor-endpoints.md).

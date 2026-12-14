@@ -139,4 +139,9 @@ type ReportedAccountRead struct {
 	// (service.AccountCurrencyReader) and never persisted with the report; "" when the dispatcher
 	// cannot read it or the read failed. Always passed through NormalizeCurrencyCode.
 	Currency string
+	// AccountTotals is the finished report's sum over EVERY campaign it holds (#784): the report
+	// is scoped to the account, so it covers campaigns the live list or the account-wide status
+	// filter leaves out. nil when no report has finished yet. As on AccountMonitorRead, only the
+	// account-wide read publishes it.
+	AccountTotals *AccountDeliveryTotals
 }

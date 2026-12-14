@@ -256,7 +256,11 @@ type AccountMonitorActionItem struct {
 // AccountMonitorTotals is the aggregate the monitor response reports next to
 // the per-campaign rows.
 //
-// Always the sum of exactly those rows, on every platform (service.monitorTotals). Reddit's
+// On a project-scoped read, the sum of exactly those rows, on every platform
+// (service.monitorTotals). The account-wide read (scope=account) is the exception (#784): it lists
+// only the campaigns enabled now, and its spend, impressions, clicks, conversions and
+// UnmeasuredCampaigns are the account's whole delivery (AccountDeliveryTotals), so its KPI strip
+// matches the platform's own UI; CampaignCount stays the row count there. Reddit's
 // port originally took its totals from a SEPARATE account-level metrics call, the way
 // reddit-ads.service.ts's getRedditAnalytics does, and that call is unfiltered: it covers
 // every campaign on the account, including ones the monitor's own status filter excludes from
@@ -320,6 +324,46 @@ type AccountMonitorRead struct {
 	// TotalBudget in Rows is denominated in, unconverted — or "" when the platform did not
 	// report one this service can vouch for. Always passed through NormalizeCurrencyCode.
 	Currency string
+	// AccountTotals is the account's whole delivery over the window, read before any status
+	// filter (#784), or nil when the dispatcher has no account-level figure. Only the account-wide
+	// read (scope=account) publishes it; the orchestrator drops it from every other read.
+	AccountTotals *AccountDeliveryTotals
+}
+
+// AccountDeliveryTotals is what an ad account delivered over the monitor's window across EVERY
+// campaign that delivered, whatever its status now (#784). The account-wide monitor lists only the
+// campaigns enabled now (#751), but its totals must match what the platform's own UI shows for the
+// account and window, so they come from this figure, not from the listed rows. Each dispatcher
+// takes it from data its read already holds where that covers every campaign (an account-level
+// pivot or insights read, a report scoped to the account), or from one account-level query where
+// it does not; see docs/knowledge/architecture/account-monitor-endpoints.md for each platform.
+type AccountDeliveryTotals struct {
+	Spend       float64
+	Impressions int64
+	Clicks      int64
+	// Conversions is nil when no campaign in the sum reported a conversion measurement, as
+	// AccountMonitorTotals.Conversions is.
+	Conversions *float64
+	// Unmeasured counts the campaigns whose delivery the sums above could not fully read (a row
+	// the platform returned that would not parse). Non-zero means the totals may understate the
+	// account.
+	Unmeasured int
+	// Source names where the figure came from, for the account-wide read's log line.
+	Source string
+}
+
+// Add folds one campaign's delivery into t. conversions nil adds nothing to Conversions.
+func (t *AccountDeliveryTotals) Add(spend float64, impressions, clicks int64, conversions *float64) {
+	t.Spend += spend
+	t.Impressions += impressions
+	t.Clicks += clicks
+	if conversions != nil {
+		if t.Conversions == nil {
+			v := 0.0
+			t.Conversions = &v
+		}
+		*t.Conversions += *conversions
+	}
 }
 
 // NormalizeCurrencyCode returns code when it is shaped like an ISO 4217 alphabetic code — exactly

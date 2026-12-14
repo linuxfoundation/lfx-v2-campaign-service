@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -347,6 +348,70 @@ func (c *Client) fetchMonitorCampaignReport(ctx context.Context, accountID, camp
 	return impressions, clicks, spendMicros, nil
 }
 
+// AccountTotalsSourceAccountReport names the Reddit account-wide totals' source (#784): one
+// report over the whole account (ReadAccountDeliveryTotals).
+const AccountTotalsSourceAccountReport = "reddit_account_report"
+
+// ReadAccountDeliveryTotals is the account's whole delivery over the monitor's window (#784): ONE
+// report with the per-campaign read's fields and CAMPAIGN_ID breakdown but no campaign filter, so
+// it covers every campaign on the account that delivered, whatever its configured_status. The
+// monitor's own reads are one report per ACTIVE or PAUSED campaign, so a completed or archived
+// campaign's delivery never reaches its rows.
+//
+// The window is the one listAccountCampaigns renders. Every row is held to the per-campaign
+// read's rules (reportRow.validate against the row's own campaign id), and a row that fails them
+// fails the whole figure rather than being skipped: a partial sum would read as the account's
+// total. Conversions stays nil, as this monitor never asks Reddit for conversions.
+func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, accountID string, days int) (*model.AccountDeliveryTotals, error) {
+	if err := ValidateAccountID(accountID); err != nil {
+		return nil, fmt.Errorf("read account delivery totals: %w", err)
+	}
+	if days < 1 {
+		return nil, fmt.Errorf("read account delivery totals: days must be at least 1, got %d", days)
+	}
+	end := c.now().UTC()
+	startsAt, endsAt := reportRange(end.AddDate(0, 0, -(days-1)), end)
+	reqBody := map[string]any{
+		"data": map[string]any{
+			"starts_at":  startsAt,
+			"ends_at":    endsAt,
+			"fields":     []string{"CAMPAIGN_ID", "IMPRESSIONS", "CLICKS", "SPEND"},
+			"breakdowns": []string{"CAMPAIGN_ID"},
+		},
+	}
+	var rows []reportRow
+	werr := c.walkPages(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/reports", reqBody, func(_ int, resp *apiResponse) error {
+		pageRows, derr := decodeReportRows(resp.Data)
+		if derr != nil {
+			return fmt.Errorf("%w: %w", errMonitorReportUndecodable, derr)
+		}
+		rows = append(rows, pageRows...)
+		return nil
+	})
+	if werr != nil {
+		return nil, fmt.Errorf("read account delivery totals: %w", redactReportPath(werr, accountID))
+	}
+	totals := &model.AccountDeliveryTotals{Source: AccountTotalsSourceAccountReport}
+	var spendMicros int64
+	for i, row := range rows {
+		if row.CampaignID == nil || !accountIDRe.MatchString(*row.CampaignID) {
+			return nil, fmt.Errorf("read account delivery totals: %w: row %d has no valid campaign_id", errMonitorReportUndecodable, i)
+		}
+		impressions, clicks, spend, serr := sumReportRows([]reportRow{row}, *row.CampaignID)
+		if serr != nil {
+			return nil, fmt.Errorf("read account delivery totals: %w: row %d: %w", errMonitorReportUndecodable, i, serr)
+		}
+		if impressions > math.MaxInt64-totals.Impressions || clicks > math.MaxInt64-totals.Clicks || spend > math.MaxInt64-spendMicros {
+			return nil, fmt.Errorf("read account delivery totals: %w: totals would overflow", errMonitorReportUndecodable)
+		}
+		totals.Impressions += impressions
+		totals.Clicks += clicks
+		spendMicros += spend
+	}
+	totals.Spend = float64(spendMicros) / 1_000_000
+	return totals, nil
+}
+
 // errMonitorReportUndecodable marks a per-campaign report Reddit answered but this client could
 // not believe — undecodable, attributed to another campaign, missing a field, or overflowing —
 // so monitorFailureClass can call it decode rather than other.
@@ -413,9 +478,10 @@ func ValidateAccountID(accountID string) error {
 // day runs to its 23:00 hour. The BFF rendered ends_at as today's T00:00:00Z, which stops the
 // range as today BEGINS: a days=N read covered N-1 days while claiming N.
 //
-// The BFF's separate account-wide totals call (fetchAccountMetrics) has no counterpart here:
-// this service sums the rows it returns, on every platform — see
-// service.monitorTotals and model.AccountMonitorTotals' doc comment.
+// The BFF's separate account-wide totals call (fetchAccountMetrics) has no counterpart on the
+// project-scoped read, which sums the rows it returns (service.monitorTotals). The account-wide
+// read takes its totals from ReadAccountDeliveryTotals instead (#784), as it lists only the
+// campaigns enabled now; see model.AccountMonitorTotals' doc comment.
 func (c *Client) ListAccountCampaigns(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, error) {
 	rows, _, err := c.listAccountCampaigns(ctx, accountID, days, false, nil)
 	return rows, err

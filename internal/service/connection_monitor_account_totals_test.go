@@ -1,0 +1,157 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package service
+
+import (
+	"context"
+	"testing"
+
+	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+)
+
+// #784: the account-wide monitor's totals are the account's whole delivery in the window, while
+// its campaign list stays enabled-only (#751). Here the only delivery comes from a PAUSED campaign
+// and a COMPLETED one the account-wide filter leaves out: the list is empty and the totals equal
+// that delivery. The dispatchers supply no account-level figure, so this is the shared path's
+// fallback: every listed row summed before the status filter.
+func TestMonitorAccount_AccountWideTotalsCoverPausedDelivery(t *testing.T) {
+	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+	for _, tc := range []struct {
+		name     string
+		provider model.Provider
+		account  string
+		paused   string
+	}{
+		{name: "google ads", provider: model.ProviderGoogleAds, account: "1234567890", paused: "PAUSED"},
+		{name: "meta", provider: model.ProviderMetaAds, account: "act_1001", paused: "PAUSED"},
+		{name: "reddit", provider: model.ProviderRedditAds, account: "a2_owner", paused: "PAUSED"},
+		{name: "linkedin", provider: model.ProviderLinkedInAds, account: "512345678", paused: "PAUSED"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conv := 3.0
+			live := []model.AccountCampaignMetrics{
+				{PlatformCampaignID: "c1", Name: "paused, delivered", Status: tc.paused, Spend: 486.31, Impressions: 20000, Clicks: 70, Conversions: &conv},
+				{PlatformCampaignID: "c2", Name: "completed, delivered", Status: "COMPLETED", Spend: 483.5, Impressions: 19806, Clicks: 72},
+			}
+			repo := scopeRepo([]string{"c1"}, nil)
+			svc := liveScopeService(tc.provider,
+				&scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: live}}, repo)
+
+			got, err := accountWideCall(t, tc.provider, svc, tc.account)
+			if err != nil {
+				t.Fatalf("account-wide read: %v", err)
+			}
+			if len(got.Campaigns) != 0 {
+				t.Errorf("campaigns = %v, want none (enabled-only list)", campaignIDs(got))
+			}
+			assertAccountTotals(t, got.Totals, 969.81, 39806, 142)
+			if got.Totals.Conversions == nil || *got.Totals.Conversions != 3 {
+				t.Errorf("conversions = %v, want 3", got.Totals.Conversions)
+			}
+			if got.Totals.CampaignCount != 0 {
+				t.Errorf("campaign_count = %d, want 0 (the length of the campaigns array)", got.Totals.CampaignCount)
+			}
+		})
+	}
+}
+
+func assertAccountTotals(t *testing.T, got *conn.AccountMonitorTotals, spend float64, impressions, clicks int64) {
+	t.Helper()
+	if got == nil {
+		t.Fatal("totals absent")
+	}
+	if d := got.Spend - spend; d > 1e-6 || d < -1e-6 || got.Impressions != impressions || got.Clicks != clicks {
+		t.Errorf("totals spend=%v impressions=%d clicks=%d, want %v, %d and %d", got.Spend, got.Impressions, got.Clicks, spend, impressions, clicks)
+	}
+}
+
+// totalsLiveDispatcher is a live-read dispatcher that also reports an account-level figure, as the
+// real Google Ads, LinkedIn, Meta and Reddit dispatchers do (#784).
+type totalsLiveDispatcher struct {
+	*scopedLiveDispatcher
+	totals *model.AccountDeliveryTotals
+}
+
+func (d *totalsLiveDispatcher) ReadAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountMonitorRead, error) {
+	rows, err := d.ListAccountCampaignMetrics(ctx, projectID, platform, accountID, days)
+	if err != nil {
+		return nil, err
+	}
+	t := *d.totals
+	return &model.AccountMonitorRead{Rows: rows, AccountTotals: &t}, nil
+}
+
+// The dispatcher's account-level figure wins over the listed rows on the account-wide read, and
+// never reaches a project-scoped read, which on a shared account would otherwise publish other
+// foundations' spend. The rule engine still sees only the listed rows.
+func TestMonitorAccount_AccountTotalsOnlyOnAccountWideRead(t *testing.T) {
+	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+	conv := 11.0
+	newSvc := func() *ConnectionService {
+		live := []model.AccountCampaignMetrics{
+			{PlatformCampaignID: "c1", Name: "own", Status: "ACTIVE", Spend: 5, Impressions: 100, Clicks: 2},
+			{PlatformCampaignID: "c2", Name: "paused", Status: "PAUSED", Spend: 1, Impressions: 10},
+		}
+		repo := scopeRepo([]string{"c1"}, nil)
+		repo.recordedProjects = map[string]string{"c1": "p"}
+		d := &totalsLiveDispatcher{
+			scopedLiveDispatcher: &scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: live}},
+			totals: &model.AccountDeliveryTotals{Spend: 969.81, Impressions: 39806, Clicks: 142, Conversions: &conv,
+				Unmeasured: 1, Source: "test"},
+		}
+		return liveScopeService(model.ProviderLinkedInAds, d, repo)
+	}
+
+	got, err := accountWideCall(t, model.ProviderLinkedInAds, newSvc(), "512345678")
+	if err != nil {
+		t.Fatalf("account-wide read: %v", err)
+	}
+	if ids := campaignIDs(got); len(ids) != 1 || ids[0] != "c1" {
+		t.Errorf("campaigns = %v, want [c1]", ids)
+	}
+	assertAccountTotals(t, got.Totals, 969.81, 39806, 142)
+	if got.Totals.Conversions == nil || *got.Totals.Conversions != 11 || got.Totals.UnmeasuredCampaigns != 1 || got.Totals.CampaignCount != 1 {
+		t.Errorf("totals = %+v, want conversions 11, unmeasured 1, campaign_count 1", got.Totals)
+	}
+	for _, it := range got.ActionItems {
+		if it.CampaignID != nil && *it.CampaignID != "c1" {
+			t.Errorf("action item for %s, want only listed rows evaluated", *it.CampaignID)
+		}
+	}
+
+	scoped, err := newSvc().MonitorLinkedinAdsAccount(ctxWithActor(testActor), &conn.MonitorLinkedinAdsAccountPayload{
+		ProjectID: "p", AccountID: strPtr("512345678"), Days: 30})
+	if err != nil {
+		t.Fatalf("project-scoped read: %v", err)
+	}
+	assertAccountTotals(t, scoped.Totals, 5, 100, 2)
+}
+
+// X (report-backed): the finished report is scoped to the account, so the account-wide totals
+// cover a PAUSED campaign's delivery in it, while the list keeps only ACTIVE (#751). The project's
+// read still sums its own rows.
+func TestMonitorTwitter_AccountWideTotalsCoverPausedDelivery(t *testing.T) {
+	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+	reader, store := twitterScopeFixture() // c1 ACTIVE 70/1000/30, c2 PAUSED 40/500/5
+	reader.campaigns[0].Status = "PAUSED"  // nothing enabled now: the list is empty
+	repo := scopeRepo([]string{"c1"}, nil)
+	svc := twitterScopeService(reader, store, repo)
+	got, err := svc.MonitorTwitterAdsAccount(ctxWithActor(testActor), &conn.MonitorTwitterAdsAccountPayload{
+		ProjectID: "p", AccountID: "18ce54d4x5t", Days: 7, Scope: strPtr(monitorScopeAccount)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Campaigns) != 0 {
+		t.Errorf("campaigns = %v, want none", campaignIDs(got))
+	}
+	assertAccountTotals(t, got.Totals, 110, 1500, 35)
+
+	own, err := monitorTwitter(twitterScopeService(reader, store, scopeRepo([]string{"c1"}, nil)), "18ce54d4x5t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertAccountTotals(t, own.Totals, 70, 1000, 30)
+}

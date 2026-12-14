@@ -134,8 +134,23 @@ func (c *Client) ListAccountCampaigns(ctx context.Context, accountID string, day
 // Offset-1 currencies (JPY, KRW, …) are published like offset-100 ones: budgets are converted with
 // the account currency's own offset (minorToWhole).
 func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, string, error) {
+	rows, currency, _, err := c.ListAccountCampaignsWithTotals(ctx, accountID, days)
+	return rows, currency, err
+}
+
+// AccountTotalsSourceInsights names the Meta account-wide totals' source (#784): every row of the
+// account-level Insights read.
+const AccountTotalsSourceInsights = "meta_insights"
+
+// ListAccountCampaignsWithTotals is ListAccountCampaignsWithCurrency plus the account's whole
+// delivery over the window, at no extra call (#784). The Insights read is account-level
+// (level=campaign, unfiltered), so it holds every campaign that delivered, including one the
+// campaign list does not return (archived or deleted) and one the account-wide read's status
+// filter drops. The totals sum every row it parsed; a row that would not parse is counted in
+// Unmeasured. Meta's monitor reads no conversions, so Conversions stays nil.
+func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, string, *model.AccountDeliveryTotals, error) {
 	if err := ValidateAccountID(accountID); err != nil {
-		return nil, "", fmt.Errorf("list account campaigns: %w", err)
+		return nil, "", nil, fmt.Errorf("list account campaigns: %w", err)
 	}
 
 	// Insights FIRST, then the budgets (PR #316 review). The campaign list is the budget and
@@ -147,12 +162,16 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 	// (level=campaign, unfiltered), and rows are joined by campaign_id afterwards.
 	insights, err := c.fetchAccountCampaignInsights(ctx, accountID, days)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	insightsByID, failedInsightIDs, window := insights.byID, insights.failed, insights.window
+	totals := &model.AccountDeliveryTotals{Source: AccountTotalsSourceInsights, Unmeasured: len(insights.failed)}
+	for _, ins := range insightsByID {
+		totals.Add(ins.SpendUSD, ins.Impressions, ins.Clicks, nil)
+	}
 	campaigns, err := c.fetchAccountCampaignList(ctx, accountID)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	// One account-currency read per monitor request: every budget Meta reports is in the
 	// account currency's MINOR units, and the scale (100 for USD, 1 for JPY/KRW) is the
@@ -166,7 +185,7 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 		currency, err = "", nil
 	}
 	if err != nil {
-		return nil, "", fmt.Errorf("list account campaigns: %w", err)
+		return nil, "", nil, fmt.Errorf("list account campaigns: %w", err)
 	}
 	offset, currencyKnown := currencyOffsetFor(currency)
 	// An explicit disagreement between the Insights rows' account_currency and this read is
@@ -273,25 +292,25 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 	// campaign this service created reports no campaign-level budget at all, and pacing used
 	// to be unknown for every one of them. One account-level read covers every such campaign.
 	if len(needAdSetBudget) == 0 {
-		return rows, published, nil
+		return rows, published, totals, nil
 	}
 	if !cutoffOK {
-		return rows, published, nil // no window to test edits against: every ad-set budget stays unknown
+		return rows, published, totals, nil // no window to test edits against: every ad-set budget stays unknown
 	}
-	totals, err := c.fetchAccountAdSetBudgets(ctx, accountID, editCutoff)
+	adSetTotals, err := c.fetchAccountAdSetBudgets(ctx, accountID, editCutoff)
 	if err != nil {
 		var unreadable *adSetBudgetsUnreadableError
 		if !errors.As(err, &unreadable) {
-			return nil, "", err
+			return nil, "", nil, err
 		}
 		// The read completed but cannot be trusted whole (page cap, a body that is not valid
 		// JSON or that identityjson refuses, an unattributable row): every campaign that needed it stays at unknown
 		// pacing. Pacing against a partial sum would understate the budget and raise a false
 		// overspend alert.
-		return rows, published, nil
+		return rows, published, totals, nil
 	}
 	for _, i := range needAdSetBudget {
-		t, ok := totals[rows[i].CampaignID]
+		t, ok := adSetTotals[rows[i].CampaignID]
 		if !ok || t.unknown {
 			continue // no active ad set, or one this read could not trust: pacing unknown
 		}
@@ -321,7 +340,7 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 			}
 		}
 	}
-	return rows, published, nil
+	return rows, published, totals, nil
 }
 
 // monitorPublishableCurrency is code — the insights rows' account_currency, or budgetCurrency itself

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -1007,7 +1008,21 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 			FailureClass: r.FailureClass,
 		})
 	}
-	return &model.AccountMonitorRead{Rows: out, Currency: currency}, nil
+	read := &model.AccountMonitorRead{Rows: out, Currency: currency}
+	if withCurrency && only == nil {
+		// ReadAccountMonitor: the account-wide monitor's read, whose totals cover every campaign
+		// that delivered in the window (#784). The rows hold only ACTIVE and PAUSED campaigns, so
+		// one unfiltered account report supplies the figure. Best-effort: on failure the
+		// orchestrator sums the listed rows instead and logs that source.
+		totals, terr := client.ReadAccountDeliveryTotals(ctx, accountID, days)
+		if terr != nil {
+			slog.WarnContext(ctx, "reddit monitor: account delivery totals were not read; account-wide totals fall back to the listed campaigns",
+				"error", terr)
+		} else {
+			read.AccountTotals = totals
+		}
+	}
+	return read, nil
 }
 
 // resolveMonitorClient resolves the Reddit credential for the account-monitor read of accountID
