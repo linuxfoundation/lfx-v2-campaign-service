@@ -2221,7 +2221,7 @@ failure rate rather than only as users reporting a missing banner.
 
 ## Audience-builder handlers (LFXV2-2770)
 
-`audience_explore.go` serves ten of the thirteen `audience-builder` endpoints
+`audience_explore.go` serves fourteen of the seventeen `audience-builder` endpoints
 (`audience_custom.go`, below, serves the three custom ones), and both do three things and
 nothing else: it refuses unauthenticated callers, it maps the orchestration's transport-neutral
 results onto the generated Goa types, and it turns failures into the statuses the contract

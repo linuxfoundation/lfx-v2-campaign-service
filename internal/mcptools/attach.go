@@ -64,13 +64,14 @@ func RegisterAttachAudienceLists(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: toolAttachAudienceLists,
 		Description: "WRITE: record existing HubSpot lists as a brief's audience (one master list, or several include lists) with its suppression lists. " +
-			"An attach always writes the brief's campaign_audiences row, and it can create up to two lists in the real HubSpot portal: the project's standing 'LFX Standard Suppressions - <project>' when every standard suppression id is listed, and '<edition> - Current Registrants' per edition named. " +
+			"An attach always writes a new campaign_audiences row that REPLACES the brief's current audience (including one composed earlier), and it can create lists in the real HubSpot portal: the project's standing 'LFX Standard Suppressions - <project>' when every standard suppression id is listed, plus one '<edition> - Current Registrants' list per edition named. " +
 			"It is safe to retry (a repeat re-records the same lists and reuses the standing lists). " +
 			"With confirm=false (the default) NO request is made: the result is a dry run naming what would be recorded and what may be created; show it to the operator and call again with confirm=true only on their explicit yes.",
 		Annotations: &mcp.ToolAnnotations{
-			Title:           "Attach existing lists to a brief",
-			ReadOnlyHint:    false,
-			DestructiveHint: boolPtr(false),
+			Title:        "Attach existing lists to a brief",
+			ReadOnlyHint: false,
+			// Destructive: the new audience row supersedes the brief's current one.
+			DestructiveHint: boolPtr(true),
 			IdempotentHint:  true,
 		},
 	}, handleAttachAudienceLists)

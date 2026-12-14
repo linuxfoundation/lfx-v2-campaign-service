@@ -57,7 +57,7 @@ func TestErrorStatusesAreMappedToOperatorText(t *testing.T) {
 		{"401", func(w http.ResponseWriter, _ *http.Request) { writeGoaError(w, 401, "expired") }, "the configured LFX token was not accepted"},
 		{"404", func(w http.ResponseWriter, _ *http.Request) { writeGoaError(w, 404, "no events site") }, "not found: no events site"},
 		{"409", func(w http.ResponseWriter, _ *http.Request) { writeGoaError(w, 409, "busy") }, "conflict: busy. Do not retry blindly"},
-		{"503", func(w http.ResponseWriter, _ *http.Request) { writeGoaError(w, 503, "no usable HubSpot connection") }, "service unavailable (HubSpot is not configured"},
+		{"503", func(w http.ResponseWriter, _ *http.Request) { writeGoaError(w, 503, "no usable HubSpot connection") }, "service unavailable: no usable HubSpot connection"},
 		{"500", func(w http.ResponseWriter, _ *http.Request) { writeGoaError(w, 500, "boom") }, "the service reported an internal error"},
 		{"gateway 403 text", func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(403)

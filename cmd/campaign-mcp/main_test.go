@@ -113,7 +113,8 @@ func TestNewServerListsTheAllowlistWithAnnotations(t *testing.T) {
 		if tool.Name == "attach_audience_lists" {
 			assert.False(t, tool.Annotations.ReadOnlyHint, tool.Name)
 			require.NotNil(t, tool.Annotations.DestructiveHint)
-			assert.False(t, *tool.Annotations.DestructiveHint)
+			// Destructive: the attach's new audience row replaces the brief's current one.
+			assert.True(t, *tool.Annotations.DestructiveHint)
 			assert.True(t, tool.Annotations.IdempotentHint)
 		} else {
 			assert.True(t, tool.Annotations.ReadOnlyHint, tool.Name)

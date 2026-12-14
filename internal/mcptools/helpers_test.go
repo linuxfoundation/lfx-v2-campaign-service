@@ -33,7 +33,10 @@ func TestFriendlyAPIErrorMapsEveryGeneratedErrorType(t *testing.T) {
 		{"too large", &ab.PayloadTooLargeError{Code: "413", Message: "too many ids"}, "op: the request is too large: too many ids"},
 		{"internal", &ab.InternalServerError{Code: "500", Message: "boom"}, "op: the service reported an internal error"},
 		{"compose partial", &ab.AudienceComposePartialError{Code: "500", Message: "half done"}, "op: the service reported an internal error"},
-		{"unavailable", &ab.ConnServiceUnavailableError{Code: "503", Message: "no usable HubSpot connection"}, "op: service unavailable (HubSpot is not configured for this project, or an upstream is down); retry later"},
+		// A 503 keeps the service's message: it names the remedy, and attach's 503s differ in
+		// whether a retry is safe.
+		{"unavailable", &ab.ConnServiceUnavailableError{Code: "503", Message: "the lists were verified but the audience could not be saved; it is safe to retry"}, "op: service unavailable: the lists were verified but the audience could not be saved; it is safe to retry"},
+		{"unavailable without a message", &ab.ConnServiceUnavailableError{Code: "503"}, "op: service unavailable (HubSpot is not configured for this project, or an upstream is down); retry later"},
 		{"briefs not found", &briefs.NotFoundError{Code: "404", Message: "brief not found"}, "op: not found: brief not found"},
 	}
 	for _, tc := range cases {

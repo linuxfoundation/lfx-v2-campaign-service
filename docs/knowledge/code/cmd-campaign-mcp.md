@@ -55,9 +55,10 @@ answers 403, mapped to "access denied: you need campaign_manager on this project
 | `find_brief` | no | `GET briefs?event_slug&delivery_type&stage`; 404 says the brief has not been generated yet |
 | `attach_audience_lists` | **yes** | `POST audience-builder/attach-existing`, only with `confirm: true` |
 
-`attach_audience_lists` always writes the brief's `campaign_audiences` row and can create up to
-two lists in the real portal: `LFX Standard Suppressions - <project>` when every standard
-suppression id is listed, and `<edition> - Current Registrants` per edition named. With
+`attach_audience_lists` always writes a new `campaign_audiences` row, which replaces the brief's
+current audience, and can create lists in the real portal: `LFX Standard Suppressions - <project>`
+when every standard suppression id is listed, plus one `<edition> - Current Registrants` per
+edition named. With
 `confirm` false (the default) it makes **no request** and returns a dry run: what would be
 recorded, which lists may be created, and that it must be shown to the operator first. The
 tool's annotations say so (`readOnlyHint: false`, `destructiveHint: false`,

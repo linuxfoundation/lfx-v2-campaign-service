@@ -1411,7 +1411,7 @@ CAMPAIGN_MCP_API_URL=http://localhost:8080 CAMPAIGN_MCP_LFX_TOKEN=local ./bin/ca
 | `CAMPAIGN_MCP_API_URL` / `-api_url` | Service origin, scheme and host only. Required. |
 | `CAMPAIGN_MCP_LFX_TOKEN` / `-lfx_token` | The caller's LFX bearer token. Required; the variable wins over the flag (a flag shows in process listings). An expired JWT is refused at startup. |
 | `CAMPAIGN_MCP_TOOLS` / `-tools` | Comma-separated allowlist; default every tool. An unknown name refuses to start. |
-| `CAMPAIGN_MCP_TIMEOUT` / `-timeout` | HTTP timeout per request (default `120s`, at most `10m`); per-tool deadlines are shorter. |
+| `CAMPAIGN_MCP_TIMEOUT` / `-timeout` | A ceiling on every request (default and maximum `120s`, the longest per-tool deadline). It can shorten the per-tool deadlines, never lengthen them. |
 | `CAMPAIGN_MCP_DEBUG` / `-debug` | DEBUG logging, including the SDK's session events. Logs are JSON on stderr. |
 
 Tools (all read-only except the last): `list_upcoming_events`,

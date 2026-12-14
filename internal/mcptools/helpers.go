@@ -202,6 +202,11 @@ func friendlyAPIError(op, host string, recorded int, err error) string {
 	case http.StatusBadGateway, http.StatusGatewayTimeout:
 		return fmt.Sprintf("%s: the gateway could not reach the campaign service (HTTP %d); retry later", op, status)
 	case http.StatusServiceUnavailable:
+		// The service's own message names the remedy (some 503s are safe to retry, some are not),
+		// so it is kept; the generic diagnosis is only for a 503 that carries none.
+		if msg != "" {
+			return withMsg(op + ": service unavailable")
+		}
 		return op + ": service unavailable (HubSpot is not configured for this project, or an upstream is down); retry later"
 	case 0:
 		return fmt.Sprintf("%s: campaign service unreachable at %s: %s", op, host, transportReason(err))

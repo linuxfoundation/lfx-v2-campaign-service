@@ -24,10 +24,13 @@ import (
 
 const (
 	// DefaultTimeout bounds one HTTP request when the configuration names no timeout. It is
-	// also the hard upper bound on every per-tool timeout (callTimeout).
+	// also the hard upper bound on every per-tool timeout (callTimeout), and equal to the
+	// longest of them, so the default never cuts a tool short.
 	DefaultTimeout = 120 * time.Second
-	// MaxTimeout is the largest timeout the configuration accepts.
-	MaxTimeout = 10 * time.Minute
+	// MaxTimeout is the largest timeout the configuration accepts. The configured timeout is a
+	// CEILING: it can shorten the per-tool deadlines, never lengthen them, so a value above the
+	// longest one would be accepted and silently do nothing. It is refused instead.
+	MaxTimeout = DefaultTimeout
 )
 
 // Config is what cmd/campaign-mcp reads from its flags and environment.
