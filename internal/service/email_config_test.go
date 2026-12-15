@@ -1032,6 +1032,7 @@ func TestResolveEmailConfig_AFailedNameSearchIsARetryQuestion(t *testing.T) {
 	q := question(out, fieldIncludeListIDs)
 	require.NotNil(t, q)
 	assert.Contains(t, q.Question, "could not be looked up")
+	assert.Contains(t, q.Question, "clear audience.include_list_names", "a supplied id alone would leave the failed search, and this question, open")
 	assert.NotContains(t, q.Question, "was found")
 
 	h2 := newConfigHarness(t, model.DeliveryNewsletter)

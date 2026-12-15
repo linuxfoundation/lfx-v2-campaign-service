@@ -596,7 +596,7 @@ func (r *emailConfigResolver) resolveLists(ctx context.Context) {
 		if err != nil {
 			// A failed search is a retry question, never "no list named ... was found".
 			slog.WarnContext(ctx, "email configuration could not search lists by name", "error", safeErrSummary(err))
-			r.ask(fieldIncludeListIDs, fmt.Sprintf("The list %q could not be looked up in HubSpot just now. Resolve again to retry, or send its id.", name), true)
+			r.ask(fieldIncludeListIDs, fmt.Sprintf("The list %q could not be looked up in HubSpot just now. Resolve again to retry, or send the ids of every list to send to and clear audience.include_list_names.", name), true)
 			continue
 		}
 		// Every exact match, not the first: HubSpot allows two lists with one name, and taking
