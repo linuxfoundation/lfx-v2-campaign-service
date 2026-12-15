@@ -47,6 +47,23 @@ func TestDemandGenSingleGroupName(t *testing.T) {
 			in.DemandGenAdGroupName = " \t "
 			return in
 		}, error: "DemandGenAdGroupName must not be blank"},
+		{name: "default at the limit", kind: campaignKindDemandGen, in: func(in CampaignInput) CampaignInput {
+			in.EventName = strings.Repeat("e", 242)
+			return in
+		}, want: strings.Repeat("e", 242) + " - Demand Gen"},
+		{name: "default over the limit", kind: campaignKindDemandGen, in: func(in CampaignInput) CampaignInput {
+			in.EventName = strings.Repeat("e", 243)
+			return in
+		}, error: "default Demand Gen ad group 1 name"},
+		{name: "unused default on another channel", kind: campaignKindSearch, in: func(in CampaignInput) CampaignInput {
+			in.EventName = strings.Repeat("e", 243)
+			return in
+		}, want: strings.Repeat("e", 243) + " - Demand Gen"},
+		{name: "unused default beside a named list", kind: campaignKindDemandGen, in: func(in CampaignInput) CampaignInput {
+			in.EventName = strings.Repeat("e", 243)
+			in.DemandGenAdGroups = []DemandGenAdGroup{{Name: "A"}}
+			return in
+		}, want: strings.Repeat("e", 243) + " - Demand Gen"},
 		{name: "too long", kind: campaignKindDemandGen, in: func(CampaignInput) CampaignInput {
 			in := convention
 			in.DemandGenAdGroupName = strings.Repeat("p", 256)

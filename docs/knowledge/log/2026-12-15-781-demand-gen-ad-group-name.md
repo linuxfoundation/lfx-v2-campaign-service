@@ -8,6 +8,7 @@ it because a named list refuses the campaign-level creative and Audience.
 the whole name on a convention-named campaign, `<event> - Demand Gen | <name>` otherwise.
 `demandGenSingleGroupName` refuses it before the budget off Demand Gen, beside `demandGenAdGroups`,
 when blank or over 255 characters. With no name the default is `<event> - Demand Gen`, through
-`sanitizeNamePart`. Nothing looks a Demand Gen ad group up by name, so campaigns already created keep
+`sanitizeNamePart`, and it is length-checked too when a Demand Gen campaign will create it (the
+new suffix is three characters longer, so an `EventName` that fit before can pass 255). Nothing looks a Demand Gen ad group up by name, so campaigns already created keep
 theirs; the comments that claimed a name-based reconciliation are corrected. Self-serve's side is
 linuxfoundation/lfx-self-serve#7206.

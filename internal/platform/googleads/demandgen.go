@@ -44,9 +44,20 @@ func demandGenAdGroupName(in CampaignInput) string {
 // demandGenAdGroupName. Self-serve sends its Targeting choice (Prospecting, Retargeting)
 // here, so several Demand Gen ad groups across campaigns read by their targeting type.
 // Pure, and run in preflightCampaignInput, so every refusal lands before the budget mutate.
+//
+// The default is length-checked too, when a Demand Gen campaign will create it (no
+// DemandGenAdGroups): " - Demand Gen" is three characters longer than the " - Display" it
+// replaced, so an EventName that fit before can now pass 255 and fail at `adGroups:mutate`
+// after the budget and campaign exist. Other channels and named lists never create it.
 func demandGenSingleGroupName(kind string, in CampaignInput) (string, error) {
 	if in.DemandGenAdGroupName == "" {
-		return demandGenAdGroupName(in), nil
+		name := demandGenAdGroupName(in)
+		if kind == campaignKindDemandGen && len(in.DemandGenAdGroups) == 0 {
+			if err := namedAdGroupNameTooLong(1, name, "EventName"); err != nil {
+				return "", fmt.Errorf("google-ads: default Demand Gen %w", err)
+			}
+		}
+		return name, nil
 	}
 	if kind != campaignKindDemandGen {
 		return "", fmt.Errorf("google-ads: DemandGenAdGroupName is not supported on %s; omit it", kind)
