@@ -325,6 +325,10 @@ func (c *Client) listMonitorCampaigns(ctx context.Context, accountID string) ([]
 // rather than failing every row. Pagination is still followed, page-capped, in case Reddit
 // does split the result.
 //
+// The account-wide monitor's TOTALS (#784) do use that one unfiltered report
+// (ReadAccountDeliveryTotals), accepting this risk for a figure that feeds no row and no rule: see
+// that method for how a short report is caught.
+//
 // An empty metrics array is real zero activity, exactly as GetCampaignMetrics treats it; a
 // missing or null metrics array is an error (decodeReportRows).
 func (c *Client) fetchMonitorCampaignReport(ctx context.Context, accountID, campaignID, startsAt, endsAt string) (impressions, clicks, spendMicros int64, err error) {
@@ -362,6 +366,15 @@ const AccountTotalsSourceAccountReport = "reddit_account_report"
 // read's rules (reportRow.validate against the row's own campaign id), and a row that fails them
 // fails the whole figure rather than being skipped: a partial sum would read as the account's
 // total. Conversions stays nil, as this monitor never asks Reddit for conversions.
+//
+// This is the broken-down account report fetchMonitorCampaignReport's doc comment declines for
+// the rows: its completeness rests on the report's pagination envelope, which this repository
+// has not verified (paginationEnvelope). Pagination is followed, page-capped, as on every
+// monitor walk. What a misnamed envelope field could still lose is a later page, and the
+// orchestrator distrusts an account figure below the listed campaigns' own per-campaign sum
+// (service.filterAccountWideRead), so the totals never read less than the campaigns this read
+// measured. A lost page holding only campaigns outside the list would still go unnoticed; that is
+// the remaining, documented gap until the envelope is verified against a live account.
 func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, accountID string, days int) (*model.AccountDeliveryTotals, error) {
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, fmt.Errorf("read account delivery totals: %w", err)

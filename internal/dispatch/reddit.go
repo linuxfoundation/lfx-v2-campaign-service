@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -1008,21 +1007,27 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 			FailureClass: r.FailureClass,
 		})
 	}
-	read := &model.AccountMonitorRead{Rows: out, Currency: currency}
-	if withCurrency && only == nil {
-		// ReadAccountMonitor: the account-wide monitor's read, whose totals cover every campaign
-		// that delivered in the window (#784). The rows hold only ACTIVE and PAUSED campaigns, so
-		// one unfiltered account report supplies the figure. Best-effort: on failure the
-		// orchestrator sums the listed rows instead and logs that source.
-		totals, terr := client.ReadAccountDeliveryTotals(ctx, accountID, days)
-		if terr != nil {
-			slog.WarnContext(ctx, "reddit monitor: account delivery totals were not read; account-wide totals fall back to the listed campaigns",
-				"error", terr)
-		} else {
-			read.AccountTotals = totals
-		}
+	return &model.AccountMonitorRead{Rows: out, Currency: currency}, nil
+}
+
+var _ service.AccountDeliveryTotalsReader = (*RedditDispatcher)(nil)
+
+// ReadAccountDeliveryTotals implements service.AccountDeliveryTotalsReader for the account-wide
+// monitor (#784): one unfiltered account report (reddit.Client.ReadAccountDeliveryTotals),
+// because the account read reports only on ACTIVE and PAUSED campaigns. Same guards and credential
+// as readAccountMonitor.
+func (d *RedditDispatcher) ReadAccountDeliveryTotals(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountDeliveryTotals, error) {
+	if err := reddit.ValidateAccountID(accountID); err != nil {
+		return nil, fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, err)
 	}
-	return read, nil
+	if err := validateMonitorDays(days); err != nil {
+		return nil, err
+	}
+	client, err := d.resolveMonitorClient(ctx, projectID, platform, accountID)
+	if err != nil {
+		return nil, err
+	}
+	return client.ReadAccountDeliveryTotals(ctx, accountID, days)
 }
 
 // resolveMonitorClient resolves the Reddit credential for the account-monitor read of accountID

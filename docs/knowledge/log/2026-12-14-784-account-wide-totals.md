@@ -10,5 +10,9 @@ pivot, Meta's whole Insights read, a Google Ads `FROM customer` query, one unfil
 report, the finished report on Microsoft Ads and X), `Orchestrator.filterAccountWideRead` keeps it
 on the account-wide read only and logs rows listed, per status and kept with the totals source,
 and `buildAccountMonitor` uses it for spend, impressions, clicks, conversions and
-`unmeasured_campaigns`. The project-scoped read, the rule engine and action items are unchanged.
+`unmeasured_campaigns`. Google's and Reddit's extra call is the optional
+`service.AccountDeliveryTotalsReader`, made only on the account-wide read and best-effort; an
+account figure below the listed rows' own sum is distrusted in favour of that sum, and Google's
+`customer.currency_code` labels the totals when no campaign is listed. The project-scoped read,
+the rule engine and action items are unchanged.
 See [Account-Monitor Endpoints](../architecture/account-monitor-endpoints.md).

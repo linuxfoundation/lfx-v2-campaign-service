@@ -789,17 +789,26 @@ other foundations' spend) and still sums its own rows.
 |---|---|---|
 | LinkedIn | the whole Ad Analytics pivot=CAMPAIGN map the read already makes (filtered by account only), including campaigns missing from the ACTIVE/PAUSED list (`linkedin_analytics_pivot`) | none |
 | Meta | every row of the account-level Insights read (`level=campaign`, unfiltered), including campaigns the campaign list does not return; an unparseable row counts as unmeasured (`meta_insights`) | none |
-| Google Ads | `SELECT metrics.* FROM customer` over the same window, every status and channel (`google_customer_metrics`); the account read itself asks only for ENABLED, not-ENDED campaigns | one GAQL query, account-wide read only |
-| Reddit | one report with the CAMPAIGN_ID breakdown and no campaign filter (`reddit_account_report`); the read's own reports cover ACTIVE/PAUSED campaigns only | one report, account-wide read only |
+| Google Ads | `SELECT customer.currency_code, metrics.* FROM customer` over the same window, every status and channel (`google_customer_metrics`); the account read itself asks only for ENABLED, not-ENDED campaigns | one GAQL query, account-wide read only |
+| Reddit | one report with the CAMPAIGN_ID breakdown and no campaign filter (`reddit_account_report`); the read's own reports cover ACTIVE/PAUSED campaigns only. Its completeness rests on the report's unverified pagination envelope (see the guard below) | one report, account-wide read only |
 | Microsoft Ads, X | every row of the finished account-scoped report (`account_report`) | none |
 
-Google's and Reddit's extra read is best-effort: on failure it is logged and the
-orchestrator falls back to summing every listed row before the status filter
-(`listed_rows`), as it does whenever a dispatcher supplies no figure, and on a
-report-backed platform before the first report finishes. Each account-wide read
+Google's and Reddit's extra read is the optional
+`service.AccountDeliveryTotalsReader`, which the orchestrator calls only on the
+account-wide read (recorded as `read_account_delivery_totals`). It is
+best-effort: on failure it is logged and the orchestrator falls back to summing
+every listed row before the status filter (`listed_rows`), as it does whenever
+a dispatcher supplies no figure, and on a report-backed platform before the
+first report finishes. An account-level figure below the listed rows' own sum
+(fewer impressions or clicks, or less spend) is distrusted the same way, so a
+short Reddit report can never undercut the campaigns the read measured. When no
+campaign is listed, the response currency comes from the account-level read
+(Google's `customer.currency_code`); LinkedIn's comes only from listed campaigns'
+budgets, so an account with no ACTIVE or PAUSED campaign reports its totals with
+`currency` absent. Each account-wide read
 logs one INFO line, "account monitor: account-wide read", with the platform,
-account, rows listed, a count per status, rows kept, the totals source and its
-unmeasured count. Self-serve reads `totals` for the KPI strip, but at
+project, account, rows listed, a count per status, rows kept, the totals source
+and its unmeasured count. Self-serve reads `totals` for the KPI strip, but at
 lfx-self-serve v1.0.366 every panel shows its empty state instead of the KPI
 strip when `campaigns` is empty, so an account with no enabled campaign needs a
 self-serve change to show these totals.
@@ -1177,7 +1186,8 @@ Why a row failed (#220) is carried as `model.MonitorFailureClass` on
 `project_id`, `platform`, `campaign_count`, `unmeasured_campaigns` and an `unmeasured_by_class`
 group (every class, zeros included), and one `campaign_monitor_unmeasured_rows_total{platform,class}`
 Add per class present. The account id is not logged, matching the report-backed monitor's logs
-and the clients' own redaction of it. The warning is skipped when every failed row is `no_report`
+and the clients' own redaction of it (the account-wide read's single triage line, #784, is the
+one exception: it exists to name the account whose list came back short). The warning is skipped when every failed row is `no_report`
 (the expected first read); the metric still counts them.
 
 Reddit's fan-out also checks the caller's context after `g.Wait()`: if it is done and a row

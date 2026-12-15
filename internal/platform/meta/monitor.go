@@ -144,10 +144,12 @@ const AccountTotalsSourceInsights = "meta_insights"
 
 // ListAccountCampaignsWithTotals is ListAccountCampaignsWithCurrency plus the account's whole
 // delivery over the window, at no extra call (#784). The Insights read is account-level
-// (level=campaign, unfiltered), so it holds every campaign that delivered, including one the
-// campaign list does not return (archived or deleted) and one the account-wide read's status
-// filter drops. The totals sum every row it parsed; a row that would not parse is counted in
-// Unmeasured. Meta's monitor reads no conversions, so Conversions stays nil.
+// (level=campaign, no status filter), so it holds every campaign that delivered and Insights
+// reports, including a PAUSED or completed one the account-wide read's status filter drops and one
+// the campaign list does not return. Whether Insights' default also reports ARCHIVED or DELETED
+// campaigns without an effective_status filter is not verified here. The totals sum every row it
+// parsed; a row that would not parse is counted in Unmeasured. Meta's monitor reads no
+// conversions, so Conversions stays nil.
 func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, string, *model.AccountDeliveryTotals, error) {
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, "", nil, fmt.Errorf("list account campaigns: %w", err)

@@ -384,11 +384,13 @@ const AccountTotalsSourceCustomerMetrics = "google_customer_metrics"
 // none when nothing served (a zero total, as Google omits zero metrics). Several rows are summed.
 // A row whose counters will not parse adds nothing and is counted in Unmeasured, the way
 // readAccountMonitorRows marks a campaign row FetchFailed rather than failing the read.
+// customer.currency_code rides on the same row, so the totals can name their currency when no
+// listed campaign does; it is "" unless every row carries the same well-formed code.
 func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID string, days int) (*model.AccountDeliveryTotals, error) {
 	end := c.now().UTC()
 	start := end.AddDate(0, 0, -(days - 1))
 	query := fmt.Sprintf(
-		"SELECT metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '%s' AND '%s'",
+		"SELECT customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '%s' AND '%s'",
 		start.Format("2006-01-02"), end.Format("2006-01-02"),
 	)
 	raw, err := c.gaqlSearchForCustomer(ctx, customerID, query)
@@ -396,12 +398,19 @@ func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID strin
 		return nil, fmt.Errorf("read account delivery totals: %w", err)
 	}
 	totals := &model.AccountDeliveryTotals{Source: AccountTotalsSourceCustomerMetrics}
-	for _, r := range raw {
+	currencyOK := true
+	for i, r := range raw {
 		var row monitorGaqlRow
 		if err := json.Unmarshal(r, &row); err != nil {
 			totals.Unmeasured++
+			currencyOK = false
 			continue
 		}
+		code := model.NormalizeCurrencyCode(monitorCurrencyField(row.Customer.CurrencyCode))
+		if code == "" || (i > 0 && code != totals.Currency) {
+			currencyOK = false
+		}
+		totals.Currency = code
 		impressions, errI := parseMetricInt(row.Metrics.Impressions)
 		clicks, errC := parseMetricInt(row.Metrics.Clicks)
 		cost, errCost := parseMetricInt(row.Metrics.CostMicros)
@@ -410,6 +419,9 @@ func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID strin
 			continue
 		}
 		totals.Add(float64(cost)/1_000_000, impressions, clicks, row.Metrics.Conversions)
+	}
+	if !currencyOK {
+		totals.Currency = ""
 	}
 	return totals, nil
 }

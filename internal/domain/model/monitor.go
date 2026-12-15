@@ -350,6 +350,9 @@ type AccountDeliveryTotals struct {
 	Unmeasured int
 	// Source names where the figure came from, for the account-wide read's log line.
 	Source string
+	// Currency is the account's ISO 4217 code as the account-level read reported it, "" when it
+	// carried none. It labels the totals only when no listed campaign named the currency.
+	Currency string
 }
 
 // Add folds one campaign's delivery into t. conversions nil adds nothing to Conversions.

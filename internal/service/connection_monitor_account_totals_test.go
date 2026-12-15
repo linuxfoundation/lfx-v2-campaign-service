@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
@@ -128,6 +129,82 @@ func TestMonitorAccount_AccountTotalsOnlyOnAccountWideRead(t *testing.T) {
 		t.Fatalf("project-scoped read: %v", err)
 	}
 	assertAccountTotals(t, scoped.Totals, 5, 100, 2)
+}
+
+// deliveryTotalsDispatcher is a rows-only live dispatcher with the extra account-level totals read
+// Google Ads and Reddit implement (AccountDeliveryTotalsReader), counting its calls.
+type deliveryTotalsDispatcher struct {
+	*scopedLiveDispatcher
+	totals *model.AccountDeliveryTotals
+	err    error
+	calls  int
+}
+
+func (d *deliveryTotalsDispatcher) ReadAccountDeliveryTotals(context.Context, string, model.Provider, string, int) (*model.AccountDeliveryTotals, error) {
+	d.calls++
+	if d.err != nil {
+		return nil, d.err
+	}
+	t := *d.totals
+	return &t, nil
+}
+
+// The extra account-level read is made on the account-wide read only, its figure is used when it
+// is at least the listed rows' own sum, and its currency labels the totals when no campaign is
+// listed. A failed read, or a figure below the listed rows, falls back to the listed rows.
+func TestMonitorAccount_AccountDeliveryTotalsReader(t *testing.T) {
+	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+	paused := []model.AccountCampaignMetrics{
+		{PlatformCampaignID: "c1", Name: "paused", Status: "PAUSED", Spend: 40, Impressions: 500, Clicks: 5},
+	}
+	newSvc := func(rows []model.AccountCampaignMetrics, totals *model.AccountDeliveryTotals, err error) (*ConnectionService, *deliveryTotalsDispatcher) {
+		d := &deliveryTotalsDispatcher{
+			scopedLiveDispatcher: &scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: rows}},
+			totals:               totals, err: err,
+		}
+		return liveScopeService(model.ProviderGoogleAds, d, scopeRepo([]string{"c1"}, nil)), d
+	}
+
+	t.Run("account-wide uses the account figure and its currency", func(t *testing.T) {
+		svc, d := newSvc(nil, &model.AccountDeliveryTotals{Spend: 969.81, Impressions: 39806, Clicks: 142, Currency: "JPY", Source: "test"}, nil)
+		got, err := accountWideCall(t, model.ProviderGoogleAds, svc, "1234567890")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.calls != 1 {
+			t.Errorf("totals reads = %d, want 1", d.calls)
+		}
+		assertAccountTotals(t, got.Totals, 969.81, 39806, 142)
+		if got.Currency == nil || *got.Currency != "JPY" {
+			t.Errorf("currency = %v, want JPY from the account-level read", got.Currency)
+		}
+	})
+	t.Run("project-scoped read makes no totals read", func(t *testing.T) {
+		svc, d := newSvc(paused, &model.AccountDeliveryTotals{Spend: 969.81, Source: "test"}, nil)
+		if _, err := svc.MonitorGoogleAdsAccount(ctxWithActor(testActor), &conn.MonitorGoogleAdsAccountPayload{
+			ProjectID: "p", AccountID: strPtr("1234567890"), Days: 30}); err != nil {
+			t.Fatal(err)
+		}
+		if d.calls != 0 {
+			t.Errorf("totals reads = %d on a project-scoped read, want 0", d.calls)
+		}
+	})
+	t.Run("a failed read falls back to the listed rows", func(t *testing.T) {
+		svc, _ := newSvc(paused, nil, errors.New("upstream 503"))
+		got, err := accountWideCall(t, model.ProviderGoogleAds, svc, "1234567890")
+		if err != nil {
+			t.Fatalf("a failed totals read must not fail the monitor: %v", err)
+		}
+		assertAccountTotals(t, got.Totals, 40, 500, 5)
+	})
+	t.Run("a figure below the listed rows is distrusted", func(t *testing.T) {
+		svc, _ := newSvc(paused, &model.AccountDeliveryTotals{Spend: 10, Impressions: 100, Clicks: 1, Source: "test"}, nil)
+		got, err := accountWideCall(t, model.ProviderGoogleAds, svc, "1234567890")
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertAccountTotals(t, got.Totals, 40, 500, 5)
+	})
 }
 
 // X (report-backed): the finished report is scoped to the account, so the account-wide totals
