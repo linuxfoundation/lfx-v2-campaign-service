@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -138,15 +139,41 @@ type deliveryTotalsDispatcher struct {
 	totals *model.AccountDeliveryTotals
 	err    error
 	calls  int
+	// window is the one the account read reports; gotWindow is what the totals read was given.
+	window    model.MonitorWindow
+	gotWindow model.MonitorWindow
 }
 
-func (d *deliveryTotalsDispatcher) ReadAccountDeliveryTotals(context.Context, string, model.Provider, string, int) (*model.AccountDeliveryTotals, error) {
+func (d *deliveryTotalsDispatcher) ReadAccountMonitor(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountMonitorRead, error) {
+	rows, err := d.ListAccountCampaignMetrics(ctx, projectID, platform, accountID, days)
+	if err != nil {
+		return nil, err
+	}
+	w := d.window
+	return &model.AccountMonitorRead{Rows: rows, Window: &w}, nil
+}
+
+func (d *deliveryTotalsDispatcher) ReadAccountDeliveryTotals(_ context.Context, _ string, _ model.Provider, _ string, window model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
 	d.calls++
+	d.gotWindow = window
 	if d.err != nil {
 		return nil, d.err
 	}
 	t := *d.totals
 	return &t, nil
+}
+
+// currencyTotalsDispatcher is a rows-only live dispatcher that can read the account's currency
+// (AccountCurrencyReader), as LinkedIn's does (#784).
+type currencyTotalsDispatcher struct {
+	*scopedLiveDispatcher
+	currency string
+	calls    int
+}
+
+func (d *currencyTotalsDispatcher) ReadAccountCurrency(context.Context, string, model.Provider, string) (string, error) {
+	d.calls++
+	return d.currency, nil
 }
 
 // The extra account-level read is made on the account-wide read only, its figure is used when it
@@ -157,16 +184,17 @@ func TestMonitorAccount_AccountDeliveryTotalsReader(t *testing.T) {
 	paused := []model.AccountCampaignMetrics{
 		{PlatformCampaignID: "c1", Name: "paused", Status: "PAUSED", Spend: 40, Impressions: 500, Clicks: 5},
 	}
+	window := model.MonitorWindow{Start: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), End: time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)}
 	newSvc := func(rows []model.AccountCampaignMetrics, totals *model.AccountDeliveryTotals, err error) (*ConnectionService, *deliveryTotalsDispatcher) {
 		d := &deliveryTotalsDispatcher{
 			scopedLiveDispatcher: &scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: rows}},
-			totals:               totals, err: err,
+			totals:               totals, err: err, window: window,
 		}
 		return liveScopeService(model.ProviderGoogleAds, d, scopeRepo([]string{"c1"}, nil)), d
 	}
 
-	t.Run("account-wide uses the account figure and its currency", func(t *testing.T) {
-		svc, d := newSvc(nil, &model.AccountDeliveryTotals{Spend: 969.81, Impressions: 39806, Clicks: 142, Currency: "JPY", Source: "test"}, nil)
+	t.Run("account-wide uses the account figure and its currency, over the read's window", func(t *testing.T) {
+		svc, d := newSvc(nil, &model.AccountDeliveryTotals{Spend: 969.81, Impressions: 39806, Clicks: 142, Currency: "JPY", Unmeasured: 2, Source: "test"}, nil)
 		got, err := accountWideCall(t, model.ProviderGoogleAds, svc, "1234567890")
 		if err != nil {
 			t.Fatal(err)
@@ -174,7 +202,13 @@ func TestMonitorAccount_AccountDeliveryTotalsReader(t *testing.T) {
 		if d.calls != 1 {
 			t.Errorf("totals reads = %d, want 1", d.calls)
 		}
+		if d.gotWindow != window {
+			t.Errorf("totals read window = %+v, want the account read's %+v", d.gotWindow, window)
+		}
 		assertAccountTotals(t, got.Totals, 969.81, 39806, 142)
+		if got.Totals.UnmeasuredCampaigns != 2 {
+			t.Errorf("unmeasured = %d, want the accepted figure's 2", got.Totals.UnmeasuredCampaigns)
+		}
 		if got.Currency == nil || *got.Currency != "JPY" {
 			t.Errorf("currency = %v, want JPY from the account-level read", got.Currency)
 		}
@@ -196,15 +230,71 @@ func TestMonitorAccount_AccountDeliveryTotalsReader(t *testing.T) {
 			t.Fatalf("a failed totals read must not fail the monitor: %v", err)
 		}
 		assertAccountTotals(t, got.Totals, 40, 500, 5)
-	})
-	t.Run("a figure below the listed rows is distrusted", func(t *testing.T) {
-		svc, _ := newSvc(paused, &model.AccountDeliveryTotals{Spend: 10, Impressions: 100, Clicks: 1, Source: "test"}, nil)
-		got, err := accountWideCall(t, model.ProviderGoogleAds, svc, "1234567890")
-		if err != nil {
-			t.Fatal(err)
+		if got.Totals.UnmeasuredCampaigns != 1 {
+			t.Errorf("unmeasured = %d, want 1: the listed rows cannot see every campaign's delivery", got.Totals.UnmeasuredCampaigns)
 		}
-		assertAccountTotals(t, got.Totals, 40, 500, 5)
 	})
+	// Copilot's case on #788: the customer row would not parse (Unmeasured=1, zero delivery), an
+	// enabled campaign has readable delivery, so the listed sum wins. The response must still say
+	// that account delivery was not fully read.
+	t.Run("a figure below the listed rows is distrusted, its unmeasured count kept", func(t *testing.T) {
+		for _, tc := range []struct {
+			name             string
+			figureUnmeasured int
+			rows             []model.AccountCampaignMetrics
+			want             int
+		}{
+			{name: "the figure's own count", figureUnmeasured: 3, rows: paused, want: 3},
+			{name: "at least 1 when the figure counted none", figureUnmeasured: 0, rows: paused, want: 1},
+			{name: "the rows' count when larger", figureUnmeasured: 1, rows: append([]model.AccountCampaignMetrics{
+				{PlatformCampaignID: "c2", Status: "ENABLED", FetchFailed: true},
+				{PlatformCampaignID: "c3", Status: "ENABLED", FetchFailed: true},
+			}, paused...), want: 2},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				svc, _ := newSvc(tc.rows, &model.AccountDeliveryTotals{Unmeasured: tc.figureUnmeasured, Source: "test"}, nil)
+				got, err := accountWideCall(t, model.ProviderGoogleAds, svc, "1234567890")
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertAccountTotals(t, got.Totals, 40, 500, 5)
+				if got.Totals.UnmeasuredCampaigns != tc.want {
+					t.Errorf("unmeasured = %d, want %d", got.Totals.UnmeasuredCampaigns, tc.want)
+				}
+			})
+		}
+	})
+}
+
+// LinkedIn's case (#784, LF Events): no campaign is listed, so no budget names the currency and
+// the analytics read carries none. The account currency read labels the totals; it is not made
+// when a listed campaign already named the currency's absence or presence, nor on a scoped read.
+func TestMonitorAccount_AccountWideEmptyListReadsAccountCurrency(t *testing.T) {
+	t.Setenv(constants.EnvAccountMonitorAccountScopeEnabled, "true")
+	newSvc := func(rows []model.AccountCampaignMetrics) (*ConnectionService, *currencyTotalsDispatcher) {
+		d := &currencyTotalsDispatcher{
+			scopedLiveDispatcher: &scopedLiveDispatcher{mockAccountMetricsReaderDispatcher: mockAccountMetricsReaderDispatcher{rows: rows}},
+			currency:             "EUR",
+		}
+		return liveScopeService(model.ProviderLinkedInAds, d, scopeRepo([]string{"c1"}, nil)), d
+	}
+
+	svc, d := newSvc(nil)
+	got, err := accountWideCall(t, model.ProviderLinkedInAds, svc, "512345678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Currency == nil || *got.Currency != "EUR" || d.calls != 1 {
+		t.Errorf("currency = %v after %d reads, want EUR from one account currency read", got.Currency, d.calls)
+	}
+
+	svc, d = newSvc([]model.AccountCampaignMetrics{{PlatformCampaignID: "c1", Status: "PAUSED", Spend: 1, Impressions: 10}})
+	if _, err := accountWideCall(t, model.ProviderLinkedInAds, svc, "512345678"); err != nil {
+		t.Fatal(err)
+	}
+	if d.calls != 0 {
+		t.Errorf("account currency reads = %d with a listed campaign, want 0", d.calls)
+	}
 }
 
 // X (report-backed): the finished report is scoped to the account, so the account-wide totals

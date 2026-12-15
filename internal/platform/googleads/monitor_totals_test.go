@@ -36,7 +36,7 @@ func TestReadAccountDeliveryTotals_CustomerQuery(t *testing.T) {
 	c := NewClient(testCreds(), testAccount(),
 		WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL), WithClock(func() time.Time { return fixedNow }))
 
-	got, err := c.ReadAccountDeliveryTotals(context.Background(), "1234567890", 30)
+	got, err := c.ReadAccountDeliveryTotals(context.Background(), "1234567890", c.MonitorWindow(30))
 	if err != nil {
 		t.Fatalf("ReadAccountDeliveryTotals: %v", err)
 	}
@@ -76,7 +76,7 @@ func TestReadAccountDeliveryTotals_NoRowsIsZero(t *testing.T) {
 	}))
 	t.Cleanup(apiSrv.Close)
 	c := NewClient(testCreds(), testAccount(), WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL))
-	got, err := c.ReadAccountDeliveryTotals(context.Background(), "1234567890", 7)
+	got, err := c.ReadAccountDeliveryTotals(context.Background(), "1234567890", c.MonitorWindow(7))
 	if err != nil {
 		t.Fatalf("ReadAccountDeliveryTotals: %v", err)
 	}

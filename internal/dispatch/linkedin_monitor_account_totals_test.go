@@ -42,6 +42,11 @@ func linkedInCompletedOnlyDispatcher(t *testing.T) *LinkedInDispatcher {
 				`{"pivotValues":["urn:li:sponsoredCampaign:2002"],"impressions":19806,"clicks":72,"costInLocalCurrency":"483.50","externalWebsiteConversions":5}]}`)
 			return
 		}
+		if strings.HasSuffix(r.URL.Path, "/adAccounts/538170226") {
+			// The ad account itself, read for its currency only because no campaign is listed.
+			_, _ = io.WriteString(w, `{"id":538170226,"name":"LF Events","currency":"USD"}`)
+			return
+		}
 		_, _ = io.WriteString(w, `{"elements":[],"metadata":{}}`)
 	}))
 	t.Cleanup(srv.Close)
@@ -81,6 +86,9 @@ func TestLinkedIn_AccountWideMonitor_TotalsCoverCompletedCampaigns(t *testing.T)
 	}
 	if tot.Conversions == nil || *tot.Conversions != 11 {
 		t.Errorf("totals conversions = %v, want 11", tot.Conversions)
+	}
+	if got.Currency == nil || *got.Currency != "USD" {
+		t.Errorf("currency = %v, want USD from the ad account: no listed budget names it", got.Currency)
 	}
 	if tot.CampaignCount != 0 || tot.UnmeasuredCampaigns != 0 {
 		t.Errorf("campaign_count=%d unmeasured=%d, want 0 and 0", tot.CampaignCount, tot.UnmeasuredCampaigns)

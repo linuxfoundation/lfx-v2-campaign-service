@@ -640,6 +640,40 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 	return out, nil
 }
 
+// AccountCurrency is the ad account's ISO 4217 currency from GET /adAccounts/{id} (its
+// documented `currency` field), for the account-wide monitor's totals when no listed campaign's
+// budget names one (#784): the analytics read carries amounts but no currency code. One single,
+// non-retried read. "" with a nil error when the answer names no well-formed code; an answer
+// that identityjson refuses, or that names another account, is an error, since its currency
+// cannot be believed.
+func (c *Client) AccountCurrency(ctx context.Context, accountID string) (string, error) {
+	if err := ValidateAccountID(accountID); err != nil {
+		return "", err
+	}
+	var raw json.RawMessage
+	if err := c.doMonitorRead(ctx, "adAccounts/"+accountID, nil, "", &raw); err != nil {
+		return "", fmt.Errorf("read ad account currency: %w", err)
+	}
+	if identityjson.Check(raw) != nil {
+		return "", fmt.Errorf("read ad account currency: the response repeats a key")
+	}
+	var el struct {
+		ID       flexibleID      `json:"id"`
+		Currency json.RawMessage `json:"currency"`
+	}
+	if err := json.Unmarshal(raw, &el); err != nil {
+		return "", fmt.Errorf("read ad account currency: response is not an ad account of the expected shape")
+	}
+	if el.ID.String() != accountID {
+		return "", fmt.Errorf("read ad account currency: the response names another account")
+	}
+	var code string
+	if len(el.Currency) == 0 || json.Unmarshal(el.Currency, &code) != nil {
+		return "", nil
+	}
+	return model.NormalizeCurrencyCode(code), nil
+}
+
 // parseUSDAmount parses a LinkedIn budget "amount" decimal string (e.g. "150.00") to a
 // float64. ok=false means s was non-empty but failed to parse — an upstream-data failure,
 // not a legitimate zero, mirroring the costInLocalCurrency fix above (round-19 review) and the
@@ -663,6 +697,12 @@ func parseUSDAmount(s string) (amount float64, ok bool) {
 // retry on 429, matching this port's general "single read, no special-cased backoff for a
 // monitor view" scope (the write paths keep doRequest's full retry discipline).
 func (c *Client) doMonitorGET(ctx context.Context, path string, query map[string]string, out any) error {
+	return c.doMonitorRead(ctx, path, query, "FINDER", out)
+}
+
+// doMonitorRead is doMonitorGET with the Rest.li method header the caller names: FINDER for the
+// finders above, "" (no header) for a plain GET of one entity by key.
+func (c *Client) doMonitorRead(ctx context.Context, path string, query map[string]string, restliMethod string, out any) error {
 	u, err := url.Parse(c.baseURL + "/" + path)
 	if err != nil {
 		return fmt.Errorf("parse url: %w", err)
@@ -686,7 +726,9 @@ func (c *Client) doMonitorGET(ctx context.Context, path string, query map[string
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("LinkedIn-Version", c.apiVersion)
 	req.Header.Set("X-RestLi-Protocol-Version", "2.0.0")
-	req.Header.Set("X-Restli-Method", "FINDER")
+	if restliMethod != "" {
+		req.Header.Set("X-Restli-Method", restliMethod)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

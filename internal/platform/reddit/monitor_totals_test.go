@@ -22,7 +22,7 @@ func TestReadAccountDeliveryTotals_UnfilteredAccountReport(t *testing.T) {
 	}}
 	c := newMonitorClient(t, stub, fixedRedditClock())
 
-	got, err := c.ReadAccountDeliveryTotals(context.Background(), testAccount.AccountID, 30)
+	got, err := c.ReadAccountDeliveryTotals(context.Background(), testAccount.AccountID, c.MonitorWindow(30))
 	if err != nil {
 		t.Fatalf("ReadAccountDeliveryTotals: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestReadAccountDeliveryTotals_RefusesUnbelievableRow(t *testing.T) {
 			`{"campaign_id":"c2","impressions":null,"clicks":1,"spend":1000000}]}}`
 	}}
 	c := newMonitorClient(t, stub, fixedRedditClock())
-	if got, err := c.ReadAccountDeliveryTotals(context.Background(), testAccount.AccountID, 7); err == nil {
+	if got, err := c.ReadAccountDeliveryTotals(context.Background(), testAccount.AccountID, c.MonitorWindow(7)); err == nil {
 		t.Fatalf("totals = %+v, want an error for a row with a null metric", got)
 	}
 }

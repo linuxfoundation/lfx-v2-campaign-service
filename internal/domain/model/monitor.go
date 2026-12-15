@@ -3,6 +3,8 @@
 
 package model
 
+import "time"
+
 // This file ports the "monitor" read path from the lfx-self-serve BFF
 // (campaign-metrics.service.ts / linkedin-ads.service.ts / meta-ads.service.ts /
 // reddit-ads.service.ts) into this service's domain model. It is a faithful PORT, not a
@@ -328,6 +330,26 @@ type AccountMonitorRead struct {
 	// filter (#784), or nil when the dispatcher has no account-level figure. Only the account-wide
 	// read (scope=account) publishes it; the orchestrator drops it from every other read.
 	AccountTotals *AccountDeliveryTotals
+	// Window is the calendar window the read's metrics cover, set by a dispatcher whose
+	// account-level totals come from a second call (service.AccountDeliveryTotalsReader), so that
+	// call reads exactly the same days rather than resolving its own window from a clock that may
+	// have crossed midnight in between. nil when the dispatcher does not report it.
+	Window *MonitorWindow
+}
+
+// MonitorWindow is a monitor read's calendar window: its first and last day, inclusive, as
+// UTC-midnight dates.
+type MonitorWindow struct {
+	Start time.Time
+	End   time.Time
+}
+
+// NewMonitorWindow is the house account-monitor window for days ending on the day of now (UTC):
+// days-1 days before through that day, inclusive.
+func NewMonitorWindow(now time.Time, days int) MonitorWindow {
+	end := now.UTC()
+	end = time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, time.UTC)
+	return MonitorWindow{Start: end.AddDate(0, 0, -(days - 1)), End: end}
 }
 
 // AccountDeliveryTotals is what an ad account delivered over the monitor's window across EVERY

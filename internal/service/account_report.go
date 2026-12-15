@@ -217,7 +217,7 @@ func (o *Orchestrator) readReportedAccountCampaigns(ctx context.Context, project
 		read.Rows = filterMonitorRows(read.Rows, scopeIDs)
 	}
 	if accountWide {
-		read.Rows, read.AccountTotals = filterAccountWideRead(ctx, platform, projectID, accountID, read.Rows, read.AccountTotals)
+		read.Rows, read.AccountTotals = filterAccountWideRead(ctx, platform, projectID, read.Rows, read.AccountTotals, false)
 		if err := o.labelRecordedProjects(ctx, platform, accountID, read.Rows); err != nil {
 			return nil, err
 		}

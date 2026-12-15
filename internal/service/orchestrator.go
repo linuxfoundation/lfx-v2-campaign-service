@@ -3766,19 +3766,37 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 		read.Rows = filterMonitorRows(read.Rows, scopeIDs)
 	}
 	if accountWide {
+		// figureMissing: the platform's rows cannot see every campaign's delivery and its
+		// account-level figure could not be read, so the totals fall back to rows that may
+		// understate the account.
+		figureMissing := false
 		if read.AccountTotals == nil {
 			// A platform whose read cannot see every campaign's delivery reads the account's
-			// figure with one more call, made here so only the account-wide read pays for it.
+			// figure with one more call, made here so only the account-wide read pays for it,
+			// over the window the rows were read for (read.Window), so both cover the same days.
 			if tr, ok := d.(AccountDeliveryTotalsReader); ok {
-				read.AccountTotals = o.readAccountDeliveryTotals(callCtx, ctx, tr, platform, projectID, accountID, days)
+				if read.Window != nil {
+					read.AccountTotals = o.readAccountDeliveryTotals(callCtx, ctx, tr, platform, projectID, accountID, *read.Window)
+				} else {
+					slog.WarnContext(ctx, "account monitor: the read reported no window; account-wide totals fall back to the listed campaigns",
+						"platform", string(platform), "project_id", projectID)
+				}
+				figureMissing = read.AccountTotals == nil
 			}
 		}
-		if read.Currency == "" && len(read.Rows) == 0 && read.AccountTotals != nil {
-			// No listed campaign could name the currency, yet the totals carry spend: the
-			// account-level read's own code labels it, when it has one (Google Ads).
-			read.Currency = model.NormalizeCurrencyCode(read.AccountTotals.Currency)
+		if read.Currency == "" && len(read.Rows) == 0 {
+			// No listed campaign could name the currency, yet the totals can carry spend: the
+			// account-level read's own code labels them (Google Ads), else the dispatcher's
+			// account currency read (LinkedIn), best-effort.
+			if read.AccountTotals != nil {
+				read.Currency = model.NormalizeCurrencyCode(read.AccountTotals.Currency)
+			}
+			if cr, ok := d.(AccountCurrencyReader); ok && read.Currency == "" {
+				read.Currency = o.readAccountCurrency(callCtx, ctx, cr, model.AccountReportKey{
+					ProjectID: projectID, Platform: platform, AccountID: accountID, Days: days})
+			}
 		}
-		read.Rows, read.AccountTotals = filterAccountWideRead(ctx, platform, projectID, accountID, read.Rows, read.AccountTotals)
+		read.Rows, read.AccountTotals = filterAccountWideRead(ctx, platform, projectID, read.Rows, read.AccountTotals, figureMissing)
 		if err := o.labelRecordedProjects(ctx, platform, accountID, read.Rows); err != nil {
 			return nil, err
 		}
@@ -3795,15 +3813,17 @@ func (o *Orchestrator) readAccountCampaignMetrics(ctx context.Context, projectID
 // Reddit reports only on ACTIVE and PAUSED ones), so the account-wide read's totals (#784) need
 // one more, account-level call. Only the account-wide read makes it.
 type AccountDeliveryTotalsReader interface {
-	ReadAccountDeliveryTotals(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountDeliveryTotals, error)
+	// window is the one the account read reported (AccountMonitorRead.Window): the totals must
+	// cover exactly the rows' days, never a window re-resolved after the clock moved on.
+	ReadAccountDeliveryTotals(ctx context.Context, projectID string, platform model.Provider, accountID string, window model.MonitorWindow) (*model.AccountDeliveryTotals, error)
 }
 
 // readAccountDeliveryTotals is the account-wide read's instrumented, best-effort account-level
 // totals read, on what is left of the read's budget: a failure is logged and answered as nil, and
 // filterAccountWideRead then sums the listed rows instead (source listed_rows).
-func (o *Orchestrator) readAccountDeliveryTotals(callCtx, ctx context.Context, reader AccountDeliveryTotalsReader, platform model.Provider, projectID, accountID string, days int) *model.AccountDeliveryTotals {
+func (o *Orchestrator) readAccountDeliveryTotals(callCtx, ctx context.Context, reader AccountDeliveryTotalsReader, platform model.Provider, projectID, accountID string, window model.MonitorWindow) *model.AccountDeliveryTotals {
 	start := time.Now()
-	totals, err := reader.ReadAccountDeliveryTotals(callCtx, projectID, platform, accountID, days)
+	totals, err := reader.ReadAccountDeliveryTotals(callCtx, projectID, platform, accountID, window)
 	o.recordUpstream(ctx, platform, opReadAccountDeliveryTotals, start, err)
 	if err != nil {
 		slog.WarnContext(ctx, "account monitor: account delivery totals were not read; account-wide totals fall back to the listed campaigns",
@@ -3832,12 +3852,17 @@ const accountTotalsSpendTolerance = 0.005
 // distrusted, logged, and the listed rows' sum is used instead, so the totals never fall below
 // the campaigns this same read measured.
 //
+// Unmeasured never under-reports whichever source wins. An accepted figure keeps its own count.
+// The listed rows' sum counts its FetchFailed rows, and when it stands in for a figure that was
+// distrusted it is at least that figure's count and at least 1: the distrust itself says some of
+// the account's delivery was not read. figureMissing (the dispatcher reads its figure with
+// another call, and that call failed) likewise makes it at least 1, as the listed rows cannot see
+// every campaign that delivered.
+//
 // It logs one line per read with how many rows were listed, per status and kept, and where the
 // totals came from, so a list filtered down to nothing is visible next to the spend it left out.
-// It names the ad account as well as the project: this line exists to find the account whose
-// list came back short, and the other monitor logs' reason for leaving the account id out (a
-// per-request summary keyed by project) does not hold for it.
-func filterAccountWideRead(ctx context.Context, platform model.Provider, projectID, accountID string, rows []model.AccountCampaignMetrics, totals *model.AccountDeliveryTotals) ([]model.AccountCampaignMetrics, *model.AccountDeliveryTotals) {
+// Like the other monitor logs it names the project and platform, not the ad account.
+func filterAccountWideRead(ctx context.Context, platform model.Provider, projectID string, rows []model.AccountCampaignMetrics, totals *model.AccountDeliveryTotals, figureMissing bool) ([]model.AccountCampaignMetrics, *model.AccountDeliveryTotals) {
 	listed := len(rows)
 	byStatus := make(map[string]int)
 	listedSum := &model.AccountDeliveryTotals{Source: AccountTotalsSourceListedRows}
@@ -3852,9 +3877,13 @@ func filterAccountWideRead(ctx context.Context, platform model.Provider, project
 		totals.Spend+accountTotalsSpendTolerance < listedSum.Spend) {
 		slog.WarnContext(ctx, "account monitor: the account-level totals are below the listed campaigns' own sum; using the listed campaigns",
 			"platform", string(platform), "project_id", projectID, "totals_source", totals.Source)
-		totals = nil
+		listedSum.Unmeasured = max(listedSum.Unmeasured, totals.Unmeasured, 1)
+		totals = listedSum
 	}
 	if totals == nil {
+		if figureMissing {
+			listedSum.Unmeasured = max(listedSum.Unmeasured, 1)
+		}
 		totals = listedSum
 	}
 	rows = keepEnabledAccountWideRows(platform, rows)
@@ -3875,7 +3904,6 @@ func filterAccountWideRead(ctx context.Context, platform model.Provider, project
 	slog.InfoContext(ctx, "account monitor: account-wide read",
 		"platform", string(platform),
 		"project_id", projectID,
-		"account_id", accountID,
 		"rows_listed", listed,
 		slog.Group("rows_by_status", counts...),
 		"rows_kept", len(rows),

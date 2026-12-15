@@ -107,10 +107,20 @@ func monitorCurrencyField(raw json.RawMessage) string {
 // on one here. An unchecked days <= 0 would silently invert the BETWEEN window rather than
 // error.
 func (c *Client) ListAccountCampaigns(ctx context.Context, customerID string, days int) ([]AccountCampaignRow, error) {
-	end := c.now().UTC()
-	start := end.AddDate(0, 0, -(days - 1))
-	startDate := start.Format("2006-01-02")
-	endDate := end.Format("2006-01-02")
+	return c.ListAccountCampaignsInWindow(ctx, customerID, c.MonitorWindow(days))
+}
+
+// MonitorWindow is the window ListAccountCampaigns reads for days, from the client's clock. A
+// caller that makes a second read of the same window (the account-wide totals, #784) resolves it
+// once here and passes it to both.
+func (c *Client) MonitorWindow(days int) model.MonitorWindow {
+	return model.NewMonitorWindow(c.now(), days)
+}
+
+// ListAccountCampaignsInWindow is ListAccountCampaigns over an already-resolved window.
+func (c *Client) ListAccountCampaignsInWindow(ctx context.Context, customerID string, window model.MonitorWindow) ([]AccountCampaignRow, error) {
+	startDate := window.Start.Format("2006-01-02")
+	endDate := window.End.Format("2006-01-02")
 	// The WHERE clause began as getMonitorData's GAQL query (campaign-metrics.service.ts):
 	// channel type, status IN (ENABLED, PAUSED) and impressions>0. The channel-type and status
 	// filters are load-bearing — dropping either widens this read to every campaign the account
@@ -374,8 +384,8 @@ func microsToUSD(s string) (usd float64, ok bool) {
 // customer-level metrics query ReadAccountDeliveryTotals makes.
 const AccountTotalsSourceCustomerMetrics = "google_customer_metrics"
 
-// ReadAccountDeliveryTotals is the account's whole delivery over the same window
-// ListAccountCampaigns reads (#784): one GAQL query FROM customer, which Google aggregates over
+// ReadAccountDeliveryTotals is the account's whole delivery over window, the one the account read
+// used (#784): one GAQL query FROM customer, which Google aggregates over
 // every campaign on the customer whatever its status or channel, PAUSED, ENDED and REMOVED ones
 // included. The account read itself returns only ENABLED campaigns that have not ended (#751), so
 // its rows cannot supply this figure; the Google Ads UI's account total is this one.
@@ -386,12 +396,13 @@ const AccountTotalsSourceCustomerMetrics = "google_customer_metrics"
 // readAccountMonitorRows marks a campaign row FetchFailed rather than failing the read.
 // customer.currency_code rides on the same row, so the totals can name their currency when no
 // listed campaign does; it is "" unless every row carries the same well-formed code.
-func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID string, days int) (*model.AccountDeliveryTotals, error) {
-	end := c.now().UTC()
-	start := end.AddDate(0, 0, -(days - 1))
+func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID string, window model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
+	if window.End.Before(window.Start) {
+		return nil, fmt.Errorf("read account delivery totals: the window ends before it starts")
+	}
 	query := fmt.Sprintf(
 		"SELECT customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '%s' AND '%s'",
-		start.Format("2006-01-02"), end.Format("2006-01-02"),
+		window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"),
 	)
 	raw, err := c.gaqlSearchForCustomer(ctx, customerID, query)
 	if err != nil {

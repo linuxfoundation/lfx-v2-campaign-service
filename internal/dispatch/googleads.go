@@ -2930,8 +2930,13 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 	}
 	var rows []googleads.AccountCampaignRow
 	var lerr error
+	var window *model.MonitorWindow
 	if only == nil {
-		rows, lerr = client.ListAccountCampaigns(ctx, accountID, days)
+		// Resolved once and reported on the read, so the account-wide totals read the same days
+		// (ReadAccountDeliveryTotals, #784).
+		w := client.MonitorWindow(days)
+		window = &w
+		rows, lerr = client.ListAccountCampaignsInWindow(ctx, accountID, w)
 	} else {
 		rows, lerr = client.ListAccountCampaignsIn(ctx, accountID, days, only)
 	}
@@ -2959,27 +2964,25 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 			CampaignURL: buildGoogleAdsCampaignURL(r.CampaignID),
 		})
 	}
-	return &model.AccountMonitorRead{Rows: out, Currency: googleAdsAccountCurrency(rows)}, nil
+	return &model.AccountMonitorRead{Rows: out, Currency: googleAdsAccountCurrency(rows), Window: window}, nil
 }
 
 var _ service.AccountDeliveryTotalsReader = (*GoogleAdsDispatcher)(nil)
 
 // ReadAccountDeliveryTotals implements service.AccountDeliveryTotalsReader for the account-wide
-// monitor (#784): the customer's whole delivery over the window, every campaign whatever its
-// status or channel (googleads.Client.ReadAccountDeliveryTotals), because the account read returns
-// only ENABLED campaigns that have not ended. Same guards and credential as readAccountMonitor.
-func (d *GoogleAdsDispatcher) ReadAccountDeliveryTotals(ctx context.Context, projectID string, platform model.Provider, accountID string, days int) (*model.AccountDeliveryTotals, error) {
+// monitor (#784): the customer's whole delivery over window, the one the account read reported,
+// every campaign whatever its status or channel (googleads.Client.ReadAccountDeliveryTotals),
+// because the account read returns only ENABLED campaigns that have not ended. Same guards and
+// credential as readAccountMonitor.
+func (d *GoogleAdsDispatcher) ReadAccountDeliveryTotals(ctx context.Context, projectID string, platform model.Provider, accountID string, window model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
 	if err := googleads.ValidateCustomerID(accountID); err != nil {
 		return nil, fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, err)
-	}
-	if err := validateMonitorDays(days); err != nil {
-		return nil, err
 	}
 	client, err := d.resolveGoogleAdsMonitorClient(ctx, projectID, platform, accountID)
 	if err != nil {
 		return nil, err
 	}
-	return client.ReadAccountDeliveryTotals(ctx, accountID, days)
+	return client.ReadAccountDeliveryTotals(ctx, accountID, window)
 }
 
 // googleAdsAccountCurrency is the account's currency from the campaign rows' customer.currency_code:

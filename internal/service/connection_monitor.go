@@ -336,8 +336,7 @@ var monitorFailureClassOrder = []model.MonitorFailureClass{
 //
 // Only bounded values are logged: the project id (the account monitor's existing log key —
 // the account id is not logged, matching the report-backed monitor's logs and the clients'
-// own redaction of it from errors; the account-wide read's one triage line is the exception,
-// see filterAccountWideRead), the platform, and integer counts per closed-set class. No
+// own redaction of it from errors), the platform, and integer counts per closed-set class. No
 // upstream error text, which can carry ids and response fragments.
 //
 // The Warn is skipped when every failed row is no_report: a report-backed account with no

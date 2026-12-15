@@ -1839,6 +1839,28 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 	return &model.AccountMonitorRead{Rows: out, Currency: currency, AccountTotals: totals}, nil
 }
 
+var _ service.AccountCurrencyReader = (*LinkedInDispatcher)(nil)
+
+// ReadAccountCurrency implements service.AccountCurrencyReader: the ad account's own currency
+// (linkedin.Client.AccountCurrency), which the account-wide monitor reads only when no listed
+// campaign's budget names one, so its whole-account totals (#784) still carry a currency. Same
+// guards and credential as ReadAccountMonitor.
+func (d *LinkedInDispatcher) ReadAccountCurrency(ctx context.Context, projectID string, platform model.Provider, accountID string) (string, error) {
+	if err := linkedin.ValidateAccountID(accountID); err != nil {
+		return "", fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, err)
+	}
+	res, creds, scopedAccountID, err := d.resolveLinkedInMonitorCredentials(ctx, projectID, platform, accountID)
+	if err != nil {
+		return "", err
+	}
+	client := linkedin.NewClient(linkedinCredentials(creds, linkedinConnectionLabel(res), linkedinConnID(res)), linkedin.RuntimeConfig{}, d.opts...)
+	currency, cerr := client.AccountCurrency(ctx, scopedAccountID)
+	if cerr != nil {
+		return "", res.systemScoped(linkedinExpiry(cerr))
+	}
+	return currency, nil
+}
+
 // resolveLinkedInMonitorCredentials resolves the credential for the account-monitor read of
 // accountID (#581), and returns accountID trimmed once it is proven to be the resolved account.
 //

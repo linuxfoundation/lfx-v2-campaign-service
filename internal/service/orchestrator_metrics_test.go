@@ -285,7 +285,7 @@ func (d upstreamCapableDispatcher) ReadAccountCurrency(context.Context, string, 
 
 // ReadAccountDeliveryTotals implements AccountDeliveryTotalsReader so this fake drives the
 // account-wide monitor's best-effort account-level totals read (#784).
-func (d upstreamCapableDispatcher) ReadAccountDeliveryTotals(context.Context, string, model.Provider, string, int) (*model.AccountDeliveryTotals, error) {
+func (d upstreamCapableDispatcher) ReadAccountDeliveryTotals(context.Context, string, model.Provider, string, model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -1101,7 +1101,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 				if !ok {
 					panic("upstreamCapableDispatcher must implement AccountDeliveryTotalsReader")
 				}
-				o.readAccountDeliveryTotals(ctx, ctx, r, platform, "p1", "acct-1", 30)
+				o.readAccountDeliveryTotals(ctx, ctx, r, platform, "p1", "acct-1", model.NewMonitorWindow(time.Now(), 30))
 				return nil
 			},
 			absorbsPlatformError: true,

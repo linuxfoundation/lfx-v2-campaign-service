@@ -362,7 +362,8 @@ const AccountTotalsSourceAccountReport = "reddit_account_report"
 // monitor's own reads are one report per ACTIVE or PAUSED campaign, so a completed or archived
 // campaign's delivery never reaches its rows.
 //
-// The window is the one listAccountCampaigns renders. Every row is held to the per-campaign
+// window is the one the account read used (MonitorWindow, resolved once by the dispatcher), so the
+// rows and the totals cover the same days. Every row is held to the per-campaign
 // read's rules (reportRow.validate against the row's own campaign id), and a row that fails them
 // fails the whole figure rather than being skipped: a partial sum would read as the account's
 // total. Conversions stays nil, as this monitor never asks Reddit for conversions.
@@ -375,15 +376,14 @@ const AccountTotalsSourceAccountReport = "reddit_account_report"
 // (service.filterAccountWideRead), so the totals never read less than the campaigns this read
 // measured. A lost page holding only campaigns outside the list would still go unnoticed; that is
 // the remaining, documented gap until the envelope is verified against a live account.
-func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, accountID string, days int) (*model.AccountDeliveryTotals, error) {
+func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, accountID string, window model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, fmt.Errorf("read account delivery totals: %w", err)
 	}
-	if days < 1 {
-		return nil, fmt.Errorf("read account delivery totals: days must be at least 1, got %d", days)
+	if window.End.Before(window.Start) {
+		return nil, fmt.Errorf("read account delivery totals: the window ends before it starts")
 	}
-	end := c.now().UTC()
-	startsAt, endsAt := reportRange(end.AddDate(0, 0, -(days-1)), end)
+	startsAt, endsAt := reportRange(window.Start, window.End)
 	reqBody := map[string]any{
 		"data": map[string]any{
 			"starts_at":  startsAt,
@@ -525,6 +525,21 @@ func (c *Client) ListAccountCampaignsIn(ctx context.Context, accountID string, d
 	return c.listAccountCampaigns(ctx, accountID, days, withCurrency, only)
 }
 
+// MonitorWindow is the window the account read covers for days, from the client's clock. A
+// caller that makes a second read of the same window (the account-wide totals, #784) resolves it
+// once here and passes it to both ListAccountCampaignsInWindow and ReadAccountDeliveryTotals.
+func (c *Client) MonitorWindow(days int) model.MonitorWindow {
+	return model.NewMonitorWindow(c.now(), days)
+}
+
+// ListAccountCampaignsInWindow is ListAccountCampaignsIn over an already-resolved window.
+func (c *Client) ListAccountCampaignsInWindow(ctx context.Context, accountID string, window model.MonitorWindow, withCurrency bool, only map[string]bool) ([]AccountCampaignRow, string, error) {
+	if window.End.Before(window.Start) {
+		return nil, "", fmt.Errorf("list account campaigns: the window ends before it starts")
+	}
+	return c.listAccountCampaignsInWindow(ctx, accountID, window, withCurrency, only)
+}
+
 // listAccountCampaigns is the body of the three public reads: withCurrency adds the account
 // read, and a non-nil only limits the report fan-out to those campaign ids (nil reads every
 // campaign) — see ListAccountCampaignsIn.
@@ -537,9 +552,15 @@ func (c *Client) listAccountCampaigns(ctx context.Context, accountID string, day
 		// caller from rendering a range whose start is after its end.
 		return nil, "", fmt.Errorf("list account campaigns: days must be at least 1, got %d", days)
 	}
+	return c.listAccountCampaignsInWindow(ctx, accountID, c.MonitorWindow(days), withCurrency, only)
+}
 
-	end := c.now().UTC()
-	startsAt, endsAt := reportRange(end.AddDate(0, 0, -(days-1)), end)
+// listAccountCampaignsInWindow is listAccountCampaigns over an already-resolved window.
+func (c *Client) listAccountCampaignsInWindow(ctx context.Context, accountID string, window model.MonitorWindow, withCurrency bool, only map[string]bool) ([]AccountCampaignRow, string, error) {
+	if err := ValidateAccountID(accountID); err != nil {
+		return nil, "", fmt.Errorf("list account campaigns: %w", err)
+	}
+	startsAt, endsAt := reportRange(window.Start, window.End)
 
 	elements, err := c.listMonitorCampaigns(ctx, accountID)
 	if err != nil {
