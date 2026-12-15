@@ -282,6 +282,12 @@ type CampaignInput struct {
 	// verified by a validateOnly probe on 2026-11-03. DEMAND GEN ONLY, refused on every
 	// other channel; see validateDemandGenAudience.
 	DemandGenAudience string
+	// DemandGenAdGroupName names the single Demand Gen ad group (#781), such as its
+	// targeting type (`Prospecting`, `Retargeting`). The whole ad group name on a
+	// convention-named campaign, `<event> - Demand Gen | <name>` otherwise; empty keeps
+	// that default (`<event> - Demand Gen`). DEMAND GEN ONLY, and refused beside
+	// DemandGenAdGroups, which names each group itself. See demandGenSingleGroupName.
+	DemandGenAdGroupName string
 	// DemandGenDemographics is the Demand Gen campaign's demographic targeting (#498): age,
 	// gender, household income and parental status, and optionally existing user lists,
 	// built into ONE new Audience before the budget and attached to every Demand Gen ad
@@ -2053,11 +2059,16 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		adGroups[i].observed = observedDemographics
 	}
 	// The Demand Gen ad groups (#460): the single group the campaign-level fields above
-	// describe, or the caller's named list. After every validator it draws on.
+	// describe, named by DemandGenAdGroupName when set (#781), or the caller's named list.
+	// After every validator it draws on.
+	demandGenGroupName, err := demandGenSingleGroupName(kind, in)
+	if err != nil {
+		return nil, err
+	}
 	demandGenGroups, err := validateDemandGenAdGroups(kind, c.account.CustomerID, in, demandGenGroupPlan{
-		name:     demandGenAdGroupName(in),
+		name:     demandGenGroupName,
 		audience: demandGenAudience,
-		ads:      singleDemandGenAd(demandGenAdGroupName(in), creative, demandGenVideo),
+		ads:      singleDemandGenAd(demandGenGroupName, creative, demandGenVideo),
 	})
 	if err != nil {
 		return nil, err

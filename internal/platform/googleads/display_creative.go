@@ -453,11 +453,10 @@ func displayCreativeStep(plan displayCreativePlan) string {
 // is appended to (#475).
 //
 // The suffix is " - Display Network", not " - Display": Demand Gen's ad group
-// (demandgen.go) has used the bare " - Display" since it was the Display channel, and
-// now that a real Display campaign exists under the same brief the two would compose
-// the SAME name byte for byte — defeating the name-based reconciliation both rely on.
-// Demand Gen's suffix is the one already attached to live campaigns, so this new
-// channel is the side that moves.
+// (demandgen.go) used the bare " - Display" until #781, from when it was the Display
+// channel, and with both channels under one brief the two would have composed the SAME
+// name byte for byte, indistinguishable in Google Ads reports. Demand Gen now says
+// " - Demand Gen"; this suffix stays, so the Display ad groups already created keep theirs.
 //
 // `sanitizeNamePart`, not a bare TrimSpace, for the reason campaign.go spells out: a
 // control character inside EventName survives a trim and strands a PAID campaign at

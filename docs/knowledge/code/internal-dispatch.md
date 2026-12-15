@@ -580,7 +580,7 @@ slugs contain none of its format, funnel or channel words. Because every name-ke
 name, slot 2 never meets slot 1's: a `DUPLICATE_CAMPAIGN_NAME` on slot 2 means a prior slot-2
 attempt (the partial names slot 2, with no id), the budget reuse after `DUPLICATE_NAME` looks up
 slot 2's budget name only, and `adoptExisting` searches slot 2's campaign name. The Demand Gen,
-Video and Display ad groups keep their event-named `<event> - Display` style names, which only
+Video and Display ad groups keep their event-named `<event> - Demand Gen` style names, which only
 need to be unique inside their own campaign. The ad, sitelink and extension URLs' `utm_campaign`
 last-resort fallback reads `CampaignInput.UTMCampaignFallback` (the bare brief id), not
 `NameSuffix`, so it does not move with the slot (unreachable from the dispatcher today, which

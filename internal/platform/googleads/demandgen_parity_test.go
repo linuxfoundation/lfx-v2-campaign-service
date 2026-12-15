@@ -293,7 +293,7 @@ func TestCreateDemandGenCampaign_SeveralAdsInTheSingleGroup(t *testing.T) {
 	if len(videos) != 2 {
 		t.Fatalf("sent %d video ad mutates, want 2", len(videos))
 	}
-	for i, want := range []string{`"name":"KubeCon Europe 2026 - Display - Cut A"`, `"name":"KubeCon Europe 2026 - Display - Cut B"`} {
+	for i, want := range []string{`"name":"KubeCon Europe 2026 - Demand Gen - Cut A"`, `"name":"KubeCon Europe 2026 - Demand Gen - Cut B"`} {
 		if !strings.Contains(string(videos[i]), want) {
 			t.Errorf("video ad %d body %s, want %s", i+1, videos[i], want)
 		}
@@ -349,7 +349,7 @@ func TestCreateDemandGenCampaign_SeveralAdsPartialOnTheSecond(t *testing.T) {
 		"googleAds:mutate": numberedVideoAds(1),
 	})
 	res, err := c.CreateDemandGenCampaign(context.Background(), severalAdsInput(base))
-	if err == nil || !strings.Contains(err.Error(), `video ad "KubeCon Europe 2026 - Display - Cut B" creation UNCONFIRMED`) {
+	if err == nil || !strings.Contains(err.Error(), `video ad "KubeCon Europe 2026 - Demand Gen - Cut B" creation UNCONFIRMED`) {
 		t.Fatalf("err = %v, want the second ad UNCONFIRMED", err)
 	}
 	if res == nil || res.AdID != "444" || len(res.AdGroups) != 1 || strings.Join(res.AdGroups[0].AdIDs, ",") != "444" {
@@ -421,7 +421,7 @@ func TestValidateDemandGenAds_Refusals(t *testing.T) {
 		}, "sets Ads beside Creative or VideoCreative"},
 		"group ads duplicate": {campaignKindDemandGen, func(in *CampaignInput) {
 			in.DemandGenAdGroups = []DemandGenAdGroup{{Name: "G", Ads: []DemandGenAd{ad("A"), ad("a")}}}
-		}, `in Demand Gen ad group "KubeCon Europe 2026 - Display | G"`},
+		}, `in Demand Gen ad group "KubeCon Europe 2026 - Demand Gen | G"`},
 	}
 	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
 	for name, tc := range cases {
@@ -434,11 +434,11 @@ func TestValidateDemandGenAds_Refusals(t *testing.T) {
 			}
 		})
 	}
-	// The 255 boundary: "KubeCon Europe 2026 - Display - " is 32 characters, so a 223-rune
+	// The 255 boundary: "KubeCon Europe 2026 - Demand Gen - " is 35 characters, so a 220-rune
 	// label composes exactly 255 and passes, and an image ad's longer name is not sent.
 	in := demandGenInput()
 	in.DemandGenAds = []DemandGenAd{
-		{Name: strings.Repeat("v", 223), VideoCreative: fullVideoCreative("https://cdn.example.org")},
+		{Name: strings.Repeat("v", 220), VideoCreative: fullVideoCreative("https://cdn.example.org")},
 		{Name: strings.Repeat("i", 240), Creative: fullCreative()},
 	}
 	if _, err := c.preflightCampaignKind(campaignKindDemandGen, in); err != nil {
@@ -460,7 +460,7 @@ func TestValidateDemandGenAdGroups_GroupAds(t *testing.T) {
 		t.Fatalf("preflight: %v", err)
 	}
 	ads := pf.demandGenGroups[0].ads
-	if len(ads) != 2 || ads[0].label != "One" || !ads[0].creative.present || ads[1].adName != "KubeCon Europe 2026 - Display | G - Two" || !ads[1].video.present {
+	if len(ads) != 2 || ads[0].label != "One" || !ads[0].creative.present || ads[1].adName != "KubeCon Europe 2026 - Demand Gen | G - Two" || !ads[1].video.present {
 		t.Errorf("ads = %+v", ads)
 	}
 }

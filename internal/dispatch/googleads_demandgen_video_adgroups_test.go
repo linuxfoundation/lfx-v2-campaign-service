@@ -122,6 +122,9 @@ func TestGoogleAds_DemandGenVideoAndAdGroupRefusalsArePreCreate(t *testing.T) {
 		{"unlisted call to action", `"channel":"demand-gen",` + strings.Replace(video, `"businessName":"LF"`, `"businessName":"LF","callToAction":"REGISTER"`, 1), "is not one this client accepts"},
 		{"ad groups on display", `"channel":"display","demandGenAdGroups":[{"name":"A",` + video + `}]`, "Demand Gen ad groups are not supported on"},
 		{"duplicate group names", `"channel":"demand-gen","demandGenAdGroups":[{"name":"A","videoCreative":` + video[len(`"demandGenVideoCreative":`):] + `},{"name":"a","videoCreative":` + video[len(`"demandGenVideoCreative":`):] + `}]`, "is used more than once"},
+		// #781: the single group's name is mapped, and refused off Demand Gen and beside the list.
+		{"single group name on search", `"demandGenAdGroupName":"Prospecting"`, "DemandGenAdGroupName is not supported on Search"},
+		{"single group name beside the list", `"channel":"demand-gen","demandGenAdGroupName":"Prospecting","demandGenAdGroups":[{"name":"A","videoCreative":` + video[len(`"demandGenVideoCreative":`):] + `}]`, "which DemandGenAdGroups replaces"},
 		{"foreign group audience", `"channel":"demand-gen","demandGenAdGroups":[{"name":"A","audience":"customers/9999999999/audiences/4","videoCreative":` + video[len(`"demandGenVideoCreative":`):] + `}]`, "belongs to customer \"9999999999\""},
 	}
 	for _, tc := range cases {
