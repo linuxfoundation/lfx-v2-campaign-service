@@ -53,8 +53,9 @@ func TestSearchMetaTargetingOptions_MapsEveryField(t *testing.T) {
 	if d.got != (model.MetaTargetingQuery{Kind: "interest", Query: "kube"}) {
 		t.Errorf("dispatcher query = %+v", d.got)
 	}
-	if d.deadline.IsZero() || d.deadline.Sub(start) > metaTargetingSearchCallTimeout+time.Second {
-		t.Errorf("deadline = %v, want about %v from now", d.deadline, metaTargetingSearchCallTimeout)
+	// An interest search sends two requests (#795), so it gets twice the one-request budget.
+	if left := d.deadline.Sub(start); d.deadline.IsZero() || left <= metaTargetingSearchCallTimeout || left > metaInterestSearchCallTimeout+time.Second {
+		t.Errorf("deadline = %v, want about %v from now", d.deadline, metaInterestSearchCallTimeout)
 	}
 	b, _ := json.Marshal(res)
 	const want = `{"Type":"interest","Options":[{"ID":"6003","Name":"Kubernetes","Path":["Interests","Tech"],"Description":"Container orchestration","AudienceSizeLowerBound":10,"AudienceSizeUpperBound":20,"Coverage":null,"LocationType":null,"CountryCode":null,"Region":null},` +
@@ -111,5 +112,18 @@ func TestSearchMetaTargetingOptions_ClassifiesErrors(t *testing.T) {
 				t.Fatalf("err = %T %v, want %T without the query", err, err, tc.want)
 			}
 		})
+	}
+}
+
+// Only the interest search, which also sends the validation read (#795), gets the longer deadline.
+func TestMetaTargetingSearchTimeout(t *testing.T) {
+	for kind, want := range map[string]time.Duration{
+		"interest": metaInterestSearchCallTimeout,
+		"behavior": metaTargetingSearchCallTimeout,
+		"locale":   metaTargetingSearchCallTimeout,
+	} {
+		if got := metaTargetingSearchTimeout(kind); got != want {
+			t.Errorf("metaTargetingSearchTimeout(%q) = %v, want %v", kind, got, want)
+		}
 	}
 }

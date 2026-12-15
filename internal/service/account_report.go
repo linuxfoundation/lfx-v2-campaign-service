@@ -217,10 +217,12 @@ func (o *Orchestrator) readReportedAccountCampaigns(ctx context.Context, project
 		read.Rows = filterMonitorRows(read.Rows, scopeIDs)
 	}
 	if accountWide {
-		read.Rows = keepEnabledAccountWideRows(platform, read.Rows)
+		read.Rows, read.AccountTotals = filterAccountWideRead(ctx, platform, projectID, read.Rows, read.AccountTotals, false)
 		if err := o.labelRecordedProjects(ctx, platform, accountID, read.Rows); err != nil {
 			return nil, err
 		}
+	} else {
+		read.AccountTotals = nil // the account-wide read's alone, as on the live read
 	}
 	return read, nil
 }
@@ -391,6 +393,10 @@ func (o *Orchestrator) refreshAccountReport(callCtx, ctx context.Context, reader
 	return nil
 }
 
+// AccountTotalsSourceReport is the account-wide read's totals source on a report-backed platform
+// (Microsoft Ads, X): every row of the finished report (#784).
+const AccountTotalsSourceReport = "account_report"
+
 // mergeAccountReport fills each live campaign's metrics from the snapshot's finished report.
 //
 // The live list decides WHICH campaigns appear: a campaign deleted since the report finished is
@@ -425,8 +431,13 @@ func mergeAccountReport(campaigns []model.AccountCampaignMetrics, snap *model.Ac
 		out.MetricsWindowStart, out.MetricsWindowEnd = &ws, &we
 	}
 	byID := make(map[string]model.AccountReportRow, len(snap.Ready.Rows))
+	// The report is scoped to the account, so its rows are the account's whole delivery in the
+	// window, whatever each campaign's status now, including campaigns the live list does not
+	// return (#784).
+	out.AccountTotals = &model.AccountDeliveryTotals{Source: AccountTotalsSourceReport}
 	for _, r := range snap.Ready.Rows {
 		byID[r.PlatformCampaignID] = r
+		out.AccountTotals.Add(r.Spend, r.Impressions, r.Clicks, r.Conversions)
 	}
 	for _, c := range campaigns {
 		// Absent from a finished ACCOUNT-scoped report means the campaign served nothing in the

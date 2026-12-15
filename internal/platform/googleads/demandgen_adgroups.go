@@ -41,7 +41,7 @@ const maxDemandGenAdGroups = 5
 type DemandGenAdGroup struct {
 	// Name labels the group. It is sanitized like every other name part. On a convention-named
 	// campaign it is the whole ad group name (#766); otherwise it is appended to the campaign's
-	// ad group name ("<event> - Display | <Name>"), as on the Search ad-group list
+	// ad group name ("<event> - Demand Gen | <Name>"; "- Display" before #781), as on the Search ad-group list
 	// (namedAdGroupName); two names equal under simple case folding (adGroupNameKey, as
 	// on the Search and Display lists) are refused, because Google refuses
 	// DUPLICATE_ADGROUP_NAME only after the earlier groups exist.

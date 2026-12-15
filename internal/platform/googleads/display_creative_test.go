@@ -338,11 +338,10 @@ func TestDisplayAdGroupName(t *testing.T) {
 		t.Errorf("displayAdGroupName = %q, want one naming the channel", got)
 	}
 
-	// The reason the suffix is " - Display Network" and not " - Display": Demand Gen
-	// composes its ad group name the same way off the same EventName, and both channels
-	// can now sit under one brief. Equal names defeat the name-based reconciliation
-	// each relies on, so this inequality is the assertion that matters — a later
-	// "simplify the suffix" edit has to fail here rather than in production.
+	// Demand Gen composes its ad group name the same way off the same EventName, and both
+	// channels can sit under one brief. Equal names would make the two channels' ad groups
+	// indistinguishable in Google Ads reports, so this inequality is the assertion that
+	// matters — a later "simplify the suffix" edit has to fail here rather than in production.
 	// Both sides come from the PRODUCTION compositions. A local literal for the Demand Gen
 	// half would keep passing if demandgen.go's own suffix moved, which is the half of the
 	// collision this test cannot see from here.

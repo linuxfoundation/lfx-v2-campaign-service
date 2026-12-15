@@ -35,8 +35,8 @@ var _ service.MetaTargetingSearcher = (*MetaDispatcher)(nil)
 // query, so the cache serves a repeated identical search, not the next keystroke. Behaviors are a
 // browse of the whole class (Meta ignores q), so the class is read once per TTL and every query is
 // filtered from it locally. What bounds the spend otherwise is the 2-character floor, the caller's
-// debounce, and the client sending each request once, so a throttle fails fast (503) instead of
-// being retried. called is false for a cache hit and for every local refusal.
+// debounce, and the client sending each request once (an interest search sends its validation read
+// too, #795), so a throttle fails fast (503) instead of being retried. called is false for a cache hit and for every local refusal.
 //
 // The query is the operator's free text and is never logged.
 func (d *MetaDispatcher) SearchMetaTargeting(ctx context.Context, projectID string, platform model.Provider, q model.MetaTargetingQuery) (_ []model.MetaTargetingOption, called bool, _ error) {

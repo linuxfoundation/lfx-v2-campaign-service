@@ -8,7 +8,9 @@ import "testing"
 func TestCampaignNameTerm(t *testing.T) {
 	cases := []struct{ name, in, want string }{
 		{"pipes become underscores, spaces hyphens", "Events | KubeCon Japan 2026 | APAC | Conversions", "events_kubecon-japan-2026_apac_conversions"},
-		{"a plus stays for the encoder to escape", "Events | KubeCon + CloudNativeCon NA 2027 | NA", "events_kubecon-+-cloudnativecon-na-2027_na"},
+		{"a plus is dropped, leaving one hyphen", "Events | KubeCon + CloudNativeCon NA 2027 | NA", "events_kubecon-cloudnativecon-na-2027_na"},
+		{"an ampersand is dropped, attached or spaced", "Events | Open Source & AI Summit | R&D", "events_open-source-ai-summit_r-d"},
+		{"a name of only dropped characters is empty", " + & ", ""},
 		{"runs of whitespace fold to one hyphen", "  Open   Source\tSummit  ", "open-source-summit"},
 		{"empty stays empty", "", ""},
 	}

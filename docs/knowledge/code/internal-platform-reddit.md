@@ -619,8 +619,13 @@ are `Retry-After` and `X-Ratelimit-*` only, numeric values only (`rateLimitHeade
 when Reddit's error envelope has them, by `(reddit error code <code>; refused fields: <f1>, <f2>)`
 (`apiError.Reason`, `safeErrorReason`). The code and each field name must match an identifier
 shape (`redditErrorCodeRe`, `redditErrorFieldRe`); anything else is dropped, at most
-`redditErrorMaxFields` (8) names are kept, and no message is ever included, because Reddit's
-messages can echo request values such as a `destination_url` query. So a refused campaign POST now
+`redditErrorMaxFields` (8) names are kept, and messages are left out, because Reddit's
+messages can echo request values such as a `destination_url` query. The exception (#794): the
+message of a refused enum field (`redditEnumErrorFields`: `objective`, `optimization_goal`,
+`bid_strategy`, `bid_type`, `goal_type`) is added as `<field>: <message>` when it matches
+`redditErrorMessageRe` (words and `.,;: -`, at most 160 characters; no `/`, `?`, `=`, `@`,
+quote or bracket), and only while the whole reason stays within the 600 characters
+`domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. So a refused campaign POST now
 says which field Reddit refused without exposing the body. `apiError` also implements
 `domain.UpstreamReasonCarrier`, so `DispatchFailureMessage` puts the same reason in the async job
 error: `reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) …`
@@ -1174,7 +1179,11 @@ after resolution are dropped.
 
 Both return a `domain.PreflightRefusal` naming the 1-based entry for a value Reddit does not offer
 (an unknown community, an unknown or blank interest, or a name two interests share), and for a
-list over its cap (100 communities, 200 interests). A community entry counts the caller's list
+list over its cap (100 communities, 200 interests). Since #792 every community Reddit does not
+list is named in one refusal (`entry 9 ("cncf") and entry 10 ("containerization") are not
+targetable Reddit communities`; one entry keeps the singular wording), so the operator fixes them
+all before resubmitting. Each keeps the `entry N (value)` form self-serve matches before showing
+the refusal. A community entry counts the caller's list
 as sent: `NormalizeSubredditEntries` carries each kept name's original position. A lookup that
 fails or cannot be believed is a plain error: a body identityjson rejects, a missing data list, an
 entry without a name or id, a repeated interest id, or a walk still paging at the cap. The

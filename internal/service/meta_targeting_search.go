@@ -36,6 +36,19 @@ const opSearchMetaTargeting = "search_meta_targeting"
 // while the operator types, so a slow Meta is better answered 503 now than after they typed on.
 const metaTargetingSearchCallTimeout = 10 * time.Second
 
+// metaInterestSearchCallTimeout bounds an interest search, which sends TWO requests in sequence:
+// the search and its validation read (#795, keepTargetableInterests). Each keeps the one-request
+// budget, so a search that fit before the validation read was added still fits.
+const metaInterestSearchCallTimeout = 2 * metaTargetingSearchCallTimeout
+
+// metaTargetingSearchTimeout is the deadline for one search of this kind.
+func metaTargetingSearchTimeout(kind string) time.Duration {
+	if kind == meta.TargetingSearchInterest {
+		return metaInterestSearchCallTimeout
+	}
+	return metaTargetingSearchCallTimeout
+}
+
 // ReadMetaTargeting runs a Meta targeting search through the platform's dispatcher. A pure read;
 // nothing is persisted.
 func (o *Orchestrator) ReadMetaTargeting(ctx context.Context, projectID string, platform model.Provider, q model.MetaTargetingQuery) ([]model.MetaTargetingOption, error) {
@@ -47,7 +60,7 @@ func (o *Orchestrator) ReadMetaTargeting(ctx context.Context, projectID string, 
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", ErrTargetingLookupUnsupported, platform)
 	}
-	callCtx, cancel := context.WithTimeout(ctx, metaTargetingSearchCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, metaTargetingSearchTimeout(q.Kind))
 	defer cancel()
 	start := time.Now()
 	rows, called, err := s.SearchMetaTargeting(callCtx, projectID, platform, q)

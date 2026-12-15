@@ -1326,29 +1326,37 @@ type AccountMonitorScopeConflictError struct {
 }
 
 type AccountMonitorTotals struct {
-	// Spend over the window, summed over the returned campaigns.
+	// Spend over the window, summed over the returned campaigns. With
+	// scope=account, the ad account's whole spend in the window: every campaign
+	// that delivered, whatever its status now, including campaigns the
+	// enabled-only campaigns array leaves out.
 	Spend float64
-	// Impressions over the window, summed over the returned campaigns.
+	// Impressions over the window, summed over the returned campaigns. With
+	// scope=account, the ad account's whole delivery in the window, as for spend.
 	Impressions int64
-	// Clicks over the window, summed over the returned campaigns.
+	// Clicks over the window, summed over the returned campaigns. With
+	// scope=account, the ad account's whole delivery in the window, as for spend.
 	Clicks int64
 	// Conversions over the window, summed over the returned campaigns that
-	// reported a conversion measurement. ABSENT when none of them did — not a
-	// measured 0.
+	// reported a conversion measurement. With scope=account, over every campaign
+	// on the account that did. ABSENT when none of them did — not a measured 0.
 	Conversions *float64
-	// How many campaigns the totals reflect: the length of the campaigns array
-	// these totals sum.
+	// The length of the campaigns array. Without scope it is how many campaigns
+	// the totals sum; with scope=account the delivery totals cover the whole
+	// account and can include campaigns not counted here.
 	CampaignCount int
-	// How many of the campaign_count campaigns have fetch_failed=true. The totals
-	// include those rows at what they carry — zero, or partial delivery, for a row
-	// whose metrics could not be fully read — so a non-zero value means the totals
-	// may UNDERSTATE the returned campaigns, by up to this many campaigns'
-	// delivery. An upper bound rather than an exact count of rows missing from the
-	// sum: fetch_failed also marks a row whose budget or flight alone was
-	// unreadable while its metrics were read and summed. pacing_unknown=true alone
-	// does not count a row (every fetch_failed row also has it, but most
-	// pacing_unknown rows were read in full). 0 means every campaign in the sum
-	// was fully read.
+	// With scope=account: how many campaigns on the account had delivery the
+	// totals could not fully read, so a non-zero value means the totals may
+	// UNDERSTATE the account. Otherwise: how many of the campaign_count campaigns
+	// have fetch_failed=true. The totals include those rows at what they carry —
+	// zero, or partial delivery, for a row whose metrics could not be fully read —
+	// so a non-zero value means the totals may UNDERSTATE the returned campaigns,
+	// by up to this many campaigns' delivery. An upper bound rather than an exact
+	// count of rows missing from the sum: fetch_failed also marks a row whose
+	// budget or flight alone was unreadable while its metrics were read and
+	// summed. pacing_unknown=true alone does not count a row (every fetch_failed
+	// row also has it, but most pacing_unknown rows were read in full). 0 means
+	// every campaign in the sum was fully read.
 	UnmeasuredCampaigns int
 }
 

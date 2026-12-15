@@ -1346,7 +1346,7 @@ carries `LocationType`, `CountryCode` and `Region` for the picker's label. `Norm
 characters) is shared with the service layer. Rows keep a numeric id (`graphID`: string or number)
 and a non-blank name, drop a behavior row of another `type`, de-duplicate by id, read a negative size
 as absent and a work position's `subtext` as its description. The request is sent ONCE
-(`c.do(..., false)`), so a throttle is not retried. Every failure is a `targetingSearchError` whose
+(`c.do(..., false)`), so a throttle is not retried. An `interest` search then reads `adinterestvalid` once for the page's ids (`keepTargetableInterests`, #795) and drops, counted in `dropped`, every row Meta answers `valid` false: Meta's search offers some interests its own validation refuses (Kubernetes, `164167310623435`, on 15 Dec 2026), which `checkInterests` then refused at create. The validation read is sent once too (`readInterestValidation(..., false)`; `checkInterests` passes `true` and keeps its throttle retry), and a failed read fails the search, so no unfiltered page is answered or cached. An id the read answers no row for is kept, since `checkInterests` still guards the create. `checkInterests` and the search share `readInterestValidation`. Every failure is a `targetingSearchError` whose
 message names only the kind and a fixed class (HTTP status and Graph code, throttle, unreadable
 answer, timeout), with the chain kept for classification and the query cut off every
 `APIError.Path`, `transportError.Path` and `url.Error.URL` in it (`scrubTargetingSearchError`). The

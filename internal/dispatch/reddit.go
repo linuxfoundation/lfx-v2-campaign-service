@@ -965,7 +965,10 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 	if err != nil {
 		return nil, err
 	}
-	rows, currency, lerr := client.ListAccountCampaignsIn(ctx, accountID, days, withCurrency, only)
+	// Resolved once and reported on the read, so the account-wide totals read the same days
+	// (ReadAccountDeliveryTotals, #784).
+	window := client.MonitorWindow(days)
+	rows, currency, lerr := client.ListAccountCampaignsInWindow(ctx, accountID, window, withCurrency, only)
 	if lerr != nil {
 		// Defense in depth only: reachable if ListAccountCampaignsIn's own shape check ever
 		// diverges from ValidateAccountID's above it.
@@ -1007,7 +1010,24 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 			FailureClass: r.FailureClass,
 		})
 	}
-	return &model.AccountMonitorRead{Rows: out, Currency: currency}, nil
+	return &model.AccountMonitorRead{Rows: out, Currency: currency, Window: &window}, nil
+}
+
+var _ service.AccountDeliveryTotalsReader = (*RedditDispatcher)(nil)
+
+// ReadAccountDeliveryTotals implements service.AccountDeliveryTotalsReader for the account-wide
+// monitor (#784): one unfiltered account report over window, the one the account read reported
+// (reddit.Client.ReadAccountDeliveryTotals), because the account read reports only on ACTIVE and
+// PAUSED campaigns. Same guards and credential as readAccountMonitor.
+func (d *RedditDispatcher) ReadAccountDeliveryTotals(ctx context.Context, projectID string, platform model.Provider, accountID string, window model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
+	if err := reddit.ValidateAccountID(accountID); err != nil {
+		return nil, fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, err)
+	}
+	client, err := d.resolveMonitorClient(ctx, projectID, platform, accountID)
+	if err != nil {
+		return nil, err
+	}
+	return client.ReadAccountDeliveryTotals(ctx, accountID, window)
 }
 
 // resolveMonitorClient resolves the Reddit credential for the account-monitor read of accountID

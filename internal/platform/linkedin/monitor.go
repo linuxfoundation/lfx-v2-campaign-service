@@ -118,24 +118,47 @@ func (c *Client) ListAccountCampaigns(ctx context.Context, accountID string, day
 // on every row whose budget named a currency: one account has one currency, so the list cannot be
 // trusted to say which budgets are in the spend's. None of these fails the read.
 func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, string, error) {
+	rows, currency, _, err := c.ListAccountCampaignsWithTotals(ctx, accountID, days)
+	return rows, currency, err
+}
+
+// AccountTotalsSourceAnalyticsPivot names the LinkedIn account-wide totals' source (#784): the
+// whole Ad Analytics pivot=CAMPAIGN read.
+const AccountTotalsSourceAnalyticsPivot = "linkedin_analytics_pivot"
+
+// ListAccountCampaignsWithTotals is ListAccountCampaignsWithCurrency plus the account's whole
+// delivery over the window, at no extra call (#784). The campaign list asks only for ACTIVE and
+// PAUSED campaigns, but the Ad Analytics pivot=CAMPAIGN read is filtered by the account alone, so
+// it holds every campaign that delivered in the window: a COMPLETED or ARCHIVED one too, whose
+// metrics the rows never carry. The totals sum that whole map. An element whose
+// costInLocalCurrency would not parse adds its impressions and clicks but no spend, and is
+// counted in Unmeasured.
+func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID string, days int) ([]AccountCampaignRow, string, *model.AccountDeliveryTotals, error) {
 	// Same guard client.go:654 and targeting.go apply before interpolating an account/campaign
 	// id into a URN or path: the Goa design layer's Pattern(`^[0-9]+$`) already rejects a
 	// malformed id at the HTTP boundary, but this dispatcher method is also reachable directly
 	// (e.g. from tests or a future non-HTTP caller), so it re-checks rather than trusting the
 	// caller.
 	if err := ValidateAccountID(accountID); err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	campaigns, budgetCurrency, err := c.fetchAccountCampaignList(ctx, accountID)
 	mismatch := budgetCurrency.disagree()
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
 	}
 	end := c.now().UTC()
 	start := end.AddDate(0, 0, -(days - 1))
 	metricsByID, err := c.fetchAccountCampaignAnalytics(ctx, accountID, start, end)
 	if err != nil {
-		return nil, "", err
+		return nil, "", nil, err
+	}
+	totals := &model.AccountDeliveryTotals{Source: AccountTotalsSourceAnalyticsPivot}
+	for _, m := range metricsByID {
+		totals.Add(m.Spend, m.Impressions, m.Clicks, m.Conversions)
+		if m.FetchFailed {
+			totals.Unmeasured++
+		}
 	}
 
 	out := make([]AccountCampaignRow, 0, len(campaigns))
@@ -171,7 +194,7 @@ func (c *Client) ListAccountCampaignsWithCurrency(ctx context.Context, accountID
 		out = append(out, row)
 	}
 	c.fillSpendBeforeWindow(ctx, accountID, out, start)
-	return out, budgetCurrency.code(), nil
+	return out, budgetCurrency.code(), totals, nil
 }
 
 // fillSpendBeforeWindow sets SpendBeforeWindow on every row that is a lifetime budget with a
@@ -617,6 +640,45 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 	return out, nil
 }
 
+// AccountCurrency is the ad account's ISO 4217 currency from GET /adAccounts/{id} (its
+// documented `currency` field), for the account-wide monitor's totals when no listed campaign's
+// budget names one (#784): the analytics read carries amounts but no currency code. One single,
+// non-retried read. "" with a nil error when the answer names no well-formed code; an answer
+// that identityjson refuses, or that names another account, is an error, since its currency
+// cannot be believed.
+//
+// No error it returns names the account (#788 review): the service logs a failed currency read
+// verbatim, and the monitor's logs leave account ids out. The request path is reported as the
+// literal "adAccounts/{id}", the way the analytics read reports "adAnalytics" rather than its
+// URN-bearing query, and a malformed id is refused without quoting it.
+func (c *Client) AccountCurrency(ctx context.Context, accountID string) (string, error) {
+	if !accountIDRE.MatchString(accountID) {
+		return "", fmt.Errorf("read ad account currency: %w", ErrInvalidAccountID)
+	}
+	var raw json.RawMessage
+	if err := c.doMonitorRead(ctx, "adAccounts/"+accountID, "adAccounts/{id}", nil, "", &raw); err != nil {
+		return "", fmt.Errorf("read ad account currency: %w", err)
+	}
+	if identityjson.Check(raw) != nil {
+		return "", fmt.Errorf("read ad account currency: the response repeats a key")
+	}
+	var el struct {
+		ID       flexibleID      `json:"id"`
+		Currency json.RawMessage `json:"currency"`
+	}
+	if err := json.Unmarshal(raw, &el); err != nil {
+		return "", fmt.Errorf("read ad account currency: response is not an ad account of the expected shape")
+	}
+	if el.ID.String() != accountID {
+		return "", fmt.Errorf("read ad account currency: the response names another account")
+	}
+	var code string
+	if len(el.Currency) == 0 || json.Unmarshal(el.Currency, &code) != nil {
+		return "", nil
+	}
+	return model.NormalizeCurrencyCode(code), nil
+}
+
 // parseUSDAmount parses a LinkedIn budget "amount" decimal string (e.g. "150.00") to a
 // float64. ok=false means s was non-empty but failed to parse — an upstream-data failure,
 // not a legitimate zero, mirroring the costInLocalCurrency fix above (round-19 review) and the
@@ -640,9 +702,15 @@ func parseUSDAmount(s string) (amount float64, ok bool) {
 // retry on 429, matching this port's general "single read, no special-cased backoff for a
 // monitor view" scope (the write paths keep doRequest's full retry discipline).
 func (c *Client) doMonitorGET(ctx context.Context, path string, query map[string]string, out any) error {
+	return c.doMonitorRead(ctx, path, path, query, "FINDER", out)
+}
+
+// doMonitorRead is doMonitorGET with the Rest.li method header the caller names: FINDER for the
+// finders above, "" (no header) for a plain GET of one entity by key.
+func (c *Client) doMonitorRead(ctx context.Context, path, errPath string, query map[string]string, restliMethod string, out any) error {
 	u, err := url.Parse(c.baseURL + "/" + path)
 	if err != nil {
-		return fmt.Errorf("parse url: %w", err)
+		return fmt.Errorf("linkedin GET %s: the request URL would not parse", errPath) // url.Error quotes the URL
 	}
 	// buildRawQuery (client.go) leaves preEncodedParams (e.g. "search") unescaped so a
 	// Rest.li nested literal's structural characters reach LinkedIn verbatim — see its
@@ -658,36 +726,38 @@ func (c *Client) doMonitorGET(ctx context.Context, path string, query map[string
 
 	req, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return fmt.Errorf("new request: %w", err)
+		return fmt.Errorf("linkedin GET %s: the request could not be built", errPath) // its error can quote the URL
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("LinkedIn-Version", c.apiVersion)
 	req.Header.Set("X-RestLi-Protocol-Version", "2.0.0")
-	req.Header.Set("X-Restli-Method", "FINDER")
+	if restliMethod != "" {
+		req.Header.Set("X-Restli-Method", restliMethod)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return &transportError{Method: "GET", Path: path, Err: redactHTTPDoError(err)}
+		return &transportError{Method: "GET", Path: errPath, Err: redactHTTPDoError(err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
-		return &transportError{Method: "GET", Path: path, Err: redactBodyReadError(err)}
+		return &transportError{Method: "GET", Path: errPath, Err: redactBodyReadError(err)}
 	}
 	// See fetchAccountCampaignAnalyticsRaw's identical check above for why the +1 sentinel
 	// must be rejected here rather than silently decoded from its truncated prefix.
 	if int64(len(body)) > maxResponseBytes {
-		return &transportError{Method: "GET", Path: path, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBytes)}
+		return &transportError{Method: "GET", Path: errPath, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBytes)}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if ce := c.expiredCredentialsError(resp.StatusCode, string(body), http.MethodGet); ce != nil {
 			return ce
 		}
-		return &apiError{StatusCode: resp.StatusCode, Method: "GET", Path: path}
+		return &apiError{StatusCode: resp.StatusCode, Method: "GET", Path: errPath}
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return &transportError{Method: "GET", Path: path, Err: fmt.Errorf("decode response: malformed JSON (%d bytes)", len(body))}
+		return &transportError{Method: "GET", Path: errPath, Err: fmt.Errorf("decode response: malformed JSON (%d bytes)", len(body))}
 	}
 	return nil
 }

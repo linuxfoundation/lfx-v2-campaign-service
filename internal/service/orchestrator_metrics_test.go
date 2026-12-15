@@ -283,6 +283,15 @@ func (d upstreamCapableDispatcher) ReadAccountCurrency(context.Context, string, 
 	return "USD", nil
 }
 
+// ReadAccountDeliveryTotals implements AccountDeliveryTotalsReader so this fake drives the
+// account-wide monitor's best-effort account-level totals read (#784).
+func (d upstreamCapableDispatcher) ReadAccountDeliveryTotals(context.Context, string, model.Provider, string, model.MonitorWindow) (*model.AccountDeliveryTotals, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.AccountDeliveryTotals{Source: "test"}, nil
+}
+
 func (d upstreamCapableDispatcher) SubmitAccountReport(context.Context, string, model.Provider, string, int) (*model.AccountReportSubmission, error) {
 	if d.err != nil {
 		return nil, d.err
@@ -1078,6 +1087,21 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 					panic("upstreamCapableDispatcher must implement AccountCurrencyReader")
 				}
 				o.readAccountCurrency(ctx, ctx, r, reportKey(platform))
+				return nil
+			},
+			absorbsPlatformError: true,
+		},
+		{
+			// Absorbs the platform error by design: a failed account-level totals read leaves the
+			// account-wide totals to the listed rows and never fails the monitor (#784).
+			name: "read account delivery totals",
+			op:   opReadAccountDeliveryTotals,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				r, ok := o.dispatchers[platform].(AccountDeliveryTotalsReader)
+				if !ok {
+					panic("upstreamCapableDispatcher must implement AccountDeliveryTotalsReader")
+				}
+				o.readAccountDeliveryTotals(ctx, ctx, r, platform, "p1", "acct-1", model.NewMonitorWindow(time.Now(), 30))
 				return nil
 			},
 			absorbsPlatformError: true,

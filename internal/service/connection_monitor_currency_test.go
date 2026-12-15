@@ -200,7 +200,7 @@ func TestReadAccountCampaignMetrics_NormalizesCurrency(t *testing.T) {
 // rather than trusting every caller to have normalized it.
 func TestBuildAccountMonitor_Currency(t *testing.T) {
 	for in, want := range map[string]string{"EUR": "EUR", "": "<absent>", "eur": "<absent>", "EURO": "<absent>"} {
-		if got := currencyOf(buildAccountMonitor("a", 30, nil, nil, in)); got != want {
+		if got := currencyOf(buildAccountMonitor("a", 30, nil, nil, in, nil)); got != want {
 			t.Errorf("buildAccountMonitor(currency %q) = %s, want %s", in, got, want)
 		}
 	}

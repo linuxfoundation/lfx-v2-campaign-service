@@ -1337,20 +1337,23 @@ var AccountMonitorActionItem = Type("account-monitor-action-item", func() {
 })
 
 // AccountMonitorTotals is the aggregate reported next to the per-campaign rows —
-// see model.AccountMonitorTotals. Always the sum of the campaigns array in the same response,
-// on every platform, so the aggregate and the list can never describe different populations.
+// see model.AccountMonitorTotals. On a project-scoped read (no scope) it is the sum of the
+// campaigns array in the same response, on every platform. On the account-wide read
+// (scope=account) the delivery figures are the account's whole delivery in the window (#784):
+// that read lists only the campaigns enabled now (#751), and its KPI strip must still match the
+// platform's own UI for the account, so spend from a paused or completed campaign stays in it.
 var AccountMonitorTotals = Type("account-monitor-totals", func() {
-	Attribute("spend", Float64, "Spend over the window, summed over the returned campaigns.", func() { Example(6090.0) })
-	Attribute("impressions", Int64, "Impressions over the window, summed over the returned campaigns.", func() { Example(184200) })
-	Attribute("clicks", Int64, "Clicks over the window, summed over the returned campaigns.", func() { Example(11420) })
+	Attribute("spend", Float64, "Spend over the window, summed over the returned campaigns. With scope=account, the ad account's whole spend in the window: every campaign that delivered, whatever its status now, including campaigns the enabled-only campaigns array leaves out.", func() { Example(6090.0) })
+	Attribute("impressions", Int64, "Impressions over the window, summed over the returned campaigns. With scope=account, the ad account's whole delivery in the window, as for spend.", func() { Example(184200) })
+	Attribute("clicks", Int64, "Clicks over the window, summed over the returned campaigns. With scope=account, the ad account's whole delivery in the window, as for spend.", func() { Example(11420) })
 	// Not required, for the same reason the per-campaign conversions attribute is not: absent
 	// is the honest answer when no row in the sum measured conversions, and a 0 there would be
 	// the aggregate restating a measurement none of the rows made.
-	Attribute("conversions", Float64, "Conversions over the window, summed over the returned campaigns that reported a conversion measurement. ABSENT when none of them did — not a measured 0.", func() { Example(212.5) })
-	Attribute("campaign_count", Int, "How many campaigns the totals reflect: the length of the campaigns array these totals sum.", func() { Example(2) })
+	Attribute("conversions", Float64, "Conversions over the window, summed over the returned campaigns that reported a conversion measurement. With scope=account, over every campaign on the account that did. ABSENT when none of them did — not a measured 0.", func() { Example(212.5) })
+	Attribute("campaign_count", Int, "The length of the campaigns array. Without scope it is how many campaigns the totals sum; with scope=account the delivery totals cover the whole account and can include campaigns not counted here.", func() { Example(2) })
 	// Required and never omitted: 0 is a statement ("every row was read"), not an absence. A
 	// count rather than a boolean so a renderer can say how much of the sum is missing.
-	Attribute("unmeasured_campaigns", Int, "How many of the campaign_count campaigns have fetch_failed=true. The totals include those rows at what they carry — zero, or partial delivery, for a row whose metrics could not be fully read — so a non-zero value means the totals may UNDERSTATE the returned campaigns, by up to this many campaigns' delivery. An upper bound rather than an exact count of rows missing from the sum: fetch_failed also marks a row whose budget or flight alone was unreadable while its metrics were read and summed. pacing_unknown=true alone does not count a row (every fetch_failed row also has it, but most pacing_unknown rows were read in full). 0 means every campaign in the sum was fully read.", func() {
+	Attribute("unmeasured_campaigns", Int, "With scope=account: how many campaigns on the account had delivery the totals could not fully read, so a non-zero value means the totals may UNDERSTATE the account. Otherwise: how many of the campaign_count campaigns have fetch_failed=true. The totals include those rows at what they carry — zero, or partial delivery, for a row whose metrics could not be fully read — so a non-zero value means the totals may UNDERSTATE the returned campaigns, by up to this many campaigns' delivery. An upper bound rather than an exact count of rows missing from the sum: fetch_failed also marks a row whose budget or flight alone was unreadable while its metrics were read and summed. pacing_unknown=true alone does not count a row (every fetch_failed row also has it, but most pacing_unknown rows were read in full). 0 means every campaign in the sum was fully read.", func() {
 		Minimum(0)
 		// 0, not a non-zero count: no campaign row in any monitor method's example
 		// (design/account_monitor_examples.go) has fetch_failed=true, so any other value here

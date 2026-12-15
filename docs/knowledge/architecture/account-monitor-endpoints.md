@@ -259,7 +259,7 @@ comments come out with each fix.
 | Google/Reddit's local pacing literals rather than a shared constant | `linuxfoundation/lfx-self-serve#3019` | **Fixed** — one shared `pacingLabelFor` |
 | Reddit's hardcoded `conversions: 0` in its rule input | `linuxfoundation/lfx-self-serve#3020` | **Fixed** — absent, not a measured 0, on the row **and** in the account totals |
 | Reddit's underspend threshold/label mismatch (fires at `<40`, labeled `<50`) | `linuxfoundation/lfx-self-serve#3021` | **Fixed** — the alert is keyed off the label |
-| Reddit's account totals from an independent upstream call rather than a row sum | `linuxfoundation/lfx-self-serve#3022` | **Fixed** — every platform sums its rows |
+| Reddit's account totals from an independent upstream call rather than a row sum | `linuxfoundation/lfx-self-serve#3022` | **Fixed** — every platform sums its rows on the project-scoped read; the account-wide read takes an account-level figure (#784) |
 
 **LinkedIn's "No ad creatives" (#693, off).** The BFF's first LinkedIn action-item branch, a HIGH
 "No ad creatives — campaign cannot deliver" for an ACTIVE campaign with zero creatives, was left out
@@ -731,7 +731,8 @@ response is filtered, and the report's `metrics_as_of`, window and
 `scope=account` on the five scoped monitors skips the project scope, and on
 Microsoft (which has no project scope) selects the same view (#751): every
 campaign ENABLED now on the account comes back, whether or not it served in the
-window, with rules and totals over all of them (Google Ads still hides the
+window, with rules over all of them and totals over the whole account (#784,
+below) (Google Ads still hides the
 operator's "zz" scratch campaigns), and
 each row carries `recorded_project_id` from
 `CampaignRepository.RecordedCampaignOwners`. Of the rows recording the id
@@ -768,6 +769,54 @@ Microsoft's `scope=account` is admitted exactly as on the other platforms, and i
 labels are ranked by `MicrosoftDispatcher.MonitorProvenanceOf`
 (`microsoftCreationAccountID`): Microsoft campaign ids are unique only within an
 account, so a same-id record from another account never labels the row.
+
+**Totals cover the whole account (#784).** The list stays enabled-only, but on
+14 Dec 2026 Misha decided that the account-wide KPI totals cover all of the
+account's delivery in the window, whatever each campaign's status now, so they
+match the platform's own UI. (Prod case: LinkedIn LF Events, 30 days, listed no
+campaign and totalled $0 while Campaign Manager showed $969.81 from two
+COMPLETED ad sets.) Each dispatcher puts an account-level figure on
+`AccountMonitorRead.AccountTotals` / `ReportedAccountRead.AccountTotals`
+(`model.AccountDeliveryTotals`), read before any status filter;
+`Orchestrator.filterAccountWideRead` keeps it on the account-wide read and
+`buildAccountMonitor` uses it for `spend`, `impressions`, `clicks`,
+`conversions` and `unmeasured_campaigns`. `campaign_count` stays the length of
+`campaigns`, and the rule engine and action items still see only the listed
+rows. A project-scoped read drops the figure (on a shared account it holds
+other foundations' spend) and still sums its own rows.
+
+| Platform | Totals source | Extra upstream call |
+|---|---|---|
+| LinkedIn | the whole Ad Analytics pivot=CAMPAIGN map the read already makes (filtered by account only), including campaigns missing from the ACTIVE/PAUSED list (`linkedin_analytics_pivot`) | none |
+| Meta | every row of the account-level Insights read (`level=campaign`, unfiltered), including campaigns the campaign list does not return; an unparseable row counts as unmeasured (`meta_insights`) | none |
+| Google Ads | `SELECT customer.currency_code, metrics.* FROM customer` over the same window, every status and channel (`google_customer_metrics`); the account read itself asks only for ENABLED, not-ENDED campaigns | one GAQL query, account-wide read only |
+| Reddit | one report with the CAMPAIGN_ID breakdown and no campaign filter (`reddit_account_report`); the read's own reports cover ACTIVE/PAUSED campaigns only. Its completeness rests on the report's unverified pagination envelope (see the guard below) | one report, account-wide read only |
+| Microsoft Ads, X | every row of the finished account-scoped report (`account_report`) | none |
+
+Google's and Reddit's extra read is the optional
+`service.AccountDeliveryTotalsReader`, which the orchestrator calls only on the
+account-wide read (recorded as `read_account_delivery_totals`), over the window
+the account read reported (`AccountMonitorRead.Window`, resolved once by the
+dispatcher), so rows and totals cover the same days even across UTC midnight. It
+is best-effort: on failure it is logged and the orchestrator falls back to
+summing every listed row before the status filter (`listed_rows`), as it does
+whenever a dispatcher supplies no figure, and on a report-backed platform before
+the first report finishes. An account-level figure below the listed rows' own
+sum (fewer impressions or clicks, or less spend) is distrusted the same way, so
+a short Reddit report can never undercut the campaigns the read measured.
+`unmeasured_campaigns` never under-reports: an accepted figure keeps its own
+count; the listed sum standing in for a distrusted figure takes the larger of
+the two counts and at least 1, and standing in for a failed Google/Reddit read
+at least 1. When no campaign is listed, the response currency comes from the
+account-level read (Google's `customer.currency_code`), else from the
+dispatcher's `AccountCurrencyReader` (LinkedIn's `GET /adAccounts/{id}`
+`currency`, read only in that case), best-effort. Each account-wide read logs
+one INFO line, "account monitor: account-wide read", with the platform,
+project, rows listed, a count per status, rows kept, the totals source and its
+unmeasured count; like the other monitor logs it leaves the account id out. Self-serve reads `totals` for the KPI strip, but at
+lfx-self-serve v1.0.366 every panel shows its empty state instead of the KPI
+strip when `campaigns` is empty, so an account with no enabled campaign needs a
+self-serve change to show these totals.
 
 Admission (`ConnectionService.admitAccountWideMonitor`): 400 while
 `ACCOUNT_MONITOR_ACCOUNT_SCOPE_ENABLED` is not exactly `true` or `scope` has
@@ -1109,7 +1158,7 @@ differential diff, since fixed:
 
 `totals.unmeasured_campaigns` (required, `Int`, minimum 0; #218) is how many of the
 `campaign_count` rows carry `fetch_failed=true`, counted in `monitorTotals` over the same
-post-`evaluate` rows the sums cover. The sums still include those rows at whatever they carry —
+post-`evaluate` rows the sums cover (on the account-wide read, #784, it is instead the account-level figure's count of campaigns whose delivery could not be fully read). The sums still include those rows at whatever they carry —
 zero, or partial delivery, for a row whose metrics could not be fully read (the Google Ads
 client sums any repeated GAQL rows for a campaign, so if one of several fails, the others'
 contribution stays) — so a non-zero count means the totals may UNDERSTATE the returned campaigns

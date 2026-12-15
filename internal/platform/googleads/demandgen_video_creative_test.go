@@ -344,8 +344,8 @@ func TestPreflightRefusesAnOverLongVideoAdName(t *testing.T) {
 	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
 	in := demandGenInput()
 	in.EventName = "E"
-	// "E - Display | " (14) + label + " - Video ad" (11): 230 is 255, 231 is 256.
-	for label, wantErr := range map[int]bool{230: false, 231: true} {
+	// "E - Demand Gen | " (17) + label + " - Video ad" (11): 227 is 255, 228 is 256.
+	for label, wantErr := range map[int]bool{227: false, 228: true} {
 		in.DemandGenAdGroups = []DemandGenAdGroup{{Name: strings.Repeat("g", label), VideoCreative: fullVideoCreative("https://cdn.example.org")}}
 		_, err := c.preflightCampaignKind(campaignKindDemandGen, in)
 		if gotErr := err != nil && strings.Contains(err.Error(), "video ad name"); gotErr != wantErr || (err != nil && !gotErr) {
@@ -410,7 +410,7 @@ func TestCreateDemandGenCampaign_VideoAdPayload(t *testing.T) {
 		{"assetOperation":{"create":{"resourceName":"customers/1234567890/assets/-1","youtubeVideoAsset":{"youtubeVideoId":"dQw4w9WgXcQ"}}}},
 		{"assetOperation":{"create":{"resourceName":"customers/1234567890/assets/-2","callToActionAsset":{"callToAction":"SIGN_UP"}}}},
 		{"adGroupAdOperation":{"create":{"adGroup":"customers/1234567890/adGroups/333","status":"PAUSED","ad":{
-			"name":"KubeCon Europe 2026 - Display - Video ad",
+			"name":"KubeCon Europe 2026 - Demand Gen - Video ad",
 			"finalUrls":["https://events.linuxfoundation.org/kubecon-eu-2026/?utm_campaign=kubecon-eu-2026&utm_content=events-kubecon-eu-2026-conv&utm_medium=display&utm_source=google&utm_term=lfx_demandgen-campaign_tlf_kubecon-europe-2026"],
 			"demandGenVideoResponsiveAd":{
 				"headlines":[{"text":"KubeCon NA 2026"}],

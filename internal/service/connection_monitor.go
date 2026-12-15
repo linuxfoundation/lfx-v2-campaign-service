@@ -92,9 +92,10 @@ func validateMonitorDays(days int) error {
 	return nil
 }
 
-// monitorTotals sums the per-campaign rows. Every platform's account totals are this sum —
-// see model.AccountMonitorTotals' own doc comment — so the figures a response reports always
-// describe exactly the campaigns array returned alongside them.
+// monitorTotals sums the per-campaign rows. Every platform's project-scoped totals are this sum —
+// see model.AccountMonitorTotals' own doc comment — so the figures that response reports
+// describe exactly the campaigns array returned alongside them. The account-wide read replaces
+// the delivery figures with the account's own (buildAccountMonitor, #784).
 //
 // Conversions is the one field that can come back absent: see the type's own doc comment.
 //
@@ -308,7 +309,7 @@ func (s *ConnectionService) monitorAccount(
 
 	rows, actionItems := evaluate(read)
 	reportUnmeasuredRows(ctx, orch.dispatchMetrics(), projectID, platform, rows)
-	return buildAccountMonitor(accountID, days, rows, actionItems, read.Currency), nil
+	return buildAccountMonitor(accountID, days, rows, actionItems, read.Currency, read.AccountTotals), nil
 }
 
 // monitorFailureClassOrder is every model.MonitorFailureClass, in the order the summary log
@@ -373,12 +374,19 @@ func reportUnmeasuredRows(ctx context.Context, m DispatchMetrics, projectID stri
 }
 
 // buildAccountMonitor assembles the response from the rule engine's output. Shared by the live
-// read (monitorAccount) and the report-backed one (monitorReportedAccount) so the totals rule —
-// sum of exactly the rows returned — has one implementation whichever way the rows were read.
+// read (monitorAccount) and the report-backed one (monitorReportedAccount) so the totals rule has
+// one implementation whichever way the rows were read: the sum of exactly the rows returned, except
+// on the account-wide read.
+//
+// account is the account-wide read's whole delivery (#784), nil on every other read. When it is
+// set, spend, impressions, clicks, conversions and unmeasured_campaigns are the account's, covering
+// campaigns the enabled-only list (#751) leaves out, so the KPI strip matches the platform's own UI
+// for the window; campaign_count stays the number of campaigns returned. The rule engine and its
+// action items still see only the listed rows.
 //
 // currency is the account's ISO 4217 code as the read reported it; anything that is not one
 // (including "") leaves the field absent rather than published.
-func buildAccountMonitor(accountID string, days int, rows []model.AccountMonitorRow, actionItems []model.AccountMonitorActionItem, currency string) *conn.AccountMonitor {
+func buildAccountMonitor(accountID string, days int, rows []model.AccountMonitorRow, actionItems []model.AccountMonitorActionItem, currency string, account *model.AccountDeliveryTotals) *conn.AccountMonitor {
 	// Sum the post-rule-engine rows (rows), not the raw dispatcher read (metricsRows):
 	// EvaluateGoogleMonitor drops the operator's scratch campaigns before returning, and the
 	// totals must describe the campaigns array actually returned in this same response rather
@@ -388,6 +396,17 @@ func buildAccountMonitor(accountID string, days int, rows []model.AccountMonitor
 		filteredMetrics[i] = r.Metrics
 	}
 	totals := monitorTotals(filteredMetrics)
+	if account != nil {
+		totals.Spend = account.Spend
+		totals.Impressions = account.Impressions
+		totals.Clicks = account.Clicks
+		totals.Conversions = nil
+		if account.Conversions != nil {
+			c := *account.Conversions
+			totals.Conversions = &c
+		}
+		totals.UnmeasuredCampaigns = account.Unmeasured
+	}
 
 	connCampaigns := make([]*conn.AccountMonitorCampaign, 0, len(rows))
 	for _, r := range rows {
@@ -440,7 +459,7 @@ func (s *ConnectionService) monitorReportedAccount(
 	}
 	rows, actionItems := evaluate(read)
 	reportUnmeasuredRows(ctx, orch.dispatchMetrics(), projectID, platform, rows)
-	out := buildAccountMonitor(accountID, days, rows, actionItems, read.Currency)
+	out := buildAccountMonitor(accountID, days, rows, actionItems, read.Currency, read.AccountTotals)
 	if read.MetricsAsOf != nil {
 		asOf := read.MetricsAsOf.UTC().Format(time.RFC3339)
 		out.MetricsAsOf = &asOf
@@ -496,7 +515,7 @@ func (s *ConnectionService) MonitorGoogleAdsAccount(ctx context.Context, p *conn
 			return nil, s.classifyMonitorError(ctx, p.ProjectID, model.ProviderGoogleAds, googleAdsMonitorDiscovery, err)
 		}
 		if accountID == "" {
-			return buildAccountMonitor("", p.Days, nil, nil, ""), nil
+			return buildAccountMonitor("", p.Days, nil, nil, "", nil), nil
 		}
 	}
 	return s.monitorAccount(ctx, p.ProjectID, accountID, p.Days, accountWide, model.ProviderGoogleAds, googleAdsMonitorDiscovery,
@@ -524,7 +543,7 @@ func (s *ConnectionService) MonitorLinkedinAdsAccount(ctx context.Context, p *co
 		if err != nil {
 			return nil, err
 		}
-		return buildAccountMonitor("", p.Days, nil, nil, ""), nil
+		return buildAccountMonitor("", p.Days, nil, nil, "", nil), nil
 	}
 	now := time.Now()
 	return s.monitorAccount(ctx, p.ProjectID, accountID, p.Days, accountWide, model.ProviderLinkedInAds, linkedInAdsMonitorDiscovery,

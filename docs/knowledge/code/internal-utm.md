@@ -141,8 +141,11 @@ HubSpot campaign has.
 `term.go`'s `CampaignNameTerm` is the `utm_term` LinkedIn and Google ads carry: the campaign
 name with each ` | ` as `_`, every other run of whitespace as `-`, lower-cased
 (`Events | KubeCon Japan 2026 | APAC` gives `events_kubecon-japan-2026_apac`). It was LinkedIn's
-inline rule. One helper keeps the two platforms from drifting. Other characters (`+`, `&`) are
-left to the caller's query encoder to escape.
+inline rule. One helper keeps the two platforms from drifting. `+` and `&` are dropped, each read
+as a space so it folds into the hyphen between its neighbours (#790): `KubeCon + CloudNativeCon`
+gives `kubecon-cloudnativecon`, not `kubecon-+-cloudnativecon` (sent as `%2B`). Marketing asked for
+this on 15 Dec, because `&` is the query separator. Anything else is left to the caller's query
+encoder to escape.
 
 ## Best-effort at the dispatcher
 

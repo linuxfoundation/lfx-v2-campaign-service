@@ -23163,32 +23163,32 @@ components:
             properties:
                 campaign_count:
                     type: integer
-                    description: 'How many campaigns the totals reflect: the length of the campaigns array these totals sum.'
+                    description: The length of the campaigns array. Without scope it is how many campaigns the totals sum; with scope=account the delivery totals cover the whole account and can include campaigns not counted here.
                     example: 2
                     format: int64
                 clicks:
                     type: integer
-                    description: Clicks over the window, summed over the returned campaigns.
+                    description: Clicks over the window, summed over the returned campaigns. With scope=account, the ad account's whole delivery in the window, as for spend.
                     example: 11420
                     format: int64
                 conversions:
                     type: number
-                    description: Conversions over the window, summed over the returned campaigns that reported a conversion measurement. ABSENT when none of them did — not a measured 0.
+                    description: Conversions over the window, summed over the returned campaigns that reported a conversion measurement. With scope=account, over every campaign on the account that did. ABSENT when none of them did — not a measured 0.
                     example: 212.5
                     format: double
                 impressions:
                     type: integer
-                    description: Impressions over the window, summed over the returned campaigns.
+                    description: Impressions over the window, summed over the returned campaigns. With scope=account, the ad account's whole delivery in the window, as for spend.
                     example: 184200
                     format: int64
                 spend:
                     type: number
-                    description: Spend over the window, summed over the returned campaigns.
+                    description: 'Spend over the window, summed over the returned campaigns. With scope=account, the ad account''s whole spend in the window: every campaign that delivered, whatever its status now, including campaigns the enabled-only campaigns array leaves out.'
                     example: 6090
                     format: double
                 unmeasured_campaigns:
                     type: integer
-                    description: 'How many of the campaign_count campaigns have fetch_failed=true. The totals include those rows at what they carry — zero, or partial delivery, for a row whose metrics could not be fully read — so a non-zero value means the totals may UNDERSTATE the returned campaigns, by up to this many campaigns'' delivery. An upper bound rather than an exact count of rows missing from the sum: fetch_failed also marks a row whose budget or flight alone was unreadable while its metrics were read and summed. pacing_unknown=true alone does not count a row (every fetch_failed row also has it, but most pacing_unknown rows were read in full). 0 means every campaign in the sum was fully read.'
+                    description: 'With scope=account: how many campaigns on the account had delivery the totals could not fully read, so a non-zero value means the totals may UNDERSTATE the account. Otherwise: how many of the campaign_count campaigns have fetch_failed=true. The totals include those rows at what they carry — zero, or partial delivery, for a row whose metrics could not be fully read — so a non-zero value means the totals may UNDERSTATE the returned campaigns, by up to this many campaigns'' delivery. An upper bound rather than an exact count of rows missing from the sum: fetch_failed also marks a row whose budget or flight alone was unreadable while its metrics were read and summed. pacing_unknown=true alone does not count a row (every fetch_failed row also has it, but most pacing_unknown rows were read in full). 0 means every campaign in the sum was fully read.'
                     example: 0
                     format: int64
                     minimum: 0

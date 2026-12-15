@@ -1902,7 +1902,7 @@ func (d *MetaDispatcher) ReadAccountMonitor(ctx context.Context, projectID strin
 	if aerr != nil {
 		return nil, aerr
 	}
-	rows, currency, lerr := client.ListAccountCampaignsWithCurrency(ctx, scopedAccountID, days)
+	rows, currency, totals, lerr := client.ListAccountCampaignsWithTotals(ctx, scopedAccountID, days)
 	if lerr != nil {
 		// Defense in depth only, mirroring reddit.go's equivalent remap: reachable if
 		// ListAccountCampaigns' own shape check ever diverges from ValidateAccountID's above it.
@@ -1933,7 +1933,9 @@ func (d *MetaDispatcher) ReadAccountMonitor(ctx context.Context, projectID strin
 			FailureClass:       r.FailureClass,
 		})
 	}
-	return &model.AccountMonitorRead{Rows: out, Currency: currency}, nil
+	// totals is every Insights row of the window, campaigns the list or the status filter leave
+	// out included (#784); the orchestrator publishes it on the account-wide read only.
+	return &model.AccountMonitorRead{Rows: out, Currency: currency, AccountTotals: totals}, nil
 }
 
 // metaAccountLabel builds the string a picker shows for one ad account.

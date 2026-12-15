@@ -414,7 +414,9 @@ func TestBuildTaggedFinalURL_HubSpotTokenTermAndContent(t *testing.T) {
 		EventName: "KubeCon + CloudNativeCon North America 2027",
 		Project:   "cncf",
 		HSToken:   "52245355-Open%20Source%20Summit%20Europe%202027",
-		utmTerm:   "events_kubecon-+-cloudnativecon-north-america-2027_na",
+		// A "+" here is a deliberate encoder edge case: utm.CampaignNameTerm no longer produces one
+		// (#790), but the URL builder must still escape whatever term it is handed.
+		utmTerm: "events_kubecon-+-cloudnativecon-north-america-2027_na",
 	}
 
 	t.Run("the ad carries the token once-encoded, the term and events-<slug>-conv", func(t *testing.T) {

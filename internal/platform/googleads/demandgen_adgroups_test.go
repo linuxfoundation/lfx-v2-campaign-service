@@ -107,8 +107,8 @@ func TestValidateDemandGenAdGroups_Refusals(t *testing.T) {
 		// (demandGenAdGroupName) — and the label, not validateEntityName's Project.
 		"over-long name": {campaignKindDemandGen, func(in *CampaignInput) {
 			in.DemandGenAdGroups = []DemandGenAdGroup{group(strings.Repeat("a", 250))}
-		}, "google-ads: Demand Gen ad group 1 name \"KubeCon Europe 2026 - Display | " +
-			strings.Repeat("a", 250) + "\" is 282 characters, over Google's limit of 255; " +
+		}, "google-ads: Demand Gen ad group 1 name \"KubeCon Europe 2026 - Demand Gen | " +
+			strings.Repeat("a", 250) + "\" is 285 characters, over Google's limit of 255; " +
 			"shorten EventName or this group's name"},
 		"no creative": {campaignKindDemandGen, func(in *CampaignInput) {
 			in.DemandGenAdGroups = []DemandGenAdGroup{{Name: "A"}}
@@ -154,7 +154,7 @@ func TestValidateDemandGenAdGroups_Refusals(t *testing.T) {
 // Audience rather than the campaign-level DemandGenAudience the caller did not set.
 func TestValidateDemandGenAdGroups_RefusalsNameTheGroup(t *testing.T) {
 	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
-	const group = `Demand Gen ad group "KubeCon Europe 2026 - Display | Prospecting"`
+	const group = `Demand Gen ad group "KubeCon Europe 2026 - Demand Gen | Prospecting"`
 	badImage := fullCreative()
 	badImage.BusinessName = ""
 	badVideo := fullVideoCreative("https://cdn.example.org")
@@ -190,7 +190,7 @@ func TestValidateDemandGenAdGroups_Plans(t *testing.T) {
 	if err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
-	if len(pf.demandGenGroups) != 1 || pf.demandGenGroups[0].name != "KubeCon Europe 2026 - Display" ||
+	if len(pf.demandGenGroups) != 1 || pf.demandGenGroups[0].name != "KubeCon Europe 2026 - Demand Gen" ||
 		pf.demandGenGroups[0].audience != "customers/1234567890/audiences/41" || len(pf.demandGenGroups[0].ads) != 0 {
 		t.Errorf("single group = %+v", pf.demandGenGroups)
 	}
@@ -203,11 +203,11 @@ func TestValidateDemandGenAdGroups_Plans(t *testing.T) {
 		t.Fatalf("got %d groups, want 2", len(pf.demandGenGroups))
 	}
 	g0, g1 := pf.demandGenGroups[0], pf.demandGenGroups[1]
-	if g0.name != "KubeCon Europe 2026 - Display | Retargeting" || g0.audience != "customers/1234567890/audiences/41" || len(g0.ads) != 1 || !g0.ads[0].creative.present || g0.ads[0].video.present {
+	if g0.name != "KubeCon Europe 2026 - Demand Gen | Retargeting" || g0.audience != "customers/1234567890/audiences/41" || len(g0.ads) != 1 || !g0.ads[0].creative.present || g0.ads[0].video.present {
 		t.Errorf("group 0 = %+v", g0)
 	}
-	if g1.name != "KubeCon Europe 2026 - Display | Prospecting" || g1.audience != "customers/1234567890/audiences/42" || len(g1.ads) != 1 || g1.ads[0].creative.present || !g1.ads[0].video.present ||
-		g1.ads[0].adName != "KubeCon Europe 2026 - Display | Prospecting - Video ad" {
+	if g1.name != "KubeCon Europe 2026 - Demand Gen | Prospecting" || g1.audience != "customers/1234567890/audiences/42" || len(g1.ads) != 1 || g1.ads[0].creative.present || !g1.ads[0].video.present ||
+		g1.ads[0].adName != "KubeCon Europe 2026 - Demand Gen | Prospecting - Video ad" {
 		t.Errorf("group 1 = %+v", g1)
 	}
 
@@ -237,7 +237,7 @@ func TestCreateDemandGenCampaign_TwoAdGroups(t *testing.T) {
 		t.Errorf("mutates =\n  %s\nwant\n  %s", got, want)
 	}
 	groups := rig.sent("adGroups:mutate")
-	for i, name := range []string{"KubeCon Europe 2026 - Display | Retargeting", "KubeCon Europe 2026 - Display | Prospecting"} {
+	for i, name := range []string{"KubeCon Europe 2026 - Demand Gen | Retargeting", "KubeCon Europe 2026 - Demand Gen | Prospecting"} {
 		jsonEqual(t, groups[i], `{"operations":[{"create":{"name":"`+name+`","campaign":"customers/1234567890/campaigns/222","status":"PAUSED"}}]}`)
 	}
 	criteria := rig.sent("adGroupCriteria:mutate")
@@ -262,7 +262,7 @@ func TestCreateDemandGenCampaign_TwoAdGroups(t *testing.T) {
 	}
 	if video := string(rig.sent("googleAds:mutate")[0]); !strings.Contains(video, `"adGroup":"customers/1234567890/adGroups/334"`) ||
 		!strings.Contains(video, `"logoImages":[{"asset":"customers/1234567890/assets/902"}]`) ||
-		!strings.Contains(video, `"name":"KubeCon Europe 2026 - Display | Prospecting - Video ad"`) {
+		!strings.Contains(video, `"name":"KubeCon Europe 2026 - Demand Gen | Prospecting - Video ad"`) {
 		t.Errorf("group 2's video ad is not built on its own ad group and logo: %s", video)
 	}
 	// Click tracking (#476) covers every group: both ads carry Demand Gen's utm_medium,
@@ -278,7 +278,7 @@ func TestCreateDemandGenCampaign_TwoAdGroups(t *testing.T) {
 		t.Errorf("the campaign create lacks the utmcampaign custom parameter: %s", camp)
 	}
 
-	if res.AdGroupID != "333" || res.AdGroupName != "KubeCon Europe 2026 - Display | Retargeting" || res.AdID != "555" {
+	if res.AdGroupID != "333" || res.AdGroupName != "KubeCon Europe 2026 - Demand Gen | Retargeting" || res.AdID != "555" {
 		t.Errorf("scalars = %s/%q/%s, want the first group's", res.AdGroupID, res.AdGroupName, res.AdID)
 	}
 	if len(res.AdGroups) != 2 {
@@ -295,9 +295,9 @@ func TestCreateDemandGenCampaign_TwoAdGroups(t *testing.T) {
 	}
 	steps := strings.Join(res.Steps, "\n")
 	for _, line := range []string{
-		`Ad group created: 333 [ad group "KubeCon Europe 2026 - Display | Retargeting"]`,
-		`Ad group created: 334 [ad group "KubeCon Europe 2026 - Display | Prospecting"]`,
-		`Demand Gen video ad created: 444 (PAUSED, 1 YouTube video(s), 1 logo(s), 1 headline(s), 1 long headline(s), 1 description(s), call to action SIGN_UP) [ad group "KubeCon Europe 2026 - Display | Prospecting"]`,
+		`Ad group created: 333 [ad group "KubeCon Europe 2026 - Demand Gen | Retargeting"]`,
+		`Ad group created: 334 [ad group "KubeCon Europe 2026 - Demand Gen | Prospecting"]`,
+		`Demand Gen video ad created: 444 (PAUSED, 1 YouTube video(s), 1 logo(s), 1 headline(s), 1 long headline(s), 1 description(s), call to action SIGN_UP) [ad group "KubeCon Europe 2026 - Demand Gen | Prospecting"]`,
 	} {
 		if !strings.Contains(steps, line) {
 			t.Errorf("steps lack %q:\n%s", line, steps)
@@ -327,7 +327,7 @@ func TestCreateDemandGenCampaign_SecondGroupFailuresArePartial(t *testing.T) {
 			}},
 			wantSub: "ad group creation failed",
 			check: func(t *testing.T, g AdGroupResult) {
-				if g.Name != "KubeCon Europe 2026 - Display | Prospecting" || g.ID != "" || len(g.AdIDs) != 0 {
+				if g.Name != "KubeCon Europe 2026 - Demand Gen | Prospecting" || g.ID != "" || len(g.AdIDs) != 0 {
 					t.Errorf("group 2 = %+v, want its name and nothing else", g)
 				}
 			},
@@ -363,7 +363,7 @@ func TestCreateDemandGenCampaign_SecondGroupFailuresArePartial(t *testing.T) {
 			overrides: map[string]func(int, []byte, http.ResponseWriter){"googleAds:mutate": func(_ int, _ []byte, w http.ResponseWriter) {
 				w.WriteHeader(http.StatusServiceUnavailable)
 			}},
-			wantSub: "video ad \"KubeCon Europe 2026 - Display | Prospecting - Video ad\" creation UNCONFIRMED",
+			wantSub: "video ad \"KubeCon Europe 2026 - Demand Gen | Prospecting - Video ad\" creation UNCONFIRMED",
 			check: func(t *testing.T, g AdGroupResult) {
 				if g.ID != "334" || len(g.AudienceCriteriaIDs) != 1 || strings.Join(g.CreativeAssetIDs, ",") != "902" || len(g.AdIDs) != 0 {
 					t.Errorf("group 2 = %+v, want its id, targeting and logo asset, and no ad", g)

@@ -1800,7 +1800,7 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 	// RuntimeConfig is left ZERO, same rationale as ListAccounts: the monitor read is scoped
 	// to accountID by the platform-client call itself, not by the client's own AccountConfig.
 	client := linkedin.NewClient(linkedinCredentials(creds, linkedinConnectionLabel(res), linkedinConnID(res)), linkedin.RuntimeConfig{}, d.opts...)
-	rows, currency, lerr := client.ListAccountCampaignsWithCurrency(ctx, scopedAccountID, days)
+	rows, currency, totals, lerr := client.ListAccountCampaignsWithTotals(ctx, scopedAccountID, days)
 	if lerr != nil {
 		// Defense in depth only, mirroring reddit.go's equivalent remap: reachable if
 		// ListAccountCampaigns' own shape check ever diverges from ValidateAccountID's above it.
@@ -1834,7 +1834,33 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 			FailureClass:       r.FailureClass,
 		})
 	}
-	return &model.AccountMonitorRead{Rows: out, Currency: currency}, nil
+	// totals is the account's whole delivery, campaigns outside the ACTIVE/PAUSED list included
+	// (#784); the orchestrator publishes it on the account-wide read only.
+	return &model.AccountMonitorRead{Rows: out, Currency: currency, AccountTotals: totals}, nil
+}
+
+var _ service.AccountCurrencyReader = (*LinkedInDispatcher)(nil)
+
+// ReadAccountCurrency implements service.AccountCurrencyReader: the ad account's own currency
+// (linkedin.Client.AccountCurrency), which the account-wide monitor reads only when no listed
+// campaign's budget names one, so its whole-account totals (#784) still carry a currency. Same
+// guards and credential as ReadAccountMonitor.
+func (d *LinkedInDispatcher) ReadAccountCurrency(ctx context.Context, projectID string, platform model.Provider, accountID string) (string, error) {
+	if linkedin.ValidateAccountID(accountID) != nil {
+		// Not the validator's error, which quotes the id: the orchestrator logs this read's
+		// error, and the monitor's logs leave account ids out.
+		return "", fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, linkedin.ErrInvalidAccountID)
+	}
+	res, creds, scopedAccountID, err := d.resolveLinkedInMonitorCredentials(ctx, projectID, platform, accountID)
+	if err != nil {
+		return "", err
+	}
+	client := linkedin.NewClient(linkedinCredentials(creds, linkedinConnectionLabel(res), linkedinConnID(res)), linkedin.RuntimeConfig{}, d.opts...)
+	currency, cerr := client.AccountCurrency(ctx, scopedAccountID)
+	if cerr != nil {
+		return "", res.systemScoped(linkedinExpiry(cerr))
+	}
+	return currency, nil
 }
 
 // resolveLinkedInMonitorCredentials resolves the credential for the account-monitor read of
