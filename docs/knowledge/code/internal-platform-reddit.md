@@ -1174,7 +1174,11 @@ after resolution are dropped.
 
 Both return a `domain.PreflightRefusal` naming the 1-based entry for a value Reddit does not offer
 (an unknown community, an unknown or blank interest, or a name two interests share), and for a
-list over its cap (100 communities, 200 interests). A community entry counts the caller's list
+list over its cap (100 communities, 200 interests). Since #792 every community Reddit does not
+list is named in one refusal (`entry 9 ("cncf") and entry 10 ("containerization") are not
+targetable Reddit communities`; one entry keeps the singular wording), so the operator fixes them
+all before resubmitting. Each keeps the `entry N (value)` form self-serve matches before showing
+the refusal. A community entry counts the caller's list
 as sent: `NormalizeSubredditEntries` carries each kept name's original position. A lookup that
 fails or cannot be believed is a plain error: a body identityjson rejects, a missing data list, an
 entry without a name or id, a repeated interest id, or a walk still paging at the cap. The
