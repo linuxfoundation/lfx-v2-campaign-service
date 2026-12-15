@@ -167,7 +167,7 @@ func emailConfigBriefBasis(b *model.CampaignBrief) string {
 	}
 	read, _ := json.Marshal(struct {
 		DeliveryType, Stage, EventName, StartDate, Dates, NewsletterBrand string
-		ReferenceEmailIDs                                                []string
+		ReferenceEmailIDs                                                 []string
 	}{string(b.DeliveryType), b.Stage, strings.TrimSpace(d.EventName), strings.TrimSpace(d.StartDate),
 		strings.TrimSpace(d.Dates), strings.TrimSpace(d.NewsletterBrand), d.ReferenceEmailIDs})
 	h.Write(read)
