@@ -23,7 +23,7 @@ func TestSafeErrorReason(t *testing.T) {
 		name, body, want string
 	}{
 		{"code and fields", `{"error":{"code":400,"message":"Bad request","fields":[{"field":"bid_strategy","message":"This field is required"}]}}`,
-			"reddit error code 400; refused fields: bid_strategy"},
+			"reddit error code 400; refused fields: bid_strategy; bid_strategy: This field is required"},
 		{"string code", `{"error":{"code":"INVALID_ARGUMENT","fields":[{"field":"end_time"}]}}`,
 			"reddit error code INVALID_ARGUMENT; refused fields: end_time"},
 		{"fields only, deduplicated in body order", `{"error":{"fields":[{"field":"goal_value"},{"field":"end_time"},{"field":"goal_value"}]}}`,
@@ -35,6 +35,14 @@ func TestSafeErrorReason(t *testing.T) {
 		{"boolean code", `{"error":{"code":true}}`, ""},
 		{"not the envelope", `<html>bad gateway</html>`, ""},
 		{"empty error", `{"error":{}}`, ""},
+		// #794: an enum field's message says why; any other field's message, or one shaped like
+		// request material, is still left out.
+		{"enum field message kept", `{"error":{"code":400,"fields":[{"field":"optimization_goal","message":"SIGN_UP is not supported for CBO campaigns"}]}}`,
+			"reddit error code 400; refused fields: optimization_goal; optimization_goal: SIGN_UP is not supported for CBO campaigns"},
+		{"non-enum field message dropped", `{"error":{"fields":[{"field":"click_url","message":"bad value s3cret-token"}]}}`,
+			"refused fields: click_url"},
+		{"enum field message with request material dropped", `{"error":{"fields":[{"field":"objective","message":"see https://e.example/?token=s3cret"},{"field":"bid_strategy","message":"value 'X' invalid"}]}}`,
+			"refused fields: objective, bid_strategy"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := safeErrorReason(tc.body); got != tc.want {

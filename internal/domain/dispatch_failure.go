@@ -262,8 +262,9 @@ type UpstreamStatusCarrier interface {
 
 // UpstreamReasonCarrier is implemented by a platform client's HTTP error type that can name WHY
 // the platform refused a request without exposing what the response carried: vendor error codes
-// and the names of the fields it refused, never a message or a value (#703, Reddit's
-// apiError.Reason). Implementers build it only from identifier-shaped values; UpstreamReason
+// and the names of the fields it refused, never a value and no free message (#703, Reddit's
+// apiError.Reason; Reddit adds the message of a refused enum field only in a strict word shape,
+// #794). Implementers build it only from identifier- or word-shaped parts; UpstreamReason
 // checks the whole string's shape again before anyone renders it.
 type UpstreamReasonCarrier interface {
 	UpstreamReason() string
