@@ -31,6 +31,25 @@ func searchServer(t *testing.T, status int, body string) (*httptest.Server, *ato
 	return srv, &last, &count
 }
 
+// searchServerWithValidation answers an interest validation read with no rows (every id kept) and
+// every other request with body.
+func searchServerWithValidation(t *testing.T, body string) (*httptest.Server, *atomic.Value, *atomic.Int32) {
+	t.Helper()
+	var last atomic.Value
+	var count atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("type") == "adinterestvalid" {
+			_, _ = io.WriteString(w, `{"data":[]}`)
+			return
+		}
+		count.Add(1)
+		last.Store(r.URL.String())
+		_, _ = io.WriteString(w, body)
+	}))
+	return srv, &last, &count
+}
+
 // TestSearchTargeting_RequestShapes: each kind sends Meta's documented search: adinterest,
 // adworkposition and adlocale with q and a limit, adgeolocation with q, a limit and the region and
 // city location types, behaviors as the adTargetingCategory browse without q.
@@ -62,7 +81,7 @@ func TestSearchTargeting_RequestShapes(t *testing.T) {
 // id or a name are dropped and counted, repeats are dropped, a negative size is absent, and a work
 // position's coverage and subtext are carried.
 func TestSearchTargeting_ParsesRows(t *testing.T) {
-	srv, _, _ := searchServer(t, http.StatusOK, `{"data":[
+	srv, _, _ := searchServerWithValidation(t, `{"data":[
 		{"id":6003107902433,"name":"Kubernetes","path":["Interests","Technology"],"audience_size_lower_bound":1200000,"audience_size_upper_bound":-1},
 		{"id":"6003107902433","name":"Kubernetes again"},
 		{"id":"abc","name":"Not an id"},
@@ -212,4 +231,70 @@ func TestSearchTargeting_ThrottleIsNotRetriedAndNoErrorQuotesTheQuery(t *testing
 			t.Errorf("url.Error URL = %q still carries the query", ue.URL)
 		}
 	})
+}
+
+// TestSearchTargeting_InterestsMetaRefusesAreDropped (#795): an interest search reads Meta's
+// interest validation for the page's ids and drops the ones answered valid false, counting them;
+// an id with no answer is kept. Other kinds make no validation read.
+func TestSearchTargeting_InterestsMetaRefusesAreDropped(t *testing.T) {
+	var validations atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Query().Get("type") {
+		case "adinterestvalid":
+			validations.Add(1)
+			if got := r.URL.Query().Get("interest_fbid_list"); got != `["164167310623435","6003985771306","6003"]` {
+				t.Errorf("interest_fbid_list = %s", got)
+			}
+			_, _ = io.WriteString(w, `{"data":[{"id":164167310623435,"valid":false},{"id":6003985771306,"valid":true}]}`)
+		default:
+			_, _ = io.WriteString(w, `{"data":[{"id":"164167310623435","name":"Kubernetes"},{"id":6003985771306,"name":"Technology"},{"id":6003,"name":"Unanswered"}]}`)
+		}
+	}))
+	defer srv.Close()
+	client := biddingClient(srv.URL, 100)
+	rows, dropped, err := client.SearchTargeting(context.Background(), TargetingSearchInterest, "tech")
+	if err != nil {
+		t.Fatalf("SearchTargeting: %v", err)
+	}
+	if want := []TargetingOption{{ID: "6003985771306", Name: "Technology"}, {ID: "6003", Name: "Unanswered"}}; !reflect.DeepEqual(rows, want) || dropped != 1 {
+		t.Errorf("rows = %+v dropped %d, want %+v dropped 1", rows, dropped, want)
+	}
+	if _, _, err := client.SearchTargeting(context.Background(), TargetingSearchWorkPosition, "tech"); err != nil || validations.Load() != 1 {
+		t.Errorf("work position search: err %v, validation reads %d, want 1 (the interest search's only)", err, validations.Load())
+	}
+}
+
+// TestSearchTargeting_InterestValidationFailureFailsTheSearch (#795): a validation read that fails
+// fails the search, so no unfiltered page is answered or cached, and a throttle on it is sent once.
+func TestSearchTargeting_InterestValidationFailureFailsTheSearch(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"server error", http.StatusInternalServerError, `{"error":{"message":"boom","code":1}}`},
+		{"throttle", http.StatusTooManyRequests, `{"error":{"message":"slow down","code":4}}`},
+		{"no data field", http.StatusOK, `{}`},
+	} {
+		var validations atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("type") == "adinterestvalid" {
+				validations.Add(1)
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+				return
+			}
+			_, _ = io.WriteString(w, `{"data":[{"id":"164167310623435","name":"Kubernetes"}]}`)
+		}))
+		rows, _, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), TargetingSearchInterest, "kube")
+		srv.Close()
+		if err == nil || rows != nil {
+			t.Errorf("%s: rows = %+v err %v, want an error and no rows", tc.name, rows, err)
+		}
+		if n := validations.Load(); n != 1 {
+			t.Errorf("%s: validation reads = %d, want exactly 1", tc.name, n)
+		}
+	}
 }

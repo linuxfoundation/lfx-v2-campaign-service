@@ -6,11 +6,14 @@ package meta
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // AudienceTargeting is the optional "who sees it" part of a Meta create (metaConfig.targeting,
@@ -448,34 +451,55 @@ func (c *Client) checkInterests(ctx context.Context, t *AudienceTargeting) error
 	if t == nil || len(t.Interests) == 0 {
 		return nil
 	}
-	list, err := json.Marshal(t.Interests)
-	if err != nil {
-		return fmt.Errorf("meta targeting: encode the interest list: %w", err)
+	valid, err := c.readInterestValidation(ctx, t.Interests, true)
+	if errors.Is(err, errInterestValidationNoRows) {
+		return fmt.Errorf("meta targeting: the interest validation read returned no rows, so nothing was created")
 	}
-	path := "/search?type=adinterestvalid&interest_fbid_list=" + url.QueryEscape(string(list))
-	raw, err := c.getChecked(ctx, path)
 	if err != nil {
 		return fmt.Errorf("meta targeting: the interests could not be validated, so nothing was created: %w", err)
+	}
+	for _, id := range t.Interests {
+		ok, answered := valid[id]
+		if !answered {
+			return fmt.Errorf("meta targeting: the interest validation read did not answer for interest %s, so nothing was created", domain.CallerValue(id))
+		}
+		if !ok {
+			return domain.PreflightRefusalf("meta targeting: interest %s is not a detailed targeting interest Meta currently offers; nothing was created", domain.CallerValue(id))
+		}
+	}
+	return nil
+}
+
+// errInterestValidationNoRows is readInterestValidation's answer with no data field.
+var errInterestValidationNoRows = errors.New("meta: the interest validation read returned no rows")
+
+// readInterestValidation runs Meta's interest validation read for ids, retrying a throttle only
+// when retryThrottle is set (the create's check does; a picker's search sends once), and answers, per id Meta
+// returned a row for, whether it is valid; a row with no valid field counts as not valid. An id
+// with no row is absent from the map. A failed read is its error, and an answer with no data field
+// is errInterestValidationNoRows.
+func (c *Client) readInterestValidation(ctx context.Context, ids []string, retryThrottle bool) (map[string]bool, error) {
+	list, err := json.Marshal(ids)
+	if err != nil {
+		return nil, fmt.Errorf("meta targeting: encode the interest list: %w", err)
+	}
+	path := "/search?type=adinterestvalid&interest_fbid_list=" + url.QueryEscape(string(list))
+	var raw json.RawMessage
+	if err := c.do(ctx, http.MethodGet, path, nil, &raw, retryThrottle); err != nil {
+		return nil, err
+	}
+	if err := identityjson.Check(raw); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: err}
 	}
 	var page struct {
 		Data *[]interestValidation `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &page); err != nil || page.Data == nil {
-		return fmt.Errorf("meta targeting: the interest validation read returned no rows, so nothing was created")
+		return nil, errInterestValidationNoRows
 	}
 	valid := make(map[string]bool, len(*page.Data))
-	answered := make(map[string]bool, len(*page.Data))
 	for _, row := range *page.Data {
-		answered[string(row.ID)] = true
 		valid[string(row.ID)] = row.Valid != nil && *row.Valid
 	}
-	for _, id := range t.Interests {
-		if !answered[id] {
-			return fmt.Errorf("meta targeting: the interest validation read did not answer for interest %s, so nothing was created", domain.CallerValue(id))
-		}
-		if !valid[id] {
-			return domain.PreflightRefusalf("meta targeting: interest %s is not a detailed targeting interest Meta currently offers; nothing was created", domain.CallerValue(id))
-		}
-	}
-	return nil
+	return valid, nil
 }
