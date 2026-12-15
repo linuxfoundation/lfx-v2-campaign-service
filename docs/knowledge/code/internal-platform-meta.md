@@ -452,7 +452,12 @@ non-numeric id is refused before any call.
 `parseMinorUnits` keeps "no budget" and "a budget this client could not read" distinct: an empty
 value yields `nil` (not reported), while a present-but-unparseable one yields `nil` **and** sets
 `AmountUnparseable`. A fractional value such as `"25.50"` is REFUSED rather than truncated —
-truncation is a silent change to money.
+truncation is a silent change to money. `"0"` is also `nil` (#799). Graph reports the field a
+level does not use as `"0"` instead of omitting it, and Meta's floor is one minor unit. Read as a
+value, every ad set looked like it held both budgets and every campaign looked like CBO, so the
+settings read (`GetCampaignSettings`) answered 503 and the budget edit refused every campaign. The
+settings read and the ad-set list reach it through `parseOptionalMinorUnits`, and the Monitor
+already read `"0"` as no budget (`adSetBudgetField`, `positiveMinor`).
 
 `UpdateAdSetBudget(ctx, adSetID, budgetMinor, lifetime)` writes exactly one field as a string,
 guards at construction against an amount that did not come from the encoder (naming

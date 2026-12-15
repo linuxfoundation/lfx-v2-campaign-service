@@ -105,11 +105,13 @@ func insRow(adSet, campaign, extra string) string {
 	return fmt.Sprintf(`{"adset_id":%q,"campaign_id":%q,"account_currency":"USD"%s}`, adSet, campaign, extra)
 }
 
+// happyAdSetReplies reports each ad set's unused budget field as "0", as Graph does, which must
+// read as no budget at that level, not as a second budget (#799).
 func happyAdSetReplies() map[string][]adSetReply {
 	return map[string][]adSetReply{
 		adSetListKey: {
-			{200, page("c1", adSetRow("888", "555", "777", `,"name":"Leads US","status":"ACTIVE","effective_status":"ACTIVE","daily_budget":"5000","bid_strategy":"LOWEST_COST_WITHOUT_CAP"`))},
-			{200, page("", adSetRow("889", "555", "act_777", `,"name":"Leads EU","status":"PAUSED","effective_status":"PAUSED","lifetime_budget":"100000"`))},
+			{200, page("c1", adSetRow("888", "555", "777", `,"name":"Leads US","status":"ACTIVE","effective_status":"ACTIVE","daily_budget":"5000","lifetime_budget":"0","bid_strategy":"LOWEST_COST_WITHOUT_CAP"`))},
+			{200, page("", adSetRow("889", "555", "act_777", `,"name":"Leads EU","status":"PAUSED","effective_status":"PAUSED","daily_budget":"0","lifetime_budget":"100000"`))},
 		},
 		adSetAcctKey: ok(`{"currency":"USD","id":"act_777"}`),
 		adSetInsKey: ok(page("",
@@ -137,7 +139,7 @@ func TestListCampaignAdSets_HappyPathPagesAndMerges(t *testing.T) {
 		t.Errorf("888 = %+v", a)
 	}
 	// Listed but no Insights row: no delivery, so zero counters — not an error.
-	if b.ID != "889" || !b.Listed || *b.LifetimeMinor != 100000 || b.Impressions != 0 || b.Ctr != 0 {
+	if b.ID != "889" || !b.Listed || b.DailyMinor != nil || *b.LifetimeMinor != 100000 || b.Impressions != 0 || b.Ctr != 0 {
 		t.Errorf("889 = %+v", b)
 	}
 	// Delivered but not listed (deleted since): counters only.

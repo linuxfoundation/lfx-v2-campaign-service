@@ -87,6 +87,30 @@ func TestMetaGetCampaignSettings_ReadsCampaignThenAdSet(t *testing.T) {
 	}
 }
 
+// TestMetaGetCampaignSettings_ZeroBudgetIsNotASecondBudget: Graph reports the unused budget field
+// as "0". Read as a value, the settings read refused the ad set as holding both budgets, and the
+// settings screen answered 503 on a real LFX campaign (#799).
+func TestMetaGetCampaignSettings_ZeroBudgetIsNotASecondBudget(t *testing.T) {
+	for name, tc := range map[string]struct {
+		adSet           string
+		daily, lifetime *int64
+	}{
+		"daily":    {`{"id":"888","campaign_id":"555","daily_budget":"5000","lifetime_budget":"0"}`, ptrInt64(5000), nil},
+		"lifetime": {`{"id":"888","campaign_id":"555","daily_budget":"0","lifetime_budget":"120000"}`, nil, ptrInt64(120000)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := settingsTestClient(t, map[string]settingsReply{"/555": {200, metaSettingsCampaign}, "/888": {200, tc.adSet}})
+			got, err := c.GetCampaignSettings(context.Background(), "555", "888")
+			if err != nil {
+				t.Fatalf("GetCampaignSettings: %v", err)
+			}
+			if got.AdSet == nil || !sameInt64(got.AdSet.DailyMinor, tc.daily) || !sameInt64(got.AdSet.LifetimeMinor, tc.lifetime) {
+				t.Fatalf("ad set = %+v; want daily %v, lifetime %v", got.AdSet, tc.daily, tc.lifetime)
+			}
+		})
+	}
+}
+
 func TestMetaGetCampaignSettings_NoAdSetReadsTheCampaignOnly(t *testing.T) {
 	c, seen := settingsTestClient(t, map[string]settingsReply{"/555": {200, metaSettingsCampaign}})
 	got, err := c.GetCampaignSettings(context.Background(), "555", "")
