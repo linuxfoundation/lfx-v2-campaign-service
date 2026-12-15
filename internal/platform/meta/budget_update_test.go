@@ -251,6 +251,41 @@ func TestGetAdSetBudget_ReportsCampaignBudgetOptimization(t *testing.T) {
 	}
 }
 
+// TestGetAdSetBudget_ZeroIsNoBudget pins Graph's real shape (#799): the field a level does not
+// use comes back as "0". Read as a value, every ad set held BOTH budgets and every campaign
+// looked like Campaign Budget Optimization, so the budget edit refused every Meta campaign.
+func TestGetAdSetBudget_ZeroIsNoBudget(t *testing.T) {
+	cases := map[string]struct {
+		body            string
+		daily, lifetime *int64
+	}{
+		"daily ad set":    {adSetBudgetPreamble + `,"daily_budget":"2500","lifetime_budget":"0","campaign":{"id":"555","daily_budget":"0","lifetime_budget":"0"}}`, ptrInt64(2500), nil},
+		"lifetime ad set": {adSetBudgetPreamble + `,"daily_budget":"0","lifetime_budget":"90000","campaign":{"id":"555","daily_budget":"0","lifetime_budget":"0"}}`, nil, ptrInt64(90000)},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv := adSetBudgetServer(t, tc.body)
+			got, err := budgetClient(srv.URL, AccountConfig{AccountID: "act_1"}).GetAdSetBudget(context.Background(), "777")
+			if err != nil {
+				t.Fatalf("GetAdSetBudget: %v", err)
+			}
+			if got.AmountUnparseable {
+				t.Fatal("a zero amount is not unparseable")
+			}
+			if got.CampaignBudgetOptimized() {
+				t.Error("a campaign reporting \"0\" budgets is not CBO")
+			}
+			if !sameInt64(got.DailyBudgetMinor, tc.daily) || !sameInt64(got.LifetimeBudgetMinor, tc.lifetime) {
+				t.Errorf("daily = %v, lifetime = %v; want %v, %v", got.DailyBudgetMinor, got.LifetimeBudgetMinor, tc.daily, tc.lifetime)
+			}
+		})
+	}
+}
+
+func ptrInt64(v int64) *int64 { return &v }
+
+func sameInt64(a, b *int64) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
+
 // TestGetAdSetBudget_UnparseableAmountIsFlaggedNotSwallowed: "no budget here" and "a budget
 // here that could not be read" are opposite facts, and only one is safe to write against. The
 // campaign level matters most — an unreadable CBO amount read as absent would defeat the guard.

@@ -418,6 +418,12 @@ func (c *Client) GetAdSetBudget(ctx context.Context, adSetID string) (*AdSetBudg
 // level is empty: a budget that exists and could not be read is the one case where "nil" would
 // be an actively wrong answer.
 //
+// "0" is also nil (#799). Graph reports the field a level does NOT use as "0" rather than
+// omitting it ("daily_budget":"2500","lifetime_budget":"0"), and Meta's floor is one minor
+// unit, so zero is never a budget. Read as a value, it made every ad set look like it held
+// both budgets, and every campaign look like it used Campaign Budget Optimization. The
+// Monitor already reads it this way (adSetBudgetField, positiveMinor).
+//
 // Meta documents these as integers. A value carrying a fraction is still refused rather than
 // truncated: truncation is a silent change to money.
 func parseMinorUnits(raw string, unparseable *bool) *int64 {
@@ -428,6 +434,9 @@ func parseMinorUnits(raw string, unparseable *bool) *int64 {
 	v, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
 		*unparseable = true
+		return nil
+	}
+	if v == 0 {
 		return nil
 	}
 	return &v
