@@ -934,6 +934,26 @@ func TestEmailConfig_GetAndApproveRefuseAUUIDProject(t *testing.T) {
 	require.ErrorAs(t, err, &bad)
 }
 
+// TestValidateEmailConfig_AStandingListCoveringASendListBlocks: attach replaces the standard
+// lists with the project's standing list, so validate checks that list too, not only the raw ids.
+func TestValidateEmailConfig_AStandingListCoveringASendListBlocks(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	h.readyConfig(t)
+	standing, err := audience.MasterListFilter([]string{"100", "900"})
+	require.NoError(t, err)
+	h.hubspot.lists = map[string]*hubspot.List{
+		"77":  {ListID: "77", Name: audience.StandardSuppressionName(cfgProject), FilterBranch: standing},
+		"100": {ListID: "100", Name: "Acme Newsletter", ProcessingType: "MANUAL"},
+	}
+	v := h.validate(t)
+	assert.False(t, v.OK, "a send list the standing list excludes must block validate")
+	assert.NotEmpty(t, v.Blocking)
+
+	h.hubspot.lists["77"].FilterBranch, _ = audience.MasterListFilter([]string{"900"})
+	v = h.validate(t)
+	assert.True(t, v.OK, "blocking: %v", v.Blocking)
+}
+
 // TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused: an edit after validate returns the
 // brief to draft; stage refuses before the claim and before attach writes any HubSpot list.
 func TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused(t *testing.T) {

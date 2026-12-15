@@ -145,7 +145,13 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 	}
 
 	if len(a.IncludeListIDs) > 0 {
-		if serr := wizardStandingCoversSendList(ctx, client, p.ProjectID, a.IncludeListIDs, suppress); serr != nil {
+		// Attach-existing replaces the standard lists with the project's standing list, so the
+		// check must see that list among the exclusions, or a standing list that already covers a
+		// send list would pass here and fail only at stage.
+		standing, sterr := emailConfigStandingListID(ctx, client, p.ProjectID)
+		if sterr != nil {
+			block("%s", emailConfigErrText(sterr))
+		} else if serr := wizardStandingCoversSendList(ctx, client, p.ProjectID, a.IncludeListIDs, appendNonEmpty(suppress, standing)); serr != nil {
 			block("%s", emailConfigErrText(serr))
 		}
 	}
@@ -492,4 +498,31 @@ func emailConfigErrText(err error) string {
 		}
 	}
 	return "an upstream check could not be completed"
+}
+
+// emailConfigStandingListID is the id of the project's standing suppression list, or "" when it
+// does not exist yet (attach creates it). A failed lookup is an error, never "none".
+func emailConfigStandingListID(ctx context.Context, client HubSpotWizardClient, projectID string) (string, error) {
+	name := audience.StandardSuppressionName(projectID)
+	lists, err := client.SearchLists(ctx, name)
+	if err != nil {
+		slog.WarnContext(ctx, "email configuration could not look up the standing suppression list", "error", safeErrSummary(err))
+		return "", &briefs.ConnServiceUnavailableError{Code: "503",
+			Message: "the project's standing suppression list could not be looked up; validate again"}
+	}
+	for _, l := range lists {
+		if strings.EqualFold(strings.TrimSpace(l.Name), name) {
+			return l.ListID, nil
+		}
+	}
+	return "", nil
+}
+
+// appendNonEmpty returns ids plus id when id is set, without changing ids.
+func appendNonEmpty(ids []string, id string) []string {
+	out := append([]string(nil), ids...)
+	if id != "" {
+		out = append(out, id)
+	}
+	return out
 }
