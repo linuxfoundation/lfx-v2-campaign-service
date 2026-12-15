@@ -119,8 +119,8 @@ func lookupPage(resp *apiResponse, out any, what string, page int) error {
 }
 
 // ResolveCommunities confirms every entry (from NormalizeSubredditEntries) is a targetable
-// community, and returns the names in Reddit's own spelling, in order. A name Reddit does not
-// list is a domain.PreflightRefusal naming the entry's position in the caller's list; a lookup
+// community, and returns the names in Reddit's own spelling, in order. Names Reddit does not
+// list are one domain.PreflightRefusal naming every such entry's position in the caller's list; a lookup
 // that fails or cannot be believed is a plain error. Either way the caller creates nothing.
 //
 // The names go in the filter as the caller spelled them and are matched ignoring case. Whether
@@ -163,14 +163,30 @@ func (c *Client) ResolveCommunities(ctx context.Context, entries []SubredditEntr
 		}
 	}
 	out := make([]string, len(entries))
+	var missing []string
 	for i, e := range entries {
 		got, ok := canonical[strings.ToLower(e.Name)]
 		if !ok {
-			return nil, domain.PreflightRefusalf("invalid redditConfig.subreddits: entry %d (%s) is not a targetable Reddit community", e.Entry, domain.CallerValue(e.Name))
+			missing = append(missing, fmt.Sprintf("entry %d (%s)", e.Entry, domain.CallerValue(e.Name)))
+			continue
 		}
 		out[i] = got
 	}
+	if len(missing) > 0 {
+		return nil, communityRefusal(missing)
+	}
 	return out, nil
+}
+
+// communityRefusal names every entry Reddit does not list in one refusal (#792), so the operator
+// fixes them all before resubmitting rather than one per create. Each entry keeps the
+// "entry N (value)" form, which self-serve matches before it shows the refusal.
+func communityRefusal(missing []string) error {
+	if len(missing) == 1 {
+		return domain.PreflightRefusalf("invalid redditConfig.subreddits: %s is not a targetable Reddit community", missing[0])
+	}
+	list := strings.Join(missing[:len(missing)-1], ", ") + " and " + missing[len(missing)-1]
+	return domain.PreflightRefusalf("invalid redditConfig.subreddits: %s are not targetable Reddit communities", list)
 }
 
 // ResolveInterests maps each entry to an interest id from GET /targeting/interests: an entry

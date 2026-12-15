@@ -53,6 +53,12 @@ func TestResolveCommunities(t *testing.T) {
 	if !isTargetingRefusal(err) || !strings.Contains(err.Error(), `invalid redditConfig.subreddits: entry 2 ("nosuchsub")`) {
 		t.Fatalf("missing community: err = %v", err)
 	}
+	// Every community Reddit does not list is named in the one refusal (#792), in entry order.
+	_, err = c.ResolveCommunities(context.Background(), NormalizeSubredditEntries([]string{"nosuchsub", "kubernetes", "cncf", "containerization"}))
+	want := `invalid redditConfig.subreddits: entry 1 ("nosuchsub"), entry 3 ("cncf") and entry 4 ("containerization") are not targetable Reddit communities`
+	if !isTargetingRefusal(err) || !strings.Contains(err.Error(), want) {
+		t.Fatalf("several missing communities: err = %v", err)
+	}
 }
 
 // More than communityNamesPerLookup names are split across calls.
