@@ -71,8 +71,9 @@ recorded, which lists may be created, and that it must be shown to the operator 
 tool's annotations say so (`readOnlyHint: false`, `destructiveHint: true`,
 `idempotentHint: true`). Resolve and validate write only the configuration row
 (`destructiveHint: false`, `idempotentHint: true`). Approve and stage are
-`idempotentHint: false`: one approval, one draft. Stage is also `destructiveHint: true`,
-like attach: it records a new audience row that replaces the brief's current one. Every
+`idempotentHint: false`: one approval, one draft. Both are also `destructiveHint: true`, so
+MCP clients put them to the operator: approval lets stage write HubSpot, and stage records a
+new audience row that replaces the brief's current one, like attach. Every
 other tool is `readOnlyHint: true`.
 
 `project_id` should be the project **slug**: the standing suppression list is named from the

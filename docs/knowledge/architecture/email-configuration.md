@@ -19,6 +19,10 @@ service does everything else **deterministically**, so nothing depends on the mo
 | Approve | `POST .../email-config/approve` | A named human approves exactly `config_version`; `approved` |
 | Stage | `POST .../email-config/stage` | Record the audience, then create the campaign job that clones and addresses the HubSpot DRAFT; `staged` |
 
+Every route refuses (409) a project whose only HubSpot connection is the shared LF one: HubSpot's
+email namespace is portal-wide and the project only chose the connection, so a stated or
+inherited template there can be another project's email. The wizard refuses the same reads.
+
 The routes sit under `/projects/{p}/briefs/**`, which the gateway already routes and authorizes, so
 no chart change came with them. The project must be the **slug**: the standing suppression list is
 named from it, and staging goes through `create-campaigns`, which refuses a UUID scope.
@@ -94,16 +98,19 @@ sender name or reply-to; no subject; no send list; a list both sent to and exclu
 list; any list gone from HubSpot; the stored mandatory set no longer covering today's standard
 lists; the standing list now covering a send list (`wizardStandingCoversSendList`, run with the project's standing list among the exclusions, since attach replaces the standard lists with it); an earlier
 built audience from another portal; and staging's own `PreflightCreate` / `PreflightCreateBrief`
-on exactly the config staging will send. Advisory: the send lists' distinct-recipient count and,
+on exactly the config staging will send; and the brief's details having changed since resolve
+(`brief_basis`, a fingerprint of the fields the template and lists are chosen from; a row without
+one fails closed). Advisory: the send lists' distinct-recipient count and,
 for a single send list, the audience QA verdict. A pass stores the result and moves to `validated`;
 a failure leaves the row as it was.
 
 ## Approve and stage
 
-Approve needs `validated` at the echoed version, the brief still approved, and an authenticated caller; `approved_by` is the
-token's actor, never a payload field. Stage needs `approved` at the echoed version and refuses a brief that is no longer approved (an edit after validate returns it to draft) or already has a HubSpot campaign (409), then, before any write, re-checks the portal and today's standard suppression lists (409 when
-either moved since validate: attach-existing would take a stale standard set as a deliberate
-partial selection). Then:
+Approve needs `validated` at the echoed version, the brief still approved with the details the
+configuration was resolved from, and an authenticated caller; `approved_by` is the
+token's actor, never a payload field. Stage needs `approved` at the echoed version and refuses a brief that is no longer approved (an edit after validate returns it to draft) or whose details changed since resolve, or already has a HubSpot campaign (409), then, before any write, re-checks the portal, today's standard suppression lists, and the standing list against the send lists (409 when
+any moved since validate: attach-existing would take a stale standard set as a deliberate
+partial selection, and dispatch would refuse a covered send list only after the audience was replaced). Then:
 
 1. **Claims** the row, clearing any earlier stage's job id so resolve's "stage in progress" guard
    sees this one, (`staged`, version bump) before any HubSpot write, so a second stage of the

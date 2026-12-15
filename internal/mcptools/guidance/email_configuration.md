@@ -63,8 +63,12 @@ invent questions, list names, list ids or defaults, and never decide on the oper
 
 - A changed answer after approval means resolve, validate and approve again: any resolve
   returns the configuration to draft.
-- A 409 means the configuration changed since you read it. Read it with
+- A 409 about the version means the configuration changed since you read it. Read it with
   `get_email_configuration` and use its current version. Do not retry blindly.
+- A 409 that says the brief's details changed, or that the configuration predates binding to
+  them, is not a version race: re-reading changes nothing. Resolve again, then validate and
+  approve. A 409 that says the project has no HubSpot connection of its own cannot be fixed
+  here: tell the operator the project needs its own HubSpot connection.
 - A refused or failed stage *request* (nothing was queued) puts the configuration back to
   validated at a new version: show the operator the summary again and approve again only on
   their yes.

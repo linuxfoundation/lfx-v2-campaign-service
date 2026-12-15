@@ -152,9 +152,9 @@ type EmailConfigBody struct {
 	// the token that resolved them. Validate and stage refuse a different portal: the same ids
 	// in another portal name other resources than the ones the operator approved.
 	PortalID string `json:"portal_id,omitempty"`
-	// BriefBasis fingerprints the brief details the configuration was resolved from (delivery
-	// type, stage, event details). Approving or re-approving the brief does not change it; an
-	// edit to what the template and lists were chosen from does.
+	// BriefBasis fingerprints the brief fields the template and lists were chosen from (delivery
+	// type, stage, event name, dates, newsletter brand, reference emails). Approving or
+	// re-approving the brief does not change it, and neither does an edit to any other detail.
 	BriefBasis string              `json:"brief_basis,omitempty"`
 	Sender     EmailConfigSender   `json:"sender"`
 	Copy       EmailConfigCopy     `json:"copy"`

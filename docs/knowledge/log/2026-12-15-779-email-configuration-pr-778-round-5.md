@@ -3,8 +3,8 @@
 **Fix** — The email configuration refuses the shared LF HubSpot connection (409) in resolve,
 validate and stage, as the wizard does: HubSpot's email namespace is portal-wide, so on the
 fallback row a stated or inherited template can be another project's email. A configuration is
-bound to a fingerprint of the brief details it was resolved from (delivery type, stage, event
-details); validate, approve and stage refuse once those change, while re-approving the brief alone
+bound to a fingerprint of the brief fields it was resolved from (delivery type, stage, event
+name, dates, newsletter brand, reference emails; a row without one fails closed); validate, approve and stage refuse once those change, while re-approving the brief alone
 keeps it. Stage re-runs validate's standing-list check before the claim, and both include the
 project's standing list among the exclusions checked. A failed list search is a retry question,
 never "no list was found". An empty scalar input changes nothing; only `clear` withdraws. The

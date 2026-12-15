@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -147,26 +148,46 @@ func mapEmailConfigErr(err error) error {
 	return mapBriefErr(err)
 }
 
-// emailConfigBriefBasis fingerprints what a configuration is resolved from: the brief's delivery
-// type, stage and event details. The brief's version is not used: approving the brief bumps it,
-// and the normal flow resolves before the brief is approved.
+// emailConfigBriefBasis fingerprints exactly the brief fields resolve chooses the template and
+// lists from: the delivery type, the stage, and the event name, dates, newsletter brand and
+// reference emails. An edit to anything else in the brief (speakers, location, the registration
+// URL) leaves the configuration standing. The brief's version is not used: approving the brief
+// bumps it, and the normal flow resolves before the brief is approved.
 func emailConfigBriefBasis(b *model.CampaignBrief) string {
 	if b == nil {
 		return ""
 	}
 	h := sha256.New()
-	h.Write([]byte(string(b.DeliveryType) + "\x00" + b.Stage + "\x00"))
-	h.Write(b.EventDetails)
+	d, derr := decodeEmailCopyEventDetails(b.EventDetails)
+	if derr != nil {
+		// Undecodable details: any change to them still counts.
+		h.Write([]byte(string(b.DeliveryType) + "\x00" + b.Stage + "\x00"))
+		h.Write(b.EventDetails)
+		return hex.EncodeToString(h.Sum(nil))
+	}
+	read, _ := json.Marshal(struct {
+		DeliveryType, Stage, EventName, StartDate, Dates, NewsletterBrand string
+		ReferenceEmailIDs                                                []string
+	}{string(b.DeliveryType), b.Stage, strings.TrimSpace(d.EventName), strings.TrimSpace(d.StartDate),
+		strings.TrimSpace(d.Dates), strings.TrimSpace(d.NewsletterBrand), d.ReferenceEmailIDs})
+	h.Write(read)
 	return hex.EncodeToString(h.Sum(nil))
 }
 
 // emailConfigBasisChanged is the message for a configuration whose brief details changed since
-// resolve, or "" when they did not (or the row predates the fingerprint).
+// resolve, or "" when they did not. A row with no fingerprint (resolved by an image that predates
+// it) fails closed: it was never bound to the brief.
 func emailConfigBasisChanged(c *model.EmailConfiguration, b *model.CampaignBrief) string {
-	if c == nil || c.Config.BriefBasis == "" || c.Config.BriefBasis == emailConfigBriefBasis(b) {
+	if c == nil {
 		return ""
 	}
-	return "the brief's details changed since this configuration was resolved; resolve it again so the template and lists follow the brief"
+	if c.Config.BriefBasis == "" {
+		return "this configuration predates binding to the brief's details; resolve it again"
+	}
+	if c.Config.BriefBasis != emailConfigBriefBasis(b) {
+		return "the brief's details changed since this configuration was resolved; resolve it again so the template and lists follow the brief"
+	}
+	return ""
 }
 
 // emailConfigClient is the project's HubSpot client for the email configuration, refused on the

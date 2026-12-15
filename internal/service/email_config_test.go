@@ -994,6 +994,54 @@ func TestEmailConfig_ABriefDetailsChangeVoidsTheConfiguration(t *testing.T) {
 	assert.Contains(t, strings.Join(v.Blocking, " "), "details changed")
 }
 
+// TestApproveEmailConfig_ABriefDetailsChangeIsRefused: approve refuses a configuration whose
+// brief details changed since resolve, and leaves the row validated.
+func TestApproveEmailConfig_ABriefDetailsChangeIsRefused(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	h.readyConfig(t)
+	v := h.validate(t)
+	require.True(t, v.OK, "blocking: %v", v.Blocking)
+	h.briefs.briefs[briefKey(cfgProject, cfgBrief)].EventDetails = json.RawMessage(`{"eventName":"Other Summit","startDate":"2027-09-01","newsletterBrand":""}`)
+	_, err := h.svc.ApproveEmailConfiguration(ctxWithActor(&model.Actor{Username: "approver"}),
+		&briefs.ApproveEmailConfigurationPayload{ProjectID: cfgProject, BriefID: cfgBrief, ConfigVersion: v.Configuration.Version})
+	var conflict *briefs.ConflictError
+	require.ErrorAs(t, err, &conflict)
+	assert.Contains(t, conflict.Message, "details changed")
+	row, _ := h.repo.GetByBrief(context.Background(), cfgProject, cfgBrief)
+	assert.Equal(t, model.EmailConfigValidated, row.Status)
+}
+
+// TestEmailConfig_TheBasisCoversOnlyWhatResolveReads: editing a detail resolve does not read
+// keeps the configuration; a row with no fingerprint fails closed.
+func TestEmailConfig_TheBasisCoversOnlyWhatResolveReads(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	approved := h.approved(t)
+	b := h.briefs.briefs[briefKey(cfgProject, cfgBrief)]
+	b.EventDetails = json.RawMessage(`{"eventName":"Synthetic Summit","startDate":"2027-03-02","newsletterBrand":"","location":"Elsewhere","speakers":["A Speaker"]}`)
+	require.NoError(t, h.stage(t, approved.Version), "a location or speaker edit does not void it")
+
+	h2 := newConfigHarness(t, model.DeliveryNewsletter)
+	h2.readyConfig(t)
+	h2.repo.rows[cfgBrief].Config.BriefBasis = ""
+	v := h2.validate(t)
+	assert.False(t, v.OK)
+	assert.Contains(t, strings.Join(v.Blocking, " "), "predates binding")
+}
+
+// TestResolveEmailConfig_AFailedRegistrationSearchIsARetryQuestion: the registration-list
+// fallback search failing is a retry question, never "no registration list was found".
+func TestResolveEmailConfig_AFailedRegistrationSearchIsARetryQuestion(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryEmail)
+	h.explorer.searchErrs = map[string]error{"Synthetic Summit 2027 Registration": errors.New("503")}
+	out := h.resolve(t, &briefs.EmailConfigurationInput{
+		Audience: &briefs.EmailConfigAudienceInput{Kind: sp("registrants"), RegistrantsEdition: sp("Synthetic Summit 2027")},
+	})
+	q := question(out, fieldIncludeListIDs)
+	require.NotNil(t, q)
+	assert.Contains(t, q.Question, "could not be searched")
+	assert.NotContains(t, q.Question, "was found")
+}
+
 // TestResolveEmailConfig_AnEmptyValueChangesNothing: only clear withdraws a statement.
 func TestResolveEmailConfig_AnEmptyValueChangesNothing(t *testing.T) {
 	h := newConfigHarness(t, model.DeliveryNewsletter)
