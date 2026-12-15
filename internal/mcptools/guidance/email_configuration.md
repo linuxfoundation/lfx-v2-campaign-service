@@ -65,8 +65,13 @@ invent questions, list names, list ids or defaults, and never decide on the oper
   returns the configuration to draft.
 - A 409 means the configuration changed since you read it. Read it with
   `get_email_configuration` and use its current version. Do not retry blindly.
-- A failed `stage_email_draft` puts the configuration back to validated at a new version: show
-  the operator the summary again and approve again only on their yes.
+- A refused or failed stage *request* (nothing was queued) puts the configuration back to
+  validated at a new version: show the operator the summary again and approve again only on
+  their yes.
+- A stage whose *job* then fails leaves the configuration staged with that job's id; approving
+  again is refused and validate reports it as staged. Ask the operator to confirm in HubSpot that
+  no draft was created, then call `resolve_email_configuration` (which returns it to draft) and
+  validate and approve again. If a draft was created, it is edited in HubSpot instead.
 - When `recipient_count_exact` is false, show `recipient_count_reason` with the count; a count of
   0 with a reason is an unavailable total, not an empty audience.
 - Never put people's names or addresses into any field other than the sender fields.
