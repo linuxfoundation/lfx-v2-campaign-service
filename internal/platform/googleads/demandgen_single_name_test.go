@@ -51,7 +51,7 @@ func TestDemandGenSingleGroupName(t *testing.T) {
 			in := convention
 			in.DemandGenAdGroupName = strings.Repeat("p", 256)
 			return in
-		}, error: "over Google's limit of 255"},
+		}, error: "DemandGenAdGroupName: Demand Gen ad group 1 name"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := demandGenSingleGroupName(tc.kind, tc.in(demandGenInput()))

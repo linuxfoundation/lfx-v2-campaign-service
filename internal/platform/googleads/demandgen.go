@@ -60,7 +60,7 @@ func demandGenSingleGroupName(kind string, in CampaignInput) (string, error) {
 	}
 	name := namedAdGroupName(in, demandGenAdGroupName(in), label)
 	if err := namedAdGroupNameTooLong(1, name, namedAdGroupBaseFields(in, adGroupBaseFieldsEventName)); err != nil {
-		return "", fmt.Errorf("google-ads: Demand Gen %w", err)
+		return "", fmt.Errorf("google-ads: DemandGenAdGroupName: Demand Gen %w", err)
 	}
 	return name, nil
 }

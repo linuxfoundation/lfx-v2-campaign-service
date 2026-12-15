@@ -3656,6 +3656,18 @@ demandGenAds?:                  — OPTIONAL several ads in the single Demand Ge
                                   than `plannedAds` is incomplete: its created ads are still
                                   flipped, and the group is logged as `incomplete_ad_groups`
                                   rather than read as complete.
+demandGenAdGroupName?: string   — OPTIONAL name of the SINGLE Demand Gen ad group (#781), such as
+                                  its targeting type (`Prospecting`, `Retargeting`). DEMAND GEN
+                                  ONLY, REFUSED on every other `channel` and beside
+                                  `demandGenAdGroups` (which names each group itself). Sanitized
+                                  like every name part; blank after that is REFUSED (omit it for
+                                  the default). The group is named `<name>` alone when
+                                  `campaignName` is set (#766), else `<event name> - Demand Gen |
+                                  <name>`, at most 255 characters; the single ad's name is built
+                                  on it. Omitted, the group is `<event name> - Demand Gen`
+                                  (`<event name> - Display` before #781; existing campaigns keep
+                                  theirs). Every refusal lands before the budget mutate. No
+                                  deployment flag.
 demandGenAdGroups?:             — OPTIONAL several Demand Gen ad groups (#460). DEMAND GEN ONLY,
   {name: string,                  and REFUSED on every other `channel`. At most 5 (a service
    audience?: string,             bound: every group's images are held before the budget mutate,
@@ -3664,7 +3676,7 @@ demandGenAdGroups?:             — OPTIONAL several Demand Gen ad groups (#460)
    creative?:                     and every group adds mutates after the campaign exists).
      <demandGenCreative>,
    videoCreative?:                `name` is REQUIRED and a label: the ad group is named
-     <demandGenVideoCreative>,    `<event name> - Display | <name>` (`<name>` alone when `campaignName`
+     <demandGenVideoCreative>,    `<event name> - Demand Gen | <name>` (`- Display` before #781; `<name>` alone when `campaignName`
                                   is set, #766), at most 255 characters; names
    ads?: <demandGenAds>}[]        equal under simple case folding (Go's `strings.EqualFold`, as on
                                   Search's `adGroups` and `displayAdGroups`) are REFUSED (Google
