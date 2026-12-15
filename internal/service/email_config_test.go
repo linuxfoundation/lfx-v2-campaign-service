@@ -106,6 +106,7 @@ type fakeConfigExplorer struct {
 	suppressErr  error
 	lastSent     []audience.LastSentEmail
 	issues       map[string][]audience.LastSentEmail // by brand
+	issuesErr    error
 	brands       []audience.NewsletterBrand
 	count        audience.PreviewCount
 	qa           *audience.QaOutcome
@@ -142,7 +143,7 @@ func (f *fakeConfigExplorer) LastSent(context.Context, string, string, string, i
 }
 
 func (f *fakeConfigExplorer) BrandNewsletters(_ context.Context, _, brand string, _ int) ([]audience.LastSentEmail, error) {
-	return f.issues[brand], nil
+	return f.issues[brand], f.issuesErr
 }
 
 func (f *fakeConfigExplorer) NewsletterBrands(context.Context, string) ([]audience.NewsletterBrand, error) {
@@ -1041,6 +1042,20 @@ func TestEmailConfig_AFailedStandardSearchIsNeverAMissingList(t *testing.T) {
 		ProjectID: cfgProject, BriefID: cfgBrief, Input: &briefs.EmailConfigurationInput{}})
 	var unavailable *briefs.ConnServiceUnavailableError
 	require.ErrorAs(t, err, &unavailable)
+}
+
+// TestResolveEmailConfig_FailedHistoryReadIsAsked: a failed read of the brand's previous issue
+// must not fall through to the name search and substitute "<brand> Newsletter" for its audience.
+func TestResolveEmailConfig_FailedHistoryReadIsAsked(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	h.explorer.issuesErr = hubspot.ErrSearchIncomplete
+	h.explorer.searches["Acme newsletter"] = []audience.ListRow{{ListID: "100", Name: "Acme Newsletter"}}
+	out := h.resolve(t, newsletterInput())
+	q := question(out, fieldIncludeListIDs)
+	require.NotNil(t, q)
+	assert.True(t, q.Required)
+	assert.Contains(t, q.Question, "could not be read")
+	assert.Empty(t, out.Config.Audience.IncludeListIds, "never the name-search fallback")
 }
 
 // TestResolveEmailConfig_UnreadablePreviousIssueListsAreAsked: a failed read of the previous

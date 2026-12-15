@@ -65,8 +65,8 @@ with the same exact name (HubSpot allows it) are a question, never the first one
   event email without one skips dispatch's content rebuild, so its footer and preview text would
   not be applied.
 - **Audience**: `subscribers` (the brand's newest issue's send lists, else its newsletter lists by
-  name; when any of the previous issue's lists is gone from HubSpot, or they cannot be read, which
-  lists to use is a question rather than a narrower or different send), `registrants` (the edition's `<edition> - Current Registrants` list, else its registration
+  name; when any of the previous issue's lists is gone from HubSpot, or they or the brand's history
+  cannot be read, which lists to use is a question rather than a narrower or different send), `registrants` (the edition's `<edition> - Current Registrants` list, else its registration
   list; an edition must carry a year), or `lists` (ids read back for names; a name must match one
   list). A newsletter defaults to subscribers.
 - **Mandatory suppressions**: every standard suppression list HubSpot has

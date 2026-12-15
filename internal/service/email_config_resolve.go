@@ -467,13 +467,21 @@ func (r *emailConfigResolver) resolveSubscribers(ctx context.Context) {
 		return
 	}
 	issues, ierr := r.explorer.BrandNewsletters(ctx, r.projectID, r.brand, 1)
-	if ierr == nil && len(issues) > 0 && issues[0].ListsUnavailable {
+	if ierr != nil {
+		// The brand's history could not be read (an incomplete search included). Falling back to
+		// the name search would put a different audience in place of the previous issue's, with
+		// no question left to stop it, so a failed read is a question too.
+		slog.WarnContext(ctx, "email configuration could not read the brand's previous issue", "error", safeErrSummary(ierr))
+		r.ask(fieldIncludeListIDs, fmt.Sprintf("The previous %s issue could not be read from HubSpot just now. Resolve again to retry, or name the lists this issue should go to.", r.brand), true)
+		return
+	}
+	if len(issues) > 0 && issues[0].ListsUnavailable {
 		// The previous issue exists but its recipients could not be read. Falling back to a name
 		// search would turn a failed read into a different audience, so it is a question.
 		r.ask(fieldIncludeListIDs, fmt.Sprintf("The previous %s issue's send lists could not be read from HubSpot just now. Resolve again to retry, or name the lists this issue should go to.", r.brand), true)
 		return
 	}
-	if ierr == nil && len(issues) > 0 {
+	if len(issues) > 0 {
 		var surviving []audience.ListRow
 		var gone []string
 		for _, l := range issues[0].IncludedLists {
