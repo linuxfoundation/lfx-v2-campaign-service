@@ -160,8 +160,9 @@ func targetingSearchPath(kind, query string) (string, bool) {
 // by its `key` and kept only when that key is what create takes (a positive whole number with no
 // leading zero); a location row is kept only when it is a region or a city.
 //
-// The request is sent ONCE: a throttle is not retried in-call but comes back as the error, which the
-// service answers 503. A picker that waits out a backoff answers a keystroke the operator has already
+// Each request is sent ONCE: a throttle is not retried in-call but comes back as the error, which the
+// service answers 503. An interest search sends two, the search and its validation read
+// (keepTargetableInterests), and fails if either does. A picker that waits out a backoff answers a keystroke the operator has already
 // typed past, and each retry spends the shared token's quota again.
 //
 // The query is never in a returned error: every failure is wrapped in a targetingSearchError whose
@@ -180,7 +181,10 @@ func (c *Client) SearchTargeting(ctx context.Context, kind, query string) (_ []T
 	}
 	if kind == TargetingSearchInterest {
 		var refused int
-		rows, refused = c.keepTargetableInterests(ctx, rows)
+		rows, refused, err = c.keepTargetableInterests(ctx, rows)
+		if err != nil {
+			return nil, 0, scrubTargetingSearchError(kind, err)
+		}
 		dropped += refused
 	}
 	return rows, dropped, nil
@@ -189,19 +193,20 @@ func (c *Client) SearchTargeting(ctx context.Context, kind, query string) (_ []T
 // keepTargetableInterests drops the interests Meta's own validation read answers as not valid
 // (#795): /search?type=adinterest offers some interests that /search?type=adinterestvalid, the
 // read checkInterests runs before a create, refuses, so a picker offering them leads to a refused
-// create. One read for the page's ids. Only an explicit valid false drops a row: a read that fails,
-// or answers no row for an id, keeps the page as it is, since checkInterests still guards the create.
-func (c *Client) keepTargetableInterests(ctx context.Context, rows []TargetingOption) (_ []TargetingOption, refused int) {
+// create. One read for the page's ids, sent once like the search itself. A row answered valid
+// false is dropped and counted; an id with no row is kept, since checkInterests still guards the
+// create. A failed read is the search's error, so no unfiltered page is answered or cached.
+func (c *Client) keepTargetableInterests(ctx context.Context, rows []TargetingOption) (_ []TargetingOption, refused int, _ error) {
 	if len(rows) == 0 {
-		return rows, 0
+		return rows, 0, nil
 	}
 	ids := make([]string, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	answers, err := c.readInterestValidation(ctx, ids)
+	answers, err := c.readInterestValidation(ctx, ids, false)
 	if err != nil {
-		return rows, 0
+		return nil, 0, err
 	}
 	out := make([]TargetingOption, 0, len(rows))
 	for _, r := range rows {
@@ -211,7 +216,7 @@ func (c *Client) keepTargetableInterests(ctx context.Context, rows []TargetingOp
 		}
 		out = append(out, r)
 	}
-	return out, refused
+	return out, refused, nil
 }
 
 // SearchTargetingAll is SearchTargeting for the behavior browse without the name filter: the whole

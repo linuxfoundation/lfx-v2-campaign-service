@@ -31,6 +31,25 @@ func searchServer(t *testing.T, status int, body string) (*httptest.Server, *ato
 	return srv, &last, &count
 }
 
+// searchServerWithValidation answers an interest validation read with no rows (every id kept) and
+// every other request with body.
+func searchServerWithValidation(t *testing.T, body string) (*httptest.Server, *atomic.Value, *atomic.Int32) {
+	t.Helper()
+	var last atomic.Value
+	var count atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("type") == "adinterestvalid" {
+			_, _ = io.WriteString(w, `{"data":[]}`)
+			return
+		}
+		count.Add(1)
+		last.Store(r.URL.String())
+		_, _ = io.WriteString(w, body)
+	}))
+	return srv, &last, &count
+}
+
 // TestSearchTargeting_RequestShapes: each kind sends Meta's documented search: adinterest,
 // adworkposition and adlocale with q and a limit, adgeolocation with q, a limit and the region and
 // city location types, behaviors as the adTargetingCategory browse without q.
@@ -62,7 +81,7 @@ func TestSearchTargeting_RequestShapes(t *testing.T) {
 // id or a name are dropped and counted, repeats are dropped, a negative size is absent, and a work
 // position's coverage and subtext are carried.
 func TestSearchTargeting_ParsesRows(t *testing.T) {
-	srv, _, _ := searchServer(t, http.StatusOK, `{"data":[
+	srv, _, _ := searchServerWithValidation(t, `{"data":[
 		{"id":6003107902433,"name":"Kubernetes","path":["Interests","Technology"],"audience_size_lower_bound":1200000,"audience_size_upper_bound":-1},
 		{"id":"6003107902433","name":"Kubernetes again"},
 		{"id":"abc","name":"Not an id"},
@@ -246,21 +265,36 @@ func TestSearchTargeting_InterestsMetaRefusesAreDropped(t *testing.T) {
 	}
 }
 
-// TestSearchTargeting_InterestValidationFailureKeepsThePage (#795): a validation read that fails
-// leaves the search answer as it is, since checkInterests still guards the create.
-func TestSearchTargeting_InterestValidationFailureKeepsThePage(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Query().Get("type") == "adinterestvalid" {
-			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = io.WriteString(w, `{"error":{"message":"boom","code":1}}`)
-			return
+// TestSearchTargeting_InterestValidationFailureFailsTheSearch (#795): a validation read that fails
+// fails the search, so no unfiltered page is answered or cached, and a throttle on it is sent once.
+func TestSearchTargeting_InterestValidationFailureFailsTheSearch(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"server error", http.StatusInternalServerError, `{"error":{"message":"boom","code":1}}`},
+		{"throttle", http.StatusTooManyRequests, `{"error":{"message":"slow down","code":4}}`},
+		{"no data field", http.StatusOK, `{}`},
+	} {
+		var validations atomic.Int32
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.URL.Query().Get("type") == "adinterestvalid" {
+				validations.Add(1)
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+				return
+			}
+			_, _ = io.WriteString(w, `{"data":[{"id":"164167310623435","name":"Kubernetes"}]}`)
+		}))
+		rows, _, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), TargetingSearchInterest, "kube")
+		srv.Close()
+		if err == nil || rows != nil {
+			t.Errorf("%s: rows = %+v err %v, want an error and no rows", tc.name, rows, err)
 		}
-		_, _ = io.WriteString(w, `{"data":[{"id":"164167310623435","name":"Kubernetes"}]}`)
-	}))
-	defer srv.Close()
-	rows, dropped, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), TargetingSearchInterest, "kube")
-	if err != nil || dropped != 0 || len(rows) != 1 || rows[0].ID != "164167310623435" {
-		t.Errorf("rows = %+v dropped %d err %v, want the page kept", rows, dropped, err)
+		if n := validations.Load(); n != 1 {
+			t.Errorf("%s: validation reads = %d, want exactly 1", tc.name, n)
+		}
 	}
 }

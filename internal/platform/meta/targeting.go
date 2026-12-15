@@ -8,10 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // AudienceTargeting is the optional "who sees it" part of a Meta create (metaConfig.targeting,
@@ -449,7 +451,7 @@ func (c *Client) checkInterests(ctx context.Context, t *AudienceTargeting) error
 	if t == nil || len(t.Interests) == 0 {
 		return nil
 	}
-	valid, err := c.readInterestValidation(ctx, t.Interests)
+	valid, err := c.readInterestValidation(ctx, t.Interests, true)
 	if errors.Is(err, errInterestValidationNoRows) {
 		return fmt.Errorf("meta targeting: the interest validation read returned no rows, so nothing was created")
 	}
@@ -471,19 +473,23 @@ func (c *Client) checkInterests(ctx context.Context, t *AudienceTargeting) error
 // errInterestValidationNoRows is readInterestValidation's answer with no data field.
 var errInterestValidationNoRows = errors.New("meta: the interest validation read returned no rows")
 
-// readInterestValidation runs Meta's interest validation read for ids and answers, per id Meta
+// readInterestValidation runs Meta's interest validation read for ids, retrying a throttle only
+// when retryThrottle is set (the create's check does; a picker's search sends once), and answers, per id Meta
 // returned a row for, whether it is valid; a row with no valid field counts as not valid. An id
 // with no row is absent from the map. A failed read is its error, and an answer with no data field
 // is errInterestValidationNoRows.
-func (c *Client) readInterestValidation(ctx context.Context, ids []string) (map[string]bool, error) {
+func (c *Client) readInterestValidation(ctx context.Context, ids []string, retryThrottle bool) (map[string]bool, error) {
 	list, err := json.Marshal(ids)
 	if err != nil {
 		return nil, fmt.Errorf("meta targeting: encode the interest list: %w", err)
 	}
 	path := "/search?type=adinterestvalid&interest_fbid_list=" + url.QueryEscape(string(list))
-	raw, err := c.getChecked(ctx, path)
-	if err != nil {
+	var raw json.RawMessage
+	if err := c.do(ctx, http.MethodGet, path, nil, &raw, retryThrottle); err != nil {
 		return nil, err
+	}
+	if err := identityjson.Check(raw); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: err}
 	}
 	var page struct {
 		Data *[]interestValidation `json:"data"`

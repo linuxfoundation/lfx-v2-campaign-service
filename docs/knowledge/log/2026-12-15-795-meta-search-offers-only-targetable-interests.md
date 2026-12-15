@@ -4,7 +4,8 @@
 `GET /search?type=adinterest`, and a paused prod create on 15 Dec was refused before anything was
 created, because `checkInterests`' `adinterestvalid` read answers that id as not valid. `SearchTargeting`
 now reads `adinterestvalid` once for each interest page and drops the rows Meta answers `valid` false,
-so the picker offers only interests a create accepts. A failed validation read keeps the page as it is;
-`checkInterests` still runs at create, since interests are retired over time. Both share
+so the picker offers only interests a create accepts. Like the search, that read is sent once, and a
+failed read fails the search rather than answering (and caching) an unfiltered page. `checkInterests`
+still runs at create, since interests are retired over time. Both share
 `readInterestValidation`, and `checkInterests`' error wording is unchanged. See
 [internal-platform-meta](../code/internal-platform-meta.md).
