@@ -178,7 +178,40 @@ func (c *Client) SearchTargeting(ctx context.Context, kind, query string) (_ []T
 	if kind == TargetingSearchBehavior {
 		rows = FilterTargetingOptions(rows, q)
 	}
+	if kind == TargetingSearchInterest {
+		var refused int
+		rows, refused = c.keepTargetableInterests(ctx, rows)
+		dropped += refused
+	}
 	return rows, dropped, nil
+}
+
+// keepTargetableInterests drops the interests Meta's own validation read answers as not valid
+// (#795): /search?type=adinterest offers some interests that /search?type=adinterestvalid, the
+// read checkInterests runs before a create, refuses, so a picker offering them leads to a refused
+// create. One read for the page's ids. Only an explicit valid false drops a row: a read that fails,
+// or answers no row for an id, keeps the page as it is, since checkInterests still guards the create.
+func (c *Client) keepTargetableInterests(ctx context.Context, rows []TargetingOption) (_ []TargetingOption, refused int) {
+	if len(rows) == 0 {
+		return rows, 0
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	answers, err := c.readInterestValidation(ctx, ids)
+	if err != nil {
+		return rows, 0
+	}
+	out := make([]TargetingOption, 0, len(rows))
+	for _, r := range rows {
+		if valid, ok := answers[r.ID]; ok && !valid {
+			refused++
+			continue
+		}
+		out = append(out, r)
+	}
+	return out, refused
 }
 
 // SearchTargetingAll is SearchTargeting for the behavior browse without the name filter: the whole

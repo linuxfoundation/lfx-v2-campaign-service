@@ -42,6 +42,8 @@ func newMetaSearchFake(t *testing.T) *metaSearchFake {
 		switch r.URL.Query().Get("type") {
 		case "adgeolocation":
 			_, _ = io.WriteString(w, `{"data":[{"key":"2490299","name":"Austin","type":"city","country_code":"US","region":"Texas"}]}`)
+		case "adinterestvalid":
+			_, _ = io.WriteString(w, `{"data":[{"id":6003107902433,"name":"Kubernetes","valid":true}]}`)
 		case "adTargetingCategory":
 			_, _ = io.WriteString(w, `{"data":[{"id":6002714895372,"name":"Frequent Travelers","type":"behaviors","path":["Travel"]},{"id":6002714898572,"name":"Small business owners","type":"behaviors"}]}`)
 		default:

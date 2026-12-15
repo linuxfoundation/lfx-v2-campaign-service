@@ -213,3 +213,54 @@ func TestSearchTargeting_ThrottleIsNotRetriedAndNoErrorQuotesTheQuery(t *testing
 		}
 	})
 }
+
+// TestSearchTargeting_InterestsMetaRefusesAreDropped (#795): an interest search reads Meta's
+// interest validation for the page's ids and drops the ones answered valid false, counting them;
+// an id with no answer is kept. Other kinds make no validation read.
+func TestSearchTargeting_InterestsMetaRefusesAreDropped(t *testing.T) {
+	var validations atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Query().Get("type") {
+		case "adinterestvalid":
+			validations.Add(1)
+			if got := r.URL.Query().Get("interest_fbid_list"); got != `["164167310623435","6003985771306","6003"]` {
+				t.Errorf("interest_fbid_list = %s", got)
+			}
+			_, _ = io.WriteString(w, `{"data":[{"id":164167310623435,"valid":false},{"id":6003985771306,"valid":true}]}`)
+		default:
+			_, _ = io.WriteString(w, `{"data":[{"id":"164167310623435","name":"Kubernetes"},{"id":6003985771306,"name":"Technology"},{"id":6003,"name":"Unanswered"}]}`)
+		}
+	}))
+	defer srv.Close()
+	client := biddingClient(srv.URL, 100)
+	rows, dropped, err := client.SearchTargeting(context.Background(), TargetingSearchInterest, "tech")
+	if err != nil {
+		t.Fatalf("SearchTargeting: %v", err)
+	}
+	if want := []TargetingOption{{ID: "6003985771306", Name: "Technology"}, {ID: "6003", Name: "Unanswered"}}; !reflect.DeepEqual(rows, want) || dropped != 1 {
+		t.Errorf("rows = %+v dropped %d, want %+v dropped 1", rows, dropped, want)
+	}
+	if _, _, err := client.SearchTargeting(context.Background(), TargetingSearchWorkPosition, "tech"); err != nil || validations.Load() != 1 {
+		t.Errorf("work position search: err %v, validation reads %d, want 1 (the interest search's only)", err, validations.Load())
+	}
+}
+
+// TestSearchTargeting_InterestValidationFailureKeepsThePage (#795): a validation read that fails
+// leaves the search answer as it is, since checkInterests still guards the create.
+func TestSearchTargeting_InterestValidationFailureKeepsThePage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("type") == "adinterestvalid" {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = io.WriteString(w, `{"error":{"message":"boom","code":1}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[{"id":"164167310623435","name":"Kubernetes"}]}`)
+	}))
+	defer srv.Close()
+	rows, dropped, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), TargetingSearchInterest, "kube")
+	if err != nil || dropped != 0 || len(rows) != 1 || rows[0].ID != "164167310623435" {
+		t.Errorf("rows = %+v dropped %d err %v, want the page kept", rows, dropped, err)
+	}
+}
