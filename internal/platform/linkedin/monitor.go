@@ -646,12 +646,17 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 // non-retried read. "" with a nil error when the answer names no well-formed code; an answer
 // that identityjson refuses, or that names another account, is an error, since its currency
 // cannot be believed.
+//
+// No error it returns names the account (#788 review): the service logs a failed currency read
+// verbatim, and the monitor's logs leave account ids out. The request path is reported as the
+// literal "adAccounts/{id}", the way the analytics read reports "adAnalytics" rather than its
+// URN-bearing query, and a malformed id is refused without quoting it.
 func (c *Client) AccountCurrency(ctx context.Context, accountID string) (string, error) {
-	if err := ValidateAccountID(accountID); err != nil {
-		return "", err
+	if !accountIDRE.MatchString(accountID) {
+		return "", fmt.Errorf("read ad account currency: %w", ErrInvalidAccountID)
 	}
 	var raw json.RawMessage
-	if err := c.doMonitorRead(ctx, "adAccounts/"+accountID, nil, "", &raw); err != nil {
+	if err := c.doMonitorRead(ctx, "adAccounts/"+accountID, "adAccounts/{id}", nil, "", &raw); err != nil {
 		return "", fmt.Errorf("read ad account currency: %w", err)
 	}
 	if identityjson.Check(raw) != nil {
@@ -697,15 +702,15 @@ func parseUSDAmount(s string) (amount float64, ok bool) {
 // retry on 429, matching this port's general "single read, no special-cased backoff for a
 // monitor view" scope (the write paths keep doRequest's full retry discipline).
 func (c *Client) doMonitorGET(ctx context.Context, path string, query map[string]string, out any) error {
-	return c.doMonitorRead(ctx, path, query, "FINDER", out)
+	return c.doMonitorRead(ctx, path, path, query, "FINDER", out)
 }
 
 // doMonitorRead is doMonitorGET with the Rest.li method header the caller names: FINDER for the
 // finders above, "" (no header) for a plain GET of one entity by key.
-func (c *Client) doMonitorRead(ctx context.Context, path string, query map[string]string, restliMethod string, out any) error {
+func (c *Client) doMonitorRead(ctx context.Context, path, errPath string, query map[string]string, restliMethod string, out any) error {
 	u, err := url.Parse(c.baseURL + "/" + path)
 	if err != nil {
-		return fmt.Errorf("parse url: %w", err)
+		return fmt.Errorf("linkedin GET %s: the request URL would not parse", errPath) // url.Error quotes the URL
 	}
 	// buildRawQuery (client.go) leaves preEncodedParams (e.g. "search") unescaped so a
 	// Rest.li nested literal's structural characters reach LinkedIn verbatim — see its
@@ -721,7 +726,7 @@ func (c *Client) doMonitorRead(ctx context.Context, path string, query map[strin
 
 	req, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return fmt.Errorf("new request: %w", err)
+		return fmt.Errorf("linkedin GET %s: the request could not be built", errPath) // its error can quote the URL
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("LinkedIn-Version", c.apiVersion)
@@ -732,27 +737,27 @@ func (c *Client) doMonitorRead(ctx context.Context, path string, query map[strin
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return &transportError{Method: "GET", Path: path, Err: redactHTTPDoError(err)}
+		return &transportError{Method: "GET", Path: errPath, Err: redactHTTPDoError(err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
-		return &transportError{Method: "GET", Path: path, Err: redactBodyReadError(err)}
+		return &transportError{Method: "GET", Path: errPath, Err: redactBodyReadError(err)}
 	}
 	// See fetchAccountCampaignAnalyticsRaw's identical check above for why the +1 sentinel
 	// must be rejected here rather than silently decoded from its truncated prefix.
 	if int64(len(body)) > maxResponseBytes {
-		return &transportError{Method: "GET", Path: path, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBytes)}
+		return &transportError{Method: "GET", Path: errPath, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBytes)}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if ce := c.expiredCredentialsError(resp.StatusCode, string(body), http.MethodGet); ce != nil {
 			return ce
 		}
-		return &apiError{StatusCode: resp.StatusCode, Method: "GET", Path: path}
+		return &apiError{StatusCode: resp.StatusCode, Method: "GET", Path: errPath}
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return &transportError{Method: "GET", Path: path, Err: fmt.Errorf("decode response: malformed JSON (%d bytes)", len(body))}
+		return &transportError{Method: "GET", Path: errPath, Err: fmt.Errorf("decode response: malformed JSON (%d bytes)", len(body))}
 	}
 	return nil
 }

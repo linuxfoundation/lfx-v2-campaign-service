@@ -19,6 +19,7 @@ once), so the two cannot cover different days across UTC midnight; and `unmeasur
 never under-reports when the listed sum replaces a distrusted or failed account figure (at least
 the figure's count, and at least 1). Also on #788: LinkedIn reads the ad account's own currency
 (`GET /adAccounts/{id}`) only when no campaign is listed, and the triage log line leaves the
-account id out like every other monitor log. The project-scoped read, the rule engine and action
+account id out like every other monitor log. A failed currency read's error, which the
+orchestrator logs, names the path as the literal `adAccounts/{id}` and never the account. The project-scoped read, the rule engine and action
 items are unchanged.
 See [Account-Monitor Endpoints](../architecture/account-monitor-endpoints.md).

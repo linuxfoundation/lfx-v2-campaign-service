@@ -1846,8 +1846,10 @@ var _ service.AccountCurrencyReader = (*LinkedInDispatcher)(nil)
 // campaign's budget names one, so its whole-account totals (#784) still carry a currency. Same
 // guards and credential as ReadAccountMonitor.
 func (d *LinkedInDispatcher) ReadAccountCurrency(ctx context.Context, projectID string, platform model.Provider, accountID string) (string, error) {
-	if err := linkedin.ValidateAccountID(accountID); err != nil {
-		return "", fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, err)
+	if linkedin.ValidateAccountID(accountID) != nil {
+		// Not the validator's error, which quotes the id: the orchestrator logs this read's
+		// error, and the monitor's logs leave account ids out.
+		return "", fmt.Errorf("%w: %w", domain.ErrAccountIDMalformed, linkedin.ErrInvalidAccountID)
 	}
 	res, creds, scopedAccountID, err := d.resolveLinkedInMonitorCredentials(ctx, projectID, platform, accountID)
 	if err != nil {
