@@ -1181,8 +1181,10 @@ type apiError struct {
 	RateLimit map[string]string
 	// Reason is the part of Reddit's structured error body that is safe to log and return
 	// (#703): the error code and the names of the fields it refused, each held to an
-	// identifier shape (safeErrorReason). Never a message: Reddit's messages can echo request
-	// values, a destination_url's secret query among them. Empty when the body has neither.
+	// identifier shape (safeErrorReason). No other message: Reddit's messages can echo request
+	// values, a destination_url's secret query among them. The one exception is a refused enum
+	// field's message in a strict word shape (#794, redditEnumErrorFields). Empty when the body
+	// has neither code nor fields.
 	Reason string
 }
 
@@ -1197,16 +1199,40 @@ var (
 // redditErrorMaxFields caps the field names Reason lists, so one body cannot grow every error.
 const redditErrorMaxFields = 8
 
+// redditEnumErrorFields are the fields whose value is one of Reddit's own enums, never operator
+// text or a URL, so Reddit's message about them cannot echo request material (#794). Only these
+// fields' messages are kept, and only in redditErrorMessageRe's shape: the optimization_goal
+// refusal named the field and nothing else, and the next probe needs to know why.
+var redditEnumErrorFields = map[string]bool{
+	"objective":         true,
+	"optimization_goal": true,
+	"bid_strategy":      true,
+	"bid_type":          true,
+	"goal_type":         true,
+}
+
+// redditErrorReasonMaxLen is the longest reason domain.UpstreamReason admits (its backstop shape
+// allows 600 characters); enum-field messages are added only within it (#794).
+const redditErrorReasonMaxLen = 600
+
+// redditErrorMessageRe is the shape a kept field message must have: words and the separators
+// upstreamReasonRE admits, short. No '/', '?', '=', '@', quote or bracket, so a URL, query,
+// key=value pair or quoted value is dropped whole, never escaped.
+var redditErrorMessageRe = regexp.MustCompile(`^[A-Za-z0-9_.,;: -]{1,160}$`)
+
 // safeErrorReason reads Reddit's error envelope, {"error":{"code":400,"message":"…",
 // "fields":[{"field":"bid_strategy","message":"…"}]}}, and keeps only the code and the field
-// names that pass their shape, in body order without duplicates. It answers "" for a body that
-// is not that envelope, or that names neither.
+// names that pass their shape, in body order without duplicates, then the message of each
+// refused enum field (redditEnumErrorFields) that passes redditErrorMessageRe, as
+// "<field>: <message>" (#794). It answers "" for a body that is not that envelope, or that
+// names neither.
 func safeErrorReason(body string) string {
 	var parsed struct {
 		Error struct {
 			Code   json.RawMessage `json:"code"`
 			Fields []struct {
-				Field string `json:"field"`
+				Field   string `json:"field"`
+				Message string `json:"message"`
 			} `json:"fields"`
 		} `json:"error"`
 	}
@@ -1228,7 +1254,7 @@ func safeErrorReason(body string) string {
 		parts = append(parts, "reddit error code "+code)
 	}
 	seen := map[string]bool{}
-	var fields []string
+	var fields, messages []string
 	for _, f := range parsed.Error.Fields {
 		name := strings.TrimSpace(f.Field)
 		if seen[name] || !redditErrorFieldRe.MatchString(name) {
@@ -1236,6 +1262,9 @@ func safeErrorReason(body string) string {
 		}
 		seen[name] = true
 		fields = append(fields, name)
+		if msg := strings.TrimSpace(f.Message); redditEnumErrorFields[name] && redditErrorMessageRe.MatchString(msg) {
+			messages = append(messages, name+": "+msg)
+		}
 		if len(fields) == redditErrorMaxFields {
 			break
 		}
@@ -1243,7 +1272,20 @@ func safeErrorReason(body string) string {
 	if len(fields) > 0 {
 		parts = append(parts, "refused fields: "+strings.Join(fields, ", "))
 	}
-	return strings.Join(parts, "; ")
+	// A message is added only while the whole reason stays within redditErrorReasonMaxLen:
+	// domain.UpstreamReason drops a longer reason whole, field names included.
+	reason := strings.Join(parts, "; ")
+	for _, m := range messages {
+		next := m
+		if reason != "" {
+			next = reason + "; " + m
+		}
+		if len(next) > redditErrorReasonMaxLen {
+			break
+		}
+		reason = next
+	}
+	return reason
 }
 
 // UpstreamStatus implements domain.UpstreamStatusCarrier: the HTTP status the platform
@@ -1262,7 +1304,8 @@ func (e *apiError) Error() string {
 	// internal classification (e.g. the "invalid communities" 400 match) but is
 	// never surfaced when the error is stringified into Steps / returned to a
 	// caller / logged. Report only the method, path, and status, plus Reason, which holds
-	// only identifier-shaped values taken from the body (#703).
+	// only identifier-shaped values taken from the body (#703) and, for a refused enum field, a
+	// message in redditErrorMessageRe's word shape (#794).
 	if e.Reason != "" {
 		return fmt.Sprintf("reddit API %s %s -> %d (%s)", e.Method, e.Path, e.StatusCode, e.Reason)
 	}

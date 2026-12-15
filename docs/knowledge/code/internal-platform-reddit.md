@@ -619,8 +619,13 @@ are `Retry-After` and `X-Ratelimit-*` only, numeric values only (`rateLimitHeade
 when Reddit's error envelope has them, by `(reddit error code <code>; refused fields: <f1>, <f2>)`
 (`apiError.Reason`, `safeErrorReason`). The code and each field name must match an identifier
 shape (`redditErrorCodeRe`, `redditErrorFieldRe`); anything else is dropped, at most
-`redditErrorMaxFields` (8) names are kept, and no message is ever included, because Reddit's
-messages can echo request values such as a `destination_url` query. So a refused campaign POST now
+`redditErrorMaxFields` (8) names are kept, and messages are left out, because Reddit's
+messages can echo request values such as a `destination_url` query. The exception (#794): the
+message of a refused enum field (`redditEnumErrorFields`: `objective`, `optimization_goal`,
+`bid_strategy`, `bid_type`, `goal_type`) is added as `<field>: <message>` when it matches
+`redditErrorMessageRe` (words and `.,;: -`, at most 160 characters; no `/`, `?`, `=`, `@`,
+quote or bracket), and only while the whole reason stays within the 600 characters
+`domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. So a refused campaign POST now
 says which field Reddit refused without exposing the body. `apiError` also implements
 `domain.UpstreamReasonCarrier`, so `DispatchFailureMessage` puts the same reason in the async job
 error: `reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) …`

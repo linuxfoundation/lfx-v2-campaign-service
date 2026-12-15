@@ -23,7 +23,7 @@ func TestSafeErrorReason(t *testing.T) {
 		name, body, want string
 	}{
 		{"code and fields", `{"error":{"code":400,"message":"Bad request","fields":[{"field":"bid_strategy","message":"This field is required"}]}}`,
-			"reddit error code 400; refused fields: bid_strategy"},
+			"reddit error code 400; refused fields: bid_strategy; bid_strategy: This field is required"},
 		{"string code", `{"error":{"code":"INVALID_ARGUMENT","fields":[{"field":"end_time"}]}}`,
 			"reddit error code INVALID_ARGUMENT; refused fields: end_time"},
 		{"fields only, deduplicated in body order", `{"error":{"fields":[{"field":"goal_value"},{"field":"end_time"},{"field":"goal_value"}]}}`,
@@ -35,12 +35,49 @@ func TestSafeErrorReason(t *testing.T) {
 		{"boolean code", `{"error":{"code":true}}`, ""},
 		{"not the envelope", `<html>bad gateway</html>`, ""},
 		{"empty error", `{"error":{}}`, ""},
+		// #794: an enum field's message says why; any other field's message, or one shaped like
+		// request material, is still left out.
+		{"enum field message kept", `{"error":{"code":400,"fields":[{"field":"optimization_goal","message":"SIGN_UP is not supported for CBO campaigns"}]}}`,
+			"reddit error code 400; refused fields: optimization_goal; optimization_goal: SIGN_UP is not supported for CBO campaigns"},
+		{"non-enum field message dropped", `{"error":{"fields":[{"field":"click_url","message":"bad value s3cret-token"}]}}`,
+			"refused fields: click_url"},
+		{"enum field message with request material dropped", `{"error":{"fields":[{"field":"objective","message":"see https://e.example/?token=s3cret"},{"field":"bid_strategy","message":"value 'X' invalid"}]}}`,
+			"refused fields: objective, bid_strategy"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := safeErrorReason(tc.body); got != tc.want {
 				t.Errorf("safeErrorReason(%s) = %q, want %q", tc.body, got, tc.want)
 			}
 		})
+	}
+
+	// #794: redditErrorMessageRe's 160-character bound: a message of exactly 160 is kept, 161 dropped.
+	for n, kept := range map[int]bool{160: true, 161: false} {
+		msg := strings.Repeat("a", n)
+		b, _ := json.Marshal(map[string]any{"error": map[string]any{"fields": []map[string]string{{"field": "objective", "message": msg}}}})
+		want := "refused fields: objective"
+		if kept {
+			want += "; objective: " + msg
+		}
+		if got := safeErrorReason(string(b)); got != want {
+			t.Errorf("%d-character objective message: got %q, want %q", n, got, want)
+		}
+	}
+
+	// #794: enum-field messages stop before the reason outgrows what domain.UpstreamReason
+	// admits, so the code and the field names still reach the job error.
+	long := strings.Repeat("word ", 31) + "end"
+	var enum []map[string]string
+	for _, f := range []string{"objective", "optimization_goal", "bid_strategy", "bid_type", "goal_type"} {
+		enum = append(enum, map[string]string{"field": f, "message": long})
+	}
+	enumBody, _ := json.Marshal(map[string]any{"error": map[string]any{"code": 400, "fields": enum}})
+	r := safeErrorReason(string(enumBody))
+	if len(r) > redditErrorReasonMaxLen || !strings.Contains(r, "optimization_goal: word") {
+		t.Errorf("five long enum messages: reason is %d chars, want at most %d with the first messages kept: %q", len(r), redditErrorReasonMaxLen, r)
+	}
+	if got, ok := domain.UpstreamReason(&apiError{StatusCode: 400, Reason: r}); !ok || !strings.Contains(got, "refused fields: objective, optimization_goal, bid_strategy, bid_type, goal_type") {
+		t.Errorf("domain.UpstreamReason = %q, %v; want the reason with every field name", got, ok)
 	}
 
 	var many []map[string]string
