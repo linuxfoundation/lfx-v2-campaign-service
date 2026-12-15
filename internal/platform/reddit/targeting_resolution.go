@@ -120,8 +120,9 @@ func lookupPage(resp *apiResponse, out any, what string, page int) error {
 
 // ResolveCommunities confirms every entry (from NormalizeSubredditEntries) is a targetable
 // community, and returns the names in Reddit's own spelling, in order. Names Reddit does not
-// list are one domain.PreflightRefusal naming every such entry's position in the caller's list; a lookup
-// that fails or cannot be believed is a plain error. Either way the caller creates nothing.
+// list are one domain.PreflightRefusal naming every such entry's position in the caller's
+// list; a lookup that fails or cannot be believed is a plain error. Either way the caller
+// creates nothing.
 //
 // The names go in the filter as the caller spelled them and are matched ignoring case. Whether
 // Reddit's "exact names" filter itself ignores case is one of the things the live probe must
