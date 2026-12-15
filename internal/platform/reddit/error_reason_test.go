@@ -51,6 +51,22 @@ func TestSafeErrorReason(t *testing.T) {
 		})
 	}
 
+	// #794: enum-field messages stop before the reason outgrows what domain.UpstreamReason
+	// admits, so the code and the field names still reach the job error.
+	long := strings.Repeat("word ", 31) + "end"
+	var enum []map[string]string
+	for _, f := range []string{"objective", "optimization_goal", "bid_strategy", "bid_type", "goal_type"} {
+		enum = append(enum, map[string]string{"field": f, "message": long})
+	}
+	enumBody, _ := json.Marshal(map[string]any{"error": map[string]any{"code": 400, "fields": enum}})
+	r := safeErrorReason(string(enumBody))
+	if len(r) > redditErrorReasonMaxLen || !strings.Contains(r, "optimization_goal: word") {
+		t.Errorf("five long enum messages: reason is %d chars, want at most %d with the first messages kept: %q", len(r), redditErrorReasonMaxLen, r)
+	}
+	if got, ok := domain.UpstreamReason(&apiError{StatusCode: 400, Reason: r}); !ok || !strings.Contains(got, "refused fields: objective, optimization_goal, bid_strategy, bid_type, goal_type") {
+		t.Errorf("domain.UpstreamReason = %q, %v; want the reason with every field name", got, ok)
+	}
+
 	var many []map[string]string
 	for _, f := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j"} {
 		many = append(many, map[string]string{"field": f})

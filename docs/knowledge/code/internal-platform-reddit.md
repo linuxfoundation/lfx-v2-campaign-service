@@ -624,7 +624,8 @@ messages can echo request values such as a `destination_url` query. The exceptio
 message of a refused enum field (`redditEnumErrorFields`: `objective`, `optimization_goal`,
 `bid_strategy`, `bid_type`, `goal_type`) is added as `<field>: <message>` when it matches
 `redditErrorMessageRe` (words and `.,;: -`, at most 160 characters; no `/`, `?`, `=`, `@`,
-quote or bracket), so a refused `optimization_goal` says why. So a refused campaign POST now
+quote or bracket), and only while the whole reason stays within the 600 characters
+`domain.UpstreamReason` admits (`redditErrorReasonMaxLen`), so a refused `optimization_goal` says why. So a refused campaign POST now
 says which field Reddit refused without exposing the body. `apiError` also implements
 `domain.UpstreamReasonCarrier`, so `DispatchFailureMessage` puts the same reason in the async job
 error: `reddit-ads refused the request (HTTP 400; reddit error code 400; refused fields: goal_value) …`
