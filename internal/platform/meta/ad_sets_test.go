@@ -139,7 +139,7 @@ func TestListCampaignAdSets_HappyPathPagesAndMerges(t *testing.T) {
 		t.Errorf("888 = %+v", a)
 	}
 	// Listed but no Insights row: no delivery, so zero counters — not an error.
-	if b.ID != "889" || !b.Listed || *b.LifetimeMinor != 100000 || b.Impressions != 0 || b.Ctr != 0 {
+	if b.ID != "889" || !b.Listed || b.DailyMinor != nil || *b.LifetimeMinor != 100000 || b.Impressions != 0 || b.Ctr != 0 {
 		t.Errorf("889 = %+v", b)
 	}
 	// Delivered but not listed (deleted since): counters only.
