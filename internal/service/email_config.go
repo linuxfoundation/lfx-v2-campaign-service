@@ -146,6 +146,9 @@ func mapEmailConfigErr(err error) error {
 
 // GetEmailConfiguration implements briefs.Service.
 func (s *BriefService) GetEmailConfiguration(ctx context.Context, p *briefs.GetEmailConfigurationPayload) (*briefs.EmailConfiguration, error) {
+	if err := validateProjectSlug(p.ProjectID); err != nil {
+		return nil, err
+	}
 	briefRepo, repo, _, err := s.emailConfigReady()
 	if err != nil {
 		return nil, err
@@ -168,12 +171,22 @@ func (s *BriefService) GetEmailConfiguration(ctx context.Context, p *briefs.GetE
 // ApproveEmailConfiguration implements briefs.Service. The approver is the caller's token: the
 // payload has no field that could name anyone else.
 func (s *BriefService) ApproveEmailConfiguration(ctx context.Context, p *briefs.ApproveEmailConfigurationPayload) (*briefs.EmailConfiguration, error) {
+	if err := validateProjectSlug(p.ProjectID); err != nil {
+		return nil, err
+	}
 	briefRepo, repo, _, err := s.emailConfigReady()
 	if err != nil {
 		return nil, err
 	}
-	if _, err := loadEmailConfigBrief(ctx, briefRepo, p.ProjectID, p.BriefID); err != nil {
+	brief, err := loadEmailConfigBrief(ctx, briefRepo, p.ProjectID, p.BriefID)
+	if err != nil {
 		return nil, err
+	}
+	// As validate and stage require: a brief edited after validate is back in draft, and a
+	// configuration approved against it would read as approved while its brief is not.
+	if brief.Status != model.BriefApproved {
+		return nil, &briefs.ConflictError{Code: "409", Message: fmt.Sprintf(
+			"the brief is %s, not approved; approve the brief again, then validate this configuration", brief.Status)}
 	}
 	c, err := repo.GetByBrief(ctx, p.ProjectID, p.BriefID)
 	if err != nil {

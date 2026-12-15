@@ -209,6 +209,13 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 	return out, nil
 }
 
+// emailConfigJobRecordAttempts and emailConfigJobRecordBackoff bound the retry of recording a
+// stage's job id once the job exists.
+const (
+	emailConfigJobRecordAttempts = 3
+	emailConfigJobRecordBackoff  = 200 * time.Millisecond
+)
+
 // StageEmailConfiguration implements briefs.Service: the ONLY path from a configuration to
 // HubSpot writes, and only from an approved one at the echoed version. It claims the row
 // (status staged) before writing anything, so two concurrent stages cannot create two drafts.
@@ -345,13 +352,33 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	claimed.StagedJobID, claimed.StagedAt = job.JobID, &now
 	bctx, cancel := bookkeeping()
 	defer cancel()
-	saved, uerr := repo.Update(bctx, claimed, claimed.Version)
+	// The job id is the row's only reference to the live job, so a transient failure to record
+	// it is retried rather than dropped. A stale-version failure is not retried: something else
+	// moved the row, and only a human should decide what it now means.
+	var saved *model.EmailConfiguration
+	var uerr error
+	for attempt := range emailConfigJobRecordAttempts {
+		if attempt > 0 {
+			select {
+			case <-bctx.Done():
+			case <-time.After(time.Duration(attempt) * emailConfigJobRecordBackoff):
+			}
+		}
+		saved, uerr = repo.Update(bctx, claimed, claimed.Version)
+		if uerr == nil || errors.Is(uerr, domain.ErrStaleEmailConfiguration) || bctx.Err() != nil {
+			break
+		}
+	}
 	if uerr != nil {
 		// The job exists and will create the draft. Never tell the caller to retry (that would
-		// stage a second draft): answer with the job, and log the bookkeeping failure.
+		// stage a second draft): answer with the job and say the id was not recorded. A later
+		// resolve cannot lead to a second draft either: validate and stage refuse a brief that
+		// already has a HubSpot campaign, and create-campaigns is idempotent per brief.
 		slog.ErrorContext(ctx, "email configuration staged but its job id could not be recorded",
 			"project_id", p.ProjectID, "brief_id", p.BriefID, "job_id", job.JobID, "error", safeErrSummary(uerr))
-		saved = claimed
+		out := emailConfigResult(claimed)
+		return &briefs.EmailConfigStaged{JobID: job.JobID, Configuration: out,
+			Note: emailConfigStagedNote + " The job id could not be recorded on the configuration, so keep this job id: it is the only reference to the draft's job."}, nil
 	}
 	slog.InfoContext(ctx, "staged email configuration as a hubspot draft",
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "job_id", job.JobID, "config_version", p.ConfigVersion)

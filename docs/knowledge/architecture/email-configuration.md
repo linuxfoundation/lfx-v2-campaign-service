@@ -100,7 +100,7 @@ a failure leaves the row as it was.
 
 ## Approve and stage
 
-Approve needs `validated` at the echoed version and an authenticated caller; `approved_by` is the
+Approve needs `validated` at the echoed version, the brief still approved, and an authenticated caller; `approved_by` is the
 token's actor, never a payload field. Stage needs `approved` at the echoed version and refuses a brief that is no longer approved (an edit after validate returns it to draft) or already has a HubSpot campaign (409), then, before any write, re-checks the portal and today's standard suppression lists (409 when
 either moved since validate: attach-existing would take a stale standard set as a deliberate
 partial selection). Then:
@@ -123,8 +123,9 @@ partial selection). Then:
    the approval to be of the version just before the current one, so no row reaches HubSpot on an
    approval that predates a change.
    Both writes run on a context the caller cannot cancel, so a disconnect mid-stage never strands
-   the row as staged with no draft (validate names that case if a release still fails); if only the bookkeeping fails after the job exists, the job is still
-   returned and never retried.
+   the row as staged with no draft (validate names that case if a release still fails); recording the job id once the job exists is retried
+   (bounded); if every attempt fails, the job is still returned, with a note that its id was not
+   recorded, and the stage is never retried.
 
 A job can still reuse a draft another `create-campaigns` request made for the brief between stage's
 existing-draft check and the job's slot claim. The job result then says `reused`, and

@@ -33,6 +33,9 @@ type fakeEmailConfigRepo struct {
 	rows  map[string]*model.EmailConfiguration // by brief id
 	seq   int
 	scrub []string
+	// failJobRecords fails this many updates that record a stage's job id, as a transient
+	// database error would.
+	failJobRecords int
 }
 
 func newFakeEmailConfigRepo() *fakeEmailConfigRepo {
@@ -68,6 +71,10 @@ func (r *fakeEmailConfigRepo) Update(ctx context.Context, c *model.EmailConfigur
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if c.StagedJobID != "" && r.failJobRecords > 0 {
+		r.failJobRecords--
+		return nil, errors.New("connection reset")
+	}
 	cur, ok := r.rows[c.BriefID]
 	if !ok {
 		return nil, domain.ErrNotFound
@@ -870,6 +877,63 @@ func TestEmailConfig_ADifferentPortalIsRefused(t *testing.T) {
 
 // TestStageEmailConfig_AStandardListAddedSinceValidateIsRefused: attach-existing would take the
 // stale set as a deliberate partial selection, so stage re-checks before writing.
+// TestStageEmailConfig_ATransientJobRecordFailureIsRetried: the job id is the only reference to
+// the live job, so one failed write is retried and the id still lands on the row.
+func TestStageEmailConfig_ATransientJobRecordFailureIsRetried(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	approved := h.approved(t)
+	h.repo.failJobRecords = 1
+	out, err := h.svc.StageEmailConfiguration(ctxWithActor(&model.Actor{Username: "approver"}),
+		&briefs.StageEmailConfigurationPayload{ProjectID: cfgProject, BriefID: cfgBrief, ConfigVersion: approved.Version})
+	require.NoError(t, err)
+	row, _ := h.repo.GetByBrief(context.Background(), cfgProject, cfgBrief)
+	assert.Equal(t, out.JobID, row.StagedJobID, "recorded on the retry")
+	assert.NotContains(t, out.Note, "could not be recorded")
+}
+
+// TestStageEmailConfig_AnUnrecordedJobIdIsSaidInTheResponse: when every attempt fails, stage
+// still answers with the job (never a retry that would stage again) and says the id is unrecorded.
+func TestStageEmailConfig_AnUnrecordedJobIdIsSaidInTheResponse(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	approved := h.approved(t)
+	h.repo.failJobRecords = emailConfigJobRecordAttempts
+	out, err := h.svc.StageEmailConfiguration(ctxWithActor(&model.Actor{Username: "approver"}),
+		&briefs.StageEmailConfigurationPayload{ProjectID: cfgProject, BriefID: cfgBrief, ConfigVersion: approved.Version})
+	require.NoError(t, err)
+	require.NotEmpty(t, out.JobID)
+	assert.Contains(t, out.Note, "could not be recorded")
+	assert.Zero(t, h.repo.failJobRecords, "every attempt was made")
+}
+
+// TestApproveEmailConfig_ABriefNoLongerApprovedIsRefused: approve requires the brief approved,
+// as validate and stage do.
+func TestApproveEmailConfig_ABriefNoLongerApprovedIsRefused(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	h.readyConfig(t)
+	v := h.validate(t)
+	require.True(t, v.OK)
+	h.briefs.briefs[briefKey(cfgProject, cfgBrief)].Status = model.BriefDraft
+	_, err := h.svc.ApproveEmailConfiguration(ctxWithActor(&model.Actor{Username: "approver"}),
+		&briefs.ApproveEmailConfigurationPayload{ProjectID: cfgProject, BriefID: cfgBrief, ConfigVersion: v.Configuration.Version})
+	var conflict *briefs.ConflictError
+	require.ErrorAs(t, err, &conflict)
+	assert.Contains(t, conflict.Message, "not approved")
+	row, _ := h.repo.GetByBrief(context.Background(), cfgProject, cfgBrief)
+	assert.Equal(t, model.EmailConfigValidated, row.Status)
+}
+
+// TestEmailConfig_GetAndApproveRefuseAUUIDProject: every email-config handler takes the slug.
+func TestEmailConfig_GetAndApproveRefuseAUUIDProject(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	const uuid = "8d5a1f3e-6b2c-4e7a-9f10-2a3b4c5d6e7f"
+	var bad *briefs.BadRequestError
+	_, err := h.svc.GetEmailConfiguration(context.Background(), &briefs.GetEmailConfigurationPayload{ProjectID: uuid, BriefID: cfgBrief})
+	require.ErrorAs(t, err, &bad)
+	_, err = h.svc.ApproveEmailConfiguration(ctxWithActor(&model.Actor{Username: "approver"}),
+		&briefs.ApproveEmailConfigurationPayload{ProjectID: uuid, BriefID: cfgBrief, ConfigVersion: 1})
+	require.ErrorAs(t, err, &bad)
+}
+
 // TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused: an edit after validate returns the
 // brief to draft; stage refuses before the claim and before attach writes any HubSpot list.
 func TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused(t *testing.T) {
