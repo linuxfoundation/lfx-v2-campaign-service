@@ -7122,14 +7122,22 @@ type EmailConfigCandidateResponseBody struct {
 
 // EmailConfigCountResponseBody is used to define fields on response body types.
 type EmailConfigCountResponseBody struct {
-	Exact    *bool   `form:"exact,omitempty" json:"exact,omitempty" xml:"exact,omitempty"`
-	Count    *int    `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
-	Estimate *int    `form:"estimate,omitempty" json:"estimate,omitempty" xml:"estimate,omitempty"`
-	Reason   *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// True when the union was counted in full
+	Exact *bool `form:"exact,omitempty" json:"exact,omitempty" xml:"exact,omitempty"`
+	// Union size. COUNTED only when exact is true; when exact is false this
+	// mirrors estimate (an upper bound), or is 0 when no reliable total exists.
+	// Read `exact` before trusting it.
+	Count *int `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
+	// Upper bound on the union size (the sum of list sizes) when exact is false; 0
+	// when no reliable total exists
+	Estimate *int `form:"estimate,omitempty" json:"estimate,omitempty" xml:"estimate,omitempty"`
+	// Why the count is exact or bounded; absent when the count was not requested
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // EmailConfigQaResponseBody is used to define fields on response body types.
 type EmailConfigQaResponseBody struct {
+	// Overall QA verdict
 	Overall  *string  `form:"overall,omitempty" json:"overall,omitempty" xml:"overall,omitempty"`
 	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 }
@@ -8021,8 +8029,8 @@ type EmailConfigCopyInputRequestBody struct {
 	Subject *string `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
 	// Inbox preview text
 	PreviewText *string `form:"preview_text,omitempty" json:"preview_text,omitempty" xml:"preview_text,omitempty"`
-	// Body HTML assembled from generate-email-copy's sections; required for
-	// newsletters
+	// Body HTML assembled from generate-email-copy's sections; required for every
+	// email
 	BodyHTML *string `form:"body_html,omitempty" json:"body_html,omitempty" xml:"body_html,omitempty"`
 }
 
@@ -8036,7 +8044,8 @@ type EmailConfigAudienceInputRequestBody struct {
 	// Event edition with a year, e.g. "Open Source Summit Japan 2026" (kind
 	// registrants)
 	RegistrantsEdition *string `form:"registrants_edition,omitempty" json:"registrants_edition,omitempty" xml:"registrants_edition,omitempty"`
-	// HubSpot list ids to send to (kind lists)
+	// HubSpot list ids to send to: for kind lists, or the id of a candidate chosen
+	// for a list question
 	IncludeListIds []string `form:"include_list_ids,omitempty" json:"include_list_ids,omitempty" xml:"include_list_ids,omitempty"`
 	// HubSpot list names to send to (kind lists); each must match one list
 	IncludeListNames []string `form:"include_list_names,omitempty" json:"include_list_names,omitempty" xml:"include_list_names,omitempty"`
@@ -22744,8 +22753,8 @@ func validateEmailConfigResolvedResponseBody(body *EmailConfigResolvedResponseBo
 // on email-config-sender-resolved
 func ValidateEmailConfigSenderResolvedResponseBody(body *EmailConfigSenderResolvedResponseBody) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22756,8 +22765,8 @@ func ValidateEmailConfigSenderResolvedResponseBody(body *EmailConfigSenderResolv
 // its caller
 func validateEmailConfigSenderResolvedResponseBody(body *EmailConfigSenderResolvedResponseBody, path string) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22767,8 +22776,8 @@ func validateEmailConfigSenderResolvedResponseBody(body *EmailConfigSenderResolv
 // email-config-copy-resolved
 func ValidateEmailConfigCopyResolvedResponseBody(body *EmailConfigCopyResolvedResponseBody) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22779,8 +22788,8 @@ func ValidateEmailConfigCopyResolvedResponseBody(body *EmailConfigCopyResolvedRe
 // caller
 func validateEmailConfigCopyResolvedResponseBody(body *EmailConfigCopyResolvedResponseBody, path string) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22815,8 +22824,8 @@ func validateEmailConfigAudienceResolvedResponseBody(body *EmailConfigAudienceRe
 // on email-config-footer-resolved
 func ValidateEmailConfigFooterResolvedResponseBody(body *EmailConfigFooterResolvedResponseBody) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22827,8 +22836,8 @@ func ValidateEmailConfigFooterResolvedResponseBody(body *EmailConfigFooterResolv
 // its caller
 func validateEmailConfigFooterResolvedResponseBody(body *EmailConfigFooterResolvedResponseBody, path string) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22857,8 +22866,8 @@ func validateEmailConfigScheduleResolvedResponseBody(body *EmailConfigScheduleRe
 // on email-config-template-resolved
 func ValidateEmailConfigTemplateResolvedResponseBody(body *EmailConfigTemplateResolvedResponseBody) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22869,8 +22878,8 @@ func ValidateEmailConfigTemplateResolvedResponseBody(body *EmailConfigTemplateRe
 // its caller
 func validateEmailConfigTemplateResolvedResponseBody(body *EmailConfigTemplateResolvedResponseBody, path string) (err error) {
 	if body.Provenance != nil {
-		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "generated" || *body.Provenance == "default" || *body.Provenance == "mandatory") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "generated", "default", "mandatory"}))
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
 		}
 	}
 	return
@@ -22980,6 +22989,11 @@ func ValidateEmailConfigQaResponseBody(body *EmailConfigQaResponseBody) (err err
 	if body.Overall == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("overall", "body"))
 	}
+	if body.Overall != nil {
+		if !(*body.Overall == "PASS" || *body.Overall == "NEEDS VERIFY" || *body.Overall == "FAIL") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.overall", *body.Overall, []any{"PASS", "NEEDS VERIFY", "FAIL"}))
+		}
+	}
 	return
 }
 
@@ -22988,6 +23002,11 @@ func ValidateEmailConfigQaResponseBody(body *EmailConfigQaResponseBody) (err err
 func validateEmailConfigQaResponseBody(body *EmailConfigQaResponseBody, path string) (err error) {
 	if body.Overall == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("overall", path))
+	}
+	if body.Overall != nil {
+		if !(*body.Overall == "PASS" || *body.Overall == "NEEDS VERIFY" || *body.Overall == "FAIL") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".overall", *body.Overall, []any{"PASS", "NEEDS VERIFY", "FAIL"}))
+		}
 	}
 	return
 }
@@ -23457,14 +23476,39 @@ func ValidateEmailConfigAudienceInputRequestBody(body *EmailConfigAudienceInputR
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"subscribers", "registrants", "lists"}))
 		}
 	}
+	if body.NewsletterBrand != nil {
+		if utf8.RuneCountInString(*body.NewsletterBrand) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.newsletter_brand", *body.NewsletterBrand, utf8.RuneCountInString(*body.NewsletterBrand), 200, false))
+		}
+	}
+	if body.RegistrantsEdition != nil {
+		if utf8.RuneCountInString(*body.RegistrantsEdition) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.registrants_edition", *body.RegistrantsEdition, utf8.RuneCountInString(*body.RegistrantsEdition), 200, false))
+		}
+	}
 	if len(body.IncludeListIds) > 50 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_ids", body.IncludeListIds, len(body.IncludeListIds), 50, false))
 	}
-	if len(body.IncludeListNames) > 50 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names", body.IncludeListNames, len(body.IncludeListNames), 50, false))
+	for _, e := range body.IncludeListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
+	if len(body.IncludeListNames) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names", body.IncludeListNames, len(body.IncludeListNames), 10, false))
+	}
+	for _, e := range body.IncludeListNames {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
 	}
 	if len(body.ExtraSuppressionListIds) > 50 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.extra_suppression_list_ids", body.ExtraSuppressionListIds, len(body.ExtraSuppressionListIds), 50, false))
+	}
+	for _, e := range body.ExtraSuppressionListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.extra_suppression_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
 	}
 	return
 }
@@ -23489,6 +23533,17 @@ func ValidateEmailConfigScheduleInputRequestBody(body *EmailConfigScheduleInputR
 	if body.Timezone != nil {
 		if utf8.RuneCountInString(*body.Timezone) > 64 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.timezone", *body.Timezone, utf8.RuneCountInString(*body.Timezone), 64, false))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigTemplateInputRequestBody runs the validations defined on
+// email-config-template-input
+func ValidateEmailConfigTemplateInputRequestBody(body *EmailConfigTemplateInputRequestBody) (err error) {
+	if body.SourceEmailID != nil {
+		if utf8.RuneCountInString(*body.SourceEmailID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source_email_id", *body.SourceEmailID, utf8.RuneCountInString(*body.SourceEmailID), 64, false))
 		}
 	}
 	return

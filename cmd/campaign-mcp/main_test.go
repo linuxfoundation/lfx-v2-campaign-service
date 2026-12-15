@@ -124,11 +124,12 @@ func TestNewServerListsTheAllowlistWithAnnotations(t *testing.T) {
 			assert.False(t, *tool.Annotations.DestructiveHint, tool.Name)
 			assert.True(t, tool.Annotations.IdempotentHint, tool.Name)
 		case "approve_email_configuration", "stage_email_draft":
-			// Writes that must not be retried blindly: one approval, one draft. Stage also
-			// replaces the brief's audience, as attach does.
+			// Writes that must not be retried blindly: one approval, one draft. Both are
+			// destructive so MCP clients put them to the operator: stage replaces the brief's
+			// audience, as attach does, and approval is what lets stage write HubSpot.
 			assert.False(t, tool.Annotations.ReadOnlyHint, tool.Name)
 			require.NotNil(t, tool.Annotations.DestructiveHint, tool.Name)
-			assert.Equal(t, tool.Name == "stage_email_draft", *tool.Annotations.DestructiveHint, tool.Name)
+			assert.True(t, *tool.Annotations.DestructiveHint, tool.Name)
 			assert.False(t, tool.Annotations.IdempotentHint, tool.Name)
 		default:
 			assert.True(t, tool.Annotations.ReadOnlyHint, tool.Name)

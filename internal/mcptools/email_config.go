@@ -45,7 +45,7 @@ type EmailConfigInputArgs struct {
 	Copy *struct {
 		Subject     *string `json:"subject,omitempty" jsonschema:"Subject line."`
 		PreviewText *string `json:"preview_text,omitempty" jsonschema:"Inbox preview text (generate_email_copy's preheader)."`
-		BodyHTML    *string `json:"body_html,omitempty" jsonschema:"Body HTML from generate_email_copy. Required for a newsletter."`
+		BodyHTML    *string `json:"body_html,omitempty" jsonschema:"Body HTML from generate_email_copy. Required for every email."`
 	} `json:"copy,omitempty" jsonschema:"The email's words."`
 	Audience *struct {
 		Kind                       *string  `json:"kind,omitempty" jsonschema:"subscribers, registrants or lists."`
@@ -67,7 +67,7 @@ type EmailConfigInputArgs struct {
 	Template *struct {
 		SourceEmailID *string `json:"source_email_id,omitempty" jsonschema:"HubSpot email id to clone; only from a question's candidates or the operator."`
 	} `json:"template,omitempty"`
-	Clear []string `json:"clear,omitempty" jsonschema:"Input fields to withdraw from earlier answers, by path, e.g. audience.include_list_names or schedule.send_at. Sending a field empty does not withdraw it."`
+	Clear []string `json:"clear,omitempty" jsonschema:"Input fields to withdraw from earlier answers, by path, e.g. audience.include_list_names or schedule.send_at. Sending a field empty changes nothing."`
 }
 
 // EmailConfigRef names one brief's configuration.
@@ -149,7 +149,7 @@ type StageEmailDraftOut struct {
 	DraftURL  string   `json:"draft_url,omitempty"`
 	Warnings  []string `json:"warnings,omitempty"`
 	Error     string   `json:"error,omitempty"`
-	SendAt    string   `json:"schedule_recorded,omitempty"`
+	SendAt    string   `json:"send_at,omitempty"`
 	Note      string   `json:"note"`
 }
 
@@ -247,7 +247,9 @@ func RegisterApproveEmailConfiguration(server *mcp.Server) {
 		Name: toolApproveEmailConfig,
 		Description: "Approve the validated configuration at config_version, as the operator. Call ONLY after showing the summary and receiving the " +
 			"operator's explicit yes in this conversation; confirm must be true. The approver recorded is the operator's token.",
-		Annotations: &mcp.ToolAnnotations{Title: "Approve an email configuration", ReadOnlyHint: false, DestructiveHint: boolPtr(false), IdempotentHint: false},
+		// Destructive so MCP clients put the call to the operator before running it: approval is
+		// the step that lets stage write HubSpot, and the server cannot see who said yes.
+		Annotations: &mcp.ToolAnnotations{Title: "Approve an email configuration", ReadOnlyHint: false, DestructiveHint: boolPtr(true), IdempotentHint: false},
 	}, handleApproveEmailConfiguration)
 }
 

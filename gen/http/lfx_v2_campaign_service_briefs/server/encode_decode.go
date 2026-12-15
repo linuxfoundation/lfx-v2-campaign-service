@@ -8809,6 +8809,10 @@ func DecodeGetEmailConfigurationRequest(mux goahttp.Muxer, decoder func(*http.Re
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
 		briefID = params["brief_id"]
 		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
 		bearerTokenRaw := r.Header.Get("Authorization")
@@ -8986,6 +8990,10 @@ func DecodeResolveEmailConfigurationRequest(mux goahttp.Muxer, decoder func(*htt
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
 		briefID = params["brief_id"]
 		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
 		bearerTokenRaw := r.Header.Get("Authorization")
@@ -9144,6 +9152,10 @@ func DecodeValidateEmailConfigurationRequest(mux goahttp.Muxer, decoder func(*ht
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
 		briefID = params["brief_id"]
 		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
 		bearerTokenRaw := r.Header.Get("Authorization")
@@ -9321,6 +9333,10 @@ func DecodeApproveEmailConfigurationRequest(mux goahttp.Muxer, decoder func(*htt
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
 		briefID = params["brief_id"]
 		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
 		bearerTokenRaw := r.Header.Get("Authorization")
@@ -9498,6 +9514,10 @@ func DecodeStageEmailConfigurationRequest(mux goahttp.Muxer, decoder func(*http.
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
 		briefID = params["brief_id"]
 		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
 		bearerTokenRaw := r.Header.Get("Authorization")

@@ -42,9 +42,7 @@ type Provenance string
 const (
 	ProvenanceGiven     Provenance = "given"     // stated in the instruction or the input
 	ProvenanceInherited Provenance = "inherited" // read from the template being cloned
-	ProvenanceGenerated Provenance = "generated" // produced by copy generation
 	ProvenanceDefault   Provenance = "default"   // the service's documented default
-	ProvenanceMandatory Provenance = "mandatory" // server-set; no caller can change it
 )
 
 // Audience kinds an email configuration can resolve.
@@ -153,13 +151,17 @@ type EmailConfigBody struct {
 	// PortalID is the HubSpot portal the template and every list id were resolved in, read from
 	// the token that resolved them. Validate and stage refuse a different portal: the same ids
 	// in another portal name other resources than the ones the operator approved.
-	PortalID string              `json:"portal_id,omitempty"`
-	Sender   EmailConfigSender   `json:"sender"`
-	Copy     EmailConfigCopy     `json:"copy"`
-	Audience EmailConfigAudience `json:"audience"`
-	Footer   EmailConfigFooter   `json:"footer"`
-	Schedule EmailConfigSchedule `json:"schedule"`
-	Template EmailConfigTemplate `json:"template"`
+	PortalID string `json:"portal_id,omitempty"`
+	// BriefBasis fingerprints the brief details the configuration was resolved from (delivery
+	// type, stage, event details). Approving or re-approving the brief does not change it; an
+	// edit to what the template and lists were chosen from does.
+	BriefBasis string              `json:"brief_basis,omitempty"`
+	Sender     EmailConfigSender   `json:"sender"`
+	Copy       EmailConfigCopy     `json:"copy"`
+	Audience   EmailConfigAudience `json:"audience"`
+	Footer     EmailConfigFooter   `json:"footer"`
+	Schedule   EmailConfigSchedule `json:"schedule"`
+	Template   EmailConfigTemplate `json:"template"`
 }
 
 // EmailConfigCandidate is one answer the server offers to an open question.

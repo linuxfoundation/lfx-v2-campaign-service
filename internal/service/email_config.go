@@ -5,8 +5,11 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -144,6 +147,46 @@ func mapEmailConfigErr(err error) error {
 	return mapBriefErr(err)
 }
 
+// emailConfigBriefBasis fingerprints what a configuration is resolved from: the brief's delivery
+// type, stage and event details. The brief's version is not used: approving the brief bumps it,
+// and the normal flow resolves before the brief is approved.
+func emailConfigBriefBasis(b *model.CampaignBrief) string {
+	if b == nil {
+		return ""
+	}
+	h := sha256.New()
+	h.Write([]byte(string(b.DeliveryType) + "\x00" + b.Stage + "\x00"))
+	h.Write(b.EventDetails)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// emailConfigBasisChanged is the message for a configuration whose brief details changed since
+// resolve, or "" when they did not (or the row predates the fingerprint).
+func emailConfigBasisChanged(c *model.EmailConfiguration, b *model.CampaignBrief) string {
+	if c == nil || c.Config.BriefBasis == "" || c.Config.BriefBasis == emailConfigBriefBasis(b) {
+		return ""
+	}
+	return "the brief's details changed since this configuration was resolved; resolve it again so the template and lists follow the brief"
+}
+
+// emailConfigClient is the project's HubSpot client for the email configuration, refused on the
+// LF-wide fallback connection. HubSpot's email namespace is portal-wide and the project only
+// chose the CONNECTION, so on the shared row a stated or inherited template can be another
+// project's sent email, whose sender and reply-to would be read back and cloned into this
+// project's draft. The wizard refuses the same reads for the same reason (HubSpotClientResolver).
+func (s *BriefService) emailConfigClient(ctx context.Context, projectID string) (HubSpotWizardClient, error) {
+	client, fromSystem, err := s.wizardHubSpotClient(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if fromSystem {
+		slog.InfoContext(ctx, "email configuration refused: only the shared LF HubSpot connection is available", "project_id", projectID)
+		return nil, &briefs.ConflictError{Code: "409",
+			Message: "this project has no HubSpot connection of its own; an email configuration reads and clones emails, which the shared LF connection cannot do without reaching other projects' emails"}
+	}
+	return client, nil
+}
+
 // GetEmailConfiguration implements briefs.Service.
 func (s *BriefService) GetEmailConfiguration(ctx context.Context, p *briefs.GetEmailConfigurationPayload) (*briefs.EmailConfiguration, error) {
 	if err := validateProjectSlug(p.ProjectID); err != nil {
@@ -198,6 +241,9 @@ func (s *BriefService) ApproveEmailConfiguration(ctx context.Context, p *briefs.
 	if c.StatusOrDefault() != model.EmailConfigValidated {
 		return nil, &briefs.ConflictError{Code: "409", Message: fmt.Sprintf(
 			"only a validated configuration can be approved; this one is %s. Validate it first", c.StatusOrDefault())}
+	}
+	if msg := emailConfigBasisChanged(c, brief); msg != "" {
+		return nil, &briefs.ConflictError{Code: "409", Message: msg}
 	}
 	approver := attributedActor(ctx, "approve email configuration")
 	if approver == nil {

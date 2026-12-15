@@ -1291,22 +1291,22 @@ func ParseEndpoint(
 	lfxV2CampaignServiceBriefsGetWizardSessionFlags.Var(lfxV2CampaignServiceBriefsGetWizardSessionBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsGetWizardSessionFlags.Var(lfxV2CampaignServiceBriefsGetWizardSessionSessionIDFlag, "session-id", "Wizard session UUID, as returned by plan-start")
 	lfxV2CampaignServiceBriefsGetWizardSessionFlags.Var(lfxV2CampaignServiceBriefsGetWizardSessionBearerTokenFlag, "bearer-token", "")
-	lfxV2CampaignServiceBriefsGetEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsGetEmailConfigurationProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsGetEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsGetEmailConfigurationProjectIDFlag, "project-id", "Canonical LFX project slug (NOT a UUID) that scopes the resource")
 	lfxV2CampaignServiceBriefsGetEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsGetEmailConfigurationBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsGetEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsGetEmailConfigurationBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceBriefsResolveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsResolveEmailConfigurationBodyFlag, "body", "")
-	lfxV2CampaignServiceBriefsResolveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsResolveEmailConfigurationProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsResolveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsResolveEmailConfigurationProjectIDFlag, "project-id", "Canonical LFX project slug (NOT a UUID) that scopes the resource")
 	lfxV2CampaignServiceBriefsResolveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsResolveEmailConfigurationBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsResolveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsResolveEmailConfigurationBearerTokenFlag, "bearer-token", "")
-	lfxV2CampaignServiceBriefsValidateEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsValidateEmailConfigurationProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsValidateEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsValidateEmailConfigurationProjectIDFlag, "project-id", "Canonical LFX project slug (NOT a UUID) that scopes the resource")
 	lfxV2CampaignServiceBriefsValidateEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsValidateEmailConfigurationBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsValidateEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsValidateEmailConfigurationBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceBriefsApproveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsApproveEmailConfigurationBodyFlag, "body", "")
-	lfxV2CampaignServiceBriefsApproveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsApproveEmailConfigurationProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsApproveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsApproveEmailConfigurationProjectIDFlag, "project-id", "Canonical LFX project slug (NOT a UUID) that scopes the resource")
 	lfxV2CampaignServiceBriefsApproveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsApproveEmailConfigurationBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsApproveEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsApproveEmailConfigurationBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationBodyFlag, "body", "")
-	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationProjectIDFlag, "project-id", "Canonical LFX project slug (NOT a UUID) that scopes the resource")
 	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetProjectIDFlag, "project-id", "Project slug or UUID the asset belongs to")
@@ -3538,7 +3538,7 @@ func lfxV2CampaignServiceBriefsUsage() {
 	fmt.Fprintln(os.Stderr, `    get-email-configuration: Read a brief's email configuration.`)
 	fmt.Fprintln(os.Stderr, `    resolve-email-configuration: Resolve a brief's email configuration from what the caller states, merged onto what earlier resolves stated (clear withdraws a statement): inherit what the template carries, apply the mandatory suppressions, and return what is still missing as questions with candidates. Reads HubSpot, never writes it. Any resolve returns the configuration to draft and clears an earlier approval.`)
 	fmt.Fprintln(os.Stderr, `    validate-email-configuration: Check a brief's email configuration without writing HubSpot: open questions, the brief's approval, the template and every list readable, no list both sent to and suppressed, the mandatory suppressions current, and the same pre-create checks staging runs. Also returns the recipient count and an advisory audience QA. Passing moves it to validated.`)
-	fmt.Fprintln(os.Stderr, `    approve-email-configuration: Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on.`)
+	fmt.Fprintln(os.Stderr, `    approve-email-configuration: Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on, the brief is not approved, or the brief's details changed since resolve.`)
 	fmt.Fprintln(os.Stderr, `    stage-email-configuration: Stage the approved configuration as a HubSpot DRAFT: record the audience (creating the standing suppression and registrants lists when needed), then clone the template and apply the sender, subject, copy, footer and lists. Never sends and never schedules: the schedule is recorded only, and a human sends in HubSpot. 409 unless approved at config_version.`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
@@ -4733,7 +4733,7 @@ func lfxV2CampaignServiceBriefsGetEmailConfigurationUsage() {
 	fmt.Fprintln(os.Stderr, `Read a brief's email configuration.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 
@@ -4757,13 +4757,13 @@ func lfxV2CampaignServiceBriefsResolveEmailConfigurationUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
-	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs resolve-email-configuration --body '{\n      \"audience\": {\n         \"extra_exclusions_confirmed\": true,\n         \"extra_suppression_list_ids\": [\n            \"Ut dolor nihil optio cum minima.\",\n            \"Ut vitae asperiores atque aut qui corrupti.\",\n            \"Deserunt ipsum sed et aliquid aut doloribus.\"\n         ],\n         \"include_list_ids\": [\n            \"Earum illum alias.\",\n            \"Magni ea porro impedit.\",\n            \"Ea omnis itaque saepe numquam ipsum.\"\n         ],\n         \"include_list_names\": [\n            \"Eligendi voluptatem.\",\n            \"Doloremque et perferendis iusto saepe dolorem.\",\n            \"A aliquam.\"\n         ],\n         \"kind\": \"subscribers\",\n         \"newsletter_brand\": \"Aut accusamus ex neque.\",\n         \"registrants_edition\": \"Asperiores ut et et qui non eius.\",\n         \"suppress_current_registrants\": false\n      },\n      \"clear\": [\n         \"sender.reply_to\",\n         \"copy.preview_text\",\n         \"sender.reply_to\"\n      ],\n      \"copy\": {\n         \"body_html\": \"v8c\",\n         \"preview_text\": \"hjf\",\n         \"subject\": \"afo\"\n      },\n      \"footer\": {\n         \"sent_by_org\": \"ohn\"\n      },\n      \"instruction\": \"0qo\",\n      \"schedule\": {\n         \"send_at\": \"1997-10-02T21:05:58Z\",\n         \"timezone\": \"ut2\"\n      },\n      \"sender\": {\n         \"from_name\": \"7v7\",\n         \"reply_to\": \"theron_ortiz@wuckert.name\"\n      },\n      \"template\": {\n         \"source_email_id\": \"Optio velit.\"\n      }\n   }' --project-id \"cncf\" --brief-id \"15a816fb-0ba3-44e2-bb7a-598735566fb0\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs resolve-email-configuration --body '{\n      \"audience\": {\n         \"extra_exclusions_confirmed\": true,\n         \"extra_suppression_list_ids\": [\n            \"fzy\",\n            \"rox\",\n            \"y3g\"\n         ],\n         \"include_list_ids\": [\n            \"m7o\",\n            \"63m\",\n            \"4uz\"\n         ],\n         \"include_list_names\": [\n            \"81p\",\n            \"98d\",\n            \"daa\"\n         ],\n         \"kind\": \"subscribers\",\n         \"newsletter_brand\": \"oy7\",\n         \"registrants_edition\": \"lxp\",\n         \"suppress_current_registrants\": false\n      },\n      \"clear\": [\n         \"sender.reply_to\",\n         \"copy.preview_text\",\n         \"sender.reply_to\"\n      ],\n      \"copy\": {\n         \"body_html\": \"v8c\",\n         \"preview_text\": \"hjf\",\n         \"subject\": \"afo\"\n      },\n      \"footer\": {\n         \"sent_by_org\": \"ohn\"\n      },\n      \"instruction\": \"0qo\",\n      \"schedule\": {\n         \"send_at\": \"1997-10-02T21:05:58Z\",\n         \"timezone\": \"ut2\"\n      },\n      \"sender\": {\n         \"from_name\": \"7v7\",\n         \"reply_to\": \"theron_ortiz@wuckert.name\"\n      },\n      \"template\": {\n         \"source_email_id\": \"nh1\"\n      }\n   }' --project-id \"cncf\" --brief-id \"15a816fb-0ba3-44e2-bb7a-598735566fb0\" --bearer-token \"eyJhbGci...\"")
 }
 
 func lfxV2CampaignServiceBriefsValidateEmailConfigurationUsage() {
@@ -4779,7 +4779,7 @@ func lfxV2CampaignServiceBriefsValidateEmailConfigurationUsage() {
 	fmt.Fprintln(os.Stderr, `Check a brief's email configuration without writing HubSpot: open questions, the brief's approval, the template and every list readable, no list both sent to and suppressed, the mandatory suppressions current, and the same pre-create checks staging runs. Also returns the recipient count and an advisory audience QA. Passing moves it to validated.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 
@@ -4799,11 +4799,11 @@ func lfxV2CampaignServiceBriefsApproveEmailConfigurationUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on.`)
+	fmt.Fprintln(os.Stderr, `Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on, the brief is not approved, or the brief's details changed since resolve.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
-	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 
@@ -4827,7 +4827,7 @@ func lfxV2CampaignServiceBriefsStageEmailConfigurationUsage() {
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
-	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Canonical LFX project slug (NOT a UUID) that scopes the resource`)
 	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
 	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
 

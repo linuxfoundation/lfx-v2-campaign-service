@@ -954,6 +954,94 @@ func TestValidateEmailConfig_AStandingListCoveringASendListBlocks(t *testing.T) 
 	assert.True(t, v.OK, "blocking: %v", v.Blocking)
 }
 
+// TestEmailConfig_TheSharedLFConnectionIsRefused: on the LF-wide fallback connection a template
+// can be another project's email, so resolve, validate and stage all refuse before any HubSpot read.
+func TestEmailConfig_TheSharedLFConnectionIsRefused(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	approved := h.approved(t)
+	h.svc.SetWizardBackend(newFakeWizardSessionRepo(), fakeWizardResolver{client: h.hubspot, fromSystem: true}, &orderedAudienceRepo{})
+	var conflict *briefs.ConflictError
+	_, err := h.svc.ResolveEmailConfiguration(context.Background(), &briefs.ResolveEmailConfigurationPayload{
+		ProjectID: cfgProject, BriefID: cfgBrief, Input: &briefs.EmailConfigurationInput{}})
+	require.ErrorAs(t, err, &conflict)
+	assert.Contains(t, conflict.Message, "no HubSpot connection of its own")
+	_, err = h.svc.ValidateEmailConfiguration(context.Background(), &briefs.ValidateEmailConfigurationPayload{ProjectID: cfgProject, BriefID: cfgBrief})
+	require.ErrorAs(t, err, &conflict)
+	require.ErrorAs(t, h.stage(t, approved.Version), &conflict)
+	assert.Empty(t, h.audiences.attached, "nothing is written")
+}
+
+// TestEmailConfig_ABriefDetailsChangeVoidsTheConfiguration: re-approving the brief alone keeps
+// the configuration; a change to its event details blocks validate, approve and stage.
+func TestEmailConfig_ABriefDetailsChangeVoidsTheConfiguration(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	approved := h.approved(t)
+	b := h.briefs.briefs[briefKey(cfgProject, cfgBrief)]
+	b.Version++ // re-approved, details unchanged
+	require.NoError(t, h.stage(t, approved.Version), "a re-approval alone does not void it")
+
+	h2 := newConfigHarness(t, model.DeliveryNewsletter)
+	approved2 := h2.approved(t)
+	b2 := h2.briefs.briefs[briefKey(cfgProject, cfgBrief)]
+	b2.EventDetails = json.RawMessage(`{"eventName":"Other Summit","startDate":"2027-09-01","newsletterBrand":""}`)
+	var conflict *briefs.ConflictError
+	require.ErrorAs(t, h2.stage(t, approved2.Version), &conflict)
+	assert.Contains(t, conflict.Message, "details changed")
+	assert.Empty(t, h2.audiences.attached)
+
+	v := h2.validate(t)
+	assert.False(t, v.OK)
+	assert.Contains(t, strings.Join(v.Blocking, " "), "details changed")
+}
+
+// TestResolveEmailConfig_AnEmptyValueChangesNothing: only clear withdraws a statement.
+func TestResolveEmailConfig_AnEmptyValueChangesNothing(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	h.readyConfig(t)
+	out := h.resolve(t, &briefs.EmailConfigurationInput{Copy: &briefs.EmailConfigCopyInput{Subject: sp("  "), BodyHTML: sp("")}})
+	require.NotNil(t, out.Config.Copy.Subject)
+	require.NotNil(t, out.Config.Copy.BodyHTML)
+	assert.Equal(t, "This month at Acme", *out.Config.Copy.Subject)
+	assert.Equal(t, "<p>Hello</p>", *out.Config.Copy.BodyHTML)
+}
+
+// TestStageEmailConfig_AStandingListGrownSinceValidateIsRefused: stage re-runs validate's
+// standing check before the claim, so dispatch never refuses after attach replaced the audience.
+func TestStageEmailConfig_AStandingListGrownSinceValidateIsRefused(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	approved := h.approved(t)
+	standing, err := audience.MasterListFilter([]string{"100", "900"})
+	require.NoError(t, err)
+	h.hubspot.lists = map[string]*hubspot.List{
+		"77":  {ListID: "77", Name: audience.StandardSuppressionName(cfgProject), FilterBranch: standing},
+		"100": {ListID: "100", Name: "Acme Newsletter", ProcessingType: "MANUAL"},
+	}
+	var conflict *briefs.ConflictError
+	require.ErrorAs(t, h.stage(t, approved.Version), &conflict)
+	assert.Empty(t, h.audiences.attached)
+	row, _ := h.repo.GetByBrief(context.Background(), cfgProject, cfgBrief)
+	assert.Equal(t, model.EmailConfigApproved, row.Status, "never claimed")
+}
+
+// TestResolveEmailConfig_AFailedNameSearchIsARetryQuestion: a failed search is never reported
+// as "no list named ... was found".
+func TestResolveEmailConfig_AFailedNameSearchIsARetryQuestion(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	h.explorer.searchErrs = map[string]error{"Acme Newsletter": errors.New("429")}
+	out := h.resolve(t, &briefs.EmailConfigurationInput{Audience: &briefs.EmailConfigAudienceInput{Kind: sp("lists"), IncludeListNames: []string{"Acme Newsletter"}}})
+	q := question(out, fieldIncludeListIDs)
+	require.NotNil(t, q)
+	assert.Contains(t, q.Question, "could not be looked up")
+	assert.NotContains(t, q.Question, "was found")
+
+	h2 := newConfigHarness(t, model.DeliveryNewsletter)
+	h2.explorer.searchErrs = map[string]error{"Acme newsletter": errors.New("503")}
+	out = h2.resolve(t, newsletterInput())
+	q = question(out, fieldIncludeListIDs)
+	require.NotNil(t, q)
+	assert.Contains(t, q.Question, "could not be searched")
+}
+
 // TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused: an edit after validate returns the
 // brief to draft; stage refuses before the claim and before attach writes any HubSpot list.
 func TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused(t *testing.T) {

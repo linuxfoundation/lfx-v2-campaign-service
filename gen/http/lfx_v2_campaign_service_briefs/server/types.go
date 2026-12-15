@@ -7122,14 +7122,22 @@ type EmailConfigCandidateResponseBody struct {
 
 // EmailConfigCountResponseBody is used to define fields on response body types.
 type EmailConfigCountResponseBody struct {
-	Exact    bool    `form:"exact" json:"exact" xml:"exact"`
-	Count    int     `form:"count" json:"count" xml:"count"`
-	Estimate int     `form:"estimate" json:"estimate" xml:"estimate"`
-	Reason   *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// True when the union was counted in full
+	Exact bool `form:"exact" json:"exact" xml:"exact"`
+	// Union size. COUNTED only when exact is true; when exact is false this
+	// mirrors estimate (an upper bound), or is 0 when no reliable total exists.
+	// Read `exact` before trusting it.
+	Count int `form:"count" json:"count" xml:"count"`
+	// Upper bound on the union size (the sum of list sizes) when exact is false; 0
+	// when no reliable total exists
+	Estimate int `form:"estimate" json:"estimate" xml:"estimate"`
+	// Why the count is exact or bounded; absent when the count was not requested
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // EmailConfigQaResponseBody is used to define fields on response body types.
 type EmailConfigQaResponseBody struct {
+	// Overall QA verdict
 	Overall  string   `form:"overall" json:"overall" xml:"overall"`
 	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 }
@@ -8021,8 +8029,8 @@ type EmailConfigCopyInputRequestBody struct {
 	Subject *string `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
 	// Inbox preview text
 	PreviewText *string `form:"preview_text,omitempty" json:"preview_text,omitempty" xml:"preview_text,omitempty"`
-	// Body HTML assembled from generate-email-copy's sections; required for
-	// newsletters
+	// Body HTML assembled from generate-email-copy's sections; required for every
+	// email
 	BodyHTML *string `form:"body_html,omitempty" json:"body_html,omitempty" xml:"body_html,omitempty"`
 }
 
@@ -8036,7 +8044,8 @@ type EmailConfigAudienceInputRequestBody struct {
 	// Event edition with a year, e.g. "Open Source Summit Japan 2026" (kind
 	// registrants)
 	RegistrantsEdition *string `form:"registrants_edition,omitempty" json:"registrants_edition,omitempty" xml:"registrants_edition,omitempty"`
-	// HubSpot list ids to send to (kind lists)
+	// HubSpot list ids to send to: for kind lists, or the id of a candidate chosen
+	// for a list question
 	IncludeListIds []string `form:"include_list_ids,omitempty" json:"include_list_ids,omitempty" xml:"include_list_ids,omitempty"`
 	// HubSpot list names to send to (kind lists); each must match one list
 	IncludeListNames []string `form:"include_list_names,omitempty" json:"include_list_names,omitempty" xml:"include_list_names,omitempty"`
@@ -15117,6 +15126,11 @@ func ValidateResolveEmailConfigurationRequestBody(body *ResolveEmailConfiguratio
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Template != nil {
+		if err2 := validateEmailConfigTemplateInputRequestBody(body.Template, "body.template"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	for _, e := range body.Clear {
 		if !(e == "sender.from_name" || e == "sender.reply_to" || e == "copy.subject" || e == "copy.preview_text" || e == "copy.body_html" || e == "audience.kind" || e == "audience.newsletter_brand" || e == "audience.registrants_edition" || e == "audience.include_list_ids" || e == "audience.include_list_names" || e == "audience.suppress_current_registrants" || e == "audience.extra_suppression_list_ids" || e == "audience.extra_exclusions_confirmed" || e == "footer.sent_by_org" || e == "schedule.send_at" || e == "schedule.timezone" || e == "template.source_email_id") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.clear[*]", e, []any{"sender.from_name", "sender.reply_to", "copy.subject", "copy.preview_text", "copy.body_html", "audience.kind", "audience.newsletter_brand", "audience.registrants_edition", "audience.include_list_ids", "audience.include_list_names", "audience.suppress_current_registrants", "audience.extra_suppression_list_ids", "audience.extra_exclusions_confirmed", "footer.sent_by_org", "schedule.send_at", "schedule.timezone", "template.source_email_id"}))
@@ -15639,14 +15653,39 @@ func ValidateEmailConfigAudienceInputRequestBody(body *EmailConfigAudienceInputR
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"subscribers", "registrants", "lists"}))
 		}
 	}
+	if body.NewsletterBrand != nil {
+		if utf8.RuneCountInString(*body.NewsletterBrand) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.newsletter_brand", *body.NewsletterBrand, utf8.RuneCountInString(*body.NewsletterBrand), 200, false))
+		}
+	}
+	if body.RegistrantsEdition != nil {
+		if utf8.RuneCountInString(*body.RegistrantsEdition) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.registrants_edition", *body.RegistrantsEdition, utf8.RuneCountInString(*body.RegistrantsEdition), 200, false))
+		}
+	}
 	if len(body.IncludeListIds) > 50 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_ids", body.IncludeListIds, len(body.IncludeListIds), 50, false))
 	}
-	if len(body.IncludeListNames) > 50 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names", body.IncludeListNames, len(body.IncludeListNames), 50, false))
+	for _, e := range body.IncludeListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
+	if len(body.IncludeListNames) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names", body.IncludeListNames, len(body.IncludeListNames), 10, false))
+	}
+	for _, e := range body.IncludeListNames {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
 	}
 	if len(body.ExtraSuppressionListIds) > 50 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.extra_suppression_list_ids", body.ExtraSuppressionListIds, len(body.ExtraSuppressionListIds), 50, false))
+	}
+	for _, e := range body.ExtraSuppressionListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.extra_suppression_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
 	}
 	return
 }
@@ -15660,14 +15699,39 @@ func validateEmailConfigAudienceInputRequestBody(body *EmailConfigAudienceInputR
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"subscribers", "registrants", "lists"}))
 		}
 	}
+	if body.NewsletterBrand != nil {
+		if utf8.RuneCountInString(*body.NewsletterBrand) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".newsletter_brand", *body.NewsletterBrand, utf8.RuneCountInString(*body.NewsletterBrand), 200, false))
+		}
+	}
+	if body.RegistrantsEdition != nil {
+		if utf8.RuneCountInString(*body.RegistrantsEdition) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".registrants_edition", *body.RegistrantsEdition, utf8.RuneCountInString(*body.RegistrantsEdition), 200, false))
+		}
+	}
 	if len(body.IncludeListIds) > 50 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include_list_ids", body.IncludeListIds, len(body.IncludeListIds), 50, false))
 	}
-	if len(body.IncludeListNames) > 50 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include_list_names", body.IncludeListNames, len(body.IncludeListNames), 50, false))
+	for _, e := range body.IncludeListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
+	if len(body.IncludeListNames) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include_list_names", body.IncludeListNames, len(body.IncludeListNames), 10, false))
+	}
+	for _, e := range body.IncludeListNames {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include_list_names[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
 	}
 	if len(body.ExtraSuppressionListIds) > 50 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".extra_suppression_list_ids", body.ExtraSuppressionListIds, len(body.ExtraSuppressionListIds), 50, false))
+	}
+	for _, e := range body.ExtraSuppressionListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".extra_suppression_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
 	}
 	return
 }
@@ -15718,6 +15782,29 @@ func validateEmailConfigScheduleInputRequestBody(body *EmailConfigScheduleInputR
 	if body.Timezone != nil {
 		if utf8.RuneCountInString(*body.Timezone) > 64 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".timezone", *body.Timezone, utf8.RuneCountInString(*body.Timezone), 64, false))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigTemplateInputRequestBody runs the validations defined on
+// email-config-template-input
+func ValidateEmailConfigTemplateInputRequestBody(body *EmailConfigTemplateInputRequestBody) (err error) {
+	if body.SourceEmailID != nil {
+		if utf8.RuneCountInString(*body.SourceEmailID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source_email_id", *body.SourceEmailID, utf8.RuneCountInString(*body.SourceEmailID), 64, false))
+		}
+	}
+	return
+}
+
+// validateEmailConfigTemplateInputRequestBody checks
+// email-config-template-input and reports errors using the path supplied by
+// its caller
+func validateEmailConfigTemplateInputRequestBody(body *EmailConfigTemplateInputRequestBody, path string) (err error) {
+	if body.SourceEmailID != nil {
+		if utf8.RuneCountInString(*body.SourceEmailID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".source_email_id", *body.SourceEmailID, utf8.RuneCountInString(*body.SourceEmailID), 64, false))
 		}
 	}
 	return

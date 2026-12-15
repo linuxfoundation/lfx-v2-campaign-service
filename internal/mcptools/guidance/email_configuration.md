@@ -41,7 +41,7 @@ invent questions, list names, list ids or defaults, and never decide on the oper
    as `audience.include_list_ids` is replaced whole by each answer, and several questions can
    name it, so always send every id chosen so far for that field, not only the newest one. To withdraw an
    earlier answer, name its field in `clear` (for example `audience.include_list_names`);
-   sending it empty does not withdraw it.
+   sending it empty changes nothing.
 5. **Copy.** When `copy.subject` or `copy.body_html` is missing, call `generate_email_copy`
    and pass its `subject`, `preheader` (as `copy.preview_text`) and `body_html` to resolve.
    Show the operator the subject before going on.

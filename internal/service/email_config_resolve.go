@@ -70,7 +70,7 @@ func (s *BriefService) ResolveEmailConfiguration(ctx context.Context, p *briefs.
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return nil, mapEmailConfigErr(err)
 	}
-	client, _, err := s.wizardHubSpotClient(ctx, p.ProjectID)
+	client, err := s.emailConfigClient(ctx, p.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +115,7 @@ func (s *BriefService) ResolveEmailConfiguration(ctx context.Context, p *briefs.
 		return nil, err
 	}
 	r.body.PortalID = strings.TrimSpace(portal)
+	r.body.BriefBasis = emailConfigBriefBasis(brief)
 
 	actor := attributedActor(ctx, "resolve email configuration")
 	c := &model.EmailConfiguration{
@@ -149,8 +150,8 @@ func (s *BriefService) ResolveEmailConfiguration(ctx context.Context, p *briefs.
 
 // mergeStated overlays the input onto what was stated before. clear is applied first, so an
 // input can withdraw a statement and restate it in one call; then a nil field keeps the earlier
-// value and a present one replaces it. An empty value is not a withdrawal: the wire drops an
-// empty array, and an empty address or time fails its format before it gets here.
+// value and a present one replaces it. An empty value is not a statement and changes nothing:
+// a field is withdrawn only through clear.
 func mergeStated(st *model.EmailConfigStated, in *briefs.EmailConfigurationInput) {
 	if in == nil {
 		return
@@ -159,7 +160,7 @@ func mergeStated(st *model.EmailConfigStated, in *briefs.EmailConfigurationInput
 		clearStated(st, field)
 	}
 	set := func(dst *string, v *string) {
-		if v != nil {
+		if v != nil && strings.TrimSpace(*v) != "" {
 			*dst = strings.TrimSpace(*v)
 		}
 	}
@@ -170,7 +171,7 @@ func mergeStated(st *model.EmailConfigStated, in *briefs.EmailConfigurationInput
 	if in.Copy != nil {
 		set(&st.Subject, in.Copy.Subject)
 		set(&st.PreviewText, in.Copy.PreviewText)
-		if in.Copy.BodyHTML != nil {
+		if in.Copy.BodyHTML != nil && strings.TrimSpace(*in.Copy.BodyHTML) != "" {
 			st.BodyHTML = *in.Copy.BodyHTML // HTML is kept verbatim
 		}
 	}
@@ -511,7 +512,10 @@ func (r *emailConfigResolver) resolveSubscribers(ctx context.Context) {
 	}
 	rows, err := r.explorer.SearchLists(ctx, r.projectID, r.brand+" newsletter")
 	if err != nil {
+		// A failed search is a retry question, never "no list was found".
 		slog.WarnContext(ctx, "email configuration could not search the brand's lists", "error", safeErrSummary(err))
+		r.ask(fieldIncludeListIDs, fmt.Sprintf("The %s subscriber lists could not be searched in HubSpot just now. Resolve again to retry, or name the list to send to.", r.brand), true)
+		return
 	}
 	var hits []audience.ListRow
 	for _, row := range rows {
@@ -567,6 +571,8 @@ func (r *emailConfigResolver) resolveRegistrants(ctx context.Context) {
 	rows, err = r.explorer.SearchLists(ctx, r.projectID, edition+" Registration")
 	if err != nil {
 		slog.WarnContext(ctx, "email configuration could not search registration lists", "error", safeErrSummary(err))
+		r.ask(fieldIncludeListIDs, fmt.Sprintf("The registration lists for %s could not be searched in HubSpot just now. Resolve again to retry, or name the list to send to.", edition), true)
+		return
 	}
 	switch {
 	case len(rows) == 0:
@@ -588,7 +594,10 @@ func (r *emailConfigResolver) resolveLists(ctx context.Context) {
 	for _, name := range r.stated.IncludeListNames {
 		rows, err := r.explorer.SearchLists(ctx, r.projectID, name)
 		if err != nil {
+			// A failed search is a retry question, never "no list named ... was found".
 			slog.WarnContext(ctx, "email configuration could not search lists by name", "error", safeErrSummary(err))
+			r.ask(fieldIncludeListIDs, fmt.Sprintf("The list %q could not be looked up in HubSpot just now. Resolve again to retry, or send its id.", name), true)
+			continue
 		}
 		// Every exact match, not the first: HubSpot allows two lists with one name, and taking
 		// the first would choose the recipients arbitrarily.

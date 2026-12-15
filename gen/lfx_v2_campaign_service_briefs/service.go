@@ -1135,7 +1135,8 @@ type Service interface {
 	ValidateEmailConfiguration(context.Context, *ValidateEmailConfigurationPayload) (res *EmailConfigValidation, err error)
 	// Approve the validated configuration at exactly config_version. The approver
 	// is the caller's token, never a payload field. 409 when the configuration is
-	// not validated or has moved on.
+	// not validated or has moved on, the brief is not approved, or the brief's
+	// details changed since resolve.
 	ApproveEmailConfiguration(context.Context, *ApproveEmailConfigurationPayload) (res *EmailConfiguration, err error)
 	// Stage the approved configuration as a HubSpot DRAFT: record the audience
 	// (creating the standing suppression and registrants lists when needed), then
@@ -1326,7 +1327,7 @@ type ApproveBriefPayload struct {
 type ApproveEmailConfigurationPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
-	// Project UUID or slug that scopes the connection
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
 	BriefID string
@@ -2817,7 +2818,8 @@ type EmailConfigAudienceInput struct {
 	// Event edition with a year, e.g. "Open Source Summit Japan 2026" (kind
 	// registrants)
 	RegistrantsEdition *string
-	// HubSpot list ids to send to (kind lists)
+	// HubSpot list ids to send to: for kind lists, or the id of a candidate chosen
+	// for a list question
 	IncludeListIds []string
 	// HubSpot list names to send to (kind lists); each must match one list
 	IncludeListNames []string
@@ -2859,8 +2861,8 @@ type EmailConfigCopyInput struct {
 	Subject *string
 	// Inbox preview text
 	PreviewText *string
-	// Body HTML assembled from generate-email-copy's sections; required for
-	// newsletters
+	// Body HTML assembled from generate-email-copy's sections; required for every
+	// email
 	BodyHTML *string
 }
 
@@ -2873,10 +2875,17 @@ type EmailConfigCopyResolved struct {
 }
 
 type EmailConfigCount struct {
-	Exact    bool
-	Count    int
+	// True when the union was counted in full
+	Exact bool
+	// Union size. COUNTED only when exact is true; when exact is false this
+	// mirrors estimate (an upper bound), or is 0 when no reliable total exists.
+	// Read `exact` before trusting it.
+	Count int
+	// Upper bound on the union size (the sum of list sizes) when exact is false; 0
+	// when no reliable total exists
 	Estimate int
-	Reason   *string
+	// Why the count is exact or bounded; absent when the count was not requested
+	Reason *string
 }
 
 type EmailConfigFooterInput struct {
@@ -2894,6 +2903,7 @@ type EmailConfigFooterResolved struct {
 }
 
 type EmailConfigQa struct {
+	// Overall QA verdict
 	Overall  string
 	Findings []string
 }
@@ -3297,7 +3307,7 @@ type GetCreativeAssetPayload struct {
 type GetEmailConfigurationPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
-	// Project UUID or slug that scopes the connection
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
 	BriefID string
@@ -4027,7 +4037,7 @@ type RemoveKeywordTargetingPayload struct {
 type ResolveEmailConfigurationPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
-	// Project UUID or slug that scopes the connection
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
 	BriefID string
@@ -4125,7 +4135,7 @@ type SetWizardSendListPayload struct {
 type StageEmailConfigurationPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
-	// Project UUID or slug that scopes the connection
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
 	BriefID string
@@ -4390,7 +4400,7 @@ type UploadCreativeAssetPayload struct {
 type ValidateEmailConfigurationPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
-	// Project UUID or slug that scopes the connection
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
 	ProjectID string
 	// Brief UUID
 	BriefID string

@@ -33,7 +33,7 @@ var EmailConfigSenderInput = Type("email-config-sender-input", func() {
 var EmailConfigCopyInput = Type("email-config-copy-input", func() {
 	Attribute("subject", String, "Subject line", func() { MaxLength(512) })
 	Attribute("preview_text", String, "Inbox preview text", func() { MaxLength(512) })
-	Attribute("body_html", String, "Body HTML assembled from generate-email-copy's sections; required for newsletters", func() {
+	Attribute("body_html", String, "Body HTML assembled from generate-email-copy's sections; required for every email", func() {
 		MaxLength(200000)
 	})
 })
@@ -44,14 +44,14 @@ var EmailConfigAudienceInput = Type("email-config-audience-input", func() {
 	Attribute("kind", String, "Who the email goes to", func() {
 		Enum("subscribers", "registrants", "lists")
 	})
-	Attribute("newsletter_brand", String, "Newsletter brand whose subscribers receive it (kind subscribers)")
-	Attribute("registrants_edition", String, "Event edition with a year, e.g. \"Open Source Summit Japan 2026\" (kind registrants)")
-	Attribute("include_list_ids", ArrayOf(String), "HubSpot list ids to send to (kind lists)", func() { MaxLength(50) })
-	Attribute("include_list_names", ArrayOf(String), "HubSpot list names to send to (kind lists); each must match one list", func() {
-		MaxLength(50)
+	Attribute("newsletter_brand", String, "Newsletter brand whose subscribers receive it (kind subscribers)", func() { MaxLength(200) })
+	Attribute("registrants_edition", String, "Event edition with a year, e.g. \"Open Source Summit Japan 2026\" (kind registrants)", func() { MaxLength(200) })
+	Attribute("include_list_ids", ArrayOf(String, func() { MaxLength(200) }), "HubSpot list ids to send to: for kind lists, or the id of a candidate chosen for a list question", func() { MaxLength(50) })
+	Attribute("include_list_names", ArrayOf(String, func() { MaxLength(200) }), "HubSpot list names to send to (kind lists); each must match one list", func() {
+		MaxLength(10)
 	})
 	Attribute("suppress_current_registrants", Boolean, "Keep the edition's current registrants out of an event promotion; defaults on for an event brief before the event")
-	Attribute("extra_suppression_list_ids", ArrayOf(String), "Further HubSpot lists to exclude, on top of the mandatory set", func() {
+	Attribute("extra_suppression_list_ids", ArrayOf(String, func() { MaxLength(200) }), "Further HubSpot lists to exclude, on top of the mandatory set", func() {
 		MaxLength(50)
 	})
 	Attribute("extra_exclusions_confirmed", Boolean, "The operator answered the extra-exclusions question, including with none")
@@ -74,7 +74,7 @@ var EmailConfigScheduleInput = Type("email-config-schedule-input", func() {
 
 // EmailConfigTemplateInput names the HubSpot email to clone.
 var EmailConfigTemplateInput = Type("email-config-template-input", func() {
-	Attribute("source_email_id", String, "HubSpot marketing email id to clone; omit to inherit the brand's newest issue or the event's last send")
+	Attribute("source_email_id", String, "HubSpot marketing email id to clone; omit to inherit the brand's newest issue or the event's last send", func() { MaxLength(64) })
 })
 
 // EmailConfigurationInput is everything a caller may state. A field present here replaces what
@@ -89,8 +89,8 @@ var EmailConfigurationInput = Type("email-configuration-input", func() {
 	Attribute("schedule", EmailConfigScheduleInput)
 	Attribute("template", EmailConfigTemplateInput)
 	// clear withdraws earlier statements. An absent field keeps what an earlier resolve stated,
-	// and "send it empty" cannot withdraw it: an empty array is dropped on the wire and an empty
-	// address or time fails its format. So withdrawal is explicit, by the field's input path.
+	// and "send it empty" cannot withdraw it: resolve ignores an empty or blank value and an
+	// empty array is dropped on the wire. So withdrawal is explicit, by the field's input path.
 	Attribute("clear", ArrayOf(String, func() {
 		Enum("sender.from_name", "sender.reply_to", "copy.subject", "copy.preview_text", "copy.body_html",
 			"audience.kind", "audience.newsletter_brand", "audience.registrants_edition",
@@ -102,7 +102,7 @@ var EmailConfigurationInput = Type("email-configuration-input", func() {
 
 func emailConfigProvenanceAttr() {
 	Attribute("provenance", String, "Where the value came from", func() {
-		Enum("given", "inherited", "generated", "default", "mandatory")
+		Enum("given", "inherited", "default")
 	})
 }
 
@@ -172,7 +172,9 @@ var EmailConfigTemplateResolved = Type("email-config-template-resolved", func() 
 	emailConfigProvenanceAttr()
 })
 
-// EmailConfigResolved is the configuration with every field's provenance.
+// EmailConfigResolved is the resolved configuration. The sender, copy, footer and template
+// sections carry a provenance; the audience's mandatory suppressions are server-set by
+// definition, and the schedule is only ever what was stated.
 var EmailConfigResolved = Type("email-config-resolved", func() {
 	Attribute("sender", EmailConfigSenderResolved)
 	Attribute("copy", EmailConfigCopyResolved)
@@ -204,16 +206,19 @@ var EmailConfiguration = Type("email-configuration", func() {
 
 // EmailConfigCount is the send lists' distinct-recipient count.
 var EmailConfigCount = Type("email-config-count", func() {
-	Attribute("exact", Boolean)
-	Attribute("count", Int)
-	Attribute("estimate", Int)
-	Attribute("reason", String)
+	// Mirrors AudiencePreviewCount's semantics (design/audience_builder.go), which this is read from.
+	Attribute("exact", Boolean, "True when the union was counted in full")
+	Attribute("count", Int,
+		"Union size. COUNTED only when exact is true; when exact is false this mirrors estimate "+
+			"(an upper bound), or is 0 when no reliable total exists. Read `exact` before trusting it.")
+	Attribute("estimate", Int, "Upper bound on the union size (the sum of list sizes) when exact is false; 0 when no reliable total exists")
+	Attribute("reason", String, "Why the count is exact or bounded; absent when the count was not requested")
 	Required("exact", "count", "estimate")
 })
 
 // EmailConfigQA is the audience QA's verdict and findings.
 var EmailConfigQA = Type("email-config-qa", func() {
-	Attribute("overall", String)
+	Attribute("overall", String, "Overall QA verdict", audienceQaVerdictEnum)
 	Attribute("findings", ArrayOf(String))
 	Required("overall")
 })
@@ -239,7 +244,7 @@ var EmailConfigStaged = Type("email-config-staged", func() {
 
 func emailConfigVersionPayload() {
 	bearerToken()
-	projectIDAttr()
+	projectSlugAttr()
 	briefIDAttr()
 	Attribute("config_version", Int64, "The configuration version the caller read; a different current version is refused with 409", func() {
 		Minimum(1)
@@ -254,7 +259,7 @@ func emailConfigMethods() {
 		Description("Read a brief's email configuration.")
 		Payload(func() {
 			bearerToken()
-			projectIDAttr()
+			projectSlugAttr()
 			briefIDAttr()
 			Required("project_id", "brief_id")
 		})
@@ -272,7 +277,7 @@ func emailConfigMethods() {
 		Description("Resolve a brief's email configuration from what the caller states, merged onto what earlier resolves stated (clear withdraws a statement): inherit what the template carries, apply the mandatory suppressions, and return what is still missing as questions with candidates. Reads HubSpot, never writes it. Any resolve returns the configuration to draft and clears an earlier approval.")
 		Payload(func() {
 			bearerToken()
-			projectIDAttr()
+			projectSlugAttr()
 			briefIDAttr()
 			Attribute("input", EmailConfigurationInput)
 			Required("project_id", "brief_id", "input")
@@ -295,7 +300,7 @@ func emailConfigMethods() {
 		Description("Check a brief's email configuration without writing HubSpot: open questions, the brief's approval, the template and every list readable, no list both sent to and suppressed, the mandatory suppressions current, and the same pre-create checks staging runs. Also returns the recipient count and an advisory audience QA. Passing moves it to validated.")
 		Payload(func() {
 			bearerToken()
-			projectIDAttr()
+			projectSlugAttr()
 			briefIDAttr()
 			Required("project_id", "brief_id")
 		})
@@ -310,7 +315,7 @@ func emailConfigMethods() {
 	})
 
 	Method("approve-email-configuration", func() {
-		Description("Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on.")
+		Description("Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on, the brief is not approved, or the brief's details changed since resolve.")
 		Payload(emailConfigVersionPayload)
 		Result(EmailConfiguration)
 		commonBriefErrors()

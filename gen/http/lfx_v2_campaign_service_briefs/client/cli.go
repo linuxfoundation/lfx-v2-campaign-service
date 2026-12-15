@@ -2979,6 +2979,13 @@ func BuildGetEmailConfigurationPayload(lfxV2CampaignServiceBriefsGetEmailConfigu
 			return nil, fmt.Errorf("missing required flag --project-id")
 		}
 		projectID = *lfxV2CampaignServiceBriefsGetEmailConfigurationProjectID
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	var briefID string
 	{
@@ -3017,7 +3024,7 @@ func BuildResolveEmailConfigurationPayload(lfxV2CampaignServiceBriefsResolveEmai
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsResolveEmailConfigurationBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"audience\": {\n         \"extra_exclusions_confirmed\": true,\n         \"extra_suppression_list_ids\": [\n            \"Ut dolor nihil optio cum minima.\",\n            \"Ut vitae asperiores atque aut qui corrupti.\",\n            \"Deserunt ipsum sed et aliquid aut doloribus.\"\n         ],\n         \"include_list_ids\": [\n            \"Earum illum alias.\",\n            \"Magni ea porro impedit.\",\n            \"Ea omnis itaque saepe numquam ipsum.\"\n         ],\n         \"include_list_names\": [\n            \"Eligendi voluptatem.\",\n            \"Doloremque et perferendis iusto saepe dolorem.\",\n            \"A aliquam.\"\n         ],\n         \"kind\": \"subscribers\",\n         \"newsletter_brand\": \"Aut accusamus ex neque.\",\n         \"registrants_edition\": \"Asperiores ut et et qui non eius.\",\n         \"suppress_current_registrants\": false\n      },\n      \"clear\": [\n         \"sender.reply_to\",\n         \"copy.preview_text\",\n         \"sender.reply_to\"\n      ],\n      \"copy\": {\n         \"body_html\": \"v8c\",\n         \"preview_text\": \"hjf\",\n         \"subject\": \"afo\"\n      },\n      \"footer\": {\n         \"sent_by_org\": \"ohn\"\n      },\n      \"instruction\": \"0qo\",\n      \"schedule\": {\n         \"send_at\": \"1997-10-02T21:05:58Z\",\n         \"timezone\": \"ut2\"\n      },\n      \"sender\": {\n         \"from_name\": \"7v7\",\n         \"reply_to\": \"theron_ortiz@wuckert.name\"\n      },\n      \"template\": {\n         \"source_email_id\": \"Optio velit.\"\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"audience\": {\n         \"extra_exclusions_confirmed\": true,\n         \"extra_suppression_list_ids\": [\n            \"fzy\",\n            \"rox\",\n            \"y3g\"\n         ],\n         \"include_list_ids\": [\n            \"m7o\",\n            \"63m\",\n            \"4uz\"\n         ],\n         \"include_list_names\": [\n            \"81p\",\n            \"98d\",\n            \"daa\"\n         ],\n         \"kind\": \"subscribers\",\n         \"newsletter_brand\": \"oy7\",\n         \"registrants_edition\": \"lxp\",\n         \"suppress_current_registrants\": false\n      },\n      \"clear\": [\n         \"sender.reply_to\",\n         \"copy.preview_text\",\n         \"sender.reply_to\"\n      ],\n      \"copy\": {\n         \"body_html\": \"v8c\",\n         \"preview_text\": \"hjf\",\n         \"subject\": \"afo\"\n      },\n      \"footer\": {\n         \"sent_by_org\": \"ohn\"\n      },\n      \"instruction\": \"0qo\",\n      \"schedule\": {\n         \"send_at\": \"1997-10-02T21:05:58Z\",\n         \"timezone\": \"ut2\"\n      },\n      \"sender\": {\n         \"from_name\": \"7v7\",\n         \"reply_to\": \"theron_ortiz@wuckert.name\"\n      },\n      \"template\": {\n         \"source_email_id\": \"nh1\"\n      }\n   }'")
 		}
 	}
 	var projectID string
@@ -3026,6 +3033,13 @@ func BuildResolveEmailConfigurationPayload(lfxV2CampaignServiceBriefsResolveEmai
 			return nil, fmt.Errorf("missing required flag --project-id")
 		}
 		projectID = *lfxV2CampaignServiceBriefsResolveEmailConfigurationProjectID
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	var briefID string
 	{
@@ -3092,6 +3106,13 @@ func BuildValidateEmailConfigurationPayload(lfxV2CampaignServiceBriefsValidateEm
 			return nil, fmt.Errorf("missing required flag --project-id")
 		}
 		projectID = *lfxV2CampaignServiceBriefsValidateEmailConfigurationProjectID
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	var briefID string
 	{
@@ -3145,6 +3166,13 @@ func BuildApproveEmailConfigurationPayload(lfxV2CampaignServiceBriefsApproveEmai
 			return nil, fmt.Errorf("missing required flag --project-id")
 		}
 		projectID = *lfxV2CampaignServiceBriefsApproveEmailConfigurationProjectID
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	var briefID string
 	{
@@ -3200,6 +3228,13 @@ func BuildStageEmailConfigurationPayload(lfxV2CampaignServiceBriefsStageEmailCon
 			return nil, fmt.Errorf("missing required flag --project-id")
 		}
 		projectID = *lfxV2CampaignServiceBriefsStageEmailConfigurationProjectID
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	var briefID string
 	{

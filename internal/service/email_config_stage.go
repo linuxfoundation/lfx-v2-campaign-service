@@ -54,7 +54,7 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 	if err != nil {
 		return nil, mapEmailConfigErr(err)
 	}
-	client, _, err := s.wizardHubSpotClient(ctx, p.ProjectID)
+	client, err := s.emailConfigClient(ctx, p.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +85,9 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 	}
 	if brief.Status != model.BriefApproved {
 		block("The brief is %s, not approved; approve the brief first.", brief.Status)
+	}
+	if msg := emailConfigBasisChanged(c, brief); msg != "" {
+		block("%s", msg)
 	}
 	if b.Template.SourceEmailID == "" {
 		block("No template email is set.")
@@ -145,13 +148,7 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 	}
 
 	if len(a.IncludeListIDs) > 0 {
-		// Attach-existing replaces the standard lists with the project's standing list, so the
-		// check must see that list among the exclusions, or a standing list that already covers a
-		// send list would pass here and fail only at stage.
-		standing, sterr := emailConfigStandingListID(ctx, client, p.ProjectID)
-		if sterr != nil {
-			block("%s", emailConfigErrText(sterr))
-		} else if serr := wizardStandingCoversSendList(ctx, client, p.ProjectID, a.IncludeListIDs, appendNonEmpty(suppress, standing)); serr != nil {
+		if serr := emailConfigStandingCheck(ctx, client, p.ProjectID, a.IncludeListIDs, suppress); serr != nil {
 			block("%s", emailConfigErrText(serr))
 		}
 	}
@@ -255,6 +252,9 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 		return nil, &briefs.ConflictError{Code: "409", Message: fmt.Sprintf(
 			"the brief is %s, not approved; approve the brief again, then validate and approve this configuration", brief.Status)}
 	}
+	if msg := emailConfigBasisChanged(c, brief); msg != "" {
+		return nil, &briefs.ConflictError{Code: "409", Message: msg}
+	}
 	// The approval must be of the version just before this one (approve bumps it once). Anything
 	// else means the row moved after approval -- a released stage, say -- and was never approved
 	// again.
@@ -270,7 +270,7 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	// Re-checked here, strictly, before any write: the standard lists or the project's portal
 	// can change between validate and stage, and attach-existing would take an incomplete
 	// standard set as a deliberate partial selection.
-	client, _, cerr := s.wizardHubSpotClient(ctx, p.ProjectID)
+	client, cerr := s.emailConfigClient(ctx, p.ProjectID)
 	if cerr != nil {
 		return nil, cerr
 	}
@@ -280,6 +280,11 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	_, explorer, _ := s.emailConfigDeps()
 	if msg := emailConfigMandatoryGap(ctx, explorer, p.ProjectID, c.Config.Audience.MandatorySuppressionListIDs); msg != "" {
 		return nil, &briefs.ConflictError{Code: "409", Message: msg + " Validate and approve it again after resolving."}
+	}
+	// The standing list can grow to cover a send list after validate; dispatch would then refuse
+	// the job asynchronously, after attach had replaced the audience and the row was staged.
+	if serr := emailConfigStandingCheck(ctx, client, p.ProjectID, c.Config.Audience.IncludeListIDs, emailConfigSuppressions(c.Config.Audience)); serr != nil {
+		return nil, &briefs.ConflictError{Code: "409", Message: emailConfigErrText(serr) + " Resolve, validate and approve it again."}
 	}
 
 	// Claim. A second stage holding the same version now gets 409 rather than a second draft.
@@ -299,8 +304,6 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 		return context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	}
 	release := func(cause error) error {
-		// Put the approval back so the operator can retry: validate and approve again, since the
-		// claim and this release each moved the version.
 		// Back to validated, not approved: the claim and this release each moved the version,
 		// so the earlier approval no longer names the row, and a human approves again.
 		claimed.Status = model.EmailConfigValidated
@@ -335,7 +338,7 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	if recorded == nil || recorded.Audience == nil || recorded.Audience.ID == "" {
 		// Without the recorded row the job cannot be bound to it, and would send to whatever the
 		// brief's newest audience is when it runs.
-		return nil, release(&briefs.ConflictError{Code: "409", Message: "the audience was attached but its record was not returned; retry after validating and approving again"})
+		return nil, release(&briefs.ConflictError{Code: "409", Message: "the audience was attached but its record was not returned; approve it again to retry"})
 	}
 	createConfig := emailConfigCreateConfig(claimed)
 	hc := createConfig["hubspotConfig"].(map[string]any)
@@ -516,6 +519,17 @@ func emailConfigStandingListID(ctx context.Context, client HubSpotWizardClient, 
 		}
 	}
 	return "", nil
+}
+
+// emailConfigStandingCheck runs the standing-list-covers-a-send-list check on the exclusions
+// attach-existing will actually apply: the configuration's own plus the project's standing list,
+// which replaces the standard lists on attach. Validate and stage both run it.
+func emailConfigStandingCheck(ctx context.Context, client HubSpotWizardClient, projectID string, sendIDs, suppress []string) error {
+	standing, err := emailConfigStandingListID(ctx, client, projectID)
+	if err != nil {
+		return err
+	}
+	return wizardStandingCoversSendList(ctx, client, projectID, sendIDs, appendNonEmpty(suppress, standing))
 }
 
 // appendNonEmpty returns ids plus id when id is set, without changing ids.

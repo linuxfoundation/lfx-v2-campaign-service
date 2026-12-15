@@ -32,8 +32,8 @@ the resolved sender, copy, audience, footer, schedule and template, each with a 
 has stated across every resolve, merged. Each resolve recomputes the rest from `stated`, so
 inherited and mandatory values follow the template and HubSpot instead of going stale. A field
 absent from an input keeps its earlier value, a present one replaces it, and the input's `clear`
-list withdraws it by field path. Sending a value empty is not a withdrawal: the wire drops an empty
-array, and an empty address or time fails its format. Resolve is a `POST` action rather than a
+list withdraws it by field path. Sending a value empty changes nothing: an empty or blank scalar
+is ignored, and the wire drops an empty array. Resolve is a `POST` action rather than a
 `PUT`: it merges and recomputes, so it is not a replace, and API Design Rule 4 (a replace needs
 `If-Match`) does not apply.
 

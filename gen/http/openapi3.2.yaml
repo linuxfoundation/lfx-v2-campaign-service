@@ -8860,12 +8860,14 @@ paths:
             parameters:
                 - name: project_id
                   in: path
-                  description: Project UUID or slug that scopes the connection
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                   required: true
                   schema:
                     type: string
-                    description: Project UUID or slug that scopes the connection
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                     example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
                   example: cncf
                 - name: brief_id
                   in: path
@@ -8919,7 +8921,7 @@ paths:
                                     copy:
                                         body_html: Animi non ut eos qui quam veniam.
                                         preview_text: Doloribus voluptatem iure nam odit quod.
-                                        provenance: mandatory
+                                        provenance: given
                                         subject: Ea beatae exercitationem id deserunt autem.
                                     footer:
                                         mode: Ut autem.
@@ -8931,11 +8933,11 @@ paths:
                                         timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                                     sender:
                                         from_name: Animi qui impedit blanditiis illum recusandae.
-                                        provenance: mandatory
+                                        provenance: given
                                         reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                                     template:
                                         name: Et accusamus.
-                                        provenance: given
+                                        provenance: inherited
                                         source_email_id: Vel corporis voluptatum natus aut atque.
                                 id: 5678ed29-ba46-4733-a51d-08d89d4e39f0
                                 instruction: Odio facilis qui quod temporibus et.
@@ -9062,17 +9064,19 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: approve-email-configuration lfx-v2-campaign-service-briefs
-            description: Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on.
+            description: Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on, the brief is not approved, or the brief's details changed since resolve.
             operationId: lfx-v2-campaign-service-briefs#approve-email-configuration
             parameters:
                 - name: project_id
                   in: path
-                  description: Project UUID or slug that scopes the connection
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                   required: true
                   schema:
                     type: string
-                    description: Project UUID or slug that scopes the connection
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                     example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
                   example: cncf
                 - name: brief_id
                   in: path
@@ -9135,7 +9139,7 @@ paths:
                                     copy:
                                         body_html: Animi non ut eos qui quam veniam.
                                         preview_text: Doloribus voluptatem iure nam odit quod.
-                                        provenance: mandatory
+                                        provenance: given
                                         subject: Ea beatae exercitationem id deserunt autem.
                                     footer:
                                         mode: Ut autem.
@@ -9147,11 +9151,11 @@ paths:
                                         timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                                     sender:
                                         from_name: Animi qui impedit blanditiis illum recusandae.
-                                        provenance: mandatory
+                                        provenance: given
                                         reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                                     template:
                                         name: Et accusamus.
-                                        provenance: given
+                                        provenance: inherited
                                         source_email_id: Vel corporis voluptatum natus aut atque.
                                 id: 7a325837-fd4c-4e6f-815f-c7b84b6731d6
                                 instruction: A ea.
@@ -9314,12 +9318,14 @@ paths:
             parameters:
                 - name: project_id
                   in: path
-                  description: Project UUID or slug that scopes the connection
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                   required: true
                   schema:
                     type: string
-                    description: Project UUID or slug that scopes the connection
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                     example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
                   example: cncf
                 - name: brief_id
                   in: path
@@ -9342,20 +9348,20 @@ paths:
                             audience:
                                 extra_exclusions_confirmed: true
                                 extra_suppression_list_ids:
-                                    - Ut dolor nihil optio cum minima.
-                                    - Ut vitae asperiores atque aut qui corrupti.
-                                    - Deserunt ipsum sed et aliquid aut doloribus.
+                                    - fzy
+                                    - rox
+                                    - y3g
                                 include_list_ids:
-                                    - Earum illum alias.
-                                    - Magni ea porro impedit.
-                                    - Ea omnis itaque saepe numquam ipsum.
+                                    - m7o
+                                    - 63m
+                                    - 4uz
                                 include_list_names:
-                                    - Eligendi voluptatem.
-                                    - Doloremque et perferendis iusto saepe dolorem.
-                                    - A aliquam.
+                                    - 81p
+                                    - 98d
+                                    - daa
                                 kind: subscribers
-                                newsletter_brand: Aut accusamus ex neque.
-                                registrants_edition: Asperiores ut et et qui non eius.
+                                newsletter_brand: oy7
+                                registrants_edition: lxp
                                 suppress_current_registrants: false
                             clear:
                                 - sender.reply_to
@@ -9375,7 +9381,7 @@ paths:
                                 from_name: 7v7
                                 reply_to: theron_ortiz@wuckert.name
                             template:
-                                source_email_id: Optio velit.
+                                source_email_id: nh1
             responses:
                 "200":
                     description: OK response.
@@ -9418,7 +9424,7 @@ paths:
                                     copy:
                                         body_html: Animi non ut eos qui quam veniam.
                                         preview_text: Doloribus voluptatem iure nam odit quod.
-                                        provenance: mandatory
+                                        provenance: given
                                         subject: Ea beatae exercitationem id deserunt autem.
                                     footer:
                                         mode: Ut autem.
@@ -9430,11 +9436,11 @@ paths:
                                         timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                                     sender:
                                         from_name: Animi qui impedit blanditiis illum recusandae.
-                                        provenance: mandatory
+                                        provenance: given
                                         reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                                     template:
                                         name: Et accusamus.
-                                        provenance: given
+                                        provenance: inherited
                                         source_email_id: Vel corporis voluptatum natus aut atque.
                                 id: 07daa482-21f6-4389-a146-7bc5a6c7e1b9
                                 instruction: Quia repellat consequatur.
@@ -9582,12 +9588,14 @@ paths:
             parameters:
                 - name: project_id
                   in: path
-                  description: Project UUID or slug that scopes the connection
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                   required: true
                   schema:
                     type: string
-                    description: Project UUID or slug that scopes the connection
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                     example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
                   example: cncf
                 - name: brief_id
                   in: path
@@ -9651,7 +9659,7 @@ paths:
                                         copy:
                                             body_html: Animi non ut eos qui quam veniam.
                                             preview_text: Doloribus voluptatem iure nam odit quod.
-                                            provenance: mandatory
+                                            provenance: given
                                             subject: Ea beatae exercitationem id deserunt autem.
                                         footer:
                                             mode: Ut autem.
@@ -9663,11 +9671,11 @@ paths:
                                             timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                                         sender:
                                             from_name: Animi qui impedit blanditiis illum recusandae.
-                                            provenance: mandatory
+                                            provenance: given
                                             reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                                         template:
                                             name: Et accusamus.
-                                            provenance: given
+                                            provenance: inherited
                                             source_email_id: Vel corporis voluptatum natus aut atque.
                                     id: 009e310c-387c-48d9-af57-899f581632d0
                                     instruction: Iste qui tenetur dolores cum.
@@ -9832,12 +9840,14 @@ paths:
             parameters:
                 - name: project_id
                   in: path
-                  description: Project UUID or slug that scopes the connection
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                   required: true
                   schema:
                     type: string
-                    description: Project UUID or slug that scopes the connection
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
                     example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
                   example: cncf
                 - name: brief_id
                   in: path
@@ -9895,7 +9905,7 @@ paths:
                                         copy:
                                             body_html: Animi non ut eos qui quam veniam.
                                             preview_text: Doloribus voluptatem iure nam odit quod.
-                                            provenance: mandatory
+                                            provenance: given
                                             subject: Ea beatae exercitationem id deserunt autem.
                                         footer:
                                             mode: Ut autem.
@@ -9907,11 +9917,11 @@ paths:
                                             timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                                         sender:
                                             from_name: Animi qui impedit blanditiis illum recusandae.
-                                            provenance: mandatory
+                                            provenance: given
                                             reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                                         template:
                                             name: Et accusamus.
-                                            provenance: given
+                                            provenance: inherited
                                             source_email_id: Vel corporis voluptatum natus aut atque.
                                     id: 009e310c-387c-48d9-af57-899f581632d0
                                     instruction: Iste qui tenetur dolores cum.
@@ -10000,7 +10010,7 @@ paths:
                                     findings:
                                         - Magnam sequi incidunt repellendus provident.
                                         - Quia libero.
-                                    overall: Sunt voluptatum fugit sit eum nostrum facere.
+                                    overall: NEEDS VERIFY
                 "400":
                     description: 'BadRequest: Bad request'
                     content:
@@ -28078,35 +28088,38 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Ut dolor nihil optio cum minima.
+                        example: fzy
+                        maxLength: 200
                     description: Further HubSpot lists to exclude, on top of the mandatory set
                     example:
-                        - Ut dolor nihil optio cum minima.
-                        - Ut vitae asperiores atque aut qui corrupti.
-                        - Deserunt ipsum sed et aliquid aut doloribus.
+                        - fzy
+                        - rox
+                        - y3g
                     maxItems: 50
                 include_list_ids:
                     type: array
                     items:
                         type: string
-                        example: Earum illum alias.
-                    description: HubSpot list ids to send to (kind lists)
+                        example: m7o
+                        maxLength: 200
+                    description: 'HubSpot list ids to send to: for kind lists, or the id of a candidate chosen for a list question'
                     example:
-                        - Earum illum alias.
-                        - Magni ea porro impedit.
-                        - Ea omnis itaque saepe numquam ipsum.
+                        - m7o
+                        - 63m
+                        - 4uz
                     maxItems: 50
                 include_list_names:
                     type: array
                     items:
                         type: string
-                        example: Eligendi voluptatem.
+                        example: 81p
+                        maxLength: 200
                     description: HubSpot list names to send to (kind lists); each must match one list
                     example:
-                        - Eligendi voluptatem.
-                        - Doloremque et perferendis iusto saepe dolorem.
-                        - A aliquam.
-                    maxItems: 50
+                        - 81p
+                        - 98d
+                        - daa
+                    maxItems: 10
                 kind:
                     type: string
                     description: Who the email goes to
@@ -28118,11 +28131,13 @@ components:
                 newsletter_brand:
                     type: string
                     description: Newsletter brand whose subscribers receive it (kind subscribers)
-                    example: Aut accusamus ex neque.
+                    example: oy7
+                    maxLength: 200
                 registrants_edition:
                     type: string
                     description: Event edition with a year, e.g. "Open Source Summit Japan 2026" (kind registrants)
-                    example: Asperiores ut et et qui non eius.
+                    example: lxp
+                    maxLength: 200
                 suppress_current_registrants:
                     type: boolean
                     description: Keep the edition's current registrants out of an event promotion; defaults on for an event brief before the event
@@ -28130,20 +28145,20 @@ components:
             example:
                 extra_exclusions_confirmed: true
                 extra_suppression_list_ids:
-                    - Ut dolor nihil optio cum minima.
-                    - Ut vitae asperiores atque aut qui corrupti.
-                    - Deserunt ipsum sed et aliquid aut doloribus.
+                    - fzy
+                    - rox
+                    - y3g
                 include_list_ids:
-                    - Earum illum alias.
-                    - Magni ea porro impedit.
-                    - Ea omnis itaque saepe numquam ipsum.
+                    - m7o
+                    - 63m
+                    - 4uz
                 include_list_names:
-                    - Eligendi voluptatem.
-                    - Doloremque et perferendis iusto saepe dolorem.
-                    - A aliquam.
+                    - 81p
+                    - 98d
+                    - daa
                 kind: subscribers
-                newsletter_brand: Aut accusamus ex neque.
-                registrants_edition: Asperiores ut et et qui non eius.
+                newsletter_brand: oy7
+                registrants_edition: lxp
                 suppress_current_registrants: false
         EmailConfigAudienceResolved:
             type: object
@@ -28272,7 +28287,7 @@ components:
             properties:
                 body_html:
                     type: string
-                    description: Body HTML assembled from generate-email-copy's sections; required for newsletters
+                    description: Body HTML assembled from generate-email-copy's sections; required for every email
                     example: v8c
                     maxLength: 200000
                 preview_text:
@@ -28301,37 +28316,39 @@ components:
                 provenance:
                     type: string
                     description: Where the value came from
-                    example: mandatory
+                    example: given
                     enum:
                         - given
                         - inherited
-                        - generated
                         - default
-                        - mandatory
                 subject:
                     type: string
                     example: Ea beatae exercitationem id deserunt autem.
             example:
                 body_html: Animi non ut eos qui quam veniam.
                 preview_text: Doloribus voluptatem iure nam odit quod.
-                provenance: mandatory
+                provenance: given
                 subject: Ea beatae exercitationem id deserunt autem.
         EmailConfigCount:
             type: object
             properties:
                 count:
                     type: integer
+                    description: Union size. COUNTED only when exact is true; when exact is false this mirrors estimate (an upper bound), or is 0 when no reliable total exists. Read `exact` before trusting it.
                     example: 1787547393723460060
                     format: int64
                 estimate:
                     type: integer
+                    description: Upper bound on the union size (the sum of list sizes) when exact is false; 0 when no reliable total exists
                     example: 2191482897428097789
                     format: int64
                 exact:
                     type: boolean
+                    description: True when the union was counted in full
                     example: true
                 reason:
                     type: string
+                    description: Why the count is exact or bounded; absent when the count was not requested
                     example: Consequatur dolor deserunt.
             example:
                 count: 1787547393723460060
@@ -28366,9 +28383,7 @@ components:
                     enum:
                         - given
                         - inherited
-                        - generated
                         - default
-                        - mandatory
                 sent_by_org:
                     type: string
                     example: Consequatur velit.
@@ -28389,12 +28404,17 @@ components:
                         - Quia libero.
                 overall:
                     type: string
-                    example: Sunt voluptatum fugit sit eum nostrum facere.
+                    description: Overall QA verdict
+                    example: NEEDS VERIFY
+                    enum:
+                        - PASS
+                        - NEEDS VERIFY
+                        - FAIL
             example:
                 findings:
                     - Magnam sequi incidunt repellendus provident.
                     - Quia libero.
-                overall: Sunt voluptatum fugit sit eum nostrum facere.
+                overall: NEEDS VERIFY
             required:
                 - overall
         EmailConfigQuestion:
@@ -28497,7 +28517,7 @@ components:
                 copy:
                     body_html: Animi non ut eos qui quam veniam.
                     preview_text: Doloribus voluptatem iure nam odit quod.
-                    provenance: mandatory
+                    provenance: given
                     subject: Ea beatae exercitationem id deserunt autem.
                 footer:
                     mode: Ut autem.
@@ -28509,11 +28529,11 @@ components:
                     timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                 sender:
                     from_name: Animi qui impedit blanditiis illum recusandae.
-                    provenance: mandatory
+                    provenance: given
                     reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                 template:
                     name: Et accusamus.
-                    provenance: given
+                    provenance: inherited
                     source_email_id: Vel corporis voluptatum natus aut atque.
             required:
                 - sender
@@ -28582,19 +28602,17 @@ components:
                 provenance:
                     type: string
                     description: Where the value came from
-                    example: mandatory
+                    example: given
                     enum:
                         - given
                         - inherited
-                        - generated
                         - default
-                        - mandatory
                 reply_to:
                     type: string
                     example: Repellat deleniti voluptatem nobis est adipisci excepturi.
             example:
                 from_name: Animi qui impedit blanditiis illum recusandae.
-                provenance: mandatory
+                provenance: given
                 reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
         EmailConfigStaged:
             type: object
@@ -28646,7 +28664,7 @@ components:
                         copy:
                             body_html: Animi non ut eos qui quam veniam.
                             preview_text: Doloribus voluptatem iure nam odit quod.
-                            provenance: mandatory
+                            provenance: given
                             subject: Ea beatae exercitationem id deserunt autem.
                         footer:
                             mode: Ut autem.
@@ -28658,11 +28676,11 @@ components:
                             timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                         sender:
                             from_name: Animi qui impedit blanditiis illum recusandae.
-                            provenance: mandatory
+                            provenance: given
                             reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                         template:
                             name: Et accusamus.
-                            provenance: given
+                            provenance: inherited
                             source_email_id: Vel corporis voluptatum natus aut atque.
                     id: 009e310c-387c-48d9-af57-899f581632d0
                     instruction: Iste qui tenetur dolores cum.
@@ -28753,9 +28771,10 @@ components:
                 source_email_id:
                     type: string
                     description: HubSpot marketing email id to clone; omit to inherit the brand's newest issue or the event's last send
-                    example: Optio velit.
+                    example: nh1
+                    maxLength: 64
             example:
-                source_email_id: Optio velit.
+                source_email_id: nh1
         EmailConfigTemplateResolved:
             type: object
             properties:
@@ -28765,19 +28784,17 @@ components:
                 provenance:
                     type: string
                     description: Where the value came from
-                    example: given
+                    example: inherited
                     enum:
                         - given
                         - inherited
-                        - generated
                         - default
-                        - mandatory
                 source_email_id:
                     type: string
                     example: Vel corporis voluptatum natus aut atque.
             example:
                 name: Et accusamus.
-                provenance: given
+                provenance: inherited
                 source_email_id: Vel corporis voluptatum natus aut atque.
         EmailConfigValidation:
             type: object
@@ -28840,7 +28857,7 @@ components:
                         copy:
                             body_html: Animi non ut eos qui quam veniam.
                             preview_text: Doloribus voluptatem iure nam odit quod.
-                            provenance: mandatory
+                            provenance: given
                             subject: Ea beatae exercitationem id deserunt autem.
                         footer:
                             mode: Ut autem.
@@ -28852,11 +28869,11 @@ components:
                             timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                         sender:
                             from_name: Animi qui impedit blanditiis illum recusandae.
-                            provenance: mandatory
+                            provenance: given
                             reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                         template:
                             name: Et accusamus.
-                            provenance: given
+                            provenance: inherited
                             source_email_id: Vel corporis voluptatum natus aut atque.
                     id: 009e310c-387c-48d9-af57-899f581632d0
                     instruction: Iste qui tenetur dolores cum.
@@ -28945,7 +28962,7 @@ components:
                     findings:
                         - Magnam sequi incidunt repellendus provident.
                         - Quia libero.
-                    overall: Sunt voluptatum fugit sit eum nostrum facere.
+                    overall: NEEDS VERIFY
             required:
                 - ok
                 - blocking
@@ -29090,7 +29107,7 @@ components:
                     copy:
                         body_html: Animi non ut eos qui quam veniam.
                         preview_text: Doloribus voluptatem iure nam odit quod.
-                        provenance: mandatory
+                        provenance: given
                         subject: Ea beatae exercitationem id deserunt autem.
                     footer:
                         mode: Ut autem.
@@ -29102,11 +29119,11 @@ components:
                         timezone: Nemo maiores quos aspernatur voluptatem consequatur.
                     sender:
                         from_name: Animi qui impedit blanditiis illum recusandae.
-                        provenance: mandatory
+                        provenance: given
                         reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
                     template:
                         name: Et accusamus.
-                        provenance: given
+                        provenance: inherited
                         source_email_id: Vel corporis voluptatum natus aut atque.
                 id: 5678ed29-ba46-4733-a51d-08d89d4e39f0
                 instruction: Odio facilis qui quod temporibus et.
@@ -29215,20 +29232,20 @@ components:
                 audience:
                     extra_exclusions_confirmed: true
                     extra_suppression_list_ids:
-                        - Ut dolor nihil optio cum minima.
-                        - Ut vitae asperiores atque aut qui corrupti.
-                        - Deserunt ipsum sed et aliquid aut doloribus.
+                        - fzy
+                        - rox
+                        - y3g
                     include_list_ids:
-                        - Earum illum alias.
-                        - Magni ea porro impedit.
-                        - Ea omnis itaque saepe numquam ipsum.
+                        - m7o
+                        - 63m
+                        - 4uz
                     include_list_names:
-                        - Eligendi voluptatem.
-                        - Doloremque et perferendis iusto saepe dolorem.
-                        - A aliquam.
+                        - 81p
+                        - 98d
+                        - daa
                     kind: subscribers
-                    newsletter_brand: Aut accusamus ex neque.
-                    registrants_edition: Asperiores ut et et qui non eius.
+                    newsletter_brand: oy7
+                    registrants_edition: lxp
                     suppress_current_registrants: false
                 clear:
                     - sender.reply_to
@@ -29248,7 +29265,7 @@ components:
                     from_name: 7v7
                     reply_to: theron_ortiz@wuckert.name
                 template:
-                    source_email_id: Optio velit.
+                    source_email_id: nh1
         EmailCopy:
             type: object
             properties:
