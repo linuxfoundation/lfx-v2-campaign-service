@@ -224,7 +224,8 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	if attacher == nil {
 		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the email configuration cannot record an audience in this deployment"}
 	}
-	if _, err := loadEmailConfigBrief(ctx, briefRepo, p.ProjectID, p.BriefID); err != nil {
+	brief, err := loadEmailConfigBrief(ctx, briefRepo, p.ProjectID, p.BriefID)
+	if err != nil {
 		return nil, err
 	}
 	c, err := repo.GetByBrief(ctx, p.ProjectID, p.BriefID)
@@ -233,6 +234,13 @@ func (s *BriefService) StageEmailConfiguration(ctx context.Context, p *briefs.St
 	}
 	if c.Version != p.ConfigVersion {
 		return nil, mapEmailConfigErr(domain.ErrStaleEmailConfiguration)
+	}
+	// Re-checked before the claim and every HubSpot write: editing the brief after validate
+	// returns it to draft without touching this configuration, and create-campaigns would only
+	// refuse it after attach had already created or grown lists and replaced the brief's audience.
+	if brief.Status != model.BriefApproved {
+		return nil, &briefs.ConflictError{Code: "409", Message: fmt.Sprintf(
+			"the brief is %s, not approved; approve the brief again, then validate and approve this configuration", brief.Status)}
 	}
 	// The approval must be of the version just before this one (approve bumps it once). Anything
 	// else means the row moved after approval -- a released stage, say -- and was never approved

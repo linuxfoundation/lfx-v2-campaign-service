@@ -870,6 +870,20 @@ func TestEmailConfig_ADifferentPortalIsRefused(t *testing.T) {
 
 // TestStageEmailConfig_AStandardListAddedSinceValidateIsRefused: attach-existing would take the
 // stale set as a deliberate partial selection, so stage re-checks before writing.
+// TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused: an edit after validate returns the
+// brief to draft; stage refuses before the claim and before attach writes any HubSpot list.
+func TestStageEmailConfig_ABriefEditedAfterApprovalIsRefused(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryNewsletter)
+	approved := h.approved(t)
+	h.briefs.briefs[briefKey(cfgProject, cfgBrief)].Status = model.BriefDraft
+	var conflict *briefs.ConflictError
+	require.ErrorAs(t, h.stage(t, approved.Version), &conflict)
+	assert.Contains(t, conflict.Message, "not approved")
+	assert.Empty(t, h.audiences.attached, "no HubSpot list is written")
+	row, _ := h.repo.GetByBrief(context.Background(), cfgProject, cfgBrief)
+	assert.Equal(t, model.EmailConfigApproved, row.Status, "the row is never claimed")
+}
+
 func TestStageEmailConfig_AStandardListAddedSinceValidateIsRefused(t *testing.T) {
 	h := newConfigHarness(t, model.DeliveryNewsletter)
 	approved := h.approved(t)

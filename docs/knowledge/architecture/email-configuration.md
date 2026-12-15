@@ -101,7 +101,7 @@ a failure leaves the row as it was.
 ## Approve and stage
 
 Approve needs `validated` at the echoed version and an authenticated caller; `approved_by` is the
-token's actor, never a payload field. Stage needs `approved` at the echoed version and refuses a brief that already has a HubSpot campaign (409), then, before any write, re-checks the portal and today's standard suppression lists (409 when
+token's actor, never a payload field. Stage needs `approved` at the echoed version and refuses a brief that is no longer approved (an edit after validate returns it to draft) or already has a HubSpot campaign (409), then, before any write, re-checks the portal and today's standard suppression lists (409 when
 either moved since validate: attach-existing would take a stale standard set as a deliberate
 partial selection). Then:
 
