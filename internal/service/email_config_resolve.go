@@ -350,7 +350,10 @@ func (r *emailConfigResolver) resolveTemplate(ctx context.Context) {
 	default:
 		sent, err := r.explorer.LastSent(ctx, r.projectID, strings.TrimSpace(r.details.EventName), "", emailConfigLastSentLimit)
 		if err != nil {
+			// A partial read must not choose the template: ask instead.
 			slog.WarnContext(ctx, "email configuration could not read the event's last sends", "error", safeErrSummary(err))
+			r.ask(fieldTemplate, "This event's earlier emails could not be read from HubSpot just now. Resolve again to retry, or name the HubSpot email the draft should be cloned from.", true)
+			return
 		}
 		switch len(sent) {
 		case 0:
@@ -544,17 +547,24 @@ func (r *emailConfigResolver) resolveRegistrants(ctx context.Context) {
 		return
 	}
 	exact := audience.CurrentRegistrantsName(edition)
-	if rows, err := r.explorer.SearchLists(ctx, r.projectID, exact); err == nil {
-		switch matches := exactNameMatches(rows, exact); {
-		case len(matches) == 1:
-			a.IncludeListIDs, a.IncludeListNames = []string{matches[0].ListID}, []string{matches[0].Name}
-			return
-		case len(matches) > 1:
-			r.ask(fieldIncludeListIDs, fmt.Sprintf("Several lists are named exactly %q. Which one?", exact), true, listCandidates(matches)...)
-			return
-		}
+	rows, err := r.explorer.SearchLists(ctx, r.projectID, exact)
+	if err != nil {
+		// Only a lookup that succeeded and found no exact match may fall back to the
+		// registration list: a failed one would put that list in place of the current
+		// registrants with no question left to stop it.
+		slog.WarnContext(ctx, "email configuration could not search the current registrants list", "error", safeErrSummary(err))
+		r.ask(fieldIncludeListIDs, fmt.Sprintf("The %q list could not be looked up in HubSpot just now. Resolve again to retry, or name the list to send to.", exact), true)
+		return
 	}
-	rows, err := r.explorer.SearchLists(ctx, r.projectID, edition+" Registration")
+	switch matches := exactNameMatches(rows, exact); {
+	case len(matches) == 1:
+		a.IncludeListIDs, a.IncludeListNames = []string{matches[0].ListID}, []string{matches[0].Name}
+		return
+	case len(matches) > 1:
+		r.ask(fieldIncludeListIDs, fmt.Sprintf("Several lists are named exactly %q. Which one?", exact), true, listCandidates(matches)...)
+		return
+	}
+	rows, err = r.explorer.SearchLists(ctx, r.projectID, edition+" Registration")
 	if err != nil {
 		slog.WarnContext(ctx, "email configuration could not search registration lists", "error", safeErrSummary(err))
 	}

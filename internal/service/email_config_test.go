@@ -107,6 +107,8 @@ type fakeConfigExplorer struct {
 	lastSent     []audience.LastSentEmail
 	issues       map[string][]audience.LastSentEmail // by brand
 	issuesErr    error
+	searchErrs   map[string]error // by query
+	lastSentErr  error
 	brands       []audience.NewsletterBrand
 	count        audience.PreviewCount
 	qa           *audience.QaOutcome
@@ -130,7 +132,7 @@ func (f *fakeConfigExplorer) StrictStandardSuppressions(context.Context, string)
 }
 
 func (f *fakeConfigExplorer) SearchLists(_ context.Context, _ string, q string) ([]audience.ListRow, error) {
-	return f.searches[q], nil
+	return f.searches[q], f.searchErrs[q]
 }
 
 func (f *fakeConfigExplorer) SuppressionLists(_ context.Context, _, brandShort, _, _ string) ([]audience.SuppressionRow, *audience.ListRow, error) {
@@ -139,7 +141,7 @@ func (f *fakeConfigExplorer) SuppressionLists(_ context.Context, _, brandShort, 
 }
 
 func (f *fakeConfigExplorer) LastSent(context.Context, string, string, string, int) ([]audience.LastSentEmail, error) {
-	return f.lastSent, nil
+	return f.lastSent, f.lastSentErr
 }
 
 func (f *fakeConfigExplorer) BrandNewsletters(_ context.Context, _, brand string, _ int) ([]audience.LastSentEmail, error) {
@@ -434,6 +436,36 @@ func TestResolveEmailConfig_RegistrantsKindNeedsAYearAndNeverSuppressesItsAudien
 	assert.Nil(t, question(out, fieldEdition))
 	assert.Equal(t, []string{"200"}, out.Config.Audience.IncludeListIds)
 	assert.False(t, out.Config.Audience.SuppressCurrentRegistrants, "registrants are the audience, never also suppressed")
+}
+
+// TestResolveEmailConfig_FailedRegistrantsLookupIsAsked: only a current-registrants lookup that
+// succeeded and found no exact match may fall back to the registration list.
+func TestResolveEmailConfig_FailedRegistrantsLookupIsAsked(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryEmail)
+	reg := audience.CurrentRegistrantsName("Synthetic Summit 2027")
+	h.explorer.searchErrs = map[string]error{reg: errors.New("hubspot unavailable")}
+	h.explorer.searches["Synthetic Summit 2027 Registration"] = []audience.ListRow{{ListID: "200", Name: "Synthetic Summit 2027 Registration"}}
+	out := h.resolve(t, &briefs.EmailConfigurationInput{
+		Audience: &briefs.EmailConfigAudienceInput{Kind: sp("registrants"), RegistrantsEdition: sp("Synthetic Summit 2027")},
+	})
+	q := question(out, fieldIncludeListIDs)
+	require.NotNil(t, q)
+	assert.True(t, q.Required)
+	assert.Contains(t, q.Question, "could not be looked up")
+	assert.Empty(t, out.Config.Audience.IncludeListIds, "never the registration-list fallback")
+}
+
+// TestResolveEmailConfig_FailedLastSentReadIsAsked: a failed read of the event's earlier emails,
+// partial results included, never chooses the template.
+func TestResolveEmailConfig_FailedLastSentReadIsAsked(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryEmail)
+	h.explorer.lastSent = []audience.LastSentEmail{{EmailID: "evt-1", EmailName: "Synthetic Summit - CFP"}}
+	h.explorer.lastSentErr = errors.New("hubspot unavailable")
+	out := h.resolve(t, &briefs.EmailConfigurationInput{})
+	q := question(out, fieldTemplate)
+	require.NotNil(t, q)
+	assert.True(t, q.Required)
+	assert.Empty(t, out.Config.Template.SourceEmailID, "a partial read never picks the template")
 }
 
 func TestResolveEmailConfig_ExtraOverlappingASendListIsRefused(t *testing.T) {
