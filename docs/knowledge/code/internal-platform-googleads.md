@@ -2649,7 +2649,8 @@ refuses any group's Audience unless `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is 
 list (#474) — a named group with no ad cannot serve, and the list has no older callers to
 keep. Names
 are `sanitizeNamePart`ed and appended to the single group's name
-(`<event> - Display | <label>`, or the label alone on a convention-named campaign since #766,
+(`<event> - Demand Gen | <label>`, `<event> - Display | <label>` before #781, or the label
+alone on a convention-named campaign since #766,
 as the Search list does); a duplicate under simple case
 folding (`adGroupNameKey`, shared with the Search and Display lists since #480) is refused
 before the budget, because Google's `DUPLICATE_ADGROUP_NAME` arrives after the earlier
@@ -3700,18 +3701,24 @@ rediscover it. `youtubeVideos` on a responsive display ad and the `pricePrefix`/
 fields are not sent at all.
 
 **Display's ad group is named `"<event> - Display Network"`, not `"<event> - Display"`.**
-Demand Gen has composed `"<event> - Display"` off the same `EventName` since it *was* the
-Display channel, so once both can sit under one brief the two names are equal byte for
-byte and the name-based reconciliation each relies on stops distinguishing them. Demand
-Gen's suffix is the one already attached to live campaigns, so the new channel is the side
-that moves. All three new channels compose their group name through `sanitizeNamePart`
-rather than a bare `TrimSpace`, for the reason `campaign.go` gives: a control character
-inside `EventName` survives a trim and is rejected at `adGroups:mutate`, which runs after
-the budget and campaign are committed and paid for. Demand Gen is deliberately NOT
-converted — its names are on live campaigns and the whitespace-run collapse would rename
-them — so that stranding stays open on that one channel as a recorded gap, and
-`demandGenAdGroupName` exists so the Display collision test asserts against the real
-composition instead of a literal that goes stale silently.
+Demand Gen composed `"<event> - Display"` off the same `EventName` until #781, from when it
+*was* the Display channel, so with both under one brief the two names would have been equal
+byte for byte and indistinguishable in Google Ads reports. Display, the newer channel, took
+the longer suffix. Since #781 Demand Gen's default is `"<event> - Demand Gen"`, through
+`sanitizeNamePart` like the other channels (closing the control-character stranding at
+`adGroups:mutate` it used to leave open), and `demandGenAdGroupName` still exists so the
+Display collision test asserts against the real composition instead of a literal that goes
+stale silently. Nothing looks a Demand Gen ad group up by name: groups are created only
+inside the campaign the same request created, and the stored result and launch toggle
+address them by id, so campaigns created before #781 keep their names.
+
+**The single Demand Gen ad group can be named (#781).** `CampaignInput.DemandGenAdGroupName`
+(dispatch `googleAdsConfig.demandGenAdGroupName`, no deployment flag) names the one group the
+campaign-level creative and Audience describe, as a named group's label is composed: the
+label alone on a convention-named campaign, `<event> - Demand Gen | <name>` otherwise. Self-serve
+sends its Targeting choice (Prospecting, Retargeting), as LF Ads asked. `demandGenSingleGroupName`
+refuses it before the budget off Demand Gen, beside `DemandGenAdGroups`, when blank, or over
+255 characters; the single ad's name is built on the resolved group name.
 
 **Derived names are sanitized; caller-supplied names are refused.** Performance Max is the
 only path taking an operator's own `AssetGroupName`, and `sanitizeNamePart` would hand back

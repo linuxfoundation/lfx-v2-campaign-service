@@ -352,6 +352,10 @@ type googleAdsConfig struct {
 	// Refused outright unless GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED is "true" — see
 	// googleAdsDemandGenAudienceEnabled.
 	DemandGenAudience string `json:"demandGenAudience"`
+	// DemandGenAdGroupName names the single Demand Gen ad group (#781); self-serve sends its
+	// Targeting choice. DEMAND GEN ONLY, refused beside demandGenAdGroups. No deployment
+	// flag: it is a name, not targeting. See googleads.CampaignInput.DemandGenAdGroupName.
+	DemandGenAdGroupName string `json:"demandGenAdGroupName"`
 	// DemandGenDemographics is the Demand Gen campaign's demographic targeting (#498): age
 	// ranges, genders, income ranges and parental statuses, plus optional existing user lists
 	// (audienceSegments), which the client builds into ONE new Audience before the budget and
@@ -1154,6 +1158,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// Mapped verbatim once the deployment gate above has passed, as AudienceSegments and
 		// GeoTargets are: the channel fence and the account check are the client's preflight's.
 		DemandGenAudience: cfg.DemandGenAudience,
+		// Mapped verbatim; the channel fence, blank and length refusals are the client's
+		// preflight's (demandGenSingleGroupName).
+		DemandGenAdGroupName: cfg.DemandGenAdGroupName,
 		// Mapped verbatim once both gates above have passed (#498).
 		DemandGenDemographics: googleAdsDemandGenDemographics(cfg.DemandGenDemographics),
 		GeoTargets:            cfg.GeoTargets,

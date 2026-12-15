@@ -16,23 +16,53 @@ const (
 	advertisingChannelDemandGen = "DEMAND_GEN"
 )
 
-// demandGenAdGroupName composes this channel's ad group name: the single group's, and the
-// prefix every DemandGenAdGroups entry's label is appended to (#460).
+// demandGenAdGroupName composes this channel's default ad group name: the single group's
+// when the caller names none (DemandGenAdGroupName, #781), and the base every
+// DemandGenAdGroups entry's label is appended to on a campaign without a convention name
+// (#460, namedAdGroupName).
+//
+// " - Demand Gen", not the " - Display" it carried until #781, from when this was the
+// Display channel: the old suffix put Demand Gen ad groups in Google Ads reports as Display.
+// Campaigns already created keep their names. Nothing looks a Demand Gen ad group up by
+// name (see namedAdGroupName): a group is only created inside the campaign the same request
+// just created, and the stored result and the launch toggle address it by id.
 //
 // It exists as a function rather than an inline expression so the Display channel's test
 // can assert the two names DIFFER by calling both compositions, instead of re-deriving
-// this one as a literal that no later edit here would invalidate. Changing the suffix
-// below must fail displayAdGroupName's collision test, not production.
+// this one as a literal that no later edit here would invalidate.
 //
-// Deliberately still strings.TrimSpace where the three newer creative paths use
-// sanitizeNamePart: Demand Gen is the one shipped channel, and sanitizeNamePart's
-// whitespace-run collapse would rename ad groups already attached to live campaigns,
-// defeating the name-based reconciliation this name exists for. The cost of that choice
-// is that the control-character stranding at `adGroups:mutate` which sanitizeNamePart
-// closes for Display, Video and PMax stays OPEN here — a known, accepted gap, not an
-// oversight. Closing it needs a migration of the live names, not an edit to this line.
+// `sanitizeNamePart`, not a bare TrimSpace, as for Display, Video and Performance Max: a
+// control character inside EventName survives a trim and strands a PAID campaign at
+// `adGroups:mutate`, after the budget and campaign are already created.
 func demandGenAdGroupName(in CampaignInput) string {
-	return strings.TrimSpace(in.EventName) + " - Display"
+	return sanitizeNamePart(in.EventName) + " - Demand Gen"
+}
+
+// demandGenSingleGroupName is the single Demand Gen ad group's name (#781): the caller's
+// DemandGenAdGroupName when set, composed as a named group's label is (namedAdGroupName:
+// the label alone on a convention-named campaign, `<base> | <label>` otherwise), else
+// demandGenAdGroupName. Self-serve sends its Targeting choice (Prospecting, Retargeting)
+// here, so several Demand Gen ad groups across campaigns read by their targeting type.
+// Pure, and run in preflightCampaignInput, so every refusal lands before the budget mutate.
+func demandGenSingleGroupName(kind string, in CampaignInput) (string, error) {
+	if in.DemandGenAdGroupName == "" {
+		return demandGenAdGroupName(in), nil
+	}
+	if kind != campaignKindDemandGen {
+		return "", fmt.Errorf("google-ads: DemandGenAdGroupName is not supported on %s; omit it", kind)
+	}
+	if len(in.DemandGenAdGroups) > 0 {
+		return "", fmt.Errorf("google-ads: DemandGenAdGroupName names the single Demand Gen ad group, which DemandGenAdGroups replaces; omit it and name each ad group instead")
+	}
+	label := sanitizeNamePart(in.DemandGenAdGroupName)
+	if label == "" {
+		return "", fmt.Errorf("google-ads: DemandGenAdGroupName must not be blank; omit it for the default name")
+	}
+	name := namedAdGroupName(in, demandGenAdGroupName(in), label)
+	if err := namedAdGroupNameTooLong(1, name, namedAdGroupBaseFields(in, adGroupBaseFieldsEventName)); err != nil {
+		return "", fmt.Errorf("google-ads: Demand Gen %w", err)
+	}
+	return name, nil
 }
 
 // demandGenCampaignCreate is a SEPARATE payload from campaignCreate rather than a
