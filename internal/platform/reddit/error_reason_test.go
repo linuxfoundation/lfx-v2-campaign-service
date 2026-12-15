@@ -51,6 +51,19 @@ func TestSafeErrorReason(t *testing.T) {
 		})
 	}
 
+	// #794: redditErrorMessageRe's 160-character bound: a message of exactly 160 is kept, 161 dropped.
+	for n, kept := range map[int]bool{160: true, 161: false} {
+		msg := strings.Repeat("a", n)
+		b, _ := json.Marshal(map[string]any{"error": map[string]any{"fields": []map[string]string{{"field": "objective", "message": msg}}}})
+		want := "refused fields: objective"
+		if kept {
+			want += "; objective: " + msg
+		}
+		if got := safeErrorReason(string(b)); got != want {
+			t.Errorf("%d-character objective message: got %q, want %q", n, got, want)
+		}
+	}
+
 	// #794: enum-field messages stop before the reason outgrows what domain.UpstreamReason
 	// admits, so the code and the field names still reach the job error.
 	long := strings.Repeat("word ", 31) + "end"
