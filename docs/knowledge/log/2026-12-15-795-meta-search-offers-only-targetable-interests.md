@@ -7,5 +7,7 @@ now reads `adinterestvalid` once for each interest page and drops the rows Meta 
 so the picker offers only interests a create accepts. Like the search, that read is sent once, and a
 failed read fails the search rather than answering (and caching) an unfiltered page. `checkInterests`
 still runs at create, since interests are retired over time. Both share
-`readInterestValidation`, and `checkInterests`' error wording is unchanged. See
+`readInterestValidation`, and `checkInterests`' error wording is unchanged. Because an interest search now sends two requests
+in sequence, the service bounds it at twice the one-request deadline (`metaInterestSearchCallTimeout`,
+20s; other kinds keep 10s). See
 [internal-platform-meta](../code/internal-platform-meta.md).
