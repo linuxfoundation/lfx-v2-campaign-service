@@ -151,6 +151,21 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 		if serr := emailConfigStandingCheck(ctx, client, p.ProjectID, a.IncludeListIDs, suppress); serr != nil {
 			block("%s", emailConfigErrText(serr))
 		}
+		// Stage adds the edition's current-registrants exclusion on attach, which refuses a send
+		// list it would also exclude; catch it here, before an approval is spent on it.
+		if a.SuppressCurrentRegistrants && a.RegistrantsEdition != "" {
+			name := audience.CurrentRegistrantsName(a.RegistrantsEdition)
+			rows, rerr := explorer.SearchLists(ctx, p.ProjectID, name)
+			if rerr != nil {
+				block("The %q list could not be checked in HubSpot just now; validate again.", name)
+			} else {
+				for _, row := range exactNameMatches(rows, name) {
+					if slices.Contains(a.IncludeListIDs, row.ListID) {
+						block("The send lists include %q, which this email also excludes as the edition's current registrants. Choose other send lists, or clear audience.suppress_current_registrants.", name)
+					}
+				}
+			}
+		}
 	}
 	// A built audience from an earlier attach must be in this portal; staging would refuse it.
 	if audiences != nil {

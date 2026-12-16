@@ -96,7 +96,7 @@ Blocking: the project now using a different HubSpot portal than the one the conf
 resolved in; a configuration already staged; a brief that already has a live HubSpot campaign (create-campaigns without `new_version` is idempotent per brief and platform, so staging again would hand back that draft and apply nothing); an open required question; the brief not approved; no template or an unreadable one; no
 sender name or reply-to; no subject; no send list; a list both sent to and excluded; no mandatory
 list; any list gone from HubSpot; the stored mandatory set no longer covering today's standard
-lists; the standing list now covering a send list (`wizardStandingCoversSendList`, run with the project's standing list among the exclusions, since attach replaces the standard lists with it); an earlier
+lists; a send list that is also the edition's current-registrants list while those registrants are excluded (attach would refuse the overlap); the standing list now covering a send list (`wizardStandingCoversSendList`, run with the project's standing list among the exclusions, since attach replaces the standard lists with it); an earlier
 built audience from another portal; and staging's own `PreflightCreate` / `PreflightCreateBrief`
 on exactly the config staging will send; and the brief's details having changed since resolve
 (`brief_basis`, a fingerprint of the fields the template and lists are chosen from; a row without

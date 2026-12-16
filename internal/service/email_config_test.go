@@ -994,6 +994,26 @@ func TestEmailConfig_ABriefDetailsChangeVoidsTheConfiguration(t *testing.T) {
 	assert.Contains(t, strings.Join(v.Blocking, " "), "details changed")
 }
 
+// TestValidateEmailConfig_ASendListAlsoExcludedAsRegistrantsBlocks: an event email to named
+// lists that include the edition's current-registrants list, while excluding those registrants,
+// is caught at validate rather than refused by attach at stage.
+func TestValidateEmailConfig_ASendListAlsoExcludedAsRegistrantsBlocks(t *testing.T) {
+	h := newConfigHarness(t, model.DeliveryEmail)
+	reg := audience.CurrentRegistrantsName("Synthetic Summit 2027")
+	h.explorer.lists["300"] = audience.ListRow{ListID: "300", Name: reg}
+	h.explorer.searches[reg] = []audience.ListRow{{ListID: "300", Name: reg}}
+	h.explorer.lastSent = []audience.LastSentEmail{{EmailID: "evt-1", EmailName: "Synthetic Summit - CFP"}}
+	out := h.resolve(t, &briefs.EmailConfigurationInput{
+		Audience: &briefs.EmailConfigAudienceInput{Kind: sp("lists"), IncludeListIds: []string{"300"}, ExtraExclusionsConfirmed: bp(true)},
+		Copy:     &briefs.EmailConfigCopyInput{Subject: sp("Join us"), BodyHTML: sp("<p>Hi</p>")},
+		Sender:   &briefs.EmailConfigSenderInput{FromName: sp("Events"), ReplyTo: sp("events@example.org")},
+	})
+	require.True(t, out.Config.Audience.SuppressCurrentRegistrants, "defaults on before the event")
+	v := h.validate(t)
+	assert.False(t, v.OK)
+	assert.Contains(t, strings.Join(v.Blocking, " "), "also excludes as the edition's current registrants")
+}
+
 // TestApproveEmailConfig_ABriefDetailsChangeIsRefused: approve refuses a configuration whose
 // brief details changed since resolve, and leaves the row validated.
 func TestApproveEmailConfig_ABriefDetailsChangeIsRefused(t *testing.T) {
