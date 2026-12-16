@@ -151,6 +151,27 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 		if serr := emailConfigStandingCheck(ctx, client, p.ProjectID, a.IncludeListIDs, suppress); serr != nil {
 			block("%s", emailConfigErrText(serr))
 		}
+		// A current-registrants list sent to by name must select exactly this edition's
+		// registrations, in today's filter shape: anyone can create a list under that name, and
+		// an older equality filter misses registrants of a co-located edition. The exclusion path
+		// verifies this at attach (verifyRegistrantsList); a send list never reaches it.
+		if a.RegistrantsEdition != "" {
+			name := audience.CurrentRegistrantsName(a.RegistrantsEdition)
+			for i, id := range a.IncludeListIDs {
+				if i >= len(a.IncludeListNames) || !strings.EqualFold(strings.TrimSpace(a.IncludeListNames[i]), name) {
+					continue
+				}
+				l, gerr := client.GetList(ctx, id)
+				switch {
+				case gerr != nil:
+					block("The %q list could not be read from HubSpot just now; validate again.", name)
+				case !audience.RegistrantsListMatches(l.FilterBranch, a.RegistrantsEdition):
+					block("The list %q does not select exactly the registrants of %s. Choose another send list.", name, a.RegistrantsEdition)
+				case !audience.RegistrantsFilterIsCurrentShape(l.FilterBranch, a.RegistrantsEdition):
+					block("The list %q uses an older filter that can miss registrants of a co-located edition. Send to the edition's registration list instead, or choose another list.", name)
+				}
+			}
+		}
 		// Stage adds the edition's current-registrants exclusion on attach, which refuses a send
 		// list it would also exclude; catch it here, before an approval is spent on it.
 		if a.SuppressCurrentRegistrants && a.RegistrantsEdition != "" {
@@ -161,7 +182,7 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 			} else {
 				for _, row := range exactNameMatches(rows, name) {
 					if slices.Contains(a.IncludeListIDs, row.ListID) {
-						block("The send lists include %q, which this email also excludes as the edition's current registrants. Choose other send lists, or clear audience.suppress_current_registrants.", name)
+						block("The send lists include %q, which this email also excludes as the edition's current registrants. Choose other send lists, or set audience.suppress_current_registrants to false.", name)
 					}
 				}
 			}

@@ -1012,6 +1012,39 @@ func TestValidateEmailConfig_ASendListAlsoExcludedAsRegistrantsBlocks(t *testing
 	v := h.validate(t)
 	assert.False(t, v.OK)
 	assert.Contains(t, strings.Join(v.Blocking, " "), "also excludes as the edition's current registrants")
+	assert.Contains(t, strings.Join(v.Blocking, " "), "set audience.suppress_current_registrants to false", "clearing it only restores the default")
+}
+
+// TestValidateEmailConfig_ARegistrantsSendListMustSelectTheEdition: a current-registrants list
+// inherited by name is checked like the exclusion path checks it: exactly this edition, in
+// today's filter shape.
+func TestValidateEmailConfig_ARegistrantsSendListMustSelectTheEdition(t *testing.T) {
+	const edition = "Synthetic Summit 2027"
+	reg := audience.CurrentRegistrantsName(edition)
+	setup := func(t *testing.T, filter json.RawMessage) *briefs.EmailConfigValidation {
+		t.Helper()
+		h := newConfigHarness(t, model.DeliveryEmail)
+		h.explorer.lists["300"] = audience.ListRow{ListID: "300", Name: reg}
+		h.explorer.searches[reg] = []audience.ListRow{{ListID: "300", Name: reg}}
+		h.explorer.lastSent = []audience.LastSentEmail{{EmailID: "evt-1", EmailName: "Synthetic Summit - CFP"}}
+		h.hubspot.lists = map[string]*hubspot.List{"300": {ListID: "300", Name: reg, FilterBranch: filter}}
+		h.resolve(t, &briefs.EmailConfigurationInput{
+			Audience: &briefs.EmailConfigAudienceInput{Kind: sp("registrants"), RegistrantsEdition: sp(edition), ExtraExclusionsConfirmed: bp(true)},
+			Copy:     &briefs.EmailConfigCopyInput{Subject: sp("See you there"), BodyHTML: sp("<p>Hi</p>")},
+			Sender:   &briefs.EmailConfigSenderInput{FromName: sp("Events"), ReplyTo: sp("events@example.org")},
+		})
+		return h.validate(t)
+	}
+	other, err := audience.CurrentRegistrantsFilter("Other Summit 2027")
+	require.NoError(t, err)
+	v := setup(t, other)
+	assert.Contains(t, strings.Join(v.Blocking, " "), "does not select exactly the registrants")
+
+	good, err := audience.CurrentRegistrantsFilter(edition)
+	require.NoError(t, err)
+	v = setup(t, good)
+	assert.NotContains(t, strings.Join(v.Blocking, " "), "registrants of "+edition)
+	assert.NotContains(t, strings.Join(v.Blocking, " "), "older filter")
 }
 
 // TestApproveEmailConfig_ABriefDetailsChangeIsRefused: approve refuses a configuration whose
