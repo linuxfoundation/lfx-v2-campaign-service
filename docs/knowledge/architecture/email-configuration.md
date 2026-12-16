@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "Email configuration (natural-language email)"
-description: "How one brief's email configuration (sender, copy, audience, mandatory and extra suppressions, footer, recorded schedule, template) is resolved from what an operator stated, validated, approved by a named human at an exact version, and staged as a HubSpot draft that is never sent or scheduled."
+description: "How one brief's email configuration (sender, copy, audience, mandatory and extra suppressions, footer, recorded schedule, template) is resolved from what an operator stated, validated, approved at an exact version by the calling token's owner, and staged as a HubSpot draft that is never sent or scheduled."
 resource: "design/brief_email_config.go"
 ---
 
@@ -16,10 +16,10 @@ service does everything else **deterministically**, so nothing depends on the mo
 | Read | `GET .../briefs/{b}/email-config` | The stored configuration |
 | Resolve | `POST .../email-config/resolve` | Merge what is stated, fill in the rest, return open questions. Reads HubSpot, never writes it. Returns the row to `draft` |
 | Validate | `POST .../email-config/validate` | Every check staging needs, plus recipient count and advisory QA; on pass, `validated` |
-| Approve | `POST .../email-config/approve` | A named human approves exactly `config_version`; `approved` |
+| Approve | `POST .../email-config/approve` | Approves exactly `config_version` as the token's owner; `approved` |
 | Stage | `POST .../email-config/stage` | Record the audience, then create the campaign job that clones and addresses the HubSpot DRAFT; `staged` |
 
-Every route refuses (409) a project whose only HubSpot connection is the shared LF one: HubSpot's
+Resolve, validate and stage refuse (409) a project whose only HubSpot connection is the shared LF one: HubSpot's
 email namespace is portal-wide and the project only chose the connection, so a stated or
 inherited template there can be another project's email. The wizard refuses the same reads.
 
@@ -31,8 +31,10 @@ named from it, and staging goes through `create-campaigns`, which refuses a UUID
 
 `email_configurations` (migration 000066), one row per brief (`brief_id UNIQUE`), version-gated
 like `wizard_sessions` (ErrStaleEmailConfiguration maps to 409). `config` is one JSONB document:
-the resolved sender, copy, audience, footer, schedule and template, each with a **provenance**
-(`given`, `inherited`, `default`, `mandatory`; copy the caller generated arrives as `given`), plus `stated`, everything the caller
+the resolved sender, copy, audience, footer, schedule and template; the sender, copy, footer and
+template each carry a **provenance** (`given`, `inherited`, `default`; copy the caller generated
+arrives as `given`), while the mandatory suppressions are server-set by definition and the
+schedule is only ever what was stated. Plus `stated`, everything the caller
 has stated across every resolve, merged. Each resolve recomputes the rest from `stated`, so
 inherited and mandatory values follow the template and HubSpot instead of going stale. A field
 absent from an input keeps its earlier value, a present one replaces it, and the input's `clear`
@@ -108,7 +110,7 @@ a failure leaves the row as it was.
 
 Approve needs `validated` at the echoed version, the brief still approved with the details the
 configuration was resolved from, and an authenticated caller; `approved_by` is the
-token's actor, never a payload field. Stage needs `approved` at the echoed version and refuses a brief that is no longer approved (an edit after validate returns it to draft) or whose details changed since resolve, or already has a HubSpot campaign (409), then, before any write, re-checks the portal, today's standard suppression lists, and the standing list against the send lists (409 when
+token's actor, never a payload field. Through campaign-mcp that records that the model passed `confirm: true` after showing the operator the summary (and that an MCP client honouring `destructiveHint` put the call to them), not proof that a person said yes. Stage needs `approved` at the echoed version and refuses a brief that is no longer approved (an edit after validate returns it to draft) or whose details changed since resolve, or already has a HubSpot campaign (409), then, before any write, re-checks the portal, today's standard suppression lists, and the standing list against the send lists (409 when
 any moved since validate: attach-existing would take a stale standard set as a deliberate
 partial selection, and dispatch would refuse a covered send list only after the audience was replaced). Then:
 

@@ -398,8 +398,7 @@ func handleStageEmailDraft(ctx context.Context, _ *mcp.CallToolRequest, args Sta
 		if isTransportFailure(err) {
 			k.fail("failed to stage the email draft", err)
 			return toolError("the stage was not confirmed: no answer came back (" + transportReason(err) + "), so a draft job may or may not have been queued. " +
-				"Do not approve or stage again yet: read the configuration with get_email_configuration. If it is staged, the job was queued, and " +
-				"its staged_job shows the job's status and, once finished, the draft URL. If it is still approved at the same version, nothing happened and staging again is safe."), out, nil
+				"Do not approve or stage again yet: read the configuration with get_email_configuration. " + stageRecoveryGuide), out, nil
 		}
 		return k.fail("failed to stage the email draft", err), out, nil
 	}
@@ -439,6 +438,15 @@ func pollStageJob(k *call, c *Clients, projectID string, out *StageEmailDraftOut
 		}
 	}
 }
+
+// stageRecoveryGuide is how to read the configuration after a stage whose answer was lost.
+// "staged" alone does not mean queued: stage claims the row before it attaches and creates the job,
+// and writes the job id last.
+const stageRecoveryGuide = "If it is staged with a staged_job, the job was queued: report its status and, once finished, the draft URL. " +
+	"If it is staged with no staged_job, the stage is still running or its job id was not recorded: read it again in a minute; " +
+	"if it is still staged with no staged_job after ten minutes, ask the operator to check HubSpot for a draft for this brief, " +
+	"and only when there is none, resolve again. If it is validated at a newer version, the stage failed before a job was queued: " +
+	"show the summary and approve again only on the operator's yes. If it is still approved at the same version, nothing happened and staging again is safe."
 
 // stageJobOutcome reads a finished staging job: the draft URL, its warnings, and the error. A
 // reused draft is an error: the job handed back a draft another request created for this brief,

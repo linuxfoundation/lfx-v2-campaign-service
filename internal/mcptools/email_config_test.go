@@ -215,8 +215,6 @@ func TestValidateKeepsTheCountReason(t *testing.T) {
 	require.NotNil(t, out.CountEstimate)
 }
 
-// TestStageEmailDraftAReusedDraftIsAFailure: a job that reused another request's draft never ran
-// the dispatcher, so none of the approved configuration was applied.
 // TestStageEmailDraftATransportFailureIsUnconfirmed: a lost answer may hide a queued job, so it
 // is never reported as an ordinary failure, and the model is sent to the stored outcome.
 func TestStageEmailDraftATransportFailureIsUnconfirmed(t *testing.T) {
@@ -231,9 +229,13 @@ func TestStageEmailDraftATransportFailureIsUnconfirmed(t *testing.T) {
 	assert.Contains(t, msg, "not confirmed")
 	assert.Contains(t, msg, "get_email_configuration")
 	assert.Contains(t, msg, "staged_job")
+	assert.Contains(t, msg, "staged with no staged_job", "staged alone does not mean queued")
+	assert.Contains(t, msg, "validated at a newer version")
 	assert.NotContains(t, msg, "get-job", "no such tool on this server")
 }
 
+// TestStageEmailDraftAReusedDraftIsAFailure: a job that reused another request's draft never ran
+// the dispatcher, so none of the approved configuration was applied.
 func TestStageEmailDraftAReusedDraftIsAFailure(t *testing.T) {
 	jobID := "0b8c4e0a-4444-4000-8000-000000000004"
 	f := newFakeService(t, map[string]http.HandlerFunc{

@@ -70,9 +70,15 @@ invent questions, list names, list ids or defaults, and never decide on the oper
   approve. A 409 that says the project has no HubSpot connection of its own cannot be fixed
   here: tell the operator the project needs its own HubSpot connection.
 - A stage that was *not confirmed* (no answer came back) may have queued the job: read the
-  configuration with `get_email_configuration` before anything else. Staged means it was queued,
-  and its `staged_job` shows the job's status and, once finished, the draft URL; still approved at
-  the same version means nothing happened.
+  configuration with `get_email_configuration` before anything else.
+  - Staged **with** a `staged_job`: the job was queued; report its status and, once finished,
+    the draft URL.
+  - Staged with **no** `staged_job`: the stage is still running, or its job id was not recorded.
+    Read it again in a minute. If it is still like that after ten minutes, ask the operator to
+    check HubSpot for a draft for this brief, and resolve again only when there is none.
+  - Validated at a newer version: the stage failed before any job was queued; show the summary
+    and approve again only on the operator's yes.
+  - Still approved at the same version: nothing happened; staging again is safe.
 - A refused or failed stage *request* (nothing was queued) puts the configuration back to
   validated at a new version: show the operator the summary again and approve again only on
   their yes.

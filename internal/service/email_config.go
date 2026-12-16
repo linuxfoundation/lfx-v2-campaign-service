@@ -148,10 +148,11 @@ func mapEmailConfigErr(err error) error {
 	return mapBriefErr(err)
 }
 
-// emailConfigBriefBasis fingerprints exactly the brief fields resolve chooses the template and
-// lists from: the delivery type, the stage, and the event name, dates, newsletter brand and
-// reference emails. An edit to anything else in the brief (speakers, location, the registration
-// URL) leaves the configuration standing. The brief's version is not used: approving the brief
+// emailConfigBriefBasis fingerprints the brief fields resolve chooses the template and lists
+// from: the delivery type, the stage, and the event name, dates, newsletter brand and first
+// reference email (resolve reads only the first). An edit to anything else in decodable details
+// (speakers, location, the registration URL) leaves the configuration standing; undecodable
+// details are hashed whole, so there any edit voids it, which fails closed. The brief's version is not used: approving the brief
 // bumps it, and the normal flow resolves before the brief is approved.
 func emailConfigBriefBasis(b *model.CampaignBrief) string {
 	if b == nil {
@@ -165,11 +166,14 @@ func emailConfigBriefBasis(b *model.CampaignBrief) string {
 		h.Write(b.EventDetails)
 		return hex.EncodeToString(h.Sum(nil))
 	}
+	firstReference := ""
+	if len(d.ReferenceEmailIDs) > 0 {
+		firstReference = strings.TrimSpace(d.ReferenceEmailIDs[0])
+	}
 	read, _ := json.Marshal(struct {
-		DeliveryType, Stage, EventName, StartDate, Dates, NewsletterBrand string
-		ReferenceEmailIDs                                                 []string
+		DeliveryType, Stage, EventName, StartDate, Dates, NewsletterBrand, FirstReferenceEmailID string
 	}{string(b.DeliveryType), b.Stage, strings.TrimSpace(d.EventName), strings.TrimSpace(d.StartDate),
-		strings.TrimSpace(d.Dates), strings.TrimSpace(d.NewsletterBrand), d.ReferenceEmailIDs})
+		strings.TrimSpace(d.Dates), strings.TrimSpace(d.NewsletterBrand), firstReference})
 	h.Write(read)
 	return hex.EncodeToString(h.Sum(nil))
 }

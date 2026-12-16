@@ -1064,6 +1064,50 @@ func TestApproveEmailConfig_ABriefDetailsChangeIsRefused(t *testing.T) {
 	assert.Equal(t, model.EmailConfigValidated, row.Status)
 }
 
+// TestApproveEmailConfig_EachBasisFieldVoidsTheConfiguration: one row per field resolve chooses
+// the template and lists from. Changing only that field after validate makes approve refuse; a
+// field resolve does not read, or a reference email after the first, does not.
+func TestApproveEmailConfig_EachBasisFieldVoidsTheConfiguration(t *testing.T) {
+	const base = `{"eventName":"Synthetic Summit","startDate":"2027-03-02","dates":"2-3 March 2027","newsletterBrand":"Acme","referenceEmailIds":["ref-1"]}`
+	for _, tc := range []struct {
+		name    string
+		stage   string
+		details string
+		voids   bool
+	}{
+		{name: "stage", stage: "Post-Event", details: base, voids: true},
+		{name: "event name", details: `{"eventName":"Other Summit","startDate":"2027-03-02","dates":"2-3 March 2027","newsletterBrand":"Acme","referenceEmailIds":["ref-1"]}`, voids: true},
+		{name: "start date", details: `{"eventName":"Synthetic Summit","startDate":"2028-03-02","dates":"2-3 March 2027","newsletterBrand":"Acme","referenceEmailIds":["ref-1"]}`, voids: true},
+		{name: "dates", details: `{"eventName":"Synthetic Summit","startDate":"2027-03-02","dates":"9-10 March 2027","newsletterBrand":"Acme","referenceEmailIds":["ref-1"]}`, voids: true},
+		{name: "newsletter brand", details: `{"eventName":"Synthetic Summit","startDate":"2027-03-02","dates":"2-3 March 2027","newsletterBrand":"Globex","referenceEmailIds":["ref-1"]}`, voids: true},
+		{name: "first reference email", details: `{"eventName":"Synthetic Summit","startDate":"2027-03-02","dates":"2-3 March 2027","newsletterBrand":"Acme","referenceEmailIds":["ref-2"]}`, voids: true},
+		{name: "a second reference email", details: `{"eventName":"Synthetic Summit","startDate":"2027-03-02","dates":"2-3 March 2027","newsletterBrand":"Acme","referenceEmailIds":["ref-1","ref-9"]}`},
+		{name: "location and speakers", details: `{"eventName":"Synthetic Summit","startDate":"2027-03-02","dates":"2-3 March 2027","newsletterBrand":"Acme","referenceEmailIds":["ref-1"],"location":"Elsewhere","speakers":["A Speaker"]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newConfigHarness(t, model.DeliveryNewsletter)
+			b := h.briefs.briefs[briefKey(cfgProject, cfgBrief)]
+			b.EventDetails = json.RawMessage(base)
+			h.readyConfig(t)
+			v := h.validate(t)
+			require.True(t, v.OK, "blocking: %v", v.Blocking)
+			if tc.stage != "" {
+				b.Stage = tc.stage
+			}
+			b.EventDetails = json.RawMessage(tc.details)
+			_, err := h.svc.ApproveEmailConfiguration(ctxWithActor(&model.Actor{Username: "approver"}),
+				&briefs.ApproveEmailConfigurationPayload{ProjectID: cfgProject, BriefID: cfgBrief, ConfigVersion: v.Configuration.Version})
+			if !tc.voids {
+				require.NoError(t, err)
+				return
+			}
+			var conflict *briefs.ConflictError
+			require.ErrorAs(t, err, &conflict)
+			assert.Contains(t, conflict.Message, "details changed")
+		})
+	}
+}
+
 // TestEmailConfig_TheBasisCoversOnlyWhatResolveReads: editing a detail resolve does not read
 // keeps the configuration; a row with no fingerprint fails closed.
 func TestEmailConfig_TheBasisCoversOnlyWhatResolveReads(t *testing.T) {

@@ -153,7 +153,7 @@ type EmailConfigBody struct {
 	// in another portal name other resources than the ones the operator approved.
 	PortalID string `json:"portal_id,omitempty"`
 	// BriefBasis fingerprints the brief fields the template and lists were chosen from (delivery
-	// type, stage, event name, dates, newsletter brand, reference emails). Approving or
+	// type, stage, event name, dates, newsletter brand, first reference email). Approving or
 	// re-approving the brief does not change it, and neither does an edit to any other detail.
 	BriefBasis string              `json:"brief_basis,omitempty"`
 	Sender     EmailConfigSender   `json:"sender"`
