@@ -223,7 +223,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"offers them) to target and to exclude, sent as the ad group's targeting.custom_audience_ids and "+
 		"targeting.excluded_custom_audience_ids on every ad-group attempt, including the retry that drops "+
 		"communities and interests. "+
-		"Each id is 1-64 letters, digits or underscores, sent exactly as given; at most 100 per list; no id "+
+		"Each id is 1-64 letters, digits, underscores or single dots between them, sent exactly as given; at most 100 per list; no id "+
 		"twice and none in both lists. "+
 		"Off unless REDDIT_CUSTOM_AUDIENCES_ENABLED is \"true\" (built from Reddit's public OpenAPI document, "+
 		"not yet exercised live), and only for global_marketing_ops (see create-campaigns). "+
@@ -3045,7 +3045,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"When both platforms' inputs are refused, the 403 names each platform's fields in its own sentence. " +
 			"A Reddit custom audience list is also refused synchronously with 400 \"invalid campaign config: " +
 			"redditConfig.<field>: ...\" when it is not an array of strings, when an id is not 1-64 letters, " +
-			"digits or underscores, repeats, or is in both lists, when a list holds more than 100 ids, and when " +
+			"digits, underscores or single dots between them, repeats, or is in both lists, when a list holds more than 100 ids, and when " +
 			"REDDIT_CUSTOM_AUDIENCES_ENABLED is not \"true\" on this deployment. " +
 			"META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or " +
 			"excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every " +

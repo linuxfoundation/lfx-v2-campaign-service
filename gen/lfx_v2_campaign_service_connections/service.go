@@ -3623,7 +3623,8 @@ type RedditAdsCredentials struct {
 
 type RedditAdsCustomAudience struct {
 	// The audience id, in exactly the form redditConfig.customAudienceIds and
-	// excludedCustomAudienceIds accept. Send it as-is.
+	// excludedCustomAudienceIds accept: 1-64 letters, digits, underscores or
+	// single dots between them. Send it as-is.
 	ID string
 	// The audience's display name. Not an identifier; may be empty.
 	Name string

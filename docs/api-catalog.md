@@ -992,7 +992,8 @@ customAudienceIds?: string[]    — OPTIONAL Reddit custom audiences to TARGET (
                                   pixel or engagement audience. Ids from GET .../reddit-ads/custom-audiences.
                                   Sent as the ad group's targeting.custom_audience_ids on EVERY ad-group
                                   attempt (the communities/interests retry keeps them). Each id is 1-64
-                                  letters, digits or underscores, sent exactly as given; at most 100; no
+                                  letters, digits, underscores or single dots between them, sent exactly
+                                  as given; at most 100; no
                                   repeats. Requires global_marketing_ops on the project (403 otherwise; the
                                   audiences live on the ad account every foundation shares) and
                                   REDDIT_CUSTOM_AUDIENCES_ENABLED="true" (400 otherwise).

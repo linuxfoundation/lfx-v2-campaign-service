@@ -15,9 +15,10 @@ import (
 
 // RedditAdsCustomAudience is one custom audience on a Reddit ad account.
 var RedditAdsCustomAudience = Type("reddit-ads-custom-audience", func() {
-	Attribute("id", String, "The audience id, in exactly the form redditConfig.customAudienceIds and excludedCustomAudienceIds accept. Send it as-is.", func() {
-		Pattern(`^[A-Za-z0-9_]{1,64}$`)
-		Example("67547345732543")
+	Attribute("id", String, "The audience id, in exactly the form redditConfig.customAudienceIds and excludedCustomAudienceIds accept: 1-64 letters, digits, underscores or single dots between them. Send it as-is.", func() {
+		Pattern(`^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$`)
+		MaxLength(64)
+		Example("ca.129482487242828")
 	})
 	Attribute("name", String, "The audience's display name. Not an identifier; may be empty.", func() { Example("KubeCon NA site visitors 30d") })
 	Attribute("type", String, "Reddit's audience type, verbatim (CUSTOMER_LIST, LOOKALIKE, ENGAGEMENT_RETARGETING, PIXEL_RETARGETING, THIRD_PARTY or IN_MARKET); may be empty.", func() { Example("PIXEL_RETARGETING") })

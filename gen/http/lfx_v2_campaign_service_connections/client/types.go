@@ -7926,7 +7926,8 @@ type MetaLeadFormResponseBody struct {
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
 	// The audience id, in exactly the form redditConfig.customAudienceIds and
-	// excludedCustomAudienceIds accept. Send it as-is.
+	// excludedCustomAudienceIds accept: 1-64 letters, digits, underscores or
+	// single dots between them. Send it as-is.
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// The audience's display name. Not an identifier; may be empty.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
@@ -27952,7 +27953,10 @@ func ValidateRedditAdsCustomAudienceResponseBody(body *RedditAdsCustomAudienceRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
 	}
 	if body.ID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[A-Za-z0-9_]{1,64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"))
+		if utf8.RuneCountInString(*body.ID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *body.ID, utf8.RuneCountInString(*body.ID), 64, false))
+		}
 	}
 	return
 }
@@ -27974,7 +27978,10 @@ func validateRedditAdsCustomAudienceResponseBody(body *RedditAdsCustomAudienceRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
 	}
 	if body.ID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[A-Za-z0-9_]{1,64}$"))
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"))
+		if utf8.RuneCountInString(*body.ID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".id", *body.ID, utf8.RuneCountInString(*body.ID), 64, false))
+		}
 	}
 	return
 }
