@@ -110,7 +110,10 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 		block("No mandatory suppression list was found; the standard suppressions must apply to every send.")
 	}
 
-	// Every list must still exist and be readable, read in describe's batch size.
+	// Every list must still exist and be readable, read in describe's batch size. The live names
+	// are kept for the checks below: a stored name can be just the id, when resolve's read of the
+	// list failed.
+	liveName := map[string]string{}
 	if ids := audience.UniqueIDs(append(append([]string{}, a.IncludeListIDs...), suppress...)); len(ids) > 0 {
 		descs, derr := describeListsBatched(ctx, explorer, p.ProjectID, ids)
 		if derr != nil {
@@ -119,6 +122,9 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 			found := map[string]bool{}
 			for _, d := range descs {
 				found[d.ListID] = listReadable(d)
+				if listReadable(d) {
+					liveName[d.ListID] = d.Name
+				}
 			}
 			var gone []string
 			for _, id := range ids {
@@ -157,8 +163,10 @@ func (s *BriefService) ValidateEmailConfiguration(ctx context.Context, p *briefs
 		// verifies this at attach (verifyRegistrantsList); a send list never reaches it.
 		if a.RegistrantsEdition != "" {
 			name := audience.CurrentRegistrantsName(a.RegistrantsEdition)
-			for i, id := range a.IncludeListIDs {
-				if i >= len(a.IncludeListNames) || !strings.EqualFold(strings.TrimSpace(a.IncludeListNames[i]), name) {
+			for _, id := range a.IncludeListIDs {
+				// The live name, never the stored one (which can be just the id). A list that could
+				// not be read is already blocked above.
+				if !strings.EqualFold(strings.TrimSpace(liveName[id]), name) {
 					continue
 				}
 				l, gerr := client.GetList(ctx, id)

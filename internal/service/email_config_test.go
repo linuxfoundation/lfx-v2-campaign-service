@@ -116,6 +116,7 @@ type fakeConfigExplorer struct {
 	issuesErr    error
 	searchErrs   map[string]error // by query
 	lastSentErr  error
+	describeErr  error
 	brands       []audience.NewsletterBrand
 	count        audience.PreviewCount
 	qa           *audience.QaOutcome
@@ -166,6 +167,9 @@ func (f *fakeConfigExplorer) PreviewCount(context.Context, string, []string) (au
 // DescribeLists behaves as the real one does: at most audience.DescribeMaxLists ids per call, and
 // a missing list is answered with a placeholder carrying its id, not left out.
 func (f *fakeConfigExplorer) DescribeLists(_ context.Context, _ string, ids []string) ([]audience.ListDescription, error) {
+	if f.describeErr != nil {
+		return nil, f.describeErr
+	}
 	if len(ids) > audience.DescribeMaxLists {
 		return nil, errors.New("too many lists for one describe")
 	}
@@ -1038,6 +1042,24 @@ func TestValidateEmailConfig_ARegistrantsSendListMustSelectTheEdition(t *testing
 	other, err := audience.CurrentRegistrantsFilter("Other Summit 2027")
 	require.NoError(t, err)
 	v := setup(t, other)
+	assert.Contains(t, strings.Join(v.Blocking, " "), "does not select exactly the registrants")
+
+	// Resolve's read of the list failed, so its stored name is just the id: validate still
+	// checks it, by the live name.
+	h := newConfigHarness(t, model.DeliveryEmail)
+	h.explorer.lists["300"] = audience.ListRow{ListID: "300", Name: reg}
+	h.explorer.lastSent = []audience.LastSentEmail{{EmailID: "evt-1", EmailName: "Synthetic Summit - CFP"}}
+	h.hubspot.lists = map[string]*hubspot.List{"300": {ListID: "300", Name: reg, FilterBranch: other}}
+	h.explorer.describeErr = errors.New("503")
+	h.resolve(t, &briefs.EmailConfigurationInput{
+		Audience: &briefs.EmailConfigAudienceInput{Kind: sp("lists"), IncludeListIds: []string{"300"}, RegistrantsEdition: sp(edition), ExtraExclusionsConfirmed: bp(true)},
+		Copy:     &briefs.EmailConfigCopyInput{Subject: sp("See you there"), BodyHTML: sp("<p>Hi</p>")},
+		Sender:   &briefs.EmailConfigSenderInput{FromName: sp("Events"), ReplyTo: sp("events@example.org")},
+	})
+	row, _ := h.repo.GetByBrief(context.Background(), cfgProject, cfgBrief)
+	require.Equal(t, []string{"300"}, row.Config.Audience.IncludeListNames, "the stored name is just the id")
+	h.explorer.describeErr = nil
+	v = h.validate(t)
 	assert.Contains(t, strings.Join(v.Blocking, " "), "does not select exactly the registrants")
 
 	good, err := audience.CurrentRegistrantsFilter(edition)
