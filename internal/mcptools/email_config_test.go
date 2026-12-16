@@ -128,6 +128,29 @@ func TestStageEmailDraftWaitsForTheDraftURLAndWarnings(t *testing.T) {
 	assert.Contains(t, out.Note, "DRAFT")
 }
 
+// TestGetEmailConfigurationReportsTheStagedJob: after a lost stage answer, reading the
+// configuration recovers the job's status and draft URL without a separate job tool.
+func TestGetEmailConfigurationReportsTheStagedJob(t *testing.T) {
+	jobID := "0b8c4e0a-3333-4000-8000-000000000003"
+	body := configBody("staged", 6)
+	body["staged_job_id"] = jobID
+	f := newFakeService(t, map[string]http.HandlerFunc{
+		"GET " + cfgPath: func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, body) },
+		"GET /projects/tlf/jobs/" + jobID: func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, 200, map[string]any{"job_id": jobID, "status": "succeeded", "result": []any{map[string]any{
+				"platform": "hubspot", "ok": true, "hubspot_url": "https://app.hubspot.com/email/1/edit/999",
+			}}})
+		},
+	})
+	f.install(0)
+	res, out, err := handleGetEmailConfiguration(context.Background(), nil, EmailConfigRef{ProjectID: "tlf", BriefID: cfgBrief})
+	require.NoError(t, err)
+	require.False(t, res.IsError, textOf(t, res))
+	require.NotNil(t, out.StagedJob)
+	assert.Equal(t, "succeeded", out.StagedJob.JobStatus)
+	assert.Equal(t, "https://app.hubspot.com/email/1/edit/999", out.StagedJob.DraftURL)
+}
+
 func TestReadEmailGuidanceIsTheProcedure(t *testing.T) {
 	res, out, err := handleReadEmailGuidance(context.Background(), nil, struct{}{})
 	require.NoError(t, err)
@@ -207,7 +230,8 @@ func TestStageEmailDraftATransportFailureIsUnconfirmed(t *testing.T) {
 	msg := textOf(t, res)
 	assert.Contains(t, msg, "not confirmed")
 	assert.Contains(t, msg, "get_email_configuration")
-	assert.Contains(t, msg, "staged_job_id")
+	assert.Contains(t, msg, "staged_job")
+	assert.NotContains(t, msg, "get-job", "no such tool on this server")
 }
 
 func TestStageEmailDraftAReusedDraftIsAFailure(t *testing.T) {

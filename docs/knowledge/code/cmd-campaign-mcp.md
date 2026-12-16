@@ -56,7 +56,7 @@ answers 403, mapped to "access denied: you need campaign_manager on this project
 | `attach_audience_lists` | **yes** | `POST audience-builder/attach-existing`, only with `confirm: true` |
 | `read_email_guidance` | no | the embedded procedure (`internal/mcptools/guidance/email_configuration.md`) |
 | `generate_email_copy` | no | `POST briefs/{b}/email-copy`; assembles `body_html` from the sections |
-| `get_email_configuration` | no | `GET briefs/{b}/email-config`; the current version after a 409 |
+| `get_email_configuration` | no | `GET briefs/{b}/email-config`; the current version after a 409. When staged, also one `GET jobs/{id}` read, reported as `staged_job` (status and draft URL), which is how a lost stage answer is recovered |
 | `resolve_email_configuration` | the configuration row only | `POST briefs/{b}/email-config/resolve` |
 | `validate_email_configuration` | the configuration row only | `POST briefs/{b}/email-config/validate` |
 | `approve_email_configuration` | the configuration row only | `POST .../email-config/approve`, only with `confirm: true` and a version |

@@ -110,6 +110,17 @@ type EmailConfigOut struct {
 	SendAt       string                   `json:"send_at,omitempty"`
 	ApprovedBy   string                   `json:"approved_by,omitempty"`
 	StagedJobID  string                   `json:"staged_job_id,omitempty"`
+	// StagedJob is the staged draft job's outcome, read once when the configuration has a
+	// staged job: how an operator recovers the draft URL after a stage whose answer was lost.
+	StagedJob *StagedJobOut `json:"staged_job,omitempty"`
+}
+
+// StagedJobOut is a staged draft job's outcome as get_email_configuration reports it.
+type StagedJobOut struct {
+	JobStatus string   `json:"job_status"`
+	DraftURL  string   `json:"draft_url,omitempty"`
+	Warnings  []string `json:"warnings,omitempty"`
+	Error     string   `json:"error,omitempty"`
 }
 
 // EmailValidationOut is validate's answer.
@@ -215,6 +226,19 @@ func handleGetEmailConfiguration(ctx context.Context, _ *mcp.CallToolRequest, ar
 		return k.fail("failed to read the email configuration", err), out, nil
 	}
 	out = fromEmailConfig(res)
+	if out.StagedJobID != "" {
+		// One read, no polling: the job's state now, so a lost stage answer is recoverable here.
+		sj := &StagedJobOut{JobStatus: "unknown"}
+		if job, jerr := c.Briefs.GetJob(k.ctx, &briefs.GetJobPayload{BearerToken: c.bearer(), ProjectID: projectID, JobID: out.StagedJobID}); jerr == nil && job != nil {
+			sj.JobStatus = job.Status
+			if job.Status != "queued" && job.Status != "running" {
+				sj.DraftURL, sj.Warnings, sj.Error = stageJobOutcome(job)
+			}
+		} else {
+			sj.Error = "the staged job could not be read just now; read the configuration again"
+		}
+		out.StagedJob = sj
+	}
 	k.ok("version", out.Version)
 	return jsonResult(out), out, nil
 }
@@ -374,8 +398,8 @@ func handleStageEmailDraft(ctx context.Context, _ *mcp.CallToolRequest, args Sta
 		if isTransportFailure(err) {
 			k.fail("failed to stage the email draft", err)
 			return toolError("the stage was not confirmed: no answer came back (" + transportReason(err) + "), so a draft job may or may not have been queued. " +
-				"Do not approve or stage again yet: read the configuration with get_email_configuration. If it is staged with a staged_job_id, " +
-				"the job was queued; follow it with get-job. If it is still approved at the same version, nothing happened and staging again is safe."), out, nil
+				"Do not approve or stage again yet: read the configuration with get_email_configuration. If it is staged, the job was queued, and " +
+				"its staged_job shows the job's status and, once finished, the draft URL. If it is still approved at the same version, nothing happened and staging again is safe."), out, nil
 		}
 		return k.fail("failed to stage the email draft", err), out, nil
 	}
@@ -404,25 +428,7 @@ func pollStageJob(k *call, c *Clients, projectID string, out *StageEmailDraftOut
 		if err == nil && job != nil {
 			out.JobStatus = job.Status
 			if job.Status != "queued" && job.Status != "running" {
-				for _, r := range job.Result {
-					if r == nil || r.Platform != "hubspot" {
-						continue
-					}
-					out.DraftURL = deref(r.HubspotURL)
-					out.Warnings = append(out.Warnings, r.Warnings...)
-					if r.Error != nil {
-						out.Error = *r.Error
-					}
-					if r.Reused != nil && *r.Reused {
-						// The job handed back a draft another request created for this brief; the
-						// dispatcher never ran, so none of the approved configuration was applied.
-						out.Error = "the job reused a HubSpot draft that already existed for this brief, so this configuration was NOT applied to it. " +
-							"Check that draft in HubSpot; it holds whatever the other request wrote."
-					}
-				}
-				if job.Error != nil && out.Error == "" {
-					out.Error = *job.Error
-				}
+				out.DraftURL, out.Warnings, out.Error = stageJobOutcome(job)
 				return
 			}
 		}
@@ -432,6 +438,30 @@ func pollStageJob(k *call, c *Clients, projectID string, out *StageEmailDraftOut
 		case <-time.After(stageJobPollInterval):
 		}
 	}
+}
+
+// stageJobOutcome reads a finished staging job: the draft URL, its warnings, and the error. A
+// reused draft is an error: the job handed back a draft another request created for this brief,
+// the dispatcher never ran, and none of the approved configuration was applied.
+func stageJobOutcome(job *briefs.JobPollResponse) (draftURL string, warnings []string, errText string) {
+	for _, r := range job.Result {
+		if r == nil || r.Platform != "hubspot" {
+			continue
+		}
+		draftURL = deref(r.HubspotURL)
+		warnings = append(warnings, r.Warnings...)
+		if r.Error != nil {
+			errText = *r.Error
+		}
+		if r.Reused != nil && *r.Reused {
+			errText = "the job reused a HubSpot draft that already existed for this brief, so this configuration was NOT applied to it. " +
+				"Check that draft in HubSpot; it holds whatever the other request wrote."
+		}
+	}
+	if job.Error != nil && errText == "" {
+		errText = *job.Error
+	}
+	return draftURL, warnings, errText
 }
 
 func handleGenerateEmailCopy(ctx context.Context, _ *mcp.CallToolRequest, args GenerateEmailCopyArgs) (*mcp.CallToolResult, GenerateEmailCopyOut, error) {
