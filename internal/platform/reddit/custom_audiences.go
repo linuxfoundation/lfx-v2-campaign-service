@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -21,8 +22,9 @@ import (
 // GetCustomAudienceResponse / components_schema_custom_audience_base, fetched 2026-11-06). NONE
 // of it has been exercised against a live Reddit account, which is why both sit behind the
 // REDDIT_CUSTOM_AUDIENCES_ENABLED deployment flag. The document gives an audience id only as a
-// string, with the example "67547345732543"; the id rule below (the account-id charset) is wider
-// than that example on purpose, so a non-numeric id Reddit really issues is not refused.
+// string, with the example "67547345732543"; the id rule below is wider than that example on
+// purpose, so a non-numeric id Reddit really issues is not refused. Live ids are dotted, like
+// "ca.129482487242828": the prod list refused every audience until dots were allowed (#802).
 
 const (
 	// MaxCustomAudienceIDs caps each of the two create lists. Reddit's schema publishes no
@@ -36,6 +38,11 @@ const (
 	// maxCustomAudiences bounds the items held, independently of Reddit's page size.
 	maxCustomAudiences = 5000
 )
+
+// customAudienceIDRe is the custom audience id charset: letters, digits and underscores in
+// dot-separated runs (#802). A dot only ever sits between two runs, so no id is "." or "..", and
+// none can start or end with one.
+var customAudienceIDRe = regexp.MustCompile(`^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$`)
 
 // errCustomAudiencePageCap marks a walk that still had a next page at customAudienceMaxPages.
 var errCustomAudiencePageCap = errors.New("reddit custom audience list still had more pages")
@@ -72,10 +79,10 @@ type customAudienceElement struct {
 }
 
 // ValidCustomAudienceID reports whether id can be sent as a custom audience id: non-empty, at
-// most 64 characters, letters, digits and underscores only. It is also what keeps an id from
-// altering a path or a filter anywhere it is later used.
+// most 64 characters, letters, digits and underscores in dot-separated runs (customAudienceIDRe).
+// It is also what keeps an id from altering a path or a filter anywhere it is later used.
 func ValidCustomAudienceID(id string) bool {
-	return id != "" && len(id) <= maxCustomAudienceIDLen && accountIDRe.MatchString(id)
+	return id != "" && len(id) <= maxCustomAudienceIDLen && customAudienceIDRe.MatchString(id)
 }
 
 // ValidateCustomAudienceIDs checks the two create lists together. Ids are compared exactly, not
@@ -89,7 +96,7 @@ func ValidateCustomAudienceIDs(include, exclude []string) string {
 		seen := make(map[string]struct{}, len(ids))
 		for i, id := range ids {
 			if !ValidCustomAudienceID(id) {
-				return nil, fmt.Sprintf("%s entry %d is not a Reddit custom audience id (1-%d letters, digits or underscores)", field, i+1, maxCustomAudienceIDLen)
+				return nil, fmt.Sprintf("%s entry %d is not a Reddit custom audience id (1-%d letters, digits, underscores or single dots between them)", field, i+1, maxCustomAudienceIDLen)
 			}
 			if _, dup := seen[id]; dup {
 				return nil, fmt.Sprintf("%s entry %d repeats an earlier id", field, i+1)

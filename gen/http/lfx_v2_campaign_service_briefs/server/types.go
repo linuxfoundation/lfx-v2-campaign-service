@@ -7238,19 +7238,20 @@ type CampaignCreateInputRequestBody struct {
 	// offers them) to target and to exclude, sent as the ad group's
 	// targeting.custom_audience_ids and targeting.excluded_custom_audience_ids on
 	// every ad-group attempt, including the retry that drops communities and
-	// interests. Each id is 1-64 letters, digits or underscores, sent exactly as
-	// given; at most 100 per list; no id twice and none in both lists. Off unless
-	// REDDIT_CUSTOM_AUDIENCES_ENABLED is "true" (built from Reddit's public
-	// OpenAPI document, not yet exercised live), and only for global_marketing_ops
-	// (see create-campaigns). Keys are exact: `bidding`, `strategy` and
-	// `bidAmount`; a case variant (`Bidding`, `Strategy`) or an unknown key inside
-	// `bidding` is refused. `automatic` with a `bidAmount`, an unknown strategy, a
-	// wrong JSON type, an explicit null or empty value (only an ABSENT field
-	// defaults: `"strategy": null` or `""`, `"bidAmount": null` and `"bidding":
-	// null` are refused), or a bid breaking these rules is refused synchronously
-	// with 400 "invalid campaign config: <configKey>.bidding: ..." before any job
-	// exists. googleAdsConfig.bidding is refused with 400: Google Ads takes its
-	// strategy from googleAdsConfig.biddingStrategy and a manual bid from
+	// interests. Each id is 1-64 letters, digits, underscores or single dots
+	// between them, sent exactly as given; at most 100 per list; no id twice and
+	// none in both lists. Off unless REDDIT_CUSTOM_AUDIENCES_ENABLED is "true"
+	// (built from Reddit's public OpenAPI document, not yet exercised live), and
+	// only for global_marketing_ops (see create-campaigns). Keys are exact:
+	// `bidding`, `strategy` and `bidAmount`; a case variant (`Bidding`,
+	// `Strategy`) or an unknown key inside `bidding` is refused. `automatic` with
+	// a `bidAmount`, an unknown strategy, a wrong JSON type, an explicit null or
+	// empty value (only an ABSENT field defaults: `"strategy": null` or `""`,
+	// `"bidAmount": null` and `"bidding": null` are refused), or a bid breaking
+	// these rules is refused synchronously with 400 "invalid campaign config:
+	// <configKey>.bidding: ..." before any job exists. googleAdsConfig.bidding is
+	// refused with 400: Google Ads takes its strategy from
+	// googleAdsConfig.biddingStrategy and a manual bid from
 	// googleAdsConfig.cpcBid. GOOGLE ADS CPC BID: googleAdsConfig.cpcBid is the ad
 	// group's manual max cost-per-click bid, sent as cpcBidMicros, in whole units
 	// of the ad account's own currency (no FX conversion, like the budget). Search

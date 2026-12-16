@@ -41,7 +41,7 @@ func TestListCustomAudiences_WalksPagesAndMapsFields(t *testing.T) {
 		case customAudiencesPath:
 			return 200, `{"data":[{"id":"67547345732543","name":" Site visitors ","type":"PIXEL_RETARGETING","status":"VALID","size_range_lower":1000,"size_range_upper":5000}],"pagination":` + s.next(customAudiencesPath+"?page.token=p2") + `}`
 		case customAudiencesPath + "?page.token=p2":
-			return 200, `{"data":[{"id":"t2_list","name":"Registrants","type":"CUSTOMER_LIST","status":"PENDING"}],"pagination":{"next_url":null}}`
+			return 200, `{"data":[{"id":"ca.129482487242828","name":"Registrants","type":"CUSTOMER_LIST","status":"PENDING"}],"pagination":{"next_url":null}}`
 		}
 		return 404, `{}`
 	}}
@@ -57,7 +57,7 @@ func TestListCustomAudiences_WalksPagesAndMapsFields(t *testing.T) {
 		a.SizeLower == nil || *a.SizeLower != 1000 || a.SizeUpper == nil || *a.SizeUpper != 5000 {
 		t.Errorf("first = %+v", a)
 	}
-	if b := got[1]; b.ID != "t2_list" || b.SizeLower != nil || b.SizeUpper != nil {
+	if b := got[1]; b.ID != "ca.129482487242828" || b.SizeLower != nil || b.SizeUpper != nil {
 		t.Errorf("second = %+v (absent sizes must stay nil)", b)
 	}
 	if n := len(stub.seen()); n != 2 {
@@ -97,6 +97,7 @@ func TestListCustomAudiences_RefusesWhatItCannotBelieve(t *testing.T) {
 		{"data not a list", `{"data":{"id":"1"}}`},
 		{"blank id", `{"data":[{"id":""}]}`},
 		{"path in id", `{"data":[{"id":"1/../2"}]}`},
+		{"dot run in id", `{"data":[{"id":"ca..1"}]}`},
 		{"duplicate", `{"data":[{"id":"1"},{"id":"1"}]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,6 +162,12 @@ func TestValidateCustomAudienceIDs(t *testing.T) {
 	}{
 		{"none", nil, nil, ""},
 		{"valid", []string{"67547345732543", "t2_x"}, []string{"9"}, ""},
+		// Live Reddit ids are dotted (#802); a dot only between two runs.
+		{"dotted", []string{"ca.129482487242828"}, []string{"ca.1.2"}, ""},
+		{"leading dot", []string{".1"}, nil, "customAudienceIds entry 1 is not"},
+		{"trailing dot", nil, []string{"ca."}, "excludedCustomAudienceIds entry 1 is not"},
+		{"dot run", []string{"ca..1"}, nil, "entry 1 is not"},
+		{"lone dots", []string{".."}, nil, "entry 1 is not"},
 		{"at the cap", many[:MaxCustomAudienceIDs], nil, ""},
 		{"over the cap", many, nil, "customAudienceIds holds 101 ids"},
 		{"excluded over the cap", nil, many, "excludedCustomAudienceIds holds 101 ids"},

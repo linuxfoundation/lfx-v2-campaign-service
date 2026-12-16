@@ -23,9 +23,11 @@ the members `components_schema_targeting` defines.
   retargeting audience would widen the campaign to everyone, and dropping a suppression list
   would serve to the people it exists to exclude.
 - **Rules, before anything is created** (`reddit.ValidateCustomAudienceIDs`): each id 1-64
-  letters, digits or underscores, sent exactly as given (not trimmed); at most 100 per list;
-  no repeats; no id in both lists. Reddit's schema only says "string", with the example
-  `67547345732543`, so the rule is the account-id charset rather than digits only.
+  letters, digits or underscores in dot-separated runs, sent exactly as given (not trimmed); at
+  most 100 per list; no repeats; no id in both lists. Reddit's schema only says "string", with the
+  example `67547345732543`, but live ids are dotted, like `ca.129482487242828`: with dots refused,
+  the prod picker read failed for every audience (#802). A dot only sits between two runs, so no
+  id is `.` or `..`.
 - **Where they are refused.** `RedditDispatcher.PreflightCreate` refuses a wrong JSON type
   (every case variant of the key, as encoding/json reads it), a rule break or the flag off with
   a synchronous 400 `invalid campaign config: redditConfig.<field>: ...`. `Dispatch` repeats
@@ -47,6 +49,7 @@ reads Reddit `GET /ad_accounts/{ad_account_id}/custom_audiences` on the account 
 the project uses. It follows `pagination.next_url` through the client's `nextPagePath`, which
 keeps the walk on the same origin and resource, for at most 10 pages, and reports `truncated`
 when more remained. Any answer it cannot believe fails the read with 503 and nothing partial.
+One audience with an id outside the rule above counts: it fails the whole read.
 It lists every status (`VALID`, `PENDING`, `NOT_ENOUGH_MATCHES_ERROR` and so on), so a picker
 can show why an audience is not usable yet. The route is in the gateway's `marketing-ops-api`
 rule (`global_marketing_ops`); `parity_test.go` pins it there.
