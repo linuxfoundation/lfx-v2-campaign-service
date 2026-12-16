@@ -69,6 +69,9 @@ invent questions, list names, list ids or defaults, and never decide on the oper
   them, is not a version race: re-reading changes nothing. Resolve again, then validate and
   approve. A 409 that says the project has no HubSpot connection of its own cannot be fixed
   here: tell the operator the project needs its own HubSpot connection.
+- A stage that was *not confirmed* (no answer came back) may have queued the job: read the
+  configuration before anything else. Staged with a `staged_job_id` means it was queued; still
+  approved at the same version means nothing happened.
 - A refused or failed stage *request* (nothing was queued) puts the configuration back to
   validated at a new version: show the operator the summary again and approve again only on
   their yes.

@@ -6,9 +6,12 @@ package mcptools
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -191,6 +194,22 @@ func TestValidateKeepsTheCountReason(t *testing.T) {
 
 // TestStageEmailDraftAReusedDraftIsAFailure: a job that reused another request's draft never ran
 // the dispatcher, so none of the approved configuration was applied.
+// TestStageEmailDraftATransportFailureIsUnconfirmed: a lost answer may hide a queued job, so it
+// is never reported as an ordinary failure, and the model is sent to the stored outcome.
+func TestStageEmailDraftATransportFailureIsUnconfirmed(t *testing.T) {
+	c, err := NewClients(Config{APIURL: "http://127.0.0.1:9", LFXToken: testToken, Timeout: time.Second}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	require.NoError(t, err)
+	SetClients(c)
+	t.Cleanup(func() { SetClients(nil) })
+	res, _, err := handleStageEmailDraft(context.Background(), nil, StageEmailDraftArgs{ProjectID: "tlf", BriefID: "b-1", ConfigVersion: 3})
+	require.NoError(t, err)
+	assert.True(t, res.IsError)
+	msg := textOf(t, res)
+	assert.Contains(t, msg, "not confirmed")
+	assert.Contains(t, msg, "get_email_configuration")
+	assert.Contains(t, msg, "staged_job_id")
+}
+
 func TestStageEmailDraftAReusedDraftIsAFailure(t *testing.T) {
 	jobID := "0b8c4e0a-4444-4000-8000-000000000004"
 	f := newFakeService(t, map[string]http.HandlerFunc{

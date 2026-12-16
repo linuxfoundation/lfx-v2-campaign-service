@@ -368,6 +368,15 @@ func handleStageEmailDraft(ctx context.Context, _ *mcp.CallToolRequest, args Sta
 		BearerToken: c.bearer(), ProjectID: projectID, BriefID: briefID, ConfigVersion: args.ConfigVersion,
 	})
 	if err != nil {
+		// No answer is not "nothing was queued": the service may have claimed the row and queued
+		// the draft job before the response was lost. Never call it a plain failure, which the
+		// guidance treats as a safe re-approve; send the model to the stored outcome instead.
+		if isTransportFailure(err) {
+			k.fail("failed to stage the email draft", err)
+			return toolError("the stage was not confirmed: no answer came back (" + transportReason(err) + "), so a draft job may or may not have been queued. " +
+				"Do not approve or stage again yet: read the configuration with get_email_configuration. If it is staged with a staged_job_id, " +
+				"the job was queued; follow it with get-job. If it is still approved at the same version, nothing happened and staging again is safe."), out, nil
+		}
 		return k.fail("failed to stage the email draft", err), out, nil
 	}
 	out = StageEmailDraftOut{JobID: res.JobID, JobStatus: "queued", Note: res.Note}
