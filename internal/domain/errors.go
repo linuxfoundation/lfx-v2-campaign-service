@@ -1456,6 +1456,12 @@ var (
 	// caller whose brief approval has nothing to do with the failure.
 	ErrStaleWizardSession = errors.New("wizard session was modified by another turn")
 
+	// ErrStaleEmailConfiguration indicates an email-configuration write lost an
+	// optimistic-concurrency race, or an approve/stage named a version that is no longer the
+	// row's. Maps to 409 for the reason ErrStaleWizardSession does: the caller re-reads the
+	// configuration and retries, and an approval never applies to a version nobody looked at.
+	ErrStaleEmailConfiguration = errors.New("email configuration was modified since it was read")
+
 	// ErrAccountIDMalformed indicates a caller-supplied account id is shape-invalid for its
 	// platform. Maps to 400.
 	//

@@ -969,3 +969,11 @@ server-owned fields. The source is never PATCHed.
   run its send-time checks against what the workflow will actually apply.
 - A 2xx create with no readable id is UNCONFIRMED: a workflow may exist, and a blind retry would
   enrol the same contacts twice.
+
+## Email sender (`Email.From`, `DefaultSentByOrg`)
+
+`Email.From` (`*EmailFrom{FromName, ReplyTo}`) is the sender a marketing email carries. It is
+filled ONLY by `GetEmail`, from a separate decode of the response's `from`, and is `json:"-"` in
+both directions: an `Email` is embedded whole in the dispatch result blob that get-job returns,
+and a reply-to address must not land there. `DefaultSentByOrg` exports the standard footer's
+default "sent by" line for the email configuration's summary.

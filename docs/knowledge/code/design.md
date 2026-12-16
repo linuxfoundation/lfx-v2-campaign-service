@@ -452,3 +452,12 @@ published example is a response the endpoint cannot return.
 counters (`impressions`, `clicks`, `cost_micros`, `ctr`) and `campaign_id`, with optional `text`
 (`MaxLength(200)`) and no criterion handles — Reddit reports none, so the row is read-only. Both
 types carry type-level examples from one shared map.
+
+## Email configuration methods (`brief_email_config.go`)
+
+`emailConfigMethods()` is called once from `brief.go`'s Service block, like `wizardMethods()`,
+and declares get / resolve / validate / approve / stage under
+`/projects/{project_id}/briefs/{brief_id}/email-config`. The input type
+`email-configuration-input` has no status, provenance, question or mandatory-suppression field,
+so a caller cannot supply them. Resolved sections are named types so the generated Go structs are
+named. Approve and stage take `config_version` (minimum 1); stage answers `202`.

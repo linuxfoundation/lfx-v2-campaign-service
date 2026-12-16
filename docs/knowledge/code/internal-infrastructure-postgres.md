@@ -2974,3 +2974,16 @@ bucket plus a minute's refill — up to 90 — inside one 60 s window, past Redd
 (re-asking on a busy lock) and are granted exactly 45 (and 24 insight Takes, then the remaining 21), a refusal's wait is
 inside the window, Release frees a slot idempotently, a slot frees after the reported wait on the
 database clock, and a closed or missing pool returns an error, never a grant.
+
+## Email configurations (`email_config_repo.go`, migration 000066)
+
+`EmailConfigRepo` implements `domain.EmailConfigRepository` over `email_configurations`, one row
+per brief (`brief_id UNIQUE`) with a composite FK to `campaign_briefs`. `Create` locks the brief
+`FOR UPDATE` and inserts behind a `WHERE EXISTS` active-brief gate, like
+`WizardSessionRepo.CreateSession`; a second create for one brief is the unique violation, returned
+as `ErrStaleEmailConfiguration`. `Update` locks the parent brief too and refuses an archived one (a write holding the post-scrub
+version would otherwise put personal data back), is version-gated, and classifies a zero-row
+result as stale or gone on the same transaction. `ScrubForBrief` clears the instruction, config, questions,
+warnings, validation and actor blobs and bumps the version, so a write holding a pre-scrub
+snapshot is refused. `scanEmailConfig` fails on corrupt JSON rather than returning a configuration
+with its suppressions silently dropped. Live tests: `dbtest/email_config_live_test.go`.

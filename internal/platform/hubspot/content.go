@@ -37,6 +37,10 @@ const templatePathStartFromScratch = "@hubspot/email/dnd/Start_from_scratch.html
 
 const defaultSentByOrg = "The Linux Foundation Events"
 
+// DefaultSentByOrg is the "sent by" line an event email's standard footer carries when no
+// organisation is named. Exported so the email configuration can show it as the default.
+const DefaultSentByOrg = defaultSentByOrg
+
 // Sponsor is one sponsor logo to render in a rebuilt email body.
 type Sponsor struct {
 	Name    string

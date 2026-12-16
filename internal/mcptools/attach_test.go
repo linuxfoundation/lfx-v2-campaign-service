@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -172,47 +173,51 @@ func TestAttachBlankSuppressionMessageNeverSuggestsDroppingIt(t *testing.T) {
 	assert.NotContains(t, textOf(t, res), "suppression", "an include blank gets its own message")
 }
 
-// TestAttachUnconfirmedOnlyWhenTheRequestWasSent: a refused connection never reached the
-// service, so it is a plain failure; a timeout after sending is unconfirmed.
-func TestAttachUnconfirmedOnlyWhenTheRequestWasSent(t *testing.T) {
-	c, err := NewClients(Config{APIURL: "http://127.0.0.1:9", LFXToken: testToken, Timeout: time.Second}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	require.NoError(t, err)
-	SetClients(c)
-	t.Cleanup(func() { SetClients(nil) })
-	res, _, err := handleAttachAudienceLists(context.Background(), nil, AttachAudienceListsArgs{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", Confirm: true})
-	require.NoError(t, err)
-	assert.True(t, res.IsError)
-	assert.Contains(t, textOf(t, res), "unreachable")
-	assert.NotContains(t, textOf(t, res), "not confirmed")
+// TestAttachTransportFailuresAreUnconfirmed: whether a request reached the service cannot be
+// told reliably from the client, so no transport failure on a confirmed attach is ever reported as
+// "nothing happened" or as "it was sent": each is unconfirmed, and the attach is safe to repeat.
+func TestAttachTransportFailuresAreUnconfirmed(t *testing.T) {
+	args := AttachAudienceListsArgs{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", Confirm: true}
+	check := func(t *testing.T, res *mcp.CallToolResult) {
+		t.Helper()
+		assert.True(t, res.IsError)
+		msg := textOf(t, res)
+		assert.Contains(t, msg, "may or may not have been recorded")
+		assert.Contains(t, msg, "safe to retry")
+	}
 
-	slow := newFakeService(t, map[string]http.HandlerFunc{
-		"POST /projects/tlf/audience-builder/attach-existing": func(w http.ResponseWriter, r *http.Request) {
-			select {
-			case <-r.Context().Done():
-			case <-time.After(2 * time.Second):
-			}
-		},
+	t.Run("refused connection", func(t *testing.T) {
+		c, err := NewClients(Config{APIURL: "http://127.0.0.1:9", LFXToken: testToken, Timeout: time.Second}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+		require.NoError(t, err)
+		SetClients(c)
+		t.Cleanup(func() { SetClients(nil) })
+		res, _, err := handleAttachAudienceLists(context.Background(), nil, args)
+		require.NoError(t, err)
+		check(t, res)
 	})
-	slow.install(50 * time.Millisecond)
-	res, _, err = handleAttachAudienceLists(context.Background(), nil, AttachAudienceListsArgs{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", Confirm: true})
-	require.NoError(t, err)
-	assert.Contains(t, textOf(t, res), "not confirmed")
-}
-
-// TestAttachCancelledBeforeSendingIsAPlainFailure: a call cancelled before the request was
-// written did nothing, so it must not be reported as possibly recorded. Whether the request was
-// written comes from the transport's own trace, not from the error's shape.
-func TestAttachCancelledBeforeSendingIsAPlainFailure(t *testing.T) {
-	f := newFakeService(t, map[string]http.HandlerFunc{
-		"POST /projects/tlf/audience-builder/attach-existing": func(w http.ResponseWriter, _ *http.Request) {
-			t.Error("a pre-cancelled call must not reach the service")
-		},
+	t.Run("cancelled before sending", func(t *testing.T) {
+		f := newFakeService(t, map[string]http.HandlerFunc{
+			"POST /projects/tlf/audience-builder/attach-existing": func(http.ResponseWriter, *http.Request) {},
+		})
+		f.install(0)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		res, _, err := handleAttachAudienceLists(ctx, nil, args)
+		require.NoError(t, err)
+		check(t, res)
 	})
-	f.install(0)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	res, _, err := handleAttachAudienceLists(ctx, nil, AttachAudienceListsArgs{ProjectID: "tlf", BriefID: "b-1", MasterListID: "101", Confirm: true})
-	require.NoError(t, err)
-	assert.True(t, res.IsError)
-	assert.NotContains(t, textOf(t, res), "not confirmed")
+	t.Run("timeout after sending", func(t *testing.T) {
+		slow := newFakeService(t, map[string]http.HandlerFunc{
+			"POST /projects/tlf/audience-builder/attach-existing": func(_ http.ResponseWriter, r *http.Request) {
+				select {
+				case <-r.Context().Done():
+				case <-time.After(2 * time.Second):
+				}
+			},
+		})
+		slow.install(50 * time.Millisecond)
+		res, _, err := handleAttachAudienceLists(context.Background(), nil, args)
+		require.NoError(t, err)
+		check(t, res)
+	})
 }

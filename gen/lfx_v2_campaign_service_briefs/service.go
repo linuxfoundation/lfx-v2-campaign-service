@@ -1118,6 +1118,32 @@ type Service interface {
 	// Read a wizard session's current phase, plan and draft references — enough to
 	// rehydrate the UI after a reload or a pod change.
 	GetWizardSession(context.Context, *GetWizardSessionPayload) (res *WizardSession, err error)
+	// Read a brief's email configuration.
+	GetEmailConfiguration(context.Context, *GetEmailConfigurationPayload) (res *EmailConfiguration, err error)
+	// Resolve a brief's email configuration from what the caller states, merged
+	// onto what earlier resolves stated (clear withdraws a statement): inherit
+	// what the template carries, apply the mandatory suppressions, and return what
+	// is still missing as questions with candidates. Reads HubSpot, never writes
+	// it. Any resolve returns the configuration to draft and clears an earlier
+	// approval.
+	ResolveEmailConfiguration(context.Context, *ResolveEmailConfigurationPayload) (res *EmailConfiguration, err error)
+	// Check a brief's email configuration without writing HubSpot: open questions,
+	// the brief's approval, the template and every list readable, no list both
+	// sent to and suppressed, the mandatory suppressions current, and the same
+	// pre-create checks staging runs. Also returns the recipient count and an
+	// advisory audience QA. Passing moves it to validated.
+	ValidateEmailConfiguration(context.Context, *ValidateEmailConfigurationPayload) (res *EmailConfigValidation, err error)
+	// Approve the validated configuration at exactly config_version. The approver
+	// is the caller's token, never a payload field. 409 when the configuration is
+	// not validated or has moved on, the brief is not approved, or the brief's
+	// details changed since resolve.
+	ApproveEmailConfiguration(context.Context, *ApproveEmailConfigurationPayload) (res *EmailConfiguration, err error)
+	// Stage the approved configuration as a HubSpot DRAFT: record the audience
+	// (creating the standing suppression and registrants lists when needed), then
+	// clone the template and apply the sender, subject, copy, footer and lists.
+	// Never sends and never schedules: the schedule is recorded only, and a human
+	// sends in HubSpot. 409 unless approved at config_version.
+	StageEmailConfiguration(context.Context, *StageEmailConfigurationPayload) (res *EmailConfigStaged, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1140,7 +1166,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [46]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session"}
+var MethodNames = [51]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -1294,6 +1320,20 @@ type ApproveBriefPayload struct {
 	BriefID string
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
+}
+
+// ApproveEmailConfigurationPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service approve-email-configuration method.
+type ApproveEmailConfigurationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// The configuration version the caller read; a different current version is
+	// refused with 409
+	ConfigVersion int64
 }
 
 type BadRequestError struct {
@@ -2771,6 +2811,232 @@ type DeleteCreativeAssetPayload struct {
 	AssetID string
 }
 
+type EmailConfigAudienceInput struct {
+	// Who the email goes to
+	Kind *string
+	// Newsletter brand whose subscribers receive it (kind subscribers)
+	NewsletterBrand *string
+	// Event edition with a year, e.g. "Open Source Summit Japan 2026" (kind
+	// registrants)
+	RegistrantsEdition *string
+	// HubSpot list ids to send to: for kind lists, or the id of a candidate chosen
+	// for a list question
+	IncludeListIds []string
+	// HubSpot list names to send to (kind lists); each must match one list
+	IncludeListNames []string
+	// Keep the edition's current registrants out of an event promotion; defaults
+	// on for an event brief before the event
+	SuppressCurrentRegistrants *bool
+	// Further HubSpot lists to exclude, on top of the mandatory set
+	ExtraSuppressionListIds []string
+	// The operator answered the extra-exclusions question, including with none
+	ExtraExclusionsConfirmed *bool
+}
+
+type EmailConfigAudienceResolved struct {
+	Kind               *string
+	NewsletterBrand    *string
+	RegistrantsEdition *string
+	IncludeListIds     []string
+	IncludeListNames   []string
+	// Server-set standard suppressions; cannot be changed by any caller
+	MandatorySuppressionListIds   []string
+	MandatorySuppressionListNames []string
+	SuppressCurrentRegistrants    bool
+	ExtraSuppressionListIds       []string
+	ExtraSuppressionListNames     []string
+	ExtraExclusionsConfirmed      bool
+}
+
+type EmailConfigCandidate struct {
+	// Value to send back in the named field
+	ID string
+	// What to show the operator
+	Label string
+	// Further context, such as a list size or a send date
+	Detail *string
+}
+
+type EmailConfigCopyInput struct {
+	// Subject line
+	Subject *string
+	// Inbox preview text
+	PreviewText *string
+	// Body HTML assembled from generate-email-copy's sections; required for every
+	// email
+	BodyHTML *string
+}
+
+type EmailConfigCopyResolved struct {
+	Subject     *string
+	PreviewText *string
+	BodyHTML    *string
+	// Where the value came from
+	Provenance *string
+}
+
+type EmailConfigCount struct {
+	// True when the union was counted in full
+	Exact bool
+	// Union size. COUNTED only when exact is true; when exact is false this
+	// mirrors estimate (an upper bound), or is 0 when no reliable total exists.
+	// Read `exact` before trusting it.
+	Count int
+	// Upper bound on the union size (the sum of list sizes) when exact is false; 0
+	// when no reliable total exists
+	Estimate int
+	// Why the count is exact or bounded; absent when the count was not requested
+	Reason *string
+}
+
+type EmailConfigFooterInput struct {
+	// "Sent by" organisation on an event email's footer; omit for the standard
+	// footer
+	SentByOrg *string
+}
+
+type EmailConfigFooterResolved struct {
+	// sent_by_org for an event email, keep_template_chrome for a newsletter
+	Mode      *string
+	SentByOrg *string
+	// Where the value came from
+	Provenance *string
+}
+
+type EmailConfigQa struct {
+	// Overall QA verdict
+	Overall  string
+	Findings []string
+}
+
+type EmailConfigQuestion struct {
+	// Input field that answers it, e.g. copy.subject or audience.newsletter_brand
+	Field string
+	// The question to put to the operator, verbatim
+	Question string
+	// Whether validate blocks until it is answered
+	Required bool
+	// Answers to choose from, when the server found several
+	Candidates []*EmailConfigCandidate
+}
+
+type EmailConfigResolved struct {
+	Sender   *EmailConfigSenderResolved
+	Copy     *EmailConfigCopyResolved
+	Audience *EmailConfigAudienceResolved
+	Footer   *EmailConfigFooterResolved
+	Schedule *EmailConfigScheduleResolved
+	Template *EmailConfigTemplateResolved
+}
+
+type EmailConfigScheduleInput struct {
+	// Intended send time, RFC 3339 with an offset. Recorded and shown, never
+	// applied
+	SendAt *string
+	// IANA time zone the operator spoke in, for the summary
+	Timezone *string
+}
+
+type EmailConfigScheduleResolved struct {
+	SendAt   *string
+	Timezone *string
+	// Always true: the schedule is never applied in HubSpot
+	RecordedOnly bool
+}
+
+type EmailConfigSenderInput struct {
+	// Sender name recipients see
+	FromName *string
+	// Reply-to address; HubSpot also shows it as the from address
+	ReplyTo *string
+}
+
+type EmailConfigSenderResolved struct {
+	FromName *string
+	ReplyTo  *string
+	// Where the value came from
+	Provenance *string
+}
+
+// EmailConfigStaged is the result type of the lfx-v2-campaign-service-briefs
+// service stage-email-configuration method.
+type EmailConfigStaged struct {
+	// Campaign-creation job; poll get-job for the draft URL and warnings
+	JobID         string
+	Configuration *EmailConfiguration
+	// What staging did and did not do
+	Note string
+}
+
+type EmailConfigTemplateInput struct {
+	// HubSpot marketing email id to clone; omit to inherit the brand's newest
+	// issue or the event's last send
+	SourceEmailID *string
+}
+
+type EmailConfigTemplateResolved struct {
+	SourceEmailID *string
+	Name          *string
+	// Where the value came from
+	Provenance *string
+}
+
+// EmailConfigValidation is the result type of the
+// lfx-v2-campaign-service-briefs service validate-email-configuration method.
+type EmailConfigValidation struct {
+	// True when nothing blocks approval
+	OK bool
+	// Why it cannot be approved yet; fix each, never by removing a suppression
+	Blocking []string
+	// Distinct recipients across the send lists, before suppressions
+	Count *EmailConfigCount
+	// Audience QA verdict; advisory
+	Qa            *EmailConfigQa
+	Configuration *EmailConfiguration
+}
+
+// EmailConfiguration is the result type of the lfx-v2-campaign-service-briefs
+// service get-email-configuration method.
+type EmailConfiguration struct {
+	// Configuration UUID
+	ID string
+	// Brief UUID
+	BriefID string
+	// Lifecycle position; any resolve returns it to draft
+	Status string
+	// Optimistic-concurrency version; approve and stage must echo the current one
+	Version int64
+	// The operator's own words
+	Instruction *string
+	Config      *EmailConfigResolved
+	// Open questions; validate blocks while a required one is open
+	Missing []*EmailConfigQuestion
+	// Advisory lines to show the operator
+	Warnings []string
+	// One line per decision, for the operator to approve
+	Summary []string
+	// When it was approved
+	ApprovedAt *string
+	// Who approved it, from their token
+	ApprovedBy *string
+	// Campaign-creation job that staged the draft
+	StagedJobID *string
+}
+
+type EmailConfigurationInput struct {
+	// The operator's own words, kept for the record
+	Instruction *string
+	Sender      *EmailConfigSenderInput
+	Copy        *EmailConfigCopyInput
+	Audience    *EmailConfigAudienceInput
+	Footer      *EmailConfigFooterInput
+	Schedule    *EmailConfigScheduleInput
+	Template    *EmailConfigTemplateInput
+	// Input fields to withdraw from what was stated before; applied before the
+	// rest of this input
+	Clear []string
+}
+
 // EmailCopy is the result type of the lfx-v2-campaign-service-briefs service
 // generate-email-copy method.
 type EmailCopy struct {
@@ -3035,6 +3301,17 @@ type GetCreativeAssetPayload struct {
 	BriefID string
 	// Creative asset UUID
 	AssetID string
+}
+
+// GetEmailConfigurationPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-email-configuration method.
+type GetEmailConfigurationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
+	ProjectID string
+	// Brief UUID
+	BriefID string
 }
 
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
@@ -3756,6 +4033,18 @@ type RemoveKeywordTargetingPayload struct {
 	Revision *string
 }
 
+// ResolveEmailConfigurationPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service resolve-email-configuration method.
+type ResolveEmailConfigurationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	Input   *EmailConfigurationInput
+}
+
 type ReusedCampaign struct {
 	// The campaign's status on the platform when it was found, lower-cased: on
 	// LinkedIn active, paused, draft and so on. Absent when the platform did not
@@ -3840,6 +4129,20 @@ type SetWizardSendListPayload struct {
 	SendListIds []string
 	// Lists whose members must not receive the send
 	SuppressionListIds []string
+}
+
+// StageEmailConfigurationPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service stage-email-configuration method.
+type StageEmailConfigurationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// The configuration version the caller read; a different current version is
+	// refused with 409
+	ConfigVersion int64
 }
 
 // StartEmailWizardPlanPayload is the payload type of the
@@ -4091,6 +4394,17 @@ type UploadCreativeAssetPayload struct {
 	// slot (#772), so only a logo-role asset makes a logo slot covered. A
 	// re-upload of the same bytes fills an unset role and never changes a set one.
 	Role *string
+}
+
+// ValidateEmailConfigurationPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service validate-email-configuration method.
+type ValidateEmailConfigurationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
+	ProjectID string
+	// Brief UUID
+	BriefID string
 }
 
 // WizardChat is the result type of the lfx-v2-campaign-service-briefs service

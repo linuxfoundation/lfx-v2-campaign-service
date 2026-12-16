@@ -56,7 +56,7 @@ service versions may differ.
 
 `callTimeout(tool)`: 30s default, `discover_audience_lists` 120s, `preview_audience_count` and
 `describe_audience_lists` 60s, `attach_audience_lists` the whole ceiling (its work grows with the
-editions it names; a timeout is reported as unconfirmed and safe to retry), each capped by the configured
+editions it names), each capped by the configured
 `Timeout`, which is also the `http.Client` hard bound. `Clients.start` opens a `call` holding
 the deadline context and the status pointer; `call.ok(counts...)` logs one INFO line (`tool`,
 `project_id`, `status`, `elapsed_ms`, result counts) and `call.fail(op, err)` one ERROR line
@@ -95,6 +95,26 @@ recorded (the standing list's id in place of the standard set), the standing lis
 was used, and the audience row. The dry-run names are the plain forms; the service may cut and
 tag an edition too long for a HubSpot list name.
 
+## Email configuration tools (`email_config.go`)
+
+Seven tools over the briefs service's email-configuration methods. The input is the service's
+`EmailConfigurationInput` with every field a pointer or a nil-able slice, so an unstated field is
+**not sent** and the service keeps what an earlier resolve stated; `clear` names the fields to
+withdraw (an empty value cannot: the wire drops an empty array and an empty address fails its format). The output flattens the configuration for the operator: sender, subject, send lists
+and suppressions as "name (id)", template, schedule, the `missing[]` questions with candidates,
+warnings and the summary lines.
+
+- `approve_email_configuration` makes no request unless `confirm` is true and `config_version`
+  is at least 1.
+- `stage_email_draft` polls `get-job` every 2s for up to 90s (the call's deadline is 150s) and
+  copies the HubSpot draft URL, warnings and error from the job's `hubspot` result; a job still
+  running when the wait ends is reported with its status and id.
+- `generate_email_copy` assembles `body_html` from the copy sections: an HTML section as it is, a
+  text section as an escaped paragraph, a button as an escaped link. The dispatcher sanitises the
+  body when it stages it.
+- Timeouts: resolve and validate 60s, generate 120s, stage 150s. `DefaultTimeout` (the
+  configured ceiling's default and maximum) is 150s, so stage is never cut short.
+
 ## Tests
 
 `fake_test.go` is an `httptest.Server` keyed `"METHOD /path"` that asserts the test bearer
@@ -116,3 +136,11 @@ reported as a version mismatch. `get_event_registrants` reports an empty list id
 when the service says `will_create`; otherwise HubSpot's search failed and it says so. A failed
 count keeps the list it found and notes the missing count. `attach_audience_lists` refuses a blank
 id in any list argument rather than dropping it.
+
+Any transport failure on a confirmed `attach_audience_lists` -- a refused connection, a call
+cancelled first, a timeout -- is reported as **unconfirmed**: it may or may not have been
+recorded, and the attach is safe to repeat (it re-records the same lists and reuses the standing
+ones). Whether the request reached the service is never claimed either way, because it cannot be
+known reliably from the client: the transport writes on its own goroutine and can finish after
+`Do` returns, and a write that fails partway still sent bytes. An earlier version tracked
+`httptrace` `WroteRequest` for this and raced with that goroutine; it was removed.

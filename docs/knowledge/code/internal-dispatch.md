@@ -6328,3 +6328,18 @@ implements `service.AdStrengthReader`, with `ReadSettings`'s guard order:
 2. A recorded customer that differs from the connection's is refused after the resolve.
 
 Only then is `googleads.GetAdStrength` called. Nothing is persisted.
+
+## Draft sender, STEP 2B (`hubspot_sender.go`)
+
+`hubspotConfig` carries `fromName` and `replyTo`, sent only by the email configuration's stage.
+After the send list is set, `applyDraftSender` writes them with `PatchEmailSettings` (v3 `from`:
+`fromName`, `replyTo`). Nothing configured writes nothing, so every other path keeps the clone
+source's sender. A refused write is the job warning `draftSenderNotSetWarning`, not a failure: the
+draft is already cloned and addressed. The address is never logged, and the two fields are not in
+`hubspotConfigProvenance`, the API-visible snapshot. Not applied to an A/B variant.
+
+`hubspotConfig.expectedAudienceId` / `expectedAudienceVersion` bind a dispatch to one audience
+row: `resolveBuiltAudience` refuses, before any HubSpot write, when the brief's newest built
+HubSpot audience is not that id at that version. The email configuration's stage sends the row its
+attach-existing recorded, so another attach or build between approval and the job cannot change
+the recipients. Unset for every other caller.

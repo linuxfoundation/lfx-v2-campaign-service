@@ -56,7 +56,7 @@ func TestContainer_UploadBudgetIsSharedAndExported(t *testing.T) {
 	require.NotNil(t, cont.UploadBudget, "NewContainer must build the per-pod upload budget")
 
 	s := service.NewBriefService(nil, nil, nil, nil)
-	bindBriefLiveBackends(s, cont.UploadBudget, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	bindBriefLiveBackends(s, cont.UploadBudget, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	assert.True(t, s.SharesUploadBudget(cont.UploadBudget),
 		"the decode reserver must charge the container's UploadBudget, not a budget of its own")
 

@@ -8849,6 +8849,1241 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/email-config:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-email-configuration lfx-v2-campaign-service-briefs
+            description: Read a brief's email configuration.
+            operationId: lfx-v2-campaign-service-briefs#get-email-configuration
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                  required: true
+                  schema:
+                    type: string
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                    example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 26d3e23c-317e-4489-b2dd-ac981acab9f5
+                    format: uuid
+                  example: 26d3e23c-317e-4489-b2dd-ac981acab9f5
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EmailConfiguration'
+                            example:
+                                approved_at: "1996-07-14T22:12:10Z"
+                                approved_by: Et ab nihil ut dolores.
+                                brief_id: aeeb78b0-1a87-4851-9831-611c68fbf0e7
+                                config:
+                                    audience:
+                                        extra_exclusions_confirmed: true
+                                        extra_suppression_list_ids:
+                                            - Sed architecto.
+                                            - Et ipsam tempora eum.
+                                        extra_suppression_list_names:
+                                            - Nesciunt consequatur quasi.
+                                            - Deserunt alias.
+                                            - Est alias laudantium qui vel.
+                                            - Nihil nostrum.
+                                        include_list_ids:
+                                            - Quae voluptatum modi magni voluptate.
+                                            - Reiciendis dolorum deleniti.
+                                        include_list_names:
+                                            - Ut dolorum.
+                                            - Sunt sed id.
+                                        kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                                        mandatory_suppression_list_ids:
+                                            - Perferendis dolorem velit tempore commodi sunt sunt.
+                                            - Dolorum expedita temporibus.
+                                        mandatory_suppression_list_names:
+                                            - Est et totam et qui eos rem.
+                                            - Nisi quo sint quasi.
+                                            - Iure odio.
+                                        newsletter_brand: Occaecati porro.
+                                        registrants_edition: Cumque sit.
+                                        suppress_current_registrants: true
+                                    copy:
+                                        body_html: Animi non ut eos qui quam veniam.
+                                        preview_text: Doloribus voluptatem iure nam odit quod.
+                                        provenance: given
+                                        subject: Ea beatae exercitationem id deserunt autem.
+                                    footer:
+                                        mode: Ut autem.
+                                        provenance: default
+                                        sent_by_org: Consequatur velit.
+                                    schedule:
+                                        recorded_only: false
+                                        send_at: Alias et doloribus maxime at.
+                                        timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                                    sender:
+                                        from_name: Animi qui impedit blanditiis illum recusandae.
+                                        provenance: given
+                                        reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                                    template:
+                                        name: Et accusamus.
+                                        provenance: inherited
+                                        source_email_id: Vel corporis voluptatum natus aut atque.
+                                id: 5678ed29-ba46-4733-a51d-08d89d4e39f0
+                                instruction: Odio facilis qui quod temporibus et.
+                                missing:
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                staged_job_id: 78557670-202d-4846-a60b-0964c88c6e9a
+                                status: draft
+                                summary:
+                                    - Repellat reiciendis.
+                                    - Non deleniti.
+                                    - Magnam atque odit qui minima.
+                                    - Maxime fugiat culpa.
+                                version: 7401346572124400866
+                                warnings:
+                                    - Voluptas sapiente.
+                                    - Voluptas sunt ratione consequuntur.
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/email-config/approve:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: approve-email-configuration lfx-v2-campaign-service-briefs
+            description: Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on, the brief is not approved, or the brief's details changed since resolve.
+            operationId: lfx-v2-campaign-service-briefs#approve-email-configuration
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                  required: true
+                  schema:
+                    type: string
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                    example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 6b69e56f-da37-4825-aa72-b878abd4ebbb
+                    format: uuid
+                  example: 6b69e56f-da37-4825-aa72-b878abd4ebbb
+            requestBody:
+                description: Request body for approve-email-configuration.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ApproveEmailConfigurationRequestBody'
+                        example:
+                            config_version: 6665168694968495683
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EmailConfiguration'
+                            example:
+                                approved_at: "2002-12-31T09:34:22Z"
+                                approved_by: Architecto neque.
+                                brief_id: 26bc52f3-44ad-48fc-b059-4e9f4f51e28f
+                                config:
+                                    audience:
+                                        extra_exclusions_confirmed: true
+                                        extra_suppression_list_ids:
+                                            - Sed architecto.
+                                            - Et ipsam tempora eum.
+                                        extra_suppression_list_names:
+                                            - Nesciunt consequatur quasi.
+                                            - Deserunt alias.
+                                            - Est alias laudantium qui vel.
+                                            - Nihil nostrum.
+                                        include_list_ids:
+                                            - Quae voluptatum modi magni voluptate.
+                                            - Reiciendis dolorum deleniti.
+                                        include_list_names:
+                                            - Ut dolorum.
+                                            - Sunt sed id.
+                                        kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                                        mandatory_suppression_list_ids:
+                                            - Perferendis dolorem velit tempore commodi sunt sunt.
+                                            - Dolorum expedita temporibus.
+                                        mandatory_suppression_list_names:
+                                            - Est et totam et qui eos rem.
+                                            - Nisi quo sint quasi.
+                                            - Iure odio.
+                                        newsletter_brand: Occaecati porro.
+                                        registrants_edition: Cumque sit.
+                                        suppress_current_registrants: true
+                                    copy:
+                                        body_html: Animi non ut eos qui quam veniam.
+                                        preview_text: Doloribus voluptatem iure nam odit quod.
+                                        provenance: given
+                                        subject: Ea beatae exercitationem id deserunt autem.
+                                    footer:
+                                        mode: Ut autem.
+                                        provenance: default
+                                        sent_by_org: Consequatur velit.
+                                    schedule:
+                                        recorded_only: false
+                                        send_at: Alias et doloribus maxime at.
+                                        timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                                    sender:
+                                        from_name: Animi qui impedit blanditiis illum recusandae.
+                                        provenance: given
+                                        reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                                    template:
+                                        name: Et accusamus.
+                                        provenance: inherited
+                                        source_email_id: Vel corporis voluptatum natus aut atque.
+                                id: 7a325837-fd4c-4e6f-815f-c7b84b6731d6
+                                instruction: A ea.
+                                missing:
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                staged_job_id: 7e049903-d7e9-4835-80c4-38c00937ebc3
+                                status: validated
+                                summary:
+                                    - Culpa iste.
+                                    - Quo eos.
+                                    - Ut illum et eum illum repellat.
+                                version: 3992948591644677279
+                                warnings:
+                                    - Qui repellendus quae.
+                                    - Eos non corrupti accusamus enim.
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/email-config/resolve:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: resolve-email-configuration lfx-v2-campaign-service-briefs
+            description: 'Resolve a brief''s email configuration from what the caller states, merged onto what earlier resolves stated (clear withdraws a statement): inherit what the template carries, apply the mandatory suppressions, and return what is still missing as questions with candidates. Reads HubSpot, never writes it. Any resolve returns the configuration to draft and clears an earlier approval.'
+            operationId: lfx-v2-campaign-service-briefs#resolve-email-configuration
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                  required: true
+                  schema:
+                    type: string
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                    example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 15a816fb-0ba3-44e2-bb7a-598735566fb0
+                    format: uuid
+                  example: 15a816fb-0ba3-44e2-bb7a-598735566fb0
+            requestBody:
+                description: Request body for resolve-email-configuration.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EmailConfigurationInput'
+                        example:
+                            audience:
+                                extra_exclusions_confirmed: true
+                                extra_suppression_list_ids:
+                                    - fzy
+                                    - rox
+                                    - y3g
+                                include_list_ids:
+                                    - m7o
+                                    - 63m
+                                    - 4uz
+                                include_list_names:
+                                    - 81p
+                                    - 98d
+                                    - daa
+                                kind: subscribers
+                                newsletter_brand: oy7
+                                registrants_edition: lxp
+                                suppress_current_registrants: false
+                            clear:
+                                - sender.reply_to
+                                - copy.preview_text
+                                - sender.reply_to
+                            copy:
+                                body_html: v8c
+                                preview_text: hjf
+                                subject: afo
+                            footer:
+                                sent_by_org: ohn
+                            instruction: 0qo
+                            schedule:
+                                send_at: "1997-10-02T21:05:58Z"
+                                timezone: ut2
+                            sender:
+                                from_name: 7v7
+                                reply_to: theron_ortiz@wuckert.name
+                            template:
+                                source_email_id: nh1
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EmailConfiguration'
+                            example:
+                                approved_at: "1987-01-19T14:22:40Z"
+                                approved_by: Quia tempora unde consequatur facilis autem.
+                                brief_id: e4e800f7-351c-4cec-964d-314742d13705
+                                config:
+                                    audience:
+                                        extra_exclusions_confirmed: true
+                                        extra_suppression_list_ids:
+                                            - Sed architecto.
+                                            - Et ipsam tempora eum.
+                                        extra_suppression_list_names:
+                                            - Nesciunt consequatur quasi.
+                                            - Deserunt alias.
+                                            - Est alias laudantium qui vel.
+                                            - Nihil nostrum.
+                                        include_list_ids:
+                                            - Quae voluptatum modi magni voluptate.
+                                            - Reiciendis dolorum deleniti.
+                                        include_list_names:
+                                            - Ut dolorum.
+                                            - Sunt sed id.
+                                        kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                                        mandatory_suppression_list_ids:
+                                            - Perferendis dolorem velit tempore commodi sunt sunt.
+                                            - Dolorum expedita temporibus.
+                                        mandatory_suppression_list_names:
+                                            - Est et totam et qui eos rem.
+                                            - Nisi quo sint quasi.
+                                            - Iure odio.
+                                        newsletter_brand: Occaecati porro.
+                                        registrants_edition: Cumque sit.
+                                        suppress_current_registrants: true
+                                    copy:
+                                        body_html: Animi non ut eos qui quam veniam.
+                                        preview_text: Doloribus voluptatem iure nam odit quod.
+                                        provenance: given
+                                        subject: Ea beatae exercitationem id deserunt autem.
+                                    footer:
+                                        mode: Ut autem.
+                                        provenance: default
+                                        sent_by_org: Consequatur velit.
+                                    schedule:
+                                        recorded_only: false
+                                        send_at: Alias et doloribus maxime at.
+                                        timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                                    sender:
+                                        from_name: Animi qui impedit blanditiis illum recusandae.
+                                        provenance: given
+                                        reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                                    template:
+                                        name: Et accusamus.
+                                        provenance: inherited
+                                        source_email_id: Vel corporis voluptatum natus aut atque.
+                                id: 07daa482-21f6-4389-a146-7bc5a6c7e1b9
+                                instruction: Quia repellat consequatur.
+                                missing:
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                    - candidates:
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                        - detail: Nihil ducimus.
+                                          id: Adipisci minus hic commodi et amet.
+                                          label: Sit ratione hic nam.
+                                      field: Suscipit aut qui et.
+                                      question: Quo aut magni adipisci minus maxime.
+                                      required: true
+                                staged_job_id: 25815185-5df8-4a4a-8b4d-e336ee2325bf
+                                status: staged
+                                summary:
+                                    - Repudiandae id aut quia necessitatibus quia.
+                                    - Quidem fugiat.
+                                    - Voluptas eaque quia nobis incidunt consequatur.
+                                    - Quaerat aspernatur exercitationem unde qui perferendis.
+                                version: 5004507051086785191
+                                warnings:
+                                    - Tenetur placeat ut veritatis atque rem aut.
+                                    - Autem sed sunt dolorem dolorem.
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/email-config/stage:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: stage-email-configuration lfx-v2-campaign-service-briefs
+            description: 'Stage the approved configuration as a HubSpot DRAFT: record the audience (creating the standing suppression and registrants lists when needed), then clone the template and apply the sender, subject, copy, footer and lists. Never sends and never schedules: the schedule is recorded only, and a human sends in HubSpot. 409 unless approved at config_version.'
+            operationId: lfx-v2-campaign-service-briefs#stage-email-configuration
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                  required: true
+                  schema:
+                    type: string
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                    example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: f68922d7-c741-411d-a81f-01f4b40484f9
+                    format: uuid
+                  example: f68922d7-c741-411d-a81f-01f4b40484f9
+            requestBody:
+                description: Request body for stage-email-configuration.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ApproveEmailConfigurationRequestBody'
+                        example:
+                            config_version: 889319542101893599
+            responses:
+                "202":
+                    description: Accepted response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EmailConfigStaged'
+                            example:
+                                configuration:
+                                    approved_at: "1988-12-08T20:27:00Z"
+                                    approved_by: Voluptate et voluptatem fugit sint harum itaque.
+                                    brief_id: 8f27562e-73c9-415a-bc5f-2b0b45692a28
+                                    config:
+                                        audience:
+                                            extra_exclusions_confirmed: true
+                                            extra_suppression_list_ids:
+                                                - Sed architecto.
+                                                - Et ipsam tempora eum.
+                                            extra_suppression_list_names:
+                                                - Nesciunt consequatur quasi.
+                                                - Deserunt alias.
+                                                - Est alias laudantium qui vel.
+                                                - Nihil nostrum.
+                                            include_list_ids:
+                                                - Quae voluptatum modi magni voluptate.
+                                                - Reiciendis dolorum deleniti.
+                                            include_list_names:
+                                                - Ut dolorum.
+                                                - Sunt sed id.
+                                            kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                                            mandatory_suppression_list_ids:
+                                                - Perferendis dolorem velit tempore commodi sunt sunt.
+                                                - Dolorum expedita temporibus.
+                                            mandatory_suppression_list_names:
+                                                - Est et totam et qui eos rem.
+                                                - Nisi quo sint quasi.
+                                                - Iure odio.
+                                            newsletter_brand: Occaecati porro.
+                                            registrants_edition: Cumque sit.
+                                            suppress_current_registrants: true
+                                        copy:
+                                            body_html: Animi non ut eos qui quam veniam.
+                                            preview_text: Doloribus voluptatem iure nam odit quod.
+                                            provenance: given
+                                            subject: Ea beatae exercitationem id deserunt autem.
+                                        footer:
+                                            mode: Ut autem.
+                                            provenance: default
+                                            sent_by_org: Consequatur velit.
+                                        schedule:
+                                            recorded_only: false
+                                            send_at: Alias et doloribus maxime at.
+                                            timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                                        sender:
+                                            from_name: Animi qui impedit blanditiis illum recusandae.
+                                            provenance: given
+                                            reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                                        template:
+                                            name: Et accusamus.
+                                            provenance: inherited
+                                            source_email_id: Vel corporis voluptatum natus aut atque.
+                                    id: 009e310c-387c-48d9-af57-899f581632d0
+                                    instruction: Iste qui tenetur dolores cum.
+                                    missing:
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                    staged_job_id: 0cb9bb28-dc6d-45e2-ae74-b4c3a3e194a9
+                                    status: validated
+                                    summary:
+                                        - Ea voluptatem omnis.
+                                        - Atque modi in sequi.
+                                    version: 1999838850931079505
+                                    warnings:
+                                        - Non voluptas inventore sed veritatis accusamus.
+                                        - In tempora enim id rem.
+                                        - Soluta modi ipsam reprehenderit quasi.
+                                job_id: 654aabd4-0d19-4b98-81f4-5f336f1eefd3
+                                note: Harum doloremque adipisci est id dolore ut.
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/email-config/validate:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: validate-email-configuration lfx-v2-campaign-service-briefs
+            description: 'Check a brief''s email configuration without writing HubSpot: open questions, the brief''s approval, the template and every list readable, no list both sent to and suppressed, the mandatory suppressions current, and the same pre-create checks staging runs. Also returns the recipient count and an advisory audience QA. Passing moves it to validated.'
+            operationId: lfx-v2-campaign-service-briefs#validate-email-configuration
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                  required: true
+                  schema:
+                    type: string
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                    example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 86a585b6-1cfd-410d-bae1-3e7689d10484
+                    format: uuid
+                  example: 86a585b6-1cfd-410d-bae1-3e7689d10484
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EmailConfigValidation'
+                            example:
+                                blocking:
+                                    - Consequatur a officia mollitia aut eaque.
+                                    - Sapiente cum deleniti nihil et quia.
+                                configuration:
+                                    approved_at: "1988-12-08T20:27:00Z"
+                                    approved_by: Voluptate et voluptatem fugit sint harum itaque.
+                                    brief_id: 8f27562e-73c9-415a-bc5f-2b0b45692a28
+                                    config:
+                                        audience:
+                                            extra_exclusions_confirmed: true
+                                            extra_suppression_list_ids:
+                                                - Sed architecto.
+                                                - Et ipsam tempora eum.
+                                            extra_suppression_list_names:
+                                                - Nesciunt consequatur quasi.
+                                                - Deserunt alias.
+                                                - Est alias laudantium qui vel.
+                                                - Nihil nostrum.
+                                            include_list_ids:
+                                                - Quae voluptatum modi magni voluptate.
+                                                - Reiciendis dolorum deleniti.
+                                            include_list_names:
+                                                - Ut dolorum.
+                                                - Sunt sed id.
+                                            kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                                            mandatory_suppression_list_ids:
+                                                - Perferendis dolorem velit tempore commodi sunt sunt.
+                                                - Dolorum expedita temporibus.
+                                            mandatory_suppression_list_names:
+                                                - Est et totam et qui eos rem.
+                                                - Nisi quo sint quasi.
+                                                - Iure odio.
+                                            newsletter_brand: Occaecati porro.
+                                            registrants_edition: Cumque sit.
+                                            suppress_current_registrants: true
+                                        copy:
+                                            body_html: Animi non ut eos qui quam veniam.
+                                            preview_text: Doloribus voluptatem iure nam odit quod.
+                                            provenance: given
+                                            subject: Ea beatae exercitationem id deserunt autem.
+                                        footer:
+                                            mode: Ut autem.
+                                            provenance: default
+                                            sent_by_org: Consequatur velit.
+                                        schedule:
+                                            recorded_only: false
+                                            send_at: Alias et doloribus maxime at.
+                                            timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                                        sender:
+                                            from_name: Animi qui impedit blanditiis illum recusandae.
+                                            provenance: given
+                                            reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                                        template:
+                                            name: Et accusamus.
+                                            provenance: inherited
+                                            source_email_id: Vel corporis voluptatum natus aut atque.
+                                    id: 009e310c-387c-48d9-af57-899f581632d0
+                                    instruction: Iste qui tenetur dolores cum.
+                                    missing:
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                        - candidates:
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                            - detail: Nihil ducimus.
+                                              id: Adipisci minus hic commodi et amet.
+                                              label: Sit ratione hic nam.
+                                          field: Suscipit aut qui et.
+                                          question: Quo aut magni adipisci minus maxime.
+                                          required: true
+                                    staged_job_id: 0cb9bb28-dc6d-45e2-ae74-b4c3a3e194a9
+                                    status: validated
+                                    summary:
+                                        - Ea voluptatem omnis.
+                                        - Atque modi in sequi.
+                                    version: 1999838850931079505
+                                    warnings:
+                                        - Non voluptas inventore sed veritatis accusamus.
+                                        - In tempora enim id rem.
+                                        - Soluta modi ipsam reprehenderit quasi.
+                                count:
+                                    count: 1787547393723460060
+                                    estimate: 2191482897428097789
+                                    exact: true
+                                    reason: Consequatur dolor deserunt.
+                                ok: true
+                                qa:
+                                    findings:
+                                        - Magnam sequi incidunt repellendus provident.
+                                        - Quia libero.
+                                    overall: NEEDS VERIFY
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/email-copy:
         post:
             tags:
@@ -22174,6 +23409,20 @@ components:
                       criterion_id: "305729261"
             required:
                 - actions
+        ApproveEmailConfigurationRequestBody:
+            type: object
+            properties:
+                config_version:
+                    type: integer
+                    description: The configuration version the caller read; a different current version is refused with 409
+                    example: 6665168694968495683
+                    format: int64
+                    minimum: 1
+            description: Request body for approve-email-configuration.
+            example:
+                config_version: 6665168694968495683
+            required:
+                - config_version
         AttachExistingAudienceRequestBody:
             type: object
             properties:
@@ -26827,6 +28076,1195 @@ components:
                 event_url: https://events.linuxfoundation.org/kubecon-europe/
             required:
                 - event_url
+        EmailConfigAudienceInput:
+            type: object
+            properties:
+                extra_exclusions_confirmed:
+                    type: boolean
+                    description: The operator answered the extra-exclusions question, including with none
+                    example: true
+                extra_suppression_list_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: fzy
+                        maxLength: 200
+                    description: Further HubSpot lists to exclude, on top of the mandatory set
+                    example:
+                        - fzy
+                        - rox
+                        - y3g
+                    maxItems: 50
+                include_list_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: m7o
+                        maxLength: 200
+                    description: 'HubSpot list ids to send to: for kind lists, or the id of a candidate chosen for a list question'
+                    example:
+                        - m7o
+                        - 63m
+                        - 4uz
+                    maxItems: 50
+                include_list_names:
+                    type: array
+                    items:
+                        type: string
+                        example: 81p
+                        maxLength: 200
+                    description: HubSpot list names to send to (kind lists); each must match one list
+                    example:
+                        - 81p
+                        - 98d
+                        - daa
+                    maxItems: 10
+                kind:
+                    type: string
+                    description: Who the email goes to
+                    example: subscribers
+                    enum:
+                        - subscribers
+                        - registrants
+                        - lists
+                newsletter_brand:
+                    type: string
+                    description: Newsletter brand whose subscribers receive it (kind subscribers)
+                    example: oy7
+                    maxLength: 200
+                registrants_edition:
+                    type: string
+                    description: Event edition with a year, e.g. "Open Source Summit Japan 2026" (kind registrants)
+                    example: lxp
+                    maxLength: 200
+                suppress_current_registrants:
+                    type: boolean
+                    description: Keep the edition's current registrants out of an event promotion; defaults on for an event brief before the event
+                    example: false
+            example:
+                extra_exclusions_confirmed: true
+                extra_suppression_list_ids:
+                    - fzy
+                    - rox
+                    - y3g
+                include_list_ids:
+                    - m7o
+                    - 63m
+                    - 4uz
+                include_list_names:
+                    - 81p
+                    - 98d
+                    - daa
+                kind: subscribers
+                newsletter_brand: oy7
+                registrants_edition: lxp
+                suppress_current_registrants: false
+        EmailConfigAudienceResolved:
+            type: object
+            properties:
+                extra_exclusions_confirmed:
+                    type: boolean
+                    example: true
+                extra_suppression_list_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: Sed architecto.
+                    example:
+                        - Sed architecto.
+                        - Et ipsam tempora eum.
+                extra_suppression_list_names:
+                    type: array
+                    items:
+                        type: string
+                        example: Nesciunt consequatur quasi.
+                    example:
+                        - Nesciunt consequatur quasi.
+                        - Deserunt alias.
+                        - Est alias laudantium qui vel.
+                        - Nihil nostrum.
+                include_list_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: Quae voluptatum modi magni voluptate.
+                    example:
+                        - Quae voluptatum modi magni voluptate.
+                        - Reiciendis dolorum deleniti.
+                include_list_names:
+                    type: array
+                    items:
+                        type: string
+                        example: Ut dolorum.
+                    example:
+                        - Ut dolorum.
+                        - Sunt sed id.
+                kind:
+                    type: string
+                    example: Mollitia sint aut nostrum ut eligendi dignissimos.
+                mandatory_suppression_list_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: Perferendis dolorem velit tempore commodi sunt sunt.
+                    description: Server-set standard suppressions; cannot be changed by any caller
+                    example:
+                        - Perferendis dolorem velit tempore commodi sunt sunt.
+                        - Dolorum expedita temporibus.
+                mandatory_suppression_list_names:
+                    type: array
+                    items:
+                        type: string
+                        example: Est et totam et qui eos rem.
+                    example:
+                        - Est et totam et qui eos rem.
+                        - Nisi quo sint quasi.
+                        - Iure odio.
+                newsletter_brand:
+                    type: string
+                    example: Occaecati porro.
+                registrants_edition:
+                    type: string
+                    example: Cumque sit.
+                suppress_current_registrants:
+                    type: boolean
+                    example: true
+            example:
+                extra_exclusions_confirmed: true
+                extra_suppression_list_ids:
+                    - Sed architecto.
+                    - Et ipsam tempora eum.
+                extra_suppression_list_names:
+                    - Nesciunt consequatur quasi.
+                    - Deserunt alias.
+                    - Est alias laudantium qui vel.
+                    - Nihil nostrum.
+                include_list_ids:
+                    - Quae voluptatum modi magni voluptate.
+                    - Reiciendis dolorum deleniti.
+                include_list_names:
+                    - Ut dolorum.
+                    - Sunt sed id.
+                kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                mandatory_suppression_list_ids:
+                    - Perferendis dolorem velit tempore commodi sunt sunt.
+                    - Dolorum expedita temporibus.
+                mandatory_suppression_list_names:
+                    - Est et totam et qui eos rem.
+                    - Nisi quo sint quasi.
+                    - Iure odio.
+                newsletter_brand: Occaecati porro.
+                registrants_edition: Cumque sit.
+                suppress_current_registrants: true
+            required:
+                - suppress_current_registrants
+                - extra_exclusions_confirmed
+        EmailConfigCandidate:
+            type: object
+            properties:
+                detail:
+                    type: string
+                    description: Further context, such as a list size or a send date
+                    example: Nihil ducimus.
+                id:
+                    type: string
+                    description: Value to send back in the named field
+                    example: Adipisci minus hic commodi et amet.
+                label:
+                    type: string
+                    description: What to show the operator
+                    example: Sit ratione hic nam.
+            example:
+                detail: Nihil ducimus.
+                id: Adipisci minus hic commodi et amet.
+                label: Sit ratione hic nam.
+            required:
+                - id
+                - label
+        EmailConfigCopyInput:
+            type: object
+            properties:
+                body_html:
+                    type: string
+                    description: Body HTML assembled from generate-email-copy's sections; required for every email
+                    example: v8c
+                    maxLength: 200000
+                preview_text:
+                    type: string
+                    description: Inbox preview text
+                    example: hjf
+                    maxLength: 512
+                subject:
+                    type: string
+                    description: Subject line
+                    example: afo
+                    maxLength: 512
+            example:
+                body_html: v8c
+                preview_text: hjf
+                subject: afo
+        EmailConfigCopyResolved:
+            type: object
+            properties:
+                body_html:
+                    type: string
+                    example: Animi non ut eos qui quam veniam.
+                preview_text:
+                    type: string
+                    example: Doloribus voluptatem iure nam odit quod.
+                provenance:
+                    type: string
+                    description: Where the value came from
+                    example: given
+                    enum:
+                        - given
+                        - inherited
+                        - default
+                subject:
+                    type: string
+                    example: Ea beatae exercitationem id deserunt autem.
+            example:
+                body_html: Animi non ut eos qui quam veniam.
+                preview_text: Doloribus voluptatem iure nam odit quod.
+                provenance: given
+                subject: Ea beatae exercitationem id deserunt autem.
+        EmailConfigCount:
+            type: object
+            properties:
+                count:
+                    type: integer
+                    description: Union size. COUNTED only when exact is true; when exact is false this mirrors estimate (an upper bound), or is 0 when no reliable total exists. Read `exact` before trusting it.
+                    example: 1787547393723460060
+                    format: int64
+                estimate:
+                    type: integer
+                    description: Upper bound on the union size (the sum of list sizes) when exact is false; 0 when no reliable total exists
+                    example: 2191482897428097789
+                    format: int64
+                exact:
+                    type: boolean
+                    description: True when the union was counted in full
+                    example: true
+                reason:
+                    type: string
+                    description: Why the count is exact or bounded; absent when the count was not requested
+                    example: Consequatur dolor deserunt.
+            example:
+                count: 1787547393723460060
+                estimate: 2191482897428097789
+                exact: true
+                reason: Consequatur dolor deserunt.
+            required:
+                - exact
+                - count
+                - estimate
+        EmailConfigFooterInput:
+            type: object
+            properties:
+                sent_by_org:
+                    type: string
+                    description: '"Sent by" organisation on an event email''s footer; omit for the standard footer'
+                    example: ohn
+                    maxLength: 256
+            example:
+                sent_by_org: ohn
+        EmailConfigFooterResolved:
+            type: object
+            properties:
+                mode:
+                    type: string
+                    description: sent_by_org for an event email, keep_template_chrome for a newsletter
+                    example: Ut autem.
+                provenance:
+                    type: string
+                    description: Where the value came from
+                    example: default
+                    enum:
+                        - given
+                        - inherited
+                        - default
+                sent_by_org:
+                    type: string
+                    example: Consequatur velit.
+            example:
+                mode: Ut autem.
+                provenance: default
+                sent_by_org: Consequatur velit.
+        EmailConfigQa:
+            type: object
+            properties:
+                findings:
+                    type: array
+                    items:
+                        type: string
+                        example: Magnam sequi incidunt repellendus provident.
+                    example:
+                        - Magnam sequi incidunt repellendus provident.
+                        - Quia libero.
+                overall:
+                    type: string
+                    description: Overall QA verdict
+                    example: NEEDS VERIFY
+                    enum:
+                        - PASS
+                        - NEEDS VERIFY
+                        - FAIL
+            example:
+                findings:
+                    - Magnam sequi incidunt repellendus provident.
+                    - Quia libero.
+                overall: NEEDS VERIFY
+            required:
+                - overall
+        EmailConfigQuestion:
+            type: object
+            properties:
+                candidates:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EmailConfigCandidate'
+                    description: Answers to choose from, when the server found several
+                    example:
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                field:
+                    type: string
+                    description: Input field that answers it, e.g. copy.subject or audience.newsletter_brand
+                    example: Suscipit aut qui et.
+                question:
+                    type: string
+                    description: The question to put to the operator, verbatim
+                    example: Quo aut magni adipisci minus maxime.
+                required:
+                    type: boolean
+                    description: Whether validate blocks until it is answered
+                    example: true
+            example:
+                candidates:
+                    - detail: Nihil ducimus.
+                      id: Adipisci minus hic commodi et amet.
+                      label: Sit ratione hic nam.
+                    - detail: Nihil ducimus.
+                      id: Adipisci minus hic commodi et amet.
+                      label: Sit ratione hic nam.
+                    - detail: Nihil ducimus.
+                      id: Adipisci minus hic commodi et amet.
+                      label: Sit ratione hic nam.
+                    - detail: Nihil ducimus.
+                      id: Adipisci minus hic commodi et amet.
+                      label: Sit ratione hic nam.
+                field: Suscipit aut qui et.
+                question: Quo aut magni adipisci minus maxime.
+                required: true
+            required:
+                - field
+                - question
+                - required
+        EmailConfigResolved:
+            type: object
+            properties:
+                audience:
+                    $ref: '#/components/schemas/EmailConfigAudienceResolved'
+                copy:
+                    $ref: '#/components/schemas/EmailConfigCopyResolved'
+                footer:
+                    $ref: '#/components/schemas/EmailConfigFooterResolved'
+                schedule:
+                    $ref: '#/components/schemas/EmailConfigScheduleResolved'
+                sender:
+                    $ref: '#/components/schemas/EmailConfigSenderResolved'
+                template:
+                    $ref: '#/components/schemas/EmailConfigTemplateResolved'
+            example:
+                audience:
+                    extra_exclusions_confirmed: true
+                    extra_suppression_list_ids:
+                        - Sed architecto.
+                        - Et ipsam tempora eum.
+                    extra_suppression_list_names:
+                        - Nesciunt consequatur quasi.
+                        - Deserunt alias.
+                        - Est alias laudantium qui vel.
+                        - Nihil nostrum.
+                    include_list_ids:
+                        - Quae voluptatum modi magni voluptate.
+                        - Reiciendis dolorum deleniti.
+                    include_list_names:
+                        - Ut dolorum.
+                        - Sunt sed id.
+                    kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                    mandatory_suppression_list_ids:
+                        - Perferendis dolorem velit tempore commodi sunt sunt.
+                        - Dolorum expedita temporibus.
+                    mandatory_suppression_list_names:
+                        - Est et totam et qui eos rem.
+                        - Nisi quo sint quasi.
+                        - Iure odio.
+                    newsletter_brand: Occaecati porro.
+                    registrants_edition: Cumque sit.
+                    suppress_current_registrants: true
+                copy:
+                    body_html: Animi non ut eos qui quam veniam.
+                    preview_text: Doloribus voluptatem iure nam odit quod.
+                    provenance: given
+                    subject: Ea beatae exercitationem id deserunt autem.
+                footer:
+                    mode: Ut autem.
+                    provenance: default
+                    sent_by_org: Consequatur velit.
+                schedule:
+                    recorded_only: false
+                    send_at: Alias et doloribus maxime at.
+                    timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                sender:
+                    from_name: Animi qui impedit blanditiis illum recusandae.
+                    provenance: given
+                    reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                template:
+                    name: Et accusamus.
+                    provenance: inherited
+                    source_email_id: Vel corporis voluptatum natus aut atque.
+            required:
+                - sender
+                - copy
+                - audience
+                - footer
+                - schedule
+                - template
+        EmailConfigScheduleInput:
+            type: object
+            properties:
+                send_at:
+                    type: string
+                    description: Intended send time, RFC 3339 with an offset. Recorded and shown, never applied
+                    example: "1997-10-02T21:05:58Z"
+                    format: date-time
+                timezone:
+                    type: string
+                    description: IANA time zone the operator spoke in, for the summary
+                    example: ut2
+                    maxLength: 64
+            example:
+                send_at: "1997-10-02T21:05:58Z"
+                timezone: ut2
+        EmailConfigScheduleResolved:
+            type: object
+            properties:
+                recorded_only:
+                    type: boolean
+                    description: 'Always true: the schedule is never applied in HubSpot'
+                    example: false
+                send_at:
+                    type: string
+                    example: Alias et doloribus maxime at.
+                timezone:
+                    type: string
+                    example: Nemo maiores quos aspernatur voluptatem consequatur.
+            example:
+                recorded_only: false
+                send_at: Alias et doloribus maxime at.
+                timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+            required:
+                - recorded_only
+        EmailConfigSenderInput:
+            type: object
+            properties:
+                from_name:
+                    type: string
+                    description: Sender name recipients see
+                    example: 7v7
+                    maxLength: 256
+                reply_to:
+                    type: string
+                    description: Reply-to address; HubSpot also shows it as the from address
+                    example: theron_ortiz@wuckert.name
+                    format: email
+            example:
+                from_name: 7v7
+                reply_to: theron_ortiz@wuckert.name
+        EmailConfigSenderResolved:
+            type: object
+            properties:
+                from_name:
+                    type: string
+                    example: Animi qui impedit blanditiis illum recusandae.
+                provenance:
+                    type: string
+                    description: Where the value came from
+                    example: given
+                    enum:
+                        - given
+                        - inherited
+                        - default
+                reply_to:
+                    type: string
+                    example: Repellat deleniti voluptatem nobis est adipisci excepturi.
+            example:
+                from_name: Animi qui impedit blanditiis illum recusandae.
+                provenance: given
+                reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+        EmailConfigStaged:
+            type: object
+            properties:
+                configuration:
+                    $ref: '#/components/schemas/EmailConfiguration'
+                job_id:
+                    type: string
+                    description: Campaign-creation job; poll get-job for the draft URL and warnings
+                    example: 654aabd4-0d19-4b98-81f4-5f336f1eefd3
+                    format: uuid
+                note:
+                    type: string
+                    description: What staging did and did not do
+                    example: Harum doloremque adipisci est id dolore ut.
+            example:
+                configuration:
+                    approved_at: "1988-12-08T20:27:00Z"
+                    approved_by: Voluptate et voluptatem fugit sint harum itaque.
+                    brief_id: 8f27562e-73c9-415a-bc5f-2b0b45692a28
+                    config:
+                        audience:
+                            extra_exclusions_confirmed: true
+                            extra_suppression_list_ids:
+                                - Sed architecto.
+                                - Et ipsam tempora eum.
+                            extra_suppression_list_names:
+                                - Nesciunt consequatur quasi.
+                                - Deserunt alias.
+                                - Est alias laudantium qui vel.
+                                - Nihil nostrum.
+                            include_list_ids:
+                                - Quae voluptatum modi magni voluptate.
+                                - Reiciendis dolorum deleniti.
+                            include_list_names:
+                                - Ut dolorum.
+                                - Sunt sed id.
+                            kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                            mandatory_suppression_list_ids:
+                                - Perferendis dolorem velit tempore commodi sunt sunt.
+                                - Dolorum expedita temporibus.
+                            mandatory_suppression_list_names:
+                                - Est et totam et qui eos rem.
+                                - Nisi quo sint quasi.
+                                - Iure odio.
+                            newsletter_brand: Occaecati porro.
+                            registrants_edition: Cumque sit.
+                            suppress_current_registrants: true
+                        copy:
+                            body_html: Animi non ut eos qui quam veniam.
+                            preview_text: Doloribus voluptatem iure nam odit quod.
+                            provenance: given
+                            subject: Ea beatae exercitationem id deserunt autem.
+                        footer:
+                            mode: Ut autem.
+                            provenance: default
+                            sent_by_org: Consequatur velit.
+                        schedule:
+                            recorded_only: false
+                            send_at: Alias et doloribus maxime at.
+                            timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                        sender:
+                            from_name: Animi qui impedit blanditiis illum recusandae.
+                            provenance: given
+                            reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                        template:
+                            name: Et accusamus.
+                            provenance: inherited
+                            source_email_id: Vel corporis voluptatum natus aut atque.
+                    id: 009e310c-387c-48d9-af57-899f581632d0
+                    instruction: Iste qui tenetur dolores cum.
+                    missing:
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                    staged_job_id: 0cb9bb28-dc6d-45e2-ae74-b4c3a3e194a9
+                    status: validated
+                    summary:
+                        - Ea voluptatem omnis.
+                        - Atque modi in sequi.
+                    version: 1999838850931079505
+                    warnings:
+                        - Non voluptas inventore sed veritatis accusamus.
+                        - In tempora enim id rem.
+                        - Soluta modi ipsam reprehenderit quasi.
+                job_id: 654aabd4-0d19-4b98-81f4-5f336f1eefd3
+                note: Harum doloremque adipisci est id dolore ut.
+            required:
+                - job_id
+                - configuration
+                - note
+        EmailConfigTemplateInput:
+            type: object
+            properties:
+                source_email_id:
+                    type: string
+                    description: HubSpot marketing email id to clone; omit to inherit the brand's newest issue or the event's last send
+                    example: nh1
+                    maxLength: 64
+            example:
+                source_email_id: nh1
+        EmailConfigTemplateResolved:
+            type: object
+            properties:
+                name:
+                    type: string
+                    example: Et accusamus.
+                provenance:
+                    type: string
+                    description: Where the value came from
+                    example: inherited
+                    enum:
+                        - given
+                        - inherited
+                        - default
+                source_email_id:
+                    type: string
+                    example: Vel corporis voluptatum natus aut atque.
+            example:
+                name: Et accusamus.
+                provenance: inherited
+                source_email_id: Vel corporis voluptatum natus aut atque.
+        EmailConfigValidation:
+            type: object
+            properties:
+                blocking:
+                    type: array
+                    items:
+                        type: string
+                        example: Consequatur a officia mollitia aut eaque.
+                    description: Why it cannot be approved yet; fix each, never by removing a suppression
+                    example:
+                        - Consequatur a officia mollitia aut eaque.
+                        - Sapiente cum deleniti nihil et quia.
+                configuration:
+                    $ref: '#/components/schemas/EmailConfiguration'
+                count:
+                    $ref: '#/components/schemas/EmailConfigCount'
+                ok:
+                    type: boolean
+                    description: True when nothing blocks approval
+                    example: true
+                qa:
+                    $ref: '#/components/schemas/EmailConfigQa'
+            example:
+                blocking:
+                    - Consequatur a officia mollitia aut eaque.
+                    - Sapiente cum deleniti nihil et quia.
+                configuration:
+                    approved_at: "1988-12-08T20:27:00Z"
+                    approved_by: Voluptate et voluptatem fugit sint harum itaque.
+                    brief_id: 8f27562e-73c9-415a-bc5f-2b0b45692a28
+                    config:
+                        audience:
+                            extra_exclusions_confirmed: true
+                            extra_suppression_list_ids:
+                                - Sed architecto.
+                                - Et ipsam tempora eum.
+                            extra_suppression_list_names:
+                                - Nesciunt consequatur quasi.
+                                - Deserunt alias.
+                                - Est alias laudantium qui vel.
+                                - Nihil nostrum.
+                            include_list_ids:
+                                - Quae voluptatum modi magni voluptate.
+                                - Reiciendis dolorum deleniti.
+                            include_list_names:
+                                - Ut dolorum.
+                                - Sunt sed id.
+                            kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                            mandatory_suppression_list_ids:
+                                - Perferendis dolorem velit tempore commodi sunt sunt.
+                                - Dolorum expedita temporibus.
+                            mandatory_suppression_list_names:
+                                - Est et totam et qui eos rem.
+                                - Nisi quo sint quasi.
+                                - Iure odio.
+                            newsletter_brand: Occaecati porro.
+                            registrants_edition: Cumque sit.
+                            suppress_current_registrants: true
+                        copy:
+                            body_html: Animi non ut eos qui quam veniam.
+                            preview_text: Doloribus voluptatem iure nam odit quod.
+                            provenance: given
+                            subject: Ea beatae exercitationem id deserunt autem.
+                        footer:
+                            mode: Ut autem.
+                            provenance: default
+                            sent_by_org: Consequatur velit.
+                        schedule:
+                            recorded_only: false
+                            send_at: Alias et doloribus maxime at.
+                            timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                        sender:
+                            from_name: Animi qui impedit blanditiis illum recusandae.
+                            provenance: given
+                            reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                        template:
+                            name: Et accusamus.
+                            provenance: inherited
+                            source_email_id: Vel corporis voluptatum natus aut atque.
+                    id: 009e310c-387c-48d9-af57-899f581632d0
+                    instruction: Iste qui tenetur dolores cum.
+                    missing:
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                    staged_job_id: 0cb9bb28-dc6d-45e2-ae74-b4c3a3e194a9
+                    status: validated
+                    summary:
+                        - Ea voluptatem omnis.
+                        - Atque modi in sequi.
+                    version: 1999838850931079505
+                    warnings:
+                        - Non voluptas inventore sed veritatis accusamus.
+                        - In tempora enim id rem.
+                        - Soluta modi ipsam reprehenderit quasi.
+                count:
+                    count: 1787547393723460060
+                    estimate: 2191482897428097789
+                    exact: true
+                    reason: Consequatur dolor deserunt.
+                ok: true
+                qa:
+                    findings:
+                        - Magnam sequi incidunt repellendus provident.
+                        - Quia libero.
+                    overall: NEEDS VERIFY
+            required:
+                - ok
+                - blocking
+                - configuration
+        EmailConfiguration:
+            type: object
+            properties:
+                approved_at:
+                    type: string
+                    description: When it was approved
+                    example: "1996-07-14T22:12:10Z"
+                    format: date-time
+                approved_by:
+                    type: string
+                    description: Who approved it, from their token
+                    example: Et ab nihil ut dolores.
+                brief_id:
+                    type: string
+                    description: Brief UUID
+                    example: aeeb78b0-1a87-4851-9831-611c68fbf0e7
+                    format: uuid
+                config:
+                    $ref: '#/components/schemas/EmailConfigResolved'
+                id:
+                    type: string
+                    description: Configuration UUID
+                    example: 5678ed29-ba46-4733-a51d-08d89d4e39f0
+                    format: uuid
+                instruction:
+                    type: string
+                    description: The operator's own words
+                    example: Odio facilis qui quod temporibus et.
+                missing:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EmailConfigQuestion'
+                    description: Open questions; validate blocks while a required one is open
+                    example:
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                        - candidates:
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                            - detail: Nihil ducimus.
+                              id: Adipisci minus hic commodi et amet.
+                              label: Sit ratione hic nam.
+                          field: Suscipit aut qui et.
+                          question: Quo aut magni adipisci minus maxime.
+                          required: true
+                staged_job_id:
+                    type: string
+                    description: Campaign-creation job that staged the draft
+                    example: 78557670-202d-4846-a60b-0964c88c6e9a
+                    format: uuid
+                status:
+                    type: string
+                    description: Lifecycle position; any resolve returns it to draft
+                    example: draft
+                    enum:
+                        - draft
+                        - validated
+                        - approved
+                        - staged
+                summary:
+                    type: array
+                    items:
+                        type: string
+                        example: Repellat reiciendis.
+                    description: One line per decision, for the operator to approve
+                    example:
+                        - Repellat reiciendis.
+                        - Non deleniti.
+                        - Magnam atque odit qui minima.
+                        - Maxime fugiat culpa.
+                version:
+                    type: integer
+                    description: Optimistic-concurrency version; approve and stage must echo the current one
+                    example: 7401346572124400866
+                    format: int64
+                warnings:
+                    type: array
+                    items:
+                        type: string
+                        example: Voluptas sapiente.
+                    description: Advisory lines to show the operator
+                    example:
+                        - Voluptas sapiente.
+                        - Voluptas sunt ratione consequuntur.
+            example:
+                approved_at: "1996-07-14T22:12:10Z"
+                approved_by: Et ab nihil ut dolores.
+                brief_id: aeeb78b0-1a87-4851-9831-611c68fbf0e7
+                config:
+                    audience:
+                        extra_exclusions_confirmed: true
+                        extra_suppression_list_ids:
+                            - Sed architecto.
+                            - Et ipsam tempora eum.
+                        extra_suppression_list_names:
+                            - Nesciunt consequatur quasi.
+                            - Deserunt alias.
+                            - Est alias laudantium qui vel.
+                            - Nihil nostrum.
+                        include_list_ids:
+                            - Quae voluptatum modi magni voluptate.
+                            - Reiciendis dolorum deleniti.
+                        include_list_names:
+                            - Ut dolorum.
+                            - Sunt sed id.
+                        kind: Mollitia sint aut nostrum ut eligendi dignissimos.
+                        mandatory_suppression_list_ids:
+                            - Perferendis dolorem velit tempore commodi sunt sunt.
+                            - Dolorum expedita temporibus.
+                        mandatory_suppression_list_names:
+                            - Est et totam et qui eos rem.
+                            - Nisi quo sint quasi.
+                            - Iure odio.
+                        newsletter_brand: Occaecati porro.
+                        registrants_edition: Cumque sit.
+                        suppress_current_registrants: true
+                    copy:
+                        body_html: Animi non ut eos qui quam veniam.
+                        preview_text: Doloribus voluptatem iure nam odit quod.
+                        provenance: given
+                        subject: Ea beatae exercitationem id deserunt autem.
+                    footer:
+                        mode: Ut autem.
+                        provenance: default
+                        sent_by_org: Consequatur velit.
+                    schedule:
+                        recorded_only: false
+                        send_at: Alias et doloribus maxime at.
+                        timezone: Nemo maiores quos aspernatur voluptatem consequatur.
+                    sender:
+                        from_name: Animi qui impedit blanditiis illum recusandae.
+                        provenance: given
+                        reply_to: Repellat deleniti voluptatem nobis est adipisci excepturi.
+                    template:
+                        name: Et accusamus.
+                        provenance: inherited
+                        source_email_id: Vel corporis voluptatum natus aut atque.
+                id: 5678ed29-ba46-4733-a51d-08d89d4e39f0
+                instruction: Odio facilis qui quod temporibus et.
+                missing:
+                    - candidates:
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                      field: Suscipit aut qui et.
+                      question: Quo aut magni adipisci minus maxime.
+                      required: true
+                    - candidates:
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                        - detail: Nihil ducimus.
+                          id: Adipisci minus hic commodi et amet.
+                          label: Sit ratione hic nam.
+                      field: Suscipit aut qui et.
+                      question: Quo aut magni adipisci minus maxime.
+                      required: true
+                staged_job_id: 78557670-202d-4846-a60b-0964c88c6e9a
+                status: draft
+                summary:
+                    - Repellat reiciendis.
+                    - Non deleniti.
+                    - Magnam atque odit qui minima.
+                    - Maxime fugiat culpa.
+                version: 7401346572124400866
+                warnings:
+                    - Voluptas sapiente.
+                    - Voluptas sunt ratione consequuntur.
+            required:
+                - id
+                - brief_id
+                - status
+                - version
+                - config
+                - missing
+                - warnings
+                - summary
+        EmailConfigurationInput:
+            type: object
+            properties:
+                audience:
+                    $ref: '#/components/schemas/EmailConfigAudienceInput'
+                clear:
+                    type: array
+                    items:
+                        type: string
+                        example: sender.reply_to
+                        enum:
+                            - sender.from_name
+                            - sender.reply_to
+                            - copy.subject
+                            - copy.preview_text
+                            - copy.body_html
+                            - audience.kind
+                            - audience.newsletter_brand
+                            - audience.registrants_edition
+                            - audience.include_list_ids
+                            - audience.include_list_names
+                            - audience.suppress_current_registrants
+                            - audience.extra_suppression_list_ids
+                            - audience.extra_exclusions_confirmed
+                            - footer.sent_by_org
+                            - schedule.send_at
+                            - schedule.timezone
+                            - template.source_email_id
+                    description: Input fields to withdraw from what was stated before; applied before the rest of this input
+                    example:
+                        - sender.reply_to
+                        - copy.preview_text
+                        - sender.reply_to
+                copy:
+                    $ref: '#/components/schemas/EmailConfigCopyInput'
+                footer:
+                    $ref: '#/components/schemas/EmailConfigFooterInput'
+                instruction:
+                    type: string
+                    description: The operator's own words, kept for the record
+                    example: 0qo
+                    maxLength: 4000
+                schedule:
+                    $ref: '#/components/schemas/EmailConfigScheduleInput'
+                sender:
+                    $ref: '#/components/schemas/EmailConfigSenderInput'
+                template:
+                    $ref: '#/components/schemas/EmailConfigTemplateInput'
+            example:
+                audience:
+                    extra_exclusions_confirmed: true
+                    extra_suppression_list_ids:
+                        - fzy
+                        - rox
+                        - y3g
+                    include_list_ids:
+                        - m7o
+                        - 63m
+                        - 4uz
+                    include_list_names:
+                        - 81p
+                        - 98d
+                        - daa
+                    kind: subscribers
+                    newsletter_brand: oy7
+                    registrants_edition: lxp
+                    suppress_current_registrants: false
+                clear:
+                    - sender.reply_to
+                    - copy.preview_text
+                    - sender.reply_to
+                copy:
+                    body_html: v8c
+                    preview_text: hjf
+                    subject: afo
+                footer:
+                    sent_by_org: ohn
+                instruction: 0qo
+                schedule:
+                    send_at: "1997-10-02T21:05:58Z"
+                    timezone: ut2
+                sender:
+                    from_name: 7v7
+                    reply_to: theron_ortiz@wuckert.name
+                template:
+                    source_email_id: nh1
         EmailCopy:
             type: object
             properties:

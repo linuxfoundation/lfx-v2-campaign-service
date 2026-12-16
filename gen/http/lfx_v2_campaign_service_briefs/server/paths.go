@@ -238,3 +238,28 @@ func ChatWizardTurnLfxV2CampaignServiceBriefsPath(projectID string, briefID stri
 func GetWizardSessionLfxV2CampaignServiceBriefsPath(projectID string, briefID string, sessionID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/wizard/session/%v", projectID, briefID, sessionID)
 }
+
+// GetEmailConfigurationLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-email-configuration HTTP endpoint.
+func GetEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, briefID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/email-config", projectID, briefID)
+}
+
+// ResolveEmailConfigurationLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service resolve-email-configuration HTTP endpoint.
+func ResolveEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, briefID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/email-config/resolve", projectID, briefID)
+}
+
+// ValidateEmailConfigurationLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service validate-email-configuration HTTP endpoint.
+func ValidateEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, briefID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/email-config/validate", projectID, briefID)
+}
+
+// ApproveEmailConfigurationLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service approve-email-configuration HTTP endpoint.
+func ApproveEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, briefID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/email-config/approve", projectID, briefID)
+}
+
+// StageEmailConfigurationLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service stage-email-configuration HTTP endpoint.
+func StageEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, briefID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/email-config/stage", projectID, briefID)
+}

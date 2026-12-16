@@ -31,6 +31,15 @@ const (
 	toolPreviewAudienceCount    = "preview_audience_count"
 	toolFindBrief               = "find_brief"
 	toolAttachAudienceLists     = "attach_audience_lists"
+
+	// The natural-language email tools (Phase B, email_config.go).
+	toolReadEmailGuidance   = "read_email_guidance"
+	toolGenerateEmailCopy   = "generate_email_copy"
+	toolGetEmailConfig      = "get_email_configuration"
+	toolResolveEmailConfig  = "resolve_email_configuration"
+	toolValidateEmailConfig = "validate_email_configuration"
+	toolApproveEmailConfig  = "approve_email_configuration"
+	toolStageEmailDraft     = "stage_email_draft"
 )
 
 // ToolNames lists every tool this package can register, in tools/list order. It is the
@@ -45,6 +54,13 @@ var ToolNames = []string{
 	toolPreviewAudienceCount,
 	toolFindBrief,
 	toolAttachAudienceLists,
+	toolReadEmailGuidance,
+	toolGenerateEmailCopy,
+	toolGetEmailConfig,
+	toolResolveEmailConfig,
+	toolValidateEmailConfig,
+	toolApproveEmailConfig,
+	toolStageEmailDraft,
 }
 
 var registrars = map[string]func(*mcp.Server){
@@ -57,6 +73,13 @@ var registrars = map[string]func(*mcp.Server){
 	toolPreviewAudienceCount:    RegisterPreviewAudienceCount,
 	toolFindBrief:               RegisterFindBrief,
 	toolAttachAudienceLists:     RegisterAttachAudienceLists,
+	toolReadEmailGuidance:       RegisterReadEmailGuidance,
+	toolGenerateEmailCopy:       RegisterGenerateEmailCopy,
+	toolGetEmailConfig:          RegisterGetEmailConfiguration,
+	toolResolveEmailConfig:      RegisterResolveEmailConfiguration,
+	toolValidateEmailConfig:     RegisterValidateEmailConfiguration,
+	toolApproveEmailConfig:      RegisterApproveEmailConfiguration,
+	toolStageEmailDraft:         RegisterStageEmailDraft,
 }
 
 // Register adds the named tool to server. It reports false for a name this package does not
@@ -268,6 +291,14 @@ func callTimeout(tool string) time.Duration {
 		// The whole ceiling: one attach can find or create a registrants list per edition
 		// named, so its work grows with the editions. A timeout is reported as unconfirmed.
 		return DefaultTimeout
+	case toolResolveEmailConfig, toolValidateEmailConfig:
+		// Each reads the template, the lists and the standard suppressions from HubSpot.
+		return 60 * time.Second
+	case toolGenerateEmailCopy:
+		return 120 * time.Second // a model call
+	case toolStageEmailDraft:
+		// The attach, the job start, and up to stageJobPollLimit waiting for the draft.
+		return 150 * time.Second
 	default:
 		return 30 * time.Second
 	}
@@ -278,13 +309,9 @@ func callTimeout(tool string) time.Duration {
 // the Goa error name only). It never logs the token, a body, a query, an event URL, an
 // inclusion summary, brief contents or list names.
 type call struct {
-	ctx    context.Context
-	cancel context.CancelFunc
-	status *int
-	// sent is true once the request was written to the connection (statusDoer's trace). A write
-	// whose request was never written did nothing; one that was written and got no answer is
-	// unconfirmed.
-	sent      *bool
+	ctx       context.Context
+	cancel    context.CancelFunc
+	status    *int
 	tool      string
 	projectID string
 	started   time.Time
@@ -298,8 +325,7 @@ func (c *Clients) start(ctx context.Context, tool, projectID string) *call {
 	}
 	ctx, cancel := context.WithTimeout(ctx, d)
 	ctx, status := withStatus(ctx)
-	ctx, sent := withSent(ctx)
-	return &call{ctx: ctx, cancel: cancel, status: status, sent: sent, tool: tool, projectID: projectID, started: time.Now(), clients: c}
+	return &call{ctx: ctx, cancel: cancel, status: status, tool: tool, projectID: projectID, started: time.Now(), clients: c}
 }
 
 func (k *call) done() { k.cancel() }

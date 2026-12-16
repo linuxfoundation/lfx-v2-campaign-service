@@ -19,53 +19,58 @@ import (
 // Server lists the lfx-v2-campaign-service-briefs service endpoint HTTP
 // handlers.
 type Server struct {
-	Mounts                  []*MountPoint
-	CreateBrief             http.Handler
-	FindBrief               http.Handler
-	GetBrief                http.Handler
-	UpdateBrief             http.Handler
-	ApproveBrief            http.Handler
-	DeleteBrief             http.Handler
-	FetchEventURL           http.Handler
-	UploadCreativeAsset     http.Handler
-	ListCreativeAssets      http.Handler
-	GetCreativeAsset        http.Handler
-	GetAssetPlan            http.Handler
-	DeleteCreativeAsset     http.Handler
-	CreateCampaigns         http.Handler
-	CreateSendWorkflow      http.Handler
-	AdoptCampaign           http.Handler
-	GetCampaign             http.Handler
-	GetCampaignMetrics      http.Handler
-	GetCampaignSettings     http.Handler
-	GetBriefMetrics         http.Handler
-	GenerateEmailCopy       http.Handler
-	UpdateCampaign          http.Handler
-	ToggleCampaignStatus    http.Handler
-	UpdateCampaignBudget    http.Handler
-	UpdateCampaignBid       http.Handler
-	UpdateCampaignTargeting http.Handler
-	ApplyKeywordActions     http.Handler
-	AddNegativeKeywords     http.Handler
-	GetKeywordTargeting     http.Handler
-	GetCampaignAdStrength   http.Handler
-	RemoveKeywordTargeting  http.Handler
-	AddKeywordTargeting     http.Handler
-	ListMetaAdSets          http.Handler
-	ListMetaAds             http.Handler
-	ToggleMetaAdSetStatus   http.Handler
-	ToggleMetaAdStatus      http.Handler
-	DeleteCampaign          http.Handler
-	AbandonCampaign         http.Handler
-	GetJob                  http.Handler
-	StartEmailWizardPlan    http.Handler
-	PlanEmailWizard         http.Handler
-	GenerateWizardContent   http.Handler
-	UpdateWizardSections    http.Handler
-	CloneWizardEmail        http.Handler
-	SetWizardSendList       http.Handler
-	ChatWizardTurn          http.Handler
-	GetWizardSession        http.Handler
+	Mounts                     []*MountPoint
+	CreateBrief                http.Handler
+	FindBrief                  http.Handler
+	GetBrief                   http.Handler
+	UpdateBrief                http.Handler
+	ApproveBrief               http.Handler
+	DeleteBrief                http.Handler
+	FetchEventURL              http.Handler
+	UploadCreativeAsset        http.Handler
+	ListCreativeAssets         http.Handler
+	GetCreativeAsset           http.Handler
+	GetAssetPlan               http.Handler
+	DeleteCreativeAsset        http.Handler
+	CreateCampaigns            http.Handler
+	CreateSendWorkflow         http.Handler
+	AdoptCampaign              http.Handler
+	GetCampaign                http.Handler
+	GetCampaignMetrics         http.Handler
+	GetCampaignSettings        http.Handler
+	GetBriefMetrics            http.Handler
+	GenerateEmailCopy          http.Handler
+	UpdateCampaign             http.Handler
+	ToggleCampaignStatus       http.Handler
+	UpdateCampaignBudget       http.Handler
+	UpdateCampaignBid          http.Handler
+	UpdateCampaignTargeting    http.Handler
+	ApplyKeywordActions        http.Handler
+	AddNegativeKeywords        http.Handler
+	GetKeywordTargeting        http.Handler
+	GetCampaignAdStrength      http.Handler
+	RemoveKeywordTargeting     http.Handler
+	AddKeywordTargeting        http.Handler
+	ListMetaAdSets             http.Handler
+	ListMetaAds                http.Handler
+	ToggleMetaAdSetStatus      http.Handler
+	ToggleMetaAdStatus         http.Handler
+	DeleteCampaign             http.Handler
+	AbandonCampaign            http.Handler
+	GetJob                     http.Handler
+	StartEmailWizardPlan       http.Handler
+	PlanEmailWizard            http.Handler
+	GenerateWizardContent      http.Handler
+	UpdateWizardSections       http.Handler
+	CloneWizardEmail           http.Handler
+	SetWizardSendList          http.Handler
+	ChatWizardTurn             http.Handler
+	GetWizardSession           http.Handler
+	GetEmailConfiguration      http.Handler
+	ResolveEmailConfiguration  http.Handler
+	ValidateEmailConfiguration http.Handler
+	ApproveEmailConfiguration  http.Handler
+	StageEmailConfiguration    http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -141,53 +146,63 @@ func New(
 			{"SetWizardSendList", "POST", "/projects/{project_id}/briefs/{brief_id}/wizard/set-send-list"},
 			{"ChatWizardTurn", "POST", "/projects/{project_id}/briefs/{brief_id}/wizard/chat"},
 			{"GetWizardSession", "GET", "/projects/{project_id}/briefs/{brief_id}/wizard/session/{session_id}"},
+			{"GetEmailConfiguration", "GET", "/projects/{project_id}/briefs/{brief_id}/email-config"},
+			{"ResolveEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/resolve"},
+			{"ValidateEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/validate"},
+			{"ApproveEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/approve"},
+			{"StageEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/stage"},
 		},
-		CreateBrief:             NewCreateBriefHandler(e.CreateBrief, mux, decoder, encoder, errhandler, formatter),
-		FindBrief:               NewFindBriefHandler(e.FindBrief, mux, decoder, encoder, errhandler, formatter),
-		GetBrief:                NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
-		UpdateBrief:             NewUpdateBriefHandler(e.UpdateBrief, mux, decoder, encoder, errhandler, formatter),
-		ApproveBrief:            NewApproveBriefHandler(e.ApproveBrief, mux, decoder, encoder, errhandler, formatter),
-		DeleteBrief:             NewDeleteBriefHandler(e.DeleteBrief, mux, decoder, encoder, errhandler, formatter),
-		FetchEventURL:           NewFetchEventURLHandler(e.FetchEventURL, mux, decoder, encoder, errhandler, formatter),
-		UploadCreativeAsset:     NewUploadCreativeAssetHandler(e.UploadCreativeAsset, mux, decoder, encoder, errhandler, formatter),
-		ListCreativeAssets:      NewListCreativeAssetsHandler(e.ListCreativeAssets, mux, decoder, encoder, errhandler, formatter),
-		GetCreativeAsset:        NewGetCreativeAssetHandler(e.GetCreativeAsset, mux, decoder, encoder, errhandler, formatter),
-		GetAssetPlan:            NewGetAssetPlanHandler(e.GetAssetPlan, mux, decoder, encoder, errhandler, formatter),
-		DeleteCreativeAsset:     NewDeleteCreativeAssetHandler(e.DeleteCreativeAsset, mux, decoder, encoder, errhandler, formatter),
-		CreateCampaigns:         NewCreateCampaignsHandler(e.CreateCampaigns, mux, decoder, encoder, errhandler, formatter),
-		CreateSendWorkflow:      NewCreateSendWorkflowHandler(e.CreateSendWorkflow, mux, decoder, encoder, errhandler, formatter),
-		AdoptCampaign:           NewAdoptCampaignHandler(e.AdoptCampaign, mux, decoder, encoder, errhandler, formatter),
-		GetCampaign:             NewGetCampaignHandler(e.GetCampaign, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignMetrics:      NewGetCampaignMetricsHandler(e.GetCampaignMetrics, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignSettings:     NewGetCampaignSettingsHandler(e.GetCampaignSettings, mux, decoder, encoder, errhandler, formatter),
-		GetBriefMetrics:         NewGetBriefMetricsHandler(e.GetBriefMetrics, mux, decoder, encoder, errhandler, formatter),
-		GenerateEmailCopy:       NewGenerateEmailCopyHandler(e.GenerateEmailCopy, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaign:          NewUpdateCampaignHandler(e.UpdateCampaign, mux, decoder, encoder, errhandler, formatter),
-		ToggleCampaignStatus:    NewToggleCampaignStatusHandler(e.ToggleCampaignStatus, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaignBudget:    NewUpdateCampaignBudgetHandler(e.UpdateCampaignBudget, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaignBid:       NewUpdateCampaignBidHandler(e.UpdateCampaignBid, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaignTargeting: NewUpdateCampaignTargetingHandler(e.UpdateCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
-		ApplyKeywordActions:     NewApplyKeywordActionsHandler(e.ApplyKeywordActions, mux, decoder, encoder, errhandler, formatter),
-		AddNegativeKeywords:     NewAddNegativeKeywordsHandler(e.AddNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
-		GetKeywordTargeting:     NewGetKeywordTargetingHandler(e.GetKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignAdStrength:   NewGetCampaignAdStrengthHandler(e.GetCampaignAdStrength, mux, decoder, encoder, errhandler, formatter),
-		RemoveKeywordTargeting:  NewRemoveKeywordTargetingHandler(e.RemoveKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
-		AddKeywordTargeting:     NewAddKeywordTargetingHandler(e.AddKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
-		ListMetaAdSets:          NewListMetaAdSetsHandler(e.ListMetaAdSets, mux, decoder, encoder, errhandler, formatter),
-		ListMetaAds:             NewListMetaAdsHandler(e.ListMetaAds, mux, decoder, encoder, errhandler, formatter),
-		ToggleMetaAdSetStatus:   NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
-		ToggleMetaAdStatus:      NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
-		DeleteCampaign:          NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
-		AbandonCampaign:         NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
-		GetJob:                  NewGetJobHandler(e.GetJob, mux, decoder, encoder, errhandler, formatter),
-		StartEmailWizardPlan:    NewStartEmailWizardPlanHandler(e.StartEmailWizardPlan, mux, decoder, encoder, errhandler, formatter),
-		PlanEmailWizard:         NewPlanEmailWizardHandler(e.PlanEmailWizard, mux, decoder, encoder, errhandler, formatter),
-		GenerateWizardContent:   NewGenerateWizardContentHandler(e.GenerateWizardContent, mux, decoder, encoder, errhandler, formatter),
-		UpdateWizardSections:    NewUpdateWizardSectionsHandler(e.UpdateWizardSections, mux, decoder, encoder, errhandler, formatter),
-		CloneWizardEmail:        NewCloneWizardEmailHandler(e.CloneWizardEmail, mux, decoder, encoder, errhandler, formatter),
-		SetWizardSendList:       NewSetWizardSendListHandler(e.SetWizardSendList, mux, decoder, encoder, errhandler, formatter),
-		ChatWizardTurn:          NewChatWizardTurnHandler(e.ChatWizardTurn, mux, decoder, encoder, errhandler, formatter),
-		GetWizardSession:        NewGetWizardSessionHandler(e.GetWizardSession, mux, decoder, encoder, errhandler, formatter),
+		CreateBrief:                NewCreateBriefHandler(e.CreateBrief, mux, decoder, encoder, errhandler, formatter),
+		FindBrief:                  NewFindBriefHandler(e.FindBrief, mux, decoder, encoder, errhandler, formatter),
+		GetBrief:                   NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
+		UpdateBrief:                NewUpdateBriefHandler(e.UpdateBrief, mux, decoder, encoder, errhandler, formatter),
+		ApproveBrief:               NewApproveBriefHandler(e.ApproveBrief, mux, decoder, encoder, errhandler, formatter),
+		DeleteBrief:                NewDeleteBriefHandler(e.DeleteBrief, mux, decoder, encoder, errhandler, formatter),
+		FetchEventURL:              NewFetchEventURLHandler(e.FetchEventURL, mux, decoder, encoder, errhandler, formatter),
+		UploadCreativeAsset:        NewUploadCreativeAssetHandler(e.UploadCreativeAsset, mux, decoder, encoder, errhandler, formatter),
+		ListCreativeAssets:         NewListCreativeAssetsHandler(e.ListCreativeAssets, mux, decoder, encoder, errhandler, formatter),
+		GetCreativeAsset:           NewGetCreativeAssetHandler(e.GetCreativeAsset, mux, decoder, encoder, errhandler, formatter),
+		GetAssetPlan:               NewGetAssetPlanHandler(e.GetAssetPlan, mux, decoder, encoder, errhandler, formatter),
+		DeleteCreativeAsset:        NewDeleteCreativeAssetHandler(e.DeleteCreativeAsset, mux, decoder, encoder, errhandler, formatter),
+		CreateCampaigns:            NewCreateCampaignsHandler(e.CreateCampaigns, mux, decoder, encoder, errhandler, formatter),
+		CreateSendWorkflow:         NewCreateSendWorkflowHandler(e.CreateSendWorkflow, mux, decoder, encoder, errhandler, formatter),
+		AdoptCampaign:              NewAdoptCampaignHandler(e.AdoptCampaign, mux, decoder, encoder, errhandler, formatter),
+		GetCampaign:                NewGetCampaignHandler(e.GetCampaign, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignMetrics:         NewGetCampaignMetricsHandler(e.GetCampaignMetrics, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignSettings:        NewGetCampaignSettingsHandler(e.GetCampaignSettings, mux, decoder, encoder, errhandler, formatter),
+		GetBriefMetrics:            NewGetBriefMetricsHandler(e.GetBriefMetrics, mux, decoder, encoder, errhandler, formatter),
+		GenerateEmailCopy:          NewGenerateEmailCopyHandler(e.GenerateEmailCopy, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaign:             NewUpdateCampaignHandler(e.UpdateCampaign, mux, decoder, encoder, errhandler, formatter),
+		ToggleCampaignStatus:       NewToggleCampaignStatusHandler(e.ToggleCampaignStatus, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaignBudget:       NewUpdateCampaignBudgetHandler(e.UpdateCampaignBudget, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaignBid:          NewUpdateCampaignBidHandler(e.UpdateCampaignBid, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaignTargeting:    NewUpdateCampaignTargetingHandler(e.UpdateCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
+		ApplyKeywordActions:        NewApplyKeywordActionsHandler(e.ApplyKeywordActions, mux, decoder, encoder, errhandler, formatter),
+		AddNegativeKeywords:        NewAddNegativeKeywordsHandler(e.AddNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
+		GetKeywordTargeting:        NewGetKeywordTargetingHandler(e.GetKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignAdStrength:      NewGetCampaignAdStrengthHandler(e.GetCampaignAdStrength, mux, decoder, encoder, errhandler, formatter),
+		RemoveKeywordTargeting:     NewRemoveKeywordTargetingHandler(e.RemoveKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
+		AddKeywordTargeting:        NewAddKeywordTargetingHandler(e.AddKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
+		ListMetaAdSets:             NewListMetaAdSetsHandler(e.ListMetaAdSets, mux, decoder, encoder, errhandler, formatter),
+		ListMetaAds:                NewListMetaAdsHandler(e.ListMetaAds, mux, decoder, encoder, errhandler, formatter),
+		ToggleMetaAdSetStatus:      NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
+		ToggleMetaAdStatus:         NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
+		DeleteCampaign:             NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
+		AbandonCampaign:            NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
+		GetJob:                     NewGetJobHandler(e.GetJob, mux, decoder, encoder, errhandler, formatter),
+		StartEmailWizardPlan:       NewStartEmailWizardPlanHandler(e.StartEmailWizardPlan, mux, decoder, encoder, errhandler, formatter),
+		PlanEmailWizard:            NewPlanEmailWizardHandler(e.PlanEmailWizard, mux, decoder, encoder, errhandler, formatter),
+		GenerateWizardContent:      NewGenerateWizardContentHandler(e.GenerateWizardContent, mux, decoder, encoder, errhandler, formatter),
+		UpdateWizardSections:       NewUpdateWizardSectionsHandler(e.UpdateWizardSections, mux, decoder, encoder, errhandler, formatter),
+		CloneWizardEmail:           NewCloneWizardEmailHandler(e.CloneWizardEmail, mux, decoder, encoder, errhandler, formatter),
+		SetWizardSendList:          NewSetWizardSendListHandler(e.SetWizardSendList, mux, decoder, encoder, errhandler, formatter),
+		ChatWizardTurn:             NewChatWizardTurnHandler(e.ChatWizardTurn, mux, decoder, encoder, errhandler, formatter),
+		GetWizardSession:           NewGetWizardSessionHandler(e.GetWizardSession, mux, decoder, encoder, errhandler, formatter),
+		GetEmailConfiguration:      NewGetEmailConfigurationHandler(e.GetEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		ResolveEmailConfiguration:  NewResolveEmailConfigurationHandler(e.ResolveEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		ValidateEmailConfiguration: NewValidateEmailConfigurationHandler(e.ValidateEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		ApproveEmailConfiguration:  NewApproveEmailConfigurationHandler(e.ApproveEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		StageEmailConfiguration:    NewStageEmailConfigurationHandler(e.StageEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -242,6 +257,11 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SetWizardSendList = m(s.SetWizardSendList)
 	s.ChatWizardTurn = m(s.ChatWizardTurn)
 	s.GetWizardSession = m(s.GetWizardSession)
+	s.GetEmailConfiguration = m(s.GetEmailConfiguration)
+	s.ResolveEmailConfiguration = m(s.ResolveEmailConfiguration)
+	s.ValidateEmailConfiguration = m(s.ValidateEmailConfiguration)
+	s.ApproveEmailConfiguration = m(s.ApproveEmailConfiguration)
+	s.StageEmailConfiguration = m(s.StageEmailConfiguration)
 }
 
 // MethodNames returns the methods served.
@@ -296,6 +316,11 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSetWizardSendListHandler(mux, h.SetWizardSendList)
 	MountChatWizardTurnHandler(mux, h.ChatWizardTurn)
 	MountGetWizardSessionHandler(mux, h.GetWizardSession)
+	MountGetEmailConfigurationHandler(mux, h.GetEmailConfiguration)
+	MountResolveEmailConfigurationHandler(mux, h.ResolveEmailConfiguration)
+	MountValidateEmailConfigurationHandler(mux, h.ValidateEmailConfiguration)
+	MountApproveEmailConfigurationHandler(mux, h.ApproveEmailConfiguration)
+	MountStageEmailConfigurationHandler(mux, h.StageEmailConfiguration)
 }
 
 // Mount configures the mux to serve the lfx-v2-campaign-service-briefs
@@ -2764,6 +2789,280 @@ func NewGetWizardSessionHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-wizard-session")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetEmailConfigurationHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint.
+func MountGetEmailConfigurationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/email-config", f)
+}
+
+// NewGetEmailConfigurationHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-email-configuration" endpoint.
+func NewGetEmailConfigurationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetEmailConfigurationRequest(mux, decoder)
+		encodeResponse = EncodeGetEmailConfigurationResponse(encoder)
+		encodeError    = EncodeGetEmailConfigurationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-email-configuration")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountResolveEmailConfigurationHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint.
+func MountResolveEmailConfigurationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/email-config/resolve", f)
+}
+
+// NewResolveEmailConfigurationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "resolve-email-configuration" endpoint.
+func NewResolveEmailConfigurationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeResolveEmailConfigurationRequest(mux, decoder)
+		encodeResponse = EncodeResolveEmailConfigurationResponse(encoder)
+		encodeError    = EncodeResolveEmailConfigurationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "resolve-email-configuration")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountValidateEmailConfigurationHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint.
+func MountValidateEmailConfigurationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/email-config/validate", f)
+}
+
+// NewValidateEmailConfigurationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "validate-email-configuration" endpoint.
+func NewValidateEmailConfigurationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeValidateEmailConfigurationRequest(mux, decoder)
+		encodeResponse = EncodeValidateEmailConfigurationResponse(encoder)
+		encodeError    = EncodeValidateEmailConfigurationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "validate-email-configuration")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountApproveEmailConfigurationHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint.
+func MountApproveEmailConfigurationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/email-config/approve", f)
+}
+
+// NewApproveEmailConfigurationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "approve-email-configuration" endpoint.
+func NewApproveEmailConfigurationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeApproveEmailConfigurationRequest(mux, decoder)
+		encodeResponse = EncodeApproveEmailConfigurationResponse(encoder)
+		encodeError    = EncodeApproveEmailConfigurationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "approve-email-configuration")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStageEmailConfigurationHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint.
+func MountStageEmailConfigurationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/email-config/stage", f)
+}
+
+// NewStageEmailConfigurationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "stage-email-configuration" endpoint.
+func NewStageEmailConfigurationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStageEmailConfigurationRequest(mux, decoder)
+		encodeResponse = EncodeStageEmailConfigurationResponse(encoder)
+		encodeError    = EncodeStageEmailConfigurationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "stage-email-configuration")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

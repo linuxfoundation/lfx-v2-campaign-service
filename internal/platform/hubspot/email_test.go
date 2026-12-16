@@ -1504,3 +1504,42 @@ func TestEmailTime_DecodesEveryShapeHubSpotSendsForADate(t *testing.T) {
 		t.Error("an object decoded as a date without complaint; a wire change must not read as a blank")
 	}
 }
+
+// TestGetEmail_DecodesTheSender: the email configuration inherits a template's sender from
+// GetEmail, so the v3 `from` object must decode, and its absence must stay nil (not a zero
+// sender that reads as "inherited, but empty").
+func TestGetEmail_DecodesTheSender(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"42","name":"Template","from":{"fromName":"Events Team","replyTo":"team@example.org"}}`)
+	})
+	e, err := c.GetEmail(context.Background(), "42")
+	if err != nil {
+		t.Fatalf("GetEmail: %v", err)
+	}
+	if e.From == nil || e.From.FromName != "Events Team" || e.From.ReplyTo != "team@example.org" {
+		t.Fatalf("sender not decoded: %+v", e.From)
+	}
+
+	c2, _ := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"43","name":"No sender"}`)
+	})
+	e2, err := c2.GetEmail(context.Background(), "43")
+	if err != nil {
+		t.Fatalf("GetEmail: %v", err)
+	}
+	if e2.From != nil {
+		t.Errorf("an email with no from must decode a nil sender, got %+v", e2.From)
+	}
+}
+
+// TestEmail_SenderNeverSerialises: an Email is embedded whole in the dispatch result blob that
+// get-job returns, so its sender (a reply-to address) must not marshal.
+func TestEmail_SenderNeverSerialises(t *testing.T) {
+	raw, err := json.Marshal(Email{ID: "1", From: &EmailFrom{FromName: "N", ReplyTo: "team@example.org"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "example.org") || strings.Contains(string(raw), "from") {
+		t.Errorf("the sender leaked into the serialised email: %s", raw)
+	}
+}

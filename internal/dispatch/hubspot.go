@@ -127,6 +127,18 @@ type hubspotConfig struct {
 	// PreviewTextB is PreviewText's counterpart for the A/B variant. OPTIONAL; ignored when
 	// ABTestEnabled is false.
 	PreviewTextB string `json:"previewTextB"`
+	// FromName / ReplyTo set the draft's sender (STEP 2B). Empty keeps the clone source's.
+	// Sent only by the email-configuration stage path; deliberately NOT in
+	// hubspotConfigProvenance, because reply_to is an address and that snapshot is API-visible.
+	FromName string `json:"fromName"`
+	ReplyTo  string `json:"replyTo"`
+	// ExpectedAudienceID / ExpectedAudienceVersion bind the dispatch to the audience row the
+	// email configuration's stage recorded. The job runs later and reads the brief's newest
+	// audience, so another attach or build in between would otherwise pair the approved copy with
+	// other recipients. When set, a different newest audience is refused before anything is
+	// created. Empty for every other caller, which keeps reading the newest audience.
+	ExpectedAudienceID      string `json:"expectedAudienceId"`
+	ExpectedAudienceVersion int64  `json:"expectedAudienceVersion"`
 }
 
 // hubspotBodyImage is one entry of hubspotConfig.bodyImages: the image for one slot, as a URL
@@ -630,7 +642,7 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	// Resolve the brief's BUILT audience: the send lists are the audience's HubSpot master list,
 	// or every include list when the audience was attached from several existing lists.
 	// All of this is pre-create (no HubSpot mutation yet), so any failure releases the claim.
-	sendListIDs, suppressionIDs, audiencePortal, aerr := d.resolveBuiltAudience(ctx, brief.ProjectID, brief.ID)
+	sendListIDs, suppressionIDs, audiencePortal, aerr := d.resolveBuiltAudience(ctx, brief.ProjectID, brief.ID, cfg.ExpectedAudienceID, cfg.ExpectedAudienceVersion)
 	if aerr != nil {
 		return nil, notCreated(aerr)
 	}
@@ -723,6 +735,10 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 		sendSettingsWarning = newsletterSendSettingsNotKeptWarning
 	}
 
+	// STEP 2B (mutating, BEST-EFFORT): the sender, when the configuration states one. After the
+	// send list, so a refused sender write leaves a correctly addressed draft and a warning.
+	senderWarning := applyDraftSender(ctx, client, email.ID, cfg)
+
 	// STEP 3 (mutating, BEST-EFFORT): apply generated copy to the draft via a FULL content
 	// rebuild (see applyEmailContentWithHero), BEFORE the UTM tagging below, not after: tagging
 	// rewrites the body's links, so writing the body afterwards would discard every tag it had
@@ -773,6 +789,9 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	warnings = append(warnings, surveyCopyWarnings(brief, checkedCopy)...)
 	if sendSettingsWarning != "" {
 		warnings = append(warnings, sendSettingsWarning)
+	}
+	if senderWarning != "" {
+		warnings = append(warnings, senderWarning)
 	}
 	heroLinkURL, heroImageAlt := cfg.HeroLinkURL, cfg.HeroImageAlt
 	// A NEWSLETTER issue is written into its clone BETWEEN the previous issue's own header and
@@ -1223,7 +1242,7 @@ func tagEmailLinks(ctx context.Context, client *hubspot.Client, emailID, emailNa
 // audience records them, otherwise the master list alone) + suppression list ids. It fails (a pre-create error) when no audience exists
 // or the newest one is not yet built — activating an email against a missing/incomplete audience
 // would send to the wrong (or no) recipients, so this refuses rather than send blindly.
-func (d *HubSpotDispatcher) resolveBuiltAudience(ctx context.Context, projectID, briefID string) (sendListIDs, suppressionIDs []string, builtInPortalID string, err error) {
+func (d *HubSpotDispatcher) resolveBuiltAudience(ctx context.Context, projectID, briefID, expectedID string, expectedVersion int64) (sendListIDs, suppressionIDs []string, builtInPortalID string, err error) {
 	auds, lerr := d.audiences.ListAudiences(ctx, projectID, briefID)
 	if lerr != nil {
 		return nil, nil, "", fmt.Errorf("hubspot: could not load the brief's audience: %w", lerr)
@@ -1240,6 +1259,11 @@ func (d *HubSpotDispatcher) resolveBuiltAudience(ctx context.Context, projectID,
 		}
 		if strings.TrimSpace(a.PlatformMasterListID) == "" {
 			return nil, nil, "", fmt.Errorf("hubspot: the built audience has no master list id")
+		}
+		if expectedID != "" && (a.ID != expectedID || a.Version != expectedVersion) {
+			// The approved configuration recorded a different audience: the brief's recipients
+			// changed between approval and dispatch. Refused, never substituted.
+			return nil, nil, "", fmt.Errorf("hubspot: the brief's audience changed after the email configuration was approved; resolve, validate and approve it again")
 		}
 		send, serr := a.SendListIDs()
 		if serr != nil {

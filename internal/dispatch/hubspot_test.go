@@ -96,6 +96,11 @@ type hubspotRec struct {
 	mu sync.Mutex
 	// failSubject makes the subject PATCH answer 400, as a rejected subject write would.
 	failSubject bool
+	// failFrom makes the sender PATCH answer 400; fromSet is the last sender PATCH's `from`;
+	// patchKinds is every draft PATCH in order ("send-list", "subject", "from", "content").
+	failFrom   bool
+	fromSet    map[string]any
+	patchKinds []string
 	// standing, when set, is the project's standing standard suppression list the fake portal
 	// holds: its id, found by a search for its name, and its filter, read back by GetList.
 	standingID     string
@@ -683,7 +688,28 @@ func hubspotServer(t *testing.T) (*httptest.Server, *hubspotRec) {
 			_ = json.Unmarshal(raw, &body)
 			// The send-list PATCH, the subject PATCH and the content PATCHes hit the same path;
 			// tell them apart by which key the payload carries rather than by call order.
+			rec.mu.Lock()
 			switch {
+			case body["content"] != nil:
+				rec.patchKinds = append(rec.patchKinds, "content")
+			case body["subject"] != nil:
+				rec.patchKinds = append(rec.patchKinds, "subject")
+			case body["from"] != nil:
+				rec.patchKinds = append(rec.patchKinds, "from")
+			default:
+				rec.patchKinds = append(rec.patchKinds, "send-list")
+			}
+			rec.mu.Unlock()
+			switch {
+			case body["from"] != nil && body["subject"] == nil && body["content"] == nil:
+				if rec.failFrom {
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = io.WriteString(w, `{"status":"error","message":"rejected"}`)
+					return
+				}
+				rec.mu.Lock()
+				rec.fromSet, _ = body["from"].(map[string]any)
+				rec.mu.Unlock()
 			case body["content"] != nil:
 				content, _ := body["content"].(map[string]any)
 				rec.applyContent(string(raw), content)

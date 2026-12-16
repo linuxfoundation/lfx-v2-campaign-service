@@ -560,6 +560,20 @@ func (x *AudienceExplorer) SearchLists(ctx context.Context, projectID, query str
 // dropped. An operator who cannot see that the GDPR row is unavailable will assume it
 // was applied. It creates nothing: a registrants list that does not exist yet comes back
 // with WillCreate set and is created when an attach or compose applies it.
+// StrictStandardSuppressions resolves every standard suppression term with the strict lookup the
+// write path uses: a failed search is an error, never an unresolved row. A term with an empty ListID
+// in the result was searched and genuinely not found. The email configuration reads its mandatory
+// set through this, because the lenient read cannot tell a missing standard list from a failed
+// search, and an incomplete set passed to attach-existing is recorded as a deliberate selection.
+func (x *AudienceExplorer) StrictStandardSuppressions(ctx context.Context, projectID string) (rows []audience.SuppressionRow, err error) {
+	client, fromSystem, err := x.builder.client(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = systemScopedHubSpot(err, fromSystem) }()
+	return x.standardRows(ctx, client, true)
+}
+
 func (x *AudienceExplorer) SuppressionLists(ctx context.Context, projectID, brandShort, eventName, registrantsEvent string) (rows []audience.SuppressionRow, standing *audience.ListRow, err error) {
 	client, fromSystem, err := x.builder.client(ctx, projectID)
 	if err != nil {

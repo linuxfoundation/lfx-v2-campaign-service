@@ -201,6 +201,26 @@ type Client struct {
 	// get-wizard-session endpoint.
 	GetWizardSessionDoer goahttp.Doer
 
+	// GetEmailConfiguration Doer is the HTTP client used to make requests to the
+	// get-email-configuration endpoint.
+	GetEmailConfigurationDoer goahttp.Doer
+
+	// ResolveEmailConfiguration Doer is the HTTP client used to make requests to
+	// the resolve-email-configuration endpoint.
+	ResolveEmailConfigurationDoer goahttp.Doer
+
+	// ValidateEmailConfiguration Doer is the HTTP client used to make requests to
+	// the validate-email-configuration endpoint.
+	ValidateEmailConfigurationDoer goahttp.Doer
+
+	// ApproveEmailConfiguration Doer is the HTTP client used to make requests to
+	// the approve-email-configuration endpoint.
+	ApproveEmailConfigurationDoer goahttp.Doer
+
+	// StageEmailConfiguration Doer is the HTTP client used to make requests to the
+	// stage-email-configuration endpoint.
+	StageEmailConfigurationDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -222,57 +242,62 @@ func NewClient(
 	restoreBody bool,
 ) *Client {
 	return &Client{
-		CreateBriefDoer:             doer,
-		FindBriefDoer:               doer,
-		GetBriefDoer:                doer,
-		UpdateBriefDoer:             doer,
-		ApproveBriefDoer:            doer,
-		DeleteBriefDoer:             doer,
-		FetchEventURLDoer:           doer,
-		UploadCreativeAssetDoer:     doer,
-		ListCreativeAssetsDoer:      doer,
-		GetCreativeAssetDoer:        doer,
-		GetAssetPlanDoer:            doer,
-		DeleteCreativeAssetDoer:     doer,
-		CreateCampaignsDoer:         doer,
-		CreateSendWorkflowDoer:      doer,
-		AdoptCampaignDoer:           doer,
-		GetCampaignDoer:             doer,
-		GetCampaignMetricsDoer:      doer,
-		GetCampaignSettingsDoer:     doer,
-		GetBriefMetricsDoer:         doer,
-		GenerateEmailCopyDoer:       doer,
-		UpdateCampaignDoer:          doer,
-		ToggleCampaignStatusDoer:    doer,
-		UpdateCampaignBudgetDoer:    doer,
-		UpdateCampaignBidDoer:       doer,
-		UpdateCampaignTargetingDoer: doer,
-		ApplyKeywordActionsDoer:     doer,
-		AddNegativeKeywordsDoer:     doer,
-		GetKeywordTargetingDoer:     doer,
-		GetCampaignAdStrengthDoer:   doer,
-		RemoveKeywordTargetingDoer:  doer,
-		AddKeywordTargetingDoer:     doer,
-		ListMetaAdSetsDoer:          doer,
-		ListMetaAdsDoer:             doer,
-		ToggleMetaAdSetStatusDoer:   doer,
-		ToggleMetaAdStatusDoer:      doer,
-		DeleteCampaignDoer:          doer,
-		AbandonCampaignDoer:         doer,
-		GetJobDoer:                  doer,
-		StartEmailWizardPlanDoer:    doer,
-		PlanEmailWizardDoer:         doer,
-		GenerateWizardContentDoer:   doer,
-		UpdateWizardSectionsDoer:    doer,
-		CloneWizardEmailDoer:        doer,
-		SetWizardSendListDoer:       doer,
-		ChatWizardTurnDoer:          doer,
-		GetWizardSessionDoer:        doer,
-		RestoreResponseBody:         restoreBody,
-		scheme:                      scheme,
-		host:                        host,
-		decoder:                     dec,
-		encoder:                     enc,
+		CreateBriefDoer:                doer,
+		FindBriefDoer:                  doer,
+		GetBriefDoer:                   doer,
+		UpdateBriefDoer:                doer,
+		ApproveBriefDoer:               doer,
+		DeleteBriefDoer:                doer,
+		FetchEventURLDoer:              doer,
+		UploadCreativeAssetDoer:        doer,
+		ListCreativeAssetsDoer:         doer,
+		GetCreativeAssetDoer:           doer,
+		GetAssetPlanDoer:               doer,
+		DeleteCreativeAssetDoer:        doer,
+		CreateCampaignsDoer:            doer,
+		CreateSendWorkflowDoer:         doer,
+		AdoptCampaignDoer:              doer,
+		GetCampaignDoer:                doer,
+		GetCampaignMetricsDoer:         doer,
+		GetCampaignSettingsDoer:        doer,
+		GetBriefMetricsDoer:            doer,
+		GenerateEmailCopyDoer:          doer,
+		UpdateCampaignDoer:             doer,
+		ToggleCampaignStatusDoer:       doer,
+		UpdateCampaignBudgetDoer:       doer,
+		UpdateCampaignBidDoer:          doer,
+		UpdateCampaignTargetingDoer:    doer,
+		ApplyKeywordActionsDoer:        doer,
+		AddNegativeKeywordsDoer:        doer,
+		GetKeywordTargetingDoer:        doer,
+		GetCampaignAdStrengthDoer:      doer,
+		RemoveKeywordTargetingDoer:     doer,
+		AddKeywordTargetingDoer:        doer,
+		ListMetaAdSetsDoer:             doer,
+		ListMetaAdsDoer:                doer,
+		ToggleMetaAdSetStatusDoer:      doer,
+		ToggleMetaAdStatusDoer:         doer,
+		DeleteCampaignDoer:             doer,
+		AbandonCampaignDoer:            doer,
+		GetJobDoer:                     doer,
+		StartEmailWizardPlanDoer:       doer,
+		PlanEmailWizardDoer:            doer,
+		GenerateWizardContentDoer:      doer,
+		UpdateWizardSectionsDoer:       doer,
+		CloneWizardEmailDoer:           doer,
+		SetWizardSendListDoer:          doer,
+		ChatWizardTurnDoer:             doer,
+		GetWizardSessionDoer:           doer,
+		GetEmailConfigurationDoer:      doer,
+		ResolveEmailConfigurationDoer:  doer,
+		ValidateEmailConfigurationDoer: doer,
+		ApproveEmailConfigurationDoer:  doer,
+		StageEmailConfigurationDoer:    doer,
+		RestoreResponseBody:            restoreBody,
+		scheme:                         scheme,
+		host:                           host,
+		decoder:                        dec,
+		encoder:                        enc,
 	}
 }
 
@@ -1375,6 +1400,129 @@ func (c *Client) GetWizardSession() goa.Endpoint {
 		resp, err := c.GetWizardSessionDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-wizard-session", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetEmailConfiguration returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-email-configuration server.
+func (c *Client) GetEmailConfiguration() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetEmailConfigurationRequest(c.encoder)
+		decodeResponse = DecodeGetEmailConfigurationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetEmailConfigurationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetEmailConfigurationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ResolveEmailConfiguration returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service resolve-email-configuration
+// server.
+func (c *Client) ResolveEmailConfiguration() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeResolveEmailConfigurationRequest(c.encoder)
+		decodeResponse = DecodeResolveEmailConfigurationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildResolveEmailConfigurationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ResolveEmailConfigurationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ValidateEmailConfiguration returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service validate-email-configuration
+// server.
+func (c *Client) ValidateEmailConfiguration() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeValidateEmailConfigurationRequest(c.encoder)
+		decodeResponse = DecodeValidateEmailConfigurationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildValidateEmailConfigurationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ValidateEmailConfigurationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ApproveEmailConfiguration returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service approve-email-configuration
+// server.
+func (c *Client) ApproveEmailConfiguration() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeApproveEmailConfigurationRequest(c.encoder)
+		decodeResponse = DecodeApproveEmailConfigurationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildApproveEmailConfigurationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ApproveEmailConfigurationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StageEmailConfiguration returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service stage-email-configuration server.
+func (c *Client) StageEmailConfiguration() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStageEmailConfigurationRequest(c.encoder)
+		decodeResponse = DecodeStageEmailConfigurationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStageEmailConfigurationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StageEmailConfigurationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -1668,7 +1668,10 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 
 	require.False(t, s.WizardSessionRepoIsSet(), "premise: unbound before wiring")
 
-	bindBriefLiveBackends(s, membudget.New(constants.UploadMemoryBudgetFallbackBytes), nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	require.False(t, s.EmailConfigRepoIsSet(), "premise: unbound before wiring")
+
+	bindBriefLiveBackends(s, membudget.New(constants.UploadMemoryBudgetFallbackBytes), nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		service.NewAudienceExploreService(nil))
 
 	assert.True(t, s.CreativeAssetRepoIsSet(),
 		"the shared live-wiring helper must bind the creative-asset repo; without it BOTH startup paths serve every upload a 503 forever while the rest of the brief routes work")
@@ -1692,6 +1695,11 @@ func TestBindBriefLiveBackends_BindsEveryPoolBackedDependency(t *testing.T) {
 	// live container from a correctly wired one.
 	assert.True(t, s.WizardSessionRepoIsSet(),
 		"the shared live-wiring helper must bind the wizard session repository; without it BOTH startup paths serve every email-wizard route a 503 forever")
+
+	// The email configuration's repository, for the wizard's reason: unbound, its five routes
+	// answer an indistinguishable 503 for the life of the pod.
+	assert.True(t, s.EmailConfigRepoIsSet(),
+		"the shared live-wiring helper must bind the email-configuration repository; without it BOTH startup paths serve every email-config route a 503 forever")
 }
 
 // TestSetCreativeAssetRepo_IgnoresNil guards the degraded path: a nil repo must leave the service
@@ -1858,6 +1866,10 @@ func (r *orderRecordingBriefSetter) SetEmailReferenceSource(*service.EmailRefere
 	r.calls = append(r.calls, "reference")
 }
 
+func (r *orderRecordingBriefSetter) SetEmailConfigBackend(domain.EmailConfigRepository, service.EmailConfigAudiences) {
+	r.calls = append(r.calls, "email-config")
+}
+
 func (r *orderRecordingBriefSetter) SetIndexWaiter(domain.IndexWaiter) {
 	r.calls = append(r.calls, "index-waiter")
 }
@@ -1882,7 +1894,7 @@ func (r *orderRecordingBriefSetter) SetIndexWaiter(domain.IndexWaiter) {
 func TestBindBriefLiveBackends_PublishesTheBoundBeforeTheGate(t *testing.T) {
 	rec := &orderRecordingBriefSetter{}
 
-	bindBriefLiveBackends(rec, membudget.New(constants.UploadMemoryBudgetFallbackBytes), nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	bindBriefLiveBackends(rec, membudget.New(constants.UploadMemoryBudgetFallbackBytes), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 
 	idx := func(name string) int {
 		for i, c := range rec.calls {

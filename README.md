@@ -1411,7 +1411,7 @@ CAMPAIGN_MCP_API_URL=http://localhost:8080 CAMPAIGN_MCP_LFX_TOKEN=local ./bin/ca
 | `CAMPAIGN_MCP_API_URL` / `-api_url` | Service origin, scheme and host only. Required. |
 | `CAMPAIGN_MCP_LFX_TOKEN` / `-lfx_token` | The caller's LFX bearer token. Required; the variable wins over the flag (a flag shows in process listings). An expired JWT is refused at startup. |
 | `CAMPAIGN_MCP_TOOLS` / `-tools` | Comma-separated allowlist; default every tool. An unknown name refuses to start. |
-| `CAMPAIGN_MCP_TIMEOUT` / `-timeout` | A ceiling on every request (default and maximum `120s`, the longest per-tool deadline). It can shorten the per-tool deadlines, never lengthen them. |
+| `CAMPAIGN_MCP_TIMEOUT` / `-timeout` | A ceiling on every request (default and maximum `150s`, the longest per-tool deadline). It can shorten the per-tool deadlines, never lengthen them. |
 | `CAMPAIGN_MCP_DEBUG` / `-debug` | DEBUG logging, including the SDK's session events. Logs are JSON on stderr. |
 
 Tools (all read-only except the last): `list_upcoming_events`,
@@ -1421,10 +1421,20 @@ Tools (all read-only except the last): `list_upcoming_events`,
 audience and can create the project's standing suppression list and an
 edition's current-registrants list in the real HubSpot portal. It makes no
 request unless `confirm` is `true`; the default is a dry run to show the
-operator first. Nothing sends or schedules an email.
+operator first.
+
+Email-configuration tools (natural-language email): `read_email_guidance` (the
+procedure the model follows; read it first), `generate_email_copy`,
+`get_email_configuration` (read-only), `resolve_email_configuration` and `validate_email_configuration` (write only the
+brief's configuration row), **`approve_email_configuration`** (refused without
+`confirm: true`, which the guidance allows only on the operator's explicit yes)
+and **`stage_email_draft`** (creates a HubSpot DRAFT and may create the same
+standing lists as an attach). Nothing sends or schedules an email: the schedule
+is recorded only, and a human sends the draft in HubSpot. See
+[docs/knowledge/architecture/email-configuration.md](docs/knowledge/architecture/email-configuration.md).
 
 Claude Code configuration (`.mcp.json` in the project you work from, or
-`claude mcp add`); leave `CAMPAIGN_MCP_TOOLS` out to include the write tool:
+`claude mcp add`); leave `CAMPAIGN_MCP_TOOLS` out to include the write tools:
 
 ```json
 {

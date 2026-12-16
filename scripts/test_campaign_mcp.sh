@@ -57,11 +57,12 @@ echo "=== Test 2: tools/list names every default tool"
 OUT="$(run '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}')"
 LIST="$(echo "$OUT" | grep '"id":2')"
 [ -n "$LIST" ] || fail "no tools/list result"
-for tool in list_upcoming_events list_audience_lists discover_audience_lists get_audience_suppressions get_event_registrants describe_audience_lists preview_audience_count find_brief attach_audience_lists; do
+for tool in list_upcoming_events list_audience_lists discover_audience_lists get_audience_suppressions get_event_registrants describe_audience_lists preview_audience_count find_brief attach_audience_lists \
+    read_email_guidance generate_email_copy get_email_configuration resolve_email_configuration validate_email_configuration approve_email_configuration stage_email_draft; do
 	echo "$LIST" | grep -q "\"name\":\"$tool\"" || fail "tools/list lacks $tool"
 done
 echo "$LIST" | grep -q '"readOnlyHint":false' || fail "attach_audience_lists is not marked as a write"
-echo "ok (9 tools)"
+echo "ok (16 tools)"
 
 echo "=== Test 3: an unknown tool is an error, not a crash"
 OUT="$(run '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"send_email","arguments":{}}}' '{"jsonrpc":"2.0","id":3,"method":"tools/list","params":{}}')"

@@ -91,6 +91,10 @@ type BriefService struct {
 	// (WizardProgress) rather than in the constructor, so the ~40 existing NewBriefService
 	// call sites are unaffected and the SSE route is never handed a nil hub.
 	wizardProgress *WizardProgressHub
+	// The email configuration's collaborators (SetEmailConfigBackend). Nil in the no-database
+	// and cold-start-pending modes; the routes check them through emailConfigReady.
+	emailConfigs         domain.EmailConfigRepository
+	emailConfigAudiences EmailConfigAudiences
 	// marketingOps checks global_marketing_ops for the create inputs that need it
 	// (SetMarketingOpsChecker). Nil refuses those inputs; every other request is unaffected.
 	marketingOps MarketingOpsChecker
@@ -682,6 +686,19 @@ func (s *BriefService) deleteBrief(ctx context.Context, p *briefs.DeleteBriefPay
 		} else if n > 0 {
 			slog.InfoContext(ctx, "scrubbed wizard-session personal data for a deleted brief",
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "sessions", n)
+		}
+	}
+	// The email configuration holds the same kind of data -- the operator's instruction, a
+	// reply-to address, the copy and the actor blobs -- and is scrubbed on the same two outcomes,
+	// for the same reasons, best-effort and logged the same way.
+	if configs, _, _ := s.emailConfigDeps(); configs != nil && briefIsGone {
+		if n, serr := configs.ScrubForBrief(ctx, p.ProjectID, p.BriefID); serr != nil {
+			slog.ErrorContext(ctx, "could not scrub email-configuration personal data for a deleted brief; "+
+				"re-issue the delete to retry the scrub",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "error", safeErrSummary(serr))
+		} else if n > 0 {
+			slog.InfoContext(ctx, "scrubbed email-configuration personal data for a deleted brief",
+				"project_id", p.ProjectID, "brief_id", p.BriefID)
 		}
 	}
 

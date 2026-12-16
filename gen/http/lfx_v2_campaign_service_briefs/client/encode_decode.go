@@ -11035,6 +11035,1098 @@ func DecodeGetWizardSessionResponse(decoder func(*http.Response) goahttp.Decoder
 	}
 }
 
+// BuildGetEmailConfigurationRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-email-configuration" endpoint
+func (c *Client) BuildGetEmailConfigurationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+		briefID   string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetEmailConfigurationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-email-configuration", "*lfxv2campaignservicebriefs.GetEmailConfigurationPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID, briefID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-email-configuration", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetEmailConfigurationRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-email-configuration server.
+func EncodeGetEmailConfigurationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetEmailConfigurationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-email-configuration", "*lfxv2campaignservicebriefs.GetEmailConfigurationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetEmailConfigurationResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs get-email-configuration endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetEmailConfigurationResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetEmailConfigurationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetEmailConfigurationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			res := NewGetEmailConfigurationEmailConfigurationOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetEmailConfigurationBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, NewGetEmailConfigurationBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetEmailConfigurationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, NewGetEmailConfigurationConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetEmailConfigurationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, NewGetEmailConfigurationServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetEmailConfigurationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, NewGetEmailConfigurationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetEmailConfigurationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, NewGetEmailConfigurationNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetEmailConfigurationPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, NewGetEmailConfigurationPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetEmailConfigurationUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			err = ValidateGetEmailConfigurationUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, NewGetEmailConfigurationUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-email-configuration", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-email-configuration", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildResolveEmailConfigurationRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "resolve-email-configuration" endpoint
+func (c *Client) BuildResolveEmailConfigurationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+		briefID   string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ResolveEmailConfigurationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "resolve-email-configuration", "*lfxv2campaignservicebriefs.ResolveEmailConfigurationPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ResolveEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID, briefID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "resolve-email-configuration", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeResolveEmailConfigurationRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs resolve-email-configuration server.
+func EncodeResolveEmailConfigurationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ResolveEmailConfigurationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "resolve-email-configuration", "*lfxv2campaignservicebriefs.ResolveEmailConfigurationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewResolveEmailConfigurationRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+		}
+		return nil
+	}
+}
+
+// DecodeResolveEmailConfigurationResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs resolve-email-configuration
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeResolveEmailConfigurationResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeResolveEmailConfigurationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ResolveEmailConfigurationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			res := NewResolveEmailConfigurationEmailConfigurationOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ResolveEmailConfigurationBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, NewResolveEmailConfigurationBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ResolveEmailConfigurationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, NewResolveEmailConfigurationConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ResolveEmailConfigurationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, NewResolveEmailConfigurationServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ResolveEmailConfigurationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, NewResolveEmailConfigurationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ResolveEmailConfigurationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, NewResolveEmailConfigurationNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ResolveEmailConfigurationPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, NewResolveEmailConfigurationPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ResolveEmailConfigurationUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			err = ValidateResolveEmailConfigurationUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, NewResolveEmailConfigurationUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "resolve-email-configuration", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "resolve-email-configuration", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildValidateEmailConfigurationRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "validate-email-configuration" endpoint
+func (c *Client) BuildValidateEmailConfigurationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+		briefID   string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ValidateEmailConfigurationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "validate-email-configuration", "*lfxv2campaignservicebriefs.ValidateEmailConfigurationPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ValidateEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID, briefID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "validate-email-configuration", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeValidateEmailConfigurationRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs validate-email-configuration server.
+func EncodeValidateEmailConfigurationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ValidateEmailConfigurationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "validate-email-configuration", "*lfxv2campaignservicebriefs.ValidateEmailConfigurationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeValidateEmailConfigurationResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs validate-email-configuration
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeValidateEmailConfigurationResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeValidateEmailConfigurationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ValidateEmailConfigurationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			res := NewValidateEmailConfigurationEmailConfigValidationOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ValidateEmailConfigurationBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, NewValidateEmailConfigurationBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ValidateEmailConfigurationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, NewValidateEmailConfigurationConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ValidateEmailConfigurationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, NewValidateEmailConfigurationServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ValidateEmailConfigurationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, NewValidateEmailConfigurationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ValidateEmailConfigurationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, NewValidateEmailConfigurationNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ValidateEmailConfigurationPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, NewValidateEmailConfigurationPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ValidateEmailConfigurationUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			err = ValidateValidateEmailConfigurationUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, NewValidateEmailConfigurationUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "validate-email-configuration", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "validate-email-configuration", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildApproveEmailConfigurationRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "approve-email-configuration" endpoint
+func (c *Client) BuildApproveEmailConfigurationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+		briefID   string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ApproveEmailConfigurationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "approve-email-configuration", "*lfxv2campaignservicebriefs.ApproveEmailConfigurationPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApproveEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID, briefID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "approve-email-configuration", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeApproveEmailConfigurationRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs approve-email-configuration server.
+func EncodeApproveEmailConfigurationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ApproveEmailConfigurationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "approve-email-configuration", "*lfxv2campaignservicebriefs.ApproveEmailConfigurationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewApproveEmailConfigurationRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+		}
+		return nil
+	}
+}
+
+// DecodeApproveEmailConfigurationResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs approve-email-configuration
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeApproveEmailConfigurationResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeApproveEmailConfigurationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ApproveEmailConfigurationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			res := NewApproveEmailConfigurationEmailConfigurationOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ApproveEmailConfigurationBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, NewApproveEmailConfigurationBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ApproveEmailConfigurationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, NewApproveEmailConfigurationConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ApproveEmailConfigurationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, NewApproveEmailConfigurationServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ApproveEmailConfigurationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, NewApproveEmailConfigurationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ApproveEmailConfigurationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, NewApproveEmailConfigurationNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ApproveEmailConfigurationPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, NewApproveEmailConfigurationPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ApproveEmailConfigurationUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			err = ValidateApproveEmailConfigurationUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, NewApproveEmailConfigurationUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "approve-email-configuration", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "approve-email-configuration", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildStageEmailConfigurationRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "stage-email-configuration" endpoint
+func (c *Client) BuildStageEmailConfigurationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+		briefID   string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.StageEmailConfigurationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "stage-email-configuration", "*lfxv2campaignservicebriefs.StageEmailConfigurationPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StageEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID, briefID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "stage-email-configuration", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeStageEmailConfigurationRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs stage-email-configuration server.
+func EncodeStageEmailConfigurationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.StageEmailConfigurationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "stage-email-configuration", "*lfxv2campaignservicebriefs.StageEmailConfigurationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewStageEmailConfigurationRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+		}
+		return nil
+	}
+}
+
+// DecodeStageEmailConfigurationResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs stage-email-configuration
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeStageEmailConfigurationResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeStageEmailConfigurationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			var (
+				body StageEmailConfigurationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			res := NewStageEmailConfigurationEmailConfigStagedAccepted(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body StageEmailConfigurationBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, NewStageEmailConfigurationBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body StageEmailConfigurationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, NewStageEmailConfigurationConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body StageEmailConfigurationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, NewStageEmailConfigurationServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body StageEmailConfigurationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, NewStageEmailConfigurationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body StageEmailConfigurationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, NewStageEmailConfigurationNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body StageEmailConfigurationPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, NewStageEmailConfigurationPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body StageEmailConfigurationUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			err = ValidateStageEmailConfigurationUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, NewStageEmailConfigurationUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "stage-email-configuration", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "stage-email-configuration", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // marshalLfxv2campaignservicebriefsBriefInputToBriefInputRequestBody builds a
 // value of type *BriefInputRequestBody from a value of type
 // *lfxv2campaignservicebriefs.BriefInput.
@@ -11836,6 +12928,427 @@ func unmarshalWizardSponsorResponseBodyToLfxv2campaignservicebriefsWizardSponsor
 		LogoURL: *v.LogoURL,
 		URL:     v.URL,
 		Tier:    v.Tier,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigResolved
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigResolved from
+// a value of type *EmailConfigResolvedResponseBody.
+func unmarshalEmailConfigResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigResolved(v *EmailConfigResolvedResponseBody) *lfxv2campaignservicebriefs.EmailConfigResolved {
+	res := &lfxv2campaignservicebriefs.EmailConfigResolved{}
+	res.Sender = unmarshalEmailConfigSenderResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigSenderResolved(v.Sender)
+	res.Copy = unmarshalEmailConfigCopyResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigCopyResolved(v.Copy)
+	res.Audience = unmarshalEmailConfigAudienceResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigAudienceResolved(v.Audience)
+	res.Footer = unmarshalEmailConfigFooterResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigFooterResolved(v.Footer)
+	res.Schedule = unmarshalEmailConfigScheduleResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigScheduleResolved(v.Schedule)
+	res.Template = unmarshalEmailConfigTemplateResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigTemplateResolved(v.Template)
+
+	return res
+}
+
+// unmarshalEmailConfigSenderResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigSenderResolved
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigSenderResolved
+// from a value of type *EmailConfigSenderResolvedResponseBody.
+func unmarshalEmailConfigSenderResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigSenderResolved(v *EmailConfigSenderResolvedResponseBody) *lfxv2campaignservicebriefs.EmailConfigSenderResolved {
+	res := &lfxv2campaignservicebriefs.EmailConfigSenderResolved{
+		FromName:   v.FromName,
+		ReplyTo:    v.ReplyTo,
+		Provenance: v.Provenance,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigCopyResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigCopyResolved
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigCopyResolved
+// from a value of type *EmailConfigCopyResolvedResponseBody.
+func unmarshalEmailConfigCopyResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigCopyResolved(v *EmailConfigCopyResolvedResponseBody) *lfxv2campaignservicebriefs.EmailConfigCopyResolved {
+	res := &lfxv2campaignservicebriefs.EmailConfigCopyResolved{
+		Subject:     v.Subject,
+		PreviewText: v.PreviewText,
+		BodyHTML:    v.BodyHTML,
+		Provenance:  v.Provenance,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigAudienceResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigAudienceResolved
+// builds a value of type
+// *lfxv2campaignservicebriefs.EmailConfigAudienceResolved from a value of type
+// *EmailConfigAudienceResolvedResponseBody.
+func unmarshalEmailConfigAudienceResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigAudienceResolved(v *EmailConfigAudienceResolvedResponseBody) *lfxv2campaignservicebriefs.EmailConfigAudienceResolved {
+	res := &lfxv2campaignservicebriefs.EmailConfigAudienceResolved{
+		Kind:                       v.Kind,
+		NewsletterBrand:            v.NewsletterBrand,
+		RegistrantsEdition:         v.RegistrantsEdition,
+		SuppressCurrentRegistrants: *v.SuppressCurrentRegistrants,
+		ExtraExclusionsConfirmed:   *v.ExtraExclusionsConfirmed,
+	}
+	if v.IncludeListIds != nil {
+		res.IncludeListIds = make([]string, len(v.IncludeListIds))
+		for i, val := range v.IncludeListIds {
+			res.IncludeListIds[i] = val
+		}
+	}
+	if v.IncludeListNames != nil {
+		res.IncludeListNames = make([]string, len(v.IncludeListNames))
+		for i, val := range v.IncludeListNames {
+			res.IncludeListNames[i] = val
+		}
+	}
+	if v.MandatorySuppressionListIds != nil {
+		res.MandatorySuppressionListIds = make([]string, len(v.MandatorySuppressionListIds))
+		for i, val := range v.MandatorySuppressionListIds {
+			res.MandatorySuppressionListIds[i] = val
+		}
+	}
+	if v.MandatorySuppressionListNames != nil {
+		res.MandatorySuppressionListNames = make([]string, len(v.MandatorySuppressionListNames))
+		for i, val := range v.MandatorySuppressionListNames {
+			res.MandatorySuppressionListNames[i] = val
+		}
+	}
+	if v.ExtraSuppressionListIds != nil {
+		res.ExtraSuppressionListIds = make([]string, len(v.ExtraSuppressionListIds))
+		for i, val := range v.ExtraSuppressionListIds {
+			res.ExtraSuppressionListIds[i] = val
+		}
+	}
+	if v.ExtraSuppressionListNames != nil {
+		res.ExtraSuppressionListNames = make([]string, len(v.ExtraSuppressionListNames))
+		for i, val := range v.ExtraSuppressionListNames {
+			res.ExtraSuppressionListNames[i] = val
+		}
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigFooterResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigFooterResolved
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigFooterResolved
+// from a value of type *EmailConfigFooterResolvedResponseBody.
+func unmarshalEmailConfigFooterResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigFooterResolved(v *EmailConfigFooterResolvedResponseBody) *lfxv2campaignservicebriefs.EmailConfigFooterResolved {
+	res := &lfxv2campaignservicebriefs.EmailConfigFooterResolved{
+		Mode:       v.Mode,
+		SentByOrg:  v.SentByOrg,
+		Provenance: v.Provenance,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigScheduleResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigScheduleResolved
+// builds a value of type
+// *lfxv2campaignservicebriefs.EmailConfigScheduleResolved from a value of type
+// *EmailConfigScheduleResolvedResponseBody.
+func unmarshalEmailConfigScheduleResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigScheduleResolved(v *EmailConfigScheduleResolvedResponseBody) *lfxv2campaignservicebriefs.EmailConfigScheduleResolved {
+	res := &lfxv2campaignservicebriefs.EmailConfigScheduleResolved{
+		SendAt:       v.SendAt,
+		Timezone:     v.Timezone,
+		RecordedOnly: *v.RecordedOnly,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigTemplateResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigTemplateResolved
+// builds a value of type
+// *lfxv2campaignservicebriefs.EmailConfigTemplateResolved from a value of type
+// *EmailConfigTemplateResolvedResponseBody.
+func unmarshalEmailConfigTemplateResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigTemplateResolved(v *EmailConfigTemplateResolvedResponseBody) *lfxv2campaignservicebriefs.EmailConfigTemplateResolved {
+	res := &lfxv2campaignservicebriefs.EmailConfigTemplateResolved{
+		SourceEmailID: v.SourceEmailID,
+		Name:          v.Name,
+		Provenance:    v.Provenance,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigQuestionResponseBodyToLfxv2campaignservicebriefsEmailConfigQuestion
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigQuestion from
+// a value of type *EmailConfigQuestionResponseBody.
+func unmarshalEmailConfigQuestionResponseBodyToLfxv2campaignservicebriefsEmailConfigQuestion(v *EmailConfigQuestionResponseBody) *lfxv2campaignservicebriefs.EmailConfigQuestion {
+	res := &lfxv2campaignservicebriefs.EmailConfigQuestion{
+		Field:    *v.Field,
+		Question: *v.Question,
+		Required: *v.Required,
+	}
+	if v.Candidates != nil {
+		res.Candidates = make([]*lfxv2campaignservicebriefs.EmailConfigCandidate, len(v.Candidates))
+		for i, val := range v.Candidates {
+			if val == nil {
+				res.Candidates[i] = nil
+				continue
+			}
+			res.Candidates[i] = unmarshalEmailConfigCandidateResponseBodyToLfxv2campaignservicebriefsEmailConfigCandidate(val)
+		}
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigCandidateResponseBodyToLfxv2campaignservicebriefsEmailConfigCandidate
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigCandidate from
+// a value of type *EmailConfigCandidateResponseBody.
+func unmarshalEmailConfigCandidateResponseBodyToLfxv2campaignservicebriefsEmailConfigCandidate(v *EmailConfigCandidateResponseBody) *lfxv2campaignservicebriefs.EmailConfigCandidate {
+	res := &lfxv2campaignservicebriefs.EmailConfigCandidate{
+		ID:     *v.ID,
+		Label:  *v.Label,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsEmailConfigSenderInputToEmailConfigSenderInputRequestBody
+// builds a value of type *EmailConfigSenderInputRequestBody from a value of
+// type *lfxv2campaignservicebriefs.EmailConfigSenderInput.
+func marshalLfxv2campaignservicebriefsEmailConfigSenderInputToEmailConfigSenderInputRequestBody(v *lfxv2campaignservicebriefs.EmailConfigSenderInput) *EmailConfigSenderInputRequestBody {
+	res := &EmailConfigSenderInputRequestBody{
+		FromName: v.FromName,
+		ReplyTo:  v.ReplyTo,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsEmailConfigCopyInputToEmailConfigCopyInputRequestBody
+// builds a value of type *EmailConfigCopyInputRequestBody from a value of type
+// *lfxv2campaignservicebriefs.EmailConfigCopyInput.
+func marshalLfxv2campaignservicebriefsEmailConfigCopyInputToEmailConfigCopyInputRequestBody(v *lfxv2campaignservicebriefs.EmailConfigCopyInput) *EmailConfigCopyInputRequestBody {
+	res := &EmailConfigCopyInputRequestBody{
+		Subject:     v.Subject,
+		PreviewText: v.PreviewText,
+		BodyHTML:    v.BodyHTML,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsEmailConfigAudienceInputToEmailConfigAudienceInputRequestBody
+// builds a value of type *EmailConfigAudienceInputRequestBody from a value of
+// type *lfxv2campaignservicebriefs.EmailConfigAudienceInput.
+func marshalLfxv2campaignservicebriefsEmailConfigAudienceInputToEmailConfigAudienceInputRequestBody(v *lfxv2campaignservicebriefs.EmailConfigAudienceInput) *EmailConfigAudienceInputRequestBody {
+	res := &EmailConfigAudienceInputRequestBody{
+		Kind:                       v.Kind,
+		NewsletterBrand:            v.NewsletterBrand,
+		RegistrantsEdition:         v.RegistrantsEdition,
+		SuppressCurrentRegistrants: v.SuppressCurrentRegistrants,
+		ExtraExclusionsConfirmed:   v.ExtraExclusionsConfirmed,
+	}
+	if v.IncludeListIds != nil {
+		res.IncludeListIds = make([]string, len(v.IncludeListIds))
+		for i, val := range v.IncludeListIds {
+			res.IncludeListIds[i] = val
+		}
+	}
+	if v.IncludeListNames != nil {
+		res.IncludeListNames = make([]string, len(v.IncludeListNames))
+		for i, val := range v.IncludeListNames {
+			res.IncludeListNames[i] = val
+		}
+	}
+	if v.ExtraSuppressionListIds != nil {
+		res.ExtraSuppressionListIds = make([]string, len(v.ExtraSuppressionListIds))
+		for i, val := range v.ExtraSuppressionListIds {
+			res.ExtraSuppressionListIds[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsEmailConfigFooterInputToEmailConfigFooterInputRequestBody
+// builds a value of type *EmailConfigFooterInputRequestBody from a value of
+// type *lfxv2campaignservicebriefs.EmailConfigFooterInput.
+func marshalLfxv2campaignservicebriefsEmailConfigFooterInputToEmailConfigFooterInputRequestBody(v *lfxv2campaignservicebriefs.EmailConfigFooterInput) *EmailConfigFooterInputRequestBody {
+	res := &EmailConfigFooterInputRequestBody{
+		SentByOrg: v.SentByOrg,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsEmailConfigScheduleInputToEmailConfigScheduleInputRequestBody
+// builds a value of type *EmailConfigScheduleInputRequestBody from a value of
+// type *lfxv2campaignservicebriefs.EmailConfigScheduleInput.
+func marshalLfxv2campaignservicebriefsEmailConfigScheduleInputToEmailConfigScheduleInputRequestBody(v *lfxv2campaignservicebriefs.EmailConfigScheduleInput) *EmailConfigScheduleInputRequestBody {
+	res := &EmailConfigScheduleInputRequestBody{
+		SendAt:   v.SendAt,
+		Timezone: v.Timezone,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsEmailConfigTemplateInputToEmailConfigTemplateInputRequestBody
+// builds a value of type *EmailConfigTemplateInputRequestBody from a value of
+// type *lfxv2campaignservicebriefs.EmailConfigTemplateInput.
+func marshalLfxv2campaignservicebriefsEmailConfigTemplateInputToEmailConfigTemplateInputRequestBody(v *lfxv2campaignservicebriefs.EmailConfigTemplateInput) *EmailConfigTemplateInputRequestBody {
+	res := &EmailConfigTemplateInputRequestBody{
+		SourceEmailID: v.SourceEmailID,
+	}
+
+	return res
+}
+
+// marshalEmailConfigSenderInputRequestBodyToLfxv2campaignservicebriefsEmailConfigSenderInput
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigSenderInput
+// from a value of type *EmailConfigSenderInputRequestBody.
+func marshalEmailConfigSenderInputRequestBodyToLfxv2campaignservicebriefsEmailConfigSenderInput(v *EmailConfigSenderInputRequestBody) *lfxv2campaignservicebriefs.EmailConfigSenderInput {
+	res := &lfxv2campaignservicebriefs.EmailConfigSenderInput{
+		FromName: v.FromName,
+		ReplyTo:  v.ReplyTo,
+	}
+
+	return res
+}
+
+// marshalEmailConfigCopyInputRequestBodyToLfxv2campaignservicebriefsEmailConfigCopyInput
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigCopyInput from
+// a value of type *EmailConfigCopyInputRequestBody.
+func marshalEmailConfigCopyInputRequestBodyToLfxv2campaignservicebriefsEmailConfigCopyInput(v *EmailConfigCopyInputRequestBody) *lfxv2campaignservicebriefs.EmailConfigCopyInput {
+	res := &lfxv2campaignservicebriefs.EmailConfigCopyInput{
+		Subject:     v.Subject,
+		PreviewText: v.PreviewText,
+		BodyHTML:    v.BodyHTML,
+	}
+
+	return res
+}
+
+// marshalEmailConfigAudienceInputRequestBodyToLfxv2campaignservicebriefsEmailConfigAudienceInput
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigAudienceInput
+// from a value of type *EmailConfigAudienceInputRequestBody.
+func marshalEmailConfigAudienceInputRequestBodyToLfxv2campaignservicebriefsEmailConfigAudienceInput(v *EmailConfigAudienceInputRequestBody) *lfxv2campaignservicebriefs.EmailConfigAudienceInput {
+	res := &lfxv2campaignservicebriefs.EmailConfigAudienceInput{
+		Kind:                       v.Kind,
+		NewsletterBrand:            v.NewsletterBrand,
+		RegistrantsEdition:         v.RegistrantsEdition,
+		SuppressCurrentRegistrants: v.SuppressCurrentRegistrants,
+		ExtraExclusionsConfirmed:   v.ExtraExclusionsConfirmed,
+	}
+	if v.IncludeListIds != nil {
+		res.IncludeListIds = make([]string, len(v.IncludeListIds))
+		for i, val := range v.IncludeListIds {
+			res.IncludeListIds[i] = val
+		}
+	}
+	if v.IncludeListNames != nil {
+		res.IncludeListNames = make([]string, len(v.IncludeListNames))
+		for i, val := range v.IncludeListNames {
+			res.IncludeListNames[i] = val
+		}
+	}
+	if v.ExtraSuppressionListIds != nil {
+		res.ExtraSuppressionListIds = make([]string, len(v.ExtraSuppressionListIds))
+		for i, val := range v.ExtraSuppressionListIds {
+			res.ExtraSuppressionListIds[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalEmailConfigFooterInputRequestBodyToLfxv2campaignservicebriefsEmailConfigFooterInput
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigFooterInput
+// from a value of type *EmailConfigFooterInputRequestBody.
+func marshalEmailConfigFooterInputRequestBodyToLfxv2campaignservicebriefsEmailConfigFooterInput(v *EmailConfigFooterInputRequestBody) *lfxv2campaignservicebriefs.EmailConfigFooterInput {
+	res := &lfxv2campaignservicebriefs.EmailConfigFooterInput{
+		SentByOrg: v.SentByOrg,
+	}
+
+	return res
+}
+
+// marshalEmailConfigScheduleInputRequestBodyToLfxv2campaignservicebriefsEmailConfigScheduleInput
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigScheduleInput
+// from a value of type *EmailConfigScheduleInputRequestBody.
+func marshalEmailConfigScheduleInputRequestBodyToLfxv2campaignservicebriefsEmailConfigScheduleInput(v *EmailConfigScheduleInputRequestBody) *lfxv2campaignservicebriefs.EmailConfigScheduleInput {
+	res := &lfxv2campaignservicebriefs.EmailConfigScheduleInput{
+		SendAt:   v.SendAt,
+		Timezone: v.Timezone,
+	}
+
+	return res
+}
+
+// marshalEmailConfigTemplateInputRequestBodyToLfxv2campaignservicebriefsEmailConfigTemplateInput
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigTemplateInput
+// from a value of type *EmailConfigTemplateInputRequestBody.
+func marshalEmailConfigTemplateInputRequestBodyToLfxv2campaignservicebriefsEmailConfigTemplateInput(v *EmailConfigTemplateInputRequestBody) *lfxv2campaignservicebriefs.EmailConfigTemplateInput {
+	res := &lfxv2campaignservicebriefs.EmailConfigTemplateInput{
+		SourceEmailID: v.SourceEmailID,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigCountResponseBodyToLfxv2campaignservicebriefsEmailConfigCount
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigCount from a
+// value of type *EmailConfigCountResponseBody.
+func unmarshalEmailConfigCountResponseBodyToLfxv2campaignservicebriefsEmailConfigCount(v *EmailConfigCountResponseBody) *lfxv2campaignservicebriefs.EmailConfigCount {
+	res := &lfxv2campaignservicebriefs.EmailConfigCount{
+		Exact:    *v.Exact,
+		Count:    *v.Count,
+		Estimate: *v.Estimate,
+		Reason:   v.Reason,
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigQaResponseBodyToLfxv2campaignservicebriefsEmailConfigQa
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfigQa from a
+// value of type *EmailConfigQaResponseBody.
+func unmarshalEmailConfigQaResponseBodyToLfxv2campaignservicebriefsEmailConfigQa(v *EmailConfigQaResponseBody) *lfxv2campaignservicebriefs.EmailConfigQa {
+	res := &lfxv2campaignservicebriefs.EmailConfigQa{
+		Overall: *v.Overall,
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	}
+
+	return res
+}
+
+// unmarshalEmailConfigurationResponseBodyToLfxv2campaignservicebriefsEmailConfiguration
+// builds a value of type *lfxv2campaignservicebriefs.EmailConfiguration from a
+// value of type *EmailConfigurationResponseBody.
+func unmarshalEmailConfigurationResponseBodyToLfxv2campaignservicebriefsEmailConfiguration(v *EmailConfigurationResponseBody) *lfxv2campaignservicebriefs.EmailConfiguration {
+	res := &lfxv2campaignservicebriefs.EmailConfiguration{
+		ID:          *v.ID,
+		BriefID:     *v.BriefID,
+		Status:      *v.Status,
+		Version:     *v.Version,
+		Instruction: v.Instruction,
+		ApprovedAt:  v.ApprovedAt,
+		ApprovedBy:  v.ApprovedBy,
+		StagedJobID: v.StagedJobID,
+	}
+	res.Config = unmarshalEmailConfigResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigResolved(v.Config)
+	res.Missing = make([]*lfxv2campaignservicebriefs.EmailConfigQuestion, len(v.Missing))
+	for i, val := range v.Missing {
+		if val == nil {
+			res.Missing[i] = nil
+			continue
+		}
+		res.Missing[i] = unmarshalEmailConfigQuestionResponseBodyToLfxv2campaignservicebriefsEmailConfigQuestion(val)
+	}
+	res.Warnings = make([]string, len(v.Warnings))
+	for i, val := range v.Warnings {
+		res.Warnings[i] = val
+	}
+	res.Summary = make([]string, len(v.Summary))
+	for i, val := range v.Summary {
+		res.Summary[i] = val
 	}
 
 	return res

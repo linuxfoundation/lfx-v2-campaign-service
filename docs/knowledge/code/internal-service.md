@@ -2992,3 +2992,20 @@ orchestrator runs. It then calls `Orchestrator.ReadCampaignAdStrength`:
 
 `classifyAdStrengthError` follows `GetCampaignSettings`'s arm order, and its default is a 503
 with no platform text. Both arrays are always serialised, as `[]` when empty.
+
+## Email configuration (`email_config*.go`, natural-language email Phase B)
+
+`BriefService` implements the five email-configuration methods (get, resolve, validate, approve,
+stage) over `domain.EmailConfigRepository`, bound with `SetEmailConfigBackend(repo, audiences)`
+from `bindBriefLiveBackends` on both startup paths. `audiences` is `EmailConfigAudiences`, which
+`*AudienceExploreService` satisfies: its explorer is fetched per call (`EmailConfigExplorer()`),
+because on the cold-start path it binds after the brief service, and its
+`AttachExistingAudience` records the audience at stage. HubSpot reads go through the wizard's
+resolver (`wizardHubSpotClient`). `emailConfigResolver` turns the merged stated input into the
+configuration plus `missing[]` questions; the mandatory suppressions are recomputed from the
+standard rows on every resolve and have no input field. Validate reuses
+`wizardStandingCoversSendList`, `resolveWizardAudience` + `assertWizardPortal` and the
+orchestrator's `PreflightCreate` / `PreflightCreateBrief` on `emailConfigCreateConfig`, the same
+config stage sends. Stage claims the row before any HubSpot write, then calls the attacher and
+`CreateCampaigns`, and releases the claim on failure. `DeleteBrief` scrubs the configuration with
+the wizard sessions. See [Email configuration](../architecture/email-configuration.md).

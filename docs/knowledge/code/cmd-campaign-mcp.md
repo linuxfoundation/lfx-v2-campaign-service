@@ -1,7 +1,7 @@
 ---
 type: "Go Package"
 title: "cmd/campaign-mcp"
-description: "Stdio MCP server exposing the audience-builder and brief endpoints as nine schema-driven tools for one operator's MCP client, calling the service over HTTP with the caller's own LFX token; every tool is read-only except attach_audience_lists, which is a dry run unless confirm is true (Phase A of the natural-language email work)."
+description: "Stdio MCP server exposing the audience-builder, brief and email-configuration endpoints as sixteen schema-driven tools for one operator's MCP client, calling the service over HTTP with the caller's own LFX token; attach_audience_lists is a dry run unless confirm is true, approve_email_configuration refuses without confirm, and stage_email_draft leaves a HubSpot draft (the natural-language email work, Phases A and B)."
 resource: "cmd/campaign-mcp"
 ---
 
@@ -25,8 +25,8 @@ Flags and their environment variables: `-mode` (`stdio`; `http` exits "not imple
 `-api_url` / `CAMPAIGN_MCP_API_URL` (scheme and host only), `-lfx_token` /
 `CAMPAIGN_MCP_LFX_TOKEN` (the variable wins over the flag, because a flag value shows in process
 listings), `-tools` / `CAMPAIGN_MCP_TOOLS` (comma-separated allowlist, default every tool; an
-unknown name refuses to start), `-timeout` / `CAMPAIGN_MCP_TIMEOUT` (default and at most 120s,
-the longest per-tool deadline; a ceiling that can only shorten them), `-debug` / `CAMPAIGN_MCP_DEBUG`. Logs are JSON on stderr, one INFO line per tool call;
+unknown name refuses to start), `-timeout` / `CAMPAIGN_MCP_TIMEOUT` (default and at most 150s,
+the longest per-tool deadline; it is a ceiling that can only shorten them), `-debug` / `CAMPAIGN_MCP_DEBUG`. Logs are JSON on stderr, one INFO line per tool call;
 stdout is the MCP transport. The SDK's own session events are logged only under `-debug`.
 
 At startup the token's `exp` claim is read **without verification** and an expired JWT is
@@ -54,6 +54,13 @@ answers 403, mapped to "access denied: you need campaign_manager on this project
 | `preview_audience_count` | no | `POST audience-builder/preview-count` (1..50 ids) |
 | `find_brief` | no | `GET briefs?event_slug&delivery_type&stage`; 404 says the brief has not been generated yet |
 | `attach_audience_lists` | **yes** | `POST audience-builder/attach-existing`, only with `confirm: true` |
+| `read_email_guidance` | no | the embedded procedure (`internal/mcptools/guidance/email_configuration.md`) |
+| `generate_email_copy` | no | `POST briefs/{b}/email-copy`; assembles `body_html` from the sections |
+| `get_email_configuration` | no | `GET briefs/{b}/email-config`; the current version after a 409. When staged, also one `GET jobs/{id}` read, reported as `staged_job` (status and draft URL), which is how a lost stage answer is recovered |
+| `resolve_email_configuration` | the configuration row only | `POST briefs/{b}/email-config/resolve` |
+| `validate_email_configuration` | the configuration row only | `POST briefs/{b}/email-config/validate` |
+| `approve_email_configuration` | the configuration row only | `POST .../email-config/approve`, only with `confirm: true` and a version |
+| `stage_email_draft` | **yes** (a HubSpot draft) | `POST .../email-config/stage`, then polls `get-job` up to 90s |
 
 `attach_audience_lists` always writes a new `campaign_audiences` row, which replaces the brief's
 current audience, and can create lists in the real portal: `LFX Standard Suppressions - <project>`
@@ -62,7 +69,12 @@ edition named. With
 `confirm` false (the default) it makes **no request** and returns a dry run: what would be
 recorded, which lists may be created, and that it must be shown to the operator first. The
 tool's annotations say so (`readOnlyHint: false`, `destructiveHint: true`,
-`idempotentHint: true`); every other tool is `readOnlyHint: true`.
+`idempotentHint: true`). Resolve and validate write only the configuration row
+(`destructiveHint: false`, `idempotentHint: true`). Approve and stage are
+`idempotentHint: false`: one approval, one draft. Both are also `destructiveHint: true`, so
+MCP clients put them to the operator: approval lets stage write HubSpot, and stage records a
+new audience row that replaces the brief's current one, like attach. Every
+other tool is `readOnlyHint: true`.
 
 `project_id` should be the project **slug**: the standing suppression list is named from the
 exact string passed, and a UUID can answer 503 when the HubSpot connection is keyed on the slug.
@@ -95,14 +107,20 @@ a search term, an event URL, an inclusion summary or brief contents.
 lacks `readOnlyHint`, a call with no clients installed is a tool error rather than a protocol
 error, and a missing required argument is refused by the schema. `parseOptions` and
 `checkTokenExpiry` are table-tested. `scripts/test_campaign_mcp.sh` pipes JSON-RPC through the
-built binary against an origin nothing listens on: initialize, `tools/list` with all nine
+built binary against an origin nothing listens on: initialize, `tools/list` with all sixteen
 tools, an unknown tool, and one `list_upcoming_events` call that must come back as the mapped
 "unreachable" tool error with the process still answering.
 
 ## Phase B
 
-The same binary gains the email-configuration tools (`read_email_guidance`, `create_brief`,
-`generate_email_copy`, `resolve` / `validate` / `approve_email_configuration`,
-`stage_email_draft`) once the service has the deterministic resolve / validate / approve / stage
-endpoints. An HTTP (Streamable) mode, with MCP-audience JWT verification and per-caller token
-exchange plus the Helm resources, is a separate follow-up; stdio covers one operator's session.
+The email-configuration tools turn a plain-words instruction into an approved HubSpot draft. The
+connected model reads `read_email_guidance` (the whole "prompt": no hardcoded questions, no list
+names), extracts only what the operator stated, and relays the server's `missing[]` questions
+verbatim; the service resolves, validates, approves and stages deterministically (see
+[Email configuration](../architecture/email-configuration.md)). `approve_email_configuration`
+refuses locally, with no request, unless `confirm` is true and a version is given, and the
+guidance allows that only on the operator's explicit yes. `create_brief` was cut: the operator
+creates the brief in LFX One, whose BFF approves it on save, and `find_brief` locates it.
+
+An HTTP (Streamable) mode, with MCP-audience JWT verification and per-caller token exchange plus
+the Helm resources, is a separate follow-up; stdio covers one operator's session.

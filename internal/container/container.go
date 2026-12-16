@@ -89,6 +89,9 @@ type briefBackendSetter interface {
 	// route while the wizard stayed dead for the life of the process — the exact silent gap
 	// this interface exists to make unrepresentable.
 	SetWizardBackend(domain.WizardSessionRepository, service.HubSpotClientResolver, domain.AudienceRepository)
+	// SetEmailConfigBackend is here for the same reason: the email configuration's five routes
+	// answer 503 while its repository is nil, and a cold-started pod must not leave them dead.
+	SetEmailConfigBackend(domain.EmailConfigRepository, service.EmailConfigAudiences)
 
 	// SetEmailReferenceSource is on this interface for the same reason SetCreativeAssetRepo is:
 	// the reference lookup needs the connection repo, which is nil until the cold-start retry
@@ -165,6 +168,9 @@ type audienceBackendSetter interface {
 // endpoints that serve 503 for the life of the pod.
 type exploreBackendSetter interface {
 	SetExplorer(service.AudienceExplorer)
+	// The email configuration reads through this service's explorer and stages through its
+	// attach-existing, on both startup paths.
+	service.EmailConfigAudiences
 	// SetAudienceRepo and SetBriefRepo are part of this interface for the same reason
 	// SetBriefRepo/SetBuilder are part of audienceBackendSetter: a compose carrying a
 	// brief_id needs both, and a cold-started pod that bound only the explorer would
@@ -1098,7 +1104,7 @@ func logMissingDispatchers(dispatchers map[model.Provider]service.PlatformDispat
 // the brief repos while forgetting the rest, because there is no longer a separate statement to
 // forget. This is the same reasoning that put SetOrchestrator behind the backendSetter interface
 // rather than a direct cast — one declared contract, both injection sites.
-func bindBriefLiveBackends(bb briefBackendSetter, budget *membudget.Budget, pool *postgres.Pool, briefs domain.BriefRepository, campaigns domain.CampaignRepository, jobs domain.JobRepository, orch *service.Orchestrator, connRepo *postgres.ConnectionRepo, enc domain.Encryptor, audiences domain.AudienceRepository, dispatchers map[model.Provider]service.PlatformDispatcher) {
+func bindBriefLiveBackends(bb briefBackendSetter, budget *membudget.Budget, pool *postgres.Pool, briefs domain.BriefRepository, campaigns domain.CampaignRepository, jobs domain.JobRepository, orch *service.Orchestrator, connRepo *postgres.ConnectionRepo, enc domain.Encryptor, audiences domain.AudienceRepository, dispatchers map[model.Provider]service.PlatformDispatcher, explore service.EmailConfigAudiences) {
 	bb.SetBackend(briefs, campaigns, jobs, orch)
 	// A brief names its reference emails by raw id; only a sent issue of the brief's own brand
 	// may be read. The rule is dispatch's, the same one the picker lists by.
@@ -1126,6 +1132,9 @@ func bindBriefLiveBackends(bb briefBackendSetter, budget *membudget.Budget, pool
 	// audience service and the email dispatcher use, so the wizard sends to the audience
 	// this service actually built rather than to a parallel notion of the recipients.
 	bb.SetWizardBackend(postgres.NewWizardSessionRepo(pool), wizardResolverFrom(dispatchers), audiences)
+	// The email configuration reads HubSpot through the wizard's resolver bound just above and
+	// the audience builder's explorer, which it fetches per call (it may bind after this).
+	bb.SetEmailConfigBackend(postgres.NewEmailConfigRepo(pool), explore)
 }
 
 func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, cfg *config.Config) {
@@ -1162,10 +1171,12 @@ func (c *Container) wireLiveBackends(pool *postgres.Pool, enc domain.Encryptor, 
 	// leaving this one silently behind.
 	c.Connections.(backendSetter).SetOrchestrator(orch)
 	briefSvc := c.newBriefService(briefRepo, campaignRepo, jobRepo, orch)
-	bindBriefLiveBackends(briefSvc, c.UploadBudget, pool, briefRepo, campaignRepo, jobRepo, orch, repo, enc, audienceRepo, dispatchers)
+	// Built before the brief bind: the email configuration is wired to it there.
+	explore := c.newAudienceExploreService(audienceRepo, briefRepo)
+	c.Explore = explore
+	bindBriefLiveBackends(briefSvc, c.UploadBudget, pool, briefRepo, campaignRepo, jobRepo, orch, repo, enc, audienceRepo, dispatchers, explore)
 	c.Briefs = briefSvc
 	c.Audiences = c.newAudienceService(audienceRepo, briefRepo)
-	c.Explore = c.newAudienceExploreService(audienceRepo, briefRepo)
 
 	// Recover jobs orphaned by a previous pod's restart: a queued/running job's
 	// dispatch goroutine lived only in that process, so fail them forward now
@@ -1251,7 +1262,7 @@ func (c *Container) retryDatabaseInit(ctx context.Context, cfg *config.Config, e
 			// goroutine returns) before it reads c.orch, so this write happens-before
 			// that read.
 			c.orch = orch
-			bindBriefLiveBackends(bb, c.UploadBudget, pool, briefRepo, campaignRepo, jobRepo, orch, connRepo, enc, audienceRepo, dispatchers)
+			bindBriefLiveBackends(bb, c.UploadBudget, pool, briefRepo, campaignRepo, jobRepo, orch, connRepo, enc, audienceRepo, dispatchers, xb)
 			ab.SetBackend(audienceRepo)
 			// Inject the orchestrator into the connection service for account-listing operations.
 			b.SetOrchestrator(orch)

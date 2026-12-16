@@ -9,8 +9,11 @@
 //
 // It is a plain HTTP client of the service with the caller's own LFX bearer token: it holds
 // no HubSpot credential, opens no database, and bypasses neither Heimdall nor OpenFGA. Every
-// tool but attach_audience_lists is read-only, and that one makes no request unless its
-// `confirm` argument is true. Nothing here sends or schedules an email.
+// audience tool but attach_audience_lists is read-only, and that one makes no request unless its
+// `confirm` argument is true. The natural-language email tools (read_email_guidance first)
+// resolve, validate, approve and stage one brief's email configuration; approval needs
+// confirm=true on the operator's explicit yes, and staging creates a HubSpot DRAFT only.
+// Nothing here sends or schedules an email.
 //
 // Flags: -mode (stdio; http is a follow-up), -api_url, -lfx_token, -tools (comma-separated
 // allowlist, default every tool), -timeout, -debug. Each has an environment variable
@@ -223,9 +226,11 @@ func newServer(enabled map[string]bool, logger *slog.Logger) *mcp.Server {
 		Version: version,
 	}, &mcp.ServerOptions{
 		Logger: logger,
-		Instructions: "Tools over the LFX campaign service's audience builder for one project (pass its slug as project_id). " +
-			"Every tool is read-only except attach_audience_lists, which records lists as a brief's audience and may create standing lists in HubSpot; " +
-			"it makes no request until confirm=true, so show its dry run to the operator and attach only on their explicit yes. Nothing here sends an email.",
+		Instructions: "Tools over the LFX campaign service's audience builder and email configuration for one project (pass its slug as project_id). " +
+			"The audience tools are read-only except attach_audience_lists, which records lists as a brief's audience and may create standing lists in HubSpot; " +
+			"it makes no request until confirm=true, so show its dry run to the operator and attach only on their explicit yes. " +
+			"When the operator describes an email in plain words, call read_email_guidance first and follow it: approve_email_configuration " +
+			"only on the operator's explicit yes, and stage_email_draft creates a HubSpot DRAFT. Nothing here sends or schedules an email.",
 		// The SDK advertises the deprecated Logging capability when Capabilities is nil; this
 		// server logs to stderr and implements none of it, so say so explicitly.
 		Capabilities: &mcp.ServerCapabilities{},

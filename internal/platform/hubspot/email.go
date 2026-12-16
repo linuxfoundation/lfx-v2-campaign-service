@@ -53,8 +53,20 @@ type Email struct {
 	// see EmailTime for why a plain string field here would be a decode hazard for
 	// every caller of the shared walk rather than merely a blank date.
 	PublishDate EmailTime `json:"publishDate"`
+	// From is the sender (v3 `from`: fromName + replyTo; replyTo is also the from address
+	// recipients see), read by the email configuration to inherit a template's sender. Filled
+	// ONLY by GetEmail, and json:"-" in both directions on purpose: an Email is embedded whole
+	// in the dispatch result blob (campaignFromHubSpot), which get-job returns, and a reply-to
+	// address must not land in an API-visible snapshot. Nil when the email had none.
+	From *EmailFrom `json:"-"`
 	// AppURL is a human-facing edit link (built client-side, never from the API).
 	AppURL string `json:"-"`
+}
+
+// EmailFrom is a marketing email's sender.
+type EmailFrom struct {
+	FromName string `json:"fromName"`
+	ReplyTo  string `json:"replyTo"`
 }
 
 // EmailTime is a HubSpot marketing-email timestamp as it arrived on the wire, held as
@@ -458,6 +470,13 @@ func (c *Client) GetEmail(ctx context.Context, id string) (*Email, error) {
 	var e Email
 	if err := json.Unmarshal(raw, &e); err != nil {
 		return nil, fmt.Errorf("hubspot: decode email: %w", err)
+	}
+	// The sender is decoded separately because Email.From is json:"-" (see its comment).
+	var sender struct {
+		From *EmailFrom `json:"from"`
+	}
+	if err := json.Unmarshal(raw, &sender); err == nil {
+		e.From = sender.From
 	}
 	if e.ID == "" {
 		// GetEmail is an idempotent GET, so a malformed 2xx (incl. a `null` body) cannot

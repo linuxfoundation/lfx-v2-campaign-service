@@ -171,13 +171,13 @@ func handleAttachAudienceLists(ctx context.Context, _ *mcp.CallToolRequest, args
 		Attach:      attach,
 	})
 	if err != nil {
-		// Unconfirmed only when the request was actually written: a call cancelled first, a
-		// refused dial or a TLS handshake timeout never sent it, so nothing happened.
-		if isTransportFailure(err) && *k.sent {
-			// No answer is not a failure: the service may have recorded the audience and created
-			// the lists after the deadline. Say so; the attach is safe to repeat.
+		// No answer is not a known outcome. Whether the request reached the service cannot be
+		// told reliably from here (the transport writes on its own goroutine, and a write that
+		// fails partway still sent bytes), so the result is never claimed either way: it is
+		// unconfirmed, and the attach is safe to repeat.
+		if isTransportFailure(err) {
 			k.fail("failed to attach the lists", err)
-			return toolError("the attach was not confirmed: the request was sent but no answer came back (a timeout, a dropped connection or a cancellation), so the service may still have recorded the audience and created the lists. " +
+			return toolError("the attach was not confirmed: no answer came back (" + transportReason(err) + "), so it may or may not have been recorded. " +
 				"It is safe to retry: a repeat re-records the same lists and reuses the standing lists."), out, nil
 		}
 		return k.fail("failed to attach the lists", err), out, nil

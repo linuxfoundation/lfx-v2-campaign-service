@@ -299,6 +299,41 @@ type ChatWizardTurnRequestBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ResolveEmailConfigurationRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP request body.
+type ResolveEmailConfigurationRequestBody struct {
+	// The operator's own words, kept for the record
+	Instruction *string                              `form:"instruction,omitempty" json:"instruction,omitempty" xml:"instruction,omitempty"`
+	Sender      *EmailConfigSenderInputRequestBody   `form:"sender,omitempty" json:"sender,omitempty" xml:"sender,omitempty"`
+	Copy        *EmailConfigCopyInputRequestBody     `form:"copy,omitempty" json:"copy,omitempty" xml:"copy,omitempty"`
+	Audience    *EmailConfigAudienceInputRequestBody `form:"audience,omitempty" json:"audience,omitempty" xml:"audience,omitempty"`
+	Footer      *EmailConfigFooterInputRequestBody   `form:"footer,omitempty" json:"footer,omitempty" xml:"footer,omitempty"`
+	Schedule    *EmailConfigScheduleInputRequestBody `form:"schedule,omitempty" json:"schedule,omitempty" xml:"schedule,omitempty"`
+	Template    *EmailConfigTemplateInputRequestBody `form:"template,omitempty" json:"template,omitempty" xml:"template,omitempty"`
+	// Input fields to withdraw from what was stated before; applied before the
+	// rest of this input
+	Clear []string `form:"clear,omitempty" json:"clear,omitempty" xml:"clear,omitempty"`
+}
+
+// ApproveEmailConfigurationRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP request body.
+type ApproveEmailConfigurationRequestBody struct {
+	// The configuration version the caller read; a different current version is
+	// refused with 409
+	ConfigVersion int64 `form:"config_version" json:"config_version" xml:"config_version"`
+}
+
+// StageEmailConfigurationRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP request body.
+type StageEmailConfigurationRequestBody struct {
+	// The configuration version the caller read; a different current version is
+	// refused with 409
+	ConfigVersion int64 `form:"config_version" json:"config_version" xml:"config_version"`
+}
+
 // CreateBriefResponseBody is the type of the "lfx-v2-campaign-service-briefs"
 // service "create-brief" endpoint HTTP response body.
 type CreateBriefResponseBody struct {
@@ -1795,6 +1830,119 @@ type GetWizardSessionResponseBody struct {
 	EmailID *string `form:"email_id,omitempty" json:"email_id,omitempty" xml:"email_id,omitempty"`
 	// HubSpot app URL of the primary draft, once cloned
 	DraftURL *string `form:"draft_url,omitempty" json:"draft_url,omitempty" xml:"draft_url,omitempty"`
+}
+
+// GetEmailConfigurationResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body.
+type GetEmailConfigurationResponseBody struct {
+	// Configuration UUID
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Brief UUID
+	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
+	// Lifecycle position; any resolve returns it to draft
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optimistic-concurrency version; approve and stage must echo the current one
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// The operator's own words
+	Instruction *string                          `form:"instruction,omitempty" json:"instruction,omitempty" xml:"instruction,omitempty"`
+	Config      *EmailConfigResolvedResponseBody `form:"config,omitempty" json:"config,omitempty" xml:"config,omitempty"`
+	// Open questions; validate blocks while a required one is open
+	Missing []*EmailConfigQuestionResponseBody `form:"missing,omitempty" json:"missing,omitempty" xml:"missing,omitempty"`
+	// Advisory lines to show the operator
+	Warnings []string `form:"warnings,omitempty" json:"warnings,omitempty" xml:"warnings,omitempty"`
+	// One line per decision, for the operator to approve
+	Summary []string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// When it was approved
+	ApprovedAt *string `form:"approved_at,omitempty" json:"approved_at,omitempty" xml:"approved_at,omitempty"`
+	// Who approved it, from their token
+	ApprovedBy *string `form:"approved_by,omitempty" json:"approved_by,omitempty" xml:"approved_by,omitempty"`
+	// Campaign-creation job that staged the draft
+	StagedJobID *string `form:"staged_job_id,omitempty" json:"staged_job_id,omitempty" xml:"staged_job_id,omitempty"`
+}
+
+// ResolveEmailConfigurationResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body.
+type ResolveEmailConfigurationResponseBody struct {
+	// Configuration UUID
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Brief UUID
+	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
+	// Lifecycle position; any resolve returns it to draft
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optimistic-concurrency version; approve and stage must echo the current one
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// The operator's own words
+	Instruction *string                          `form:"instruction,omitempty" json:"instruction,omitempty" xml:"instruction,omitempty"`
+	Config      *EmailConfigResolvedResponseBody `form:"config,omitempty" json:"config,omitempty" xml:"config,omitempty"`
+	// Open questions; validate blocks while a required one is open
+	Missing []*EmailConfigQuestionResponseBody `form:"missing,omitempty" json:"missing,omitempty" xml:"missing,omitempty"`
+	// Advisory lines to show the operator
+	Warnings []string `form:"warnings,omitempty" json:"warnings,omitempty" xml:"warnings,omitempty"`
+	// One line per decision, for the operator to approve
+	Summary []string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// When it was approved
+	ApprovedAt *string `form:"approved_at,omitempty" json:"approved_at,omitempty" xml:"approved_at,omitempty"`
+	// Who approved it, from their token
+	ApprovedBy *string `form:"approved_by,omitempty" json:"approved_by,omitempty" xml:"approved_by,omitempty"`
+	// Campaign-creation job that staged the draft
+	StagedJobID *string `form:"staged_job_id,omitempty" json:"staged_job_id,omitempty" xml:"staged_job_id,omitempty"`
+}
+
+// ValidateEmailConfigurationResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body.
+type ValidateEmailConfigurationResponseBody struct {
+	// True when nothing blocks approval
+	OK *bool `form:"ok,omitempty" json:"ok,omitempty" xml:"ok,omitempty"`
+	// Why it cannot be approved yet; fix each, never by removing a suppression
+	Blocking []string `form:"blocking,omitempty" json:"blocking,omitempty" xml:"blocking,omitempty"`
+	// Distinct recipients across the send lists, before suppressions
+	Count *EmailConfigCountResponseBody `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
+	// Audience QA verdict; advisory
+	Qa            *EmailConfigQaResponseBody      `form:"qa,omitempty" json:"qa,omitempty" xml:"qa,omitempty"`
+	Configuration *EmailConfigurationResponseBody `form:"configuration,omitempty" json:"configuration,omitempty" xml:"configuration,omitempty"`
+}
+
+// ApproveEmailConfigurationResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body.
+type ApproveEmailConfigurationResponseBody struct {
+	// Configuration UUID
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Brief UUID
+	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
+	// Lifecycle position; any resolve returns it to draft
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optimistic-concurrency version; approve and stage must echo the current one
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// The operator's own words
+	Instruction *string                          `form:"instruction,omitempty" json:"instruction,omitempty" xml:"instruction,omitempty"`
+	Config      *EmailConfigResolvedResponseBody `form:"config,omitempty" json:"config,omitempty" xml:"config,omitempty"`
+	// Open questions; validate blocks while a required one is open
+	Missing []*EmailConfigQuestionResponseBody `form:"missing,omitempty" json:"missing,omitempty" xml:"missing,omitempty"`
+	// Advisory lines to show the operator
+	Warnings []string `form:"warnings,omitempty" json:"warnings,omitempty" xml:"warnings,omitempty"`
+	// One line per decision, for the operator to approve
+	Summary []string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// When it was approved
+	ApprovedAt *string `form:"approved_at,omitempty" json:"approved_at,omitempty" xml:"approved_at,omitempty"`
+	// Who approved it, from their token
+	ApprovedBy *string `form:"approved_by,omitempty" json:"approved_by,omitempty" xml:"approved_by,omitempty"`
+	// Campaign-creation job that staged the draft
+	StagedJobID *string `form:"staged_job_id,omitempty" json:"staged_job_id,omitempty" xml:"staged_job_id,omitempty"`
+}
+
+// StageEmailConfigurationResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body.
+type StageEmailConfigurationResponseBody struct {
+	// Campaign-creation job; poll get-job for the draft URL and warnings
+	JobID         *string                         `form:"job_id,omitempty" json:"job_id,omitempty" xml:"job_id,omitempty"`
+	Configuration *EmailConfigurationResponseBody `form:"configuration,omitempty" json:"configuration,omitempty" xml:"configuration,omitempty"`
+	// What staging did and did not do
+	Note *string `form:"note,omitempty" json:"note,omitempty" xml:"note,omitempty"`
 }
 
 // CreateBriefBadRequestResponseBody is the type of the
@@ -5775,6 +5923,371 @@ type GetWizardSessionUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetEmailConfigurationBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetEmailConfigurationBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetEmailConfigurationConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body for the "Conflict" error.
+type GetEmailConfigurationConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetEmailConfigurationServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetEmailConfigurationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetEmailConfigurationInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetEmailConfigurationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetEmailConfigurationNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body for the "NotFound" error.
+type GetEmailConfigurationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetEmailConfigurationPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetEmailConfigurationPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetEmailConfigurationUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetEmailConfigurationUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ResolveEmailConfigurationBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body for the "BadRequest" error.
+type ResolveEmailConfigurationBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ResolveEmailConfigurationConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body for the "Conflict" error.
+type ResolveEmailConfigurationConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ResolveEmailConfigurationServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ResolveEmailConfigurationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ResolveEmailConfigurationInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ResolveEmailConfigurationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ResolveEmailConfigurationNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body for the "NotFound" error.
+type ResolveEmailConfigurationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ResolveEmailConfigurationPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ResolveEmailConfigurationPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ResolveEmailConfigurationUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ResolveEmailConfigurationUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ValidateEmailConfigurationBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body for the "BadRequest" error.
+type ValidateEmailConfigurationBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ValidateEmailConfigurationConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body for the "Conflict" error.
+type ValidateEmailConfigurationConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ValidateEmailConfigurationServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ValidateEmailConfigurationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ValidateEmailConfigurationInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ValidateEmailConfigurationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ValidateEmailConfigurationNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body for the "NotFound" error.
+type ValidateEmailConfigurationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ValidateEmailConfigurationPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ValidateEmailConfigurationPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ValidateEmailConfigurationUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ValidateEmailConfigurationUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ApproveEmailConfigurationBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body for the "BadRequest" error.
+type ApproveEmailConfigurationBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ApproveEmailConfigurationConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body for the "Conflict" error.
+type ApproveEmailConfigurationConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ApproveEmailConfigurationServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ApproveEmailConfigurationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ApproveEmailConfigurationInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ApproveEmailConfigurationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ApproveEmailConfigurationNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body for the "NotFound" error.
+type ApproveEmailConfigurationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ApproveEmailConfigurationPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ApproveEmailConfigurationPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ApproveEmailConfigurationUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ApproveEmailConfigurationUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// StageEmailConfigurationBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body for the "BadRequest" error.
+type StageEmailConfigurationBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// StageEmailConfigurationConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body for the "Conflict" error.
+type StageEmailConfigurationConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// StageEmailConfigurationServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type StageEmailConfigurationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// StageEmailConfigurationInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body for the "InternalServerError" error.
+type StageEmailConfigurationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// StageEmailConfigurationNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body for the "NotFound" error.
+type StageEmailConfigurationNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// StageEmailConfigurationPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type StageEmailConfigurationPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// StageEmailConfigurationUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint HTTP response body for the "Unauthorized" error.
+type StageEmailConfigurationUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // CreativeAssetResponseBody is used to define fields on response body types.
 type CreativeAssetResponseBody struct {
 	// Creative asset UUID
@@ -6506,6 +7019,155 @@ type WizardSponsorResponseBody struct {
 	// Sponsorship tier as the page expresses it; free text, not a normalised
 	// vocabulary
 	Tier *string `form:"tier,omitempty" json:"tier,omitempty" xml:"tier,omitempty"`
+}
+
+// EmailConfigResolvedResponseBody is used to define fields on response body
+// types.
+type EmailConfigResolvedResponseBody struct {
+	Sender   *EmailConfigSenderResolvedResponseBody   `form:"sender,omitempty" json:"sender,omitempty" xml:"sender,omitempty"`
+	Copy     *EmailConfigCopyResolvedResponseBody     `form:"copy,omitempty" json:"copy,omitempty" xml:"copy,omitempty"`
+	Audience *EmailConfigAudienceResolvedResponseBody `form:"audience,omitempty" json:"audience,omitempty" xml:"audience,omitempty"`
+	Footer   *EmailConfigFooterResolvedResponseBody   `form:"footer,omitempty" json:"footer,omitempty" xml:"footer,omitempty"`
+	Schedule *EmailConfigScheduleResolvedResponseBody `form:"schedule,omitempty" json:"schedule,omitempty" xml:"schedule,omitempty"`
+	Template *EmailConfigTemplateResolvedResponseBody `form:"template,omitempty" json:"template,omitempty" xml:"template,omitempty"`
+}
+
+// EmailConfigSenderResolvedResponseBody is used to define fields on response
+// body types.
+type EmailConfigSenderResolvedResponseBody struct {
+	FromName *string `form:"from_name,omitempty" json:"from_name,omitempty" xml:"from_name,omitempty"`
+	ReplyTo  *string `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
+	// Where the value came from
+	Provenance *string `form:"provenance,omitempty" json:"provenance,omitempty" xml:"provenance,omitempty"`
+}
+
+// EmailConfigCopyResolvedResponseBody is used to define fields on response
+// body types.
+type EmailConfigCopyResolvedResponseBody struct {
+	Subject     *string `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+	PreviewText *string `form:"preview_text,omitempty" json:"preview_text,omitempty" xml:"preview_text,omitempty"`
+	BodyHTML    *string `form:"body_html,omitempty" json:"body_html,omitempty" xml:"body_html,omitempty"`
+	// Where the value came from
+	Provenance *string `form:"provenance,omitempty" json:"provenance,omitempty" xml:"provenance,omitempty"`
+}
+
+// EmailConfigAudienceResolvedResponseBody is used to define fields on response
+// body types.
+type EmailConfigAudienceResolvedResponseBody struct {
+	Kind               *string  `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	NewsletterBrand    *string  `form:"newsletter_brand,omitempty" json:"newsletter_brand,omitempty" xml:"newsletter_brand,omitempty"`
+	RegistrantsEdition *string  `form:"registrants_edition,omitempty" json:"registrants_edition,omitempty" xml:"registrants_edition,omitempty"`
+	IncludeListIds     []string `form:"include_list_ids,omitempty" json:"include_list_ids,omitempty" xml:"include_list_ids,omitempty"`
+	IncludeListNames   []string `form:"include_list_names,omitempty" json:"include_list_names,omitempty" xml:"include_list_names,omitempty"`
+	// Server-set standard suppressions; cannot be changed by any caller
+	MandatorySuppressionListIds   []string `form:"mandatory_suppression_list_ids,omitempty" json:"mandatory_suppression_list_ids,omitempty" xml:"mandatory_suppression_list_ids,omitempty"`
+	MandatorySuppressionListNames []string `form:"mandatory_suppression_list_names,omitempty" json:"mandatory_suppression_list_names,omitempty" xml:"mandatory_suppression_list_names,omitempty"`
+	SuppressCurrentRegistrants    *bool    `form:"suppress_current_registrants,omitempty" json:"suppress_current_registrants,omitempty" xml:"suppress_current_registrants,omitempty"`
+	ExtraSuppressionListIds       []string `form:"extra_suppression_list_ids,omitempty" json:"extra_suppression_list_ids,omitempty" xml:"extra_suppression_list_ids,omitempty"`
+	ExtraSuppressionListNames     []string `form:"extra_suppression_list_names,omitempty" json:"extra_suppression_list_names,omitempty" xml:"extra_suppression_list_names,omitempty"`
+	ExtraExclusionsConfirmed      *bool    `form:"extra_exclusions_confirmed,omitempty" json:"extra_exclusions_confirmed,omitempty" xml:"extra_exclusions_confirmed,omitempty"`
+}
+
+// EmailConfigFooterResolvedResponseBody is used to define fields on response
+// body types.
+type EmailConfigFooterResolvedResponseBody struct {
+	// sent_by_org for an event email, keep_template_chrome for a newsletter
+	Mode      *string `form:"mode,omitempty" json:"mode,omitempty" xml:"mode,omitempty"`
+	SentByOrg *string `form:"sent_by_org,omitempty" json:"sent_by_org,omitempty" xml:"sent_by_org,omitempty"`
+	// Where the value came from
+	Provenance *string `form:"provenance,omitempty" json:"provenance,omitempty" xml:"provenance,omitempty"`
+}
+
+// EmailConfigScheduleResolvedResponseBody is used to define fields on response
+// body types.
+type EmailConfigScheduleResolvedResponseBody struct {
+	SendAt   *string `form:"send_at,omitempty" json:"send_at,omitempty" xml:"send_at,omitempty"`
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty" xml:"timezone,omitempty"`
+	// Always true: the schedule is never applied in HubSpot
+	RecordedOnly *bool `form:"recorded_only,omitempty" json:"recorded_only,omitempty" xml:"recorded_only,omitempty"`
+}
+
+// EmailConfigTemplateResolvedResponseBody is used to define fields on response
+// body types.
+type EmailConfigTemplateResolvedResponseBody struct {
+	SourceEmailID *string `form:"source_email_id,omitempty" json:"source_email_id,omitempty" xml:"source_email_id,omitempty"`
+	Name          *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Where the value came from
+	Provenance *string `form:"provenance,omitempty" json:"provenance,omitempty" xml:"provenance,omitempty"`
+}
+
+// EmailConfigQuestionResponseBody is used to define fields on response body
+// types.
+type EmailConfigQuestionResponseBody struct {
+	// Input field that answers it, e.g. copy.subject or audience.newsletter_brand
+	Field *string `form:"field,omitempty" json:"field,omitempty" xml:"field,omitempty"`
+	// The question to put to the operator, verbatim
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// Whether validate blocks until it is answered
+	Required *bool `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
+	// Answers to choose from, when the server found several
+	Candidates []*EmailConfigCandidateResponseBody `form:"candidates,omitempty" json:"candidates,omitempty" xml:"candidates,omitempty"`
+}
+
+// EmailConfigCandidateResponseBody is used to define fields on response body
+// types.
+type EmailConfigCandidateResponseBody struct {
+	// Value to send back in the named field
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// What to show the operator
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Further context, such as a list size or a send date
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// EmailConfigCountResponseBody is used to define fields on response body types.
+type EmailConfigCountResponseBody struct {
+	// True when the union was counted in full
+	Exact *bool `form:"exact,omitempty" json:"exact,omitempty" xml:"exact,omitempty"`
+	// Union size. COUNTED only when exact is true; when exact is false this
+	// mirrors estimate (an upper bound), or is 0 when no reliable total exists.
+	// Read `exact` before trusting it.
+	Count *int `form:"count,omitempty" json:"count,omitempty" xml:"count,omitempty"`
+	// Upper bound on the union size (the sum of list sizes) when exact is false; 0
+	// when no reliable total exists
+	Estimate *int `form:"estimate,omitempty" json:"estimate,omitempty" xml:"estimate,omitempty"`
+	// Why the count is exact or bounded; absent when the count was not requested
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// EmailConfigQaResponseBody is used to define fields on response body types.
+type EmailConfigQaResponseBody struct {
+	// Overall QA verdict
+	Overall  *string  `form:"overall,omitempty" json:"overall,omitempty" xml:"overall,omitempty"`
+	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+}
+
+// EmailConfigurationResponseBody is used to define fields on response body
+// types.
+type EmailConfigurationResponseBody struct {
+	// Configuration UUID
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Brief UUID
+	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
+	// Lifecycle position; any resolve returns it to draft
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optimistic-concurrency version; approve and stage must echo the current one
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// The operator's own words
+	Instruction *string                          `form:"instruction,omitempty" json:"instruction,omitempty" xml:"instruction,omitempty"`
+	Config      *EmailConfigResolvedResponseBody `form:"config,omitempty" json:"config,omitempty" xml:"config,omitempty"`
+	// Open questions; validate blocks while a required one is open
+	Missing []*EmailConfigQuestionResponseBody `form:"missing,omitempty" json:"missing,omitempty" xml:"missing,omitempty"`
+	// Advisory lines to show the operator
+	Warnings []string `form:"warnings,omitempty" json:"warnings,omitempty" xml:"warnings,omitempty"`
+	// One line per decision, for the operator to approve
+	Summary []string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// When it was approved
+	ApprovedAt *string `form:"approved_at,omitempty" json:"approved_at,omitempty" xml:"approved_at,omitempty"`
+	// Who approved it, from their token
+	ApprovedBy *string `form:"approved_by,omitempty" json:"approved_by,omitempty" xml:"approved_by,omitempty"`
+	// Campaign-creation job that staged the draft
+	StagedJobID *string `form:"staged_job_id,omitempty" json:"staged_job_id,omitempty" xml:"staged_job_id,omitempty"`
 }
 
 // BriefInputRequestBody is used to define fields on request body types.
@@ -7352,6 +8014,77 @@ type KeywordTargetingRemovalInputRequestBody struct {
 	CriterionID *string `form:"criterion_id,omitempty" json:"criterion_id,omitempty" xml:"criterion_id,omitempty"`
 }
 
+// EmailConfigSenderInputRequestBody is used to define fields on request body
+// types.
+type EmailConfigSenderInputRequestBody struct {
+	// Sender name recipients see
+	FromName *string `form:"from_name,omitempty" json:"from_name,omitempty" xml:"from_name,omitempty"`
+	// Reply-to address; HubSpot also shows it as the from address
+	ReplyTo *string `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
+}
+
+// EmailConfigCopyInputRequestBody is used to define fields on request body
+// types.
+type EmailConfigCopyInputRequestBody struct {
+	// Subject line
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+	// Inbox preview text
+	PreviewText *string `form:"preview_text,omitempty" json:"preview_text,omitempty" xml:"preview_text,omitempty"`
+	// Body HTML assembled from generate-email-copy's sections; required for every
+	// email
+	BodyHTML *string `form:"body_html,omitempty" json:"body_html,omitempty" xml:"body_html,omitempty"`
+}
+
+// EmailConfigAudienceInputRequestBody is used to define fields on request body
+// types.
+type EmailConfigAudienceInputRequestBody struct {
+	// Who the email goes to
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Newsletter brand whose subscribers receive it (kind subscribers)
+	NewsletterBrand *string `form:"newsletter_brand,omitempty" json:"newsletter_brand,omitempty" xml:"newsletter_brand,omitempty"`
+	// Event edition with a year, e.g. "Open Source Summit Japan 2026" (kind
+	// registrants)
+	RegistrantsEdition *string `form:"registrants_edition,omitempty" json:"registrants_edition,omitempty" xml:"registrants_edition,omitempty"`
+	// HubSpot list ids to send to: for kind lists, or the id of a candidate chosen
+	// for a list question
+	IncludeListIds []string `form:"include_list_ids,omitempty" json:"include_list_ids,omitempty" xml:"include_list_ids,omitempty"`
+	// HubSpot list names to send to (kind lists); each must match one list
+	IncludeListNames []string `form:"include_list_names,omitempty" json:"include_list_names,omitempty" xml:"include_list_names,omitempty"`
+	// Keep the edition's current registrants out of an event promotion; defaults
+	// on for an event brief before the event
+	SuppressCurrentRegistrants *bool `form:"suppress_current_registrants,omitempty" json:"suppress_current_registrants,omitempty" xml:"suppress_current_registrants,omitempty"`
+	// Further HubSpot lists to exclude, on top of the mandatory set
+	ExtraSuppressionListIds []string `form:"extra_suppression_list_ids,omitempty" json:"extra_suppression_list_ids,omitempty" xml:"extra_suppression_list_ids,omitempty"`
+	// The operator answered the extra-exclusions question, including with none
+	ExtraExclusionsConfirmed *bool `form:"extra_exclusions_confirmed,omitempty" json:"extra_exclusions_confirmed,omitempty" xml:"extra_exclusions_confirmed,omitempty"`
+}
+
+// EmailConfigFooterInputRequestBody is used to define fields on request body
+// types.
+type EmailConfigFooterInputRequestBody struct {
+	// "Sent by" organisation on an event email's footer; omit for the standard
+	// footer
+	SentByOrg *string `form:"sent_by_org,omitempty" json:"sent_by_org,omitempty" xml:"sent_by_org,omitempty"`
+}
+
+// EmailConfigScheduleInputRequestBody is used to define fields on request body
+// types.
+type EmailConfigScheduleInputRequestBody struct {
+	// Intended send time, RFC 3339 with an offset. Recorded and shown, never
+	// applied
+	SendAt *string `form:"send_at,omitempty" json:"send_at,omitempty" xml:"send_at,omitempty"`
+	// IANA time zone the operator spoke in, for the summary
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty" xml:"timezone,omitempty"`
+}
+
+// EmailConfigTemplateInputRequestBody is used to define fields on request body
+// types.
+type EmailConfigTemplateInputRequestBody struct {
+	// HubSpot marketing email id to clone; omit to inherit the brand's newest
+	// issue or the event's last send
+	SourceEmailID *string `form:"source_email_id,omitempty" json:"source_email_id,omitempty" xml:"source_email_id,omitempty"`
+}
+
 // NewCreateBriefRequestBody builds the HTTP request body from the payload of
 // the "create-brief" endpoint of the "lfx-v2-campaign-service-briefs" service.
 func NewCreateBriefRequestBody(p *lfxv2campaignservicebriefs.CreateBriefPayload) *CreateBriefRequestBody {
@@ -7692,6 +8425,60 @@ func NewChatWizardTurnRequestBody(p *lfxv2campaignservicebriefs.ChatWizardTurnPa
 	body := &ChatWizardTurnRequestBody{
 		SessionID: p.SessionID,
 		Message:   p.Message,
+	}
+	return body
+}
+
+// NewResolveEmailConfigurationRequestBody builds the HTTP request body from
+// the payload of the "resolve-email-configuration" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewResolveEmailConfigurationRequestBody(p *lfxv2campaignservicebriefs.ResolveEmailConfigurationPayload) *ResolveEmailConfigurationRequestBody {
+	body := &ResolveEmailConfigurationRequestBody{
+		Instruction: p.Input.Instruction,
+	}
+	if p.Input.Sender != nil {
+		body.Sender = marshalLfxv2campaignservicebriefsEmailConfigSenderInputToEmailConfigSenderInputRequestBody(p.Input.Sender)
+	}
+	if p.Input.Copy != nil {
+		body.Copy = marshalLfxv2campaignservicebriefsEmailConfigCopyInputToEmailConfigCopyInputRequestBody(p.Input.Copy)
+	}
+	if p.Input.Audience != nil {
+		body.Audience = marshalLfxv2campaignservicebriefsEmailConfigAudienceInputToEmailConfigAudienceInputRequestBody(p.Input.Audience)
+	}
+	if p.Input.Footer != nil {
+		body.Footer = marshalLfxv2campaignservicebriefsEmailConfigFooterInputToEmailConfigFooterInputRequestBody(p.Input.Footer)
+	}
+	if p.Input.Schedule != nil {
+		body.Schedule = marshalLfxv2campaignservicebriefsEmailConfigScheduleInputToEmailConfigScheduleInputRequestBody(p.Input.Schedule)
+	}
+	if p.Input.Template != nil {
+		body.Template = marshalLfxv2campaignservicebriefsEmailConfigTemplateInputToEmailConfigTemplateInputRequestBody(p.Input.Template)
+	}
+	if p.Input.Clear != nil {
+		body.Clear = make([]string, len(p.Input.Clear))
+		for i, val := range p.Input.Clear {
+			body.Clear[i] = val
+		}
+	}
+	return body
+}
+
+// NewApproveEmailConfigurationRequestBody builds the HTTP request body from
+// the payload of the "approve-email-configuration" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewApproveEmailConfigurationRequestBody(p *lfxv2campaignservicebriefs.ApproveEmailConfigurationPayload) *ApproveEmailConfigurationRequestBody {
+	body := &ApproveEmailConfigurationRequestBody{
+		ConfigVersion: p.ConfigVersion,
+	}
+	return body
+}
+
+// NewStageEmailConfigurationRequestBody builds the HTTP request body from the
+// payload of the "stage-email-configuration" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewStageEmailConfigurationRequestBody(p *lfxv2campaignservicebriefs.StageEmailConfigurationPayload) *StageEmailConfigurationRequestBody {
+	body := &StageEmailConfigurationRequestBody{
+		ConfigVersion: p.ConfigVersion,
 	}
 	return body
 }
@@ -13020,6 +13807,565 @@ func NewGetWizardSessionUnauthorized(body *GetWizardSessionUnauthorizedResponseB
 	return v
 }
 
+// NewGetEmailConfigurationEmailConfigurationOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-email-configuration" endpoint
+// result from a HTTP "OK" response.
+func NewGetEmailConfigurationEmailConfigurationOK(body *GetEmailConfigurationResponseBody) *lfxv2campaignservicebriefs.EmailConfiguration {
+	v := &lfxv2campaignservicebriefs.EmailConfiguration{
+		ID:          *body.ID,
+		BriefID:     *body.BriefID,
+		Status:      *body.Status,
+		Version:     *body.Version,
+		Instruction: body.Instruction,
+		ApprovedAt:  body.ApprovedAt,
+		ApprovedBy:  body.ApprovedBy,
+		StagedJobID: body.StagedJobID,
+	}
+	v.Config = unmarshalEmailConfigResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigResolved(body.Config)
+	v.Missing = make([]*lfxv2campaignservicebriefs.EmailConfigQuestion, len(body.Missing))
+	for i, val := range body.Missing {
+		if val == nil {
+			v.Missing[i] = nil
+			continue
+		}
+		v.Missing[i] = unmarshalEmailConfigQuestionResponseBodyToLfxv2campaignservicebriefsEmailConfigQuestion(val)
+	}
+	v.Warnings = make([]string, len(body.Warnings))
+	for i, val := range body.Warnings {
+		v.Warnings[i] = val
+	}
+	v.Summary = make([]string, len(body.Summary))
+	for i, val := range body.Summary {
+		v.Summary[i] = val
+	}
+
+	return v
+}
+
+// NewGetEmailConfigurationBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-email-configuration endpoint BadRequest error.
+func NewGetEmailConfigurationBadRequest(body *GetEmailConfigurationBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetEmailConfigurationConflict builds a lfx-v2-campaign-service-briefs
+// service get-email-configuration endpoint Conflict error.
+func NewGetEmailConfigurationConflict(body *GetEmailConfigurationConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetEmailConfigurationServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-email-configuration endpoint
+// ServiceUnavailable error.
+func NewGetEmailConfigurationServiceUnavailable(body *GetEmailConfigurationServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetEmailConfigurationInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-email-configuration endpoint
+// InternalServerError error.
+func NewGetEmailConfigurationInternalServerError(body *GetEmailConfigurationInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetEmailConfigurationNotFound builds a lfx-v2-campaign-service-briefs
+// service get-email-configuration endpoint NotFound error.
+func NewGetEmailConfigurationNotFound(body *GetEmailConfigurationNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetEmailConfigurationPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-email-configuration endpoint
+// PayloadTooLarge error.
+func NewGetEmailConfigurationPayloadTooLarge(body *GetEmailConfigurationPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetEmailConfigurationUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-email-configuration endpoint Unauthorized error.
+func NewGetEmailConfigurationUnauthorized(body *GetEmailConfigurationUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewResolveEmailConfigurationEmailConfigurationOK builds a
+// "lfx-v2-campaign-service-briefs" service "resolve-email-configuration"
+// endpoint result from a HTTP "OK" response.
+func NewResolveEmailConfigurationEmailConfigurationOK(body *ResolveEmailConfigurationResponseBody) *lfxv2campaignservicebriefs.EmailConfiguration {
+	v := &lfxv2campaignservicebriefs.EmailConfiguration{
+		ID:          *body.ID,
+		BriefID:     *body.BriefID,
+		Status:      *body.Status,
+		Version:     *body.Version,
+		Instruction: body.Instruction,
+		ApprovedAt:  body.ApprovedAt,
+		ApprovedBy:  body.ApprovedBy,
+		StagedJobID: body.StagedJobID,
+	}
+	v.Config = unmarshalEmailConfigResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigResolved(body.Config)
+	v.Missing = make([]*lfxv2campaignservicebriefs.EmailConfigQuestion, len(body.Missing))
+	for i, val := range body.Missing {
+		if val == nil {
+			v.Missing[i] = nil
+			continue
+		}
+		v.Missing[i] = unmarshalEmailConfigQuestionResponseBodyToLfxv2campaignservicebriefsEmailConfigQuestion(val)
+	}
+	v.Warnings = make([]string, len(body.Warnings))
+	for i, val := range body.Warnings {
+		v.Warnings[i] = val
+	}
+	v.Summary = make([]string, len(body.Summary))
+	for i, val := range body.Summary {
+		v.Summary[i] = val
+	}
+
+	return v
+}
+
+// NewResolveEmailConfigurationBadRequest builds a
+// lfx-v2-campaign-service-briefs service resolve-email-configuration endpoint
+// BadRequest error.
+func NewResolveEmailConfigurationBadRequest(body *ResolveEmailConfigurationBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewResolveEmailConfigurationConflict builds a lfx-v2-campaign-service-briefs
+// service resolve-email-configuration endpoint Conflict error.
+func NewResolveEmailConfigurationConflict(body *ResolveEmailConfigurationConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewResolveEmailConfigurationServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service resolve-email-configuration endpoint
+// ServiceUnavailable error.
+func NewResolveEmailConfigurationServiceUnavailable(body *ResolveEmailConfigurationServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewResolveEmailConfigurationInternalServerError builds a
+// lfx-v2-campaign-service-briefs service resolve-email-configuration endpoint
+// InternalServerError error.
+func NewResolveEmailConfigurationInternalServerError(body *ResolveEmailConfigurationInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewResolveEmailConfigurationNotFound builds a lfx-v2-campaign-service-briefs
+// service resolve-email-configuration endpoint NotFound error.
+func NewResolveEmailConfigurationNotFound(body *ResolveEmailConfigurationNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewResolveEmailConfigurationPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service resolve-email-configuration endpoint
+// PayloadTooLarge error.
+func NewResolveEmailConfigurationPayloadTooLarge(body *ResolveEmailConfigurationPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewResolveEmailConfigurationUnauthorized builds a
+// lfx-v2-campaign-service-briefs service resolve-email-configuration endpoint
+// Unauthorized error.
+func NewResolveEmailConfigurationUnauthorized(body *ResolveEmailConfigurationUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewValidateEmailConfigurationEmailConfigValidationOK builds a
+// "lfx-v2-campaign-service-briefs" service "validate-email-configuration"
+// endpoint result from a HTTP "OK" response.
+func NewValidateEmailConfigurationEmailConfigValidationOK(body *ValidateEmailConfigurationResponseBody) *lfxv2campaignservicebriefs.EmailConfigValidation {
+	v := &lfxv2campaignservicebriefs.EmailConfigValidation{
+		OK: *body.OK,
+	}
+	v.Blocking = make([]string, len(body.Blocking))
+	for i, val := range body.Blocking {
+		v.Blocking[i] = val
+	}
+	if body.Count != nil {
+		v.Count = unmarshalEmailConfigCountResponseBodyToLfxv2campaignservicebriefsEmailConfigCount(body.Count)
+	}
+	if body.Qa != nil {
+		v.Qa = unmarshalEmailConfigQaResponseBodyToLfxv2campaignservicebriefsEmailConfigQa(body.Qa)
+	}
+	v.Configuration = unmarshalEmailConfigurationResponseBodyToLfxv2campaignservicebriefsEmailConfiguration(body.Configuration)
+
+	return v
+}
+
+// NewValidateEmailConfigurationBadRequest builds a
+// lfx-v2-campaign-service-briefs service validate-email-configuration endpoint
+// BadRequest error.
+func NewValidateEmailConfigurationBadRequest(body *ValidateEmailConfigurationBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewValidateEmailConfigurationConflict builds a
+// lfx-v2-campaign-service-briefs service validate-email-configuration endpoint
+// Conflict error.
+func NewValidateEmailConfigurationConflict(body *ValidateEmailConfigurationConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewValidateEmailConfigurationServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service validate-email-configuration endpoint
+// ServiceUnavailable error.
+func NewValidateEmailConfigurationServiceUnavailable(body *ValidateEmailConfigurationServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewValidateEmailConfigurationInternalServerError builds a
+// lfx-v2-campaign-service-briefs service validate-email-configuration endpoint
+// InternalServerError error.
+func NewValidateEmailConfigurationInternalServerError(body *ValidateEmailConfigurationInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewValidateEmailConfigurationNotFound builds a
+// lfx-v2-campaign-service-briefs service validate-email-configuration endpoint
+// NotFound error.
+func NewValidateEmailConfigurationNotFound(body *ValidateEmailConfigurationNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewValidateEmailConfigurationPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service validate-email-configuration endpoint
+// PayloadTooLarge error.
+func NewValidateEmailConfigurationPayloadTooLarge(body *ValidateEmailConfigurationPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewValidateEmailConfigurationUnauthorized builds a
+// lfx-v2-campaign-service-briefs service validate-email-configuration endpoint
+// Unauthorized error.
+func NewValidateEmailConfigurationUnauthorized(body *ValidateEmailConfigurationUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewApproveEmailConfigurationEmailConfigurationOK builds a
+// "lfx-v2-campaign-service-briefs" service "approve-email-configuration"
+// endpoint result from a HTTP "OK" response.
+func NewApproveEmailConfigurationEmailConfigurationOK(body *ApproveEmailConfigurationResponseBody) *lfxv2campaignservicebriefs.EmailConfiguration {
+	v := &lfxv2campaignservicebriefs.EmailConfiguration{
+		ID:          *body.ID,
+		BriefID:     *body.BriefID,
+		Status:      *body.Status,
+		Version:     *body.Version,
+		Instruction: body.Instruction,
+		ApprovedAt:  body.ApprovedAt,
+		ApprovedBy:  body.ApprovedBy,
+		StagedJobID: body.StagedJobID,
+	}
+	v.Config = unmarshalEmailConfigResolvedResponseBodyToLfxv2campaignservicebriefsEmailConfigResolved(body.Config)
+	v.Missing = make([]*lfxv2campaignservicebriefs.EmailConfigQuestion, len(body.Missing))
+	for i, val := range body.Missing {
+		if val == nil {
+			v.Missing[i] = nil
+			continue
+		}
+		v.Missing[i] = unmarshalEmailConfigQuestionResponseBodyToLfxv2campaignservicebriefsEmailConfigQuestion(val)
+	}
+	v.Warnings = make([]string, len(body.Warnings))
+	for i, val := range body.Warnings {
+		v.Warnings[i] = val
+	}
+	v.Summary = make([]string, len(body.Summary))
+	for i, val := range body.Summary {
+		v.Summary[i] = val
+	}
+
+	return v
+}
+
+// NewApproveEmailConfigurationBadRequest builds a
+// lfx-v2-campaign-service-briefs service approve-email-configuration endpoint
+// BadRequest error.
+func NewApproveEmailConfigurationBadRequest(body *ApproveEmailConfigurationBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewApproveEmailConfigurationConflict builds a lfx-v2-campaign-service-briefs
+// service approve-email-configuration endpoint Conflict error.
+func NewApproveEmailConfigurationConflict(body *ApproveEmailConfigurationConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewApproveEmailConfigurationServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service approve-email-configuration endpoint
+// ServiceUnavailable error.
+func NewApproveEmailConfigurationServiceUnavailable(body *ApproveEmailConfigurationServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewApproveEmailConfigurationInternalServerError builds a
+// lfx-v2-campaign-service-briefs service approve-email-configuration endpoint
+// InternalServerError error.
+func NewApproveEmailConfigurationInternalServerError(body *ApproveEmailConfigurationInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewApproveEmailConfigurationNotFound builds a lfx-v2-campaign-service-briefs
+// service approve-email-configuration endpoint NotFound error.
+func NewApproveEmailConfigurationNotFound(body *ApproveEmailConfigurationNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewApproveEmailConfigurationPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service approve-email-configuration endpoint
+// PayloadTooLarge error.
+func NewApproveEmailConfigurationPayloadTooLarge(body *ApproveEmailConfigurationPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewApproveEmailConfigurationUnauthorized builds a
+// lfx-v2-campaign-service-briefs service approve-email-configuration endpoint
+// Unauthorized error.
+func NewApproveEmailConfigurationUnauthorized(body *ApproveEmailConfigurationUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewStageEmailConfigurationEmailConfigStagedAccepted builds a
+// "lfx-v2-campaign-service-briefs" service "stage-email-configuration"
+// endpoint result from a HTTP "Accepted" response.
+func NewStageEmailConfigurationEmailConfigStagedAccepted(body *StageEmailConfigurationResponseBody) *lfxv2campaignservicebriefs.EmailConfigStaged {
+	v := &lfxv2campaignservicebriefs.EmailConfigStaged{
+		JobID: *body.JobID,
+		Note:  *body.Note,
+	}
+	v.Configuration = unmarshalEmailConfigurationResponseBodyToLfxv2campaignservicebriefsEmailConfiguration(body.Configuration)
+
+	return v
+}
+
+// NewStageEmailConfigurationBadRequest builds a lfx-v2-campaign-service-briefs
+// service stage-email-configuration endpoint BadRequest error.
+func NewStageEmailConfigurationBadRequest(body *StageEmailConfigurationBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewStageEmailConfigurationConflict builds a lfx-v2-campaign-service-briefs
+// service stage-email-configuration endpoint Conflict error.
+func NewStageEmailConfigurationConflict(body *StageEmailConfigurationConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewStageEmailConfigurationServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service stage-email-configuration endpoint
+// ServiceUnavailable error.
+func NewStageEmailConfigurationServiceUnavailable(body *StageEmailConfigurationServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewStageEmailConfigurationInternalServerError builds a
+// lfx-v2-campaign-service-briefs service stage-email-configuration endpoint
+// InternalServerError error.
+func NewStageEmailConfigurationInternalServerError(body *StageEmailConfigurationInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewStageEmailConfigurationNotFound builds a lfx-v2-campaign-service-briefs
+// service stage-email-configuration endpoint NotFound error.
+func NewStageEmailConfigurationNotFound(body *StageEmailConfigurationNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewStageEmailConfigurationPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service stage-email-configuration endpoint
+// PayloadTooLarge error.
+func NewStageEmailConfigurationPayloadTooLarge(body *StageEmailConfigurationPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewStageEmailConfigurationUnauthorized builds a
+// lfx-v2-campaign-service-briefs service stage-email-configuration endpoint
+// Unauthorized error.
+func NewStageEmailConfigurationUnauthorized(body *StageEmailConfigurationUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // ValidateCreateBriefResponseBody runs the validations defined on
 // CreateBriefResponseBody
 func ValidateCreateBriefResponseBody(body *CreateBriefResponseBody) (err error) {
@@ -14661,6 +16007,236 @@ func ValidateGetWizardSessionResponseBody(body *GetWizardSessionResponseBody) (e
 	if body.Phase != nil {
 		if !(*body.Phase == "planning" || *body.Phase == "content" || *body.Phase == "cloned" || *body.Phase == "complete") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"planning", "content", "cloned", "complete"}))
+		}
+	}
+	return
+}
+
+// ValidateGetEmailConfigurationResponseBody runs the validations defined on
+// GetEmailConfigurationResponseBody
+func ValidateGetEmailConfigurationResponseBody(body *GetEmailConfigurationResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.BriefID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Config == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("config", "body"))
+	}
+	if body.Missing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing", "body"))
+	}
+	if body.Warnings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
+	}
+	if body.BriefID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.brief_id", *body.BriefID, goa.FormatUUID))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "draft" || *body.Status == "validated" || *body.Status == "approved" || *body.Status == "staged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"draft", "validated", "approved", "staged"}))
+		}
+	}
+	if body.Config != nil {
+		if err2 := validateEmailConfigResolvedResponseBody(body.Config, "body.config"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Missing {
+		if e != nil {
+			if err2 := validateEmailConfigQuestionResponseBody(e, "body.missing[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *body.ApprovedAt, goa.FormatDateTime))
+	}
+	if body.StagedJobID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.staged_job_id", *body.StagedJobID, goa.FormatUUID))
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationResponseBody runs the validations defined
+// on ResolveEmailConfigurationResponseBody
+func ValidateResolveEmailConfigurationResponseBody(body *ResolveEmailConfigurationResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.BriefID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Config == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("config", "body"))
+	}
+	if body.Missing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing", "body"))
+	}
+	if body.Warnings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
+	}
+	if body.BriefID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.brief_id", *body.BriefID, goa.FormatUUID))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "draft" || *body.Status == "validated" || *body.Status == "approved" || *body.Status == "staged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"draft", "validated", "approved", "staged"}))
+		}
+	}
+	if body.Config != nil {
+		if err2 := validateEmailConfigResolvedResponseBody(body.Config, "body.config"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Missing {
+		if e != nil {
+			if err2 := validateEmailConfigQuestionResponseBody(e, "body.missing[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *body.ApprovedAt, goa.FormatDateTime))
+	}
+	if body.StagedJobID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.staged_job_id", *body.StagedJobID, goa.FormatUUID))
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationResponseBody runs the validations defined
+// on ValidateEmailConfigurationResponseBody
+func ValidateValidateEmailConfigurationResponseBody(body *ValidateEmailConfigurationResponseBody) (err error) {
+	if body.OK == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ok", "body"))
+	}
+	if body.Blocking == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocking", "body"))
+	}
+	if body.Configuration == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("configuration", "body"))
+	}
+	if body.Count != nil {
+		if err2 := validateEmailConfigCountResponseBody(body.Count, "body.count"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Qa != nil {
+		if err2 := validateEmailConfigQaResponseBody(body.Qa, "body.qa"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Configuration != nil {
+		if err2 := validateEmailConfigurationResponseBody(body.Configuration, "body.configuration"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationResponseBody runs the validations defined
+// on ApproveEmailConfigurationResponseBody
+func ValidateApproveEmailConfigurationResponseBody(body *ApproveEmailConfigurationResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.BriefID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Config == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("config", "body"))
+	}
+	if body.Missing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing", "body"))
+	}
+	if body.Warnings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
+	}
+	if body.BriefID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.brief_id", *body.BriefID, goa.FormatUUID))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "draft" || *body.Status == "validated" || *body.Status == "approved" || *body.Status == "staged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"draft", "validated", "approved", "staged"}))
+		}
+	}
+	if body.Config != nil {
+		if err2 := validateEmailConfigResolvedResponseBody(body.Config, "body.config"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Missing {
+		if e != nil {
+			if err2 := validateEmailConfigQuestionResponseBody(e, "body.missing[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *body.ApprovedAt, goa.FormatDateTime))
+	}
+	if body.StagedJobID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.staged_job_id", *body.StagedJobID, goa.FormatUUID))
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationResponseBody runs the validations defined on
+// StageEmailConfigurationResponseBody
+func ValidateStageEmailConfigurationResponseBody(body *StageEmailConfigurationResponseBody) (err error) {
+	if body.JobID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("job_id", "body"))
+	}
+	if body.Configuration == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("configuration", "body"))
+	}
+	if body.Note == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("note", "body"))
+	}
+	if body.JobID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.job_id", *body.JobID, goa.FormatUUID))
+	}
+	if body.Configuration != nil {
+		if err2 := validateEmailConfigurationResponseBody(body.Configuration, "body.configuration"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -19433,6 +21009,457 @@ func ValidateGetWizardSessionUnauthorizedResponseBody(body *GetWizardSessionUnau
 	return
 }
 
+// ValidateGetEmailConfigurationBadRequestResponseBody runs the validations
+// defined on GetEmailConfigurationBadRequestResponseBody
+func ValidateGetEmailConfigurationBadRequestResponseBody(body *GetEmailConfigurationBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetEmailConfigurationConflictResponseBody runs the validations
+// defined on GetEmailConfigurationConflictResponseBody
+func ValidateGetEmailConfigurationConflictResponseBody(body *GetEmailConfigurationConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetEmailConfigurationServiceUnavailableResponseBody runs the
+// validations defined on GetEmailConfigurationServiceUnavailableResponseBody
+func ValidateGetEmailConfigurationServiceUnavailableResponseBody(body *GetEmailConfigurationServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetEmailConfigurationInternalServerErrorResponseBody runs the
+// validations defined on GetEmailConfigurationInternalServerErrorResponseBody
+func ValidateGetEmailConfigurationInternalServerErrorResponseBody(body *GetEmailConfigurationInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetEmailConfigurationNotFoundResponseBody runs the validations
+// defined on GetEmailConfigurationNotFoundResponseBody
+func ValidateGetEmailConfigurationNotFoundResponseBody(body *GetEmailConfigurationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetEmailConfigurationPayloadTooLargeResponseBody runs the
+// validations defined on GetEmailConfigurationPayloadTooLargeResponseBody
+func ValidateGetEmailConfigurationPayloadTooLargeResponseBody(body *GetEmailConfigurationPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetEmailConfigurationUnauthorizedResponseBody runs the validations
+// defined on GetEmailConfigurationUnauthorizedResponseBody
+func ValidateGetEmailConfigurationUnauthorizedResponseBody(body *GetEmailConfigurationUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationBadRequestResponseBody runs the validations
+// defined on ResolveEmailConfigurationBadRequestResponseBody
+func ValidateResolveEmailConfigurationBadRequestResponseBody(body *ResolveEmailConfigurationBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationConflictResponseBody runs the validations
+// defined on ResolveEmailConfigurationConflictResponseBody
+func ValidateResolveEmailConfigurationConflictResponseBody(body *ResolveEmailConfigurationConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationServiceUnavailableResponseBody runs the
+// validations defined on
+// ResolveEmailConfigurationServiceUnavailableResponseBody
+func ValidateResolveEmailConfigurationServiceUnavailableResponseBody(body *ResolveEmailConfigurationServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationInternalServerErrorResponseBody runs the
+// validations defined on
+// ResolveEmailConfigurationInternalServerErrorResponseBody
+func ValidateResolveEmailConfigurationInternalServerErrorResponseBody(body *ResolveEmailConfigurationInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationNotFoundResponseBody runs the validations
+// defined on ResolveEmailConfigurationNotFoundResponseBody
+func ValidateResolveEmailConfigurationNotFoundResponseBody(body *ResolveEmailConfigurationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationPayloadTooLargeResponseBody runs the
+// validations defined on ResolveEmailConfigurationPayloadTooLargeResponseBody
+func ValidateResolveEmailConfigurationPayloadTooLargeResponseBody(body *ResolveEmailConfigurationPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateResolveEmailConfigurationUnauthorizedResponseBody runs the
+// validations defined on ResolveEmailConfigurationUnauthorizedResponseBody
+func ValidateResolveEmailConfigurationUnauthorizedResponseBody(body *ResolveEmailConfigurationUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationBadRequestResponseBody runs the
+// validations defined on ValidateEmailConfigurationBadRequestResponseBody
+func ValidateValidateEmailConfigurationBadRequestResponseBody(body *ValidateEmailConfigurationBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationConflictResponseBody runs the validations
+// defined on ValidateEmailConfigurationConflictResponseBody
+func ValidateValidateEmailConfigurationConflictResponseBody(body *ValidateEmailConfigurationConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationServiceUnavailableResponseBody runs the
+// validations defined on
+// ValidateEmailConfigurationServiceUnavailableResponseBody
+func ValidateValidateEmailConfigurationServiceUnavailableResponseBody(body *ValidateEmailConfigurationServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationInternalServerErrorResponseBody runs the
+// validations defined on
+// ValidateEmailConfigurationInternalServerErrorResponseBody
+func ValidateValidateEmailConfigurationInternalServerErrorResponseBody(body *ValidateEmailConfigurationInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationNotFoundResponseBody runs the validations
+// defined on ValidateEmailConfigurationNotFoundResponseBody
+func ValidateValidateEmailConfigurationNotFoundResponseBody(body *ValidateEmailConfigurationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationPayloadTooLargeResponseBody runs the
+// validations defined on ValidateEmailConfigurationPayloadTooLargeResponseBody
+func ValidateValidateEmailConfigurationPayloadTooLargeResponseBody(body *ValidateEmailConfigurationPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateValidateEmailConfigurationUnauthorizedResponseBody runs the
+// validations defined on ValidateEmailConfigurationUnauthorizedResponseBody
+func ValidateValidateEmailConfigurationUnauthorizedResponseBody(body *ValidateEmailConfigurationUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationBadRequestResponseBody runs the validations
+// defined on ApproveEmailConfigurationBadRequestResponseBody
+func ValidateApproveEmailConfigurationBadRequestResponseBody(body *ApproveEmailConfigurationBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationConflictResponseBody runs the validations
+// defined on ApproveEmailConfigurationConflictResponseBody
+func ValidateApproveEmailConfigurationConflictResponseBody(body *ApproveEmailConfigurationConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationServiceUnavailableResponseBody runs the
+// validations defined on
+// ApproveEmailConfigurationServiceUnavailableResponseBody
+func ValidateApproveEmailConfigurationServiceUnavailableResponseBody(body *ApproveEmailConfigurationServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationInternalServerErrorResponseBody runs the
+// validations defined on
+// ApproveEmailConfigurationInternalServerErrorResponseBody
+func ValidateApproveEmailConfigurationInternalServerErrorResponseBody(body *ApproveEmailConfigurationInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationNotFoundResponseBody runs the validations
+// defined on ApproveEmailConfigurationNotFoundResponseBody
+func ValidateApproveEmailConfigurationNotFoundResponseBody(body *ApproveEmailConfigurationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationPayloadTooLargeResponseBody runs the
+// validations defined on ApproveEmailConfigurationPayloadTooLargeResponseBody
+func ValidateApproveEmailConfigurationPayloadTooLargeResponseBody(body *ApproveEmailConfigurationPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateApproveEmailConfigurationUnauthorizedResponseBody runs the
+// validations defined on ApproveEmailConfigurationUnauthorizedResponseBody
+func ValidateApproveEmailConfigurationUnauthorizedResponseBody(body *ApproveEmailConfigurationUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationBadRequestResponseBody runs the validations
+// defined on StageEmailConfigurationBadRequestResponseBody
+func ValidateStageEmailConfigurationBadRequestResponseBody(body *StageEmailConfigurationBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationConflictResponseBody runs the validations
+// defined on StageEmailConfigurationConflictResponseBody
+func ValidateStageEmailConfigurationConflictResponseBody(body *StageEmailConfigurationConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationServiceUnavailableResponseBody runs the
+// validations defined on StageEmailConfigurationServiceUnavailableResponseBody
+func ValidateStageEmailConfigurationServiceUnavailableResponseBody(body *StageEmailConfigurationServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationInternalServerErrorResponseBody runs the
+// validations defined on StageEmailConfigurationInternalServerErrorResponseBody
+func ValidateStageEmailConfigurationInternalServerErrorResponseBody(body *StageEmailConfigurationInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationNotFoundResponseBody runs the validations
+// defined on StageEmailConfigurationNotFoundResponseBody
+func ValidateStageEmailConfigurationNotFoundResponseBody(body *StageEmailConfigurationNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationPayloadTooLargeResponseBody runs the
+// validations defined on StageEmailConfigurationPayloadTooLargeResponseBody
+func ValidateStageEmailConfigurationPayloadTooLargeResponseBody(body *StageEmailConfigurationPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateStageEmailConfigurationUnauthorizedResponseBody runs the validations
+// defined on StageEmailConfigurationUnauthorizedResponseBody
+func ValidateStageEmailConfigurationUnauthorizedResponseBody(body *StageEmailConfigurationUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateCreativeAssetResponseBody runs the validations defined on
 // creative-asset
 func ValidateCreativeAssetResponseBody(body *CreativeAssetResponseBody) (err error) {
@@ -20615,6 +22642,494 @@ func validateWizardSponsorResponseBody(body *WizardSponsorResponseBody, path str
 	return
 }
 
+// ValidateEmailConfigResolvedResponseBody runs the validations defined on
+// email-config-resolved
+func ValidateEmailConfigResolvedResponseBody(body *EmailConfigResolvedResponseBody) (err error) {
+	if body.Sender == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sender", "body"))
+	}
+	if body.Copy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("copy", "body"))
+	}
+	if body.Audience == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("audience", "body"))
+	}
+	if body.Footer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("footer", "body"))
+	}
+	if body.Schedule == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schedule", "body"))
+	}
+	if body.Template == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("template", "body"))
+	}
+	if body.Sender != nil {
+		if err2 := validateEmailConfigSenderResolvedResponseBody(body.Sender, "body.sender"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Copy != nil {
+		if err2 := validateEmailConfigCopyResolvedResponseBody(body.Copy, "body.copy"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Audience != nil {
+		if err2 := validateEmailConfigAudienceResolvedResponseBody(body.Audience, "body.audience"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Footer != nil {
+		if err2 := validateEmailConfigFooterResolvedResponseBody(body.Footer, "body.footer"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Schedule != nil {
+		if err2 := validateEmailConfigScheduleResolvedResponseBody(body.Schedule, "body.schedule"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Template != nil {
+		if err2 := validateEmailConfigTemplateResolvedResponseBody(body.Template, "body.template"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateEmailConfigResolvedResponseBody checks email-config-resolved and
+// reports errors using the path supplied by its caller
+func validateEmailConfigResolvedResponseBody(body *EmailConfigResolvedResponseBody, path string) (err error) {
+	if body.Sender == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sender", path))
+	}
+	if body.Copy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("copy", path))
+	}
+	if body.Audience == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("audience", path))
+	}
+	if body.Footer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("footer", path))
+	}
+	if body.Schedule == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("schedule", path))
+	}
+	if body.Template == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("template", path))
+	}
+	if body.Sender != nil {
+		if err2 := validateEmailConfigSenderResolvedResponseBody(body.Sender, path+".sender"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Copy != nil {
+		if err2 := validateEmailConfigCopyResolvedResponseBody(body.Copy, path+".copy"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Audience != nil {
+		if err2 := validateEmailConfigAudienceResolvedResponseBody(body.Audience, path+".audience"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Footer != nil {
+		if err2 := validateEmailConfigFooterResolvedResponseBody(body.Footer, path+".footer"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Schedule != nil {
+		if err2 := validateEmailConfigScheduleResolvedResponseBody(body.Schedule, path+".schedule"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Template != nil {
+		if err2 := validateEmailConfigTemplateResolvedResponseBody(body.Template, path+".template"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigSenderResolvedResponseBody runs the validations defined
+// on email-config-sender-resolved
+func ValidateEmailConfigSenderResolvedResponseBody(body *EmailConfigSenderResolvedResponseBody) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// validateEmailConfigSenderResolvedResponseBody checks
+// email-config-sender-resolved and reports errors using the path supplied by
+// its caller
+func validateEmailConfigSenderResolvedResponseBody(body *EmailConfigSenderResolvedResponseBody, path string) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigCopyResolvedResponseBody runs the validations defined on
+// email-config-copy-resolved
+func ValidateEmailConfigCopyResolvedResponseBody(body *EmailConfigCopyResolvedResponseBody) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// validateEmailConfigCopyResolvedResponseBody checks
+// email-config-copy-resolved and reports errors using the path supplied by its
+// caller
+func validateEmailConfigCopyResolvedResponseBody(body *EmailConfigCopyResolvedResponseBody, path string) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigAudienceResolvedResponseBody runs the validations defined
+// on email-config-audience-resolved
+func ValidateEmailConfigAudienceResolvedResponseBody(body *EmailConfigAudienceResolvedResponseBody) (err error) {
+	if body.SuppressCurrentRegistrants == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suppress_current_registrants", "body"))
+	}
+	if body.ExtraExclusionsConfirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("extra_exclusions_confirmed", "body"))
+	}
+	return
+}
+
+// validateEmailConfigAudienceResolvedResponseBody checks
+// email-config-audience-resolved and reports errors using the path supplied by
+// its caller
+func validateEmailConfigAudienceResolvedResponseBody(body *EmailConfigAudienceResolvedResponseBody, path string) (err error) {
+	if body.SuppressCurrentRegistrants == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("suppress_current_registrants", path))
+	}
+	if body.ExtraExclusionsConfirmed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("extra_exclusions_confirmed", path))
+	}
+	return
+}
+
+// ValidateEmailConfigFooterResolvedResponseBody runs the validations defined
+// on email-config-footer-resolved
+func ValidateEmailConfigFooterResolvedResponseBody(body *EmailConfigFooterResolvedResponseBody) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// validateEmailConfigFooterResolvedResponseBody checks
+// email-config-footer-resolved and reports errors using the path supplied by
+// its caller
+func validateEmailConfigFooterResolvedResponseBody(body *EmailConfigFooterResolvedResponseBody, path string) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigScheduleResolvedResponseBody runs the validations defined
+// on email-config-schedule-resolved
+func ValidateEmailConfigScheduleResolvedResponseBody(body *EmailConfigScheduleResolvedResponseBody) (err error) {
+	if body.RecordedOnly == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recorded_only", "body"))
+	}
+	return
+}
+
+// validateEmailConfigScheduleResolvedResponseBody checks
+// email-config-schedule-resolved and reports errors using the path supplied by
+// its caller
+func validateEmailConfigScheduleResolvedResponseBody(body *EmailConfigScheduleResolvedResponseBody, path string) (err error) {
+	if body.RecordedOnly == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recorded_only", path))
+	}
+	return
+}
+
+// ValidateEmailConfigTemplateResolvedResponseBody runs the validations defined
+// on email-config-template-resolved
+func ValidateEmailConfigTemplateResolvedResponseBody(body *EmailConfigTemplateResolvedResponseBody) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// validateEmailConfigTemplateResolvedResponseBody checks
+// email-config-template-resolved and reports errors using the path supplied by
+// its caller
+func validateEmailConfigTemplateResolvedResponseBody(body *EmailConfigTemplateResolvedResponseBody, path string) (err error) {
+	if body.Provenance != nil {
+		if !(*body.Provenance == "given" || *body.Provenance == "inherited" || *body.Provenance == "default") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".provenance", *body.Provenance, []any{"given", "inherited", "default"}))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigQuestionResponseBody runs the validations defined on
+// email-config-question
+func ValidateEmailConfigQuestionResponseBody(body *EmailConfigQuestionResponseBody) (err error) {
+	if body.Field == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("field", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", "body"))
+	}
+	for _, e := range body.Candidates {
+		if e != nil {
+			if err2 := validateEmailConfigCandidateResponseBody(e, "body.candidates[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateEmailConfigQuestionResponseBody checks email-config-question and
+// reports errors using the path supplied by its caller
+func validateEmailConfigQuestionResponseBody(body *EmailConfigQuestionResponseBody, path string) (err error) {
+	if body.Field == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("field", path))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", path))
+	}
+	if body.Required == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required", path))
+	}
+	for _, e := range body.Candidates {
+		if e != nil {
+			if err2 := validateEmailConfigCandidateResponseBody(e, path+".candidates[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigCandidateResponseBody runs the validations defined on
+// email-config-candidate
+func ValidateEmailConfigCandidateResponseBody(body *EmailConfigCandidateResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	return
+}
+
+// validateEmailConfigCandidateResponseBody checks email-config-candidate and
+// reports errors using the path supplied by its caller
+func validateEmailConfigCandidateResponseBody(body *EmailConfigCandidateResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", path))
+	}
+	return
+}
+
+// ValidateEmailConfigCountResponseBody runs the validations defined on
+// email-config-count
+func ValidateEmailConfigCountResponseBody(body *EmailConfigCountResponseBody) (err error) {
+	if body.Exact == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("exact", "body"))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", "body"))
+	}
+	if body.Estimate == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("estimate", "body"))
+	}
+	return
+}
+
+// validateEmailConfigCountResponseBody checks email-config-count and reports
+// errors using the path supplied by its caller
+func validateEmailConfigCountResponseBody(body *EmailConfigCountResponseBody, path string) (err error) {
+	if body.Exact == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("exact", path))
+	}
+	if body.Count == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("count", path))
+	}
+	if body.Estimate == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("estimate", path))
+	}
+	return
+}
+
+// ValidateEmailConfigQaResponseBody runs the validations defined on
+// email-config-qa
+func ValidateEmailConfigQaResponseBody(body *EmailConfigQaResponseBody) (err error) {
+	if body.Overall == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("overall", "body"))
+	}
+	if body.Overall != nil {
+		if !(*body.Overall == "PASS" || *body.Overall == "NEEDS VERIFY" || *body.Overall == "FAIL") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.overall", *body.Overall, []any{"PASS", "NEEDS VERIFY", "FAIL"}))
+		}
+	}
+	return
+}
+
+// validateEmailConfigQaResponseBody checks email-config-qa and reports errors
+// using the path supplied by its caller
+func validateEmailConfigQaResponseBody(body *EmailConfigQaResponseBody, path string) (err error) {
+	if body.Overall == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("overall", path))
+	}
+	if body.Overall != nil {
+		if !(*body.Overall == "PASS" || *body.Overall == "NEEDS VERIFY" || *body.Overall == "FAIL") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".overall", *body.Overall, []any{"PASS", "NEEDS VERIFY", "FAIL"}))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigurationResponseBody2 runs the validations defined on
+// email-configuration
+func ValidateEmailConfigurationResponseBody2(body *EmailConfigurationResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.BriefID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.Config == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("config", "body"))
+	}
+	if body.Missing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing", "body"))
+	}
+	if body.Warnings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
+	}
+	if body.BriefID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.brief_id", *body.BriefID, goa.FormatUUID))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "draft" || *body.Status == "validated" || *body.Status == "approved" || *body.Status == "staged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"draft", "validated", "approved", "staged"}))
+		}
+	}
+	if body.Config != nil {
+		if err2 := validateEmailConfigResolvedResponseBody(body.Config, "body.config"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Missing {
+		if e != nil {
+			if err2 := validateEmailConfigQuestionResponseBody(e, "body.missing[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.approved_at", *body.ApprovedAt, goa.FormatDateTime))
+	}
+	if body.StagedJobID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.staged_job_id", *body.StagedJobID, goa.FormatUUID))
+	}
+	return
+}
+
+// validateEmailConfigurationResponseBody checks email-configuration and
+// reports errors using the path supplied by its caller
+func validateEmailConfigurationResponseBody(body *EmailConfigurationResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.BriefID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief_id", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", path))
+	}
+	if body.Config == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("config", path))
+	}
+	if body.Missing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing", path))
+	}
+	if body.Warnings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("warnings", path))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".id", *body.ID, goa.FormatUUID))
+	}
+	if body.BriefID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".brief_id", *body.BriefID, goa.FormatUUID))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "draft" || *body.Status == "validated" || *body.Status == "approved" || *body.Status == "staged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"draft", "validated", "approved", "staged"}))
+		}
+	}
+	if body.Config != nil {
+		if err2 := validateEmailConfigResolvedResponseBody(body.Config, path+".config"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Missing {
+		if e != nil {
+			if err2 := validateEmailConfigQuestionResponseBody(e, path+".missing[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ApprovedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".approved_at", *body.ApprovedAt, goa.FormatDateTime))
+	}
+	if body.StagedJobID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".staged_job_id", *body.StagedJobID, goa.FormatUUID))
+	}
+	return
+}
+
 // ValidateBriefInputRequestBody runs the validations defined on brief-input
 func ValidateBriefInputRequestBody(body *BriefInputRequestBody) (err error) {
 	if !(body.ProgramType == "events" || body.ProgramType == "education" || body.ProgramType == "membership") {
@@ -20914,6 +23429,122 @@ func validateKeywordTargetingRemovalInputRequestBody(body *KeywordTargetingRemov
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".criterion_id", *body.CriterionID, "^[A-Za-z0-9]+$"))
 		if utf8.RuneCountInString(*body.CriterionID) > 32 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".criterion_id", *body.CriterionID, utf8.RuneCountInString(*body.CriterionID), 32, false))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigSenderInputRequestBody runs the validations defined on
+// email-config-sender-input
+func ValidateEmailConfigSenderInputRequestBody(body *EmailConfigSenderInputRequestBody) (err error) {
+	if body.FromName != nil {
+		if utf8.RuneCountInString(*body.FromName) > 256 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.from_name", *body.FromName, utf8.RuneCountInString(*body.FromName), 256, false))
+		}
+	}
+	if body.ReplyTo != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.reply_to", *body.ReplyTo, goa.FormatEmail))
+	}
+	return
+}
+
+// ValidateEmailConfigCopyInputRequestBody runs the validations defined on
+// email-config-copy-input
+func ValidateEmailConfigCopyInputRequestBody(body *EmailConfigCopyInputRequestBody) (err error) {
+	if body.Subject != nil {
+		if utf8.RuneCountInString(*body.Subject) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject", *body.Subject, utf8.RuneCountInString(*body.Subject), 512, false))
+		}
+	}
+	if body.PreviewText != nil {
+		if utf8.RuneCountInString(*body.PreviewText) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.preview_text", *body.PreviewText, utf8.RuneCountInString(*body.PreviewText), 512, false))
+		}
+	}
+	if body.BodyHTML != nil {
+		if utf8.RuneCountInString(*body.BodyHTML) > 200000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.body_html", *body.BodyHTML, utf8.RuneCountInString(*body.BodyHTML), 200000, false))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigAudienceInputRequestBody runs the validations defined on
+// email-config-audience-input
+func ValidateEmailConfigAudienceInputRequestBody(body *EmailConfigAudienceInputRequestBody) (err error) {
+	if body.Kind != nil {
+		if !(*body.Kind == "subscribers" || *body.Kind == "registrants" || *body.Kind == "lists") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"subscribers", "registrants", "lists"}))
+		}
+	}
+	if body.NewsletterBrand != nil {
+		if utf8.RuneCountInString(*body.NewsletterBrand) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.newsletter_brand", *body.NewsletterBrand, utf8.RuneCountInString(*body.NewsletterBrand), 200, false))
+		}
+	}
+	if body.RegistrantsEdition != nil {
+		if utf8.RuneCountInString(*body.RegistrantsEdition) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.registrants_edition", *body.RegistrantsEdition, utf8.RuneCountInString(*body.RegistrantsEdition), 200, false))
+		}
+	}
+	if len(body.IncludeListIds) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_ids", body.IncludeListIds, len(body.IncludeListIds), 50, false))
+	}
+	for _, e := range body.IncludeListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
+	if len(body.IncludeListNames) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names", body.IncludeListNames, len(body.IncludeListNames), 10, false))
+	}
+	for _, e := range body.IncludeListNames {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.include_list_names[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
+	if len(body.ExtraSuppressionListIds) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.extra_suppression_list_ids", body.ExtraSuppressionListIds, len(body.ExtraSuppressionListIds), 50, false))
+	}
+	for _, e := range body.ExtraSuppressionListIds {
+		if utf8.RuneCountInString(e) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.extra_suppression_list_ids[*]", e, utf8.RuneCountInString(e), 200, false))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigFooterInputRequestBody runs the validations defined on
+// email-config-footer-input
+func ValidateEmailConfigFooterInputRequestBody(body *EmailConfigFooterInputRequestBody) (err error) {
+	if body.SentByOrg != nil {
+		if utf8.RuneCountInString(*body.SentByOrg) > 256 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.sent_by_org", *body.SentByOrg, utf8.RuneCountInString(*body.SentByOrg), 256, false))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigScheduleInputRequestBody runs the validations defined on
+// email-config-schedule-input
+func ValidateEmailConfigScheduleInputRequestBody(body *EmailConfigScheduleInputRequestBody) (err error) {
+	if body.SendAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.send_at", *body.SendAt, goa.FormatDateTime))
+	}
+	if body.Timezone != nil {
+		if utf8.RuneCountInString(*body.Timezone) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.timezone", *body.Timezone, utf8.RuneCountInString(*body.Timezone), 64, false))
+		}
+	}
+	return
+}
+
+// ValidateEmailConfigTemplateInputRequestBody runs the validations defined on
+// email-config-template-input
+func ValidateEmailConfigTemplateInputRequestBody(body *EmailConfigTemplateInputRequestBody) (err error) {
+	if body.SourceEmailID != nil {
+		if utf8.RuneCountInString(*body.SourceEmailID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source_email_id", *body.SourceEmailID, utf8.RuneCountInString(*body.SourceEmailID), 64, false))
 		}
 	}
 	return

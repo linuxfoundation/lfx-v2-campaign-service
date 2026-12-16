@@ -1,0 +1,151 @@
+---
+type: "Architecture Doc"
+title: "Email configuration (natural-language email)"
+description: "How one brief's email configuration (sender, copy, audience, mandatory and extra suppressions, footer, recorded schedule, template) is resolved from what an operator stated, validated, approved at an exact version by the calling token's owner, and staged as a HubSpot draft that is never sent or scheduled."
+resource: "design/brief_email_config.go"
+---
+
+# Email configuration (natural-language email)
+
+Phase B of the natural-language email work (use case E3). An operator describes an email in plain
+words; a connected model (through `cmd/campaign-mcp`) extracts what was stated, and the briefs
+service does everything else **deterministically**, so nothing depends on the model being right.
+
+| Step | Route | What it does |
+| --- | --- | --- |
+| Read | `GET .../briefs/{b}/email-config` | The stored configuration |
+| Resolve | `POST .../email-config/resolve` | Merge what is stated, fill in the rest, return open questions. Reads HubSpot, never writes it. Returns the row to `draft` |
+| Validate | `POST .../email-config/validate` | Every check staging needs, plus recipient count and advisory QA; on pass, `validated` |
+| Approve | `POST .../email-config/approve` | Approves exactly `config_version` as the token's owner; `approved` |
+| Stage | `POST .../email-config/stage` | Record the audience, then create the campaign job that clones and addresses the HubSpot DRAFT; `staged` |
+
+Resolve, validate and stage refuse (409) a project whose only HubSpot connection is the shared LF one: HubSpot's
+email namespace is portal-wide and the project only chose the connection, so a stated or
+inherited template there can be another project's email. The wizard refuses the same reads.
+
+The routes sit under `/projects/{p}/briefs/**`, which the gateway already routes and authorizes, so
+no chart change came with them. The project must be the **slug**: the standing suppression list is
+named from it, and staging goes through `create-campaigns`, which refuses a UUID scope.
+
+## Storage
+
+`email_configurations` (migration 000066), one row per brief (`brief_id UNIQUE`), version-gated
+like `wizard_sessions` (ErrStaleEmailConfiguration maps to 409). `config` is one JSONB document:
+the resolved sender, copy, audience, footer, schedule and template; the sender, copy, footer and
+template each carry a **provenance** (`given`, `inherited`, `default`; copy the caller generated
+arrives as `given`), while the mandatory suppressions are server-set by definition and the
+schedule is only ever what was stated. Plus `stated`, everything the caller
+has stated across every resolve, merged. Each resolve recomputes the rest from `stated`, so
+inherited and mandatory values follow the template and HubSpot instead of going stale. A field
+absent from an input keeps its earlier value, a present one replaces it, and the input's `clear`
+list withdraws it by field path. Sending a value empty changes nothing: an empty or blank scalar
+is ignored, and the wire drops an empty array. Resolve is a `POST` action rather than a
+`PUT`: it merges and recomputes, so it is not a replace, and API Design Rule 4 (a replace needs
+`If-Match`) does not apply.
+
+Deleting a brief scrubs its row (instruction, config, questions, warnings, validation, actors) on
+the same two outcomes and best-effort terms as the wizard sessions; the row is kept as the record
+that a configuration existed.
+
+## Resolve
+
+Resolve records the HubSpot portal the template and lists were resolved in (from the token;
+resolve fails closed when it cannot be read), and refuses to overwrite a stage still in progress
+(a claim younger than ten minutes; an older one was abandoned). List reads go in batches of
+`audience.DescribeMaxLists`, and a `not_found` or `unreadable` description is not a list.
+
+Each section either resolves or becomes a question in `missing[]` with a field name that is the
+input's own JSON path, the question text, `required`, and `candidates` when several answers exist.
+The questions are generated here, so the model only relays them. A list question is answered by
+sending a candidate's id in `audience.include_list_ids`, and stated ids then settle the send lists
+without searching again. A search hit is never taken as a send list unless its name matches
+exactly: a single near match is asked about with itself as the one candidate, and several lists
+with the same exact name (HubSpot allows it) are a question, never the first one.
+
+- **Template**: stated; else the brief's first reference email; else the brand's newest issue
+  (newsletter) or the event's last send (one is inherited, several are candidates, none asks).
+- **Sender**: stated fields win; the rest is read from the template's `from` (`hubspot.Email.From`,
+  filled only by `GetEmail` and never serialised). A missing name or reply-to is asked.
+- **Copy**: always stated (by the operator, or generated by the caller). Subject and body are
+  required for every email: a newsletter staged without a body keeps the previous issue, and an
+  event email without one skips dispatch's content rebuild, so its footer and preview text would
+  not be applied.
+- **Audience**: `subscribers` (the brand's newest issue's send lists, else its newsletter lists by
+  name; when any of the previous issue's lists is gone from HubSpot, or they or the brand's history
+  cannot be read, which lists to use is a question rather than a narrower or different send), `registrants` (the edition's `<edition> - Current Registrants` list, else its registration
+  list; an edition must carry a year), or `lists` (ids read back for names; a name must match one
+  list). A newsletter defaults to subscribers.
+- **Mandatory suppressions**: every standard suppression list HubSpot has
+  (`audience.StandardSuppressionTerms`), **server-set on every resolve**, read with the strict
+  lookup the write path uses (`AudienceExplorer.StrictStandardSuppressions`): a failed search is
+  an error, never a list that silently drops out. Validate and stage re-check with the same read. No input type has a field
+  for them, so no caller can supply or shrink them. A standard term with no list is a named
+  warning. If the standard lists cannot be read at all, resolve fails and stores nothing.
+- **Current registrants**: excluded by default for an event email before the event (stage not
+  `Post-Event`) when the edition (event name plus its start date's year) is known; never for a
+  registrants send or a newsletter.
+- **Extra exclusions**: stated ids are read back for names; otherwise the brand and event lists
+  HubSpot suggests become one optional question, asked until answered (`none` confirms). An extra
+  that is also a send list is refused with 400.
+- **Footer**: a newsletter keeps its previous issue's chrome; an event email gets the standard
+  footer sent by the stated organisation, else `hubspot.DefaultSentByOrg`.
+- **Schedule**: RFC 3339 with an offset, **recorded only**. There is no HubSpot scheduling call;
+  the summary says to send the draft manually at that time.
+
+## Validate
+
+Blocking: the project now using a different HubSpot portal than the one the configuration was
+resolved in; a configuration already staged; a brief that already has a live HubSpot campaign (create-campaigns without `new_version` is idempotent per brief and platform, so staging again would hand back that draft and apply nothing); an open required question; the brief not approved; no template or an unreadable one; no
+sender name or reply-to; no subject; no send list; a list both sent to and excluded; no mandatory
+list; any list gone from HubSpot; the stored mandatory set no longer covering today's standard
+lists; a current-registrants send list whose filter does not select exactly that edition's registrations in today's shape (the exclusion path checks this at attach; a send list never reaches it); a send list that is also the edition's current-registrants list while those registrants are excluded (attach would refuse the overlap); the standing list now covering a send list (`wizardStandingCoversSendList`, run with the project's standing list among the exclusions, since attach replaces the standard lists with it); an earlier
+built audience from another portal; and staging's own `PreflightCreate` / `PreflightCreateBrief`
+on exactly the config staging will send; and the brief's details having changed since resolve
+(`brief_basis`, a fingerprint of the fields the template and lists are chosen from; a row without
+one fails closed). Advisory: the send lists' distinct-recipient count and,
+for a single send list, the audience QA verdict. A pass stores the result and moves to `validated`;
+a failure leaves the row as it was.
+
+## Approve and stage
+
+Approve needs `validated` at the echoed version, the brief still approved with the details the
+configuration was resolved from, and an authenticated caller; `approved_by` is the
+token's actor, never a payload field. Through campaign-mcp that records that the model passed `confirm: true` after showing the operator the summary (and that an MCP client honouring `destructiveHint` put the call to them), not proof that a person said yes. Stage needs `approved` at the echoed version and refuses a brief that is no longer approved (an edit after validate returns it to draft) or whose details changed since resolve, or already has a HubSpot campaign (409), then, before any write, re-checks the portal, today's standard suppression lists, and the standing list against the send lists (409 when
+any moved since validate: attach-existing would take a stale standard set as a deliberate
+partial selection, and dispatch would refuse a covered send list only after the audience was replaced). Then:
+
+1. **Claims** the row, clearing any earlier stage's job id so resolve's "stage in progress" guard
+   sees this one, (`staged`, version bump) before any HubSpot write, so a second stage of the
+   same approval gets 409 instead of a second draft.
+2. Records the audience through the audience builder's attach-existing with the send lists, the
+   mandatory plus extra suppressions passed whole, and the edition when current registrants are
+   excluded. This is what creates or grows `LFX Standard Suppressions - <project>` and
+   `<edition> - Current Registrants`.
+3. Calls `create-campaigns` for HubSpot with `hubspotConfig` {sourceEmailId, subject, previewText,
+   bodyHtml, fromName, replyTo, sentByOrg (event emails), expectedAudienceId/Version}; every
+   existing dispatch gate runs. The expected audience is the row step 2 recorded (stage refuses
+   when attach returns no record), so dispatch refuses if the brief's audience changed meanwhile. The
+   dispatcher writes the sender in **STEP 2B**, after the send list, and a refused sender is a job
+   warning. `fromName` / `replyTo` are not in the persisted provenance snapshot.
+4. Records the job id. If attach or job creation fails, the row returns to `validated` with its
+   approval cleared: the version moved, so a human approves again to retry. Stage also requires
+   the approval to be of the version just before the current one, so no row reaches HubSpot on an
+   approval that predates a change.
+   Both writes run on a context the caller cannot cancel, so a disconnect mid-stage never strands
+   the row as staged with no draft (validate names that case if a release still fails); recording the job id once the job exists is retried
+   (bounded); if every attempt fails, the job is still returned, with a note that its id was not
+   recorded, and the stage is never retried.
+
+A job can still reuse a draft another `create-campaigns` request made for the brief between stage's
+existing-draft check and the job's slot claim. The job result then says `reused`, and
+`stage_email_draft` reports it as a failure (the configuration was not applied). Refusing the reuse
+at the orchestrator's slot claim is #783.
+
+No A/B fields are in the configuration: a plain-words instruction rarely names a second subject.
+
+## Related
+
+- [cmd/campaign-mcp](../code/cmd-campaign-mcp.md) and [internal/mcptools](../code/internal-mcptools.md):
+  the tools and the guidance the model follows.
+- [Email creation wizard](email-wizard.md): the earlier multi-turn flow whose session table,
+  portal and standing-list checks this reuses.
