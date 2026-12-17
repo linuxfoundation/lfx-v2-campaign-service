@@ -674,7 +674,8 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 // campaign with costType CPC, optimizationTargetType NONE and unitCost = the bid — the setup the bid
 // lever reads as a manual max CPC. See linkedin.campaignBidding for the citations.
 //
-// Every LinkedIn write here is in USD at whole cents, so a manual amount must be a whole number of
+// The create path writes LinkedIn amounts in USD at whole cents (the bid lever writes in the
+// campaign's own currency since #821), so a manual amount must be a whole number of
 // cents (linkedin.ValidateBidAmount, refused rather than rounded). LinkedIn's bid floor depends on
 // the audience and is not a fixed figure this service can check ahead of it; its refusal fails the
 // job.
@@ -2133,13 +2134,21 @@ func (d *LinkedInDispatcher) ReadMetrics(ctx context.Context, projectID string, 
 	return metrics, nil
 }
 
+// linkedInCostCurrencyTimeout bounds linkedInCostCurrency's ad account read, the 3s the service's
+// own monitor currency reads take (accountCurrencyReadTimeout).
+const linkedInCostCurrencyTimeout = 3 * time.Second
+
 // linkedInCostCurrency is the ad account's currency for a read whose cost is
 // costInLocalCurrency (#821), from the client's per-account memo (CachedAccountCurrency). "" when
 // the read failed or named no well-formed code: the cost is still the account's own currency,
 // and the caller publishes it without a code rather than failing a read that succeeded. The error
 // is logged by class only: like the monitor's currency read, it never names the account.
 func linkedInCostCurrency(ctx context.Context, client *linkedin.Client, accountID, read string) string {
-	code, err := client.CachedAccountCurrency(ctx, accountID)
+	// Capped on its own, like the monitor's currency reads: the read it labels has already
+	// succeeded, and a slow account read must not hold that answer for the rest of its budget.
+	cctx, cancel := context.WithTimeout(ctx, linkedInCostCurrencyTimeout)
+	defer cancel()
+	code, err := client.CachedAccountCurrency(cctx, accountID)
 	if err != nil {
 		slog.WarnContext(ctx, "linkedin ad account currency read failed; cost published without a currency code",
 			"read", read, "error", err.Error())

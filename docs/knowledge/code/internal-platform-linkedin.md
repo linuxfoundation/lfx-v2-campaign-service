@@ -568,7 +568,7 @@ mode" (MAX_* is auto-bidding, TARGET_COST_PER_* target cost, CAP_COST_AND_* cost
 **The create path sends costType CPC and no optimizationTargetType/unitCost**, which the schema
 defaults to NONE and 0 — manual, and "if unitCost is 0, the campaign does not deliver"; whether
 LinkedIn instead applies an objective-based automated default is unverified live, so the dispatcher
-decides on the REPORTED value. `ValidateBidAmount` returns the USD wire string at whole cents
+decides on the REPORTED value. `ValidateBidAmount` returns the wire string at whole cents (the create path sends it in USD; the bid write in the campaign's own currency, #821)
 (the two-decimal wire form parsed back must EQUAL the requested float — no tolerance — so a
 sub-cent amount is refused, never rounded; ≤ 1,000,000). `UpdateCampaignUnitCost` re-runs it,
 then sends one PARTIAL_UPDATE `$set unitCost {amount, currencyCode}` under `withSendOnce`, where

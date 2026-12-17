@@ -5817,7 +5817,8 @@ identity-checked, with a 404 proven absent only by a confirming ad-account read 
   connection's, a reported status that is not terminal (CANCELED/PENDING_DELETION/REMOVED; an unreported status is refused too), `ManualCPC()` (costType CPC with
   optimizationTargetType NONE or ENHANCED_CONVERSION — LinkedIn's two manual modes; MAX_*,
   TARGET_COST_PER_*, CAP_COST_AND_*, CPM/CPV and anything unreported are refused), a legible
-  `unitCost` in USD. Then one `UpdateCampaignUnitCost`, sent ONCE: unconfirmed first
+  `unitCost` with a well-formed reported currency (any ISO 4217 code since #821; it was USD only),
+  which the bid is written in. Then one `UpdateCampaignUnitCost`, sent ONCE: unconfirmed first
   (`unconfirmedBidWriteError`, 503 verify), then `ErrBidAmountInvalid` → `rejectedBidAmountError`
   (400) — produced only from LinkedIn's parsed, identity-checked error envelope — then the
   connection-defect re-tag, else a definite failure. **Create-path finding:**

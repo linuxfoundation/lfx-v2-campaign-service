@@ -767,11 +767,12 @@ type AdoptCampaignResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -850,11 +851,12 @@ type GetCampaignResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1113,11 +1115,12 @@ type UpdateCampaignResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1197,11 +1200,12 @@ type ToggleCampaignStatusResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1281,11 +1285,12 @@ type UpdateCampaignBudgetResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1365,11 +1370,12 @@ type UpdateCampaignBidResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1449,11 +1455,12 @@ type UpdateCampaignTargetingResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for

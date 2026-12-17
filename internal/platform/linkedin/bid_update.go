@@ -317,8 +317,8 @@ func BidAmountReason(err error) (string, bool) {
 }
 
 // ValidateBidAmount returns the exact wire string unitCost.amount is sent as. A LinkedIn amount
-// is a decimal string in the account currency, not micro-units; this client writes USD (as every
-// LinkedIn write here does) at whole-cent precision, the precision its budgets use. An amount
+// is a decimal string in the account currency, not micro-units; the create path writes USD, and the
+// bid lever the campaign's own currency (#821), at whole-cent precision, the precision its budgets use. An amount
 // that is not a whole number of cents is REFUSED rather than rounded: rounding would set one bid
 // upstream and persist another on the row.
 func ValidateBidAmount(amount float64) (string, error) {
