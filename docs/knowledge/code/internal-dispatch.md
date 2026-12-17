@@ -2272,7 +2272,8 @@ connection error, reported as something other than the window defect the caller 
 caller to retry a request that can never succeed. `resolveLinkedInCredentials` now tags it, so
 the same states answer 409 for a project-owned row and 500 for an unusable LF system fallback;
 the ordering argument is unchanged, since neither answer is the window's 400.) `dateRangeForWindow` calls the same validator first, so the two cannot drift.
-Spend (`costInUsd`, decimal USD) is converted to
+Spend (`costInLocalCurrency`, the ad account's own currency since #821; it was `costInUsd`
+before) is converted to
 micro-currency (×1e6, rounded rather than truncated) after a `maxCostDecimalLen` (40-byte) bound
 — the 10 MiB response cap does not bound a single decimal, and `big.Rat` parsing/scaling is
 super-linear in digit count and does not observe the request context. `Ctr` is computed as
@@ -5816,7 +5817,8 @@ identity-checked, with a 404 proven absent only by a confirming ad-account read 
   connection's, a reported status that is not terminal (CANCELED/PENDING_DELETION/REMOVED; an unreported status is refused too), `ManualCPC()` (costType CPC with
   optimizationTargetType NONE or ENHANCED_CONVERSION — LinkedIn's two manual modes; MAX_*,
   TARGET_COST_PER_*, CAP_COST_AND_*, CPM/CPV and anything unreported are refused), a legible
-  `unitCost` in USD. Then one `UpdateCampaignUnitCost`, sent ONCE: unconfirmed first
+  `unitCost` with a well-formed reported currency (any ISO 4217 code since #821; it was USD only),
+  which the bid is written in. Then one `UpdateCampaignUnitCost`, sent ONCE: unconfirmed first
   (`unconfirmedBidWriteError`, 503 verify), then `ErrBidAmountInvalid` → `rejectedBidAmountError`
   (400) — produced only from LinkedIn's parsed, identity-checked error envelope — then the
   connection-defect re-tag, else a definite failure. **Create-path finding:**

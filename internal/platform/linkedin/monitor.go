@@ -39,10 +39,16 @@ type AccountCampaignRow struct {
 	// budgets are in, so the two can be paced against each other on any account.
 	Spend       float64
 	Conversions *float64
-	DailyBudget float64
-	TotalBudget float64
-	StartDate   string
-	EndDate     string
+	// Leads and LeadFormOpens are Ad Analytics' oneClickLeads and oneClickLeadFormOpens: lead gen
+	// form submissions and form opens over the window (#820). nil when the analytics read did not
+	// report the metric for this campaign (including a campaign with no activity in the window,
+	// which LinkedIn omits from the pivot): not measured, never zero.
+	Leads         *int64
+	LeadFormOpens *int64
+	DailyBudget   float64
+	TotalBudget   float64
+	StartDate     string
+	EndDate       string
 	// SpendBeforeWindow is the campaign's spend from its start through the day before the
 	// analytics window, read only for a lifetime budget with a daily cap and no end date that
 	// started before the window (#636): what the pacing rule needs to know how much of the
@@ -183,6 +189,8 @@ func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID s
 			row.Clicks = m.Clicks
 			row.Spend = m.Spend
 			row.Conversions = m.Conversions
+			row.Leads = m.Leads
+			row.LeadFormOpens = m.LeadFormOpens
 			row.FetchFailed = row.FetchFailed || m.FetchFailed
 			if row.Impressions > 0 {
 				row.Ctr = float64(row.Clicks) / float64(row.Impressions) * 100
@@ -490,6 +498,10 @@ type monitorMetricsRow struct {
 	Clicks      int64
 	Spend       float64
 	Conversions *float64
+	// Leads and LeadFormOpens are oneClickLeads and oneClickLeadFormOpens (#820); nil when the
+	// element did not carry the metric or carried a negative count.
+	Leads         *int64
+	LeadFormOpens *int64
 	// FetchFailed marks a row whose costInLocalCurrency could not be converted — see the round-19-review
 	// comment at the parse site in fetchAccountCampaignAnalyticsRaw below.
 	FetchFailed bool
@@ -522,7 +534,7 @@ func (c *Client) fetchAccountCampaignAnalytics(ctx context.Context, accountID st
 		"&timeGranularity=ALL" +
 		"&dateRange=(start:" + restLiDate(start) + ",end:" + restLiDate(end) + ")" +
 		"&accounts=List(" + url.QueryEscape(accountURN) + ")" +
-		"&fields=impressions,clicks,costInLocalCurrency,externalWebsiteConversions,pivotValues"
+		"&fields=impressions,clicks,costInLocalCurrency,externalWebsiteConversions,oneClickLeads,oneClickLeadFormOpens,pivotValues"
 
 	// AdAnalyticsElement/AdAnalyticsResponse (decoded by doAdAnalyticsAttempt) carry no
 	// pivotValue field — they were built for the single-campaign path, which filters by a
@@ -595,6 +607,10 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 			// account's budgets.
 			CostInLocalCurrency *string `json:"costInLocalCurrency"`
 			Conversions         *int64  `json:"externalWebsiteConversions"`
+			// Leads / LeadFormOpens are lead gen form submissions and opens (#820), both typed
+			// `long` in the Ads Reporting schema and projected by name above.
+			Leads         *int64 `json:"oneClickLeads"`
+			LeadFormOpens *int64 `json:"oneClickLeadFormOpens"`
 		} `json:"elements"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
@@ -619,9 +635,7 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 		}
 		row := monitorMetricsRow{Impressions: el.Impressions, Clicks: el.Clicks}
 		if el.CostInLocalCurrency != nil {
-			// costInUsdToMicros is a plain decimal parser despite its name (the same decimal
-			// form LinkedIn uses for both cost fields).
-			if micros, err := costInUsdToMicros(*el.CostInLocalCurrency); err == nil {
+			if micros, err := decimalCostToMicros(*el.CostInLocalCurrency); err == nil {
 				row.Spend = float64(micros) / 1_000_000
 			} else {
 				// A non-empty, unparseable costInLocalCurrency is an upstream-data failure, not a
@@ -635,9 +649,21 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 			conv := float64(*el.Conversions)
 			row.Conversions = &conv
 		}
+		row.Leads = nonNegativeCount(el.Leads)
+		row.LeadFormOpens = nonNegativeCount(el.LeadFormOpens)
 		out[id] = row
 	}
 	return out, nil
+}
+
+// nonNegativeCount returns a copy of n, or nil when n is absent or negative: a negative count is
+// malformed upstream data, not a measurement, so it is left unknown rather than published.
+func nonNegativeCount(n *int64) *int64 {
+	if n == nil || *n < 0 {
+		return nil
+	}
+	v := *n
+	return &v
 }
 
 // AccountCurrency is the ad account's ISO 4217 currency from GET /adAccounts/{id} (its
@@ -677,6 +703,32 @@ func (c *Client) AccountCurrency(ctx context.Context, accountID string) (string,
 		return "", nil
 	}
 	return model.NormalizeCurrencyCode(code), nil
+}
+
+// CachedAccountCurrency is AccountCurrency memoized on this client per account (#821): the
+// per-campaign metrics and audience reads name the currency their cost is in, and the dispatcher
+// caches this client per connection, so the ad account is read once rather than on every metrics
+// read. LinkedIn fixes an ad account's currency when the account is created, so a code once read
+// cannot go stale. Only a well-formed code is remembered: an error or "" is returned as is and
+// the next call reads again.
+func (c *Client) CachedAccountCurrency(ctx context.Context, accountID string) (string, error) {
+	c.currencyMu.Lock()
+	code, ok := c.accountCurrencies[accountID]
+	c.currencyMu.Unlock()
+	if ok {
+		return code, nil
+	}
+	code, err := c.AccountCurrency(ctx, accountID)
+	if err != nil || code == "" {
+		return code, err
+	}
+	c.currencyMu.Lock()
+	if c.accountCurrencies == nil {
+		c.accountCurrencies = make(map[string]string)
+	}
+	c.accountCurrencies[accountID] = code
+	c.currencyMu.Unlock()
+	return code, nil
 }
 
 // parseUSDAmount parses a LinkedIn budget "amount" decimal string (e.g. "150.00") to a

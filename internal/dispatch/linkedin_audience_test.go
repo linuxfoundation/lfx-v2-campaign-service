@@ -23,17 +23,27 @@ import (
 )
 
 // linkedInAudienceUpstream counts adAnalytics requests and answers every pivot with one element
-// for campaign 555.
+// for campaign 555. The ad account read that names the cost's currency (#821) is answered with
+// EUR and counted apart, in accountReads.
 type linkedInAudienceUpstream struct {
-	mu      sync.Mutex
-	calls   int
-	status  int
-	queries []string
+	mu           sync.Mutex
+	calls        int
+	status       int
+	queries      []string
+	accountReads int
 }
 
 func (u *linkedInAudienceUpstream) server(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if id, ok := strings.CutPrefix(r.URL.Path, "/adAccounts/"); ok {
+			u.mu.Lock()
+			u.accountReads++
+			u.mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"id":%s,"currency":"EUR"}`, id)
+			return
+		}
 		u.mu.Lock()
 		u.calls++
 		u.queries = append(u.queries, r.URL.RawQuery)
@@ -55,7 +65,7 @@ func (u *linkedInAudienceUpstream) server(t *testing.T) *httptest.Server {
 			value = "urn:li:geo:103644278"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprintf(w, `{"elements":[{"pivotValues":[%q],"impressions":100,"clicks":5,"costInUsd":"2.5"}]}`, value)
+		_, _ = fmt.Fprintf(w, `{"elements":[{"pivotValues":[%q],"impressions":100,"clicks":5,"costInLocalCurrency":"2.5"}]}`, value)
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -108,6 +118,10 @@ func TestLinkedIn_ReadAudience_HappyPathMapsEveryPivot(t *testing.T) {
 	}
 	if up.count() != 5 {
 		t.Errorf("requests = %d, want 5", up.count())
+	}
+	// #821: cost is costInLocalCurrency, so the read names the ad account's currency.
+	if ai.AccountCurrency != "EUR" || up.accountReads != 1 {
+		t.Errorf("account currency = %q after %d account read(s), want EUR after 1", ai.AccountCurrency, up.accountReads)
 	}
 	// Every request is confined to the connection's BOUND account (activeLinkedInConn's
 	// 123456789) as well as to the scoped campaign: campaign ids are unique only per account.

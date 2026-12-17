@@ -182,12 +182,14 @@ func linkedinAccountMonitorExample() map[string]any {
 		{
 			"platform_campaign_id": "612345001", "name": "KubeCon NA 2026 - Sponsored Content", "status": "ACTIVE",
 			"spend": 1305.0, "impressions": 52000, "clicks": 390, "conversions": 9.0,
+			"creative_count": 3, "leads": 0, "lead_form_opens": 0,
 			"budget_day": 100.0, "start_date": "2026-08-01", "end_date": "2026-11-30",
 			"pacing_pct": 45.0, "pacing_label": "underspending",
 		},
 		{
 			"platform_campaign_id": "612345002", "name": "KubeCon NA 2026 - Lead Gen", "status": "ACTIVE",
 			"spend": 2320.0, "impressions": 61000, "clicks": 520, "conversions": 31.0,
+			"creative_count": 2, "leads": 14, "lead_form_opens": 52,
 			"budget_day": 0.0, "total_budget": 12100.0, "start_date": "2026-08-01", "end_date": "2026-11-30",
 			"pacing_pct": 80.0, "pacing_label": "normal",
 		},

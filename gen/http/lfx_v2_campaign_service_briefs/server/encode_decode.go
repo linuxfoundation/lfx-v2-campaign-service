@@ -9855,6 +9855,9 @@ func marshalLfxv2campaignservicebriefsCampaignMetricsToCampaignMetricsResponseBo
 		ConversionsStatus:  v.ConversionsStatus,
 		ConversionValue:    v.ConversionValue,
 		Roas:               v.Roas,
+		Currency:           v.Currency,
+		Leads:              v.Leads,
+		LeadFormOpens:      v.LeadFormOpens,
 	}
 	if v.Email != nil {
 		res.Email = marshalLfxv2campaignservicebriefsEmailMetricsToEmailMetricsResponseBody(v.Email)

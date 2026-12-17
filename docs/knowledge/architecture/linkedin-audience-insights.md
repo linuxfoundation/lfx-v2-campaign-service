@@ -37,7 +37,8 @@ Sources: [Reporting](https://learn.microsoft.com/en-us/linkedin/marketing/integr
   real-time).
 - **Retention.** Demographics are retained two years (performance data ten); every window here is
   inside it.
-- **Metrics.** `impressions`, `clicks` and `costInUsd` are available with `MEMBER_` pivots (the
+- **Metrics.** `impressions`, `clicks`, `costInUsd` and `costInLocalCurrency` (which LinkedIn's own
+  `MEMBER_COMPANY` sample projects; read here since #821) are available with `MEMBER_` pivots (the
   "non-demographic pivots only" list is `approximateMemberReach`, card and viral-card metrics and
   `conversionValueInLocalCurrency`); cost "is not adjusted for over delivery when a member
   professional demographic pivot is specified".
@@ -70,7 +71,7 @@ Sources: [Reporting](https://learn.microsoft.com/en-us/linkedin/marketing/integr
   (`GET .../briefs/{brief_id}/campaigns/{campaign_id}/metrics`).
 - **Request.** One `GET /adAnalytics?q=analytics&pivot=MEMBER_…&timeGranularity=ALL
   &dateRange=(start:(day:…,month:…,year:…),end:(…))&campaigns=List(urn:li:sponsoredCampaign:<ONE id>)
-  &accounts=List(urn:li:sponsoredAccount:<bound account>)&fields=impressions,clicks,costInUsd,pivotValues`
+  &accounts=List(urn:li:sponsoredAccount:<bound account>)&fields=impressions,clicks,costInLocalCurrency,pivotValues`
   per (pivot, campaign) — at most 5 × 10 = 50 requests, 5 in flight at a time
   (`audienceConcurrency`), single attempt each (a 429 is a 503; the first failure cancels the
   rest), all inside the orchestrator's 20s `metricsCallTimeout`. The per-campaign answers are summed
@@ -106,8 +107,10 @@ Sources: [Reporting](https://learn.microsoft.com/en-us/linkedin/marketing/integr
   `resolveLinkedInAudienceWindow`. `today` is served but is mostly empty given the 12–24h delay.
 - **Counters.** An absent counter reads 0 (the schema's default for an unreported long); an
   explicit `null` is NOT a 0 and fails the read, as do non-integer, negative or overflowing
-  values, clicks reported with zero impressions (an incomplete element, the metrics read's guard), and a non-string or malformed `costInUsd`. Cost is USD micros, the unit the LinkedIn
-  metrics read already publishes; no currency field.
+  values, clicks reported with zero impressions (an incomplete element, the metrics read's guard), and a non-string or malformed `costInLocalCurrency`. Cost is micros of the ad
+  account's own currency, the unit the LinkedIn metrics read and account monitor publish (#821;
+  it was `costInUsd` before), named by `account_currency` from one ad-account read memoized on
+  the cached client; that read failing leaves `account_currency` absent and the buckets intact.
 - **All or nothing.** Any request failing, a duplicated element, a wrong URN type, an
   out-of-charset value, a `next` paging link or a response at the 15,000 ceiling fails the whole
   read (503, fixed text, no upstream content). `identityjson.Check` runs on the raw bytes first.

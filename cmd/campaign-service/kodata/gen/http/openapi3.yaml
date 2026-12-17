@@ -5339,7 +5339,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: update-campaign-bid lfx-v2-campaign-service-briefs
-            description: 'Change a campaign''s MAX COST-PER-CLICK BID on its ad platform, then persist the new bid. A MUTATION on a live paid campaign, dispatched to the platform first, with the same ONE-WAY invariant as update-campaign-budget: the new bid is never persisted before the platform confirms it; once confirmed, a failed row write answers 500 with the platform holding the new bid, logged as a divergence, and re-applying the same bid reconciles it. ONE MANUAL CPC BID, AT THE LEVEL THIS SERVICE''S CREATE PATH PUTS IT — never a bid strategy. Google Ads: the cpc_bid_micros of the ad group this service created for the campaign (keywords are created without their own bids, so they inherit it); it is the one platform whose row can record SEVERAL ad groups, and because siblings carry independent max CPC bids a row recording more than one is refused (409) rather than resolved — set the bid on the ad group you mean in Google Ads. Microsoft Advertising: the default CpcBid of the ONE ad group this service created for the campaign (keywords are created without their own bids, so they inherit it). Reddit: the bid_value of the ONE ad group this service created. Meta: the bid_amount (a bid cap, in the account currency''s minor units) of the ONE ad set this service created. X: the bid_amount_local_micro of the ONE line item this service created. A campaign whose row records none (an adopted campaign, or one whose creation never reached it) is refused (409): the service will not choose which of several to re-bid. LinkedIn: the campaign''s own unitCost (a decimal amount, written in USD at whole cents — a sub-cent amount is refused 400 rather than rounded); an ADOPTED LinkedIn campaign is refused (409). REFUSED (409) WHEN THE BID WOULD BE IGNORED OR IS NOT A COST PER CLICK. A manual bid only does something under a bid strategy that reads it — Google''s MANUAL_CPC; Microsoft''s EnhancedCpc or ManualCpc; Reddit''s MANUAL_BIDDING with bid_type CPC; Meta''s LOWEST_COST_WITH_BID_CAP with billing_event AND optimization_goal both LINK_CLICKS (a Meta bid cap is per optimization event and, billed on impressions, per 1,000 impressions — so only that pairing is a max cost per click); X''s MAX with pay_by LINK_CLICK; LinkedIn''s costType CPC with optimizationTargetType NONE or ENHANCED_CONVERSION (its two manual-bidding modes). Under an automated or target strategy (Google TARGET_CPA, TARGET_ROAS, TARGET_SPEND, MAXIMIZE_CLICKS, MAXIMIZE_CONVERSIONS, MAXIMIZE_CONVERSION_VALUE, TARGET_IMPRESSION_SHARE, MANUAL_CPM, MANUAL_CPV, or any portfolio strategy — Google offers no portfolio MANUAL_CPC, so a campaign on one never reports MANUAL_CPC and is refused by the same check; Microsoft MaxClicks, MaxConversions, TargetCpa, TargetRoas, MaxConversionValue, TargetImpressionShare, a portfolio strategy the read cannot name; Reddit BIDLESS, MAXIMIZE_VOLUME, TARGET_CPX; Meta LOWEST_COST_WITHOUT_CAP, COST_CAP, LOWEST_COST_WITH_MIN_ROAS; X AUTO, TARGET; LinkedIn MAX_*, TARGET_COST_PER_*, CAP_COST_AND_*, or any CPM/CPV campaign) the platform would ignore it or, worse, the write would be read as a request to switch strategy — and this endpoint NEVER switches strategy, billing or charge unit. An unreported strategy is refused the same way rather than assumed manual. On Reddit the CAMPAIGN''s strategy is checked first and then the ad group''s: with Campaign Budget Optimization on (as on every campaign this service creates) the ad group''s strategy must match the campaign''s, so both must be MANUAL_BIDDING. ELIGIBILITY FOLLOWS THE PLATFORM''S CURRENT STRATEGY, not how the campaign was created: campaigns created with strategy manual are immediately eligible, an automatic one an operator later switches to a manual per-click bid becomes eligible, and a manual one switched to automatic becomes ineligible. Since LFXV2-2665 a Microsoft campaign created without `bidding` (and without cpcBid) is MaxClicks, not Microsoft''s EnhancedCpc default, so this endpoint answers 409 for it until switched, and a LinkedIn one is WEBSITE_VISIT + MAX_CLICK. CAMPAIGNS THIS SERVICE CREATES: one created with the dispatch config''s `bidding.strategy` `manual` (create-campaigns) is created in exactly the shape this endpoint accepts on its platform — Microsoft EnhancedCpc with the ad group''s CpcBid, Meta a link-click bid cap, Reddit MANUAL_BIDDING CPC on campaign and ad group, X MAX per link click, LinkedIn CPC with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual per-click bid in the platform''s own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not cover, is the exception: a SEARCH campaign this service creates defaults to MANUAL_CPC, so the guard is expected to pass there without any operator change — while a Demand Gen, Performance Max, Video or Display campaign defaults to an automated strategy and is refused. Either way the guard decides on what the platform REPORTS, never on what was created. On every adapter but LinkedIn the amount is in the AD ACCOUNT''s own currency, not USD, and this service neither knows nor converts it; the LinkedIn adapter writes USD and refuses (409) a campaign whose bid is in any other or an unreported currency. Google Ads, Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a campaign on any other platform is refused with 400. **409** when the change is refused BEFORE the platform is written, so nothing has changed: the campaign is unprovisioned; it belongs to a different ad account than the project''s connection now resolves to, or does not record which ad account it was created under; its bid strategy is automated, a target, or unreported; or the bid could not be addressed (no recorded ad group, ad set or line item, one reporting another campaign or deleted, or one bidding in a unit other than `bid_type`). None is retryable. **400** for a request fault: a non-positive, non-finite or out-of-range bid, an unknown bid type, a platform with no bid-write capability wired, or a bid the campaign''s platform refuses on its own minimum or maximum — the response names what it was. **503** when the platform could not be reached or did not confirm — including a throttled Meta, X or LinkedIn write, which is never retried in-call; the row is unchanged. Setting the same bid twice converges, but verify the bid in the ad platform before retrying.'
+            description: 'Change a campaign''s MAX COST-PER-CLICK BID on its ad platform, then persist the new bid. A MUTATION on a live paid campaign, dispatched to the platform first, with the same ONE-WAY invariant as update-campaign-budget: the new bid is never persisted before the platform confirms it; once confirmed, a failed row write answers 500 with the platform holding the new bid, logged as a divergence, and re-applying the same bid reconciles it. ONE MANUAL CPC BID, AT THE LEVEL THIS SERVICE''S CREATE PATH PUTS IT — never a bid strategy. Google Ads: the cpc_bid_micros of the ad group this service created for the campaign (keywords are created without their own bids, so they inherit it); it is the one platform whose row can record SEVERAL ad groups, and because siblings carry independent max CPC bids a row recording more than one is refused (409) rather than resolved — set the bid on the ad group you mean in Google Ads. Microsoft Advertising: the default CpcBid of the ONE ad group this service created for the campaign (keywords are created without their own bids, so they inherit it). Reddit: the bid_value of the ONE ad group this service created. Meta: the bid_amount (a bid cap, in the account currency''s minor units) of the ONE ad set this service created. X: the bid_amount_local_micro of the ONE line item this service created. A campaign whose row records none (an adopted campaign, or one whose creation never reached it) is refused (409): the service will not choose which of several to re-bid. LinkedIn: the campaign''s own unitCost (a decimal amount at whole cents, written in the currency the campaign''s current unitCost reports, its ad account''s (#821) — a sub-cent amount is refused 400 rather than rounded); an ADOPTED LinkedIn campaign is refused (409). REFUSED (409) WHEN THE BID WOULD BE IGNORED OR IS NOT A COST PER CLICK. A manual bid only does something under a bid strategy that reads it — Google''s MANUAL_CPC; Microsoft''s EnhancedCpc or ManualCpc; Reddit''s MANUAL_BIDDING with bid_type CPC; Meta''s LOWEST_COST_WITH_BID_CAP with billing_event AND optimization_goal both LINK_CLICKS (a Meta bid cap is per optimization event and, billed on impressions, per 1,000 impressions — so only that pairing is a max cost per click); X''s MAX with pay_by LINK_CLICK; LinkedIn''s costType CPC with optimizationTargetType NONE or ENHANCED_CONVERSION (its two manual-bidding modes). Under an automated or target strategy (Google TARGET_CPA, TARGET_ROAS, TARGET_SPEND, MAXIMIZE_CLICKS, MAXIMIZE_CONVERSIONS, MAXIMIZE_CONVERSION_VALUE, TARGET_IMPRESSION_SHARE, MANUAL_CPM, MANUAL_CPV, or any portfolio strategy — Google offers no portfolio MANUAL_CPC, so a campaign on one never reports MANUAL_CPC and is refused by the same check; Microsoft MaxClicks, MaxConversions, TargetCpa, TargetRoas, MaxConversionValue, TargetImpressionShare, a portfolio strategy the read cannot name; Reddit BIDLESS, MAXIMIZE_VOLUME, TARGET_CPX; Meta LOWEST_COST_WITHOUT_CAP, COST_CAP, LOWEST_COST_WITH_MIN_ROAS; X AUTO, TARGET; LinkedIn MAX_*, TARGET_COST_PER_*, CAP_COST_AND_*, or any CPM/CPV campaign) the platform would ignore it or, worse, the write would be read as a request to switch strategy — and this endpoint NEVER switches strategy, billing or charge unit. An unreported strategy is refused the same way rather than assumed manual. On Reddit the CAMPAIGN''s strategy is checked first and then the ad group''s: with Campaign Budget Optimization on (as on every campaign this service creates) the ad group''s strategy must match the campaign''s, so both must be MANUAL_BIDDING. ELIGIBILITY FOLLOWS THE PLATFORM''S CURRENT STRATEGY, not how the campaign was created: campaigns created with strategy manual are immediately eligible, an automatic one an operator later switches to a manual per-click bid becomes eligible, and a manual one switched to automatic becomes ineligible. Since LFXV2-2665 a Microsoft campaign created without `bidding` (and without cpcBid) is MaxClicks, not Microsoft''s EnhancedCpc default, so this endpoint answers 409 for it until switched, and a LinkedIn one is WEBSITE_VISIT + MAX_CLICK. CAMPAIGNS THIS SERVICE CREATES: one created with the dispatch config''s `bidding.strategy` `manual` (create-campaigns) is created in exactly the shape this endpoint accepts on its platform — Microsoft EnhancedCpc with the ad group''s CpcBid, Meta a link-click bid cap, Reddit MANUAL_BIDDING CPC on campaign and ad group, X MAX per link click, LinkedIn CPC with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual per-click bid in the platform''s own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not cover, is the exception: a SEARCH campaign this service creates defaults to MANUAL_CPC, so the guard is expected to pass there without any operator change — while a Demand Gen, Performance Max, Video or Display campaign defaults to an automated strategy and is refused. Either way the guard decides on what the platform REPORTS, never on what was created. On every adapter the amount is in the AD ACCOUNT''s own currency, not USD, and this service converts nothing; the LinkedIn adapter writes it in the currency the campaign''s current unitCost reports and refuses (409) a campaign whose bid currency is unreported or malformed. Google Ads, Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a campaign on any other platform is refused with 400. **409** when the change is refused BEFORE the platform is written, so nothing has changed: the campaign is unprovisioned; it belongs to a different ad account than the project''s connection now resolves to, or does not record which ad account it was created under; its bid strategy is automated, a target, or unreported; or the bid could not be addressed (no recorded ad group, ad set or line item, one reporting another campaign or deleted, or one bidding in a unit other than `bid_type`). None is retryable. **400** for a request fault: a non-positive, non-finite or out-of-range bid, an unknown bid type, a platform with no bid-write capability wired, or a bid the campaign''s platform refuses on its own minimum or maximum — the response names what it was. **503** when the platform could not be reached or did not confirm — including a throttled Meta, X or LinkedIn write, which is never retried in-call; the row is unchanged. Setting the same bid twice converges, but verify the bid in the ad platform before retrying.'
             operationId: lfx-v2-campaign-service-briefs#update-campaign-bid
             parameters:
                 - name: project_id
@@ -14169,11 +14169,14 @@ paths:
                                     - budget_day: 100
                                       clicks: 390
                                       conversions: 9
+                                      creative_count: 3
                                       ctr: 0.75
                                       end_date: "2026-11-30"
                                       fetch_failed: false
                                       impressions: 52000
                                       is_search_channel: false
+                                      lead_form_opens: 0
+                                      leads: 0
                                       name: KubeCon NA 2026 - Sponsored Content
                                       pacing_label: underspending
                                       pacing_pct: 45
@@ -14186,11 +14189,14 @@ paths:
                                     - budget_day: 0
                                       clicks: 520
                                       conversions: 31
+                                      creative_count: 2
                                       ctr: 0.85
                                       end_date: "2026-11-30"
                                       fetch_failed: false
                                       impressions: 61000
                                       is_search_channel: false
+                                      lead_form_opens: 52
+                                      leads: 14
                                       name: KubeCon NA 2026 - Lead Gen
                                       pacing_label: normal
                                       pacing_pct: 80
@@ -19842,7 +19848,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: get-linkedin-ads-audience lfx-v2-campaign-service-connections
-            description: 'Read LinkedIn professional demographics — job function, seniority, industry, company size and country — for this project''s own campaigns, live from LinkedIn''s Ad Analytics API. Scoped to the campaigns this service holds for the project, NOT to the connected ad account, and read with the project''s own connection when it is bound to the account those campaigns record (a campaign that records no account is accepted there), otherwise with the LF system credential when that account is its default or a grant, on which every campaign must record that account (409 otherwise). LinkedIn serves MEMBER_* pivots only through its single-pivot Analytics finder, so the read issues one Ad Analytics request per (pivot, campaign), each filtered to that one campaign and that account, and sums the answers; at most 10 campaigns (50 requests), because the account is shared across foundations and the read must fit one request budget. A pure read-through; nothing is persisted. A project with no LinkedIn campaigns of its own receives an empty `buckets` array and LinkedIn is not contacted. All five pivots must load or the request fails (503). Values are LinkedIn URNs, verbatim, not names. Every counter is APPROXIMATE (see `approximate`): LinkedIn drops values under 3 events, withholds values for ads reaching too few members, keeps only the top 100 values per creative per day, and delays demographics 12-24 hours. Cost is USD (costInUsd). No conversions. Not gated: LinkedIn has no metrics feature flag.'
+            description: 'Read LinkedIn professional demographics — job function, seniority, industry, company size and country — for this project''s own campaigns, live from LinkedIn''s Ad Analytics API. Scoped to the campaigns this service holds for the project, NOT to the connected ad account, and read with the project''s own connection when it is bound to the account those campaigns record (a campaign that records no account is accepted there), otherwise with the LF system credential when that account is its default or a grant, on which every campaign must record that account (409 otherwise). LinkedIn serves MEMBER_* pivots only through its single-pivot Analytics finder, so the read issues one Ad Analytics request per (pivot, campaign), each filtered to that one campaign and that account, and sums the answers; at most 10 campaigns (50 requests), because the account is shared across foundations and the read must fit one request budget. A pure read-through; nothing is persisted. A project with no LinkedIn campaigns of its own receives an empty `buckets` array and LinkedIn is not contacted. All five pivots must load or the request fails (503). Values are LinkedIn URNs, verbatim, not names. Every counter is APPROXIMATE (see `approximate`): LinkedIn drops values under 3 events, withholds values for ads reaching too few members, keeps only the top 100 values per creative per day, and delays demographics 12-24 hours. Cost is in the ad account''s own currency (costInLocalCurrency), named by account_currency. No conversions. Not gated: LinkedIn has no metrics feature flag.'
             operationId: lfx-v2-campaign-service-connections#get-linkedin-ads-audience
             parameters:
                 - name: window
@@ -19877,6 +19883,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/LinkedinAdsAudience'
                             example:
+                                account_currency: USD
                                 approximate: true
                                 bucket_count: 2
                                 buckets:
@@ -23035,6 +23042,12 @@ components:
                     description: Conversions over the window. ABSENT when this platform/row could not measure conversions — not a measured 0.
                     example: 12.5
                     format: double
+                creative_count:
+                    type: integer
+                    description: 'LinkedIn Ads only: how many creatives the campaign holds, any status (#819). Read only for an ACTIVE campaign, and only where the deployment enables the creative read; ABSENT when it was not read or the read failed (a PAUSED campaign, for one) — not read, never 0. A present 0 is a measured zero and raises the HIGH "No ad creatives" action item.'
+                    example: 3
+                    format: int64
+                    minimum: 0
                 ctr:
                     type: number
                     description: Clicks/Impressions * 100, 0 when Impressions is 0.
@@ -23057,6 +23070,18 @@ components:
                     type: boolean
                     description: 'Google Ads only: true when the campaign''s advertising_channel_type is SEARCH. Always false for LinkedIn/Meta/Reddit rows.'
                     example: true
+                lead_form_opens:
+                    type: integer
+                    description: 'LinkedIn Ads only: lead gen form opens over the window (Ad Analytics oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.'
+                    example: 52
+                    format: int64
+                    minimum: 0
+                leads:
+                    type: integer
+                    description: 'LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the campaign, including a campaign with no activity in the window — not a measured 0.'
+                    example: 14
+                    format: int64
+                    minimum: 0
                 name:
                     type: string
                     description: The campaign's platform-side name, unparsed.
@@ -26514,7 +26539,7 @@ components:
                     example: Odit ipsam sit.
                 max_cpc_bid:
                     type: number
-                    description: 'The manual max cost-per-click bid this service most recently set, in the currency the provider expects: the ad account''s own currency for Microsoft Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the starting bid of a campaign created with manual bidding, then whatever update-campaign-bid set. A request the platform confirmed, never an observation — a bid changed in the platform''s own UI is not reflected. ABSENT when this service never set one.'
+                    description: 'The manual max cost-per-click bid this service most recently set, in the currency the provider expects: the ad account''s own currency for Microsoft Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set at create and the campaign''s own (ad account''s) currency on one set by update-campaign-bid (#821): the starting bid of a campaign created with manual bidding, then whatever update-campaign-bid set. A request the platform confirmed, never an observation — a bid changed in the platform''s own UI is not reflected. ABSENT when this service never set one.'
                     example: 1.25
                     format: double
                 platform:
@@ -26883,7 +26908,7 @@ components:
                         - no_conversions
                 cost_micros:
                     type: integer
-                    description: 'Cost over the window, in micro-units of the platform''s native currency (platform-dependent: USD for LinkedIn/Reddit, X''s billing unit for Twitter, the ad account''s own currency for Google Ads — the same currency conversion_value is reported in — etc.). Always 0 on the email channel, which bills no per-send cost — do not blend that 0 into a cross-channel cost-per-acquisition.'
+                    description: 'Cost over the window, in micro-units of the platform''s native currency (platform-dependent: the ad account''s own currency for LinkedIn, named in `currency` (#821; USD before it), USD for Reddit, X''s billing unit for Twitter, the ad account''s own currency for Google Ads — the same currency conversion_value is reported in — etc.). Always 0 on the email channel, which bills no per-send cost — do not blend that 0 into a cross-channel cost-per-acquisition.'
                     example: 0
                     format: int64
                 ctr:
@@ -26891,6 +26916,11 @@ components:
                     description: Clicks/Impressions, 0 when Impressions is 0
                     example: 0.1152
                     format: double
+                currency:
+                    type: string
+                    description: The ISO 4217 code cost_micros is denominated in. Set by LinkedIn Ads only (#821), whose cost is the ad account's own currency (costInLocalCurrency) — the currency of its budgets, bids and the account monitor's spend. ABSENT on every other channel, and on LinkedIn when the ad account's currency could not be read; absence says nothing about the currency.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
                 email:
                     $ref: '#/components/schemas/EmailMetrics'
                 impressions:
@@ -26898,6 +26928,18 @@ components:
                     description: Impressions over the window on an ad platform; opens to date on the email channel
                     example: 1840
                     format: int64
+                lead_form_opens:
+                    type: integer
+                    description: 'LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics oneClickLeadFormOpens). ABSENT on the same terms as leads.'
+                    example: 52
+                    format: int64
+                    minimum: 0
+                leads:
+                    type: integer
+                    description: 'LinkedIn Ads only (#820): lead gen form submissions over the window (Ad Analytics oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn window with no activity, or a response that omitted the metric for part of the campaign — never a measured 0.'
+                    example: 14
+                    format: int64
+                    minimum: 0
                 platform_campaign_id:
                     type: string
                     description: The id the CHANNEL returned when the campaign was created. On an ad platform that is its campaign id; on the email channel it is the HubSpot marketing-email id of the cloned draft, which is what the metrics read queries by.
@@ -32573,6 +32615,11 @@ components:
         LinkedinAdsAudience:
             type: object
             properties:
+                account_currency:
+                    type: string
+                    description: ISO 4217 currency of the ad account that cost_micros is denominated in, read from the ad account (#821). ABSENT when LinkedIn was not contacted (the project has no LinkedIn campaigns of its own) or the account's currency could not be read.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
                 approximate:
                     type: boolean
                     description: 'Always true: LinkedIn documents professional-demographic metrics as APPROXIMATE (privacy protection), privacy-thresholded (values under 3 events dropped, values for ads reaching too few members withheld, top 100 values per creative per day) and delayed 12-24 hours. Present every counter as an estimate, never as an exact measurement, and do not reconcile it against the campaign metrics read.'
@@ -32611,6 +32658,7 @@ components:
                         - this_month
                         - last_month
             example:
+                account_currency: USD
                 approximate: true
                 bucket_count: 2
                 buckets:
@@ -32642,7 +32690,7 @@ components:
                     format: int64
                 cost_micros:
                     type: integer
-                    description: Spend over the window in micro-units of USD (LinkedIn's costInUsd times 10^6, the same unit the LinkedIn campaign metrics read reports) — APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a demographic pivot.
+                    description: 'Spend over the window in micro-units of the ad account''s own currency (LinkedIn''s costInLocalCurrency times 10^6, see account_currency; the same unit the LinkedIn campaign metrics read and account monitor report, #821) — APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a demographic pivot.'
                     example: 2700000
                     format: int64
                 ctr:

@@ -95,8 +95,10 @@ func (d *LinkedInDispatcher) ReadLinkedInAudienceInsights(ctx context.Context, p
 		})
 	}
 	// The REQUEST window, not anything the client echoes: the API contract is the
-	// platform-agnostic vocabulary.
-	return &model.LinkedInAudienceInsights{Window: window, Buckets: buckets}, nil
+	// platform-agnostic vocabulary. The currency names the unit of the buckets' cost
+	// (costInLocalCurrency, #821); a failed read leaves it absent and does not fail the buckets.
+	return &model.LinkedInAudienceInsights{Window: window, Buckets: buckets,
+		AccountCurrency: linkedInCostCurrency(ctx, client, accountID, "audience")}, nil
 }
 
 // linkedInAudienceScopeIDs returns the de-duplicated campaign ids in scope, refusing an empty

@@ -61,6 +61,20 @@ func TestLinkedIn_WriteBid_ManualCPCWritesUnitCostOnly(t *testing.T) {
 	}
 }
 
+// #821: a campaign that bids in another currency gets its new bid in that same currency — never
+// "USD", which would redenominate it. Before #821 this was a 409.
+func TestLinkedIn_WriteBid_WritesInTheCampaignsOwnCurrency(t *testing.T) {
+	d, api := liLeverDispatcher(t, map[string]settingsRoute{liCampaignPath: {status: 200,
+		body: liCampaignJSON(replace(`"5.25","currencyCode":"USD"`, `"5.25","currencyCode":"EUR"`))}})
+	if err := writeLIBid(d, liRow(), 6.5); err != nil {
+		t.Fatalf("WriteBid: %v", err)
+	}
+	posts := liPosts(api.requests())
+	if len(posts) != 1 || !strings.Contains(posts[0].Body, `"unitCost":{"amount":"6.50","currencyCode":"EUR"}`) {
+		t.Fatalf("writes = %+v, want one unitCost write in EUR", posts)
+	}
+}
+
 // The refusal table. Every case must return its sentinel AND leave the platform unwritten.
 func TestLinkedIn_WriteBid_GuardsRefuseWithoutWriting(t *testing.T) {
 	cases := []struct {
@@ -83,7 +97,7 @@ func TestLinkedIn_WriteBid_GuardsRefuseWithoutWriting(t *testing.T) {
 		{"unreported cost type", liCampaignJSON(replace(`"costType":"CPC",`, ``)), domain.ErrBidUnwritable},
 		{"illegible unitCost", liCampaignJSON(replace(`"5.25"`, `"five"`)), domain.ErrBidUnwritable},
 		{"no unitCost", liCampaignJSON(replace(`"unitCost":{"amount":"5.25","currencyCode":"USD"},`, ``)), domain.ErrBidUnwritable},
-		{"non-USD bid", liCampaignJSON(replace(`"5.25","currencyCode":"USD"`, `"5.25","currencyCode":"EUR"`)), domain.ErrBidUnwritable},
+		{"malformed currency", liCampaignJSON(replace(`"5.25","currencyCode":"USD"`, `"5.25","currencyCode":"EURO"`)), domain.ErrBidUnwritable},
 		{"unreported currency", liCampaignJSON(replace(`"5.25","currencyCode":"USD"`, `"5.25"`)), domain.ErrBidUnwritable},
 		{"unreported account", liCampaignJSON(replace(`"account":"urn:li:sponsoredAccount:123456789",`, ``)), domain.ErrBidUnwritable},
 		{"another account", liCampaignJSON(replace("sponsoredAccount:123456789", "sponsoredAccount:999")), domain.ErrCampaignAccountMismatch},

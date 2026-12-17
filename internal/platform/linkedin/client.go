@@ -82,6 +82,12 @@ type Client struct {
 	// and runs the fetch on a detached context; followers wait on the shared
 	// tokenRefresh.done. Mirrors the google-ads and microsoft clients.
 	inflight *tokenRefresh
+
+	// currencyMu guards accountCurrencies, the memo behind CachedAccountCurrency (#821). A
+	// LinkedIn ad account's currency is fixed when the account is created, so a code read once
+	// stays true for the life of this client.
+	currencyMu        sync.Mutex
+	accountCurrencies map[string]string
 	// pastCacheCheck, when non-nil, is called by accessTokenValue immediately after
 	// the fast-path cache read and while tokenMu is still held. Unexported and nil in
 	// production, so it costs one nil check on the token path and nothing else.

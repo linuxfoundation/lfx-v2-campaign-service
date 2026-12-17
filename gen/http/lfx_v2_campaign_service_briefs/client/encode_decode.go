@@ -12425,6 +12425,9 @@ func unmarshalCampaignMetricsResponseBodyToLfxv2campaignservicebriefsCampaignMet
 		ConversionsStatus:  *v.ConversionsStatus,
 		ConversionValue:    v.ConversionValue,
 		Roas:               v.Roas,
+		Currency:           v.Currency,
+		Leads:              v.Leads,
+		LeadFormOpens:      v.LeadFormOpens,
 	}
 	if v.Email != nil {
 		res.Email = unmarshalEmailMetricsResponseBodyToLfxv2campaignservicebriefsEmailMetrics(v.Email)

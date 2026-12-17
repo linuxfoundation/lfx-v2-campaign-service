@@ -590,10 +590,11 @@ type Service interface {
 	// bid_amount_local_micro of the ONE line item this service created. A campaign
 	// whose row records none (an adopted campaign, or one whose creation never
 	// reached it) is refused (409): the service will not choose which of several
-	// to re-bid. LinkedIn: the campaign's own unitCost (a decimal amount, written
-	// in USD at whole cents — a sub-cent amount is refused 400 rather than
-	// rounded); an ADOPTED LinkedIn campaign is refused (409). REFUSED (409) WHEN
-	// THE BID WOULD BE IGNORED OR IS NOT A COST PER CLICK. A manual bid only does
+	// to re-bid. LinkedIn: the campaign's own unitCost (a decimal amount at whole
+	// cents, written in the currency the campaign's current unitCost reports, its
+	// ad account's (#821) — a sub-cent amount is refused 400 rather than rounded);
+	// an ADOPTED LinkedIn campaign is refused (409). REFUSED (409) WHEN THE BID
+	// WOULD BE IGNORED OR IS NOT A COST PER CLICK. A manual bid only does
 	// something under a bid strategy that reads it — Google's MANUAL_CPC;
 	// Microsoft's EnhancedCpc or ManualCpc; Reddit's MANUAL_BIDDING with bid_type
 	// CPC; Meta's LOWEST_COST_WITH_BID_CAP with billing_event AND
@@ -640,15 +641,15 @@ type Service interface {
 	// change — while a Demand Gen, Performance Max, Video or Display campaign
 	// defaults to an automated strategy and is refused. Either way the guard
 	// decides on what the platform REPORTS, never on what was created. On every
-	// adapter but LinkedIn the amount is in the AD ACCOUNT's own currency, not
-	// USD, and this service neither knows nor converts it; the LinkedIn adapter
-	// writes USD and refuses (409) a campaign whose bid is in any other or an
-	// unreported currency. Google Ads, Microsoft Advertising, Reddit, Meta, X and
-	// LinkedIn today: a campaign on any other platform is refused with 400.
-	// **409** when the change is refused BEFORE the platform is written, so
-	// nothing has changed: the campaign is unprovisioned; it belongs to a
-	// different ad account than the project's connection now resolves to, or does
-	// not record which ad account it was created under; its bid strategy is
+	// adapter the amount is in the AD ACCOUNT's own currency, not USD, and this
+	// service converts nothing; the LinkedIn adapter writes it in the currency the
+	// campaign's current unitCost reports and refuses (409) a campaign whose bid
+	// currency is unreported or malformed. Google Ads, Microsoft Advertising,
+	// Reddit, Meta, X and LinkedIn today: a campaign on any other platform is
+	// refused with 400. **409** when the change is refused BEFORE the platform is
+	// written, so nothing has changed: the campaign is unprovisioned; it belongs
+	// to a different ad account than the project's connection now resolves to, or
+	// does not record which ad account it was created under; its bid strategy is
 	// automated, a target, or unreported; or the bid could not be addressed (no
 	// recorded ad group, ad set or line item, one reporting another campaign or
 	// deleted, or one bidding in a unit other than `bid_type`). None is retryable.
@@ -1510,11 +1511,12 @@ type Campaign struct {
 	BiddingStrategy *string
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -2335,8 +2337,9 @@ type CampaignMetrics struct {
 	// Clicks over the window on an ad platform; clicks to date on the email channel
 	Clicks int64
 	// Cost over the window, in micro-units of the platform's native currency
-	// (platform-dependent: USD for LinkedIn/Reddit, X's billing unit for Twitter,
-	// the ad account's own currency for Google Ads — the same currency
+	// (platform-dependent: the ad account's own currency for LinkedIn, named in
+	// `currency` (#821; USD before it), USD for Reddit, X's billing unit for
+	// Twitter, the ad account's own currency for Google Ads — the same currency
 	// conversion_value is reported in — etc.). Always 0 on the email channel,
 	// which bills no per-send cost — do not blend that 0 into a cross-channel
 	// cost-per-acquisition.
@@ -2405,6 +2408,20 @@ type CampaignMetrics struct {
 	// whether the channel can report a return. A PRESENT 0 is a real measurement:
 	// the campaign spent and earned no conversion value.
 	Roas *float64
+	// The ISO 4217 code cost_micros is denominated in. Set by LinkedIn Ads only
+	// (#821), whose cost is the ad account's own currency (costInLocalCurrency) —
+	// the currency of its budgets, bids and the account monitor's spend. ABSENT on
+	// every other channel, and on LinkedIn when the ad account's currency could
+	// not be read; absence says nothing about the currency.
+	Currency *string
+	// LinkedIn Ads only (#820): lead gen form submissions over the window (Ad
+	// Analytics oneClickLeads). ABSENT when not measured — every other channel, a
+	// LinkedIn window with no activity, or a response that omitted the metric for
+	// part of the campaign — never a measured 0.
+	Leads *int64
+	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
+	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
+	LeadFormOpens *int64
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetrics

@@ -767,11 +767,12 @@ type AdoptCampaignResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -850,11 +851,12 @@ type GetCampaignResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -905,8 +907,9 @@ type GetCampaignMetricsResponseBody struct {
 	// Clicks over the window on an ad platform; clicks to date on the email channel
 	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
 	// Cost over the window, in micro-units of the platform's native currency
-	// (platform-dependent: USD for LinkedIn/Reddit, X's billing unit for Twitter,
-	// the ad account's own currency for Google Ads — the same currency
+	// (platform-dependent: the ad account's own currency for LinkedIn, named in
+	// `currency` (#821; USD before it), USD for Reddit, X's billing unit for
+	// Twitter, the ad account's own currency for Google Ads — the same currency
 	// conversion_value is reported in — etc.). Always 0 on the email channel,
 	// which bills no per-send cost — do not blend that 0 into a cross-channel
 	// cost-per-acquisition.
@@ -975,6 +978,20 @@ type GetCampaignMetricsResponseBody struct {
 	// whether the channel can report a return. A PRESENT 0 is a real measurement:
 	// the campaign spent and earned no conversion value.
 	Roas *float64 `form:"roas,omitempty" json:"roas,omitempty" xml:"roas,omitempty"`
+	// The ISO 4217 code cost_micros is denominated in. Set by LinkedIn Ads only
+	// (#821), whose cost is the ad account's own currency (costInLocalCurrency) —
+	// the currency of its budgets, bids and the account monitor's spend. ABSENT on
+	// every other channel, and on LinkedIn when the ad account's currency could
+	// not be read; absence says nothing about the currency.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// LinkedIn Ads only (#820): lead gen form submissions over the window (Ad
+	// Analytics oneClickLeads). ABSENT when not measured — every other channel, a
+	// LinkedIn window with no activity, or a response that omitted the metric for
+	// part of the campaign — never a measured 0.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
+	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -1098,11 +1115,12 @@ type UpdateCampaignResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1182,11 +1200,12 @@ type ToggleCampaignStatusResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1266,11 +1285,12 @@ type UpdateCampaignBudgetResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1350,11 +1370,12 @@ type UpdateCampaignBidResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -1434,11 +1455,12 @@ type UpdateCampaignTargetingResponseBody struct {
 	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
-	// Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the
-	// starting bid of a campaign created with manual bidding, then whatever
-	// update-campaign-bid set. A request the platform confirmed, never an
-	// observation — a bid changed in the platform's own UI is not reflected.
-	// ABSENT when this service never set one.
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
 	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
 	// The budget this service most recently set on the campaign, in WHOLE units of
 	// the currency the platform budgets in: the ad account's own currency for
@@ -6520,8 +6542,9 @@ type CampaignMetricsResponseBody struct {
 	// Clicks over the window on an ad platform; clicks to date on the email channel
 	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
 	// Cost over the window, in micro-units of the platform's native currency
-	// (platform-dependent: USD for LinkedIn/Reddit, X's billing unit for Twitter,
-	// the ad account's own currency for Google Ads — the same currency
+	// (platform-dependent: the ad account's own currency for LinkedIn, named in
+	// `currency` (#821; USD before it), USD for Reddit, X's billing unit for
+	// Twitter, the ad account's own currency for Google Ads — the same currency
 	// conversion_value is reported in — etc.). Always 0 on the email channel,
 	// which bills no per-send cost — do not blend that 0 into a cross-channel
 	// cost-per-acquisition.
@@ -6590,6 +6613,20 @@ type CampaignMetricsResponseBody struct {
 	// whether the channel can report a return. A PRESENT 0 is a real measurement:
 	// the campaign spent and earned no conversion value.
 	Roas *float64 `form:"roas,omitempty" json:"roas,omitempty" xml:"roas,omitempty"`
+	// The ISO 4217 code cost_micros is denominated in. Set by LinkedIn Ads only
+	// (#821), whose cost is the ad account's own currency (costInLocalCurrency) —
+	// the currency of its budgets, bids and the account monitor's spend. ABSENT on
+	// every other channel, and on LinkedIn when the ad account's currency could
+	// not be read; absence says nothing about the currency.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// LinkedIn Ads only (#820): lead gen form submissions over the window (Ad
+	// Analytics oneClickLeads). ABSENT when not measured — every other channel, a
+	// LinkedIn window with no activity, or a response that omitted the metric for
+	// part of the campaign — never a measured 0.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
+	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -8505,6 +8542,9 @@ func NewGetCampaignMetricsResponseBody(res *lfxv2campaignservicebriefs.CampaignM
 		ConversionsStatus:  res.ConversionsStatus,
 		ConversionValue:    res.ConversionValue,
 		Roas:               res.Roas,
+		Currency:           res.Currency,
+		Leads:              res.Leads,
+		LeadFormOpens:      res.LeadFormOpens,
 	}
 	if res.Email != nil {
 		body.Email = marshalLfxv2campaignservicebriefsEmailMetricsToEmailMetricsResponseBody(res.Email)
