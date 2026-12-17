@@ -710,13 +710,13 @@ func TestDateRangeForWindow_UTCNegativeOffset(t *testing.T) {
 	}
 }
 
-// TestCostInUsdToMicros_MaxInt64ExactlySucceeds pins the int64 boundary with exact
+// TestDecimalCostToMicros_MaxInt64ExactlySucceeds pins the int64 boundary with exact
 // (big.Rat) arithmetic: a value converting to precisely math.MaxInt64 micros fits
 // and must succeed. This is the boundary a float64-intermediate implementation gets
 // wrong — math.MaxInt64 is not exactly representable as a float64 (it rounds UP to
 // 2^63), which would push this exact-fit value over a naive overflow guard.
-func TestCostInUsdToMicros_MaxInt64ExactlySucceeds(t *testing.T) {
-	got, err := costInUsdToMicros("9223372036854.775807")
+func TestDecimalCostToMicros_MaxInt64ExactlySucceeds(t *testing.T) {
+	got, err := decimalCostToMicros("9223372036854.775807")
 	if err != nil {
 		t.Fatalf("unexpected error for a value at exactly math.MaxInt64 micros: %v", err)
 	}
@@ -725,22 +725,22 @@ func TestCostInUsdToMicros_MaxInt64ExactlySucceeds(t *testing.T) {
 	}
 }
 
-// TestCostInUsdToMicros_OneMicroOverMaxInt64Overflows pins the other side of the same
+// TestDecimalCostToMicros_OneMicroOverMaxInt64Overflows pins the other side of the same
 // boundary: one micro beyond math.MaxInt64 must be rejected, not silently wrapped.
-func TestCostInUsdToMicros_OneMicroOverMaxInt64Overflows(t *testing.T) {
-	if _, err := costInUsdToMicros("9223372036854.775808"); err == nil {
+func TestDecimalCostToMicros_OneMicroOverMaxInt64Overflows(t *testing.T) {
+	if _, err := decimalCostToMicros("9223372036854.775808"); err == nil {
 		t.Fatal("expected an overflow error for a value one micro beyond math.MaxInt64, got nil")
 	}
 }
 
-// TestCostInUsdToMicros_HighPrecisionValueParsedExactly pins the defect a float64
+// TestDecimalCostToMicros_HighPrecisionValueParsedExactly pins the defect a float64
 // intermediate introduces: at magnitudes where float64's representable-value spacing
 // exceeds 1 micro, strconv.ParseFloat followed by *1_000_000 can silently misrepresent
 // the exact decimal. 9007199254.740993 is exactly representable in decimal but sits at
 // a spacing boundary where float64 cannot hold the odd micros value that follows.
 // big.Rat parses the decimal string exactly, so this must round-trip losslessly.
-func TestCostInUsdToMicros_HighPrecisionValueParsedExactly(t *testing.T) {
-	got, err := costInUsdToMicros("9007199254.740993")
+func TestDecimalCostToMicros_HighPrecisionValueParsedExactly(t *testing.T) {
+	got, err := decimalCostToMicros("9007199254.740993")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -749,8 +749,8 @@ func TestCostInUsdToMicros_HighPrecisionValueParsedExactly(t *testing.T) {
 	}
 }
 
-func TestCostInUsdToMicros_WellUnderTheLimitSucceeds(t *testing.T) {
-	got, err := costInUsdToMicros("1000000.50")
+func TestDecimalCostToMicros_WellUnderTheLimitSucceeds(t *testing.T) {
+	got, err := decimalCostToMicros("1000000.50")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -759,10 +759,10 @@ func TestCostInUsdToMicros_WellUnderTheLimitSucceeds(t *testing.T) {
 	}
 }
 
-func TestCostInUsdToMicros_RoundsRatherThanTruncates(t *testing.T) {
+func TestDecimalCostToMicros_RoundsRatherThanTruncates(t *testing.T) {
 	// 25.505 USD -> 25,505,000.0 micros exactly; use a value whose product isn't a
 	// clean integer to prove rounding (not truncation) is what's applied.
-	got, err := costInUsdToMicros("25.5055555")
+	got, err := decimalCostToMicros("25.5055555")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -771,41 +771,41 @@ func TestCostInUsdToMicros_RoundsRatherThanTruncates(t *testing.T) {
 	}
 }
 
-// TestCostInUsdToMicros_NegativeValueRejected pins the r.Sign() < 0 guard. It is the only
+// TestDecimalCostToMicros_NegativeValueRejected pins the r.Sign() < 0 guard. It is the only
 // thing between a negative spend figure and a sign-flipped CostMicros, and a future swap
 // away from big.Rat could drop it while every other case in this suite still passed.
-func TestCostInUsdToMicros_NegativeValueRejected(t *testing.T) {
+func TestDecimalCostToMicros_NegativeValueRejected(t *testing.T) {
 	for _, in := range []string{"-10.50", "-0.000001", "-9223372036854.775807"} {
 		t.Run(in, func(t *testing.T) {
-			if _, err := costInUsdToMicros(in); err == nil {
+			if _, err := decimalCostToMicros(in); err == nil {
 				t.Fatalf("expected an error for negative spend %q, got nil", in)
 			}
 		})
 	}
 }
 
-// TestCostInUsdToMicros_RatioSyntaxRejected pins decimalCostPattern, whose entire reason
+// TestDecimalCostToMicros_RatioSyntaxRejected pins decimalCostPattern, whose entire reason
 // for existing is that big.Rat.SetString accepts syntax that is not a decimal at all.
 // Without the regex, SetString("1/2") SUCCEEDS and yields 0.5 — a parse error silently
 // becoming value coercion. That makes the guard look redundant in a diff, which is exactly
 // why it needs a test to stop it being cleaned up.
-func TestCostInUsdToMicros_RatioSyntaxRejected(t *testing.T) {
+func TestDecimalCostToMicros_RatioSyntaxRejected(t *testing.T) {
 	for _, in := range []string{"1/2", "3/4", "1e3", "0x10", " 1.5", "1.5 ", "1,5", ""} {
 		t.Run(in, func(t *testing.T) {
-			if _, err := costInUsdToMicros(in); err == nil {
+			if _, err := decimalCostToMicros(in); err == nil {
 				t.Fatalf("expected an error for non-decimal syntax %q, got nil", in)
 			}
 		})
 	}
 }
 
-// TestCostInUsdToMicros_ErrorsNeverEchoTheValue pins the sanitization at the layer that
+// TestDecimalCostToMicros_ErrorsNeverEchoTheValue pins the sanitization at the layer that
 // actually decides it. GetCampaignMetrics's own message was already value-free, but it
 // wraps this function's error with %w, so a %q here still put unvalidated upstream
 // response content into the server log via BriefService.GetCampaignMetrics's default
 // branch. The distinguishing marker below is a value no legitimate costInLocalCurrency contains,
 // so its absence is evidence the input was not reproduced rather than a coincidence.
-func TestCostInUsdToMicros_ErrorsNeverEchoTheValue(t *testing.T) {
+func TestDecimalCostToMicros_ErrorsNeverEchoTheValue(t *testing.T) {
 	const marker = "SENTINEL-LEAK-MARKER"
 	inputs := []string{
 		marker,                    // fails the pattern guard
@@ -815,7 +815,7 @@ func TestCostInUsdToMicros_ErrorsNeverEchoTheValue(t *testing.T) {
 	}
 	for _, in := range inputs {
 		t.Run(in, func(t *testing.T) {
-			_, err := costInUsdToMicros(in)
+			_, err := decimalCostToMicros(in)
 			if err == nil {
 				t.Fatalf("expected an error for %q", in)
 			}
@@ -1327,21 +1327,21 @@ func TestClicksWithZeroImpressionsIsRejected(t *testing.T) {
 	}
 }
 
-// TestCostInUsdToMicrosBoundsDecimalLength pins the length bound that keeps an
+// TestDecimalCostToMicrosBoundsDecimalLength pins the length bound that keeps an
 // adversarial decimal out of big.Rat. The 10 MiB response cap does not bound a single
 // value, and the parse/scale path is super-linear in digit count and ignores the request
 // context, so it keeps running past the 20s call deadline. Rejection must happen on
 // LENGTH, before the value reaches big.Rat at all.
-func TestCostInUsdToMicrosBoundsDecimalLength(t *testing.T) {
+func TestDecimalCostToMicrosBoundsDecimalLength(t *testing.T) {
 	long := strings.Repeat("9", maxCostDecimalLen+1)
-	if _, err := costInUsdToMicros(long); err == nil {
+	if _, err := decimalCostToMicros(long); err == nil {
 		t.Fatalf("expected an error for a %d-byte decimal, got nil", len(long))
 	} else if !strings.Contains(err.Error(), "exceeds") {
 		t.Errorf("error = %v, want it to name the length bound (a later big.Rat rejection means the bound did not fire first)", err)
 	}
 	// The bound must not reject a realistic figure: int64 micros tops out around
 	// 9.2e12 USD, so 13 integer digits plus a 2-digit cent fraction is the practical max.
-	if _, err := costInUsdToMicros("9223372036854.77"); err != nil {
+	if _, err := decimalCostToMicros("9223372036854.77"); err != nil {
 		t.Errorf("a realistic maximum spend was rejected: %v", err)
 	}
 }

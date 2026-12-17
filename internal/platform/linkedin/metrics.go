@@ -151,7 +151,7 @@ type AdAnalyticsElement struct {
 	// CostInLocalCurrency is the spend in decimal units of the ad account's own currency (e.g.
 	// 25.50), the currency its budgets and bids are in and the one the account monitor reads
 	// (#821). LinkedIn's Ad Analytics API returns it as a JSON string representing a BigDecimal,
-	// parsed after decode by costInUsdToMicros (a plain decimal parser despite its name) into
+	// parsed after decode by decimalCostToMicros into
 	// int64 micros. The currency code is not in the analytics response; the dispatcher reads it
 	// from the ad account (Client.AccountCurrency).
 	CostInLocalCurrency *string `json:"costInLocalCurrency"`
@@ -354,7 +354,7 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, accountID, campaignID s
 			// must fail the read, not be silently dropped: dropping it returns 200 with
 			// understated spend while impressions/clicks still report normally, which looks
 			// like a real (if low) cost rather than a decode failure.
-			micros, err := costInUsdToMicros(*elem.CostInLocalCurrency)
+			micros, err := decimalCostToMicros(*elem.CostInLocalCurrency)
 			if err != nil {
 				// The raw costInLocalCurrency value is deliberately NOT interpolated here. This error
 				// propagates to BriefService.GetCampaignMetrics's default branch, which logs it,
@@ -363,7 +363,7 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, accountID, campaignID s
 				// on this branch. The sibling count guards below are already value-free.
 				return nil, fmt.Errorf("get campaign metrics: parse costInLocalCurrency: %w", err)
 			}
-			// Each micros value individually fits int64 (costInUsdToMicros rejects an
+			// Each micros value individually fits int64 (decimalCostToMicros rejects an
 			// overflowing single value), but the running SUM across elements can still
 			// overflow — reject rather than silently wrap into a negative CostMicros.
 			if micros > math.MaxInt64-metrics.CostMicros {
@@ -452,8 +452,8 @@ func (l *leadCounter) total() *int64 {
 	return &v
 }
 
-// costInUsdToMicros parses a LinkedIn Ad Analytics costInUsd decimal string (e.g.
-// "25.50") into micros of USD, rounding rather than truncating so a value like
+// decimalCostToMicros parses a LinkedIn Ad Analytics cost decimal string — costInLocalCurrency
+// on every read since #821 (e.g. "25.50") — into micros of the ad account's currency, rounding rather than truncating so a value like
 // 25.5000005 doesn't silently lose a micro (truncation gives 25_500_000, rounding
 // gives 25_500_001 — a value with six or fewer fractional digits, such as 25.505,
 // converts exactly and cannot distinguish the two). It rejects anything that isn't a clean,
@@ -461,9 +461,9 @@ func (l *leadCounter) total() *int64 {
 // micros, so a malformed value surfaces as a decode error instead of being
 // silently coerced into an understated cost.
 //
-// Parsed via big.Rat, not strconv.ParseFloat: costInUsd is a BigDecimal on
+// Parsed via big.Rat, not strconv.ParseFloat: the cost is a BigDecimal on
 // LinkedIn's side, and float64 only has ~15-17 significant decimal digits of
-// precision. At magnitudes near math.MaxInt64 micros (~9.2e12 USD), float64's
+// precision. At magnitudes near math.MaxInt64 micros (~9.2e12 currency units), float64's
 // representable-value spacing exceeds 1 micro, so a float64 intermediate can
 // silently misrepresent the exact value before the overflow check even runs.
 // big.Rat represents the decimal exactly, so the rounding below is the only
@@ -508,7 +508,7 @@ func ValidateMetricsWindow(window model.MetricsWindow) error {
 // logs it -- so echoing the value would write unvalidated upstream response
 // content to the server log. The distinct messages plus the value's length are
 // enough to diagnose a malformed response without reproducing its bytes.
-// maxCostDecimalLen bounds the costInUsd string before any big.Rat work. The 10 MiB
+// maxCostDecimalLen bounds the cost decimal string before any big.Rat work. The 10 MiB
 // response cap is not a bound on this: a single well-formed decimal can fill it, and
 // while decimalCostPattern's scan is linear, big.Rat.SetString, the 1e6 multiply, and
 // FloatString(0) are super-linear in digit count AND do not observe the request
@@ -517,7 +517,7 @@ func ValidateMetricsWindow(window model.MetricsWindow) error {
 // integer digits — while leaving no room for an adversarial one.
 const maxCostDecimalLen = 40
 
-func costInUsdToMicros(s string) (int64, error) {
+func decimalCostToMicros(s string) (int64, error) {
 	if len(s) > maxCostDecimalLen {
 		return 0, fmt.Errorf("decimal exceeds %d bytes (%d bytes)", maxCostDecimalLen, len(s))
 	}
@@ -751,7 +751,7 @@ func (c *Client) doAdAnalyticsAttempt(ctx context.Context, rawURL string) (*AdAn
 		// json.UnmarshalTypeError.Value and json.SyntaxError can contain fragments of the
 		// response body, which reaches the server log through BriefService.GetCampaignMetrics's
 		// default error branch. The buffer is up to 10 MiB of unvalidated upstream content.
-		// Return a safe message with byte length, not the cause, matching costInUsdToMicros.
+		// Return a safe message with byte length, not the cause, matching decimalCostToMicros.
 		return nil, false, 0, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode response: malformed JSON (%d bytes)", len(buf.Bytes()))}
 	}
 	if analytics.Elements == nil {

@@ -407,8 +407,7 @@ func audienceCount(field string, raw json.RawMessage) (int64, error) {
 }
 
 // audienceCostMicros decodes costInLocalCurrency (a BigDecimal rendered as a JSON string) into
-// micros of the account's currency through costInUsdToMicros (a plain decimal parser despite its
-// name): absent is 0, an explicit null or a non-string is an error.
+// micros of the account's currency through decimalCostToMicros: absent is 0, an explicit null or a non-string is an error.
 func audienceCostMicros(raw json.RawMessage) (int64, error) {
 	if len(raw) == 0 {
 		return 0, nil
@@ -420,7 +419,7 @@ func audienceCostMicros(raw json.RawMessage) (int64, error) {
 	if err := json.Unmarshal(raw, &s); err != nil {
 		return 0, fmt.Errorf("costInLocalCurrency is not a string (%d bytes)", len(raw))
 	}
-	micros, err := costInUsdToMicros(s)
+	micros, err := decimalCostToMicros(s)
 	if err != nil {
 		return 0, fmt.Errorf("costInLocalCurrency: %w", err)
 	}

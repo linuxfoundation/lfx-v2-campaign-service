@@ -2135,8 +2135,9 @@ func (d *LinkedInDispatcher) ReadMetrics(ctx context.Context, projectID string, 
 }
 
 // linkedInCostCurrencyTimeout bounds linkedInCostCurrency's ad account read, the 3s the service's
-// own monitor currency reads take (accountCurrencyReadTimeout).
-const linkedInCostCurrencyTimeout = 3 * time.Second
+// own monitor currency reads take (accountCurrencyReadTimeout). A var only so a test can shorten
+// it.
+var linkedInCostCurrencyTimeout = 3 * time.Second
 
 // linkedInCostCurrency is the ad account's currency for a read whose cost is
 // costInLocalCurrency (#821), from the client's per-account memo (CachedAccountCurrency). "" when

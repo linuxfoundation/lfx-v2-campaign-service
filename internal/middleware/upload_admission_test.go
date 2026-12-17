@@ -126,7 +126,9 @@ func TestUploadAdmission_BoundsConcurrentUploads(t *testing.T) {
 func TestUploadAdmission_ShedRequestIsNotASuccess(t *testing.T) {
 	const budget, weight = 10, 10
 
-	entered := make(chan struct{})
+	// Buffered for the reason TestUploadAdmission_NonUploadRoutesAreNotGated gives: the send
+	// below is non-blocking, so an unbuffered channel can drop the only signal.
+	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	var handlerCalls int64
 
@@ -201,7 +203,11 @@ func TestUploadAdmission_PermitIsReleased(t *testing.T) {
 func TestUploadAdmission_NonUploadRoutesAreNotGated(t *testing.T) {
 	const budget, weight = 10, 10
 
-	entered := make(chan struct{})
+	// Buffered: the handler's send below is non-blocking, so with an unbuffered channel it took
+	// the default branch — and parked nothing — whenever the goroutine reached it before this
+	// test reached <-entered, which then waited forever (a 10m CI timeout on cs#825). The buffer
+	// holds the one signal whichever side arrives first.
+	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	h := UploadAdmission(budget, noBodyCap, flat(weight), 20*time.Millisecond)(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -635,9 +635,7 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 		}
 		row := monitorMetricsRow{Impressions: el.Impressions, Clicks: el.Clicks}
 		if el.CostInLocalCurrency != nil {
-			// costInUsdToMicros is a plain decimal parser despite its name (the same decimal
-			// form LinkedIn uses for both cost fields).
-			if micros, err := costInUsdToMicros(*el.CostInLocalCurrency); err == nil {
+			if micros, err := decimalCostToMicros(*el.CostInLocalCurrency); err == nil {
 				row.Spend = float64(micros) / 1_000_000
 			} else {
 				// A non-empty, unparseable costInLocalCurrency is an upstream-data failure, not a

@@ -680,7 +680,7 @@ error, never silently reported as zero metrics. Spend (`costInLocalCurrency` sin
 account's own currency, the unit the account monitor and the audience read report; it was
 `costInUsd` before — a decimal returned as a JSON string representing a BigDecimal) is parsed with `big.Rat`, NOT `strconv.ParseFloat`: a
 BigDecimal can carry more precision than float64 holds, so a float parse would round the
-value twice. `costInUsdToMicros` multiplies the exact rational by 1e6, rounds — not truncates
+value twice. `decimalCostToMicros` multiplies the exact rational by 1e6, rounds — not truncates
 — to the nearest integer, and rejects the result unless `big.Int.IsInt64` confirms it fits,
 so an out-of-range spend is an error rather than a silently wrapped micro value.
 
@@ -979,7 +979,7 @@ ids present and the discovery resolver only requires the credential to be otherw
 [LinkedIn Audience Insights](../architecture/linkedin-audience-insights.md) for the endpoint,
 trust boundary and error mapping. It reuses this package's Ad Analytics plumbing rather than a
 second transport: `dateRangeForWindow` (so its windows are exactly the metrics read's, and
-`yesterday`/`last_14_days` are `ErrUnsupportedWindow`), `restLiDate`, `costInUsdToMicros`,
+`yesterday`/`last_14_days` are `ErrUnsupportedWindow`), `restLiDate`, `decimalCostToMicros`,
 `authorizedAttempt`, the redacted transport errors and `expiredCredentialsError` — through
 `getAdAnalyticsRaw`, a single-attempt GET that returns the bounded 2xx body (the account
 monitor's discipline: no 429 backoff inside a 20s read, no upstream body on `apiError`).
