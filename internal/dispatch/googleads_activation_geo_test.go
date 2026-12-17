@@ -68,7 +68,10 @@ func TestGoogleAdsRecordedGeo_UnrecordedSnapshotOnANewerRowFallsBackToTheResult(
 		{"newer row, rewritten without the key, no criteria", newer, `{"note":"x"}`, geoGateServingResult, googleAdsGeoNone},
 		{"newer row, rewritten to a non-array", newer, `{"geoTargets":"US"}`, geoGateServingResult, googleAdsGeoNone},
 		{"newer row, no snapshot, no criteria", newer, "", geoGateServingResult, googleAdsGeoNone},
-		{"newer row, rewritten without the key, criteria recorded", newer, `{"note":"x"}`, `{"adGroupId":"333","adId":"777","geoCriterionIds":["9"]}`, googleAdsGeoTargeted},
+		{"newer row from before the positive record, any criterion counts", newer, `{"note":"x"}`, `{"adGroupId":"333","adId":"777","geoCriterionIds":["9"]}`, googleAdsGeoTargeted},
+		{"newer row, positive criterion recorded", newer, `{"note":"x"}`, `{"geoCriterionIds":["9","10"],"positiveGeoCriterionIds":["9"]}`, googleAdsGeoTargeted},
+		{"newer row, exclusions alone recorded", newer, `{"note":"x"}`, `{"geoCriterionIds":["10"],"positiveGeoCriterionIds":[]}`, googleAdsGeoNone},
+		{"asked, exclusions alone recorded", newer, `{"geoTargets":["US"]}`, `{"geoCriterionIds":["10"],"positiveGeoCriterionIds":[]}`, googleAdsGeoNotCreated},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -210,5 +213,17 @@ func TestGoogleAds_UntargetedDisplayCreateWarnsInItsSteps(t *testing.T) {
 				t.Errorf("warning step present = %v, want %v; result %s", got, tc.want, camp.Result)
 			}
 		})
+	}
+}
+
+// Copilot's follow-up: an exclusion-only campaign, rewritten through UpdateCampaign, must not
+// pass on the strength of its excluded locations.
+func TestToggleStatus_RewrittenExclusionOnlyCampaignStaysRefused(t *testing.T) {
+	d, _ := toggleDispatcher(t)
+	row := geoGateCampaign(googleAdsChannelDisplay, `{"note":"x"}`,
+		`{"adGroupId":"333","adId":"777","geoCriterionIds":["10"],"positiveGeoCriterionIds":[]}`)
+	row.CreatedAt = googleAdsGeoRecordedSince.Add(30 * 24 * time.Hour)
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds, row, model.CampaignRunActive); !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
+		t.Fatalf("an exclusion-only campaign must stay refused after a config rewrite, got %v", err)
 	}
 }

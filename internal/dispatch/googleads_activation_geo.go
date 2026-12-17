@@ -54,7 +54,8 @@ var googleAdsGeoRecordedSince = time.Date(2026, time.September, 1, 0, 0, 0, 0, t
 // snapshot with whatever config the caller sends, so a refused campaign could otherwise clear
 // this gate with one config-only update. Only the row's creation time, which no caller
 // writes, makes it old. A newer row in that state is judged by its Result, which no caller
-// writes either: a recorded location criterion passes, none refuses.
+// writes either: a recorded positive location or proximity criterion passes, none refuses
+// (see googleAdsResultHasGeo for rows that predate the positive-only record).
 func googleAdsRecordedGeo(campaign *model.Campaign) googleAdsGeoRecord {
 	if campaign == nil {
 		return googleAdsGeoNotRecorded
@@ -110,12 +111,17 @@ func googleAdsSnapshotGeo(snapshot json.RawMessage) (geo []string, proximity int
 	return geo, proximity, true
 }
 
-// googleAdsResultHasGeo reports whether a Result records any location criterion, at campaign
-// or ad-group level.
+// googleAdsResultHasGeo reports whether a Result records a criterion that bounds where the
+// campaign serves. PositiveGeoCriterionIDs answers that exactly, so exclusions alone do not
+// count. A row written before that field was recorded has only GeoCriterionIDs, which mixes
+// in the exclusions, and there any recorded location criterion counts, as it did before.
 func googleAdsResultHasGeo(blob json.RawMessage) bool {
 	var result googleads.CampaignResult
 	if len(blob) == 0 || json.Unmarshal(blob, &result) != nil {
 		return false
+	}
+	if result.PositiveGeoCriterionIDs != nil {
+		return len(*result.PositiveGeoCriterionIDs) > 0
 	}
 	if len(result.GeoCriterionIDs) > 0 {
 		return true

@@ -3058,6 +3058,14 @@ strategy bids toward conversions (`biddingOptimizesConversions`) with no action.
 refusal: the self-serve event brief seeds maximize conversions for every campaign manager but only
 seeds a conversion action for marketing ops, so a refusal would fail every other Display create.
 
+**Display and Demand Gen record their bounding geo criteria apart** (`geo.go`, #812).
+`CampaignResult.GeoCriterionIDs` holds every location criterion, exclusions included, so on these
+two channels `positiveGeoIDs` also records `PositiveGeoCriterionIDs`: the included-location and
+proximity ids, picked by position (both geo create helpers send included, then excluded, then
+proximity, and get one id back per operation). A `*[]string`: nil is not recorded (an older row,
+another channel, a geo step that never ran or failed), empty is exclusions only. The dispatch
+activation gate reads it.
+
 **A pick that is exactly one account goal uses that goal, not a custom one**
 (`conversion_goal_standard.go`, #763). An account goal is a category and origin pair (PURCHASE /
 WEBSITE), and it bids toward that pair's ENABLED actions marked `primary_for_goal`. Before any

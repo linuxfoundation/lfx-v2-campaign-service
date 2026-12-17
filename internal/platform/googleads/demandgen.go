@@ -544,6 +544,7 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 			}
 			if k == 0 {
 				res.GeoCriterionIDs = geoIDs
+				res.PositiveGeoCriterionIDs = positiveGeoIDs(pf.geo, geoIDs)
 			}
 			if entry != nil {
 				entry.GeoCriterionIDs = geoIDs

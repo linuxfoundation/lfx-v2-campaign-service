@@ -6,7 +6,9 @@
   asked for no positive location or proximity target, or asked for one that the result never
   recorded (`googleAdsGeoActivationGate`). A snapshot with no `geoTargets` key passes only on a row
   created before 2026-09-01; on a newer one (a snapshot rewritten through UpdateCampaign) the
-  Result's location criteria decide, so an update cannot clear the gate. PAUSE is untouched. Untargeted
+  Result's positive location criteria (`PositiveGeoCriterionIDs`, new on Display and Demand Gen)
+  decide, so an update cannot clear the gate; a row recorded before that field falls back to any
+  recorded location criterion. PAUSE is untouched. Untargeted
   creates on both channels also carry a warning step line.
   The refusal wraps `domain.ErrCampaignNoLocationTargeting`, which the status toggle maps to its own
   409 message, and `docs/api-catalog.md` states the rule.

@@ -300,6 +300,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		if geoErr != nil {
 			return res, geoErr
 		}
+		res.PositiveGeoCriterionIDs = positiveGeoIDs(pf.geo, geoIDs)
 		steps = append(steps, fmt.Sprintf("Geo targeting applied: %d campaign location criteria (%s)", len(geoIDs), geoStep(in, pf.geo)))
 		res.Steps = steps
 	}

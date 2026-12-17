@@ -4243,8 +4243,11 @@ snapshot written since geo targeting shipped (#139, v1.0.6) holds the `geoTarget
 without it passes only on a row created before `googleAdsGeoRecordedSince` (2026-09-01), whose
 locations may have been set in the Google Ads UI. On a newer row it means a caller rewrote the
 snapshot through UpdateCampaign, which replaces it wholesale, so the gate falls back to the
-`Result` (which no caller writes): a recorded location criterion passes, none refuses. Without
-that, one config-only update cleared the gate. The create path adds the matching warning as
+`Result` (which no caller writes): a recorded positive criterion passes, none refuses. Without
+that, one config-only update cleared the gate. "Positive" is `CampaignResult.PositiveGeoCriterionIDs`,
+which Display and Demand Gen now record beside `GeoCriterionIDs` (that list mixes in exclusions,
+so an exclusion-only campaign would otherwise pass). It is a `*[]string`: nil means a row written
+before the split, where any recorded location criterion still counts; empty means exclusions only. The create path adds the matching warning as
 a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already wrote on all.
 The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
 the status toggle matches it first and answers a 409 naming the missing location targeting, so

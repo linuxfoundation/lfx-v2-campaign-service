@@ -453,6 +453,21 @@ func geoStep(in CampaignInput, plan geoPlan) string {
 	return strings.Join(parts, "; ")
 }
 
+// positiveGeoIDs picks the criteria that bound where a campaign serves out of the ids a geo
+// create returned. Both geo create helpers send the plan's included locations, then its
+// excluded ones, then its proximity targets, and return one id per operation in that order,
+// so the positions say which is which. Never nil, so a caller can record "none" as empty.
+// A length that does not match the plan cannot be split and records nothing (nil).
+func positiveGeoIDs(plan geoPlan, ids []string) *[]string {
+	if len(ids) != plan.count() {
+		return nil
+	}
+	out := make([]string, 0, len(plan.included)+len(plan.proximity))
+	out = append(out, ids[:len(plan.included)]...)
+	out = append(out, ids[len(plan.included)+len(plan.excluded):]...)
+	return &out
+}
+
 // geoTargetResource renders a geo target constant id as the resource name a
 // location criterion references.
 func geoTargetResource(id string) string {

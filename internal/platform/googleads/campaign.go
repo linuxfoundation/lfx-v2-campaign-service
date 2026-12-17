@@ -733,6 +733,17 @@ type CampaignResult struct {
 	// adGroupCriterion ids on the Demand Gen path; reconcile against the level the campaign's
 	// channel uses.
 	GeoCriterionIDs []string `json:"geoCriterionIds,omitempty"`
+	// PositiveGeoCriterionIDs are the subset of GeoCriterionIDs that BOUND where the campaign
+	// serves — the location and proximity criteria, not the excluded locations — recorded on
+	// Display and Demand Gen (#812) once their geo step succeeds. The activation gate reads it
+	// to tell a targeted campaign from one carrying exclusions alone.
+	//
+	// A pointer because nil and empty say different things. nil: not recorded (a row written
+	// before this field, another channel, or a geo step that never ran or failed), so a reader
+	// can only fall back to GeoCriterionIDs. Empty: the geo step ran and created exclusions
+	// only. Demand Gen records the first ad group's, as GeoCriterionIDs does; every group
+	// carries the same geo.
+	PositiveGeoCriterionIDs *[]string `json:"positiveGeoCriterionIds,omitempty"`
 	// NegativeKeywordCriteriaIDs are the campaign-level negative keyword criteria
 	// created for CampaignInput.NegativeKeywords. Empty is ambiguous in exactly the
 	// three ways GeoCriterionIDs documents above — none asked for, the mutate failed,

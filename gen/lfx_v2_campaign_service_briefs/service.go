@@ -491,15 +491,17 @@ type Service interface {
 	// geo or proximity target (exclusions alone do not count), or asked for one
 	// but no location criterion was recorded as created; a row whose config does
 	// not record its geo is judged by the location criteria its create recorded,
-	// except one created before geo was recorded (2026-09-01), which still
-	// resumes. Locations added later in the Google Ads UI do not lift the refusal;
-	// such a campaign is resumed there. Pausing is never refused for this. Read
-	// the pause's effect from the ad platform, not from this row. META: ACTIVE
-	// cascades to the campaign's recorded ad set and its ads, EXCEPT that a
-	// recorded ad set deliberately paused through toggle-meta-ad-set-status
-	// (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the
-	// campaign are still activated. That record is this service's, not Meta's, so
-	// the held ad set is READ first (GET
+	// where only targeted locations and radius targets count, except on a row
+	// recorded before that split was kept, where any recorded location criterion
+	// (an exclusion included) counts; a row created before geo was recorded
+	// (2026-09-01) still resumes. Locations added later in the Google Ads UI do
+	// not lift the refusal; such a campaign is resumed there. Pausing is never
+	// refused for this. Read the pause's effect from the ad platform, not from
+	// this row. META: ACTIVE cascades to the campaign's recorded ad set and its
+	// ads, EXCEPT that a recorded ad set deliberately paused through
+	// toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`) is left
+	// PAUSED — its ads and the campaign are still activated. That record is this
+	// service's, not Meta's, so the held ad set is READ first (GET
 	// /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written
 	// unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an
 	// ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the
