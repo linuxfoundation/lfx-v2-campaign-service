@@ -105,7 +105,6 @@ func (r *variantRun) mayHavePost() bool {
 	return false
 }
 
-// adIDs returns the confirmed ad ids in variant order.
 // forAnotherAdGroup is the run for the next ad group of a split create (#804): the same authored
 // posts, with no ad yet. A variant whose post was never authored keeps its authoring outcome.
 func (r *variantRun) forAnotherAdGroup() *variantRun {
@@ -119,6 +118,7 @@ func (r *variantRun) forAnotherAdGroup() *variantRun {
 	return &variantRun{headlines: r.headlines, ads: ads}
 }
 
+// adIDs returns the confirmed ad ids in variant order.
 func (r *variantRun) adIDs() []string {
 	var ids []string
 	for _, a := range r.ads {

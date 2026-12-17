@@ -19,6 +19,9 @@ func splitInput() CampaignInput {
 	in.Subreddits = []string{"r/opensource", "linux"}
 	in.Keywords = []string{"kubernetes"}
 	in.Interests = []string{"technology"}
+	in.ExcludedSubreddits = []string{"spam"}
+	in.CustomAudienceIDs = []string{"aud_1"}
+	in.ExcludedCustomAudienceIDs = []string{"aud_2"}
 	return in
 }
 
@@ -50,8 +53,10 @@ func TestCreateCampaign_SplitsSubredditAndKeywordAdGroups(t *testing.T) {
 	if keyword["keywords"] == nil || keyword["communities"] != nil || keyword["interests"] != nil {
 		t.Errorf("keyword ad group targeting = %v, want keywords, no communities or interests", keyword)
 	}
-	if keyword["geolocations"] == nil || community["geolocations"] == nil {
-		t.Error("both ad groups must keep the geo targeting")
+	for _, key := range []string{"geolocations", "excluded_communities", "custom_audience_ids", "excluded_custom_audience_ids"} {
+		if keyword[key] == nil || community[key] == nil {
+			t.Errorf("both ad groups must keep %s: subreddit %v, keyword %v", key, community[key], keyword[key])
+		}
 	}
 	for i, suffix := range []string{"| Intent | Communities", "| Intent | Keywords"} {
 		if name, _ := a.adGroups[i]["name"].(string); !strings.HasSuffix(name, suffix) {
@@ -122,6 +127,53 @@ func TestCreateCampaign_SplitSkipsARejectedSubredditAdGroup(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("steps must say the subreddit ad group was left out: %v", res.Steps)
+	}
+}
+
+// Refused interests alone leave the communities valid: the subreddit ad group is retried once with
+// them and without the interests, which stays community-narrow.
+func TestCreateCampaign_SplitRetriesRejectedInterestsWithTheCommunities(t *testing.T) {
+	a := &variantAPI{failAdGroup: 1, failAdGroupBody: `{"error":"invalid interests: technology"}`}
+	res, err := a.client(t).CreateCampaign(context.Background(), splitInput())
+	if err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	a.lock(t)
+	if len(a.adGroups) != 3 {
+		t.Fatalf("ad group POSTs = %d, want refused, retried subreddit, keyword", len(a.adGroups))
+	}
+	retry := targetingOf(t, a.adGroups[1])
+	if retry["communities"] == nil || retry["interests"] != nil || retry["keywords"] != nil {
+		t.Errorf("retried subreddit ad group targeting = %v, want communities, no interests or keywords", retry)
+	}
+	if len(res.AdGroups) != 2 || res.AdGroups[0].ID != "ag_2" || res.AdGroups[0].Targeting != AdGroupTargetingCommunities || res.AdGroups[1].ID != "ag_3" {
+		t.Fatalf("AdGroups = %+v, want the retried subreddit ad group then the keyword one", res.AdGroups)
+	}
+	steps := strings.Join(res.Steps, "\n")
+	if !strings.Contains(steps, "interests rejected by Reddit") || strings.Contains(steps, "subreddit ad group was not created") {
+		t.Errorf("steps must report the refused interests and keep the subreddit ad group: %v", res.Steps)
+	}
+}
+
+// A refused post leaves both ad groups without an ad, and the runbook step names both.
+func TestCreateCampaign_SplitAuthoringFailureNamesEveryAdGroup(t *testing.T) {
+	a := &variantAPI{failPost: 1}
+	in := splitInput()
+	in.PostURL = ""
+	in.ImageURL = variantInput(0).ImageURL
+	res, err := a.client(t).CreateCampaign(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	found := false
+	for _, s := range res.Steps {
+		found = found || (strings.Contains(s, "ad groups ag_1, ag_2 were created") && strings.Contains(s, "EACH"))
+	}
+	if !found {
+		t.Errorf("steps must name both ad groups: %v", res.Steps)
+	}
+	if !strings.Contains(res.AdWarning, "its ad groups were created") {
+		t.Errorf("AdWarning = %q", res.AdWarning)
 	}
 }
 

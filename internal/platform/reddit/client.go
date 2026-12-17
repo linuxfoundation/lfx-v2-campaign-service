@@ -735,13 +735,15 @@ type CampaignResult struct {
 	// requested bidding (LFXV2-2665); the dispatcher records the strategy and starting bid only
 	// when it is true. Set only on the successful result.
 	BidApplied bool `json:"bidApplied,omitempty"`
-	// AdID is the create's ad: the only one on a one-ad create, and the FIRST created ad
-	// (lowest variant) on a one-ad-per-variant create, so a reader that knows only adId still
-	// finds a real ad.
+	// AdID is the create's first ad: the only one on a one-ad create with one ad group, and
+	// otherwise the first ad of the first ad group (lowest variant on a one-ad-per-variant
+	// create), so a reader that knows only adId still finds a real ad.
 	AdID string `json:"adId,omitempty"`
-	// AdIDs lists every confirmed ad on a one-ad-per-variant create (#549 gap 6), in variant
-	// order; omitted on a one-ad create, whose only ad is AdID. The status toggle cascades over
-	// all of them (the dispatcher's redditChildIDs reads adIds, falling back to adId).
+	// AdIDs lists every confirmed ad whenever the create made several: one per variant
+	// (#549 gap 6), one per ad group on a split create (#804), or both. They are in ad-group
+	// order, then variant order within each group. Omitted when there is one ad group with one
+	// ad, which is then AdID. The status toggle cascades over all of them (the dispatcher's
+	// redditChildIDs reads adIds, falling back to adId).
 	AdIDs []string `json:"adIds,omitempty"`
 	// VariantAds records each variant's post, ad and outcome class on a one-ad-per-variant
 	// create; omitted otherwise.
@@ -2866,9 +2868,22 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// neither.
 		rejectedCommunities := is400 && strings.Contains(body, "invalid communities")
 		rejectedInterests := is400 && strings.Contains(body, "invalid interests")
-		if split && (rejectedCommunities || (len(in.Interests) > 0 && rejectedInterests)) {
-			// A split create does NOT retry the subreddit ad group without them: that retry
-			// would target by geography alone and widen spend. It is left out instead, and the
+		if split && !rejectedCommunities && len(in.Interests) > 0 && rejectedInterests {
+			// Only the interests were refused: the communities are valid, so the subreddit ad
+			// group is retried once with them and without the interests. That target is still
+			// community-narrow, so the retry does not widen spend (#804).
+			steps = append(steps, fmt.Sprintf("Reddit rejected interests (%s) — retrying the subreddit ad group without them", strings.Join(in.Interests, ", ")))
+			droppedInterests = true
+			rejectedInterestsByReddit = true
+			retry := cloneTargeting(firstTargeting)
+			delete(retry, "interests")
+			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, retry))
+			if err != nil {
+				return partialResult(), adGroupErr(err)
+			}
+		} else if split && rejectedCommunities {
+			// A split create does NOT retry the subreddit ad group without its communities: that
+			// retry would target by geography alone and widen spend. It is left out instead, and the
 			// keyword ad group below still carries the keywords (#804).
 			var rejected []string
 			if rejectedCommunities {
@@ -2878,7 +2893,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				rejected = append(rejected, fmt.Sprintf("interests (%s)", strings.Join(in.Interests, ", ")))
 			}
 			steps = append(steps, "Reddit rejected "+strings.Join(rejected, " and ")+
-				" — the subreddit ad group was not created (without them it would target by geography alone); add it in Reddit Ads Manager. The keyword ad group still carries the keywords")
+				" — the subreddit ad group was not created (without its communities it would target by geography alone); add it in Reddit Ads Manager. The keyword ad group still carries the keywords")
 			communitySkipped = true
 			usedCommunities = false
 			adGroups = adGroups[:0]
@@ -3070,8 +3085,17 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// Appended only for an outcome-table row marked CampaignContext (every non-fatal
 	// authoring shortfall). A clean run has no authoring runbook to complete.
 	if authorFailure != nil && authorFailure.CampaignContext {
-		steps = append(steps, fmt.Sprintf(campaignContextStep, campaignID, adGroupID))
-		adWarning += campaignContextWarning
+		if len(adGroups) > 1 {
+			ids := make([]string, len(adGroups))
+			for i, g := range adGroups {
+				ids[i] = g.ID
+			}
+			steps = append(steps, fmt.Sprintf(campaignContextStepSplit, campaignID, strings.Join(ids, ", ")))
+			adWarning += campaignContextWarningSplit
+		} else {
+			steps = append(steps, fmt.Sprintf(campaignContextStep, campaignID, adGroupID))
+			adWarning += campaignContextWarning
+		}
 	}
 
 	var adIDs []string

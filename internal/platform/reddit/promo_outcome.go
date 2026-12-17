@@ -123,6 +123,9 @@ type PromoOutcomeRow struct {
 const (
 	campaignContextStep    = "Campaign %s and ad group %s were created (PAUSED) with no ad -- add the ad to THIS campaign in Reddit Ads Manager rather than creating a new one"
 	campaignContextWarning = " (the campaign and ad group were created and are PAUSED)"
+	// A split create (#804) has two ad groups, and both need the same ad.
+	campaignContextStepSplit    = "Campaign %s and ad groups %s were created (PAUSED) with no ad -- add the same ad to EACH of these ad groups in Reddit Ads Manager rather than creating a new campaign"
+	campaignContextWarningSplit = " (the campaign and its ad groups were created and are PAUSED)"
 )
 
 var promoOutcomeRows = []PromoOutcomeRow{

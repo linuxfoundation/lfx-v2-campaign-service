@@ -353,9 +353,12 @@ same post, or every authored variant post (authored once). A create with only on
 the one ad group named `… | Intent | Communities + Keywords`, byte for byte as before. The budget
 is the campaign's (CBO), so nothing is split.
 
-Rejected communities or interests on the subreddit ad group are NOT retried without them, as the
-single ad group is: that retry would target by geography alone and widen spend. The subreddit ad
-group is left out with a step saying so, and the keyword ad group still serves (not degraded).
+Rejected communities on the subreddit ad group are NOT retried without them, as the single ad
+group is: that retry would target by geography alone and widen spend. The subreddit ad group is
+left out with a step saying so, and the keyword ad group still serves (not degraded). When only
+the interests are rejected, the subreddit ad group is retried once with its communities and
+without the interests, which stays community-narrow. If an ad fails to author, the runbook step
+names both ad groups and says the same ad goes in each.
 A refused keyword ad group returns the partial result with the subreddit ad group's id.
 
 `CampaignResult.AdGroups` lists each ad group (name, id, targeting type, its ad ids), appended
