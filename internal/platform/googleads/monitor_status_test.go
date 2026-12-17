@@ -17,11 +17,16 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-// statusMonitorServer answers the Search impression share query (#817) with shareBody — or a 400
-// when shareBody is "" — the metrics query (segments.date) with metricsBody, and anything else
-// with attributesBody, recording every query it saw.
-func statusMonitorServer(t *testing.T, metricsBody, attributesBody, shareBody string) (*Client, func() []string) {
+// statusMonitorServer answers the primary status query (#814) with statusBody and the Search
+// impression share query (#817) with shareBody — either with a 400 when its body is "", and by
+// blocking until the request is abandoned when it is stallBody — the metrics query (segments.date)
+// with metricsBody, and anything else with attributesBody, recording every query it saw.
+func statusMonitorServer(t *testing.T, metricsBody, attributesBody, shareBody string, statusBody ...string) (*Client, func() []string) {
 	t.Helper()
+	status := statusMonitorStatuses
+	if len(statusBody) > 0 {
+		status = statusBody[0]
+	}
 	var mu sync.Mutex
 	var queries []string
 	tokenSrv := httptest.NewServer(http.HandlerFunc(tokenHandler))
@@ -36,14 +41,22 @@ func statusMonitorServer(t *testing.T, metricsBody, attributesBody, shareBody st
 		queries = append(queries, req.Query)
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case strings.Contains(req.Query, "metrics.search_impression_share"):
-			if shareBody == "" {
+		answer := func(body string) {
+			switch body {
+			case "":
 				w.WriteHeader(http.StatusBadRequest)
-				_, _ = io.WriteString(w, `{"error":{"code":400,"message":"boom"}}`)
-				return
+				_, _ = io.WriteString(w, `{"error":{"code":400,"message":"refused"}}`)
+			case stallBody:
+				<-r.Context().Done()
+			default:
+				_, _ = io.WriteString(w, body)
 			}
-			_, _ = io.WriteString(w, shareBody)
+		}
+		switch {
+		case strings.Contains(req.Query, "campaign.primary_status"):
+			answer(status)
+		case strings.Contains(req.Query, "metrics.search_impression_share"):
+			answer(shareBody)
 		case strings.Contains(req.Query, "segments.date"):
 			_, _ = io.WriteString(w, metricsBody)
 		default:
@@ -59,19 +72,25 @@ func statusMonitorServer(t *testing.T, metricsBody, attributesBody, shareBody st
 	}
 }
 
+// stallBody makes statusMonitorServer hold an optional query open until the client gives up.
+const stallBody = "<stall>"
+
+// statusMonitorStatuses is the primary status query's default answer for statusMonitorMetrics.
+const statusMonitorStatuses = `{"results":[
+	{"campaign":{"id":"111","primaryStatus":"LIMITED","primaryStatusReasons":["BUDGET_CONSTRAINED"," "]}},
+	{"campaign":{"id":"222","primaryStatus":"SOMETHING_NEW"}}]}`
+
 const statusMonitorMetrics = `{"results":[
-	{"campaign":{"id":"111","name":"Search","status":"ENABLED","advertisingChannelType":"SEARCH",
-		"primaryStatus":"LIMITED","primaryStatusReasons":["BUDGET_CONSTRAINED"," "]},
+	{"campaign":{"id":"111","name":"Search","status":"ENABLED","advertisingChannelType":"SEARCH"},
 		"campaignBudget":{"amountMicros":"5000000"},
 		"metrics":{"impressions":"100","clicks":"4","costMicros":"2500000","conversions":2,"conversionsValue":150.5}},
-	{"campaign":{"id":"222","name":"Display","status":"ENABLED","advertisingChannelType":"DISPLAY",
-		"primaryStatus":"SOMETHING_NEW"},
+	{"campaign":{"id":"222","name":"Display","status":"ENABLED","advertisingChannelType":"DISPLAY"},
 		"campaignBudget":{"amountMicros":"5000000"},
 		"metrics":{"impressions":"900","clicks":"3","costMicros":"1000000"}}]}`
 
-// #814/#818: the monitor select reads campaign.primary_status, its reasons and
-// metrics.conversions_value; a status outside the v23 enum reads UNKNOWN, blank reasons are
-// dropped, and a row with no conversions_value keeps it nil rather than 0.
+// #814/#818: the monitor select reads metrics.conversions_value, and campaign.primary_status and
+// its reasons come from a query of their own; a status outside the v23 enum reads UNKNOWN, blank
+// reasons are dropped, and a row with no conversions_value keeps it nil rather than 0.
 func TestListAccountCampaigns_ReadsPrimaryStatusAndConversionValue(t *testing.T) {
 	c, queries := statusMonitorServer(t, statusMonitorMetrics, `{"results":[]}`, `{"results":[]}`)
 	rows, err := c.ListAccountCampaigns(context.Background(), "1234567890", 7)
@@ -95,13 +114,21 @@ func TestListAccountCampaigns_ReadsPrimaryStatusAndConversionValue(t *testing.T)
 		t.Errorf("display row ConversionValue = %v, want nil: absent is not a measured 0", *display.ConversionValue)
 	}
 	q := queries()[0]
-	for _, want := range []string{"campaign.primary_status, campaign.primary_status_reasons", "metrics.conversions_value"} {
-		if !strings.Contains(q, want) {
-			t.Errorf("monitor query %q, want it to select %s", q, want)
+	if !strings.Contains(q, "metrics.conversions_value") {
+		t.Errorf("monitor query %q, want it to select metrics.conversions_value", q)
+	}
+	if strings.Contains(q, "search_impression_share") || strings.Contains(q, "primary_status") {
+		t.Errorf("monitor query %q selects an optional field the monitor must not depend on", q)
+	}
+	var status []string
+	for _, q := range queries() {
+		if strings.Contains(q, "campaign.primary_status") {
+			status = append(status, q)
 		}
 	}
-	if strings.Contains(q, "search_impression_share") {
-		t.Errorf("monitor query %q selects a Search-only metric beside every channel", q)
+	if len(status) != 1 || strings.Contains(status[0], "segments.date") || strings.Contains(status[0], "metrics.") ||
+		!strings.Contains(status[0], "campaign.id IN (111, 222)") {
+		t.Errorf("status queries = %q, want one attribute-only query naming 111 and 222", status)
 	}
 }
 
@@ -234,5 +261,36 @@ func TestListAccountCampaigns_DuplicateShareRowsLeaveSharesAbsent(t *testing.T) 
 	}
 	if rows[0].SearchImpressionShare != nil {
 		t.Errorf("share = %v, want nil for a campaign with two share rows", *rows[0].SearchImpressionShare)
+	}
+}
+
+// #814: a refused primary status query costs only the status, never the monitor read.
+func TestListAccountCampaigns_PrimaryStatusIsFailSoft(t *testing.T) {
+	c, _ := statusMonitorServer(t, statusMonitorMetrics, `{"results":[]}`, `{"results":[]}`, "")
+	rows, err := c.ListAccountCampaigns(context.Background(), "1234567890", 7)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns failed with the primary status read: %v", err)
+	}
+	if len(rows) != 2 || rows[0].PrimaryStatus != "" || rows[0].Impressions != 100 || rows[0].ConversionValue == nil {
+		t.Errorf("rows = %+v, want both rows with their metrics and no status", rows)
+	}
+}
+
+// The optional queries each get a short deadline of their own (review of #817): a stalled one
+// must not use up the caller's deadline, which the account totals read that follows shares.
+func TestListAccountCampaigns_OptionalQueriesCannotStarveTheCaller(t *testing.T) {
+	c, _ := statusMonitorServer(t, statusMonitorMetrics, `{"results":[]}`, stallBody, stallBody)
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	start := time.Now()
+	rows, err := c.ListAccountCampaigns(ctx, "1234567890", 7)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("rows = %+v, want 2", rows)
+	}
+	if elapsed := time.Since(start); elapsed > 2500*time.Millisecond || ctx.Err() != nil {
+		t.Errorf("read took %v of a 4s deadline (ctx err %v): the stalled optional queries took time the totals read needs", elapsed, ctx.Err())
 	}
 }

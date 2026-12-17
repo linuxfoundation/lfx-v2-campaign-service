@@ -5,34 +5,60 @@ package service
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 
+	connserver "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_connections/server"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-// #814/#817/#818: a Google row's primary status, reasons, Search impression shares and conversion
-// value reach the wire, and a row without them (any other platform) omits every one of them.
-func TestToConnAccountMonitorCampaign_GoogleStatusFields(t *testing.T) {
+// #814/#817/#818: what reaches the wire is the generated HTTP response body, snake_case with
+// omitempty. A Google row carries primary_status, primary_status_reasons, the Search impression
+// shares and conversion_value; a row without them (any other platform) omits every key, never
+// sending null; and the totals carry conversion_value only when a row reported one.
+func TestMonitorGoogleAdsAccountResponseBody_GoogleStatusFields(t *testing.T) {
 	v, is := 150.5, 0.62
-	google := toConnAccountMonitorCampaign(model.AccountMonitorRow{Metrics: model.AccountCampaignMetrics{
-		PlatformCampaignID: "1", Name: "c", Status: "ENABLED", ConversionValue: &v,
-		PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED"},
-		SearchImpressionShare: &is,
-	}})
-	b, _ := json.Marshal(google)
-	for _, want := range []string{`"ConversionValue":150.5`, `"PrimaryStatus":"LIMITED"`, `"PrimaryStatusReasons":["BUDGET_CONSTRAINED"]`, `"SearchImpressionShare":0.62`} {
-		if !strings.Contains(string(b), want) {
-			t.Errorf("google row %s, want %s", b, want)
+	rows := []model.AccountMonitorRow{
+		{Metrics: model.AccountCampaignMetrics{
+			PlatformCampaignID: "1", Name: "c", Status: "ENABLED", ConversionValue: &v,
+			PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED"},
+			SearchImpressionShare: &is,
+		}, PacingLabel: model.MonitorPacingNormal},
+		{Metrics: model.AccountCampaignMetrics{PlatformCampaignID: "2", Name: "d", Status: "ACTIVE"}, PacingLabel: model.MonitorPacingNormal},
+	}
+	body := connserver.NewMonitorGoogleAdsAccountResponseBody(buildAccountMonitor("8666746580", 7, rows, nil, "", nil))
+	b, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var wire struct {
+		Campaigns []map[string]json.RawMessage `json:"campaigns"`
+		Totals    map[string]json.RawMessage   `json:"totals"`
+	}
+	if err := json.Unmarshal(b, &wire); err != nil || len(wire.Campaigns) != 2 {
+		t.Fatalf("wire = %s (%v), want two campaigns", b, err)
+	}
+	google, other := wire.Campaigns[0], wire.Campaigns[1]
+	for key, want := range map[string]string{
+		"conversion_value": "150.5", "primary_status": `"LIMITED"`,
+		"primary_status_reasons": `["BUDGET_CONSTRAINED"]`, "search_impression_share": "0.62",
+	} {
+		if got := string(google[key]); got != want {
+			t.Errorf("google row %s = %s, want %s", key, got, want)
 		}
 	}
-	if google.SearchBudgetLostImpressionShare != nil || google.SearchRankLostImpressionShare != nil {
-		t.Errorf("unread shares set: %+v", google)
+	for _, key := range []string{"conversion_value", "primary_status", "primary_status_reasons",
+		"search_impression_share", "search_budget_lost_impression_share", "search_rank_lost_impression_share"} {
+		if _, ok := other[key]; ok {
+			t.Errorf("non-Google row sends %s = %s, want the key omitted", key, other[key])
+		}
 	}
-
-	other := toConnAccountMonitorCampaign(model.AccountMonitorRow{Metrics: model.AccountCampaignMetrics{PlatformCampaignID: "2", Name: "c", Status: "ACTIVE"}})
-	if other.ConversionValue != nil || other.PrimaryStatus != nil || other.PrimaryStatusReasons != nil || other.SearchImpressionShare != nil {
-		t.Errorf("non-Google row carries Google-only fields: %+v", other)
+	for _, key := range []string{"search_budget_lost_impression_share", "search_rank_lost_impression_share"} {
+		if _, ok := google[key]; ok {
+			t.Errorf("google row sends unread %s, want it omitted", key)
+		}
+	}
+	if got := string(wire.Totals["conversion_value"]); got != "150.5" {
+		t.Errorf("totals conversion_value = %s, want 150.5", got)
 	}
 }
 

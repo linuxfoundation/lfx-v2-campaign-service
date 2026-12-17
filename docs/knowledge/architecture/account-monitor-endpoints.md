@@ -262,8 +262,10 @@ comments come out with each fix.
 | Reddit's account totals from an independent upstream call rather than a row sum | `linuxfoundation/lfx-self-serve#3022` | **Fixed** — every platform sums its rows on the project-scoped read; the account-wide read takes an account-level figure (#784) |
 
 **Google Ads status, impression share and conversion value (#814–#818).** The Google monitor
-select also reads `campaign.primary_status` and `primary_status_reasons` (both queries, so an
-unserved campaign has them) and `metrics.conversions_value`; the account-wide totals query reads
+select also reads `metrics.conversions_value`. `campaign.primary_status` and
+`primary_status_reasons` come from an attribute-only query of their own (no `segments.date`) over the
+read's campaign ids, so if Google refuses them the monitor still works and only the status is
+absent. The account-wide totals query reads
 `conversions_value` too. They return as the Optional `primary_status` (v23 enum, `UNKNOWN` for
 anything else), `primary_status_reasons`, `conversion_value` on each row and `conversion_value` on
 the totals — absent, never 0, when not reported, and on every other platform. The BFF's "Campaign
@@ -275,9 +277,10 @@ change keywords (the limited, underspending and high-CPC items) is given to SEAR
 other channels get audience/placement/bid advice (#816). Search impression share
 (`search_impression_share`, `search_budget_lost_impression_share`,
 `search_rank_lost_impression_share`, fractions 0–1) is read by a separate query over the same window
-naming only the read's SEARCH campaign ids, because those metrics are Search-only (#817). It is best
-effort: a failed share read logs a warning and leaves the shares absent rather than failing the
-monitor.
+naming only the read's SEARCH campaign ids, because those metrics are Search-only (#817). Both optional
+queries are best effort: a failure logs a warning and leaves only their fields absent. Each runs
+under its own deadline (at most 4 s, and at most a quarter of what remains of the caller's), so a
+stalled one cannot use up the time the account totals read that follows needs.
 
 **LinkedIn's "No ad creatives" (#693, off).** The BFF's first LinkedIn action-item branch, a HIGH
 "No ad creatives — campaign cannot deliver" for an ACTIVE campaign with zero creatives, was left out

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
@@ -41,7 +42,8 @@ type AccountCampaignRow struct {
 	// campaign is serving — ELIGIBLE, LIMITED, LEARNING, PAUSED, NOT_ELIGIBLE and so on
 	// (CampaignPrimaryStatusEnum, v23). Status (campaign.status) only ever holds ENABLED, PAUSED
 	// or REMOVED, so "limited by Google" can only be read here (#815). Normalised by
-	// normalisePrimaryStatus; "" when Google sent none.
+	// normalisePrimaryStatus; "" when Google sent none, or when its own query
+	// (readPrimaryStatus) failed.
 	PrimaryStatus string
 	// PrimaryStatusReasons is campaign.primary_status_reasons: why PrimaryStatus is what it is
 	// (CampaignPrimaryStatusReasonEnum, e.g. BUDGET_CONSTRAINED), verbatim, blanks dropped. nil
@@ -87,10 +89,6 @@ type monitorGaqlRow struct {
 		Name                   string `json:"name"`
 		Status                 string `json:"status"`
 		AdvertisingChannelType string `json:"advertisingChannelType"`
-		// PrimaryStatus/PrimaryStatusReasons are enums, so REST JSON carries their names as
-		// strings (proto3 JSON), the same as Status above.
-		PrimaryStatus        string   `json:"primaryStatus"`
-		PrimaryStatusReasons []string `json:"primaryStatusReasons"`
 	} `json:"campaign"`
 	CampaignBudget struct {
 		AmountMicros string `json:"amountMicros"`
@@ -226,7 +224,7 @@ func (c *Client) ListAccountCampaignsInWindow(ctx context.Context, customerID st
 	if err != nil {
 		return nil, err
 	}
-	c.readSearchImpressionShare(ctx, customerID, startDate, endDate, rows)
+	c.enrichMonitorRows(ctx, customerID, startDate, endDate, rows)
 	return rows, nil
 }
 
@@ -256,10 +254,9 @@ const (
 	// monitorAttributeSelect is the campaign and budget half of the account-monitor read: what a
 	// campaign is, with no metrics. monitorMetricsSelect adds the window's metrics.
 	//
-	// campaign.primary_status and primary_status_reasons (#814) are campaign attributes, so they
-	// ride both queries and an unserved campaign carries them too.
+	// campaign.primary_status and primary_status_reasons (#814) are NOT here: readPrimaryStatus
+	// reads them in a query of their own, so a refusal of those fields costs only the status.
 	monitorAttributeSelect = "SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, " +
-		"campaign.primary_status, campaign.primary_status_reasons, " +
 		"campaign.advertising_channel_type, campaign_budget.amount_micros"
 	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value"
 	// monitorCampaignFilter is the scoped read's (ListAccountCampaignsIn) channel-type and status
@@ -324,8 +321,102 @@ func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, 
 			return nil, err
 		}
 	}
-	c.readSearchImpressionShare(ctx, customerID, startDate, endDate, rows)
+	c.enrichMonitorRows(ctx, customerID, startDate, endDate, rows)
 	return rows, nil
+}
+
+// monitorEnrichmentTimeout caps each optional monitor query (readPrimaryStatus,
+// readSearchImpressionShare). They run on the caller's context, which on the account-wide read is
+// shared with the account totals read that follows (ReadAccountDeliveryTotals, #784); a stalled
+// or rate-limited optional query must not use that time up. Each gets at most this long, and at
+// most a quarter of whatever remains of the caller's deadline.
+const monitorEnrichmentTimeout = 4 * time.Second
+
+// enrichmentContext is ctx bounded for one optional monitor query: monitorEnrichmentTimeout, or a
+// quarter of ctx's remaining time when that is shorter.
+func enrichmentContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	budget := monitorEnrichmentTimeout
+	if dl, ok := ctx.Deadline(); ok {
+		if q := time.Until(dl) / 4; q < budget {
+			budget = q
+		}
+	}
+	return context.WithTimeout(ctx, budget)
+}
+
+// enrichMonitorRows adds the optional, fail-soft Google-only fields to rows: the primary status
+// (#814) and, on SEARCH campaigns, the impression shares (#817). Each is its own query under its
+// own short deadline (enrichmentContext), and a failure of either leaves only its fields absent.
+func (c *Client) enrichMonitorRows(ctx context.Context, customerID, startDate, endDate string, rows []AccountCampaignRow) {
+	c.readPrimaryStatus(ctx, customerID, rows)
+	c.readSearchImpressionShare(ctx, customerID, startDate, endDate, rows)
+}
+
+// primaryStatusRow is one row of readPrimaryStatus's query. The two fields are enums, so REST
+// JSON carries their names as strings (proto3 JSON), as campaign.status.
+type primaryStatusRow struct {
+	Campaign struct {
+		ID                   string   `json:"id"`
+		PrimaryStatus        string   `json:"primaryStatus"`
+		PrimaryStatusReasons []string `json:"primaryStatusReasons"`
+	} `json:"campaign"`
+}
+
+// readPrimaryStatus fills PrimaryStatus and PrimaryStatusReasons (#814) on rows from an
+// attribute-only query of their own (no segments.date, no metrics) naming rows' campaign ids.
+// Kept out of the metrics query so that, should Google refuse those fields beside the segmented
+// metrics, or at all, the monitor read still works and only the status is absent. Fail-soft: an
+// error or an undecodable row logs a warning and leaves every status ""; a campaign with more
+// than one row keeps "" (which row's status is current cannot be told).
+func (c *Client) readPrimaryStatus(ctx context.Context, customerID string, rows []AccountCampaignRow) {
+	idx, ids := monitorRowIndex(rows, func(AccountCampaignRow) bool { return true })
+	if len(ids) == 0 {
+		return
+	}
+	qctx, cancel := enrichmentContext(ctx)
+	defer cancel()
+	raw, err := c.gaqlSearchForCustomer(qctx, customerID,
+		"SELECT campaign.id, campaign.primary_status, campaign.primary_status_reasons FROM campaign WHERE campaign.id IN ("+strings.Join(ids, ", ")+")")
+	if err != nil {
+		slog.WarnContext(ctx, "google-ads primary status read failed; status left absent", "error", err, "campaigns", len(ids))
+		return
+	}
+	decoded := make([]primaryStatusRow, 0, len(raw))
+	seen := make(map[string]int)
+	for _, r := range raw {
+		var row primaryStatusRow
+		if err := json.Unmarshal(r, &row); err != nil {
+			slog.WarnContext(ctx, "google-ads primary status row would not decode; status left absent", "error", err)
+			return
+		}
+		decoded = append(decoded, row)
+		seen[row.Campaign.ID]++
+	}
+	for _, row := range decoded {
+		i, ok := idx[row.Campaign.ID]
+		if !ok || seen[row.Campaign.ID] != 1 {
+			continue
+		}
+		rows[i].PrimaryStatus = normalisePrimaryStatus(row.Campaign.PrimaryStatus)
+		rows[i].PrimaryStatusReasons = cleanPrimaryStatusReasons(row.Campaign.PrimaryStatusReasons)
+	}
+}
+
+// monitorRowIndex maps the canonical campaign id of each row keep accepts to its index, and
+// returns those ids sorted for a GAQL IN list. Only canonicalCampaignID ids reach the list.
+func monitorRowIndex(rows []AccountCampaignRow, keep func(AccountCampaignRow) bool) (map[string]int, []string) {
+	idx := make(map[string]int)
+	ids := make([]string, 0)
+	for i, r := range rows {
+		if keep(r) && canonicalCampaignID(r.CampaignID) != "" {
+			if _, dup := idx[r.CampaignID]; !dup {
+				idx[r.CampaignID] = i
+				ids = append(ids, r.CampaignID)
+			}
+		}
+	}
+	sort.Strings(ids)
+	return idx, ids
 }
 
 // searchImpressionShareRow is one row of readSearchImpressionShare's query. The three metrics are
@@ -348,35 +439,28 @@ type searchImpressionShareRow struct {
 // SEARCH campaigns rows already holds (by id, as Google returned them), over the same window, so
 // it reads nothing the monitor read did not, and makes no request at all when rows holds none.
 //
-// Best effort: the shares are an addition to the monitor, not what it is for, so a failed or
+// Bounded by enrichmentContext, so a stall cannot use up the deadline the account totals read
+// shares with it. Best effort: the shares are an addition to the monitor, not what it is for, so a failed or
 // unreadable read logs a warning and leaves every share nil (not measured) rather than failing
 // the monitor. A campaign Google returns more than one row for keeps nil too: a share cannot be
 // summed across rows, and one row's figure would be a guess about which. A value outside 0–1 is
 // dropped as not a share.
 func (c *Client) readSearchImpressionShare(ctx context.Context, customerID, startDate, endDate string, rows []AccountCampaignRow) {
-	idx := make(map[string]int)
-	ids := make([]string, 0)
-	for i, r := range rows {
-		if r.IsSearchChannel && canonicalCampaignID(r.CampaignID) != "" {
-			if _, dup := idx[r.CampaignID]; !dup {
-				idx[r.CampaignID] = i
-				ids = append(ids, r.CampaignID)
-			}
-		}
-	}
+	idx, ids := monitorRowIndex(rows, func(r AccountCampaignRow) bool { return r.IsSearchChannel })
 	if len(ids) == 0 {
 		return
 	}
-	sort.Strings(ids)
+	qctx, cancel := enrichmentContext(ctx)
+	defer cancel()
 	query := fmt.Sprintf(
 		"SELECT campaign.id, metrics.search_impression_share, metrics.search_budget_lost_impression_share, "+
 			"metrics.search_rank_lost_impression_share FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' "+
 			"AND campaign.advertising_channel_type = 'SEARCH' AND campaign.id IN (%s)",
 		startDate, endDate, strings.Join(ids, ", "),
 	)
-	raw, err := c.gaqlSearchForCustomer(ctx, customerID, query)
+	raw, err := c.gaqlSearchForCustomer(qctx, customerID, query)
 	if err != nil {
-		slog.WarnContext(ctx, "google-ads search impression share read failed; shares left absent", "error", err)
+		slog.WarnContext(ctx, "google-ads search impression share read failed; shares left absent", "error", err, "campaigns", len(ids))
 		return
 	}
 	decoded := make([]searchImpressionShareRow, 0, len(raw))
@@ -441,14 +525,12 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 		currency := monitorCurrencyField(row.Customer.CurrencyCode)
 		if !ok {
 			existing = &AccountCampaignRow{
-				CampaignID:           id,
-				Name:                 row.Campaign.Name,
-				Status:               row.Campaign.Status,
-				PrimaryStatus:        normalisePrimaryStatus(row.Campaign.PrimaryStatus),
-				PrimaryStatusReasons: cleanPrimaryStatusReasons(row.Campaign.PrimaryStatusReasons),
-				IsSearchChannel:      row.Campaign.AdvertisingChannelType == "SEARCH",
-				BudgetDailyUSD:       budgetUSD,
-				CurrencyCode:         currency,
+				CampaignID:      id,
+				Name:            row.Campaign.Name,
+				Status:          row.Campaign.Status,
+				IsSearchChannel: row.Campaign.AdvertisingChannelType == "SEARCH",
+				BudgetDailyUSD:  budgetUSD,
+				CurrencyCode:    currency,
 			}
 			byID[id] = existing
 			order = append(order, id)

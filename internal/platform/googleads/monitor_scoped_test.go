@@ -16,10 +16,10 @@ import (
 
 // scopedMonitorServer answers the metrics query (the one with a segments.date window) with
 // metricsBody and the attribute-only query with attributesBody, recording every query it saw
-// except the Search impression share query (#817): the tests here count the metrics and attribute
-// queries. TestListAccountCampaignsIn_ReadsSearchImpressionShare (monitor_status_test.go) covers
+// except the two optional enrichment queries — Search impression share (#817) and primary status
+// (#814): the tests here count the metrics and attribute queries. TestListAccountCampaignsIn_ReadsSearchImpressionShare (monitor_status_test.go) covers
 // the share query on this scoped path, and TestListAccountCampaigns_ReadsSearchImpressionShareSeparately
-// on the account path.
+// on the account path; monitor_status_test.go also covers the primary status query.
 func scopedMonitorServer(t *testing.T, metricsBody, attributesBody string) (*Client, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -33,7 +33,7 @@ func scopedMonitorServer(t *testing.T, metricsBody, attributesBody string) (*Cli
 		}
 		_ = json.Unmarshal(b, &req)
 		mu.Lock()
-		if !strings.Contains(req.Query, "metrics.search_impression_share") {
+		if !strings.Contains(req.Query, "metrics.search_impression_share") && !strings.Contains(req.Query, "campaign.primary_status") {
 			queries = append(queries, req.Query)
 		}
 		mu.Unlock()
