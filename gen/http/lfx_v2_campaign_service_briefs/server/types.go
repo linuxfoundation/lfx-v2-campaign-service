@@ -6759,6 +6759,15 @@ type AdStrengthAdResponseBody struct {
 	// Google's own suggestions for raising the rating, in Google's order and
 	// wording (at most 20). Empty when it has none.
 	ActionItems []string `form:"action_items" json:"action_items" xml:"action_items"`
+	// Google's policy approval of the ad (#814):
+	// ad_group_ad.policy_summary.approval_status. DISAPPROVED ads do not serve;
+	// APPROVED_LIMITED serve with limits. A value outside this list is reported as
+	// UNKNOWN. ABSENT when Google returned none.
+	ApprovalStatus *string `form:"approval_status,omitempty" json:"approval_status,omitempty" xml:"approval_status,omitempty"`
+	// Where Google's policy review of the ad stands (#814):
+	// ad_group_ad.policy_summary.review_status. A value outside this list is
+	// reported as UNKNOWN. ABSENT when Google returned none.
+	ReviewStatus *string `form:"review_status,omitempty" json:"review_status,omitempty" xml:"review_status,omitempty"`
 }
 
 // AdStrengthAssetGroupResponseBody is used to define fields on response body

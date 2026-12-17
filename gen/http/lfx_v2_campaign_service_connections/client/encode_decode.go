@@ -20223,28 +20223,39 @@ func unmarshalHubspotCampaignResponseBodyToLfxv2campaignserviceconnectionsHubspo
 // *AccountMonitorCampaignResponseBody.
 func unmarshalAccountMonitorCampaignResponseBodyToLfxv2campaignserviceconnectionsAccountMonitorCampaign(v *AccountMonitorCampaignResponseBody) *lfxv2campaignserviceconnections.AccountMonitorCampaign {
 	res := &lfxv2campaignserviceconnections.AccountMonitorCampaign{
-		PlatformCampaignID: *v.PlatformCampaignID,
-		Name:               *v.Name,
-		Status:             *v.Status,
-		Spend:              *v.Spend,
-		Impressions:        *v.Impressions,
-		Clicks:             *v.Clicks,
-		Ctr:                *v.Ctr,
-		Conversions:        v.Conversions,
-		BudgetDay:          *v.BudgetDay,
-		TotalBudget:        *v.TotalBudget,
-		StartDate:          *v.StartDate,
-		EndDate:            *v.EndDate,
-		PacingUnknown:      *v.PacingUnknown,
-		IsSearchChannel:    *v.IsSearchChannel,
-		FetchFailed:        *v.FetchFailed,
-		PacingPct:          *v.PacingPct,
-		PacingLabel:        *v.PacingLabel,
-		CampaignURL:        v.CampaignURL,
-		CreativeCount:      v.CreativeCount,
-		Leads:              v.Leads,
-		LeadFormOpens:      v.LeadFormOpens,
-		RecordedProjectID:  v.RecordedProjectID,
+		PlatformCampaignID:              *v.PlatformCampaignID,
+		Name:                            *v.Name,
+		Status:                          *v.Status,
+		Spend:                           *v.Spend,
+		Impressions:                     *v.Impressions,
+		Clicks:                          *v.Clicks,
+		Ctr:                             *v.Ctr,
+		Conversions:                     v.Conversions,
+		BudgetDay:                       *v.BudgetDay,
+		TotalBudget:                     *v.TotalBudget,
+		StartDate:                       *v.StartDate,
+		EndDate:                         *v.EndDate,
+		PacingUnknown:                   *v.PacingUnknown,
+		IsSearchChannel:                 *v.IsSearchChannel,
+		FetchFailed:                     *v.FetchFailed,
+		PacingPct:                       *v.PacingPct,
+		PacingLabel:                     *v.PacingLabel,
+		CampaignURL:                     v.CampaignURL,
+		CreativeCount:                   v.CreativeCount,
+		Leads:                           v.Leads,
+		LeadFormOpens:                   v.LeadFormOpens,
+		RecordedProjectID:               v.RecordedProjectID,
+		ConversionValue:                 v.ConversionValue,
+		PrimaryStatus:                   v.PrimaryStatus,
+		SearchImpressionShare:           v.SearchImpressionShare,
+		SearchBudgetLostImpressionShare: v.SearchBudgetLostImpressionShare,
+		SearchRankLostImpressionShare:   v.SearchRankLostImpressionShare,
+	}
+	if v.PrimaryStatusReasons != nil {
+		res.PrimaryStatusReasons = make([]string, len(v.PrimaryStatusReasons))
+		for i, val := range v.PrimaryStatusReasons {
+			res.PrimaryStatusReasons[i] = val
+		}
 	}
 
 	return res
@@ -20276,6 +20287,7 @@ func unmarshalAccountMonitorTotalsResponseBodyToLfxv2campaignserviceconnectionsA
 		Impressions:         *v.Impressions,
 		Clicks:              *v.Clicks,
 		Conversions:         v.Conversions,
+		ConversionValue:     v.ConversionValue,
 		CampaignCount:       *v.CampaignCount,
 		UnmeasuredCampaigns: *v.UnmeasuredCampaigns,
 	}

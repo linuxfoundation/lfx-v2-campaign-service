@@ -2013,6 +2013,14 @@ var AdStrengthAd = Type("ad-strength-ad", func() {
 	Attribute("action_items", ArrayOf(String), "Google's own suggestions for raising the rating, in Google's order and wording (at most 20). Empty when it has none.", func() {
 		Example([]string{"Add more headlines"})
 	})
+	Attribute("approval_status", String, "Google's policy approval of the ad (#814): ad_group_ad.policy_summary.approval_status. DISAPPROVED ads do not serve; APPROVED_LIMITED serve with limits. A value outside this list is reported as UNKNOWN. ABSENT when Google returned none.", func() {
+		Enum("UNSPECIFIED", "UNKNOWN", "DISAPPROVED", "APPROVED_LIMITED", "APPROVED", "AREA_OF_INTEREST_ONLY")
+		Example("APPROVED")
+	})
+	Attribute("review_status", String, "Where Google's policy review of the ad stands (#814): ad_group_ad.policy_summary.review_status. A value outside this list is reported as UNKNOWN. ABSENT when Google returned none.", func() {
+		Enum("UNSPECIFIED", "UNKNOWN", "REVIEW_IN_PROGRESS", "REVIEWED", "UNDER_APPEAL", "ELIGIBLE_MAY_SERVE")
+		Example("REVIEWED")
+	})
 	Required("ad_group_id", "ad_group_name", "ad_id", "ad_type", "status", "action_items")
 })
 

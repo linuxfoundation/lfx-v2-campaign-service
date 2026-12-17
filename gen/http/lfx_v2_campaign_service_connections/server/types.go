@@ -8477,6 +8477,32 @@ type AccountMonitorCampaignResponseBody struct {
 	// no project records it, i.e. it was created outside LFX. Never set on a
 	// project-scoped read, whose rows are all the requesting project's.
 	RecordedProjectID *string `form:"recorded_project_id,omitempty" json:"recorded_project_id,omitempty" xml:"recorded_project_id,omitempty"`
+	// Google Ads only (#818): metrics.conversions_value, the value of the
+	// conversions over the window in the account's currency. ABSENT when not
+	// reported — not a measured 0.
+	ConversionValue *float64 `form:"conversion_value,omitempty" json:"conversion_value,omitempty" xml:"conversion_value,omitempty"`
+	// Google Ads only (#814): campaign.primary_status, Google's verdict on whether
+	// and how the campaign serves. status (campaign.status) is only ever ENABLED,
+	// PAUSED or REMOVED; LIMITED, LEARNING and NOT_ELIGIBLE live here. A value
+	// outside this list is reported as UNKNOWN. Absent when not read.
+	PrimaryStatus *string `form:"primary_status,omitempty" json:"primary_status,omitempty" xml:"primary_status,omitempty"`
+	// Google Ads only (#814): campaign.primary_status_reasons, Google's
+	// CampaignPrimaryStatusReason names, verbatim (e.g. BUDGET_CONSTRAINED,
+	// HAS_ADS_DISAPPROVED). Absent when Google gave none.
+	PrimaryStatusReasons []string `form:"primary_status_reasons,omitempty" json:"primary_status_reasons,omitempty" xml:"primary_status_reasons,omitempty"`
+	// Google Ads Search campaigns only (#817): metrics.search_impression_share
+	// over the window, a fraction 0–1 (Google reports under 10% as 0.0999). Absent
+	// on every other channel and when not reported.
+	SearchImpressionShare *float64 `form:"search_impression_share,omitempty" json:"search_impression_share,omitempty" xml:"search_impression_share,omitempty"`
+	// Google Ads Search campaigns only (#817):
+	// metrics.search_budget_lost_impression_share, the share of eligible
+	// impressions lost to budget, a fraction 0–1. Absent as for
+	// search_impression_share.
+	SearchBudgetLostImpressionShare *float64 `form:"search_budget_lost_impression_share,omitempty" json:"search_budget_lost_impression_share,omitempty" xml:"search_budget_lost_impression_share,omitempty"`
+	// Google Ads Search campaigns only (#817):
+	// metrics.search_rank_lost_impression_share, the share of eligible impressions
+	// lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.
+	SearchRankLostImpressionShare *float64 `form:"search_rank_lost_impression_share,omitempty" json:"search_rank_lost_impression_share,omitempty" xml:"search_rank_lost_impression_share,omitempty"`
 }
 
 // AccountMonitorActionItemResponseBody is used to define fields on response
@@ -8519,6 +8545,11 @@ type AccountMonitorTotalsResponseBody struct {
 	// reported a conversion measurement. With scope=account, over every campaign
 	// on the account that did. ABSENT when none of them did — not a measured 0.
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// Google Ads only (#818): the value of those conversions in the account's
+	// currency, summed over the returned campaigns that reported one; with
+	// scope=account, the account's own figure over every campaign. ABSENT when
+	// none did, and on every other platform — not a measured 0.
+	ConversionValue *float64 `form:"conversion_value,omitempty" json:"conversion_value,omitempty" xml:"conversion_value,omitempty"`
 	// The length of the campaigns array. Without scope it is how many campaigns
 	// the totals sum; with scope=account the delivery totals cover the whole
 	// account and can include campaigns not counted here.

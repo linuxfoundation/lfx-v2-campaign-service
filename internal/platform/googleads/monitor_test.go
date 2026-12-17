@@ -264,7 +264,9 @@ func TestListAccountCampaigns_ReadsCustomerCurrency(t *testing.T) {
 	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		mu.Lock()
-		gotBody = string(b)
+		if gotBody == "" { // the monitor read; a SEARCH row's impression share query follows (#817)
+			gotBody = string(b)
+		}
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"results":[{

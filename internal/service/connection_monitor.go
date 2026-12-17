@@ -117,8 +117,8 @@ func validateMonitorDays(days int) error {
 // not counted: it is about pacing inputs, which nothing here sums.
 func monitorTotals(rows []model.AccountCampaignMetrics) *model.AccountMonitorTotals {
 	t := &model.AccountMonitorTotals{CampaignCount: len(rows)}
-	var conversions float64
-	var measured bool
+	var conversions, value float64
+	var measured, valued bool
 	for _, r := range rows {
 		t.Spend += r.Spend
 		t.Impressions += r.Impressions
@@ -130,6 +130,14 @@ func monitorTotals(rows []model.AccountCampaignMetrics) *model.AccountMonitorTot
 			conversions += *r.Conversions
 			measured = true
 		}
+		if r.ConversionValue != nil {
+			value += *r.ConversionValue
+			valued = true
+		}
+	}
+	// Conversion value (#818) follows the same rule: absent when no row reported one.
+	if valued {
+		t.ConversionValue = &value
 	}
 	// Absent, not zero, when nothing in the sum measured conversions — a total of 0 across
 	// rows that all report "unmeasured" is a claim none of them made. Reddit is the case that
@@ -178,6 +186,18 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 		n := *m.LeadFormOpens
 		c.LeadFormOpens = &n
 	}
+	// #814/#817/#818: Google Ads only, each absent when not read.
+	c.ConversionValue = copyFloatPtr(m.ConversionValue)
+	c.SearchImpressionShare = copyFloatPtr(m.SearchImpressionShare)
+	c.SearchBudgetLostImpressionShare = copyFloatPtr(m.SearchBudgetLostImpressionShare)
+	c.SearchRankLostImpressionShare = copyFloatPtr(m.SearchRankLostImpressionShare)
+	if m.PrimaryStatus != "" {
+		ps := m.PrimaryStatus
+		c.PrimaryStatus = &ps
+	}
+	if len(m.PrimaryStatusReasons) > 0 {
+		c.PrimaryStatusReasons = append([]string(nil), m.PrimaryStatusReasons...)
+	}
 	if m.CampaignURL != "" {
 		url := m.CampaignURL
 		c.CampaignURL = &url
@@ -220,6 +240,15 @@ func toConnAccountMonitorActionItems(items []model.AccountMonitorActionItem) []*
 	return out
 }
 
+// copyFloatPtr is a copy of *v, or nil when v is nil, so the response never aliases the domain row.
+func copyFloatPtr(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
 // toConnAccountMonitorTotals converts the domain totals to the generated response type.
 func toConnAccountMonitorTotals(t *model.AccountMonitorTotals) *conn.AccountMonitorTotals {
 	return &conn.AccountMonitorTotals{
@@ -227,6 +256,7 @@ func toConnAccountMonitorTotals(t *model.AccountMonitorTotals) *conn.AccountMoni
 		Impressions:         t.Impressions,
 		Clicks:              t.Clicks,
 		Conversions:         t.Conversions,
+		ConversionValue:     t.ConversionValue,
 		CampaignCount:       t.CampaignCount,
 		UnmeasuredCampaigns: t.UnmeasuredCampaigns,
 	}
@@ -419,6 +449,9 @@ func buildAccountMonitor(accountID string, days int, rows []model.AccountMonitor
 			c := *account.Conversions
 			totals.Conversions = &c
 		}
+		// The account's own figure replaces the rows' sum, absent when the account read has none
+		// (every platform but Google Ads today, #818): never the listed rows' partial sum.
+		totals.ConversionValue = copyFloatPtr(account.ConversionValue)
 		totals.UnmeasuredCampaigns = account.Unmeasured
 	}
 

@@ -10039,12 +10039,14 @@ func marshalLfxv2campaignservicebriefsKeywordTargetingEntryToKeywordTargetingEnt
 // *lfxv2campaignservicebriefs.AdStrengthAd.
 func marshalLfxv2campaignservicebriefsAdStrengthAdToAdStrengthAdResponseBody(v *lfxv2campaignservicebriefs.AdStrengthAd) *AdStrengthAdResponseBody {
 	res := &AdStrengthAdResponseBody{
-		AdGroupID:   v.AdGroupID,
-		AdGroupName: v.AdGroupName,
-		AdID:        v.AdID,
-		AdType:      v.AdType,
-		Status:      v.Status,
-		AdStrength:  v.AdStrength,
+		AdGroupID:      v.AdGroupID,
+		AdGroupName:    v.AdGroupName,
+		AdID:           v.AdID,
+		AdType:         v.AdType,
+		Status:         v.Status,
+		AdStrength:     v.AdStrength,
+		ApprovalStatus: v.ApprovalStatus,
+		ReviewStatus:   v.ReviewStatus,
 	}
 	if v.ActionItems != nil {
 		res.ActionItems = make([]string, len(v.ActionItems))

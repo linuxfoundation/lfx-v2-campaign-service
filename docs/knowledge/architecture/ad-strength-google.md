@@ -29,8 +29,10 @@ and Google's own suggestions for raising it, for one campaign the caller owns.
   readback reports it, never an empty rating. More than one row, or a foreign one, is a 503.
 - **GAQL:** then two searches, each filtered on `campaign.id IN (<id>)` and on
   `ENABLED`/`PAUSED` status, ordered, `LIMIT 51` (one probe row past the cap of 50):
-  - `FROM ad_group_ad`: `ad_strength` and `action_items`. Covers Search RSA, Display RDA
-    and Demand Gen ads.
+  - `FROM ad_group_ad`: `ad_strength`, `action_items` and, since #814,
+    `policy_summary.approval_status` / `review_status` (returned as `approval_status` /
+    `review_status`, each through its v23 enum with `UNKNOWN` for anything else, absent when
+    Google sent none). Covers Search RSA, Display RDA and Demand Gen ads.
   - `FROM asset_group`: `ad_strength`. Covers Performance Max. It runs for every campaign
     and returns nothing for non-PMax ones.
 - **Strength values:** `ad_strength` passes through Google's `AdStrengthEnum`. A value

@@ -138,6 +138,23 @@ type AccountCampaignMetrics struct {
 	// (linuxfoundation/lfx-self-serve#3020) — a measurement claim nothing behind it could
 	// support.
 	Conversions *float64
+	// ConversionValue is Google Ads only (#818): metrics.conversions_value, the value of
+	// Conversions in the account's currency. nil when the row carried none — absent, never a
+	// fabricated 0 — and on every other platform's rows.
+	ConversionValue *float64
+	// PrimaryStatus and PrimaryStatusReasons are Google Ads only (#814): campaign.primary_status
+	// (CampaignPrimaryStatusEnum: ELIGIBLE, LIMITED, LEARNING, ...) and its reasons, verbatim.
+	// Status holds campaign.status, which is only ever ENABLED, PAUSED or REMOVED; whether Google
+	// is limiting delivery is said here (#815). "" / nil when not read.
+	PrimaryStatus        string
+	PrimaryStatusReasons []string
+	// SearchImpressionShare, SearchBudgetLostImpressionShare and SearchRankLostImpressionShare
+	// are Google Ads Search campaigns only (#817): the metrics.search_* impression shares over
+	// the window, as fractions 0–1. nil when not measured: any non-Search channel, any other
+	// platform, or a share Google did not report.
+	SearchImpressionShare           *float64
+	SearchBudgetLostImpressionShare *float64
+	SearchRankLostImpressionShare   *float64
 	// BudgetDay is the daily budget in the account's currency, 0 when the campaign has none
 	// (e.g. a LinkedIn/Meta campaign funded by TotalBudget instead).
 	BudgetDay float64
@@ -286,8 +303,11 @@ type AccountMonitorTotals struct {
 	// linuxfoundation/lfx-self-serve#3020 its rows carry nil rather than a hardcoded 0, so a
 	// float64 here would rebuild at the aggregate exactly the false measurement that fix
 	// removed from every row.
-	Conversions   *float64
-	CampaignCount int
+	Conversions *float64
+	// ConversionValue is the summed value of the rows' conversions (#818), nil when no row in the
+	// sum reported one — for the same reason Conversions is a pointer.
+	ConversionValue *float64
+	CampaignCount   int
 	// UnmeasuredCampaigns is how many of the CampaignCount rows are FetchFailed (#218). The sums
 	// above include those rows at whatever they carry — zero, or partial delivery, for a row whose
 	// metrics could not be fully read — so a non-zero count says the totals may understate the
@@ -372,6 +392,9 @@ type AccountDeliveryTotals struct {
 	// Conversions is nil when no campaign in the sum reported a conversion measurement, as
 	// AccountMonitorTotals.Conversions is.
 	Conversions *float64
+	// ConversionValue is the value of those conversions in the account's currency (#818), nil when
+	// no campaign in the sum reported one. Google Ads only for now; nil on every other platform.
+	ConversionValue *float64
 	// Unmeasured counts the campaigns whose delivery the sums above could not fully read (a row
 	// the platform returned that would not parse). Non-zero means the totals may understate the
 	// account.
@@ -395,6 +418,16 @@ func (t *AccountDeliveryTotals) Add(spend float64, impressions, clicks int64, co
 		}
 		*t.Conversions += *conversions
 	}
+}
+
+// AddConversionValue folds one campaign's conversion value into t.ConversionValue, which stays nil
+// until a value is added.
+func (t *AccountDeliveryTotals) AddConversionValue(v float64) {
+	if t.ConversionValue == nil {
+		z := 0.0
+		t.ConversionValue = &z
+	}
+	*t.ConversionValue += v
 }
 
 // NormalizeCurrencyCode returns code when it is shaped like an ISO 4217 alphabetic code — exactly
