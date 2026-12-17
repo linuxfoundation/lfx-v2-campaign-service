@@ -4231,6 +4231,19 @@ mutate records zero rather than nothing, also deliberately: links may exist, thi
 they do, and the safe reading of "cannot say" is the UI rather than a claimed launch. PAUSE is
 untouched by all of it — refusing to pause is refusing to stop spend.
 
+**Display and Demand Gen are refused without location targeting (#812).** Once the serving gate
+passes, `googleAdsGeoActivationGate` (`googleads_activation_geo.go`) refuses ACTIVATE on these two
+channels when the row shows the campaign would serve wherever the ad account allows. It reads two
+recorded facts: what the create ASKED for, from `ConfigSnapshot`'s `geoTargets` and
+`proximityTargets` (exclusions alone do not bound a campaign), and what it CREATED, from the
+`Result`'s location criterion ids at campaign or ad-group level. No positive target asked refuses;
+targets asked with no criterion recorded refuses (the geo step failed or was unconfirmed). **Not
+recorded is not none:** `googleAdsConfig` carries no `omitempty`, so every snapshot written since
+geo targeting existed (#139) holds the `geoTargets` key; a snapshot without it (a Demand Gen row
+from before #139, or a config a caller wrote through UpdateCampaign) activates as before, because
+its locations may have been set in the Google Ads UI. The create path adds the matching warning as
+a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already wrote on all.
+
 ### Microsoft, Meta, Reddit and X adopters (LFXV2-2665)
 
 (Binding: one upstream campaign binds one live brief, enforced by per-provider unique indexes —

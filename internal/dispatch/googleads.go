@@ -1423,6 +1423,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 			"channel", channel,
 		)
 	}
+	// On Display and Demand Gen the warning is also a step line the operator sees (#812),
+	// because ACTIVATE is refused there for the same reason (googleAdsGeoActivationGate).
+	if result != nil && result.CampaignID != "" {
+		if step := googleAdsNoGeoStep(channel, cfg); step != "" {
+			result.Steps = append(result.Steps, step)
+		}
+	}
 
 	if cerr != nil {
 		if result == nil {
@@ -3104,6 +3111,12 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 	assetGroupID, assetGroupLinks := googleAdsToggleAssetGroup(campaign)
 	if gaStatus == googleads.StatusEnabled {
 		if gErr := googleAdsActivationGate(campaign, targets, keywordsProvisioned, assetGroupID, assetGroupLinks); gErr != nil {
+			return gErr
+		}
+		// Display and Demand Gen with no location targeting would spend worldwide (#812).
+		// After the serving gate, so an unprovisioned or adopted row keeps the message that
+		// names its real problem.
+		if gErr := googleAdsGeoActivationGate(campaign); gErr != nil {
 			return gErr
 		}
 	}

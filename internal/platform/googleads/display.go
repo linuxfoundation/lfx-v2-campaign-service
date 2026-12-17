@@ -286,6 +286,10 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		steps = append(steps, goalStep)
 		res.Steps = steps
 	}
+	if warn := displayAccountGoalsStep(pf.bidding); warn != "" {
+		steps = append(steps, warn)
+		res.Steps = steps
+	}
 
 	// Step 3: geo. CAMPAIGN-level here, like Search, Performance Max and Video — so
 	// this is the campaign call, not Demand Gen's ad-group one, and proximity targeting
@@ -550,6 +554,22 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 // conditional for the reason its four siblings give: an operator who reads "campaign
 // created" and believes it is ready will un-pause a campaign that cannot serve, and a
 // Display campaign with no ad is exactly that campaign.
+// displayAccountGoalsStep is the step line for a Display campaign that bids toward conversions
+// with no conversion action named (#813), or "" otherwise. Such a campaign inherits the AD
+// ACCOUNT's conversion goals (applyCampaignConversionGoal does nothing without actions), and on a
+// shared account those are every foundation's goals, so it optimises toward conversions this
+// event never sees.
+//
+// A warning, not a refusal: Display defaults to maximize conversions and the self-serve event
+// brief seeds that strategy for everyone, but only seeds a conversion action for marketing ops.
+// Refusing here would fail every Display create by any other campaign manager.
+func displayAccountGoalsStep(plan biddingPlan) string {
+	if !plan.biddingOptimizesConversions() || len(plan.conversionActions) > 0 {
+		return ""
+	}
+	return fmt.Sprintf("Warning: bidding is %s with no conversion action set, so this campaign bids toward the ad account's own conversion goals, which other projects share — set this event's conversion action on the campaign in Google Ads before enabling it, or recreate it with one", plan.describe())
+}
+
 func displayClosingStep(hasGeo, hasAd bool) string {
 	switch {
 	case hasGeo && hasAd:
