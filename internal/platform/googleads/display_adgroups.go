@@ -84,6 +84,46 @@ type displayGroupPlan struct {
 	creative  displayCreativePlan
 }
 
+// displaySingleGroupName is the single Display ad group's name: the caller's
+// DisplayAdGroupName when set (#810), composed as a named group's label is (namedAdGroupName:
+// the label alone on a convention-named campaign, `<base> | <label>` otherwise), else
+// displayAdGroupName. Self-serve sends its Targeting choice here, as it does for Demand Gen
+// (demandGenSingleGroupName, which this mirrors). Pure, and run in preflightCampaignInput, so
+// every refusal lands before the budget mutate.
+//
+// The default is length-checked too, when a Display campaign will create it (no
+// DisplayAdGroups, #809): the campaign name's own check does not cover it, because on a
+// convention-named campaign (#697) the campaign is named from NameBase while this group is
+// still named from EventName, so a long EventName passed preflight and failed at
+// `adGroups:mutate` after the budget and campaign existed. Other channels and named lists
+// never create it; a named list's own names are checked in validateDisplayAdGroups.
+func displaySingleGroupName(kind string, in CampaignInput) (string, error) {
+	if in.DisplayAdGroupName == "" {
+		name := displayAdGroupName(in)
+		if kind == campaignKindDisplay && len(in.DisplayAdGroups) == 0 {
+			if err := namedAdGroupNameTooLong(1, name, adGroupBaseFieldsEventName); err != nil {
+				return "", fmt.Errorf("google-ads: default Display %w", err)
+			}
+		}
+		return name, nil
+	}
+	if kind != campaignKindDisplay {
+		return "", fmt.Errorf("google-ads: DisplayAdGroupName is not supported on %s; omit it", kind)
+	}
+	if len(in.DisplayAdGroups) > 0 {
+		return "", fmt.Errorf("google-ads: DisplayAdGroupName names the single Display ad group, which DisplayAdGroups replaces; omit it and name each ad group instead")
+	}
+	label := sanitizeNamePart(in.DisplayAdGroupName)
+	if label == "" {
+		return "", fmt.Errorf("google-ads: DisplayAdGroupName must not be blank; omit it for the default name")
+	}
+	name := namedAdGroupName(in, displayAdGroupName(in), label)
+	if err := namedAdGroupNameTooLong(1, name, namedAdGroupBaseFields(in, adGroupBaseFieldsEventName)); err != nil {
+		return "", fmt.Errorf("google-ads: DisplayAdGroupName: Display %w", err)
+	}
+	return name, nil
+}
+
 // validateDisplayAdGroups resolves the groups the Display cascade creates. base is the
 // single group the campaign-level fields describe; it is the whole answer when the list is
 // absent. campaignExcluded is the validated campaign-level exclusion list. Pure, and run in
