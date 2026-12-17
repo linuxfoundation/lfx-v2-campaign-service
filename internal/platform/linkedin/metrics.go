@@ -148,11 +148,13 @@ type AdAnalyticsElement struct {
 	Impressions int64 `json:"impressions"`
 	// Clicks is the number of times the ad was clicked.
 	Clicks int64 `json:"clicks"`
-	// CostInUsd is the spend in decimal USD (e.g. 25.50 for $25.50). LinkedIn's
-	// Ad Analytics API returns this as a JSON string representing a BigDecimal,
-	// parsed after decode by costInUsdToMicros into int64 micros. This is always USD,
-	// regardless of the ad account's billing currency configuration.
-	CostInUsd *string `json:"costInUsd"`
+	// CostInLocalCurrency is the spend in decimal units of the ad account's own currency (e.g.
+	// 25.50), the currency its budgets and bids are in and the one the account monitor reads
+	// (#821). LinkedIn's Ad Analytics API returns it as a JSON string representing a BigDecimal,
+	// parsed after decode by costInUsdToMicros (a plain decimal parser despite its name) into
+	// int64 micros. The currency code is not in the analytics response; the dispatcher reads it
+	// from the ad account (Client.AccountCurrency).
+	CostInLocalCurrency *string `json:"costInLocalCurrency"`
 	// ExternalWebsiteConversions is the total number of times users took a desired action
 	// after clicking on or seeing the ad, per LinkedIn's Ads Reporting metrics schema, which
 	// types it `long` with default "0". It covers both post-click and post-view conversions
@@ -166,6 +168,11 @@ type AdAnalyticsElement struct {
 	// was not requested / not returned", and reporting the second as 0 would flag a
 	// converting campaign as dead. Nil propagates that uncertainty to the caller instead.
 	ExternalWebsiteConversions *int64 `json:"externalWebsiteConversions"`
+	// OneClickLeads and OneClickLeadFormOpens are lead gen form submissions and form opens
+	// (#820), typed `long` in the Ads Reporting schema. Pointers for the reason
+	// ExternalWebsiteConversions is one: an absent value is not a measured zero.
+	OneClickLeads         *int64 `json:"oneClickLeads"`
+	OneClickLeadFormOpens *int64 `json:"oneClickLeadFormOpens"`
 }
 
 // AdAnalyticsResponse is the JSON response from LinkedIn's Ad Analytics endpoint.
@@ -192,9 +199,10 @@ type AdAnalyticsResponse struct {
 // The returned CampaignMetrics contains:
 //   - Impressions: number of times the ad was displayed
 //   - Clicks: number of times the ad was clicked
-//   - CostMicros: spend in micros of USD (the Ad Analytics API returns costInUsd
-//     which is always in USD regardless of the ad account's billing currency
-//     configuration)
+//   - CostMicros: spend in micros of the ad account's own currency (costInLocalCurrency,
+//     #821); the dispatcher names the currency
+//   - Leads / LeadFormOpens: oneClickLeads / oneClickLeadFormOpens (#820), published only
+//     when every element carried the metric
 //   - Ctr: clicks/impressions (0 when impressions is 0)
 func (c *Client) GetCampaignMetrics(ctx context.Context, accountID, campaignID string, window model.MetricsWindow) (*model.CampaignMetrics, error) {
 	if campaignID == "" {
@@ -259,9 +267,11 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, accountID, campaignID s
 	var conversions int64
 	var conversionsMeasured bool
 	conversionsIncomplete := false
+	leads := newLeadCounter()
+	leadFormOpens := newLeadCounter()
 	for _, elem := range *resp.Elements {
 		// Reject negative counts and check the running sum before adding, the same
-		// guard costInUsd's aggregation applies below: two individually valid int64
+		// guard the cost aggregation applies below: two individually valid int64
 		// counts can still overflow the sum, and a negative element would silently
 		// understate it instead of failing the read.
 		if elem.Impressions < 0 || elem.Clicks < 0 {
@@ -332,26 +342,32 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, accountID, campaignID s
 			conversions += conv
 			conversionsMeasured = true
 		}
-		if elem.CostInUsd != nil {
-			// LinkedIn's Ad Analytics API returns costInUsd as a BigDecimal serialized as a
+		if err := leads.add(elem.OneClickLeads); err != nil {
+			return nil, fmt.Errorf("get campaign metrics: oneClickLeads: %w", err)
+		}
+		if err := leadFormOpens.add(elem.OneClickLeadFormOpens); err != nil {
+			return nil, fmt.Errorf("get campaign metrics: oneClickLeadFormOpens: %w", err)
+		}
+		if elem.CostInLocalCurrency != nil {
+			// LinkedIn's Ad Analytics API returns costInLocalCurrency as a BigDecimal serialized as a
 			// JSON string. A present but malformed/non-finite/negative/overflowing value
 			// must fail the read, not be silently dropped: dropping it returns 200 with
 			// understated spend while impressions/clicks still report normally, which looks
 			// like a real (if low) cost rather than a decode failure.
-			micros, err := costInUsdToMicros(*elem.CostInUsd)
+			micros, err := costInUsdToMicros(*elem.CostInLocalCurrency)
 			if err != nil {
-				// The raw costInUsd value is deliberately NOT interpolated here. This error
+				// The raw costInLocalCurrency value is deliberately NOT interpolated here. This error
 				// propagates to BriefService.GetCampaignMetrics's default branch, which logs it,
 				// so echoing unvalidated response content into the message would put it in the
 				// server log -- the same pattern 1db44ee removed from the adAnalytics apiError
 				// on this branch. The sibling count guards below are already value-free.
-				return nil, fmt.Errorf("get campaign metrics: parse costInUsd: %w", err)
+				return nil, fmt.Errorf("get campaign metrics: parse costInLocalCurrency: %w", err)
 			}
 			// Each micros value individually fits int64 (costInUsdToMicros rejects an
 			// overflowing single value), but the running SUM across elements can still
 			// overflow — reject rather than silently wrap into a negative CostMicros.
 			if micros > math.MaxInt64-metrics.CostMicros {
-				return nil, fmt.Errorf("get campaign metrics: aggregate costInUsd overflows int64 micros")
+				return nil, fmt.Errorf("get campaign metrics: aggregate costInLocalCurrency overflows int64 micros")
 			}
 			metrics.CostMicros += micros
 		}
@@ -388,10 +404,52 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, accountID, campaignID s
 		metrics.Ctr = float64(metrics.Clicks) / float64(metrics.Impressions)
 	}
 
+	metrics.Leads = leads.total()
+	metrics.LeadFormOpens = leadFormOpens.total()
+
 	metrics.CampaignID = campaignID
 	metrics.Window = window
 
 	return &metrics, nil
+}
+
+// leadCounter sums one lead metric (oneClickLeads or oneClickLeadFormOpens, #820) across a
+// response's elements. The total is published only when EVERY element carried the metric, for
+// the reason conversions are: one omission makes any sum a partial count, and a partial count
+// would read as a measurement.
+type leadCounter struct {
+	sum      int64
+	measured bool
+	omitted  bool
+}
+
+func newLeadCounter() *leadCounter { return &leadCounter{} }
+
+// add folds one element's value. A negative value, or a sum that overflows, fails the read
+// rather than being published.
+func (l *leadCounter) add(v *int64) error {
+	if v == nil {
+		l.omitted = true
+		return nil
+	}
+	if *v < 0 {
+		return errors.New("negative count in response element")
+	}
+	if *v > math.MaxInt64-l.sum {
+		return errors.New("aggregate overflows int64")
+	}
+	l.sum += *v
+	l.measured = true
+	return nil
+}
+
+// total is the sum, or nil when any element omitted the metric or none carried it.
+func (l *leadCounter) total() *int64 {
+	if !l.measured || l.omitted {
+		return nil
+	}
+	v := l.sum
+	return &v
 }
 
 // costInUsdToMicros parses a LinkedIn Ad Analytics costInUsd decimal string (e.g.
@@ -527,8 +585,9 @@ func (c *Client) makeAdAnalyticsRequest(ctx context.Context, accountID, campaign
 		// externalWebsiteConversions must be named explicitly: LinkedIn's Ad Analytics finder
 		// returns only impressions and clicks when `fields` is omitted, and omitting a metric
 		// from this list makes it absent from the response rather than zero. The finder
-		// accepts up to 20 metrics, so this is well inside the limit.
-		"&fields=impressions,clicks,costInUsd,externalWebsiteConversions"
+		// accepts up to 20 metrics, so this is well inside the limit. costInLocalCurrency, not
+		// costInUsd: the account monitor and the audience read report the same unit (#821).
+		"&fields=impressions,clicks,costInLocalCurrency,externalWebsiteConversions,oneClickLeads,oneClickLeadFormOpens"
 	u.RawQuery = rawQuery
 
 	idempotent := true // GET is always retried on 429, same as doRequest's SAFE-method rule.

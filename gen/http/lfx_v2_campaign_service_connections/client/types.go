@@ -1102,6 +1102,11 @@ type GetLinkedinAdsAudienceResponseBody struct {
 	Buckets []*LinkedinAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
 	// How many buckets are in `buckets`, across all dimensions.
 	BucketCount *int `form:"bucket_count,omitempty" json:"bucket_count,omitempty" xml:"bucket_count,omitempty"`
+	// ISO 4217 currency of the ad account that cost_micros is denominated in, read
+	// from the ad account (#821). ABSENT when LinkedIn was not contacted (the
+	// project has no LinkedIn campaigns of its own) or the account's currency
+	// could not be read.
+	AccountCurrency *string `form:"account_currency,omitempty" json:"account_currency,omitempty" xml:"account_currency,omitempty"`
 	// Always true: LinkedIn documents professional-demographic metrics as
 	// APPROXIMATE (privacy protection), privacy-thresholded (values under 3 events
 	// dropped, values for ads reaching too few members withheld, top 100 values
@@ -8086,8 +8091,9 @@ type LinkedinAdsAudienceBucketResponseBody struct {
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
 	// Clicks over the window — APPROXIMATE
 	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
-	// Spend over the window in micro-units of USD (LinkedIn's costInUsd times
-	// 10^6, the same unit the LinkedIn campaign metrics read reports) —
+	// Spend over the window in micro-units of the ad account's own currency
+	// (LinkedIn's costInLocalCurrency times 10^6, see account_currency; the same
+	// unit the LinkedIn campaign metrics read and account monitor report, #821) —
 	// APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a
 	// demographic pivot.
 	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
@@ -8452,6 +8458,20 @@ type AccountMonitorCampaignResponseBody struct {
 	PacingLabel *string `form:"pacing_label,omitempty" json:"pacing_label,omitempty" xml:"pacing_label,omitempty"`
 	// Google Ads only: direct link to the campaign in the Google Ads UI.
 	CampaignURL *string `form:"campaign_url,omitempty" json:"campaign_url,omitempty" xml:"campaign_url,omitempty"`
+	// LinkedIn Ads only: how many creatives the campaign holds, any status (#819).
+	// Read only for an ACTIVE campaign, and only where the deployment enables the
+	// creative read; ABSENT when it was not read or the read failed (a PAUSED
+	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
+	// raises the HIGH "No ad creatives" action item.
+	CreativeCount *int `form:"creative_count,omitempty" json:"creative_count,omitempty" xml:"creative_count,omitempty"`
+	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
+	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
+	// campaign, including a campaign with no activity in the window — not a
+	// measured 0.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
+	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a
@@ -14787,9 +14807,10 @@ func NewGetTwitterAdsAudienceUnauthorized(body *GetTwitterAdsAudienceUnauthorize
 // endpoint result from a HTTP "OK" response.
 func NewGetLinkedinAdsAudienceLinkedinAdsAudienceOK(body *GetLinkedinAdsAudienceResponseBody) *lfxv2campaignserviceconnections.LinkedinAdsAudience {
 	v := &lfxv2campaignserviceconnections.LinkedinAdsAudience{
-		Window:      *body.Window,
-		BucketCount: *body.BucketCount,
-		Approximate: *body.Approximate,
+		Window:          *body.Window,
+		BucketCount:     *body.BucketCount,
+		AccountCurrency: body.AccountCurrency,
+		Approximate:     *body.Approximate,
 	}
 	v.Buckets = make([]*lfxv2campaignserviceconnections.LinkedinAdsAudienceBucket, len(body.Buckets))
 	for i, val := range body.Buckets {
@@ -19211,6 +19232,9 @@ func ValidateGetLinkedinAdsAudienceResponseBody(body *GetLinkedinAdsAudienceResp
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	if body.AccountCurrency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.account_currency", *body.AccountCurrency, "^[A-Z]{3}$"))
 	}
 	return
 }
@@ -28974,6 +28998,21 @@ func ValidateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.pacing_label", *body.PacingLabel, []any{"normal", "underspending", "constrained", "overspending"}))
 		}
 	}
+	if body.CreativeCount != nil {
+		if *body.CreativeCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.creative_count", *body.CreativeCount, 0, true))
+		}
+	}
+	if body.Leads != nil {
+		if *body.Leads < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.leads", *body.Leads, 0, true))
+		}
+	}
+	if body.LeadFormOpens != nil {
+		if *body.LeadFormOpens < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
 	return
 }
 
@@ -29031,6 +29070,21 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 	if body.PacingLabel != nil {
 		if !(*body.PacingLabel == "normal" || *body.PacingLabel == "underspending" || *body.PacingLabel == "constrained" || *body.PacingLabel == "overspending") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".pacing_label", *body.PacingLabel, []any{"normal", "underspending", "constrained", "overspending"}))
+		}
+	}
+	if body.CreativeCount != nil {
+		if *body.CreativeCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".creative_count", *body.CreativeCount, 0, true))
+		}
+	}
+	if body.Leads != nil {
+		if *body.Leads < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".leads", *body.Leads, 0, true))
+		}
+	}
+	if body.LeadFormOpens != nil {
+		if *body.LeadFormOpens < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".lead_form_opens", *body.LeadFormOpens, 0, true))
 		}
 	}
 	return

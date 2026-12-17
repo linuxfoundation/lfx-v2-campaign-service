@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -375,8 +376,11 @@ func sendOnce(ctx context.Context) bool {
 }
 
 // UpdateCampaignUnitCost sets the campaign's unitCost.amount via PARTIAL_UPDATE. It writes the
-// AMOUNT only (with currencyCode USD); the caller is responsible for having established
-// ManualCPC and a USD campaign — this function writes what it is told.
+// AMOUNT only, with currencyCode = currency: the currency the campaign already bids in, which is
+// its ad account's (#821). It used to send "USD" whatever the account, which would redenominate a
+// bid on a non-USD account. The caller is responsible for having established ManualCPC and read
+// the campaign's currency — this function writes what it is told. currency must be an ISO 4217
+// code (three upper-case letters) and is refused before anything is sent otherwise.
 //
 // wire must be the string ValidateBidAmount produced; it is re-validated here, because this
 // method is exported and "every caller validated first" would otherwise be a convention.
@@ -384,9 +388,12 @@ func sendOnce(ctx context.Context) bool {
 // Errors are returned for the caller to classify with IsOutcomeUnconfirmed: a transport failure,
 // 3xx, 429, 5xx or mutating 401 may have applied the bid. A PARTIAL_UPDATE returns no body, so
 // the 2xx IS the confirmation (see UpdateCampaignBudget).
-func (c *Client) UpdateCampaignUnitCost(ctx context.Context, campaignID, wire string) error {
+func (c *Client) UpdateCampaignUnitCost(ctx context.Context, campaignID, wire, currency string) error {
 	if err := c.validateCredentialShape(); err != nil {
 		return err
+	}
+	if model.NormalizeCurrencyCode(currency) == "" {
+		return fmt.Errorf("linkedin: bid currency %q is not an ISO 4217 code", currency)
 	}
 	if err := ValidateCampaignID(campaignID); err != nil {
 		return err
@@ -407,7 +414,7 @@ func (c *Client) UpdateCampaignUnitCost(ctx context.Context, campaignID, wire st
 	}
 	path := fmt.Sprintf("adAccounts/%s/adCampaigns/%s", accountID, campaignID)
 	body := map[string]any{"patch": map[string]any{"$set": map[string]any{
-		"unitCost": map[string]any{"amount": wire, "currencyCode": "USD"},
+		"unitCost": map[string]any{"amount": wire, "currencyCode": currency},
 	}}}
 	headers := map[string]string{"X-Restli-Method": "PARTIAL_UPDATE"}
 	if _, err := c.doRequest(withSendOnce(ctx), http.MethodPost, path, body, nil, headers, true); err != nil {

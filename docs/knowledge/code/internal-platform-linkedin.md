@@ -571,7 +571,10 @@ LinkedIn instead applies an objective-based automated default is unverified live
 decides on the REPORTED value. `ValidateBidAmount` returns the USD wire string at whole cents
 (the two-decimal wire form parsed back must EQUAL the requested float — no tolerance — so a
 sub-cent amount is refused, never rounded; ≤ 1,000,000). `UpdateCampaignUnitCost` re-runs it,
-then sends one PARTIAL_UPDATE `$set unitCost {amount, USD}` under `withSendOnce`, the context
+then sends one PARTIAL_UPDATE `$set unitCost {amount, currencyCode}` under `withSendOnce`, where
+the currency is the one the caller read off the campaign's current `unitCost` — its ad account's
+(#821; it was always `USD`, and the dispatcher refused every other currency) — refused before
+sending unless it is three upper-case letters, the context
 opt-out that stops `doRequest` retrying a PARTIAL_UPDATE 429 — so a throttle returns as the 429
 itself, which `createOutcomeAmbiguous` classifies unconfirmed (the budget write keeps its retry).
 A definite 400 becomes `ErrBidAmountInvalid` only via `bidAmountRefused`: the FULL body
@@ -673,8 +676,9 @@ flagged in code but not yet verified against a live Marketing API account.
 The response's `elements` field is decoded via a `*[]AdAnalyticsElement` pointer so a
 missing/null field (malformed response — empty body, `{}`, `null`) is distinguishable from an
 explicit `{"elements": []}` (genuine zero activity in the window): a nil pointer is a decode
-error, never silently reported as zero metrics. Spend (`costInUsd`, decimal USD returned as a
-JSON string representing a BigDecimal) is parsed with `big.Rat`, NOT `strconv.ParseFloat`: a
+error, never silently reported as zero metrics. Spend (`costInLocalCurrency` since #821 — the ad
+account's own currency, the unit the account monitor and the audience read report; it was
+`costInUsd` before — a decimal returned as a JSON string representing a BigDecimal) is parsed with `big.Rat`, NOT `strconv.ParseFloat`: a
 BigDecimal can carry more precision than float64 holds, so a float parse would round the
 value twice. `costInUsdToMicros` multiplies the exact rational by 1e6, rounds — not truncates
 — to the nearest integer, and rejects the result unless `big.Int.IsInt64` confirms it fits,
@@ -912,8 +916,12 @@ separates that from an unserved campaign), and the days-1-ending-today window
 convention this dispatcher shares with Google/Reddit/Meta's monitor reads.
 
 The monitor's Ad Analytics read asks for `costInLocalCurrency` (the account's currency, the one
-its budgets are in) — not `costInUsd` as the single-campaign metrics read does — so
-`AccountCampaignRow.Spend` and the budgets share one currency on any account. It also
+its budgets are in) — as the single-campaign metrics read and the audience read do since #821 —
+so `AccountCampaignRow.Spend` and the budgets share one currency on any account. It also projects
+`oneClickLeads` and `oneClickLeadFormOpens` (#820) into `AccountCampaignRow.Leads` /
+`LeadFormOpens`, nil when the element omits them, reports a negative, or the campaign had no
+activity; the single-campaign metrics read projects the same two and publishes each total only
+when every element carried it (`leadCounter`). It also
 projects `pivotValues` by name: at LinkedIn-Version 202611 the finder returns only projected
 fields, and without it every row arrived with no campaign URN and the whole read failed to decode
 (prod v1.0.38, #580).
@@ -993,7 +1001,7 @@ in `fields` explicitly, as LinkedIn's documented fields list and its MEMBER_* sa
 Decode is fail-closed: `identityjson.Check` on the raw body first (a repeated `elements` key
 would otherwise decode as an authoritative empty answer), `elements` as a pointer, counters as
 `json.RawMessage` so an ABSENT key reads 0 while an explicit `null` is refused, integers only
-and non-negative, clicks with zero impressions refused (the metrics read's guard), `costInUsd` only as a string, the demographic value held to a charset and —
+and non-negative, clicks with zero impressions refused (the metrics read's guard), `costInLocalCurrency` only as a string, the demographic value held to a charset and —
 for the four pivots LinkedIn's URN-resolution table names — to its URN type, a value
 repeated within one (pivot, campaign) answer refused, int64 overflow refused, a `next` paging link or a response at the
 documented 15,000-element ceiling refused. Errors never echo upstream values (lengths only).

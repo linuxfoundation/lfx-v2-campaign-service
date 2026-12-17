@@ -15230,6 +15230,9 @@ func marshalLfxv2campaignserviceconnectionsAccountMonitorCampaignToAccountMonito
 		PacingPct:          v.PacingPct,
 		PacingLabel:        v.PacingLabel,
 		CampaignURL:        v.CampaignURL,
+		CreativeCount:      v.CreativeCount,
+		Leads:              v.Leads,
+		LeadFormOpens:      v.LeadFormOpens,
 		RecordedProjectID:  v.RecordedProjectID,
 	}
 

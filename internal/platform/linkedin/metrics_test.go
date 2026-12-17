@@ -45,7 +45,7 @@ func TestGetCampaignMetrics_HappyPath(t *testing.T) {
 				{
 					"impressions": 1000,
 					"clicks": 50,
-					"costInUsd": "25.50"
+					"costInLocalCurrency": "25.50"
 				}
 			]
 		}`)
@@ -70,7 +70,7 @@ func TestGetCampaignMetrics_HappyPath(t *testing.T) {
 	if metrics.Clicks != 50 {
 		t.Errorf("expected clicks 50, got %d", metrics.Clicks)
 	}
-	// costInUsd 25.50 → 25,500,000 micros
+	// costInLocalCurrency 25.50 → 25,500,000 micros
 	if metrics.CostMicros != 25_500_000 {
 		t.Errorf("expected cost micros 25500000, got %d", metrics.CostMicros)
 	}
@@ -149,21 +149,21 @@ func TestGetCampaignMetrics_HappyPath(t *testing.T) {
 	if !strings.Contains(decodedQuery, ",end:") {
 		t.Errorf("expected dateRange with end in query, got %s", decodedQuery)
 	}
-	if !strings.Contains(decodedQuery, "fields=impressions,clicks,costInUsd") {
+	if !strings.Contains(decodedQuery, "fields=impressions,clicks,costInLocalCurrency") {
 		t.Errorf("expected fields in query, got %s", decodedQuery)
 	}
 }
 
 func TestGetCampaignMetrics_AggregateCostOverflowIsError(t *testing.T) {
-	// Each element's costInUsd converts to a micros value comfortably under int64's
+	// Each element's costInLocalCurrency converts to a micros value comfortably under int64's
 	// per-value overflow guard on its own, but two of them summed together exceeds
 	// math.MaxInt64 — the aggregate sum must be rejected, not silently wrapped negative.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, `{
 			"elements": [
-				{"impressions": 1000, "clicks": 50, "costInUsd": "6000000000000.00"},
-				{"impressions": 1000, "clicks": 50, "costInUsd": "6000000000000.00"}
+				{"impressions": 1000, "clicks": 50, "costInLocalCurrency": "6000000000000.00"},
+				{"impressions": 1000, "clicks": 50, "costInLocalCurrency": "6000000000000.00"}
 			]
 		}`)
 	}))
@@ -319,7 +319,7 @@ func TestGetCampaignMetrics_ZeroImpressions(t *testing.T) {
 	// Zero impressions should result in zero CTR (no divide-by-zero)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"elements": [{"impressions": 0, "clicks": 0, "costInUsd": "0"}]}`)
+		_, _ = fmt.Fprint(w, `{"elements": [{"impressions": 0, "clicks": 0, "costInLocalCurrency": "0"}]}`)
 	}))
 	defer server.Close()
 
@@ -361,7 +361,7 @@ func TestGetCampaignMetrics_MissingCostUSD(t *testing.T) {
 	}
 
 	if metrics.CostMicros != 0 {
-		t.Errorf("expected cost 0 when costInUsd is missing, got %d", metrics.CostMicros)
+		t.Errorf("expected cost 0 when costInLocalCurrency is missing, got %d", metrics.CostMicros)
 	}
 }
 
@@ -418,7 +418,7 @@ func TestGetCampaignMetrics_RetriesOn429(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"elements": [{"impressions": 10, "clicks": 1, "costInUsd": "1.0"}]}`)
+		_, _ = fmt.Fprint(w, `{"elements": [{"impressions": 10, "clicks": 1, "costInLocalCurrency": "1.0"}]}`)
 	}))
 	defer server.Close()
 
@@ -803,7 +803,7 @@ func TestCostInUsdToMicros_RatioSyntaxRejected(t *testing.T) {
 // actually decides it. GetCampaignMetrics's own message was already value-free, but it
 // wraps this function's error with %w, so a %q here still put unvalidated upstream
 // response content into the server log via BriefService.GetCampaignMetrics's default
-// branch. The distinguishing marker below is a value no legitimate costInUsd contains,
+// branch. The distinguishing marker below is a value no legitimate costInLocalCurrency contains,
 // so its absence is evidence the input was not reproduced rather than a coincidence.
 func TestCostInUsdToMicros_ErrorsNeverEchoTheValue(t *testing.T) {
 	const marker = "SENTINEL-LEAK-MARKER"
@@ -1240,7 +1240,7 @@ func TestGetCampaignMetrics_MalformedJSONRedaction(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprintf(w, `{"elements": [{"impressions": %s, "clicks": 0, "costInUsd": "0"}]}`, maliciousJSONMarker)
+		_, _ = fmt.Fprintf(w, `{"elements": [{"impressions": %s, "clicks": 0, "costInLocalCurrency": "0"}]}`, maliciousJSONMarker)
 	}))
 	defer server.Close()
 
@@ -1309,7 +1309,7 @@ func TestValidateMetricsWindowMatchesDateRangeForWindow(t *testing.T) {
 func TestClicksWithZeroImpressionsIsRejected(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"elements":[{"clicks":5,"costInUsd":"1.00"}]}`)
+		_, _ = fmt.Fprint(w, `{"elements":[{"clicks":5,"costInLocalCurrency":"1.00"}]}`)
 	}))
 	defer server.Close()
 
@@ -1360,7 +1360,7 @@ func TestGetCampaignMetrics_ResponseCapBoundary(t *testing.T) {
 	// point is the size check, not a decode failure.
 	body := func(total int) string {
 		prefix := `{"pad":"`
-		suffix := `","elements":[{"impressions":10,"clicks":1,"costInUsd":"1.00"}]}`
+		suffix := `","elements":[{"impressions":10,"clicks":1,"costInLocalCurrency":"1.00"}]}`
 		padLen := total - len(prefix) - len(suffix)
 		if padLen < 0 {
 			t.Fatalf("target size %d is smaller than the fixed JSON scaffolding", total)
@@ -1427,7 +1427,7 @@ func TestGetCampaignMetrics_OverCapResponseKeepsConnectionReusable(t *testing.T)
 	// nothing. overBy is the number of bytes that genuinely remain unread.
 	const overBy = 4096
 	prefix := `{"pad":"`
-	suffix := `","elements":[{"impressions":10,"clicks":1,"costInUsd":"1.00"}]}`
+	suffix := `","elements":[{"impressions":10,"clicks":1,"costInLocalCurrency":"1.00"}]}`
 	payload := prefix + strings.Repeat("x", maxResponseBytes+overBy-len(prefix)-len(suffix)) + suffix
 
 	var mu sync.Mutex
@@ -1607,7 +1607,7 @@ func linkedinConvServer(t *testing.T, body string) (*Client, func() string) {
 // not named is absent rather than zero. If this request stops naming
 // externalWebsiteConversions, every LinkedIn campaign silently reads as unmeasured.
 func TestGetCampaignMetrics_RequestsExternalWebsiteConversions(t *testing.T) {
-	c, query := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInUsd":"25.50","externalWebsiteConversions":7}]}`)
+	c, query := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInLocalCurrency":"25.50","externalWebsiteConversions":7}]}`)
 	if _, err := c.GetCampaignMetrics(context.Background(), "account123", "123456", model.MetricsWindowToday); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1620,7 +1620,7 @@ func TestGetCampaignMetrics_RequestsExternalWebsiteConversions(t *testing.T) {
 // The documented field name and type: `long`, per LinkedIn's Ads Reporting metrics schema.
 // The fixture mirrors that published shape — a bare JSON integer on the analytics element.
 func TestGetCampaignMetrics_DecodesExternalWebsiteConversions(t *testing.T) {
-	c, _ := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInUsd":"25.50","externalWebsiteConversions":7}]}`)
+	c, _ := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInLocalCurrency":"25.50","externalWebsiteConversions":7}]}`)
 	m, err := c.GetCampaignMetrics(context.Background(), "account123", "123456", model.MetricsWindowToday)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -1637,7 +1637,7 @@ func TestGetCampaignMetrics_DecodesExternalWebsiteConversions(t *testing.T) {
 // reported as a measured zero: on LinkedIn that shape most often means the metric was never
 // returned, and turning it into 0 would flag a converting campaign as dead.
 func TestGetCampaignMetrics_AbsentConversionsIsNilNotZero(t *testing.T) {
-	absent, _ := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInUsd":"25.50"}]}`)
+	absent, _ := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInLocalCurrency":"25.50"}]}`)
 	m, err := absent.GetCampaignMetrics(context.Background(), "account123", "123456", model.MetricsWindowToday)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -1647,7 +1647,7 @@ func TestGetCampaignMetrics_AbsentConversionsIsNilNotZero(t *testing.T) {
 			"unreported count became a measurement", *m.Conversions)
 	}
 
-	measured, _ := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInUsd":"25.50","externalWebsiteConversions":0}]}`)
+	measured, _ := linkedinConvServer(t, `{"elements":[{"impressions":1000,"clicks":50,"costInLocalCurrency":"25.50","externalWebsiteConversions":0}]}`)
 	m2, err := measured.GetCampaignMetrics(context.Background(), "account123", "123456", model.MetricsWindowToday)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

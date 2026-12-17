@@ -1298,6 +1298,20 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 		Example("underspending")
 	})
 	Attribute("campaign_url", String, "Google Ads only: direct link to the campaign in the Google Ads UI.", func() { Example("https://ads.google.com/aw/campaigns?campaignId=24183781329") })
+	// LinkedIn only (#819, #820). OPTIONAL: absent means not read, which a renderer must keep
+	// apart from a measured 0.
+	Attribute("creative_count", Int, "LinkedIn Ads only: how many creatives the campaign holds, any status (#819). Read only for an ACTIVE campaign, and only where the deployment enables the creative read; ABSENT when it was not read or the read failed (a PAUSED campaign, for one) — not read, never 0. A present 0 is a measured zero and raises the HIGH \"No ad creatives\" action item.", func() {
+		Minimum(0)
+		Example(3)
+	})
+	Attribute("leads", Int64, "LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the campaign, including a campaign with no activity in the window — not a measured 0.", func() {
+		Minimum(0)
+		Example(14)
+	})
+	Attribute("lead_form_opens", Int64, "LinkedIn Ads only: lead gen form opens over the window (Ad Analytics oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.", func() {
+		Minimum(0)
+		Example(52)
+	})
 	Attribute("recorded_project_id", String, "scope=account reads only (#672): the project (the {project_id} it was created or adopted under) this service records the campaign for; absent when no project records it, i.e. it was created outside LFX. Never set on a project-scoped read, whose rows are all the requesting project's.", func() { Example("tlf") })
 	Required("platform_campaign_id", "name", "status", "spend", "impressions", "clicks", "ctr",
 		"budget_day", "total_budget", "start_date", "end_date", "pacing_unknown",

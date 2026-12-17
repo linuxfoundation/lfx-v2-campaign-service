@@ -14165,11 +14165,14 @@ paths:
                                     - budget_day: 100
                                       clicks: 390
                                       conversions: 9
+                                      creative_count: 3
                                       ctr: 0.75
                                       end_date: "2026-11-30"
                                       fetch_failed: false
                                       impressions: 52000
                                       is_search_channel: false
+                                      lead_form_opens: 0
+                                      leads: 0
                                       name: KubeCon NA 2026 - Sponsored Content
                                       pacing_label: underspending
                                       pacing_pct: 45
@@ -14182,11 +14185,14 @@ paths:
                                     - budget_day: 0
                                       clicks: 520
                                       conversions: 31
+                                      creative_count: 2
                                       ctr: 0.85
                                       end_date: "2026-11-30"
                                       fetch_failed: false
                                       impressions: 61000
                                       is_search_channel: false
+                                      lead_form_opens: 52
+                                      leads: 14
                                       name: KubeCon NA 2026 - Lead Gen
                                       pacing_label: normal
                                       pacing_pct: 80
@@ -19838,7 +19844,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: get-linkedin-ads-audience lfx-v2-campaign-service-connections
-            description: 'Read LinkedIn professional demographics — job function, seniority, industry, company size and country — for this project''s own campaigns, live from LinkedIn''s Ad Analytics API. Scoped to the campaigns this service holds for the project, NOT to the connected ad account, and read with the project''s own connection when it is bound to the account those campaigns record (a campaign that records no account is accepted there), otherwise with the LF system credential when that account is its default or a grant, on which every campaign must record that account (409 otherwise). LinkedIn serves MEMBER_* pivots only through its single-pivot Analytics finder, so the read issues one Ad Analytics request per (pivot, campaign), each filtered to that one campaign and that account, and sums the answers; at most 10 campaigns (50 requests), because the account is shared across foundations and the read must fit one request budget. A pure read-through; nothing is persisted. A project with no LinkedIn campaigns of its own receives an empty `buckets` array and LinkedIn is not contacted. All five pivots must load or the request fails (503). Values are LinkedIn URNs, verbatim, not names. Every counter is APPROXIMATE (see `approximate`): LinkedIn drops values under 3 events, withholds values for ads reaching too few members, keeps only the top 100 values per creative per day, and delays demographics 12-24 hours. Cost is USD (costInUsd). No conversions. Not gated: LinkedIn has no metrics feature flag.'
+            description: 'Read LinkedIn professional demographics — job function, seniority, industry, company size and country — for this project''s own campaigns, live from LinkedIn''s Ad Analytics API. Scoped to the campaigns this service holds for the project, NOT to the connected ad account, and read with the project''s own connection when it is bound to the account those campaigns record (a campaign that records no account is accepted there), otherwise with the LF system credential when that account is its default or a grant, on which every campaign must record that account (409 otherwise). LinkedIn serves MEMBER_* pivots only through its single-pivot Analytics finder, so the read issues one Ad Analytics request per (pivot, campaign), each filtered to that one campaign and that account, and sums the answers; at most 10 campaigns (50 requests), because the account is shared across foundations and the read must fit one request budget. A pure read-through; nothing is persisted. A project with no LinkedIn campaigns of its own receives an empty `buckets` array and LinkedIn is not contacted. All five pivots must load or the request fails (503). Values are LinkedIn URNs, verbatim, not names. Every counter is APPROXIMATE (see `approximate`): LinkedIn drops values under 3 events, withholds values for ads reaching too few members, keeps only the top 100 values per creative per day, and delays demographics 12-24 hours. Cost is in the ad account''s own currency (costInLocalCurrency), named by account_currency. No conversions. Not gated: LinkedIn has no metrics feature flag.'
             operationId: lfx-v2-campaign-service-connections#get-linkedin-ads-audience
             parameters:
                 - name: window
@@ -19873,6 +19879,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/LinkedinAdsAudience'
                             example:
+                                account_currency: USD
                                 approximate: true
                                 bucket_count: 2
                                 buckets:
@@ -23026,6 +23033,12 @@ components:
                     description: Conversions over the window. ABSENT when this platform/row could not measure conversions — not a measured 0.
                     example: 12.5
                     format: double
+                creative_count:
+                    type: integer
+                    description: 'LinkedIn Ads only: how many creatives the campaign holds, any status (#819). Read only for an ACTIVE campaign, and only where the deployment enables the creative read; ABSENT when it was not read or the read failed (a PAUSED campaign, for one) — not read, never 0. A present 0 is a measured zero and raises the HIGH "No ad creatives" action item.'
+                    example: 3
+                    format: int64
+                    minimum: 0
                 ctr:
                     type: number
                     description: Clicks/Impressions * 100, 0 when Impressions is 0.
@@ -23048,6 +23061,18 @@ components:
                     type: boolean
                     description: 'Google Ads only: true when the campaign''s advertising_channel_type is SEARCH. Always false for LinkedIn/Meta/Reddit rows.'
                     example: true
+                lead_form_opens:
+                    type: integer
+                    description: 'LinkedIn Ads only: lead gen form opens over the window (Ad Analytics oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.'
+                    example: 52
+                    format: int64
+                    minimum: 0
+                leads:
+                    type: integer
+                    description: 'LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the campaign, including a campaign with no activity in the window — not a measured 0.'
+                    example: 14
+                    format: int64
+                    minimum: 0
                 name:
                     type: string
                     description: The campaign's platform-side name, unparsed.
@@ -26791,7 +26816,7 @@ components:
                         - no_conversions
                 cost_micros:
                     type: integer
-                    description: 'Cost over the window, in micro-units of the platform''s native currency (platform-dependent: USD for LinkedIn/Reddit, X''s billing unit for Twitter, the ad account''s own currency for Google Ads — the same currency conversion_value is reported in — etc.). Always 0 on the email channel, which bills no per-send cost — do not blend that 0 into a cross-channel cost-per-acquisition.'
+                    description: 'Cost over the window, in micro-units of the platform''s native currency (platform-dependent: the ad account''s own currency for LinkedIn, named in `currency` (#821; USD before it), USD for Reddit, X''s billing unit for Twitter, the ad account''s own currency for Google Ads — the same currency conversion_value is reported in — etc.). Always 0 on the email channel, which bills no per-send cost — do not blend that 0 into a cross-channel cost-per-acquisition.'
                     example: 0
                     format: int64
                 ctr:
@@ -26799,6 +26824,11 @@ components:
                     description: Clicks/Impressions, 0 when Impressions is 0
                     example: 0.1152
                     format: double
+                currency:
+                    type: string
+                    description: The ISO 4217 code cost_micros is denominated in. Set by LinkedIn Ads only (#821), whose cost is the ad account's own currency (costInLocalCurrency) — the currency of its budgets, bids and the account monitor's spend. ABSENT on every other channel, and on LinkedIn when the ad account's currency could not be read; absence says nothing about the currency.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
                 email:
                     $ref: '#/components/schemas/EmailMetrics'
                 impressions:
@@ -26806,6 +26836,18 @@ components:
                     description: Impressions over the window on an ad platform; opens to date on the email channel
                     example: 1840
                     format: int64
+                lead_form_opens:
+                    type: integer
+                    description: 'LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics oneClickLeadFormOpens). ABSENT on the same terms as leads.'
+                    example: 52
+                    format: int64
+                    minimum: 0
+                leads:
+                    type: integer
+                    description: 'LinkedIn Ads only (#820): lead gen form submissions over the window (Ad Analytics oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn window with no activity, or a response that omitted the metric for part of the campaign — never a measured 0.'
+                    example: 14
+                    format: int64
+                    minimum: 0
                 platform_campaign_id:
                     type: string
                     description: The id the CHANNEL returned when the campaign was created. On an ad platform that is its campaign id; on the email channel it is the HubSpot marketing-email id of the cloned draft, which is what the metrics read queries by.
@@ -32481,6 +32523,11 @@ components:
         LinkedinAdsAudience:
             type: object
             properties:
+                account_currency:
+                    type: string
+                    description: ISO 4217 currency of the ad account that cost_micros is denominated in, read from the ad account (#821). ABSENT when LinkedIn was not contacted (the project has no LinkedIn campaigns of its own) or the account's currency could not be read.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
                 approximate:
                     type: boolean
                     description: 'Always true: LinkedIn documents professional-demographic metrics as APPROXIMATE (privacy protection), privacy-thresholded (values under 3 events dropped, values for ads reaching too few members withheld, top 100 values per creative per day) and delayed 12-24 hours. Present every counter as an estimate, never as an exact measurement, and do not reconcile it against the campaign metrics read.'
@@ -32519,6 +32566,7 @@ components:
                         - this_month
                         - last_month
             example:
+                account_currency: USD
                 approximate: true
                 bucket_count: 2
                 buckets:
@@ -32550,7 +32598,7 @@ components:
                     format: int64
                 cost_micros:
                     type: integer
-                    description: Spend over the window in micro-units of USD (LinkedIn's costInUsd times 10^6, the same unit the LinkedIn campaign metrics read reports) — APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a demographic pivot.
+                    description: 'Spend over the window in micro-units of the ad account''s own currency (LinkedIn''s costInLocalCurrency times 10^6, see account_currency; the same unit the LinkedIn campaign metrics read and account monitor report, #821) — APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a demographic pivot.'
                     example: 2700000
                     format: int64
                 ctr:

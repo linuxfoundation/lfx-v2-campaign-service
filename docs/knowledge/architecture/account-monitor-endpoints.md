@@ -217,8 +217,11 @@ renderer formats with a symbol when it is present and without one otherwise.
   was paced against its EUR budgets). For a USD account the numbers are unchanged. When the
   budgets name two different codes, `currency` is absent and every row whose budget named one is
   `PacingUnknown` (`linkedin.AccountCampaignRow.PacingUnknown`, honoured by
-  `rules.EvaluateLinkedInMonitor`): which budgets are in the spend's currency cannot be told. The
-  single-campaign metrics read and the audience read still report `costInUsd`.
+  `rules.EvaluateLinkedInMonitor`): which budgets are in the spend's currency cannot be told. Since
+  #821 the single-campaign metrics read and the audience read report `costInLocalCurrency` too,
+  and name the code (`currency`, `account_currency`) from the ad account
+  (`linkedin.Client.CachedAccountCurrency`, memoized on the cached client: a LinkedIn account's
+  currency is fixed at creation), so all three panels agree.
 - **Meta publishes the currency its budgets were converted in.** Budgets are converted with the
   account currency's own offset (one `?fields=currency` read per request, `minorToWhole`), so
   `monitorPublishableCurrency` publishes the insights code for every currency `currencyOffsetFor`
@@ -271,7 +274,11 @@ creatives from the `campaign` its elements name. The BFF counted creatives with 
 window, so a campaign whose creatives had not served read as having none; the finder counts every
 creative. A listing that fails, repeats a key, lacks metadata or names a campaign it was not asked
 about leaves that chunk's `CreativeCount` nil, which raises nothing and never fails the read. As in
-the BFF, the item replaces the campaign's Underspending item rather than adding to it.
+the BFF, the item replaces the campaign's Underspending item rather than adding to it. Since #819
+the count is also published on the row as `creative_count` (absent when not read, a present 0
+when measured), so the UI's Creatives column can show it; #820 adds `leads` and
+`lead_form_opens` (oneClickLeads / oneClickLeadFormOpens) to LinkedIn rows on the same
+absent-means-not-read terms.
 
 Three further defects were found in this code rather than carried across it, so
 none has a BFF-side ticket: a campaign with no budget at all presented as

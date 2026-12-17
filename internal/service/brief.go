@@ -1513,6 +1513,9 @@ func (s *BriefService) GetCampaignMetrics(ctx context.Context, p *briefs.GetCamp
 		// be absent on a real response — every zero-spend window withholds it.
 		ConversionValue: m.ReportedConversionValue(),
 		Roas:            m.ReportedRoas(),
+		Currency:        optionalString(m.Currency),
+		Leads:           m.Leads,
+		LeadFormOpens:   m.LeadFormOpens,
 		Email:           emailMetricsResult(m.Email),
 	}, nil
 }
@@ -3332,6 +3335,9 @@ func renderBriefMetrics(briefID string, requested *model.MetricsWindow, rows []b
 				ConversionsStatus:  string(r.metrics.ResolvedConversionsStatus()),
 				ConversionValue:    r.metrics.ReportedConversionValue(),
 				Roas:               r.metrics.ReportedRoas(),
+				Currency:           optionalString(r.metrics.Currency),
+				Leads:              r.metrics.Leads,
+				LeadFormOpens:      r.metrics.LeadFormOpens,
 				Email:              emailMetricsResult(r.metrics.Email),
 			}
 			out.OKCount++

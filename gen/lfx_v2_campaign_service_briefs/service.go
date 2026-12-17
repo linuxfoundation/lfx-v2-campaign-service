@@ -2326,8 +2326,9 @@ type CampaignMetrics struct {
 	// Clicks over the window on an ad platform; clicks to date on the email channel
 	Clicks int64
 	// Cost over the window, in micro-units of the platform's native currency
-	// (platform-dependent: USD for LinkedIn/Reddit, X's billing unit for Twitter,
-	// the ad account's own currency for Google Ads — the same currency
+	// (platform-dependent: the ad account's own currency for LinkedIn, named in
+	// `currency` (#821; USD before it), USD for Reddit, X's billing unit for
+	// Twitter, the ad account's own currency for Google Ads — the same currency
 	// conversion_value is reported in — etc.). Always 0 on the email channel,
 	// which bills no per-send cost — do not blend that 0 into a cross-channel
 	// cost-per-acquisition.
@@ -2396,6 +2397,20 @@ type CampaignMetrics struct {
 	// whether the channel can report a return. A PRESENT 0 is a real measurement:
 	// the campaign spent and earned no conversion value.
 	Roas *float64
+	// The ISO 4217 code cost_micros is denominated in. Set by LinkedIn Ads only
+	// (#821), whose cost is the ad account's own currency (costInLocalCurrency) —
+	// the currency of its budgets, bids and the account monitor's spend. ABSENT on
+	// every other channel, and on LinkedIn when the ad account's currency could
+	// not be read; absence says nothing about the currency.
+	Currency *string
+	// LinkedIn Ads only (#820): lead gen form submissions over the window (Ad
+	// Analytics oneClickLeads). ABSENT when not measured — every other channel, a
+	// LinkedIn window with no activity, or a response that omitted the metric for
+	// part of the campaign — never a measured 0.
+	Leads *int64
+	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
+	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
+	LeadFormOpens *int64
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetrics

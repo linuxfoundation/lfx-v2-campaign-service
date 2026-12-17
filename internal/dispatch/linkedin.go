@@ -1830,6 +1830,8 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 			EndDate:            r.EndDate,
 			SpendBeforeWindow:  r.SpendBeforeWindow,
 			CreativeCount:      r.CreativeCount,
+			Leads:              r.Leads,
+			LeadFormOpens:      r.LeadFormOpens,
 			FetchFailed:        r.FetchFailed,
 			FailureClass:       r.FailureClass,
 		})
@@ -2124,8 +2126,26 @@ func (d *LinkedInDispatcher) ReadMetrics(ctx context.Context, projectID string, 
 		}
 		return nil, fmt.Errorf("get campaign metrics from linkedin: %w", err)
 	}
+	// CostMicros is costInLocalCurrency (#821), so the read names the account's currency; a
+	// failed currency read leaves it absent and does not fail the metrics.
+	metrics.Currency = linkedInCostCurrency(ctx, client, accountID, "metrics")
 
 	return metrics, nil
+}
+
+// linkedInCostCurrency is the ad account's currency for a read whose cost is
+// costInLocalCurrency (#821), from the client's per-account memo (CachedAccountCurrency). "" when
+// the read failed or named no well-formed code: the cost is still the account's own currency,
+// and the caller publishes it without a code rather than failing a read that succeeded. The error
+// is logged by class only: like the monitor's currency read, it never names the account.
+func linkedInCostCurrency(ctx context.Context, client *linkedin.Client, accountID, read string) string {
+	code, err := client.CachedAccountCurrency(ctx, accountID)
+	if err != nil {
+		slog.WarnContext(ctx, "linkedin ad account currency read failed; cost published without a currency code",
+			"read", read, "error", err.Error())
+		return ""
+	}
+	return code
 }
 
 // linkedInCreationAccountID reports the sponsored ad account the campaign was CREATED

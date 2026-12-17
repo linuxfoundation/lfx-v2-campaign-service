@@ -2272,7 +2272,8 @@ connection error, reported as something other than the window defect the caller 
 caller to retry a request that can never succeed. `resolveLinkedInCredentials` now tags it, so
 the same states answer 409 for a project-owned row and 500 for an unusable LF system fallback;
 the ordering argument is unchanged, since neither answer is the window's 400.) `dateRangeForWindow` calls the same validator first, so the two cannot drift.
-Spend (`costInUsd`, decimal USD) is converted to
+Spend (`costInLocalCurrency`, the ad account's own currency since #821; it was `costInUsd`
+before) is converted to
 micro-currency (×1e6, rounded rather than truncated) after a `maxCostDecimalLen` (40-byte) bound
 — the 10 MiB response cap does not bound a single decimal, and `big.Rat` parsing/scaling is
 super-linear in digit count and does not observe the request context. `Ctr` is computed as

@@ -160,6 +160,12 @@ type AccountCampaignMetrics struct {
 	// the HIGH "No ad creatives" item. nil when it was not read or the read failed: unknown, never
 	// zero.
 	CreativeCount *int
+	// Leads and LeadFormOpens are LinkedIn only: lead gen form submissions (oneClickLeads) and
+	// form opens (oneClickLeadFormOpens) over the window (#820). nil when the analytics read did
+	// not report the metric for this campaign, including a campaign with no activity in the
+	// window: not measured, never zero.
+	Leads         *int64
+	LeadFormOpens *int64
 	// FlightRanges is X only: the days the campaign is actually scheduled on, as the union of its
 	// line items' flights — sorted, disjoint, non-adjacent ranges of account-local calendar days.
 	// StartDate/EndDate above are only the envelope of these (earliest start, latest end), which

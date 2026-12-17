@@ -64,7 +64,7 @@ func TestValidateBidAmount(t *testing.T) {
 
 func TestUpdateCampaignUnitCost_WritesTheAmountOnlyAsAPartialUpdate(t *testing.T) {
 	s, c := newLeverStub(t)
-	if err := c.UpdateCampaignUnitCost(context.Background(), "777", "5.25"); err != nil {
+	if err := c.UpdateCampaignUnitCost(context.Background(), "777", "5.25", "USD"); err != nil {
 		t.Fatalf("UpdateCampaignUnitCost: %v", err)
 	}
 	reqs := s.requests()
@@ -88,11 +88,33 @@ func TestUpdateCampaignUnitCost_WritesTheAmountOnlyAsAPartialUpdate(t *testing.T
 func TestUpdateCampaignUnitCost_RefusesANonCanonicalAmountBeforeSending(t *testing.T) {
 	for _, wire := range []string{"5.2", "5.250", " 5.25", "1e1", "NaN", "0.00", "2.345", ""} {
 		s, c := newLeverStub(t)
-		if err := c.UpdateCampaignUnitCost(context.Background(), "777", wire); err == nil {
+		if err := c.UpdateCampaignUnitCost(context.Background(), "777", wire, "USD"); err == nil {
 			t.Errorf("wire %q was accepted", wire)
 		}
 		if n := len(s.requests()); n != 0 {
 			t.Errorf("wire %q: %d request(s) sent", wire, n)
+		}
+	}
+}
+
+// #821: the bid goes out in the currency the caller read from the campaign, not a hardcoded USD,
+// and anything but an ISO 4217 code is refused before a request is sent.
+func TestUpdateCampaignUnitCost_SendsTheGivenCurrency(t *testing.T) {
+	s, c := newLeverStub(t)
+	if err := c.UpdateCampaignUnitCost(context.Background(), "777", "5.25", "EUR"); err != nil {
+		t.Fatalf("UpdateCampaignUnitCost: %v", err)
+	}
+	reqs := s.requests()
+	if len(reqs) != 1 || !strings.Contains(reqs[0].Body, `"currencyCode":"EUR"`) {
+		t.Fatalf("requests = %+v, want one write with currencyCode EUR", reqs)
+	}
+	for _, bad := range []string{"", "eur", "EURO", "E1R", " EUR"} {
+		s, c := newLeverStub(t)
+		if err := c.UpdateCampaignUnitCost(context.Background(), "777", "5.25", bad); err == nil {
+			t.Errorf("currency %q was accepted", bad)
+		}
+		if n := len(s.requests()); n != 0 {
+			t.Errorf("currency %q: %d request(s) sent", bad, n)
 		}
 	}
 }
@@ -141,7 +163,7 @@ func TestUpdateCampaignUnitCost_Classification(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, c := newLeverStub(t)
 			s.writeCode, s.writeBody = tc.code, tc.body
-			err := c.UpdateCampaignUnitCost(context.Background(), "777", "5.25")
+			err := c.UpdateCampaignUnitCost(context.Background(), "777", "5.25", "USD")
 			if tc.code == 204 {
 				if err != nil {
 					t.Fatalf("err = %v", err)
