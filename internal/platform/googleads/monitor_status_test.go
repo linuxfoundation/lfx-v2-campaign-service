@@ -198,3 +198,41 @@ func TestReadAccountDeliveryTotals_ConversionValue(t *testing.T) {
 }
 
 func floatPtrForTest(v float64) *float64 { return &v }
+
+// #817 on the project-scoped read: ListAccountCampaignsIn makes the same share query, for its
+// SEARCH campaigns only, and sets the share on the SEARCH row alone.
+func TestListAccountCampaignsIn_ReadsSearchImpressionShare(t *testing.T) {
+	c, queries := statusMonitorServer(t, statusMonitorMetrics, `{"results":[]}`,
+		`{"results":[{"campaign":{"id":"111"},"metrics":{"searchImpressionShare":0.4}}]}`)
+	rows, err := c.ListAccountCampaignsIn(context.Background(), "1234567890", 7, map[string]bool{"111": true, "222": true})
+	if err != nil {
+		t.Fatalf("ListAccountCampaignsIn: %v", err)
+	}
+	if len(rows) != 2 || rows[0].SearchImpressionShare == nil || *rows[0].SearchImpressionShare != 0.4 || rows[1].SearchImpressionShare != nil {
+		t.Errorf("rows = %+v, want share 0.4 on SEARCH 111 and none on DISPLAY 222", rows)
+	}
+	var share []string
+	for _, q := range queries() {
+		if strings.Contains(q, "search_impression_share") {
+			share = append(share, q)
+		}
+	}
+	if len(share) != 1 || !strings.Contains(share[0], "campaign.id IN (111)") {
+		t.Errorf("share queries = %q, want exactly one naming only 111", share)
+	}
+}
+
+// #817: a campaign Google returns two share rows for keeps no share — one row's figure would be a
+// guess about which.
+func TestListAccountCampaigns_DuplicateShareRowsLeaveSharesAbsent(t *testing.T) {
+	c, _ := statusMonitorServer(t, statusMonitorMetrics, `{"results":[]}`,
+		`{"results":[{"campaign":{"id":"111"},"metrics":{"searchImpressionShare":0.4}},
+			{"campaign":{"id":"111"},"metrics":{"searchImpressionShare":0.5}}]}`)
+	rows, err := c.ListAccountCampaigns(context.Background(), "1234567890", 7)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	if rows[0].SearchImpressionShare != nil {
+		t.Errorf("share = %v, want nil for a campaign with two share rows", *rows[0].SearchImpressionShare)
+	}
+}

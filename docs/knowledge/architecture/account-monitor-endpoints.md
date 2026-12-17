@@ -268,7 +268,9 @@ unserved campaign has them) and `metrics.conversions_value`; the account-wide to
 anything else), `primary_status_reasons`, `conversion_value` on each row and `conversion_value` on
 the totals — absent, never 0, when not reported, and on every other platform. The BFF's "Campaign
 limited by Google" rule compared `campaign.status` to `limited`, which Google never sets, so it
-never fired; it now reads `primary_status` `LIMITED` and lists the reasons (#815). Advice to add or
+never fired; it now reads `primary_status` `LIMITED` and lists the reasons (#815). A campaign limited
+by `BUDGET_CONSTRAINED` is advised to raise its budget, and when that is its only reason and the
+constrained-pacing item fires for it, the LIMITED item is left out rather than said twice. Advice to add or
 change keywords (the limited, underspending and high-CPC items) is given to SEARCH campaigns only;
 other channels get audience/placement/bid advice (#816). Search impression share
 (`search_impression_share`, `search_budget_lost_impression_share`,

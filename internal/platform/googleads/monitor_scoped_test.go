@@ -16,8 +16,10 @@ import (
 
 // scopedMonitorServer answers the metrics query (the one with a segments.date window) with
 // metricsBody and the attribute-only query with attributesBody, recording every query it saw
-// except the Search impression share query (#817), which monitor_status_test.go covers: the
-// tests here count the metrics and attribute queries.
+// except the Search impression share query (#817): the tests here count the metrics and attribute
+// queries. TestListAccountCampaignsIn_ReadsSearchImpressionShare (monitor_status_test.go) covers
+// the share query on this scoped path, and TestListAccountCampaigns_ReadsSearchImpressionShareSeparately
+// on the account path.
 func scopedMonitorServer(t *testing.T, metricsBody, attributesBody string) (*Client, func() []string) {
 	t.Helper()
 	var mu sync.Mutex

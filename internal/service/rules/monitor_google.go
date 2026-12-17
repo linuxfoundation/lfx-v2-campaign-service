@@ -145,12 +145,10 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		})
 	}
 
-	if m.PrimaryStatus == googlePrimaryStatusLimited {
+	if m.PrimaryStatus == googlePrimaryStatusLimited && !googleLimitedOnlyByBudgetAndPaced(m, label, status) {
 		add(model.MonitorPriorityHigh,
-			fmt.Sprintf("Campaign limited by Google%s — only %d impressions on a daily budget of %s", googleLimitedReasons(m.PrimaryStatusReasons), m.Impressions, accountMoney(m.BudgetDay)),
-			googleAdvice(m,
-				"Switch bid strategy to Maximize Clicks, or expand keyword match types to increase eligible auctions",
-				"Raise the daily budget or loosen the bid target, or broaden audiences and placements to increase eligible auctions"))
+			fmt.Sprintf("Campaign limited by Google%s — %d impressions on a daily budget of %s", googleLimitedReasons(m.PrimaryStatusReasons), m.Impressions, accountMoney(m.BudgetDay)),
+			googleLimitedAdvice(m))
 	}
 	if status == googleStatusEnabled && isPlaceholderBudget(m.BudgetDay, currency) {
 		add(model.MonitorPriorityHigh,
@@ -222,6 +220,32 @@ func googleAdvice(m model.AccountCampaignMetrics, search, other string) string {
 		return search
 	}
 	return other
+}
+
+// googlePrimaryStatusReasonBudgetConstrained is the CampaignPrimaryStatusReason Google gives a
+// campaign whose daily budget, not its bids or targeting, is what limits it.
+const googlePrimaryStatusReasonBudgetConstrained = "BUDGET_CONSTRAINED"
+
+// googleLimitedOnlyByBudgetAndPaced reports whether the LIMITED item would only restate the
+// constrained-pacing item: Google's one reason is BUDGET_CONSTRAINED and that item fires for the
+// same campaign. The operator is then told once, by the pacing item, which carries the numbers.
+func googleLimitedOnlyByBudgetAndPaced(m model.AccountCampaignMetrics, label model.MonitorPacingLabel, status string) bool {
+	return len(m.PrimaryStatusReasons) == 1 && m.PrimaryStatusReasons[0] == googlePrimaryStatusReasonBudgetConstrained &&
+		label == model.MonitorPacingConstrained && status == googleStatusEnabled
+}
+
+// googleLimitedAdvice is the LIMITED item's action. A budget-constrained campaign is told to raise
+// its budget, whatever its channel; any other limit gets the channel's advice (#816: keywords for
+// Search only).
+func googleLimitedAdvice(m model.AccountCampaignMetrics) string {
+	for _, r := range m.PrimaryStatusReasons {
+		if r == googlePrimaryStatusReasonBudgetConstrained {
+			return "Raise the daily budget so the campaign can enter every auction it is eligible for, or narrow targeting to fit the budget"
+		}
+	}
+	return googleAdvice(m,
+		"Switch bid strategy to Maximize Clicks, or expand keyword match types to increase eligible auctions",
+		"Loosen the bid target, or broaden audiences and placements to increase eligible auctions")
 }
 
 // googleLimitedReasons is the parenthesised list of Google's primary status reasons for the

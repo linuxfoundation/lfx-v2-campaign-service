@@ -383,3 +383,27 @@ func TestGoogleActionItems_KeywordAdviceIsSearchOnly(t *testing.T) {
 		}
 	}
 }
+
+// A LIMITED campaign Google limits by budget alone is told to raise its budget, and gets no
+// LIMITED item at all when the constrained-pacing item already says so (review of #815).
+func TestGoogleActionItems_LimitedByBudget(t *testing.T) {
+	row := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: "ENABLED", IsSearchChannel: true,
+		PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED"},
+		BudgetDay: 50, Spend: 55, Impressions: 85000, Clicks: 900}
+	limitedItems := func(label model.MonitorPacingLabel) []model.AccountMonitorActionItem {
+		var out []model.AccountMonitorActionItem
+		for _, it := range googleActionItems(row, 110, label, 1, "USD") {
+			if strings.Contains(it.Issue, "limited by Google") {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	got := limitedItems(model.MonitorPacingNormal)
+	if len(got) != 1 || !strings.Contains(got[0].Action, "Raise the daily budget") || strings.Contains(got[0].Issue, "only") {
+		t.Errorf("limited items = %+v, want one item advising a budget raise without \"only N impressions\"", got)
+	}
+	if got := limitedItems(model.MonitorPacingConstrained); len(got) != 0 {
+		t.Errorf("limited items with constrained pacing = %+v, want none: the pacing item says it", got)
+	}
+}
