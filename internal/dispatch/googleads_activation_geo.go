@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -19,12 +20,11 @@ import (
 type googleAdsGeoRecord int
 
 const (
-	// googleAdsGeoNotRecorded: the row cannot say. No config snapshot, one that does not
-	// decode, or one with no "geoTargets" key. googleAdsConfig carries no omitempty, so every
-	// snapshot this adapter has written since geo targeting existed (#139, 2026-08-18) holds
-	// the key, even as null; a snapshot without it is a Demand Gen row from before #139, or a
-	// config a caller wrote through UpdateCampaign. Neither is refused: refusing would block a
-	// campaign whose locations may well have been set in the Google Ads UI since.
+	// googleAdsGeoNotRecorded: the row cannot say, and is old enough that it never could. Its
+	// config snapshot does not record geo (none, undecodable, no "geoTargets" key or a
+	// non-array one) AND the row was created before googleAdsGeoRecordedSince. Not refused:
+	// such a row predates geo recording, and its locations may have been set in the Google Ads
+	// UI since. See googleAdsRecordedGeo for a newer row in the same state.
 	googleAdsGeoNotRecorded googleAdsGeoRecord = iota
 	// googleAdsGeoNone: the create asked for no positive location or proximity target, so the
 	// campaign serves wherever the ad account allows. Exclusions alone do not count: they
@@ -39,25 +39,35 @@ const (
 	googleAdsGeoTargeted
 )
 
+// googleAdsGeoRecordedSince is when every Google Ads row this service writes started to
+// record its geo: geo targeting (#139, merged 2026-08-18) first shipped in v1.0.6 on
+// 2026-08-24, and this leaves a week for that rollout. googleAdsConfig carries no omitempty,
+// so every snapshot written since holds the "geoTargets" key, even as null.
+var googleAdsGeoRecordedSince = time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
+
 // googleAdsRecordedGeo reads googleAdsGeoRecord off the row's ConfigSnapshot (what was asked
 // for) and Result (what was created). Criteria count at either level: campaign-level on
 // Display, ad-group level on Demand Gen, where every group carries the same geo and the
 // first group's ids are also copied onto the campaign-level field.
+//
+// A snapshot that does not record geo is NOT proof of an old row: UpdateCampaign replaces the
+// snapshot with whatever config the caller sends, so a refused campaign could otherwise clear
+// this gate with one config-only update. Only the row's creation time, which no caller
+// writes, makes it old. A newer row in that state is judged by its Result, which no caller
+// writes either: a recorded location criterion passes, none refuses.
 func googleAdsRecordedGeo(campaign *model.Campaign) googleAdsGeoRecord {
-	if campaign == nil || len(campaign.ConfigSnapshot) == 0 {
+	if campaign == nil {
 		return googleAdsGeoNotRecorded
 	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(campaign.ConfigSnapshot, &raw); err != nil {
-		return googleAdsGeoNotRecorded
-	}
-	rawGeo, ok := raw["geoTargets"]
+	geo, proximity, ok := googleAdsSnapshotGeo(campaign.ConfigSnapshot)
 	if !ok {
-		return googleAdsGeoNotRecorded
-	}
-	var geo []string
-	if err := json.Unmarshal(rawGeo, &geo); err != nil {
-		return googleAdsGeoNotRecorded
+		if campaign.CreatedAt.IsZero() || campaign.CreatedAt.Before(googleAdsGeoRecordedSince) {
+			return googleAdsGeoNotRecorded
+		}
+		if googleAdsResultHasGeo(campaign.Result) {
+			return googleAdsGeoTargeted
+		}
+		return googleAdsGeoNone
 	}
 	asked := false
 	for _, g := range geo {
@@ -66,31 +76,56 @@ func googleAdsRecordedGeo(campaign *model.Campaign) googleAdsGeoRecord {
 			break
 		}
 	}
-	if !asked {
-		// Absent on rows written before proximity targeting existed, which asked for none.
-		var proximity []json.RawMessage
-		if rawProx, ok := raw["proximityTargets"]; ok {
-			if err := json.Unmarshal(rawProx, &proximity); err != nil {
-				return googleAdsGeoNotRecorded
-			}
-		}
-		if len(proximity) == 0 {
-			return googleAdsGeoNone
-		}
+	if !asked && proximity == 0 {
+		return googleAdsGeoNone
 	}
+	if googleAdsResultHasGeo(campaign.Result) {
+		return googleAdsGeoTargeted
+	}
+	return googleAdsGeoNotCreated
+}
+
+// googleAdsSnapshotGeo decodes the geo a config snapshot asked for: its "geoTargets" and the
+// number of "proximityTargets" (a key absent on rows written before proximity existed, which
+// asked for none). ok is false when the snapshot does not record geo at all.
+func googleAdsSnapshotGeo(snapshot json.RawMessage) (geo []string, proximity int, ok bool) {
+	if len(snapshot) == 0 {
+		return nil, 0, false
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(snapshot, &raw); err != nil {
+		return nil, 0, false
+	}
+	rawGeo, present := raw["geoTargets"]
+	if !present || json.Unmarshal(rawGeo, &geo) != nil {
+		return nil, 0, false
+	}
+	if rawProx, present := raw["proximityTargets"]; present {
+		var prox []json.RawMessage
+		if json.Unmarshal(rawProx, &prox) != nil {
+			return nil, 0, false
+		}
+		proximity = len(prox)
+	}
+	return geo, proximity, true
+}
+
+// googleAdsResultHasGeo reports whether a Result records any location criterion, at campaign
+// or ad-group level.
+func googleAdsResultHasGeo(blob json.RawMessage) bool {
 	var result googleads.CampaignResult
-	if len(campaign.Result) == 0 || json.Unmarshal(campaign.Result, &result) != nil {
-		return googleAdsGeoNotCreated
+	if len(blob) == 0 || json.Unmarshal(blob, &result) != nil {
+		return false
 	}
 	if len(result.GeoCriterionIDs) > 0 {
-		return googleAdsGeoTargeted
+		return true
 	}
 	for _, g := range result.AdGroups {
 		if len(g.GeoCriterionIDs) > 0 {
-			return googleAdsGeoTargeted
+			return true
 		}
 	}
-	return googleAdsGeoNotCreated
+	return false
 }
 
 // googleAdsGeoGated reports whether a channel's ACTIVATE is refused without location

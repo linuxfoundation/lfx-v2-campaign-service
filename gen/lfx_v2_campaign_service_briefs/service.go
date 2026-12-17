@@ -484,7 +484,16 @@ type Service interface {
 	// outright (409). ADOPTED campaigns (campaign `adopted: true`) can be paused
 	// but not resumed here: a resume is refused 409 with reason=campaign_adopted,
 	// distinct from the reason-less 409 for a campaign that is not fully
-	// provisioned, and the campaign is resumed in the ad platform's own UI. Read
+	// provisioned, and the campaign is resumed in the ad platform's own UI. On
+	// google-ads `display` and `demand-gen` campaigns a resume ALSO needs location
+	// targeting (#812): it is refused with a reason-less 409 that names the
+	// missing location targeting when the recorded config asked for no positive
+	// geo or proximity target (exclusions alone do not count), or asked for one
+	// but no location criterion was recorded as created; a row whose config does
+	// not record its geo is judged by the location criteria its create recorded,
+	// except one created before geo was recorded (2026-09-01), which still
+	// resumes. Locations added later in the Google Ads UI do not lift the refusal;
+	// such a campaign is resumed there. Pausing is never refused for this. Read
 	// the pause's effect from the ad platform, not from this row. META: ACTIVE
 	// cascades to the campaign's recorded ad set and its ads, EXCEPT that a
 	// recorded ad set deliberately paused through toggle-meta-ad-set-status

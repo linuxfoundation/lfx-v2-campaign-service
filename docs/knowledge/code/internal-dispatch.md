@@ -4238,10 +4238,13 @@ recorded facts: what the create ASKED for, from `ConfigSnapshot`'s `geoTargets` 
 `proximityTargets` (exclusions alone do not bound a campaign), and what it CREATED, from the
 `Result`'s location criterion ids at campaign or ad-group level. No positive target asked refuses;
 targets asked with no criterion recorded refuses (the geo step failed or was unconfirmed). **Not
-recorded is not none:** `googleAdsConfig` carries no `omitempty`, so every snapshot written since
-geo targeting existed (#139) holds the `geoTargets` key; a snapshot without it (a Demand Gen row
-from before #139, or a config a caller wrote through UpdateCampaign) activates as before, because
-its locations may have been set in the Google Ads UI. The create path adds the matching warning as
+recorded is not none, but only on an old row:** `googleAdsConfig` carries no `omitempty`, so every
+snapshot written since geo targeting shipped (#139, v1.0.6) holds the `geoTargets` key. A snapshot
+without it passes only on a row created before `googleAdsGeoRecordedSince` (2026-09-01), whose
+locations may have been set in the Google Ads UI. On a newer row it means a caller rewrote the
+snapshot through UpdateCampaign, which replaces it wholesale, so the gate falls back to the
+`Result` (which no caller writes): a recorded location criterion passes, none refuses. Without
+that, one config-only update cleared the gate. The create path adds the matching warning as
 a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already wrote on all.
 The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
 the status toggle matches it first and answers a 409 naming the missing location targeting, so

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -47,6 +48,53 @@ func TestGoogleAdsRecordedGeo(t *testing.T) {
 				t.Errorf("googleAdsRecordedGeo = %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+// A snapshot that does not record geo only passes on a row created before geo was recorded.
+// On a newer row it means the caller rewrote the snapshot (UpdateCampaign), so the Result,
+// which no caller writes, decides.
+func TestGoogleAdsRecordedGeo_UnrecordedSnapshotOnANewerRowFallsBackToTheResult(t *testing.T) {
+	newer := googleAdsGeoRecordedSince.Add(24 * time.Hour)
+	older := googleAdsGeoRecordedSince.Add(-24 * time.Hour)
+	cases := []struct {
+		name    string
+		created time.Time
+		config  string
+		result  string
+		want    googleAdsGeoRecord
+	}{
+		{"older row, no key", older, `{"channel":"demand-gen"}`, geoGateServingResult, googleAdsGeoNotRecorded},
+		{"newer row, rewritten without the key, no criteria", newer, `{"note":"x"}`, geoGateServingResult, googleAdsGeoNone},
+		{"newer row, rewritten to a non-array", newer, `{"geoTargets":"US"}`, geoGateServingResult, googleAdsGeoNone},
+		{"newer row, no snapshot, no criteria", newer, "", geoGateServingResult, googleAdsGeoNone},
+		{"newer row, rewritten without the key, criteria recorded", newer, `{"note":"x"}`, `{"adGroupId":"333","adId":"777","geoCriterionIds":["9"]}`, googleAdsGeoTargeted},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &model.Campaign{CreatedAt: tc.created, ConfigSnapshot: []byte(tc.config), Result: []byte(tc.result)}
+			if got := googleAdsRecordedGeo(c); got != tc.want {
+				t.Errorf("googleAdsRecordedGeo = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// The bypass the review found: a refused campaign's config rewritten through UpdateCampaign
+// (here, the row after that write) must still be refused.
+func TestToggleStatus_RewrittenSnapshotDoesNotClearTheGeoGate(t *testing.T) {
+	d, rec := toggleDispatcher(t)
+	row := geoGateCampaign(googleAdsChannelDisplay, `{"geoTargets":null}`, geoGateServingResult)
+	row.CreatedAt = googleAdsGeoRecordedSince.Add(30 * 24 * time.Hour)
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds, row, model.CampaignRunActive); !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
+		t.Fatalf("the untargeted row must be refused first, got %v", err)
+	}
+	row.ConfigSnapshot = []byte(`{"note":"x"}`)
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds, row, model.CampaignRunActive); !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
+		t.Fatalf("rewriting the config must not clear the geo gate, got %v", err)
+	}
+	if paths, _ := rec.seen(); len(paths) != 0 {
+		t.Errorf("a refused activate must not reach Google, got %v", paths)
 	}
 }
 
