@@ -5229,6 +5229,8 @@ paths:
                                       ad_id: "987654321"
                                       ad_strength: AVERAGE
                                       ad_type: RESPONSIVE_SEARCH_AD
+                                      approval_status: APPROVED
+                                      review_status: REVIEWED
                                       status: ENABLED
                                     - action_items:
                                         - Add more headlines
@@ -5237,6 +5239,8 @@ paths:
                                       ad_id: "987654321"
                                       ad_strength: AVERAGE
                                       ad_type: RESPONSIVE_SEARCH_AD
+                                      approval_status: APPROVED
+                                      review_status: REVIEWED
                                       status: ENABLED
                                 asset_groups:
                                     - ad_strength: GOOD
@@ -23021,6 +23025,11 @@ components:
                     description: Clicks over the window.
                     example: 3110
                     format: int64
+                conversion_value:
+                    type: number
+                    description: 'Google Ads only (#818): metrics.conversions_value, the value of the conversions over the window in the account''s currency. ABSENT when not reported — not a measured 0.'
+                    example: 1875
+                    format: double
                 conversions:
                     type: number
                     description: Conversions over the window. ABSENT when this platform/row could not measure conversions — not a measured 0.
@@ -23074,10 +23083,55 @@ components:
                     type: string
                     description: The id the platform assigned to this campaign.
                     example: "24183781329"
+                primary_status:
+                    type: string
+                    description: 'Google Ads only (#814): campaign.primary_status, Google''s verdict on whether and how the campaign serves. status (campaign.status) is only ever ENABLED, PAUSED or REMOVED; LIMITED, LEARNING and NOT_ELIGIBLE live here. A value outside this list is reported as UNKNOWN. Absent when not read.'
+                    example: LIMITED
+                    enum:
+                        - UNSPECIFIED
+                        - UNKNOWN
+                        - ELIGIBLE
+                        - PAUSED
+                        - REMOVED
+                        - ENDED
+                        - PENDING
+                        - MISCONFIGURED
+                        - LIMITED
+                        - LEARNING
+                        - NOT_ELIGIBLE
+                primary_status_reasons:
+                    type: array
+                    items:
+                        type: string
+                        example: Voluptatem deleniti corporis.
+                    description: 'Google Ads only (#814): campaign.primary_status_reasons, Google''s CampaignPrimaryStatusReason names, verbatim (e.g. BUDGET_CONSTRAINED, HAS_ADS_DISAPPROVED). Absent when Google gave none.'
+                    example:
+                        - BUDGET_CONSTRAINED
                 recorded_project_id:
                     type: string
                     description: 'scope=account reads only (#672): the project (the {project_id} it was created or adopted under) this service records the campaign for; absent when no project records it, i.e. it was created outside LFX. Never set on a project-scoped read, whose rows are all the requesting project''s.'
                     example: tlf
+                search_budget_lost_impression_share:
+                    type: number
+                    description: 'Google Ads Search campaigns only (#817): metrics.search_budget_lost_impression_share, the share of eligible impressions lost to budget, a fraction 0–1. Absent as for search_impression_share.'
+                    example: 0.21
+                    format: double
+                    minimum: 0
+                    maximum: 1
+                search_impression_share:
+                    type: number
+                    description: 'Google Ads Search campaigns only (#817): metrics.search_impression_share over the window, a fraction 0–1 (Google reports under 10% as 0.0999). Absent on every other channel and when not reported.'
+                    example: 0.62
+                    format: double
+                    minimum: 0
+                    maximum: 1
+                search_rank_lost_impression_share:
+                    type: number
+                    description: 'Google Ads Search campaigns only (#817): metrics.search_rank_lost_impression_share, the share of eligible impressions lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.'
+                    example: 0.17
+                    format: double
+                    minimum: 0
+                    maximum: 1
                 spend:
                     type: number
                     description: Total cost in the account's currency over the requested window.
@@ -23180,6 +23234,11 @@ components:
                     description: Clicks over the window, summed over the returned campaigns. With scope=account, the ad account's whole delivery in the window, as for spend.
                     example: 11420
                     format: int64
+                conversion_value:
+                    type: number
+                    description: 'Google Ads only (#818): the value of those conversions in the account''s currency, summed over the returned campaigns that reported one; with scope=account, the account''s own figure over every campaign. ABSENT when none did, and on every other platform — not a measured 0.'
+                    example: 26500
+                    format: double
                 conversions:
                     type: number
                     description: Conversions over the window, summed over the returned campaigns that reported a conversion measurement. With scope=account, over every campaign on the account that did. ABSENT when none of them did — not a measured 0.
@@ -23204,6 +23263,7 @@ components:
             example:
                 campaign_count: 2
                 clicks: 11420
+                conversion_value: 26500
                 conversions: 212.5
                 impressions: 184200
                 spend: 6090
@@ -23254,6 +23314,28 @@ components:
                     type: string
                     description: Google's ad type, verbatim (e.g. RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, DEMAND_GEN_MULTI_ASSET_AD)
                     example: RESPONSIVE_SEARCH_AD
+                approval_status:
+                    type: string
+                    description: 'Google''s policy approval of the ad (#814): ad_group_ad.policy_summary.approval_status. DISAPPROVED ads do not serve; APPROVED_LIMITED serve with limits. A value outside this list is reported as UNKNOWN. ABSENT when Google returned none.'
+                    example: APPROVED
+                    enum:
+                        - UNSPECIFIED
+                        - UNKNOWN
+                        - DISAPPROVED
+                        - APPROVED_LIMITED
+                        - APPROVED
+                        - AREA_OF_INTEREST_ONLY
+                review_status:
+                    type: string
+                    description: 'Where Google''s policy review of the ad stands (#814): ad_group_ad.policy_summary.review_status. A value outside this list is reported as UNKNOWN. ABSENT when Google returned none.'
+                    example: REVIEWED
+                    enum:
+                        - UNSPECIFIED
+                        - UNKNOWN
+                        - REVIEW_IN_PROGRESS
+                        - REVIEWED
+                        - UNDER_APPEAL
+                        - ELIGIBLE_MAY_SERVE
                 status:
                     type: string
                     description: 'The ad''s status on Google: ENABLED or PAUSED'
@@ -23266,6 +23348,8 @@ components:
                 ad_id: "987654321"
                 ad_strength: AVERAGE
                 ad_type: RESPONSIVE_SEARCH_AD
+                approval_status: APPROVED
+                review_status: REVIEWED
                 status: ENABLED
             required:
                 - ad_group_id
@@ -26569,6 +26653,8 @@ components:
                           ad_id: "987654321"
                           ad_strength: AVERAGE
                           ad_type: RESPONSIVE_SEARCH_AD
+                          approval_status: APPROVED
+                          review_status: REVIEWED
                           status: ENABLED
                         - action_items:
                             - Add more headlines
@@ -26577,6 +26663,8 @@ components:
                           ad_id: "987654321"
                           ad_strength: AVERAGE
                           ad_type: RESPONSIVE_SEARCH_AD
+                          approval_status: APPROVED
+                          review_status: REVIEWED
                           status: ENABLED
                 asset_groups:
                     type: array
@@ -26628,6 +26716,8 @@ components:
                       ad_id: "987654321"
                       ad_strength: AVERAGE
                       ad_type: RESPONSIVE_SEARCH_AD
+                      approval_status: APPROVED
+                      review_status: REVIEWED
                       status: ENABLED
                     - action_items:
                         - Add more headlines
@@ -26636,6 +26726,8 @@ components:
                       ad_id: "987654321"
                       ad_strength: AVERAGE
                       ad_type: RESPONSIVE_SEARCH_AD
+                      approval_status: APPROVED
+                      review_status: REVIEWED
                       status: ENABLED
                 asset_groups:
                     - ad_strength: GOOD

@@ -532,6 +532,13 @@ type CampaignInput struct {
 	// built from DisplayCreative and the four campaign-level audience lists, which must then
 	// be empty when this list is set. DISPLAY ONLY. See display_adgroups.go.
 	DisplayAdGroups []DisplayAdGroup
+	// DisplayAdGroupName names the single Display ad group (#810), such as its targeting type
+	// (`Prospecting`, `Retargeting`), as DemandGenAdGroupName does for Demand Gen. The whole
+	// ad group name on a convention-named campaign, `<event> - Display Network | <name>`
+	// otherwise; empty keeps that default (`<event> - Display Network`). DISPLAY ONLY, and
+	// refused beside DisplayAdGroups, which names each group itself. See
+	// displaySingleGroupName.
+	DisplayAdGroupName string
 	// DisplayDemographics is positive demographic TARGETING on every Display ad group (#499):
 	// the dimensions it names restrict who sees the ad to the listed values. DISPLAY ONLY,
 	// and a value may not also be in its exclusion list above. See
@@ -2096,10 +2103,15 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		return nil, err
 	}
 	// The Display ad groups (#475): the single group the campaign-level creative and
-	// audience lists describe, or the caller's named list. After every validator it draws
-	// on, like the Search and Demand Gen lists above.
+	// audience lists describe, named by DisplayAdGroupName when set (#810), or the caller's
+	// named list. After every validator it draws on, like the Search and Demand Gen lists
+	// above.
+	displayGroupName, err := displaySingleGroupName(kind, in)
+	if err != nil {
+		return nil, err
+	}
 	displayGroups, err := validateDisplayAdGroups(kind, c.account.CustomerID, in, displayGroupPlan{
-		name: displayAdGroupName(in),
+		name: displayGroupName,
 		targeting: displayTargetingPlan{
 			userLists:        displayTargeting.userLists,
 			customAudiences:  displayTargeting.customAudiences,

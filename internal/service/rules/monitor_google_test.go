@@ -108,8 +108,10 @@ func TestGoogleActionItems(t *testing.T) {
 		wantPriority model.MonitorPriority
 	}{
 		{
-			name:         "limited status is HIGH",
-			row:          model.AccountCampaignMetrics{Status: "LIMITED", BudgetDay: 50, Impressions: 10},
+			// campaign.status is only ever ENABLED, PAUSED or REMOVED; LIMITED is primary_status's
+			// (#815). The old fixture's Status "LIMITED" is a value Google never returns.
+			name:         "limited primary status is HIGH",
+			row:          model.AccountCampaignMetrics{Status: "ENABLED", PrimaryStatus: "LIMITED", BudgetDay: 50, Impressions: 10, Clicks: 1},
 			wantIssue:    "Campaign limited by Google",
 			wantPriority: model.MonitorPriorityHigh,
 		},
@@ -317,5 +319,91 @@ func TestEvaluateGoogleMonitor_PausedUnservedCampaign(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].Priority != model.MonitorPriorityMed || !strings.Contains(items[0].Issue, "paused") {
 		t.Errorf("items = %+v, want only the MED paused item", items)
+	}
+}
+
+// TestGoogleActionItems_LimitedReadsPrimaryStatus pins #815: "limited by Google" fires from
+// campaign.primary_status, names Google's reasons, and never from campaign.status, which Google
+// never sets to LIMITED.
+func TestGoogleActionItems_LimitedReadsPrimaryStatus(t *testing.T) {
+	limited := func(items []model.AccountMonitorActionItem) *model.AccountMonitorActionItem {
+		for i := range items {
+			if strings.Contains(items[i].Issue, "limited by Google") {
+				return &items[i]
+			}
+		}
+		return nil
+	}
+	row := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: "ENABLED",
+		PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED", "SEARCH_VOLUME_LIMITED"},
+		BudgetDay: 50, Impressions: 10, Clicks: 1, IsSearchChannel: true}
+	it := limited(googleActionItems(row, 0, model.MonitorPacingNormal, 1, "USD"))
+	if it == nil || it.Priority != model.MonitorPriorityHigh {
+		t.Fatalf("limited item = %+v, want a HIGH item for primary_status LIMITED", it)
+	}
+	if !strings.Contains(it.Issue, "(BUDGET_CONSTRAINED, SEARCH_VOLUME_LIMITED)") {
+		t.Errorf("issue %q, want Google's reasons listed", it.Issue)
+	}
+
+	for _, r := range []model.AccountCampaignMetrics{
+		{Status: "ENABLED", PrimaryStatus: "ELIGIBLE", BudgetDay: 50, Impressions: 10, Clicks: 1},
+		{Status: "LIMITED", BudgetDay: 50, Impressions: 10, Clicks: 1},
+	} {
+		if it := limited(googleActionItems(r, 0, model.MonitorPacingNormal, 1, "USD")); it != nil {
+			t.Errorf("row %+v raised %+v; only primary_status LIMITED may", r, it)
+		}
+	}
+}
+
+// TestGoogleActionItems_KeywordAdviceIsSearchOnly pins #816: the rules whose advice mentions
+// keywords (limited, underspending, high average CPC) keep it for a SEARCH campaign and give
+// non-keyword advice to every other channel, which holds no keywords.
+func TestGoogleActionItems_KeywordAdviceIsSearchOnly(t *testing.T) {
+	base := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: "ENABLED",
+		PrimaryStatus: "LIMITED", BudgetDay: 50, Spend: 60, Clicks: 11, Impressions: 100}
+	for _, search := range []bool{true, false} {
+		row := base
+		row.IsSearchChannel = search
+		items := googleActionItems(row, 20, model.MonitorPacingUnderspending, 1, "USD")
+		fired := map[string]bool{}
+		for _, it := range items {
+			for _, rule := range []string{"limited by Google", "Only spending", "Avg CPC is"} {
+				if !strings.Contains(it.Issue, rule) {
+					continue
+				}
+				fired[rule] = true
+				mentions := strings.Contains(strings.ToLower(it.Action), "keyword")
+				if mentions != search {
+					t.Errorf("search=%v rule %q action %q: mentions keywords = %v, want %v", search, rule, it.Action, mentions, search)
+				}
+			}
+		}
+		if len(fired) != 3 {
+			t.Fatalf("search=%v fired %v, want all three keyword-advice rules: %+v", search, fired, items)
+		}
+	}
+}
+
+// A LIMITED campaign Google limits by budget alone is told to raise its budget, and gets no
+// LIMITED item at all when the constrained-pacing item already says so (review of #815).
+func TestGoogleActionItems_LimitedByBudget(t *testing.T) {
+	row := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: "ENABLED", IsSearchChannel: true,
+		PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED"},
+		BudgetDay: 50, Spend: 55, Impressions: 85000, Clicks: 900}
+	limitedItems := func(label model.MonitorPacingLabel) []model.AccountMonitorActionItem {
+		var out []model.AccountMonitorActionItem
+		for _, it := range googleActionItems(row, 110, label, 1, "USD") {
+			if strings.Contains(it.Issue, "limited by Google") {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	got := limitedItems(model.MonitorPacingNormal)
+	if len(got) != 1 || !strings.Contains(got[0].Action, "Raise the daily budget") || strings.Contains(got[0].Issue, "only") {
+		t.Errorf("limited items = %+v, want one item advising a budget raise without \"only N impressions\"", got)
+	}
+	if got := limitedItems(model.MonitorPacingConstrained); len(got) != 0 {
+		t.Errorf("limited items with constrained pacing = %+v, want none: the pacing item says it", got)
 	}
 }

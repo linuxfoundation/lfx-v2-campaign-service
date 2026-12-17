@@ -24,8 +24,10 @@ func TestGoogleAds_ReadAccountMonitor_CarriesCurrency(t *testing.T) {
 	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"results":[
-			{"customer":{"currencyCode":"JPY"},"campaign":{"id":"1","name":"a","status":"ENABLED","advertisingChannelType":"SEARCH"},
-			 "campaignBudget":{"amountMicros":"1000000000"},"metrics":{"impressions":"100","clicks":"5","costMicros":"250000000"}},
+			{"customer":{"currencyCode":"JPY"},"campaign":{"id":"1","name":"a","status":"ENABLED","advertisingChannelType":"SEARCH",
+			 "primaryStatus":"LIMITED","primaryStatusReasons":["BUDGET_CONSTRAINED"]},
+			 "campaignBudget":{"amountMicros":"1000000000"},"metrics":{"impressions":"100","clicks":"5","costMicros":"250000000",
+			 "conversionsValue":40,"searchImpressionShare":0.5}},
 			{"customer":{"currencyCode":"JPY"},"campaign":{"id":"2","name":"b","status":"ENABLED","advertisingChannelType":"DISPLAY"},
 			 "campaignBudget":{"amountMicros":"2000000000"},"metrics":{"impressions":"200","clicks":"1","costMicros":"50000000"}}
 		]}`)
@@ -40,7 +42,14 @@ func TestGoogleAds_ReadAccountMonitor_CarriesCurrency(t *testing.T) {
 		t.Fatalf("ReadAccountMonitor: %v", err)
 	}
 	if read.Currency != "JPY" || len(read.Rows) != 2 {
-		t.Errorf("read = %+v, want two rows in JPY", read)
+		t.Fatalf("read = %+v, want two rows in JPY", read)
+	}
+	// #814/#817/#818: the Google-only fields the client read reach the domain row. This server
+	// answers every query with the same body, so the impression share query reads 0.5 for row 1.
+	r := read.Rows[0]
+	if r.PrimaryStatus != "LIMITED" || len(r.PrimaryStatusReasons) != 1 || r.ConversionValue == nil || *r.ConversionValue != 40 ||
+		r.SearchImpressionShare == nil || *r.SearchImpressionShare != 0.5 {
+		t.Errorf("row 1 = %+v, want LIMITED [BUDGET_CONSTRAINED], conversion value 40, impression share 0.5", r)
 	}
 }
 

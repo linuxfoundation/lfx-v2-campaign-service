@@ -133,6 +133,11 @@ func TestGoogleAds_DisplayAdGroupFieldsRefusedOnSearch(t *testing.T) {
 			"audience exclusions are not supported on DemandGen Campaign"},
 		"displayAdGroups": {`{"googleAdsConfig":{"budget":50,"displayAdGroups":[{"name":"A"}]}}`,
 			"Display ad groups are not supported on Search Campaign"},
+		// #810: the single Display group's name is mapped, and refused off Display and beside the list.
+		"displayAdGroupName": {`{"googleAdsConfig":{"budget":50,"displayAdGroupName":"Prospecting"}}`,
+			"DisplayAdGroupName is not supported on Search Campaign"},
+		"displayAdGroupName beside the list": {`{"googleAdsConfig":{"budget":50,"channel":"display","displayAdGroupName":"Prospecting","displayAdGroups":[{"name":"A"}]}}`,
+			"which DisplayAdGroups replaces"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			opts, cap := targetingServers(t)

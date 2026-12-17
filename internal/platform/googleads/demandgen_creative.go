@@ -805,7 +805,90 @@ func validateImageBytes(slot imageSlot, ref string, data []byte) error {
 	if err != nil {
 		return fmt.Errorf("google-ads %s %q is not a usable GIF, JPEG or PNG: %w", slot.label, imageRefForError(ref), err)
 	}
+	// Google takes static images only, and image.DecodeConfig reads a GIF's header and
+	// nothing more, so an animated GIF passed here and was refused at the asset or ad
+	// mutate, after the budget and campaign existed (#808).
+	if format == "gif" {
+		frames, err := gifFrameCount(data, 2)
+		if err != nil {
+			return fmt.Errorf("google-ads %s %q is not a usable GIF: %w", slot.label, imageRefForError(ref), err)
+		}
+		if frames == 0 {
+			return fmt.Errorf("google-ads %s %q is not a usable GIF: it has no image frame", slot.label, imageRefForError(ref))
+		}
+		if frames > 1 {
+			return fmt.Errorf("google-ads %s %q is an animated GIF; Google accepts static images only, so export a single frame as a PNG, JPEG or static GIF", slot.label, imageRefForError(ref))
+		}
+	}
 	return checkImageGeometry(slot, ref, format, cfg.Width, cfg.Height)
+}
+
+// gifFrameCount counts the frames (image descriptors) in a GIF, stopping once it reaches
+// limit. It walks the block structure and skips the LZW data rather than decoding it:
+// gif.DecodeAll would allocate every frame at full size, and a few MiB of highly compressed
+// frames can expand to gigabytes, so decoding to count would let one creative URL exhaust
+// the service's memory. A truncated or malformed stream is an error, as gif.Decode's would be,
+// except a missing trailer after a complete frame.
+func gifFrameCount(data []byte, limit int) (int, error) {
+	const headerLen = 13 // "GIF87a"/"GIF89a" and the logical screen descriptor
+	if len(data) < headerLen {
+		return 0, errors.New("truncated header")
+	}
+	pos := headerLen
+	if flags := data[10]; flags&0x80 != 0 {
+		pos += 3 << ((flags & 0x07) + 1) // global color table
+	}
+	// skipSubBlocks advances past a run of length-prefixed sub-blocks and its 0 terminator.
+	skipSubBlocks := func() error {
+		for {
+			if pos >= len(data) {
+				return errors.New("truncated data sub-blocks")
+			}
+			n := int(data[pos])
+			pos++
+			if n == 0 {
+				return nil
+			}
+			pos += n
+		}
+	}
+	frames := 0
+	for frames < limit {
+		if pos >= len(data) {
+			// No trailer after a complete frame is tolerated, as gif.Decode tolerates it for
+			// a single frame: the check exists to refuse animation, not sloppy encoders.
+			if frames > 0 {
+				return frames, nil
+			}
+			return 0, errors.New("missing trailer")
+		}
+		switch data[pos] {
+		case 0x21: // extension: introducer, label, then sub-blocks
+			pos += 2
+			if err := skipSubBlocks(); err != nil {
+				return 0, err
+			}
+		case 0x2C: // image descriptor: 9 bytes, optional local color table, LZW minimum code size, sub-blocks
+			if pos+10 > len(data) {
+				return 0, errors.New("truncated image descriptor")
+			}
+			flags := data[pos+9]
+			pos += 10
+			if flags&0x80 != 0 {
+				pos += 3 << ((flags & 0x07) + 1)
+			}
+			pos++ // LZW minimum code size
+			if err := skipSubBlocks(); err != nil {
+				return 0, err
+			}
+			frames++
+		case 0x3B: // trailer
+			return frames, nil
+		default:
+			return 0, fmt.Errorf("unknown block type 0x%02x", data[pos])
+		}
+	}
+	return frames, nil
 }
 
 // checkImageGeometry applies the slot's minimum size and aspect ratio.

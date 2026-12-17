@@ -12696,12 +12696,14 @@ func unmarshalKeywordTargetingEntryResponseBodyToLfxv2campaignservicebriefsKeywo
 // of type *AdStrengthAdResponseBody.
 func unmarshalAdStrengthAdResponseBodyToLfxv2campaignservicebriefsAdStrengthAd(v *AdStrengthAdResponseBody) *lfxv2campaignservicebriefs.AdStrengthAd {
 	res := &lfxv2campaignservicebriefs.AdStrengthAd{
-		AdGroupID:   *v.AdGroupID,
-		AdGroupName: *v.AdGroupName,
-		AdID:        *v.AdID,
-		AdType:      *v.AdType,
-		Status:      *v.Status,
-		AdStrength:  v.AdStrength,
+		AdGroupID:      *v.AdGroupID,
+		AdGroupName:    *v.AdGroupName,
+		AdID:           *v.AdID,
+		AdType:         *v.AdType,
+		Status:         *v.Status,
+		AdStrength:     v.AdStrength,
+		ApprovalStatus: v.ApprovalStatus,
+		ReviewStatus:   v.ReviewStatus,
 	}
 	res.ActionItems = make([]string, len(v.ActionItems))
 	for i, val := range v.ActionItems {
