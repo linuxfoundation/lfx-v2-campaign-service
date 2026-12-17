@@ -41,6 +41,8 @@ type variantAPI struct {
 	adGroups        []map[string]any
 	failAdGroup     int
 	failAdGroupBody string
+	// failAdGroupAlso refuses further ad group POSTs, by position, with a 400 of that body.
+	failAdGroupAlso map[int]string
 }
 
 func (a *variantAPI) client(t *testing.T) *Client {
@@ -91,6 +93,10 @@ func (a *variantAPI) client(t *testing.T) *Client {
 			a.adGroups = append(a.adGroups, env.Data)
 			if len(a.adGroups) == a.failAdGroup {
 				http.Error(w, a.failAdGroupBody, http.StatusBadRequest)
+				return
+			}
+			if body, ok := a.failAdGroupAlso[len(a.adGroups)]; ok {
+				http.Error(w, body, http.StatusBadRequest)
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": fmt.Sprintf("ag_%d", len(a.adGroups))}})

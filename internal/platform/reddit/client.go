@@ -2868,6 +2868,18 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// neither.
 		rejectedCommunities := is400 && strings.Contains(body, "invalid communities")
 		rejectedInterests := is400 && strings.Contains(body, "invalid interests")
+		// A split create does NOT retry the subreddit ad group without its communities: that retry
+		// would target by geography alone and widen spend. It is left out instead, and the keyword
+		// ad group below is still created (#804).
+		skipCommunityAdGroup := func(rejected []string) {
+			steps = append(steps, "Reddit rejected "+strings.Join(rejected, " and ")+
+				" — the subreddit ad group was not created (without its communities it would target by geography alone); add it in Reddit Ads Manager")
+			communitySkipped = true
+			usedCommunities = false
+			adGroups = adGroups[:0]
+			err = nil
+		}
+		rejectedCommunitiesStep := fmt.Sprintf("communities (%s)", strings.Join(communityNames, ", "))
 		if split && !rejectedCommunities && len(in.Interests) > 0 && rejectedInterests {
 			// Only the interests were refused: the communities are valid, so the subreddit ad
 			// group is retried once with them and without the interests. That target is still
@@ -2879,25 +2891,20 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			delete(retry, "interests")
 			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, retry))
 			if err != nil {
-				return partialResult(), adGroupErr(err)
+				// A definite refusal of the communities on the retry is skipped like one in the
+				// first answer; anything else (ambiguous or unrelated) still aborts.
+				var retryErr *apiError
+				if !errors.As(err, &retryErr) || retryErr.StatusCode != http.StatusBadRequest || !strings.Contains(strings.ToLower(retryErr.Body), "invalid communities") {
+					return partialResult(), adGroupErr(err)
+				}
+				skipCommunityAdGroup([]string{rejectedCommunitiesStep})
 			}
 		} else if split && rejectedCommunities {
-			// A split create does NOT retry the subreddit ad group without its communities: that
-			// retry would target by geography alone and widen spend. It is left out instead, and the
-			// keyword ad group below still carries the keywords (#804).
-			var rejected []string
-			if rejectedCommunities {
-				rejected = append(rejected, fmt.Sprintf("communities (%s)", strings.Join(communityNames, ", ")))
-			}
+			rejected := []string{rejectedCommunitiesStep}
 			if rejectedInterests {
 				rejected = append(rejected, fmt.Sprintf("interests (%s)", strings.Join(in.Interests, ", ")))
 			}
-			steps = append(steps, "Reddit rejected "+strings.Join(rejected, " and ")+
-				" — the subreddit ad group was not created (without its communities it would target by geography alone); add it in Reddit Ads Manager. The keyword ad group still carries the keywords")
-			communitySkipped = true
-			usedCommunities = false
-			adGroups = adGroups[:0]
-			err = nil
+			skipCommunityAdGroup(rejected)
 		} else if (suppliedCommunities && rejectedCommunities) || (len(in.Interests) > 0 && rejectedInterests) {
 			// REJECTED and DROPPED are reported separately, because they are different
 			// facts and an operator acts on them differently. Reddit names one or both
@@ -3118,6 +3125,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			adGroupStep(g)
 			warn, pr, err := c.createVariantAds(ctx, accountID, adGroups[g].ID, in, run, &steps, partialResult)
 			if err != nil {
+				// The ads this group confirmed before the failure stay tied to it in the partial.
+				adGroups[g].AdIDs = run.adIDs()
+				pr.AdGroups = cloneAdGroups(adGroups)
 				pr.AdGroupName, pr.AdGroupID = adGroups[0].Name, adGroups[0].ID
 				if g > 0 {
 					pr.AdIDs = append(allAdIDs(adGroups[:g]), pr.AdIDs...)

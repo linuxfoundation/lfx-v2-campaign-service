@@ -357,7 +357,8 @@ Rejected communities on the subreddit ad group are NOT retried without them, as 
 group is: that retry would target by geography alone and widen spend. The subreddit ad group is
 left out with a step saying so, and the keyword ad group still serves (not degraded). When only
 the interests are rejected, the subreddit ad group is retried once with its communities and
-without the interests, which stays community-narrow. If an ad fails to author, the runbook step
+without the interests, which stays community-narrow. If that retry then refuses the communities, the subreddit ad group
+is skipped as above. If an ad fails to author, the runbook step
 names both ad groups and says the same ad goes in each.
 A refused keyword ad group returns the partial result with the subreddit ad group's id.
 

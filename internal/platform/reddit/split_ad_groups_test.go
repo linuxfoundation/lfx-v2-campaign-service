@@ -155,6 +155,48 @@ func TestCreateCampaign_SplitRetriesRejectedInterestsWithTheCommunities(t *testi
 	}
 }
 
+// Communities refused on the interests-free retry are skipped like a first refusal: the keyword
+// ad group is still created, and the subreddit one is not posted a third time.
+func TestCreateCampaign_SplitSkipsCommunitiesRefusedOnTheInterestsRetry(t *testing.T) {
+	a := &variantAPI{
+		failAdGroup:     1,
+		failAdGroupBody: `{"error":"invalid interests: technology"}`,
+		failAdGroupAlso: map[int]string{2: `{"error":"invalid communities: opensource"}`},
+	}
+	res, err := a.client(t).CreateCampaign(context.Background(), splitInput())
+	if err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	a.lock(t)
+	if len(a.adGroups) != 3 || targetingOf(t, a.adGroups[2])["keywords"] == nil {
+		t.Fatalf("ad group POSTs = %d, want refused, refused retry, keyword", len(a.adGroups))
+	}
+	if len(res.AdGroups) != 1 || res.AdGroups[0].Targeting != AdGroupTargetingKeywords || res.AdGroupID != "ag_3" {
+		t.Fatalf("AdGroups = %+v, AdGroupID = %q, want only the keyword ad group", res.AdGroups, res.AdGroupID)
+	}
+}
+
+// A cancellation in the second ad group keeps the ads it confirmed tied to it in the partial.
+func TestCreateCampaign_SplitCancelKeepsEachAdGroupsAds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	a := &variantAPI{cancelOn: "/ads", cancelAt: 4, cancel: cancel}
+	in := variantInput(2)
+	in.Subreddits = []string{"linux"}
+	in.Keywords = []string{"kubernetes"}
+	res, err := a.client(t).CreateCampaign(ctx, in)
+	a.lock(t)
+	if err == nil || res == nil {
+		t.Fatalf("res=%v err=%v, want a partial and an error", res, err)
+	}
+	if len(res.AdGroups) != 2 || !reflect.DeepEqual(res.AdGroups[0].AdIDs, []string{"ad_1", "ad_2"}) || !reflect.DeepEqual(res.AdGroups[1].AdIDs, []string{"ad_3"}) {
+		t.Fatalf("AdGroups = %+v, want ad_1, ad_2 then ad_3", res.AdGroups)
+	}
+	if !reflect.DeepEqual(res.AdIDs, []string{"ad_1", "ad_2", "ad_3"}) {
+		t.Errorf("AdIDs = %v", res.AdIDs)
+	}
+}
+
 // A refused post leaves both ad groups without an ad, and the runbook step names both.
 func TestCreateCampaign_SplitAuthoringFailureNamesEveryAdGroup(t *testing.T) {
 	a := &variantAPI{failPost: 1}
