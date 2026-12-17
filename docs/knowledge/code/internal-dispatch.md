@@ -1939,7 +1939,8 @@ classified. Nothing is written until every guard has passed.
   recomposed (409: retrying will not help — set the bid in Microsoft Advertising or recreate the
   campaign). The lookup's upstream error reaches only the log.
 - **Reddit** (`reddit_bid.go`): writes `bid_value` of the ad group recorded in the result blob
-  (`redditChildIDs`; its shape is checked with `reddit.CheckAdGroupID` before any request).
+  (`redditAdGroups`; a campaign with several ad groups — subreddits and keywords split, #804 — is
+  refused, 409, so no ad group is left bidding the old amount; its shape is checked with `reddit.CheckAdGroupID` before any request).
   Reads the CAMPAIGN first (`GetCampaignBudget`, which now also reports `bid_strategy`): under
   CBO the ad group's strategy must match the campaign's, and Reddit's reference could not be
   fetched to confirm more, so CBO on requires the campaign's own `MANUAL_BIDDING`, an unreported

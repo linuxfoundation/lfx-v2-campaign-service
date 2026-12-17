@@ -152,7 +152,7 @@ func TestReddit_WriteBid_RowAndRequestRefusalsBeforeAnyCall(t *testing.T) {
 		}, 2, []error{domain.ErrBidUnwritable, reddit.ErrInvalidAdGroupID}},
 		{"several ad groups (subreddits and keywords split, #804)", func(c *model.Campaign) {
 			c.Result = json.RawMessage(`{"accountId":"t2_acct","adGroupId":"t5_c","adGroups":[{"id":"t5_c","targeting":"communities"},{"id":"t5_k","targeting":"keywords"}]}`)
-		}, 2, []error{domain.ErrBidUnwritable}},
+		}, 2, []error{domain.ErrBidUnwritable, errRedditSeveralAdGroups}},
 		{"rounds to zero micros", func(*model.Campaign) {}, 0.0000001, []error{domain.ErrBidAmountRejected}},
 		{"over the ceiling", func(*model.Campaign) {}, 1_000_001, []error{domain.ErrBidAmountRejected}},
 	}

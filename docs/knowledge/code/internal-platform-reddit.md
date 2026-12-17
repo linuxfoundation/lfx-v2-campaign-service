@@ -346,8 +346,10 @@ other caller strings through `sanitizeSnapshotText` (`redditSnapshotConfig`, see
 
 `UpdateCampaignAndChildrenStatus(ctx, campaignID, adGroupID, adID, status)` pauses/resumes a
 campaign AND cascades to its child ad group + ad (it delegates to
-`UpdateCampaignTreeStatus(ctx, campaignID, adGroupID, adIDs, status)`, which takes every ad of a
-one-ad-per-variant create, #549 gap 6, and applies the same ordering to each), because the create path PAUSES all three
+`UpdateCampaignTreeStatus(ctx, campaignID, adGroupIDs, adIDs, status)`, which takes every ad of a
+one-ad-per-variant create, #549 gap 6, and every ad group of a create that split subreddits and
+keywords, #804, and applies the same ordering to each: activate lifts every ad, then every ad
+group, then the campaign; pause flips the campaign first), because the create path PAUSES all three
 entities — toggling only the campaign to ACTIVE would leave the ad group/ad PAUSED and the
 campaign would not serve. Each entity is set via `PATCH /ad_accounts/{accountID}/{entity}/{id}`
 with `{"data":{"configured_status": "ACTIVE"|"PAUSED"}}` — the same envelope + `configured_status`
@@ -373,8 +375,11 @@ are the two accepted values. Every id is validated with the letters/digits/under
 (rejecting `/`, `?`, `#`) before interpolation. A PATCH is idempotent, so `request()` may
 safely retry it on a 429. (`UpdateCampaignStatus(ctx, campaignID, status)` toggles the campaign
 alone and is retained as the per-entity building block / for callers with only a campaign id.)
-The child ids are read from the persisted `CampaignResult` (`adGroupId`/`adId`) by the reddit
-dispatcher's `ToggleStatus`, which now receives the full persisted `*model.Campaign`.
+The child ids are read from the persisted `CampaignResult` (`adGroups`, else `adGroupId`; `adIds`
+and each ad group's `adIds`, else `adId`) by the reddit dispatcher's `ToggleStatus`, which now
+receives the full persisted `*model.Campaign`. `CampaignResult.AdGroups` (`AdGroupResult`: name,
+id, targeting type `communities`/`keywords` or empty, ad ids) lists every ad group a create made;
+`AdGroupID`/`AdGroupName` stay the first one (#804).
 
 `CampaignResult` also carries `accountId` (LFXV2-3050), stamped from `c.account.AccountID` at
 every construction site including the partial-result paths, so the dispatcher's provenance guard
@@ -558,8 +563,9 @@ connection.
 It implements `StatusToggler`: `resolveRedditClient` (shared with `Dispatch`, so a create
 and a toggle accept exactly the same connections) builds the client, then
 `client.UpdateCampaignTreeStatus` PATCHes `configured_status` on the campaign AND its
-child ad group + every ad (read from the persisted `CampaignResult` by `redditChildIDs`: `adIds`
-from a one-ad-per-variant create, #549 gap 6, else the one `adId`) — because the create path
+child ad groups + every ad (read from the persisted `CampaignResult` by `redditChildIDs`: every
+ad group in `adGroups`, #804, else the one `adGroupId`; `adIds` from a one-ad-per-variant create,
+#549 gap 6, and each ad group's `adIds`, else the one `adId`) — because the create path
 PAUSES all three, so toggling only the campaign would not serve.
 
 It also implements `BudgetWriter` (`reddit_budget.go`): the same credential resolution, with

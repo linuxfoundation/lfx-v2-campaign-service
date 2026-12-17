@@ -206,7 +206,9 @@ func TestRedditAdPerVariant_ToggleCascadesOverEveryAd(t *testing.T) {
 	// A create that split subreddits and keywords (#804) toggles both ad groups and every ad in them.
 	paths = nil
 	split := toggleCampaign("t3_c", "t5_c", "t6_a1")
-	split.Result = []byte(`{"adGroupId":"t5_c","adIds":["t6_a1","t6_a2"],"adGroups":[` +
+	// The top-level adIds name only the first ad group's ad, so the keyword ad group's ad is
+	// toggled only if its own adIds are read.
+	split.Result = []byte(`{"adGroupId":"t5_c","adIds":["t6_a1"],"adGroups":[` +
 		`{"id":"t5_c","targeting":"communities","adIds":["t6_a1"]},{"id":"t5_k","targeting":"keywords","adIds":["t6_a2"]}]}`)
 	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, split, model.CampaignRunActive); err != nil {
 		t.Fatalf("ToggleStatus (split): %v", err)

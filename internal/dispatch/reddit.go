@@ -1225,6 +1225,12 @@ func verifyRedditAccountMatch(op string, campaign *model.Campaign, client *reddi
 		op, campaign.PlatformCampaignID, created, current, domain.ErrCampaignAccountMismatch)
 }
 
+// errRedditSeveralAdGroups marks a refusal made because the campaign records more than one ad group
+// (a create that split subreddits and keywords, #804) and the write can address only one. It is
+// wrapped beside the domain sentinel that sets the status, so a test can tell it from the
+// no-ad-group refusal that shares that sentinel.
+var errRedditSeveralAdGroups = errors.New("the campaign has more than one reddit ad group")
+
 // redditResultBlob is the part of the persisted CampaignResult blob the toggle, bid and keyword
 // paths read back.
 type redditResultBlob struct {

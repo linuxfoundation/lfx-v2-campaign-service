@@ -46,8 +46,8 @@ func redditTargetingAdGroup(op string, campaign *model.Campaign) (string, error)
 			}
 		}
 		if adGroupID == "" {
-			return "", fmt.Errorf("%s: campaign %s records %d ad groups and none of them is its keyword ad group: %w",
-				op, campaign.PlatformCampaignID, len(groups), domain.ErrKeywordTargetingUnaddressable)
+			return "", fmt.Errorf("%s: campaign %s records %d ad groups and none of them is its keyword ad group: %w: %w",
+				op, campaign.PlatformCampaignID, len(groups), errRedditSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable)
 		}
 	}
 	if err := reddit.CheckAdGroupID(adGroupID); err != nil {

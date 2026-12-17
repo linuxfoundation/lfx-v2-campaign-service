@@ -50,7 +50,10 @@ exact `targeting_criteria` list envelope are taken from the SDK and docs, not ob
   keyword is refused (409): with none left the ad group / line item stops being keyword-targeted
   and serves to its other targeting alone, which widens delivery.
 - **Ownership is proven before any mutation.** The row must record the ad group (Reddit
-  `adGroupId`) or line item (X `LineItemID`); the platform must report it live and under THIS
+  `adGroupId`, or the `keywords` ad group in `adGroups` of a create that split subreddits and
+  keywords, #804 — refused when several are recorded and none is it) or line item (X `LineItemID`).
+  A Reddit negative-keyword add to a campaign with several ad groups is refused (409): exclusions
+  are per ad group, and a write to one would leave the other serving on the excluded terms; the platform must report it live and under THIS
   campaign (an unreported owner is refused like a different one); on X every named criterion
   must be a live, positive keyword criterion of that line item, read before the first DELETE.
   Both reads run `identityjson.Check` over the RAW body (every page on X) before decoding: a

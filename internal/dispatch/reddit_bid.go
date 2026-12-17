@@ -53,8 +53,8 @@ func (d *RedditDispatcher) WriteBid(ctx context.Context, projectID string, platf
 	}
 	adGroups := redditAdGroups(campaign)
 	if len(adGroups) > 1 {
-		return fmt.Errorf("write reddit campaign bid: campaign %s has %d ad groups (subreddit and keyword targeting), and this endpoint sets the bid of one; change the bids in Reddit Ads Manager: %w",
-			campaign.PlatformCampaignID, len(adGroups), domain.ErrBidUnwritable)
+		return fmt.Errorf("write reddit campaign bid: campaign %s has %d ad groups (subreddit and keyword targeting), and this endpoint sets the bid of one; change the bids in Reddit Ads Manager: %w: %w",
+			campaign.PlatformCampaignID, len(adGroups), errRedditSeveralAdGroups, domain.ErrBidUnwritable)
 	}
 	adGroupID := ""
 	if len(adGroups) == 1 {

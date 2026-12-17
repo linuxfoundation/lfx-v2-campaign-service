@@ -18,7 +18,10 @@ import (
 
 // AddNegativeKeywords implements service.NegativeKeywordAdder for Reddit: it appends to the
 // `excluded_keywords` of the ONE ad group this service created for the campaign, by writing the
-// whole targeting back with only that member changed (LFXV2-2665).
+// whole targeting back with only that member changed (LFXV2-2665). A campaign with several ad
+// groups (a create that split subreddits and keywords, #804) is refused: Reddit's exclusions are
+// per ad group, so a write to one would report APPLIED while the other kept serving on the
+// excluded terms.
 //
 // It is RemoveKeywordTargeting's write in the other direction, and keeps every one of its guards,
 // in the same order — every refusal before the PATCH changes nothing:
@@ -28,7 +31,7 @@ import (
 //  1. The batch: 1..60 entries, the shared text rules, match type Broad ONLY — Reddit's
 //     excluded_keywords is a plain string list with no match type, so Exact or Phrase would
 //     promise a matching mode Reddit does not offer — no duplicates, and a revision present.
-//  2. The campaign must be provisioned with a recorded ad group.
+//  2. The campaign must be provisioned with ONE recorded ad group.
 //  3. PROVENANCE FAILS CLOSED; then the account must match the connection.
 //  4. The ad group's write lock must be taken within its bounded wait, else
 //     ErrKeywordTargetingWriteInProgress (409); held through the confirming re-read, the removal's.
@@ -56,6 +59,10 @@ func (d *RedditDispatcher) AddNegativeKeywords(ctx context.Context, projectID st
 	revision = strings.TrimSpace(revision)
 	if revision == "" {
 		return nil, fmt.Errorf("%w: a reddit negative keyword add requires the revision get-keyword-targeting returned", domain.ErrNegativeKeywordInvalid)
+	}
+	if groups := redditAdGroups(campaign); len(groups) > 1 {
+		return nil, fmt.Errorf("%s: campaign %s has %d ad groups (subreddit and keyword targeting) and reddit excludes keywords per ad group, so add them in Reddit Ads Manager: %w: %w",
+			op, campaign.PlatformCampaignID, len(groups), errRedditSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable)
 	}
 	adGroupID, err := redditTargetingAdGroup(op, campaign)
 	if err != nil {
