@@ -1869,6 +1869,11 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
 			return nil, &briefs.ConflictError{Code: "409", Message: "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"}
+		case p.Status == model.CampaignRunActive && errors.Is(terr, domain.ErrCampaignNoLocationTargeting):
+			// Wrapped alongside ErrCampaignNotProvisioned (#812), and matched first: the campaign
+			// HAS its serving entities, so the general "not fully provisioned" remedy below would
+			// send the operator after an ad group it already has. Fixed text, nothing upstream.
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has no location targeting recorded, so it would serve wherever the ad account allows (usually worldwide); nothing was changed — add locations to it in the ad platform's own UI and enable it there, or recreate it with geo targets"}
 		case errors.Is(terr, ErrCampaignNotProvisioned):
 			// The campaign is not fully provisioned for this toggle — either it has no upstream
 			// platform id yet (still creating / ambiguous create), or it lacks the child entities

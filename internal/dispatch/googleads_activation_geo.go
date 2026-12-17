@@ -114,9 +114,9 @@ func googleAdsGeoActivationGate(campaign *model.Campaign) error {
 	}
 	switch googleAdsRecordedGeo(campaign) {
 	case googleAdsGeoNone:
-		return fmt.Errorf("%w: google ads campaign %s cannot be activated because it was created with no location or proximity targeting, so it would serve wherever the ad account allows (usually worldwide) — add locations to it in the Google Ads UI and enable it there, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, campaign.PlatformCampaignID)
+		return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because it was created with no location or proximity targeting, so it would serve wherever the ad account allows (usually worldwide) — add locations to it in the Google Ads UI and enable it there, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaign.PlatformCampaignID)
 	case googleAdsGeoNotCreated:
-		return fmt.Errorf("%w: google ads campaign %s cannot be activated because its location targeting was asked for but this service has no record of it being created, so the campaign may serve wherever the ad account allows — check its locations in the Google Ads UI and enable it there, or recreate it", domain.ErrCampaignNotProvisioned, campaign.PlatformCampaignID)
+		return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because its location targeting was asked for but this service has no record of it being created, so the campaign may serve wherever the ad account allows — check its locations in the Google Ads UI and enable it there, or recreate it", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaign.PlatformCampaignID)
 	default:
 		return nil
 	}
@@ -129,7 +129,7 @@ func googleAdsNoGeoStep(channel string, cfg googleAdsConfig) string {
 	if !googleAdsGeoGated(channel) || googleAdsHasPositiveGeo(cfg) {
 		return ""
 	}
-	return "Warning: no location or proximity targeting was set, so this campaign would serve wherever the ad account allows (usually worldwide); it cannot be activated from LFX until it is recreated with geo targets"
+	return "Warning: no location or proximity targeting was set, so this campaign would serve wherever the ad account allows (usually worldwide); it cannot be activated from LFX — add locations and launch it in the Google Ads UI, or recreate it with geo targets"
 }
 
 // googleAdsHasPositiveGeo is the create-side twin of googleAdsRecordedGeo's "asked" test.

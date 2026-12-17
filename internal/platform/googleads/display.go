@@ -550,10 +550,6 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	return res, nil
 }
 
-// displayClosingStep states what still has to be done by hand. Both halves are
-// conditional for the reason its four siblings give: an operator who reads "campaign
-// created" and believes it is ready will un-pause a campaign that cannot serve, and a
-// Display campaign with no ad is exactly that campaign.
 // displayAccountGoalsStep is the step line for a Display campaign that bids toward conversions
 // with no conversion action named (#813), or "" otherwise. Such a campaign inherits the AD
 // ACCOUNT's conversion goals (applyCampaignConversionGoal does nothing without actions), and on a
@@ -570,6 +566,10 @@ func displayAccountGoalsStep(plan biddingPlan) string {
 	return fmt.Sprintf("Warning: bidding is %s with no conversion action set, so this campaign bids toward the ad account's own conversion goals, which other projects share — set this event's conversion action on the campaign in Google Ads before enabling it, or recreate it with one", plan.describe())
 }
 
+// displayClosingStep states what still has to be done by hand. Both halves are
+// conditional for the reason its four siblings give: an operator who reads "campaign
+// created" and believes it is ready will un-pause a campaign that cannot serve, and a
+// Display campaign with no ad is exactly that campaign.
 func displayClosingStep(hasGeo, hasAd bool) string {
 	switch {
 	case hasGeo && hasAd:

@@ -66,8 +66,8 @@ func TestToggleStatus_UntargetedDisplayAndDemandGenAreRefused(t *testing.T) {
 			d, rec := toggleDispatcher(t)
 			err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds,
 				geoGateCampaign(variant, `{"geoTargets":null}`, geoGateServingResult), model.CampaignRunActive)
-			if !errors.Is(err, domain.ErrCampaignNotProvisioned) {
-				t.Fatalf("an untargeted %s campaign must be refused, got %v", variant, err)
+			if !errors.Is(err, domain.ErrCampaignNotProvisioned) || !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
+				t.Fatalf("an untargeted %s campaign must be refused with both sentinels, got %v", variant, err)
 			}
 			if !strings.Contains(err.Error(), "no location or proximity targeting") {
 				t.Errorf("the refusal must name the missing targeting, got %v", err)

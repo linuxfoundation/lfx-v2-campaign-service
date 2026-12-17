@@ -4243,6 +4243,11 @@ geo targeting existed (#139) holds the `geoTargets` key; a snapshot without it (
 from before #139, or a config a caller wrote through UpdateCampaign) activates as before, because
 its locations may have been set in the Google Ads UI. The create path adds the matching warning as
 a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already wrote on all.
+The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
+the status toggle matches it first and answers a 409 naming the missing location targeting, so
+the operator is not sent after an ad group the campaign already has. The gate reads only the
+row: locations added later in the Google Ads UI do not lift it, and such a campaign is enabled
+there.
 
 ### Microsoft, Meta, Reddit and X adopters (LFXV2-2665)
 

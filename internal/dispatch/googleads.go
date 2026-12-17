@@ -1417,7 +1417,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	// otherwise-unbounded campaign without bounding it, so a campaign carrying only
 	// exclusions still serves wherever the account allows minus a few places, which is
 	// what this warning exists to say out loud.
-	if len(cfg.GeoTargets) == 0 && len(cfg.ProximityTargets) == 0 && result != nil && result.CampaignID != "" {
+	if !googleAdsHasPositiveGeo(cfg) && result != nil && result.CampaignID != "" {
 		slog.WarnContext(ctx, "google ads campaign created with NO geo targeting (it will serve wherever the ad account allows once enabled)",
 			"brief_id", brief.ID,
 			"channel", channel,
@@ -3095,6 +3095,11 @@ func (d *GoogleAdsDispatcher) ListAccounts(ctx context.Context, projectID string
 // report false success, the exact lie ErrCampaignNotProvisioned exists to prevent. When the
 // gate passes, ACTIVATE cascades children-first (children activated before campaign) so a
 // campaign never reports ENABLED before its children do.
+//
+// Display and Demand Gen take one more ACTIVATE condition (#812): googleAdsGeoActivationGate
+// refuses, with ErrCampaignNoLocationTargeting beside ErrCampaignNotProvisioned, a row whose
+// config asked for no positive location or proximity target, or whose asked-for targets were
+// never recorded as created. A row that never recorded its geo (no "geoTargets" key) passes.
 func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, status string) error {
 	gaStatus, err := googleAdsRunStatus(status)
 	if err != nil {
