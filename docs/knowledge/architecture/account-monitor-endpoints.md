@@ -273,7 +273,9 @@ absent. The account-wide totals query reads
 anything else), `primary_status_reasons`, `conversion_value` on each row and `conversion_value` on
 the totals — absent, never 0, when not reported, and on every other platform. The BFF's "Campaign
 limited by Google" rule compared `campaign.status` to `limited`, which Google never sets, so it
-never fired; it now reads `primary_status` `LIMITED` and lists the reasons (#815). A campaign limited
+never fired; it now reads `primary_status` `LIMITED` and lists the reasons (#815). The item is
+`MED`, not `HIGH`: Google marks campaigns LIMITED often and most still serve, so `HIGH` stays for
+items where the campaign cannot deliver (#826). A campaign limited
 by `BUDGET_CONSTRAINED` is advised to raise its budget, and when that is its only reason and the
 constrained-pacing item fires for it, the LIMITED item is left out rather than said twice. Advice to add or
 change keywords (the limited, underspending and high-CPC items) is given to SEARCH campaigns only;

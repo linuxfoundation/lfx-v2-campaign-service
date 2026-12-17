@@ -145,8 +145,10 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		})
 	}
 
+	// MED, not HIGH (#826): Google marks campaigns LIMITED often and most still serve; HIGH is
+	// kept for items where the campaign cannot deliver.
 	if m.PrimaryStatus == googlePrimaryStatusLimited && !googleLimitedOnlyByBudgetAndPaced(m, label, status) {
-		add(model.MonitorPriorityHigh,
+		add(model.MonitorPriorityMed,
 			fmt.Sprintf("Campaign limited by Google%s — %d impressions on a daily budget of %s", googleLimitedReasons(m.PrimaryStatusReasons), m.Impressions, accountMoney(m.BudgetDay)),
 			googleLimitedAdvice(m))
 	}
