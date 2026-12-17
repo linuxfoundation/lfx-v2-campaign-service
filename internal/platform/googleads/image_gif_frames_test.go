@@ -48,6 +48,7 @@ func TestValidateImageBytes_AnimatedGIF(t *testing.T) {
 	}{
 		{name: "static gif, local palette", data: gifOf(t, 300, 300, 1, false)},
 		{name: "static gif, global palette", data: gifOf(t, 300, 300, 1, true)},
+		{name: "static gif, no trailer", data: func() []byte { g := gifOf(t, 300, 300, 1, false); return g[:len(g)-1] }()},
 		{name: "png is not walked", data: pngOf(t, 300, 300)},
 		{name: "animated gif, local palettes", data: animated, error: "is an animated GIF"},
 		{name: "animated gif, global palette", data: gifOf(t, 300, 300, 3, true), error: "is an animated GIF"},

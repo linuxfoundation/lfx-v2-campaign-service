@@ -827,7 +827,8 @@ func validateImageBytes(slot imageSlot, ref string, data []byte) error {
 // limit. It walks the block structure and skips the LZW data rather than decoding it:
 // gif.DecodeAll would allocate every frame at full size, and a few MiB of highly compressed
 // frames can expand to gigabytes, so decoding to count would let one creative URL exhaust
-// the service's memory. A truncated or malformed stream is an error, as gif.Decode's would be.
+// the service's memory. A truncated or malformed stream is an error, as gif.Decode's would be,
+// except a missing trailer after a complete frame.
 func gifFrameCount(data []byte, limit int) (int, error) {
 	const headerLen = 13 // "GIF87a"/"GIF89a" and the logical screen descriptor
 	if len(data) < headerLen {
@@ -854,6 +855,11 @@ func gifFrameCount(data []byte, limit int) (int, error) {
 	frames := 0
 	for frames < limit {
 		if pos >= len(data) {
+			// No trailer after a complete frame is tolerated, as gif.Decode tolerates it for
+			// a single frame: the check exists to refuse animation, not sloppy encoders.
+			if frames > 0 {
+				return frames, nil
+			}
 			return 0, errors.New("missing trailer")
 		}
 		switch data[pos] {
