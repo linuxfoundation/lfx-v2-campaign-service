@@ -36,6 +36,11 @@ type variantAPI struct {
 	requests []string
 	posts    []map[string]any
 	ads      []map[string]any
+	// adGroups records each ad group POST body; the nth confirmed one is ag_<n>. failAdGroup
+	// refuses the failAdGroup-th POST with a 400 whose body is failAdGroupBody (#804).
+	adGroups        []map[string]any
+	failAdGroup     int
+	failAdGroupBody string
 }
 
 func (a *variantAPI) client(t *testing.T) *Client {
@@ -83,7 +88,12 @@ func (a *variantAPI) client(t *testing.T) *Client {
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "camp_1"}})
 		case strings.HasSuffix(path, "/ad_groups"):
-			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "ag_1"}})
+			a.adGroups = append(a.adGroups, env.Data)
+			if len(a.adGroups) == a.failAdGroup {
+				http.Error(w, a.failAdGroupBody, http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": fmt.Sprintf("ag_%d", len(a.adGroups))}})
 		case strings.HasSuffix(path, "/ads"):
 			a.ads = append(a.ads, env.Data)
 			if len(a.ads) == a.failAd {

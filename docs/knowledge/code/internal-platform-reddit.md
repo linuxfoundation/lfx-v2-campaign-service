@@ -342,6 +342,27 @@ stored unencrypted. Since #245 it also runs the variants' `Headline`/`Body` and 
 other caller strings through `sanitizeSnapshotText` (`redditSnapshotConfig`, see
 [internal/dispatch](internal-dispatch.md)); the client receives the full values.
 
+## Subreddit and keyword ad groups (#804)
+
+A create with BOTH subreddits and keywords makes one ad group per targeting type, so each can be
+measured and optimised on its own: the subreddit ad group first (`… | Intent | Communities`:
+communities, interests and everything else but the keywords), then the keyword ad group
+(`… | Intent | Keywords`: `baseTargeting`, keywords and no communities or interests). Both keep the
+geo, placement, demographic, audience and exclusion targeting, and both get the same ads: the
+same post, or every authored variant post (authored once). A create with only one of them keeps
+the one ad group named `… | Intent | Communities + Keywords`, byte for byte as before. The budget
+is the campaign's (CBO), so nothing is split.
+
+Rejected communities or interests on the subreddit ad group are NOT retried without them, as the
+single ad group is: that retry would target by geography alone and widen spend. The subreddit ad
+group is left out with a step saying so, and the keyword ad group still serves (not degraded).
+A refused keyword ad group returns the partial result with the subreddit ad group's id.
+
+`CampaignResult.AdGroups` lists each ad group (name, id, targeting type, its ad ids), appended
+before its POST so a partial names it; `AdGroupID`/`AdGroupName` are the first, `AdIDs` every ad
+of a split create, and `VariantAds` the first ad group's variant outcomes. Readers: see the status
+toggle below and the keyword and bid levers in `internal/dispatch`.
+
 ## Campaign status toggle
 
 `UpdateCampaignAndChildrenStatus(ctx, campaignID, adGroupID, adID, status)` pauses/resumes a

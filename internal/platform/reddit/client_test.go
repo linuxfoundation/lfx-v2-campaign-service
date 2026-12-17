@@ -476,7 +476,6 @@ func TestCreateCampaign_TrimsGeoAndSubreddits(t *testing.T) {
 		// "R/Golang" is a case-insensitive duplicate of "r/golang" and must be
 		// dropped; "r/ " is blank after stripping and must be dropped too.
 		Subreddits: []string{" r/golang ", "", "  linux  ", "r/ ", "R/Golang"},
-		Keywords:   []string{"k8s"},
 		Objective:  "traffic",
 	})
 	if err != nil {
@@ -591,7 +590,6 @@ func TestCreateCampaign_HappyPath(t *testing.T) {
 		EndDate:           "2026-08-31",
 		GeoTargets:        []string{"us", "ca"},
 		Subreddits:        []string{"r/opensource", "linux"},
-		Keywords:          []string{"kubernetes", "linux"},
 		Interests:         []string{"technology"},
 		Objective:         "conversions",
 		ConversionPixelID: "pixel_abc",
@@ -858,7 +856,6 @@ func TestCreateCampaign_CommunityFallback(t *testing.T) {
 		EndDate:         "2026-09-10",
 		GeoTargets:      []string{"us"},
 		Subreddits:      []string{"bad-sub"},
-		Keywords:        []string{"k8s"},
 		Objective:       "traffic",
 	})
 	if err != nil {

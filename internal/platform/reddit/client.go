@@ -627,6 +627,68 @@ func manualBidMicros(amount float64) (int64, error) {
 	return micros, nil
 }
 
+// splitAdGroupName names one ad group of a create that split subreddits and keywords (#804):
+// the single ad group's name with its last segment, "Communities + Keywords", swapped for the
+// targeting type, like the Google Demand Gen ad groups. Never longer than the single name, so its
+// length check covers both.
+func splitAdGroupName(single, targeting string) string {
+	label := "Keywords"
+	if targeting == AdGroupTargetingCommunities {
+		label = "Communities"
+	}
+	return strings.TrimSuffix(single, "Communities + Keywords") + label
+}
+
+// allAdIDs is every ad of the ad groups, in ad group order.
+func allAdIDs(groups []AdGroupResult) []string {
+	var ids []string
+	for _, g := range groups {
+		ids = append(ids, g.AdIDs...)
+	}
+	return ids
+}
+
+// multiAdIDs is CampaignResult.AdIDs for a one-ad-per-ad-group create: every ad when there are
+// several ad groups, and none for a single ad group, whose only ad is AdID (as before #804).
+func multiAdIDs(groups []AdGroupResult, ids []string) []string {
+	if len(groups) < 2 {
+		return nil
+	}
+	return ids
+}
+
+// firstID is the first id, or "".
+func firstID(ids []string) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	return ids[0]
+}
+
+// joinAdWarnings joins two ad groups' ad shortfalls; either may be empty.
+func joinAdWarnings(a, b string) string {
+	switch {
+	case a == "":
+		return b
+	case b == "" || a == b:
+		return a
+	}
+	return a + "; " + b
+}
+
+// cloneAdGroups copies the ad groups so a partial result does not share the create's slice.
+func cloneAdGroups(groups []AdGroupResult) []AdGroupResult {
+	if len(groups) == 0 {
+		return nil
+	}
+	out := make([]AdGroupResult, len(groups))
+	for i, g := range groups {
+		out[i] = g
+		out[i].AdIDs = append([]string(nil), g.AdIDs...)
+	}
+	return out
+}
+
 // Ad group targeting types, recorded on AdGroupResult.Targeting (#804).
 const (
 	// AdGroupTargetingCommunities is the ad group that reaches people by subreddit (and interest).
@@ -2623,17 +2685,34 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// orphan IDENTIFIABLE -- it does not resume creation. True retry-safe
 	// idempotency needs provider idempotency keys / the orchestrator claim, tracked
 	// in LFXV2-2665.
+	//
+	// A create with both subreddits and keywords makes one ad group per targeting type
+	// (#804), so each can be measured and optimised on its own: the subreddit one first, then
+	// the keyword one, each recorded in adGroups BEFORE its POST so a partial names it.
+	split := len(communityNames) > 0 && len(in.Keywords) > 0
+	firstAdGroupName := adGroupName
+	firstAdGroupTargeting := ""
+	if split {
+		firstAdGroupName = splitAdGroupName(adGroupName, AdGroupTargetingCommunities)
+		firstAdGroupTargeting = AdGroupTargetingCommunities
+	}
+	var adGroups []AdGroupResult
 	partialResult := func() *CampaignResult {
-		return &CampaignResult{
+		pr := &CampaignResult{
 			Platform:     "reddit-ads",
 			CampaignName: campaignName,
 			CampaignID:   campaignID,
-			AdGroupName:  adGroupName,
+			AdGroupName:  firstAdGroupName,
+			AdGroups:     cloneAdGroups(adGroups),
 			AccountID:    c.account.AccountID,
 			RedditURL:    redditAdsManagerURL,
 			Steps:        steps,
 			VariantAds:   variants.snapshot(),
 		}
+		if len(adGroups) > 0 {
+			pr.AdGroupName, pr.AdGroupID = adGroups[0].Name, adGroups[0].ID
+		}
+		return pr
 	}
 
 	// Step 3: Create ad group with targeting.
@@ -2701,9 +2780,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	buildAdGroupBody := func(targeting map[string]any) map[string]any {
+	buildAdGroupBody := func(name string, targeting map[string]any) map[string]any {
 		data := map[string]any{
-			"name":              adGroupName,
+			"name":              name,
 			"campaign_id":       campaignID,
 			"configured_status": "PAUSED",
 			"bid_strategy":      bidStrategy,
@@ -2747,7 +2826,16 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// place.
 	rejectedCommunitiesByReddit := false
 	rejectedInterestsByReddit := false
-	adGroupResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(optionalTargeting))
+	// The subreddit ad group of a split create carries everything but the keywords, which go
+	// to the keyword ad group created below.
+	firstTargeting := optionalTargeting
+	if split {
+		firstTargeting = cloneTargeting(optionalTargeting)
+		delete(firstTargeting, "keywords")
+	}
+	communitySkipped := false
+	adGroups = append(adGroups, AdGroupResult{Name: firstAdGroupName, Targeting: firstAdGroupTargeting})
+	adGroupResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, firstTargeting))
 	// adGroupErr words an ad-group failure as UNCONFIRMED when the outcome is
 	// ambiguous (transportError / 5xx / mutating 3xx — the ad group MAY exist, and partialResult
 	// carries its deterministic name for reconciliation) vs a flat "failed" for a
@@ -2755,7 +2843,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// the in-flight POST surfaces as a transportError, so it too is UNCONFIRMED.
 	adGroupErr := func(e error) error {
 		if createOutcomeAmbiguous(e) {
-			return fmt.Errorf("reddit ad group creation UNCONFIRMED (campaign %s created, PAUSED; the ad group %q may exist — verify before recreating): %w", campaignID, adGroupName, e)
+			return fmt.Errorf("reddit ad group creation UNCONFIRMED (campaign %s created, PAUSED; the ad group %q may exist — verify before recreating): %w", campaignID, firstAdGroupName, e)
 		}
 		return fmt.Errorf("reddit ad group creation failed (campaign %s created, PAUSED): %w", campaignID, e)
 	}
@@ -2778,7 +2866,24 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// neither.
 		rejectedCommunities := is400 && strings.Contains(body, "invalid communities")
 		rejectedInterests := is400 && strings.Contains(body, "invalid interests")
-		if (suppliedCommunities && rejectedCommunities) || (len(in.Interests) > 0 && rejectedInterests) {
+		if split && (rejectedCommunities || (len(in.Interests) > 0 && rejectedInterests)) {
+			// A split create does NOT retry the subreddit ad group without them: that retry
+			// would target by geography alone and widen spend. It is left out instead, and the
+			// keyword ad group below still carries the keywords (#804).
+			var rejected []string
+			if rejectedCommunities {
+				rejected = append(rejected, fmt.Sprintf("communities (%s)", strings.Join(communityNames, ", ")))
+			}
+			if rejectedInterests {
+				rejected = append(rejected, fmt.Sprintf("interests (%s)", strings.Join(in.Interests, ", ")))
+			}
+			steps = append(steps, "Reddit rejected "+strings.Join(rejected, " and ")+
+				" — the subreddit ad group was not created (without them it would target by geography alone); add it in Reddit Ads Manager. The keyword ad group still carries the keywords")
+			communitySkipped = true
+			usedCommunities = false
+			adGroups = adGroups[:0]
+			err = nil
+		} else if (suppliedCommunities && rejectedCommunities) || (len(in.Interests) > 0 && rejectedInterests) {
 			// REJECTED and DROPPED are reported separately, because they are different
 			// facts and an operator acts on them differently. Reddit names one or both
 			// dimensions in the 400; the retry then drops BOTH regardless, since
@@ -2810,7 +2915,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			// Carry the rejected-vs-collateral distinction to the persisted summary.
 			rejectedCommunitiesByReddit = rejectedCommunities
 			rejectedInterestsByReddit = rejectedInterests
-			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(baseTargeting))
+			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, baseTargeting))
 			if err != nil {
 				return partialResult(), adGroupErr(err)
 			}
@@ -2819,13 +2924,21 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	adGroupID := decodeID(adGroupResp)
-	if adGroupID == "" {
-		// A 2xx with no ad-group id is a malformed success — the ad group may exist;
-		// treat it as UNCONFIRMED (partialResult carries the name for reconcile).
-		return partialResult(), fmt.Errorf("reddit ad group creation UNCONFIRMED: 2xx returned no ad group ID (campaign %s created, PAUSED; ad group %q may exist)", campaignID, adGroupName)
+	adGroupID := ""
+	if !communitySkipped {
+		adGroupID = decodeID(adGroupResp)
+		if adGroupID == "" {
+			// A 2xx with no ad-group id is a malformed success — the ad group may exist;
+			// treat it as UNCONFIRMED (partialResult carries the name for reconcile).
+			return partialResult(), fmt.Errorf("reddit ad group creation UNCONFIRMED: 2xx returned no ad group ID (campaign %s created, PAUSED; ad group %q may exist)", campaignID, firstAdGroupName)
+		}
+		adGroups[0].ID = adGroupID
+		label := "Ad group"
+		if split {
+			label = "Subreddit ad group"
+		}
+		steps = append(steps, fmt.Sprintf("%s created: %s (PAUSED, geo: %s)", label, adGroupID, strings.Join(geolocations, ", ")))
 	}
-	steps = append(steps, fmt.Sprintf("Ad group created: %s (PAUSED, geo: %s)", adGroupID, strings.Join(geolocations, ", ")))
 	// What SURVIVED, then what was dropped and must be re-added by hand. The dropped half is
 	// the part an operator acts on, so it names each lost dimension rather than saying
 	// "some targeting was skipped" -- interests and communities are re-added in different
@@ -2842,7 +2955,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(in.Interests) > 0 && !droppedInterests {
 		surviving = append(surviving, fmt.Sprintf("%d interests", len(in.Interests)))
 	}
-	surviving = append(surviving, fmt.Sprintf("%d keywords", len(in.Keywords)), fmt.Sprintf("%d geos", len(geolocations)))
+	// A split create's keywords are in the keyword ad group, reported when it is created.
+	if !split {
+		surviving = append(surviving, fmt.Sprintf("%d keywords", len(in.Keywords)))
+	}
+	surviving = append(surviving, fmt.Sprintf("%d geos", len(geolocations)))
 	if n := len(in.CustomAudienceIDs); n > 0 {
 		surviving = append(surviving, fmt.Sprintf("%d custom audiences", n))
 	}
@@ -2868,7 +2985,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if n := len(demographic.Schedule); n > 0 {
 		surviving = append(surviving, fmt.Sprintf("%d schedule windows (campaign)", n))
 	}
-	steps = append(steps, "Targeting: "+strings.Join(surviving, ", "))
+	if !communitySkipped {
+		steps = append(steps, "Targeting: "+strings.Join(surviving, ", "))
+	}
 
 	// Report each dropped dimension by its ACTUAL reason. Merging them into one
 	// "rejected by Reddit" line attributes a collateral drop to Reddit, and the two are
@@ -2895,6 +3014,30 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(collateralDrops) > 0 {
 		steps = append(steps, fmt.Sprintf("%s dropped so the retry carried no rejectable targeting (NOT refused by Reddit) -- add manually in Reddit Ads Manager", strings.Join(collateralDrops, " and ")))
 	}
+
+	// Step 3b: the keyword ad group of a split create (#804): baseTargeting, which carries the
+	// keywords and neither communities nor interests, so it has nothing to retry without.
+	if split {
+		keywordName := splitAdGroupName(adGroupName, AdGroupTargetingKeywords)
+		adGroups = append(adGroups, AdGroupResult{Name: keywordName, Targeting: AdGroupTargetingKeywords})
+		keywordResp, kerr := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(keywordName, baseTargeting))
+		if kerr != nil {
+			if createOutcomeAmbiguous(kerr) {
+				return partialResult(), fmt.Errorf("reddit keyword ad group creation UNCONFIRMED (campaign %s created, PAUSED; the ad group %q may exist — verify before recreating): %w", campaignID, keywordName, kerr)
+			}
+			return partialResult(), fmt.Errorf("reddit keyword ad group creation failed (campaign %s created, PAUSED): %w", campaignID, kerr)
+		}
+		keywordID := decodeID(keywordResp)
+		if keywordID == "" {
+			return partialResult(), fmt.Errorf("reddit keyword ad group creation UNCONFIRMED: 2xx returned no ad group ID (campaign %s created, PAUSED; ad group %q may exist)", campaignID, keywordName)
+		}
+		adGroups[len(adGroups)-1].ID = keywordID
+		steps = append(steps, fmt.Sprintf("Keyword ad group created: %s (PAUSED, %d keywords)", keywordID, len(in.Keywords)))
+		if adGroupID == "" {
+			adGroupID = keywordID
+		}
+	}
+	adGroupName = adGroups[0].Name
 
 	// Step 4: Create ad from post URL if provided, otherwise emit instructions.
 	adCount := 0
@@ -2932,20 +3075,39 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 
 	var adIDs []string
+	// Every ad group gets the same ads (#804): a split create's subreddit and keyword ad groups
+	// each promote the same posts, so the two can be compared. adGroups[0] is the first.
+	adGroupStep := func(g int) {
+		if len(adGroups) > 1 {
+			steps = append(steps, fmt.Sprintf("Ads in the %s ad group %s:", adGroups[g].Targeting, adGroups[g].ID))
+		}
+	}
 	if variants != nil {
 		// One ad per authored variant post (#549 gap 6). A failed variant is recorded and the
-		// others are kept: no rollback, created_degraded via adWarning.
-		warn, pr, err := c.createVariantAds(ctx, accountID, adGroupID, in, variants, &steps, partialResult)
-		if err != nil {
-			pr.AdGroupName = adGroupName
-			return pr, err
+		// others are kept: no rollback, created_degraded via adWarning. VariantAds report the
+		// first ad group's ads; each ad group's own are in its AdIDs.
+		for g := range adGroups {
+			run := variants
+			if g > 0 {
+				run = variants.forAnotherAdGroup()
+			}
+			adGroupStep(g)
+			warn, pr, err := c.createVariantAds(ctx, accountID, adGroups[g].ID, in, run, &steps, partialResult)
+			if err != nil {
+				pr.AdGroupName, pr.AdGroupID = adGroups[0].Name, adGroups[0].ID
+				if g > 0 {
+					pr.AdIDs = append(allAdIDs(adGroups[:g]), pr.AdIDs...)
+					pr.AdCount, pr.AdID = len(pr.AdIDs), firstID(pr.AdIDs)
+					pr.VariantAds = variants.snapshot()
+				}
+				return pr, err
+			}
+			adGroups[g].AdIDs = run.adIDs()
+			adWarning = joinAdWarnings(adWarning, warn)
 		}
-		adWarning = warn
-		adIDs = variants.adIDs()
+		adIDs = allAdIDs(adGroups)
 		adCount = len(adIDs)
-		if adCount > 0 {
-			adID = adIDs[0]
-		}
+		adID = firstID(adIDs)
 	} else if validatedPostID != "" {
 		// A post id here came from EITHER a caller-supplied PostURL OR Step 1.5
 		// authoring an image post — both feed the same ad-creation path.
@@ -2955,67 +3117,72 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 
 		utmURL := buildRedditUTMURL(in, 0)
-		adBody := map[string]any{
-			"data": map[string]any{
-				"ad_group_id":       adGroupID,
-				"name":              replacePipes(in.EventName) + " - Ad",
-				"post_id":           postID,
-				"configured_status": "PAUSED",
-				"click_url":         utmURL,
-			},
-		}
-
-		adResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ads", adBody)
-		if err != nil {
-			// A caller context cancellation is fatal (return an error, not just a
-			// warning). Whether the ad "may exist" depends on whether the request was
-			// in flight: an ambiguous error (transportError / 5xx / mutating 3xx — which is also how a
-			// cancellation that interrupted the in-flight POST surfaces) means the ad
-			// MAY exist; a clean pre-send cancel means it does not. Return a partial
-			// result carrying both IDs so the (created, PAUSED) campaign+ad group are
-			// reconcilable regardless.
-			// The class, and from it the result shape, AdWarning and runbook step, comes from
-			// the outcome table (promo_outcome.go), by the same rule and in the same order as
-			// the authoring path. Report ONLY the HTTP status, never err.Error()/apiError.Body:
-			// a reflective Reddit validation error can echo the click_url (which holds the
-			// caller's permitted secret-bearing query params); persisting it in Steps would
-			// leak those.
-			outcome := classifyAdFailure(ctx, err)
-			row := promoRow(outcome)
-			status, hasStatus := errStatus(err)
-			switch outcome {
-			case PromoAdCanceledInFlight, PromoAdCanceledBeforeSend:
-				// A caller cancellation is fatal. Return a partial result carrying both IDs so
-				// the (created, PAUSED) campaign + ad group are reconcilable either way.
-				pr := partialResult()
-				pr.AdGroupName = adGroupName
-				pr.AdGroupID = adGroupID
-				pr.AdWarning = row.AdWarning
-				if outcome == PromoAdCanceledInFlight {
-					return pr, fmt.Errorf("ad creation interrupted, outcome UNCONFIRMED: %w", ctx.Err())
-				}
-				return pr, fmt.Errorf("ad creation aborted before send: %w", ctx.Err())
-			default:
-				adWarning = row.AdWarning
-				steps = append(steps, row.step(status, hasStatus))
+		for g := range adGroups {
+			adGroupStep(g)
+			adBody := map[string]any{
+				"data": map[string]any{
+					"ad_group_id":       adGroups[g].ID,
+					"name":              replacePipes(in.EventName) + " - Ad",
+					"post_id":           postID,
+					"configured_status": "PAUSED",
+					"click_url":         utmURL,
+				},
 			}
-		} else {
-			adID = decodeID(adResp)
-			if adID != "" {
-				adCount = 1
-				// Display a sanitized click URL (utm_* only, no userinfo / original
-				// query) so a secret in RegistrationURL isn't persisted in Steps.
-				steps = append(steps, fmt.Sprintf("Ad created: %s (post: %s, click URL: %s)", adID, postID, displayRedditUTMURL(in, 0)))
-			} else {
+
+			adResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ads", adBody)
+			if err != nil {
+				// A caller context cancellation is fatal (return an error, not just a
+				// warning). Whether the ad "may exist" depends on whether the request was
+				// in flight: an ambiguous error (transportError / 5xx / mutating 3xx — which is also how a
+				// cancellation that interrupted the in-flight POST surfaces) means the ad
+				// MAY exist; a clean pre-send cancel means it does not. Return a partial
+				// result carrying the ids so the (created, PAUSED) campaign + ad groups are
+				// reconcilable regardless.
+				// The class, and from it the result shape, AdWarning and runbook step, comes from
+				// the outcome table (promo_outcome.go), by the same rule and in the same order as
+				// the authoring path. Report ONLY the HTTP status, never err.Error()/apiError.Body:
+				// a reflective Reddit validation error can echo the click_url (which holds the
+				// caller's permitted secret-bearing query params); persisting it in Steps would
+				// leak those.
+				outcome := classifyAdFailure(ctx, err)
+				row := promoRow(outcome)
+				status, hasStatus := errStatus(err)
+				switch outcome {
+				case PromoAdCanceledInFlight, PromoAdCanceledBeforeSend:
+					pr := partialResult()
+					pr.AdWarning = row.AdWarning
+					if ids := allAdIDs(adGroups); len(ids) > 0 {
+						pr.AdIDs, pr.AdID, pr.AdCount = multiAdIDs(adGroups, ids), ids[0], len(ids)
+					}
+					if outcome == PromoAdCanceledInFlight {
+						return pr, fmt.Errorf("ad creation interrupted, outcome UNCONFIRMED: %w", ctx.Err())
+					}
+					return pr, fmt.Errorf("ad creation aborted before send: %w", ctx.Err())
+				default:
+					adWarning = joinAdWarnings(adWarning, row.AdWarning)
+					steps = append(steps, row.step(status, hasStatus))
+				}
+				continue
+			}
+			id := decodeID(adResp)
+			if id == "" {
 				// A 2xx response missing data.id is a malformed success — Reddit may
 				// still have created the ad. Don't count it as created, and don't tell
 				// the operator to add it (which could duplicate it); mark it UNCONFIRMED
 				// and require verification first, matching the transport-error path.
 				row := promoRow(PromoAdNoID)
-				adWarning = row.AdWarning
+				adWarning = joinAdWarnings(adWarning, row.AdWarning)
 				steps = append(steps, row.stepf(postID))
+				continue
 			}
+			adGroups[g].AdIDs = []string{id}
+			// Display a sanitized click URL (utm_* only, no userinfo / original
+			// query) so a secret in RegistrationURL isn't persisted in Steps.
+			steps = append(steps, fmt.Sprintf("Ad created: %s (post: %s, click URL: %s)", id, postID, displayRedditUTMURL(in, 0)))
 		}
+		ids := allAdIDs(adGroups)
+		adCount, adID = len(ids), firstID(ids)
+		adIDs = multiAdIDs(adGroups, ids)
 	} else if authorFailure != nil {
 		// Step 1.5 was asked for an ad (an ImageURL was supplied) and the authoring failed,
 		// so it has ALREADY appended guidance describing exactly what happened and what to
@@ -3056,6 +3223,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		CampaignID:   campaignID,
 		AdGroupName:  adGroupName,
 		AdGroupID:    adGroupID,
+		AdGroups:     adGroups,
 		AdCount:      adCount,
 		AdID:         adID,
 		AdIDs:        adIDs,

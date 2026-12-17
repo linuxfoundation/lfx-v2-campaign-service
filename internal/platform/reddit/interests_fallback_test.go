@@ -241,6 +241,7 @@ func TestCreateCampaign_KeepsInterestsWhenOnlyCommunitiesAreRejected(t *testing.
 
 	in := interestInput()
 	in.Subreddits = []string{"kubernetes"}
+	in.Keywords = nil // one ad group: a split create does not retry (#804)
 
 	res, err := c.CreateCampaign(context.Background(), in)
 	if err != nil {
@@ -306,6 +307,7 @@ func TestCreateCampaign_DistinguishesRejectedFromCollateralDrops(t *testing.T) {
 
 	in := interestInput()
 	in.Subreddits = []string{"kubernetes"}
+	in.Keywords = nil // one ad group: a split create does not retry (#804)
 
 	res, err := c.CreateCampaign(context.Background(), in)
 	if err != nil {
