@@ -113,7 +113,7 @@ type AudienceBucket struct {
 	Value       string
 	Impressions int64
 	Clicks      int64
-	// CostMicros is costInUsd in micros of USD.
+	// CostMicros is costInLocalCurrency in micros of the ad account's own currency (#821).
 	CostMicros int64
 	// Ctr is Clicks/Impressions computed AFTER aggregation, 0 when Impressions is 0.
 	Ctr float64
@@ -135,7 +135,9 @@ type audienceElement struct {
 	PivotValues *[]string       `json:"pivotValues"`
 	Impressions json.RawMessage `json:"impressions"`
 	Clicks      json.RawMessage `json:"clicks"`
-	CostInUsd   json.RawMessage `json:"costInUsd"`
+	// CostInLocalCurrency is spend in the ad account's own currency (#821), the unit the
+	// campaign metrics read and the account monitor report.
+	CostInLocalCurrency json.RawMessage `json:"costInLocalCurrency"`
 }
 
 // GetAudienceInsights reads LinkedIn's professional demographics over window across the campaigns
@@ -282,7 +284,7 @@ func (c *Client) readAudienceCampaignPivot(ctx context.Context, p audiencePivot,
 		"&dateRange=(start:" + restLiDate(start) + ",end:" + restLiDate(end) + ")" +
 		"&campaigns=List(" + url.QueryEscape(campaignURNPrefix+campaignID) + ")" +
 		"&accounts=List(" + url.QueryEscape("urn:li:sponsoredAccount:"+accountID) + ")" +
-		"&fields=impressions,clicks,costInUsd,pivotValues"
+		"&fields=impressions,clicks,costInLocalCurrency,pivotValues"
 
 	body, err := c.getAdAnalyticsRaw(ctx, u.String())
 	if err != nil {
@@ -346,7 +348,7 @@ func (c *Client) readAudienceCampaignPivot(ctx context.Context, p audiencePivot,
 		seen[value] = struct{}{}
 		impressions, ierr := audienceCount("impressions", el.Impressions)
 		clicks, cerr := audienceCount("clicks", el.Clicks)
-		cost, serr := audienceCostMicros(el.CostInUsd)
+		cost, serr := audienceCostMicros(el.CostInLocalCurrency)
 		if err := errors.Join(ierr, cerr, serr); err != nil {
 			return nil, malformed("audience analytics element %d: %v", i, err)
 		}
@@ -404,22 +406,22 @@ func audienceCount(field string, raw json.RawMessage) (int64, error) {
 	return n, nil
 }
 
-// audienceCostMicros decodes costInUsd (a BigDecimal rendered as a JSON string) into USD micros
-// through costInUsdToMicros: absent is 0, an explicit null or a non-string is an error.
+// audienceCostMicros decodes costInLocalCurrency (a BigDecimal rendered as a JSON string) into
+// micros of the account's currency through decimalCostToMicros: absent is 0, an explicit null or a non-string is an error.
 func audienceCostMicros(raw json.RawMessage) (int64, error) {
 	if len(raw) == 0 {
 		return 0, nil
 	}
 	if string(raw) == "null" {
-		return 0, errors.New("costInUsd is an explicit null, not a measured value")
+		return 0, errors.New("costInLocalCurrency is an explicit null, not a measured value")
 	}
 	var s string
 	if err := json.Unmarshal(raw, &s); err != nil {
-		return 0, fmt.Errorf("costInUsd is not a string (%d bytes)", len(raw))
+		return 0, fmt.Errorf("costInLocalCurrency is not a string (%d bytes)", len(raw))
 	}
-	micros, err := costInUsdToMicros(s)
+	micros, err := decimalCostToMicros(s)
 	if err != nil {
-		return 0, fmt.Errorf("costInUsd: %w", err)
+		return 0, fmt.Errorf("costInLocalCurrency: %w", err)
 	}
 	return micros, nil
 }

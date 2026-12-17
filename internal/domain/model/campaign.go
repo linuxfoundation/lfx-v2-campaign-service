@@ -833,6 +833,17 @@ type CampaignMetrics struct {
 	// two fields and eventually disagreeing about the zero-cost case, which surfaces as two
 	// dashboard numbers for one campaign and no way to tell which is right.
 	Roas *float64
+	// Currency is the ISO 4217 code CostMicros is denominated in, set only where the adapter
+	// knows it. LinkedIn sets it (#821): its cost is costInLocalCurrency, the ad account's own
+	// currency, read from the ad account; "" when that read failed or named no well-formed code.
+	// Every other adapter leaves it "", which says nothing about the currency.
+	Currency string
+	// Leads and LeadFormOpens are LinkedIn only (#820): lead gen form submissions
+	// (oneClickLeads) and form opens (oneClickLeadFormOpens) over Window. nil when not
+	// measured — every other channel, a LinkedIn window with no activity, or a response in which
+	// any element omitted the metric — never a measured zero.
+	Leads         *int64
+	LeadFormOpens *int64
 	// Email carries the counters that only an email channel has, and is nil for every ad
 	// platform. It exists because the four fields above cannot express an email send
 	// without lying: delivery, bounces and unsubscribes have no ad-platform analogue at

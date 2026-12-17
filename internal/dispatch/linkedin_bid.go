@@ -128,15 +128,18 @@ func (d *LinkedInDispatcher) WriteBid(ctx context.Context, projectID string, pla
 		return fmt.Errorf("write linkedin campaign bid: campaign %s did not report a legible unitCost: %w",
 			campaignID, domain.ErrBidUnwritable)
 	}
-	// GUARD 5 — CURRENCY. This client writes USD, as every LinkedIn write here does; writing it
-	// over a bid in another (or an unreported) currency would redenominate it.
-	if !strings.EqualFold(current.UnitCostCurrency, "USD") {
-		return fmt.Errorf("write linkedin campaign bid: campaign %s bids in %s, but this service writes LinkedIn bids in USD only: %w",
+	// GUARD 5 — CURRENCY. The new bid is written in the currency the campaign already bids in,
+	// its ad account's (#821), so the write never redenominates it; this used to refuse every
+	// currency but USD. An unreported or malformed currency is refused: sending a guessed one
+	// would be the redenomination this guard exists to prevent.
+	currency := model.NormalizeCurrencyCode(strings.ToUpper(current.UnitCostCurrency))
+	if currency == "" {
+		return fmt.Errorf("write linkedin campaign bid: campaign %s bids in %s, so the currency to write the bid in cannot be established: %w",
 			campaignID, reportedOr(nonEmpty(current.UnitCostCurrency), "a currency LinkedIn did not report"), domain.ErrBidUnwritable)
 	}
 
 	// Every guard has passed; the first and only mutating call, sent once and classified.
-	if err := client.UpdateCampaignUnitCost(ctx, campaignID, wire); err != nil {
+	if err := client.UpdateCampaignUnitCost(ctx, campaignID, wire, currency); err != nil {
 		werr := fmt.Errorf("write linkedin campaign bid for campaign %s: %w", campaignID, err)
 		// AMBIGUITY FIRST, as in WriteBudget: an expiry that may have applied stays unconfirmed.
 		if linkedin.IsOutcomeUnconfirmed(err) {

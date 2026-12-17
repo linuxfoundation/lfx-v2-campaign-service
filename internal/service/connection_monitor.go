@@ -172,6 +172,20 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 		PacingPct:          row.PacingPct,
 		PacingLabel:        string(row.PacingLabel),
 	}
+	// LinkedIn only, and absent rather than 0 when not read (#819, #820): a nil count is "not
+	// read", which a renderer must not show as zero.
+	if m.CreativeCount != nil {
+		n := *m.CreativeCount
+		c.CreativeCount = &n
+	}
+	if m.Leads != nil {
+		n := *m.Leads
+		c.Leads = &n
+	}
+	if m.LeadFormOpens != nil {
+		n := *m.LeadFormOpens
+		c.LeadFormOpens = &n
+	}
 	// #814/#817/#818: Google Ads only, each absent when not read.
 	c.ConversionValue = copyFloatPtr(m.ConversionValue)
 	c.SearchImpressionShare = copyFloatPtr(m.SearchImpressionShare)

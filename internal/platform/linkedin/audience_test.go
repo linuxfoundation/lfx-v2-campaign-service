@@ -87,17 +87,17 @@ func TestGetAudienceInsights_RequestShapeAndAggregation(t *testing.T) {
 		// Two of the project's campaigns, one value shared across them (summed), one absent
 		// counter (0).
 		"MEMBER_JOB_FUNCTION/111": `{"elements":[
-			{"pivotValues":["urn:li:function:8"],"impressions":100,"clicks":4,"costInUsd":"1.50"},
+			{"pivotValues":["urn:li:function:8"],"impressions":100,"clicks":4,"costInLocalCurrency":"1.50"},
 			{"pivotValues":["urn:li:function:3"],"impressions":200}
 		],"paging":{"count":10,"start":0,"links":[]}}`,
 		"MEMBER_JOB_FUNCTION/222": `{"elements":[
-			{"pivotValues":["urn:li:function:8"],"impressions":50,"clicks":2,"costInUsd":"0.25"}
+			{"pivotValues":["urn:li:function:8"],"impressions":50,"clicks":2,"costInLocalCurrency":"0.25"}
 		]}`,
 		"MEMBER_COMPANY_SIZE/111": `{"elements":[
-			{"pivotValues":["SIZE_11_TO_50"],"impressions":9,"clicks":1,"costInUsd":"0.10"}
+			{"pivotValues":["SIZE_11_TO_50"],"impressions":9,"clicks":1,"costInLocalCurrency":"0.10"}
 		]}`,
 		"MEMBER_COUNTRY_V2/222": `{"elements":[
-			{"pivotValues":["urn:li:geo:103644278"],"impressions":70,"clicks":7,"costInUsd":"2"}
+			{"pivotValues":["urn:li:geo:103644278"],"impressions":70,"clicks":7,"costInLocalCurrency":"2"}
 		]}`,
 	}}
 	c := newAudienceClient(t, s)
@@ -129,7 +129,7 @@ func TestGetAudienceInsights_RequestShapeAndAggregation(t *testing.T) {
 			"timeGranularity=ALL",
 			"dateRange=(start:(day:7,month:10,year:2026),end:(day:13,month:10,year:2026))",
 			"accounts=List(" + url.QueryEscape("urn:li:sponsoredAccount:512345678") + ")",
-			"fields=impressions,clicks,costInUsd,pivotValues",
+			"fields=impressions,clicks,costInLocalCurrency,pivotValues",
 		} {
 			if !strings.Contains(q, frag) {
 				t.Errorf("request %d missing %q: %s", i, frag, q)
@@ -185,14 +185,14 @@ func TestGetAudienceInsights_DecodeGuardsFailClosed(t *testing.T) {
 		{"repeated counter key", el(ok, `,"impressions":5,"impressions":1`), ""},
 		{"explicit null impressions", el(ok, `,"impressions":null`), ""},
 		{"explicit null clicks", el(ok, `,"clicks":null`), ""},
-		{"explicit null cost", el(ok, `,"costInUsd":null`), ""},
+		{"explicit null cost", el(ok, `,"costInLocalCurrency":null`), ""},
 		{"string impressions", el(ok, `,"impressions":"12"`), ""},
 		{"fractional impressions", el(ok, `,"impressions":1.5`), ""},
 		{"negative clicks", el(ok, `,"clicks":-1`), ""},
 		{"clicks with absent impressions", el(ok, `,"clicks":3`), ""},
-		{"clicks with zero impressions", el(ok, `,"impressions":0,"clicks":3,"costInUsd":"1.00"`), ""},
-		{"numeric cost", el(ok, `,"costInUsd":1.5`), ""},
-		{"malformed cost", el(ok, `,"costInUsd":"1e9x"`), "1e9x"},
+		{"clicks with zero impressions", el(ok, `,"impressions":0,"clicks":3,"costInLocalCurrency":"1.00"`), ""},
+		{"numeric cost", el(ok, `,"costInLocalCurrency":1.5`), ""},
+		{"malformed cost", el(ok, `,"costInLocalCurrency":"1e9x"`), "1e9x"},
 		{"pivotValues missing", `{"elements":[{"impressions":1}]}`, ""},
 		{"wrong URN type for the pivot", el(`["urn:li:seniority:4"]`, ``), "seniority:4"},
 		{"bare URN prefix", el(`["urn:li:function:"]`, ``), ""},

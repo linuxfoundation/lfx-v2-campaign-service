@@ -452,8 +452,9 @@ type Service interface {
 	// counter is APPROXIMATE (see `approximate`): LinkedIn drops values under 3
 	// events, withholds values for ads reaching too few members, keeps only the
 	// top 100 values per creative per day, and delays demographics 12-24 hours.
-	// Cost is USD (costInUsd). No conversions. Not gated: LinkedIn has no metrics
-	// feature flag.
+	// Cost is in the ad account's own currency (costInLocalCurrency), named by
+	// account_currency. No conversions. Not gated: LinkedIn has no metrics feature
+	// flag.
 	GetLinkedinAdsAudience(context.Context, *GetLinkedinAdsAudiencePayload) (res *LinkedinAdsAudience, err error)
 	// List the ad segments (matched and retargeting audiences) on the LinkedIn ad
 	// account a create for this project uses, live from LinkedIn's Ad Segments
@@ -1288,6 +1289,20 @@ type AccountMonitorCampaign struct {
 	PacingLabel string
 	// Google Ads only: direct link to the campaign in the Google Ads UI.
 	CampaignURL *string
+	// LinkedIn Ads only: how many creatives the campaign holds, any status (#819).
+	// Read only for an ACTIVE campaign, and only where the deployment enables the
+	// creative read; ABSENT when it was not read or the read failed (a PAUSED
+	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
+	// raises the HIGH "No ad creatives" action item.
+	CreativeCount *int
+	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
+	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
+	// campaign, including a campaign with no activity in the window — not a
+	// measured 0.
+	Leads *int64
+	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
+	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
+	LeadFormOpens *int64
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a
@@ -2396,6 +2411,11 @@ type LinkedinAdsAudience struct {
 	Buckets []*LinkedinAdsAudienceBucket
 	// How many buckets are in `buckets`, across all dimensions.
 	BucketCount int
+	// ISO 4217 currency of the ad account that cost_micros is denominated in, read
+	// from the ad account (#821). ABSENT when LinkedIn was not contacted (the
+	// project has no LinkedIn campaigns of its own) or the account's currency
+	// could not be read.
+	AccountCurrency *string
 	// Always true: LinkedIn documents professional-demographic metrics as
 	// APPROXIMATE (privacy protection), privacy-thresholded (values under 3 events
 	// dropped, values for ads reaching too few members withheld, top 100 values
@@ -2424,8 +2444,9 @@ type LinkedinAdsAudienceBucket struct {
 	Impressions int64
 	// Clicks over the window — APPROXIMATE
 	Clicks int64
-	// Spend over the window in micro-units of USD (LinkedIn's costInUsd times
-	// 10^6, the same unit the LinkedIn campaign metrics read reports) —
+	// Spend over the window in micro-units of the ad account's own currency
+	// (LinkedIn's costInLocalCurrency times 10^6, see account_currency; the same
+	// unit the LinkedIn campaign metrics read and account monitor report, #821) —
 	// APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a
 	// demographic pivot.
 	CostMicros int64

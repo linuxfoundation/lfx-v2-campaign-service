@@ -23,7 +23,8 @@ type LinkedInAudienceBucket struct {
 	Value       string
 	Impressions int64
 	Clicks      int64
-	// CostMicros is LinkedIn's costInUsd in micros of USD; no FX.
+	// CostMicros is LinkedIn's costInLocalCurrency in micros of the ad account's own currency
+	// (LinkedInAudienceInsights.AccountCurrency, #821); no FX.
 	CostMicros int64
 	Ctr        float64
 }
@@ -34,4 +35,7 @@ type LinkedInAudienceBucket struct {
 type LinkedInAudienceInsights struct {
 	Window  MetricsWindow
 	Buckets []LinkedInAudienceBucket
+	// AccountCurrency is the ISO 4217 code of the ad account the buckets' cost is in (#821); ""
+	// when LinkedIn was not contacted or the account's currency could not be read.
+	AccountCurrency string
 }

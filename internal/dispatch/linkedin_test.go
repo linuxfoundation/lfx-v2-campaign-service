@@ -917,12 +917,21 @@ func TestLinkedIn_ReadMetrics_HappyPathBuildsURNsAndForwardsID(t *testing.T) {
 	// though the read happens after ReadMetrics returns.
 	var mu sync.Mutex
 	var gotQuery string
+	accountReads := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		// #821: the ad account read that names the cost's currency.
+		if r.URL.Path == "/adAccounts/123456789" {
+			mu.Lock()
+			accountReads++
+			mu.Unlock()
+			_, _ = io.WriteString(w, `{"id":123456789,"currency":"EUR"}`)
+			return
+		}
 		mu.Lock()
 		gotQuery = r.URL.RawQuery
 		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"elements":[{"impressions":1000,"clicks":40,"costInUsd":"25.50"}]}`)
+		_, _ = io.WriteString(w, `{"elements":[{"impressions":1000,"clicks":40,"costInLocalCurrency":"25.50","oneClickLeads":3,"oneClickLeadFormOpens":9}]}`)
 	}))
 	defer srv.Close()
 
@@ -957,6 +966,26 @@ func TestLinkedIn_ReadMetrics_HappyPathBuildsURNsAndForwardsID(t *testing.T) {
 
 	if metrics.Impressions != 1000 || metrics.Clicks != 40 || metrics.CostMicros != 25_500_000 {
 		t.Errorf("decoded metrics did not survive the adapter: got %+v", metrics)
+	}
+	// #820/#821: leads ride through, and the cost names the ad account's currency.
+	if metrics.Leads == nil || *metrics.Leads != 3 || metrics.LeadFormOpens == nil || *metrics.LeadFormOpens != 9 {
+		t.Errorf("leads = %v / %v, want 3 / 9", metrics.Leads, metrics.LeadFormOpens)
+	}
+	if metrics.Currency != "EUR" {
+		t.Errorf("currency = %q, want EUR", metrics.Currency)
+	}
+	// The dispatcher caches the client per connection, and the client remembers the account's
+	// currency, so a second read does not read the account again.
+	again, err := d.ReadMetrics(context.Background(), "proj", model.ProviderLinkedInAds,
+		&model.Campaign{PlatformCampaignID: "555"}, model.MetricsWindowLast7Days)
+	if err != nil || again.Currency != "EUR" {
+		t.Fatalf("second ReadMetrics = %+v, %v", again, err)
+	}
+	mu.Lock()
+	reads := accountReads
+	mu.Unlock()
+	if reads != 1 {
+		t.Errorf("ad account read %d times over two metrics reads, want 1", reads)
 	}
 	if metrics.Window != model.MetricsWindowLast7Days {
 		t.Errorf("expected the requested window echoed back, got %q", metrics.Window)
@@ -1400,7 +1429,7 @@ func TestLinkedIn_ReadMetrics_MatchingOrUnknownAccountStillReads(t *testing.T) {
 				queried = true
 				mu.Unlock()
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = io.WriteString(w, `{"elements":[{"impressions":1000,"clicks":40,"costInUsd":"25.50"}]}`)
+				_, _ = io.WriteString(w, `{"elements":[{"impressions":1000,"clicks":40,"costInLocalCurrency":"25.50"}]}`)
 			}))
 			defer srv.Close()
 			d := NewLinkedInDispatcher(

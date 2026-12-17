@@ -1102,6 +1102,11 @@ type GetLinkedinAdsAudienceResponseBody struct {
 	Buckets []*LinkedinAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
 	// How many buckets are in `buckets`, across all dimensions.
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
+	// ISO 4217 currency of the ad account that cost_micros is denominated in, read
+	// from the ad account (#821). ABSENT when LinkedIn was not contacted (the
+	// project has no LinkedIn campaigns of its own) or the account's currency
+	// could not be read.
+	AccountCurrency *string `form:"account_currency,omitempty" json:"account_currency,omitempty" xml:"account_currency,omitempty"`
 	// Always true: LinkedIn documents professional-demographic metrics as
 	// APPROXIMATE (privacy protection), privacy-thresholded (values under 3 events
 	// dropped, values for ads reaching too few members withheld, top 100 values
@@ -8086,8 +8091,9 @@ type LinkedinAdsAudienceBucketResponseBody struct {
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
 	// Clicks over the window — APPROXIMATE
 	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
-	// Spend over the window in micro-units of USD (LinkedIn's costInUsd times
-	// 10^6, the same unit the LinkedIn campaign metrics read reports) —
+	// Spend over the window in micro-units of the ad account's own currency
+	// (LinkedIn's costInLocalCurrency times 10^6, see account_currency; the same
+	// unit the LinkedIn campaign metrics read and account monitor report, #821) —
 	// APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a
 	// demographic pivot.
 	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
@@ -8452,6 +8458,20 @@ type AccountMonitorCampaignResponseBody struct {
 	PacingLabel string `form:"pacing_label" json:"pacing_label" xml:"pacing_label"`
 	// Google Ads only: direct link to the campaign in the Google Ads UI.
 	CampaignURL *string `form:"campaign_url,omitempty" json:"campaign_url,omitempty" xml:"campaign_url,omitempty"`
+	// LinkedIn Ads only: how many creatives the campaign holds, any status (#819).
+	// Read only for an ACTIVE campaign, and only where the deployment enables the
+	// creative read; ABSENT when it was not read or the read failed (a PAUSED
+	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
+	// raises the HIGH "No ad creatives" action item.
+	CreativeCount *int `form:"creative_count,omitempty" json:"creative_count,omitempty" xml:"creative_count,omitempty"`
+	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
+	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
+	// campaign, including a campaign with no activity in the window — not a
+	// measured 0.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
+	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a
@@ -10065,9 +10085,10 @@ func NewGetTwitterAdsAudienceResponseBody(res *lfxv2campaignserviceconnections.T
 // "lfx-v2-campaign-service-connections" service.
 func NewGetLinkedinAdsAudienceResponseBody(res *lfxv2campaignserviceconnections.LinkedinAdsAudience) *GetLinkedinAdsAudienceResponseBody {
 	body := &GetLinkedinAdsAudienceResponseBody{
-		Window:      res.Window,
-		BucketCount: res.BucketCount,
-		Approximate: res.Approximate,
+		Window:          res.Window,
+		BucketCount:     res.BucketCount,
+		AccountCurrency: res.AccountCurrency,
+		Approximate:     res.Approximate,
 	}
 	if res.Buckets != nil {
 		body.Buckets = make([]*LinkedinAdsAudienceBucketResponseBody, len(res.Buckets))

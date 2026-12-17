@@ -55,7 +55,7 @@ var LinkedInAdsAudienceBucket = Type("linkedin-ads-audience-bucket", func() {
 	})
 	Attribute("impressions", Int64, "Impressions over the window — APPROXIMATE (LinkedIn's privacy approximation for professional demographics)", func() { Example(9000) })
 	Attribute("clicks", Int64, "Clicks over the window — APPROXIMATE", func() { Example(270) })
-	Attribute("cost_micros", Int64, "Spend over the window in micro-units of USD (LinkedIn's costInUsd times 10^6, the same unit the LinkedIn campaign metrics read reports) — APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a demographic pivot.", func() { Example(2700000) })
+	Attribute("cost_micros", Int64, "Spend over the window in micro-units of the ad account's own currency (LinkedIn's costInLocalCurrency times 10^6, see account_currency; the same unit the LinkedIn campaign metrics read and account monitor report, #821) — APPROXIMATE, and per LinkedIn not adjusted for over-delivery on a demographic pivot.", func() { Example(2700000) })
 	Attribute("ctr", Float64, "Clicks/Impressions after summing across campaigns, 0 when Impressions is 0", func() { Example(0.03) })
 	Required("dimension", "value", "impressions", "clicks", "cost_micros", "ctr")
 	// TYPE-LEVEL examples so the published bucket is one a response can contain.
@@ -67,22 +67,28 @@ var LinkedInAdsAudienceBucket = Type("linkedin-ads-audience-bucket", func() {
 // audience reads' envelope (window, buckets, bucket_count) plus `approximate`, because LinkedIn
 // documents every professional-demographic metric as approximate and privacy-thresholded.
 //
-// There is deliberately NO conversions field and NO account_currency: cost is costInUsd (always
-// USD), the unit the LinkedIn campaign metrics read already publishes.
+// There is deliberately NO conversions field. Cost is costInLocalCurrency, the ad account's own
+// currency, named by account_currency (#821) — the unit the LinkedIn campaign metrics read and
+// account monitor publish.
 var LinkedInAdsAudience = Type("linkedin-ads-audience", func() {
 	Attribute("window", String, "The reporting window these counters cover, as UTC calendar days (LinkedIn's Ad Analytics dateRange is UTC) — the same days the LinkedIn campaign metrics read uses for the same window name", linkedInAudienceWindowEnum)
 	Attribute("buckets", ArrayOf(LinkedInAdsAudienceBucket), "Every bucket across the five pivots, discriminated by `dimension`. Ordered by dimension (job_function, seniority, industry, company_size, country), then impressions descending, then value. Each dimension covers the same traffic independently, so total within one dimension only — and even then the total is BELOW the campaigns' own totals: LinkedIn drops values with fewer than 3 events, withholds values for ads reaching too few members, and returns only the top 100 values per creative per day.", func() {
 		Example([]map[string]any{linkedInAudienceFunctionExample, linkedInAudienceCountryExample})
 	})
 	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all dimensions.", func() { Example(2) })
+	Attribute("account_currency", String, "ISO 4217 currency of the ad account that cost_micros is denominated in, read from the ad account (#821). ABSENT when LinkedIn was not contacted (the project has no LinkedIn campaigns of its own) or the account's currency could not be read.", func() {
+		Pattern(`^[A-Z]{3}$`)
+		Example("USD")
+	})
 	Attribute("approximate", Boolean, "Always true: LinkedIn documents professional-demographic metrics as APPROXIMATE (privacy protection), privacy-thresholded (values under 3 events dropped, values for ads reaching too few members withheld, top 100 values per creative per day) and delayed 12-24 hours. Present every counter as an estimate, never as an exact measurement, and do not reconcile it against the campaign metrics read.", func() { Example(true) })
 	Required("window", "buckets", "bucket_count", "approximate")
 	// Type-level so bucket_count equals len(buckets).
 	Example(map[string]any{
-		"window":       "last_30_days",
-		"buckets":      []map[string]any{linkedInAudienceFunctionExample, linkedInAudienceCountryExample},
-		"bucket_count": 2,
-		"approximate":  true,
+		"window":           "last_30_days",
+		"buckets":          []map[string]any{linkedInAudienceFunctionExample, linkedInAudienceCountryExample},
+		"bucket_count":     2,
+		"account_currency": "USD",
+		"approximate":      true,
 	})
 })
 
@@ -103,8 +109,8 @@ func linkedInAdsAudienceMethod() {
 			"contacted. All five pivots must load or the request fails (503). Values are LinkedIn URNs, " +
 			"verbatim, not names. Every counter is APPROXIMATE (see `approximate`): LinkedIn drops " +
 			"values under 3 events, withholds values for ads reaching too few members, keeps only the " +
-			"top 100 values per creative per day, and delays demographics 12-24 hours. Cost is USD " +
-			"(costInUsd). No conversions. Not gated: LinkedIn has no metrics feature flag.")
+			"top 100 values per creative per day, and delays demographics 12-24 hours. Cost is in the " +
+			"ad account's own currency (costInLocalCurrency), named by account_currency. No conversions. Not gated: LinkedIn has no metrics feature flag.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()

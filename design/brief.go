@@ -995,7 +995,7 @@ var Campaign = Type("campaign", func() {
 		Enum("automatic", "manual")
 		Example("manual")
 	})
-	Attribute("max_cpc_bid", Float64, "The manual max cost-per-click bid this service most recently set, in the currency the provider expects: the ad account's own currency for Microsoft Advertising, Meta, Reddit and X (NOT USD), and USD for LinkedIn: the starting bid of a campaign created with manual bidding, then whatever update-campaign-bid set. A request the platform confirmed, never an observation — a bid changed in the platform's own UI is not reflected. ABSENT when this service never set one.", func() {
+	Attribute("max_cpc_bid", Float64, "The manual max cost-per-click bid this service most recently set, in the currency the provider expects: the ad account's own currency for Microsoft Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set at create and the campaign's own (ad account's) currency on one set by update-campaign-bid (#821): the starting bid of a campaign created with manual bidding, then whatever update-campaign-bid set. A request the platform confirmed, never an observation — a bid changed in the platform's own UI is not reflected. ABSENT when this service never set one.", func() {
 		Example(1.25)
 	})
 	// Read-only and OPTIONAL, like max_cpc_bid: the budget the row has always recorded (#712), so
@@ -1037,7 +1037,7 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 	// descriptions two lines above it. Goa's fabricated integers satisfied none of the three.
 	Attribute("impressions", Int64, "Impressions over the window on an ad platform; opens to date on the email channel", func() { Example(1840) })
 	Attribute("clicks", Int64, "Clicks over the window on an ad platform; clicks to date on the email channel", func() { Example(212) })
-	Attribute("cost_micros", Int64, "Cost over the window, in micro-units of the platform's native currency (platform-dependent: USD for LinkedIn/Reddit, X's billing unit for Twitter, the ad account's own currency for Google Ads — the same currency conversion_value is reported in — etc.). Always 0 on the email channel, which bills no per-send cost — do not blend that 0 into a cross-channel cost-per-acquisition.", func() { Example(0) })
+	Attribute("cost_micros", Int64, "Cost over the window, in micro-units of the platform's native currency (platform-dependent: the ad account's own currency for LinkedIn, named in `currency` (#821; USD before it), USD for Reddit, X's billing unit for Twitter, the ad account's own currency for Google Ads — the same currency conversion_value is reported in — etc.). Always 0 on the email channel, which bills no per-send cost — do not blend that 0 into a cross-channel cost-per-acquisition.", func() { Example(0) })
 	Attribute("ctr", Float64, "Clicks/Impressions, 0 when Impressions is 0", func() { Example(0.1152) })
 	// The Example(37.0) below is a PER-PROPERTY example only. It deliberately does NOT reach
 	// the object-level example, which is pinned explicitly at the bottom of this type and
@@ -1072,6 +1072,20 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 	// measured" and must not infer that another channel could never report them.
 	Attribute("conversion_value", Float64, "Present only when conversions_status is `reported`, like conversions itself (#175). Summed monetary value of the conversions above, over the window, in WHOLE units of the ad account's currency — NOT micros, deliberately unlike cost_micros, because the platforms report it as a decimal amount and scaling it would invent precision. The currency is the ad account's and is NOT carried in this response, so a figure rendered with a currency symbol is asserting something this contract does not say. Reported by Google Ads only at present; ABSENT on every other channel, and absent means \"not measured here\", never a measured 0. Use `roas` rather than dividing this by cost_micros — the units differ, and the zero-cost case has one right answer, given below.", func() { Example(4820.5) })
 	Attribute("roas", Float64, "Present only when conversions_status is `reported`, like conversions itself (#175). Return on ad spend: conversion_value divided by cost over the same window and in the same currency, so it is DIMENSIONLESS and is the only figure here comparable across accounts in different currencies. Derived upstream so every consumer gets the same answer. ABSENT whenever that division would not be a measurement — no conversion value, no spend in the window, or a reported cost below zero. A campaign that earned value without spending has an UNDEFINED return on ad spend, not an infinite one and not a zero one; rendering absent as 0 would state the opposite of what happened. A RATIO, not a percentage: 2.41 means 2.41 units of value per unit spent (241%), the scale Google's own target ROAS uses. Absence carries no meaning of its own beyond \"not computed\": which of the three cases applies is read from the sibling fields (conversion_value absent; cost_micros 0; cost_micros below 0), so a consumer never has to interpret it, and it says nothing about whether the channel can report a return. A PRESENT 0 is a real measurement: the campaign spent and earned no conversion value.", func() { Example(2.41) })
+	// LinkedIn only (#820, #821). All three OPTIONAL and omitted from the pinned EMAIL-shaped
+	// object example below, which no LinkedIn response resembles.
+	Attribute("currency", String, "The ISO 4217 code cost_micros is denominated in. Set by LinkedIn Ads only (#821), whose cost is the ad account's own currency (costInLocalCurrency) — the currency of its budgets, bids and the account monitor's spend. ABSENT on every other channel, and on LinkedIn when the ad account's currency could not be read; absence says nothing about the currency.", func() {
+		Pattern(`^[A-Z]{3}$`)
+		Example("USD")
+	})
+	Attribute("leads", Int64, "LinkedIn Ads only (#820): lead gen form submissions over the window (Ad Analytics oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn window with no activity, or a response that omitted the metric for part of the campaign — never a measured 0.", func() {
+		Minimum(0)
+		Example(14)
+	})
+	Attribute("lead_form_opens", Int64, "LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics oneClickLeadFormOpens). ABSENT on the same terms as leads.", func() {
+		Minimum(0)
+		Example(52)
+	})
 	Attribute("email", EmailMetrics, "Email-channel counters. Present only for the email channel (HubSpot); absent for every ad platform.")
 	Required("campaign_id", "platform_campaign_id", "window", "impressions", "clicks", "cost_micros", "ctr", "conversions_status")
 	// An EXPLICIT object example, because the attribute-level examples above cannot produce a
@@ -3516,7 +3530,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"bid_amount_local_micro of the ONE line item this service created. A campaign whose row " +
 			"records none (an adopted campaign, or one whose creation never reached it) is refused (409): " +
 			"the service will not choose which of several to re-bid. LinkedIn: the campaign's own unitCost " +
-			"(a decimal amount, written in USD at whole cents — a sub-cent amount is refused 400 rather than " +
+			"(a decimal amount at whole cents, written in the currency the campaign's current unitCost reports, " +
+			"its ad account's (#821) — a sub-cent amount is refused 400 rather than " +
 			"rounded); an ADOPTED LinkedIn campaign is refused (409). " +
 			"REFUSED (409) WHEN THE BID WOULD BE IGNORED OR IS NOT A COST PER CLICK. A manual bid only does " +
 			"something under a bid strategy that reads it — Google's MANUAL_CPC; Microsoft's EnhancedCpc or ManualCpc; Reddit's " +
@@ -3556,9 +3571,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"while a Demand Gen, Performance Max, Video or Display campaign defaults to an automated " +
 			"strategy and is refused. Either way the guard decides on what the " +
 			"platform REPORTS, never on what was created. " +
-			"On every adapter but LinkedIn the amount is in the AD ACCOUNT's own currency, not USD, and " +
-			"this service neither knows nor converts it; the LinkedIn adapter writes USD and refuses " +
-			"(409) a campaign whose bid is in any other or an unreported currency. " +
+			"On every adapter the amount is in the AD ACCOUNT's own currency, not USD, and this service " +
+			"converts nothing; the LinkedIn adapter writes it in the currency the campaign's current " +
+			"unitCost reports and refuses (409) a campaign whose bid currency is unreported or malformed. " +
 			"Google Ads, Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a campaign on any other " +
 			"platform is refused with 400. " +
 			"**409** when the change is refused BEFORE the platform is written, so nothing has changed: the " +

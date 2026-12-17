@@ -139,9 +139,10 @@ func (s *ConnectionService) GetLinkedinAdsAudience(ctx context.Context, p *conn.
 		})
 	}
 	return &conn.LinkedinAdsAudience{
-		Window:      string(ai.Window),
-		Buckets:     buckets,
-		BucketCount: len(buckets),
-		Approximate: true,
+		Window:          string(ai.Window),
+		Buckets:         buckets,
+		BucketCount:     len(buckets),
+		AccountCurrency: optionalString(ai.AccountCurrency),
+		Approximate:     true,
 	}, nil
 }

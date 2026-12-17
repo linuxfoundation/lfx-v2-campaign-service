@@ -387,7 +387,7 @@ func parseSpendMicros(s string) (int64, error) {
 // and normalises text without knowing whether the text is ours. The field name, the
 // reason, and the byte length are enough to diagnose a malformed response; the bytes
 // themselves are neither needed nor safe. Same discipline as the LinkedIn parser's
-// costInUsdToMicros.
+// decimalCostToMicros.
 func malformedCounterSummary(errImpressions, errClicks error) string {
 	switch {
 	case errImpressions != nil && errClicks != nil:
