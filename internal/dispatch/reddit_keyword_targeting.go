@@ -23,17 +23,32 @@ func redditKeywordTargetingWritesEnabled() bool {
 	return os.Getenv(constants.EnvRedditKeywordTargetingWritesEnabled) == "true"
 }
 
-// redditTargetingAdGroup returns the ONE ad group the create path recorded for the campaign, or
-// the reason it cannot be addressed. Shared by the read and the removal so they agree.
+// redditTargetingAdGroup returns the ad group whose keywords the campaign's keyword edits address,
+// or the reason it cannot be addressed. Shared by the read and the removal so they agree. That is
+// the ONE ad group of a create that made one, and the keyword ad group of a create that split
+// subreddits and keywords into their own ad groups (#804); the subreddit one carries no keywords.
 func redditTargetingAdGroup(op string, campaign *model.Campaign) (string, error) {
 	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
 		return "", fmt.Errorf("%w: %s: reddit campaign has no platform campaign id", domain.ErrCampaignNotProvisioned, op)
 	}
-	adGroupID, _ := redditChildIDs(campaign)
-	adGroupID = strings.TrimSpace(adGroupID)
-	if adGroupID == "" {
+	groups := redditAdGroups(campaign)
+	if len(groups) == 0 {
 		return "", fmt.Errorf("%s: campaign %s records no ad group created by this service: %w",
 			op, campaign.PlatformCampaignID, domain.ErrKeywordTargetingUnaddressable)
+	}
+	adGroupID := strings.TrimSpace(groups[0].ID)
+	if len(groups) > 1 {
+		adGroupID = ""
+		for _, g := range groups {
+			if g.Targeting == reddit.AdGroupTargetingKeywords {
+				adGroupID = strings.TrimSpace(g.ID)
+				break
+			}
+		}
+		if adGroupID == "" {
+			return "", fmt.Errorf("%s: campaign %s records %d ad groups and none of them is its keyword ad group: %w: %w",
+				op, campaign.PlatformCampaignID, len(groups), domain.ErrCampaignSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable)
+		}
 	}
 	if err := reddit.CheckAdGroupID(adGroupID); err != nil {
 		return "", fmt.Errorf("%s: the campaign row's recorded ad group id cannot address a reddit request: %w: %w",

@@ -627,6 +627,25 @@ func manualBidMicros(amount float64) (int64, error) {
 	return micros, nil
 }
 
+// Ad group targeting types, recorded on AdGroupResult.Targeting (#804).
+const (
+	// AdGroupTargetingCommunities is the ad group that reaches people by subreddit (and interest).
+	AdGroupTargetingCommunities = "communities"
+	// AdGroupTargetingKeywords is the ad group that reaches people by keyword. Keyword and
+	// negative-keyword edits address this one.
+	AdGroupTargetingKeywords = "keywords"
+)
+
+// AdGroupResult is one ad group of a create (#804). Targeting names its targeting type, or is
+// empty for an ad group that carries every dimension the create had (the only one of a create
+// with subreddits or keywords but not both). AdIDs are the ads in it.
+type AdGroupResult struct {
+	Name      string   `json:"name"`
+	ID        string   `json:"id"`
+	Targeting string   `json:"targeting,omitempty"`
+	AdIDs     []string `json:"adIds,omitempty"`
+}
+
 // CampaignResult mirrors RedditCampaignCreateResult.
 type CampaignResult struct {
 	Platform     string `json:"platform"`
@@ -644,7 +663,12 @@ type CampaignResult struct {
 	AccountID   string `json:"accountId,omitempty"`
 	AdGroupName string `json:"adGroupName"`
 	AdGroupID   string `json:"adGroupId"`
-	AdCount     int    `json:"adCount"`
+	// AdGroups lists every ad group the create made, in creation order (#804): a create with
+	// both subreddits and keywords makes one ad group per targeting type, so each can be measured
+	// and optimised on its own. AdGroupName/AdGroupID keep the FIRST one for readers that know
+	// only those. Omitted on a row written before it existed, whose one ad group is AdGroupID.
+	AdGroups []AdGroupResult `json:"adGroups,omitempty"`
+	AdCount  int             `json:"adCount"`
 	// BidApplied reports that THIS run created the campaign and ad group that carry the
 	// requested bidding (LFXV2-2665); the dispatcher records the strategy and starting bid only
 	// when it is true. Set only on the successful result.
@@ -3224,29 +3248,26 @@ func (c *Client) UpdateCampaignStatus(ctx context.Context, campaignID, status st
 // commits before a later child fails is a partialCascadeError (Unconfirmed); on the ACTIVATE
 // path a child failure BEFORE the campaign flip is a plain error (nothing is serving yet).
 func (c *Client) UpdateCampaignAndChildrenStatus(ctx context.Context, campaignID, adGroupID, adID, status string) error {
-	return c.UpdateCampaignTreeStatus(ctx, campaignID, adGroupID, []string{adID}, status)
+	return c.UpdateCampaignTreeStatus(ctx, campaignID, []string{adGroupID}, []string{adID}, status)
 }
 
-// UpdateCampaignTreeStatus is UpdateCampaignAndChildrenStatus over EVERY ad in the ad group: a
-// one-ad-per-variant create (#549 gap 6) records several ad ids, and a toggle that skipped any of
-// them would leave a variant PAUSED after an activate (or serving after the campaign is
-// re-activated elsewhere). Blank ids are dropped. The ordering rules are the same: ACTIVATE lifts
-// every ad, then the ad group, then the campaign LAST; PAUSE flips the campaign first, then the
-// ad group, then every ad, and a child failure after the campaign PATCH is a partialCascadeError.
-func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID, adGroupID string, adIDs []string, status string) error {
-	var ads []string
-	for _, id := range adIDs {
-		if id = strings.TrimSpace(id); id != "" {
-			ads = append(ads, id)
-		}
-	}
+// UpdateCampaignTreeStatus is UpdateCampaignAndChildrenStatus over EVERY ad group and ad of the
+// campaign: a one-ad-per-variant create (#549 gap 6) records several ad ids, a create with both
+// subreddits and keywords several ad groups (#804), and a toggle that skipped any of them would
+// leave it PAUSED after an activate (or serving after the campaign is re-activated elsewhere).
+// Blank ids are dropped. The ordering rules are the same: ACTIVATE lifts every ad, then every ad
+// group, then the campaign LAST; PAUSE flips the campaign first, then every ad group, then every
+// ad, and a child failure after the campaign PATCH is a partialCascadeError.
+func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID string, adGroupIDs, adIDs []string, status string) error {
+	ads := nonBlankIDs(adIDs)
+	adGroups := nonBlankIDs(adGroupIDs)
 	// Activating a campaign whose child ad group OR ads are unknown cannot make the tree
 	// servable (the missing child stays PAUSED, or — with no ad id — no ad PATCH is sent at
 	// all), so refuse rather than PATCH only some nodes and let the caller persist a misleading
 	// "active". This mirrors RedditDispatcher.ToggleStatus's own guard so the exported low-level
 	// method is self-consistent for any direct caller, not just the dispatcher. Pausing is fine
 	// without children — pausing the parent already stops delivery.
-	if status == StatusActive && (strings.TrimSpace(adGroupID) == "" || len(ads) == 0) {
+	if status == StatusActive && (len(adGroups) == 0 || len(ads) == 0) {
 		return fmt.Errorf("reddit: cannot activate campaign %s: its ad group and ad ids must both be known, so the tree cannot be made servable", campaignID)
 	}
 
@@ -3260,8 +3281,10 @@ func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID, adGro
 				return err
 			}
 		}
-		if err := c.updateEntityStatus(ctx, "ad_groups", strings.TrimSpace(adGroupID), status); err != nil {
-			return err
+		for _, adGroup := range adGroups {
+			if err := c.updateEntityStatus(ctx, "ad_groups", adGroup, status); err != nil {
+				return err
+			}
 		}
 		// The gate: flip the campaign ACTIVE last. A failure here leaves the children ACTIVE but
 		// the campaign PAUSED (gating them) — still nothing serving — so it is a plain error, not
@@ -3279,8 +3302,8 @@ func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID, adGro
 	// partial-cascade error whose Unconfirmed() is true so the caller reports "verify/retry" and
 	// does not persist a run state the whole tree does not yet reflect. (Delivery is already
 	// stopped by the campaign gate, so this is a state-consistency concern, not a serving one.)
-	if strings.TrimSpace(adGroupID) != "" {
-		if err := c.updateEntityStatus(ctx, "ad_groups", adGroupID, status); err != nil {
+	for _, adGroup := range adGroups {
+		if err := c.updateEntityStatus(ctx, "ad_groups", adGroup, status); err != nil {
 			return &partialCascadeError{stage: "ad group", err: err}
 		}
 	}
@@ -3290,6 +3313,17 @@ func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID, adGro
 		}
 	}
 	return nil
+}
+
+// nonBlankIDs returns ids trimmed, without the blank ones.
+func nonBlankIDs(ids []string) []string {
+	var out []string
+	for _, id := range ids {
+		if id = strings.TrimSpace(id); id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // partialCascadeError marks a cascade that changed the campaign upstream but then failed on

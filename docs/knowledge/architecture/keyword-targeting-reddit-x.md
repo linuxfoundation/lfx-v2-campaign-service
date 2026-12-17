@@ -49,10 +49,15 @@ exact `targeting_criteria` list envelope are taken from the SDK and docs, not ob
   narrow delivery — are added through `add-negative-keywords` (below). A removal that would leave no
   keyword is refused (409): with none left the ad group / line item stops being keyword-targeted
   and serves to its other targeting alone, which widens delivery.
+- **A Reddit campaign with several ad groups** (subreddits and keywords split, #804) refuses a
+  negative-keyword add (409, `ErrCampaignSeveralAdGroups`): exclusions are per ad group, and a
+  write to one would leave the other serving on the excluded terms.
 - **Ownership is proven before any mutation.** The row must record the ad group (Reddit
-  `adGroupId`) or line item (X `LineItemID`); the platform must report it live and under THIS
-  campaign (an unreported owner is refused like a different one); on X every named criterion
-  must be a live, positive keyword criterion of that line item, read before the first DELETE.
+  `adGroupId`, or the `keywords` ad group in `adGroups` of a create that split subreddits and
+  keywords, #804 — refused when several are recorded and none is it) or line item (X `LineItemID`);
+  the platform must report it live and under THIS campaign (an unreported owner is refused like a
+  different one); on X every named criterion must be a live, positive keyword criterion of that
+  line item, read before the first DELETE.
   Both reads run `identityjson.Check` over the RAW body (every page on X) before decoding: a
   duplicated key, malformed UTF-8 or an unpaired surrogate escape would otherwise resolve
   silently (last-wins), so it is `ErrTargetingUnreadable` (409, definite) and nothing is written.

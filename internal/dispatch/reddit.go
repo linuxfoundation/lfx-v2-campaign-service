@@ -819,7 +819,7 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 	if err := verifyRedditAccountMatch("toggle reddit campaign status", campaign, client); err != nil {
 		return err
 	}
-	adGroupID, adIDs := redditChildIDs(campaign)
+	adGroupIDs, adIDs := redditChildIDs(campaign)
 	// ACTIVATE requires the FULL servable tree. A reddit create can legitimately land a
 	// campaign + ad group but NO ad (the no-PostURL path returns AdCount 0 / empty AdID) and
 	// the dispatcher still persists that row as "created" — which passes the service's
@@ -828,10 +828,10 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 	// unless BOTH child ids are known, and return ErrCampaignNotProvisioned so the service
 	// classifies it as a 409 state error (the platform is never called), not a 503. Pausing
 	// needs no child ids — pausing the parent already stops delivery.
-	if redditStatus == reddit.StatusActive && (strings.TrimSpace(adGroupID) == "" || len(adIDs) == 0) {
+	if redditStatus == reddit.StatusActive && (len(adGroupIDs) == 0 || len(adIDs) == 0) {
 		return fmt.Errorf("%w: reddit campaign %s cannot be activated because this service has no record of a fully-created ad group + ad — either they were never fully provisioned, or the campaign was ADOPTED, which records no serving resources and leaves un-pausing to Reddit Ads Manager", domain.ErrCampaignNotProvisioned, campaign.PlatformCampaignID)
 	}
-	if uerr := client.UpdateCampaignTreeStatus(ctx, campaign.PlatformCampaignID, adGroupID, adIDs, redditStatus); uerr != nil {
+	if uerr := client.UpdateCampaignTreeStatus(ctx, campaign.PlatformCampaignID, adGroupIDs, adIDs, redditStatus); uerr != nil {
 		// An UNCONFIRMED outcome (transport/5xx/3xx-mutating) means the PATCH MAY have
 		// applied upstream — wrap it in an error that reports Unconfirmed() so the caller
 		// (across the package boundary, via errors.As on the behavioral interface — same
@@ -1225,31 +1225,75 @@ func verifyRedditAccountMatch(op string, campaign *model.Campaign, client *reddi
 		op, campaign.PlatformCampaignID, created, current, domain.ErrCampaignAccountMismatch)
 }
 
+// redditResultBlob is the part of the persisted CampaignResult blob the toggle, bid and keyword
+// paths read back.
+type redditResultBlob struct {
+	AdGroupID string                 `json:"adGroupId"`
+	AdGroups  []reddit.AdGroupResult `json:"adGroups"`
+	AdID      string                 `json:"adId"`
+	AdIDs     []string               `json:"adIds"`
+}
+
+// readRedditResult decodes the persisted CampaignResult blob; false when it is missing or
+// unparseable.
+func readRedditResult(campaign *model.Campaign) (redditResultBlob, bool) {
+	var blob redditResultBlob
+	if campaign == nil || len(campaign.Result) == 0 || json.Unmarshal(campaign.Result, &blob) != nil {
+		return redditResultBlob{}, false
+	}
+	return blob, true
+}
+
+// redditAdGroups returns every ad group the create path recorded with an id, in creation order:
+// the adGroups list (#804), else the one adGroupId of a row written before it existed, with no
+// targeting type. A missing/unparseable blob yields none.
+func redditAdGroups(campaign *model.Campaign) []reddit.AdGroupResult {
+	blob, ok := readRedditResult(campaign)
+	if !ok {
+		return nil
+	}
+	var groups []reddit.AdGroupResult
+	for _, g := range blob.AdGroups {
+		if strings.TrimSpace(g.ID) != "" {
+			groups = append(groups, g)
+		}
+	}
+	if len(groups) == 0 && strings.TrimSpace(blob.AdGroupID) != "" {
+		groups = []reddit.AdGroupResult{{ID: blob.AdGroupID}}
+	}
+	return groups
+}
+
 // redditChildIDs pulls the ad group + ad ids the create path stored in the persisted
-// CampaignResult blob: every ad of a one-ad-per-variant create (adIds, #549 gap 6), else the one
-// adId. A missing/unparseable blob yields empty ids (only the campaign is toggled) rather than
-// an error — the service already blocks toggling a degraded campaign.
-func redditChildIDs(campaign *model.Campaign) (adGroupID string, adIDs []string) {
-	if campaign == nil || len(campaign.Result) == 0 {
-		return "", nil
+// CampaignResult blob: every ad group (redditAdGroups), and every ad of a one-ad-per-variant
+// create (adIds, #549 gap 6) or of any ad group, else the one adId. A missing/unparseable blob
+// yields empty ids (only the campaign is toggled) rather than an error — the service already
+// blocks toggling a degraded campaign.
+func redditChildIDs(campaign *model.Campaign) (adGroupIDs, adIDs []string) {
+	blob, ok := readRedditResult(campaign)
+	if !ok {
+		return nil, nil
 	}
-	var blob struct {
-		AdGroupID string   `json:"adGroupId"`
-		AdID      string   `json:"adId"`
-		AdIDs     []string `json:"adIds"`
-	}
-	if err := json.Unmarshal(campaign.Result, &blob); err != nil {
-		return "", nil
-	}
-	for _, id := range blob.AdIDs {
-		if strings.TrimSpace(id) != "" {
+	seen := map[string]bool{}
+	add := func(id string) {
+		if strings.TrimSpace(id) != "" && !seen[id] {
+			seen[id] = true
 			adIDs = append(adIDs, id)
 		}
 	}
-	if len(adIDs) == 0 && strings.TrimSpace(blob.AdID) != "" {
-		adIDs = []string{blob.AdID}
+	for _, id := range blob.AdIDs {
+		add(id)
 	}
-	return blob.AdGroupID, adIDs
+	for _, g := range redditAdGroups(campaign) {
+		adGroupIDs = append(adGroupIDs, g.ID)
+		for _, id := range g.AdIDs {
+			add(id)
+		}
+	}
+	if len(adIDs) == 0 {
+		add(blob.AdID)
+	}
+	return adGroupIDs, adIDs
 }
 
 // unconfirmedToggleError wraps a toggle whose platform outcome is unknowable (the change may

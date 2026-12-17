@@ -19,8 +19,11 @@ import (
 // CPC.
 //
 // WHERE THE BID LIVES. Reddit bids on the AD GROUP (bid_strategy, bid_type, bid_value), and the
-// create path creates exactly one, recorded in the row's result blob (redditChildIDs). A row
-// without one is refused rather than resolved by listing ad groups.
+// create path records its ad groups in the row's result blob (redditAdGroups). A row without one
+// is refused rather than resolved by listing ad groups, and so is a row with several (a create
+// that split subreddits and keywords, #804): one bid written to each would need every ad group's
+// guards to pass before any write, and a bid set on one alone would leave the other bidding the
+// old amount, so that bid is changed in Reddit Ads Manager.
 //
 // WHAT THE CREATE PATH SENDS MAKES THIS LEG NARROW, and that is stated rather than hidden:
 // CreateCampaign sends bid_strategy=BIDLESS — Reddit's automatic bidding — on BOTH the campaign
@@ -48,8 +51,15 @@ func (d *RedditDispatcher) WriteBid(ctx context.Context, projectID string, platf
 		return fmt.Errorf("write reddit campaign bid: the request names bid type %q, but this endpoint sets a cost-per-click bid only: %w",
 			bid.Type, domain.ErrBidUnwritable)
 	}
-	adGroupID, _ := redditChildIDs(campaign)
-	adGroupID = strings.TrimSpace(adGroupID)
+	adGroups := redditAdGroups(campaign)
+	if len(adGroups) > 1 {
+		return fmt.Errorf("write reddit campaign bid: campaign %s has %d ad groups (subreddit and keyword targeting), and this endpoint sets the bid of one; change the bids in Reddit Ads Manager: %w: %w",
+			campaign.PlatformCampaignID, len(adGroups), domain.ErrCampaignSeveralAdGroups, domain.ErrBidUnwritable)
+	}
+	adGroupID := ""
+	if len(adGroups) == 1 {
+		adGroupID = strings.TrimSpace(adGroups[0].ID)
+	}
 	if adGroupID == "" {
 		return fmt.Errorf("write reddit campaign bid: campaign %s records no ad group created by this service — either it was never provisioned, or the campaign was ADOPTED, which records none — so there is no ad group whose bid this endpoint may set; change the bid in Reddit Ads Manager: %w",
 			campaign.PlatformCampaignID, domain.ErrBidUnwritable)

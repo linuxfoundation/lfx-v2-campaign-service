@@ -374,3 +374,33 @@ func TestReddit_RemoveKeywordTargeting_UntrustworthyReadWritesNothing(t *testing
 		})
 	}
 }
+
+// Keyword edits address the keyword ad group of a create that split subreddits and keywords
+// (#804), the one ad group of any other create, and nothing when several are recorded and none is
+// the keyword one.
+func TestRedditTargetingAdGroup_PicksTheKeywordAdGroup(t *testing.T) {
+	cases := []struct {
+		name   string
+		result string
+		want   string
+	}{
+		{"one ad group, written before adGroups existed", `{"adGroupId":"t5_one"}`, "t5_one"},
+		{"one recorded ad group", `{"adGroupId":"t5_one","adGroups":[{"id":"t5_one"}]}`, "t5_one"},
+		{"subreddit and keyword ad groups", `{"adGroupId":"t5_c","adGroups":[{"id":"t5_c","targeting":"communities"},{"id":"t5_k","targeting":"keywords"}]}`, "t5_k"},
+		{"several with no keyword ad group", `{"adGroupId":"t5_a","adGroups":[{"id":"t5_a"},{"id":"t5_b","targeting":"communities"}]}`, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := redditTargetingAdGroup("read", &model.Campaign{PlatformCampaignID: "t3_c", Result: []byte(tc.result)})
+			if tc.want == "" {
+				if !errors.Is(err, domain.ErrKeywordTargetingUnaddressable) || !errors.Is(err, domain.ErrCampaignSeveralAdGroups) {
+					t.Fatalf("want ErrKeywordTargetingUnaddressable, got %q, %v", got, err)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("got %q, %v; want %q", got, err, tc.want)
+			}
+		})
+	}
+}

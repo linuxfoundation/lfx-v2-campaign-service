@@ -323,7 +323,7 @@ func TestAdPerVariant_LateImageURLPerPost(t *testing.T) {
 func TestUpdateCampaignTreeStatus_EveryAd(t *testing.T) {
 	a := &variantAPI{}
 	c := a.client(t)
-	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", "ag_1", []string{"ad_1", " ", "ad_3"}, StatusActive); err != nil {
+	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", []string{"ag_1"}, []string{"ad_1", " ", "ad_3"}, StatusActive); err != nil {
 		t.Fatalf("activate: %v", err)
 	}
 	want := []string{
@@ -335,15 +335,45 @@ func TestUpdateCampaignTreeStatus_EveryAd(t *testing.T) {
 	if got := a.takeRequests(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("activate order = %v, want %v", got, want)
 	}
-	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", "ag_1", []string{"ad_1", "ad_3"}, StatusPaused); err != nil {
+	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", []string{"ag_1"}, []string{"ad_1", "ad_3"}, StatusPaused); err != nil {
 		t.Fatalf("pause: %v", err)
 	}
 	want = []string{want[3], want[2], want[0], want[1]}
 	if got := a.takeRequests(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("pause order = %v, want %v", got, want)
 	}
-	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", "ag_1", []string{" "}, StatusActive); err == nil {
+	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", []string{"ag_1"}, []string{" "}, StatusActive); err == nil {
 		t.Fatal("activate with no ad id must be refused")
+	}
+}
+
+// A create that split subreddits and keywords (#804) toggles both ad groups: activate lifts the
+// ads, then each ad group, then the campaign; pause flips the campaign first, then each ad group.
+func TestUpdateCampaignTreeStatus_EveryAdGroup(t *testing.T) {
+	a := &variantAPI{}
+	c := a.client(t)
+	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", []string{"ag_c", " ", "ag_k"}, []string{"ad_1", "ad_2"}, StatusActive); err != nil {
+		t.Fatalf("activate: %v", err)
+	}
+	want := []string{
+		"PATCH /api/v3/ad_accounts/t2_test/ads/ad_1",
+		"PATCH /api/v3/ad_accounts/t2_test/ads/ad_2",
+		"PATCH /api/v3/ad_accounts/t2_test/ad_groups/ag_c",
+		"PATCH /api/v3/ad_accounts/t2_test/ad_groups/ag_k",
+		"PATCH /api/v3/ad_accounts/t2_test/campaigns/camp_1",
+	}
+	if got := a.takeRequests(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("activate order = %v, want %v", got, want)
+	}
+	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", []string{"ag_c", "ag_k"}, []string{"ad_1", "ad_2"}, StatusPaused); err != nil {
+		t.Fatalf("pause: %v", err)
+	}
+	want = []string{want[4], want[2], want[3], want[0], want[1]}
+	if got := a.takeRequests(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("pause order = %v, want %v", got, want)
+	}
+	if err := c.UpdateCampaignTreeStatus(context.Background(), "camp_1", []string{" "}, []string{"ad_1"}, StatusActive); err == nil {
+		t.Fatal("activate with no ad group id must be refused")
 	}
 }
 

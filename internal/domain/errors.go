@@ -677,6 +677,12 @@ var (
 	// A state fault the caller cannot fix by retrying; mapped to 409 with nothing changed.
 	ErrKeywordTargetingUnaddressable = errors.New("the campaign's keyword targeting cannot be addressed")
 
+	// ErrCampaignSeveralAdGroups indicates a write that addresses ONE ad group, refused because the
+	// campaign records several (a Reddit create that split subreddits and keywords, #804): writing
+	// one would leave the others on the old value. Always joined with the write's own refusal
+	// sentinel, which sets the status; the service checks it first to say why. Mapped to 409.
+	ErrCampaignSeveralAdGroups = errors.New("the campaign has several ad groups and this change addresses one")
+
 	// ErrKeywordTargetingChanged indicates a Reddit removal whose revision no longer matches the
 	// ad group's targeting: someone changed it since the caller read it. Nothing was written;
 	// mapped to 409 — read the targeting again and decide afresh.

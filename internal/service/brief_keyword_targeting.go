@@ -241,6 +241,9 @@ func (s *BriefService) classifyKeywordTargetingError(ctx context.Context, verb, 
 		return &briefs.ConflictError{Code: "409", Message: "another change to this ad group's keyword targeting is still in progress — nothing was removed; read the keyword targeting again and resend with its revision"}
 	case errors.Is(aerr, domain.ErrKeywordTargetingWouldEmpty):
 		return &briefs.ConflictError{Code: "409", Message: "this would remove every keyword, which stops keyword targeting and widens delivery — nothing was removed; keep at least one keyword, or remove the last one in the ad platform"}
+	case errors.Is(aerr, domain.ErrCampaignSeveralAdGroups):
+		// Checked BEFORE ErrKeywordTargetingUnaddressable, which it is joined with (#804).
+		return &briefs.ConflictError{Code: "409", Message: "this campaign has several ad groups and none of them is recorded as its keyword ad group, so its keyword targeting cannot be addressed — nothing was changed; change it in the ad platform"}
 	case errors.Is(aerr, domain.ErrKeywordTargetingUnaddressable):
 		slog.WarnContext(ctx, "keyword targeting cannot be addressed",
 			append(logFields, "error", safeErrSummary(aerr))...)
