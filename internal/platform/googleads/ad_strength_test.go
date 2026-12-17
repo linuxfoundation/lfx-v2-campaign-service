@@ -228,3 +228,29 @@ func TestGetAdStrength_RefusesAForeignCampaignRow(t *testing.T) {
 		t.Fatal("a campaign row for another campaign was accepted")
 	}
 }
+
+// #814: the ad read selects the ad's policy summary and returns its approval and review status;
+// a value outside the v23 enum reads UNKNOWN, and an ad with no policy summary keeps both nil.
+func TestGetAdStrength_ReadsPolicySummary(t *testing.T) {
+	withPolicy := json.RawMessage(`{"campaign":{"id":"555"},"adGroup":{"id":"11","name":"K8s"},
+		"adGroupAd":{"status":"ENABLED","policySummary":{"approvalStatus":"DISAPPROVED","reviewStatus":"SOMETHING_NEW"},
+		"ad":{"id":"101","type":"RESPONSIVE_SEARCH_AD"}}}`)
+	srv, queries, _ := adStrengthServer(t, []json.RawMessage{withPolicy, adRow("555", "12", "102", "")}, nil)
+	got, err := newAccountsTestClient(t, srv).GetAdStrength(context.Background(), "555")
+	if err != nil {
+		t.Fatalf("GetAdStrength: %v", err)
+	}
+	a, b := got.Ads[0], got.Ads[1]
+	if a.ApprovalStatus == nil || *a.ApprovalStatus != "DISAPPROVED" || a.ReviewStatus == nil || *a.ReviewStatus != "UNKNOWN" {
+		t.Errorf("policy = %v / %v, want DISAPPROVED / UNKNOWN", a.ApprovalStatus, a.ReviewStatus)
+	}
+	if b.ApprovalStatus != nil || b.ReviewStatus != nil {
+		t.Errorf("ad with no policy summary = %v / %v, want nil / nil", b.ApprovalStatus, b.ReviewStatus)
+	}
+	q := queries()[1]
+	for _, want := range []string{"ad_group_ad.policy_summary.approval_status", "ad_group_ad.policy_summary.review_status"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("ad query missing %q: %s", want, q)
+		}
+	}
+}

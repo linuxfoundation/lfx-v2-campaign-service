@@ -112,11 +112,15 @@ func EvaluateGoogleMonitor(rows []model.AccountCampaignMetrics, days int, curren
 	return out, items
 }
 
-// googleStatusLimited/Enabled/Paused/Draft are Google Ads' own run-state literals as
+// googleStatusEnabled/Paused/Draft are Google Ads' own run-state literals as
 // normalizeCampaignStatus lower-cases them in the BFF (GADS_STATUS_ENUM). This port's
 // dispatcher is expected to hand these rules the platform's own status string lower-cased the
 // same way, so the comparisons below match campaign-metrics.service.ts's literal comparisons
-// against 'limited'/'enabled'/'paused'/'draft'.
+// against 'enabled'/'paused'/'draft'.
+//
+// googlePrimaryStatusLimited is campaign.primary_status's LIMITED (#815). The BFF compared
+// campaign.status to 'limited', which never matched: campaign.status only holds ENABLED, PAUSED
+// or REMOVED, and Google says it is limiting a campaign in primary_status alone.
 // googleLowCtrPct/googleMinImpressions were bare literals inline in the rule, the only two of
 // the sixteen per-platform thresholds in this package that were not named. Same values as
 // LinkedIn and Reddit — see monitor_linkedin.go's const block for why three of the four
@@ -125,10 +129,10 @@ const (
 	googleLowCtrPct      = 0.3
 	googleMinImpressions = 1000
 
-	googleStatusLimited = "limited"
-	googleStatusEnabled = "enabled"
-	googleStatusPaused  = "paused"
-	googleStatusDraft   = "draft"
+	googlePrimaryStatusLimited = "LIMITED"
+	googleStatusEnabled        = "enabled"
+	googleStatusPaused         = "paused"
+	googleStatusDraft          = "draft"
 )
 
 func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label model.MonitorPacingLabel, days int, currency string) []model.AccountMonitorActionItem {
@@ -141,10 +145,10 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		})
 	}
 
-	if status == googleStatusLimited {
+	if m.PrimaryStatus == googlePrimaryStatusLimited && !googleLimitedOnlyByBudgetAndPaced(m, label, status) {
 		add(model.MonitorPriorityHigh,
-			fmt.Sprintf("Campaign limited by Google — only %d impressions on a daily budget of %s", m.Impressions, accountMoney(m.BudgetDay)),
-			"Switch bid strategy to Maximize Clicks, or expand keyword match types to increase eligible auctions")
+			fmt.Sprintf("Campaign limited by Google%s — %d impressions on a daily budget of %s", googleLimitedReasons(m.PrimaryStatusReasons), m.Impressions, accountMoney(m.BudgetDay)),
+			googleLimitedAdvice(m))
 	}
 	if status == googleStatusEnabled && isPlaceholderBudget(m.BudgetDay, currency) {
 		add(model.MonitorPriorityHigh,
@@ -159,7 +163,9 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 	if label == model.MonitorPacingUnderspending && status == googleStatusEnabled {
 		add(model.MonitorPriorityMed,
 			fmt.Sprintf("Only spending %.0f%% of a daily budget of %s — %s spent vs %s expected", pacingPct, accountMoney(m.BudgetDay), accountMoney(m.Spend), accountMoney(m.BudgetDay*float64(days))),
-			"Broaden targeting (locations, audiences), add broad match keywords, or increase bids to win more auctions")
+			googleAdvice(m,
+				"Broaden targeting (locations, audiences), add broad match keywords, or increase bids to win more auctions",
+				"Broaden targeting (locations, audiences, placements), or increase bids to win more auctions"))
 	}
 	if label == model.MonitorPacingConstrained && status == googleStatusEnabled {
 		add(model.MonitorPriorityMed,
@@ -188,7 +194,9 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 	if m.Clicks > 10 && isHighAvgCpc(avgCpc, currency) {
 		add(model.MonitorPriorityMed,
 			fmt.Sprintf("Avg CPC is %s — spending %s for only %d clicks", accountMoney(avgCpc), accountMoney(m.Spend), m.Clicks),
-			"Switch to a Target CPA or Maximize Clicks bid strategy, add long-tail keywords with lower competition")
+			googleAdvice(m,
+				"Switch to a Target CPA or Maximize Clicks bid strategy, add long-tail keywords with lower competition",
+				"Switch to a Target CPA bid strategy, or narrow audiences and placements to the ones that convert"))
 	}
 	if m.Impressions > 0 && m.Clicks == 0 {
 		add(model.MonitorPriorityMed,
@@ -201,6 +209,52 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 			"Upload creative assets, review ad groups, publish the campaign (then pause if not ready to go live)")
 	}
 	return items
+}
+
+// googleAdvice picks the action text for m's channel (#816): search for a SEARCH campaign, other
+// for every other channel. Keywords are a Search lever only — DISPLAY, DEMAND_GEN, VIDEO and
+// PERFORMANCE_MAX campaigns this service creates target audiences and placements and hold no
+// keywords — so advice to add or change keywords is for Search alone.
+func googleAdvice(m model.AccountCampaignMetrics, search, other string) string {
+	if m.IsSearchChannel {
+		return search
+	}
+	return other
+}
+
+// googlePrimaryStatusReasonBudgetConstrained is the CampaignPrimaryStatusReason Google gives a
+// campaign whose daily budget, not its bids or targeting, is what limits it.
+const googlePrimaryStatusReasonBudgetConstrained = "BUDGET_CONSTRAINED"
+
+// googleLimitedOnlyByBudgetAndPaced reports whether the LIMITED item would only restate the
+// constrained-pacing item: Google's one reason is BUDGET_CONSTRAINED and that item fires for the
+// same campaign. The operator is then told once, by the pacing item, which carries the numbers.
+func googleLimitedOnlyByBudgetAndPaced(m model.AccountCampaignMetrics, label model.MonitorPacingLabel, status string) bool {
+	return len(m.PrimaryStatusReasons) == 1 && m.PrimaryStatusReasons[0] == googlePrimaryStatusReasonBudgetConstrained &&
+		label == model.MonitorPacingConstrained && status == googleStatusEnabled
+}
+
+// googleLimitedAdvice is the LIMITED item's action. A budget-constrained campaign is told to raise
+// its budget, whatever its channel; any other limit gets the channel's advice (#816: keywords for
+// Search only).
+func googleLimitedAdvice(m model.AccountCampaignMetrics) string {
+	for _, r := range m.PrimaryStatusReasons {
+		if r == googlePrimaryStatusReasonBudgetConstrained {
+			return "Raise the daily budget so the campaign can enter every auction it is eligible for, or narrow targeting to fit the budget"
+		}
+	}
+	return googleAdvice(m,
+		"Switch bid strategy to Maximize Clicks, or expand keyword match types to increase eligible auctions",
+		"Loosen the bid target, or broaden audiences and placements to increase eligible auctions")
+}
+
+// googleLimitedReasons is the parenthesised list of Google's primary status reasons for the
+// "limited by Google" item, or "" when Google gave none.
+func googleLimitedReasons(reasons []string) string {
+	if len(reasons) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(reasons, ", ") + ")"
 }
 
 // isScratchCampaignName reports whether a campaign name uses the operator convention of

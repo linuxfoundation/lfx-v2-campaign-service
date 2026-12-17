@@ -2971,6 +2971,13 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 			Ctr:                r.Ctr,
 			Conversions:        r.Conversions,
 			BudgetDay:          r.BudgetDailyUSD,
+			// #814/#817/#818: read by googleads.Client's monitor queries; nil/"" when absent.
+			ConversionValue:                 r.ConversionValue,
+			PrimaryStatus:                   r.PrimaryStatus,
+			PrimaryStatusReasons:            r.PrimaryStatusReasons,
+			SearchImpressionShare:           r.SearchImpressionShare,
+			SearchBudgetLostImpressionShare: r.SearchBudgetLostImpressionShare,
+			SearchRankLostImpressionShare:   r.SearchRankLostImpressionShare,
 			// Google Ads campaigns read by this port are not schedule-bound the way
 			// LinkedIn/Meta/Reddit's are (see model.AccountCampaignMetrics.PacingUnknown's
 			// doc comment); StartDate/EndDate are left empty and PacingUnknown false —

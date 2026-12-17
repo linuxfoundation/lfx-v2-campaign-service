@@ -6722,6 +6722,15 @@ type AdStrengthAdResponseBody struct {
 	// Google's own suggestions for raising the rating, in Google's order and
 	// wording (at most 20). Empty when it has none.
 	ActionItems []string `form:"action_items,omitempty" json:"action_items,omitempty" xml:"action_items,omitempty"`
+	// Google's policy approval of the ad (#814):
+	// ad_group_ad.policy_summary.approval_status. DISAPPROVED ads do not serve;
+	// APPROVED_LIMITED serve with limits. A value outside this list is reported as
+	// UNKNOWN. ABSENT when Google returned none.
+	ApprovalStatus *string `form:"approval_status,omitempty" json:"approval_status,omitempty" xml:"approval_status,omitempty"`
+	// Where Google's policy review of the ad stands (#814):
+	// ad_group_ad.policy_summary.review_status. A value outside this list is
+	// reported as UNKNOWN. ABSENT when Google returned none.
+	ReviewStatus *string `form:"review_status,omitempty" json:"review_status,omitempty" xml:"review_status,omitempty"`
 }
 
 // AdStrengthAssetGroupResponseBody is used to define fields on response body
@@ -22206,6 +22215,16 @@ func ValidateAdStrengthAdResponseBody(body *AdStrengthAdResponseBody) (err error
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.ad_strength", *body.AdStrength, []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}))
 		}
 	}
+	if body.ApprovalStatus != nil {
+		if !(*body.ApprovalStatus == "UNSPECIFIED" || *body.ApprovalStatus == "UNKNOWN" || *body.ApprovalStatus == "DISAPPROVED" || *body.ApprovalStatus == "APPROVED_LIMITED" || *body.ApprovalStatus == "APPROVED" || *body.ApprovalStatus == "AREA_OF_INTEREST_ONLY") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.approval_status", *body.ApprovalStatus, []any{"UNSPECIFIED", "UNKNOWN", "DISAPPROVED", "APPROVED_LIMITED", "APPROVED", "AREA_OF_INTEREST_ONLY"}))
+		}
+	}
+	if body.ReviewStatus != nil {
+		if !(*body.ReviewStatus == "UNSPECIFIED" || *body.ReviewStatus == "UNKNOWN" || *body.ReviewStatus == "REVIEW_IN_PROGRESS" || *body.ReviewStatus == "REVIEWED" || *body.ReviewStatus == "UNDER_APPEAL" || *body.ReviewStatus == "ELIGIBLE_MAY_SERVE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_status", *body.ReviewStatus, []any{"UNSPECIFIED", "UNKNOWN", "REVIEW_IN_PROGRESS", "REVIEWED", "UNDER_APPEAL", "ELIGIBLE_MAY_SERVE"}))
+		}
+	}
 	return
 }
 
@@ -22233,6 +22252,16 @@ func validateAdStrengthAdResponseBody(body *AdStrengthAdResponseBody, path strin
 	if body.AdStrength != nil {
 		if !(*body.AdStrength == "UNSPECIFIED" || *body.AdStrength == "UNKNOWN" || *body.AdStrength == "PENDING" || *body.AdStrength == "NO_ADS" || *body.AdStrength == "POOR" || *body.AdStrength == "AVERAGE" || *body.AdStrength == "GOOD" || *body.AdStrength == "EXCELLENT") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".ad_strength", *body.AdStrength, []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}))
+		}
+	}
+	if body.ApprovalStatus != nil {
+		if !(*body.ApprovalStatus == "UNSPECIFIED" || *body.ApprovalStatus == "UNKNOWN" || *body.ApprovalStatus == "DISAPPROVED" || *body.ApprovalStatus == "APPROVED_LIMITED" || *body.ApprovalStatus == "APPROVED" || *body.ApprovalStatus == "AREA_OF_INTEREST_ONLY") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".approval_status", *body.ApprovalStatus, []any{"UNSPECIFIED", "UNKNOWN", "DISAPPROVED", "APPROVED_LIMITED", "APPROVED", "AREA_OF_INTEREST_ONLY"}))
+		}
+	}
+	if body.ReviewStatus != nil {
+		if !(*body.ReviewStatus == "UNSPECIFIED" || *body.ReviewStatus == "UNKNOWN" || *body.ReviewStatus == "REVIEW_IN_PROGRESS" || *body.ReviewStatus == "REVIEWED" || *body.ReviewStatus == "UNDER_APPEAL" || *body.ReviewStatus == "ELIGIBLE_MAY_SERVE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".review_status", *body.ReviewStatus, []any{"UNSPECIFIED", "UNKNOWN", "REVIEW_IN_PROGRESS", "REVIEWED", "UNDER_APPEAL", "ELIGIBLE_MAY_SERVE"}))
 		}
 	}
 	return

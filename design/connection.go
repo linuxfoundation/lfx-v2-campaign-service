@@ -1299,6 +1299,31 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 	})
 	Attribute("campaign_url", String, "Google Ads only: direct link to the campaign in the Google Ads UI.", func() { Example("https://ads.google.com/aw/campaigns?campaignId=24183781329") })
 	Attribute("recorded_project_id", String, "scope=account reads only (#672): the project (the {project_id} it was created or adopted under) this service records the campaign for; absent when no project records it, i.e. it was created outside LFX. Never set on a project-scoped read, whose rows are all the requesting project's.", func() { Example("tlf") })
+	// #814/#817/#818: Google Ads only, all Optional — absent means not read (another platform, a
+	// channel the metric does not apply to, or Google reported none), never a measured 0.
+	Attribute("conversion_value", Float64, "Google Ads only (#818): metrics.conversions_value, the value of the conversions over the window in the account's currency. ABSENT when not reported — not a measured 0.", func() { Example(1875.0) })
+	Attribute("primary_status", String, "Google Ads only (#814): campaign.primary_status, Google's verdict on whether and how the campaign serves. status (campaign.status) is only ever ENABLED, PAUSED or REMOVED; LIMITED, LEARNING and NOT_ELIGIBLE live here. A value outside this list is reported as UNKNOWN. Absent when not read.", func() {
+		Enum("UNSPECIFIED", "UNKNOWN", "ELIGIBLE", "PAUSED", "REMOVED", "ENDED", "PENDING", "MISCONFIGURED", "LIMITED", "LEARNING", "NOT_ELIGIBLE")
+		Example("LIMITED")
+	})
+	Attribute("primary_status_reasons", ArrayOf(String), "Google Ads only (#814): campaign.primary_status_reasons, Google's CampaignPrimaryStatusReason names, verbatim (e.g. BUDGET_CONSTRAINED, HAS_ADS_DISAPPROVED). Absent when Google gave none.", func() {
+		Example([]string{"BUDGET_CONSTRAINED"})
+	})
+	Attribute("search_impression_share", Float64, "Google Ads Search campaigns only (#817): metrics.search_impression_share over the window, a fraction 0–1 (Google reports under 10% as 0.0999). Absent on every other channel and when not reported.", func() {
+		Minimum(0)
+		Maximum(1)
+		Example(0.62)
+	})
+	Attribute("search_budget_lost_impression_share", Float64, "Google Ads Search campaigns only (#817): metrics.search_budget_lost_impression_share, the share of eligible impressions lost to budget, a fraction 0–1. Absent as for search_impression_share.", func() {
+		Minimum(0)
+		Maximum(1)
+		Example(0.21)
+	})
+	Attribute("search_rank_lost_impression_share", Float64, "Google Ads Search campaigns only (#817): metrics.search_rank_lost_impression_share, the share of eligible impressions lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.", func() {
+		Minimum(0)
+		Maximum(1)
+		Example(0.17)
+	})
 	Required("platform_campaign_id", "name", "status", "spend", "impressions", "clicks", "ctr",
 		"budget_day", "total_budget", "start_date", "end_date", "pacing_unknown",
 		"is_search_channel", "fetch_failed", "pacing_pct", "pacing_label")
@@ -1350,6 +1375,8 @@ var AccountMonitorTotals = Type("account-monitor-totals", func() {
 	// is the honest answer when no row in the sum measured conversions, and a 0 there would be
 	// the aggregate restating a measurement none of the rows made.
 	Attribute("conversions", Float64, "Conversions over the window, summed over the returned campaigns that reported a conversion measurement. With scope=account, over every campaign on the account that did. ABSENT when none of them did — not a measured 0.", func() { Example(212.5) })
+	// #818: Optional for the same reason conversions is.
+	Attribute("conversion_value", Float64, "Google Ads only (#818): the value of those conversions in the account's currency, summed over the returned campaigns that reported one; with scope=account, the account's own figure over every campaign. ABSENT when none did, and on every other platform — not a measured 0.", func() { Example(26500.0) })
 	Attribute("campaign_count", Int, "The length of the campaigns array. Without scope it is how many campaigns the totals sum; with scope=account the delivery totals cover the whole account and can include campaigns not counted here.", func() { Example(2) })
 	// Required and never omitted: 0 is a statement ("every row was read"), not an absence. A
 	// count rather than a boolean so a renderer can say how much of the sum is missing.

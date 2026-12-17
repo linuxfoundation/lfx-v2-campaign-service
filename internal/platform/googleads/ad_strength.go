@@ -42,16 +42,33 @@ var adStrengthValues = map[string]struct{}{
 	"POOR": {}, "AVERAGE": {}, "GOOD": {}, "EXCELLENT": {},
 }
 
+// policyApprovalStatusValues is Google's PolicyApprovalStatusEnum (v23) and
+// policyReviewStatusValues its PolicyReviewStatusEnum (v23), for the ad's policy summary (#814).
+// A value outside either is reported as UNKNOWN, as adStrengthValues does.
+var (
+	policyApprovalStatusValues = map[string]struct{}{
+		"UNSPECIFIED": {}, "UNKNOWN": {}, "DISAPPROVED": {}, "APPROVED_LIMITED": {},
+		"APPROVED": {}, "AREA_OF_INTEREST_ONLY": {},
+	}
+	policyReviewStatusValues = map[string]struct{}{
+		"UNSPECIFIED": {}, "UNKNOWN": {}, "REVIEW_IN_PROGRESS": {}, "REVIEWED": {},
+		"UNDER_APPEAL": {}, "ELIGIBLE_MAY_SERVE": {},
+	}
+)
+
 // AdStrengthAd is one ad's rating. AdStrength is nil when Google returned no rating at all:
-// that is "not rated", never POOR.
+// that is "not rated", never POOR. ApprovalStatus and ReviewStatus are the ad's policy summary
+// (#814), nil when Google returned none.
 type AdStrengthAd struct {
-	AdGroupID   string
-	AdGroupName string
-	AdID        string
-	AdType      string
-	Status      string
-	AdStrength  *string
-	ActionItems []string
+	AdGroupID      string
+	AdGroupName    string
+	AdID           string
+	AdType         string
+	Status         string
+	AdStrength     *string
+	ActionItems    []string
+	ApprovalStatus *string
+	ReviewStatus   *string
 }
 
 // AdStrengthAssetGroup is one Performance Max asset group's rating. PMax rates the asset
@@ -86,7 +103,12 @@ type gaqlAdStrengthAdRow struct {
 		Status      string   `json:"status"`
 		AdStrength  *string  `json:"adStrength"`
 		ActionItems []string `json:"actionItems"`
-		Ad          struct {
+		// PolicySummary is ad_group_ad.policy_summary (#814): enums, so names as strings.
+		PolicySummary struct {
+			ApprovalStatus *string `json:"approvalStatus"`
+			ReviewStatus   *string `json:"reviewStatus"`
+		} `json:"policySummary"`
+		Ad struct {
 			ID   string `json:"id"`
 			Type string `json:"type"`
 		} `json:"ad"`
@@ -115,10 +137,16 @@ type gaqlAdStrengthAssetGroupRow struct {
 
 // normaliseAdStrength maps an upstream value into the closed vocabulary. nil stays nil.
 func normaliseAdStrength(v *string) *string {
+	return normaliseClosedEnum(v, adStrengthValues)
+}
+
+// normaliseClosedEnum maps an upstream enum name into the closed vocabulary values: nil stays
+// nil, a name outside it becomes UNKNOWN.
+func normaliseClosedEnum(v *string, values map[string]struct{}) *string {
 	if v == nil {
 		return nil
 	}
-	if _, ok := adStrengthValues[*v]; ok {
+	if _, ok := values[*v]; ok {
 		s := *v
 		return &s
 	}
@@ -215,7 +243,8 @@ func (c *Client) GetAdStrength(ctx context.Context, campaignID string) (*AdStren
 	adQuery := fmt.Sprintf(
 		"SELECT campaign.id, ad_group.id, ad_group.name, "+
 			"ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.status, "+
-			"ad_group_ad.ad_strength, ad_group_ad.action_items "+
+			"ad_group_ad.ad_strength, ad_group_ad.action_items, "+
+			"ad_group_ad.policy_summary.approval_status, ad_group_ad.policy_summary.review_status "+
 			"FROM ad_group_ad "+
 			"WHERE %s AND ad_group.status IN %s AND ad_group_ad.status IN %s "+
 			"ORDER BY ad_group.id, ad_group_ad.ad.id "+
@@ -257,6 +286,10 @@ func (c *Client) GetAdStrength(ctx context.Context, campaignID string) (*AdStren
 			Status:      row.AdGroupAd.Status,
 			AdStrength:  normaliseAdStrength(row.AdGroupAd.AdStrength),
 			ActionItems: cleanActionItems(row.AdGroupAd.ActionItems),
+			ApprovalStatus: normaliseClosedEnum(row.AdGroupAd.PolicySummary.ApprovalStatus,
+				policyApprovalStatusValues),
+			ReviewStatus: normaliseClosedEnum(row.AdGroupAd.PolicySummary.ReviewStatus,
+				policyReviewStatusValues),
 		})
 	}
 
