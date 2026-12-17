@@ -203,8 +203,26 @@ func TestRedditAdPerVariant_ToggleCascadesOverEveryAd(t *testing.T) {
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("activate PATCHes = %v, want %v", paths, want)
 	}
+	// A create that split subreddits and keywords (#804) toggles both ad groups and every ad in them.
+	paths = nil
+	split := toggleCampaign("t3_c", "t5_c", "t6_a1")
+	split.Result = []byte(`{"adGroupId":"t5_c","adIds":["t6_a1","t6_a2"],"adGroups":[` +
+		`{"id":"t5_c","targeting":"communities","adIds":["t6_a1"]},{"id":"t5_k","targeting":"keywords","adIds":["t6_a2"]}]}`)
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, split, model.CampaignRunActive); err != nil {
+		t.Fatalf("ToggleStatus (split): %v", err)
+	}
+	want = []string{
+		"/api/v3/ad_accounts/t2_acct/ads/t6_a1",
+		"/api/v3/ad_accounts/t2_acct/ads/t6_a2",
+		"/api/v3/ad_accounts/t2_acct/ad_groups/t5_c",
+		"/api/v3/ad_accounts/t2_acct/ad_groups/t5_k",
+		"/api/v3/ad_accounts/t2_acct/campaigns/t3_c",
+	}
+	if !reflect.DeepEqual(paths, want) {
+		t.Fatalf("split activate PATCHes = %v, want %v", paths, want)
+	}
 	legacy := toggleCampaign("t3_c", "t5_ag", "t6_only")
-	if ag, ids := redditChildIDs(legacy); ag != "t5_ag" || !reflect.DeepEqual(ids, []string{"t6_only"}) {
+	if ag, ids := redditChildIDs(legacy); !reflect.DeepEqual(ag, []string{"t5_ag"}) || !reflect.DeepEqual(ids, []string{"t6_only"}) {
 		t.Fatalf("legacy row child ids = %q %v", ag, ids)
 	}
 }
