@@ -154,6 +154,10 @@ func (s *BriefService) classifyNegativeKeywordError(ctx context.Context, p *brie
 		slog.WarnContext(ctx, "negative keywords refused: the platform's limit would be exceeded; nothing was added",
 			append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.ConflictError{Code: "409", Message: "these negative keywords would take the ad group over the platform's limit on excluded keywords — nothing was added"}
+	case errors.Is(aerr, domain.ErrCampaignSeveralAdGroups):
+		// Checked BEFORE ErrKeywordTargetingUnaddressable, which it is joined with: that text says the
+		// ad group is missing or unreadable, which is not why a split campaign is refused.
+		return &briefs.ConflictError{Code: "409", Message: "this campaign has several ad groups (subreddit and keyword targeting) and the platform excludes keywords per ad group, so adding them to one would leave the others serving on them — nothing was added; add them in the ad platform"}
 	case errors.Is(aerr, domain.ErrKeywordTargetingUnaddressable):
 		slog.WarnContext(ctx, "negative keywords blocked: the campaign's ad group or line item cannot be addressed",
 			append(logFields, "error", safeErrSummary(aerr))...)

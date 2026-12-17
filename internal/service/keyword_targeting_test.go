@@ -178,6 +178,7 @@ func TestKeywordTargeting_ErrorMapping(t *testing.T) {
 		{fmt.Errorf("x: %w", domain.ErrKeywordTargetingWriteInProgress), "*lfxv2campaignservicebriefs.ConflictError", "still in progress — nothing was removed"},
 		{domain.ErrKeywordTargetingWouldEmpty, "*lfxv2campaignservicebriefs.ConflictError", "every keyword"},
 		{domain.ErrKeywordTargetingUnaddressable, "*lfxv2campaignservicebriefs.ConflictError", "cannot be addressed"},
+		{fmt.Errorf("x: %w: %w", domain.ErrCampaignSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable), "*lfxv2campaignservicebriefs.ConflictError", "several ad groups"},
 		{domain.ErrCampaignNotProvisioned, "*lfxv2campaignservicebriefs.ConflictError", "not fully provisioned"},
 		{errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch), "*lfxv2campaignservicebriefs.ConflictError", "re-dispatched"},
 		{domain.ErrCampaignAccountMismatch, "*lfxv2campaignservicebriefs.ConflictError", "different ad account"},

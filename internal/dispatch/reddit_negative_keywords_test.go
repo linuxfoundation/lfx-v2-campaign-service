@@ -173,7 +173,7 @@ func TestReddit_AddNegativeKeywords_RefusalsWriteNothing(t *testing.T) {
 			Result: json.RawMessage(`{"adGroupId":"t5_ag"}`)}, body, rev, []model.NegativeKeyword{broad("free")}, domain.ErrCampaignProvenanceUnknown, true},
 		{"several ad groups (subreddits and keywords split, #804)", &model.Campaign{ID: "camp-1", Platform: model.ProviderRedditAds, PlatformCampaignID: "t3_c",
 			Result: json.RawMessage(`{"accountId":"t2_acct","adGroupId":"t5_c","adGroups":[{"id":"t5_c","targeting":"communities"},{"id":"t5_k","targeting":"keywords"}]}`)},
-			body, rev, []model.NegativeKeyword{broad("free")}, errRedditSeveralAdGroups, true},
+			body, rev, []model.NegativeKeyword{broad("free")}, domain.ErrCampaignSeveralAdGroups, true},
 		{"unprovisioned", &model.Campaign{ID: "camp-1", Platform: model.ProviderRedditAds}, body, rev, []model.NegativeKeyword{broad("free")}, domain.ErrCampaignNotProvisioned, true},
 		{"ad group of another campaign", redditBudgetCampaign(), `{"data":{"id":"t5_ag","campaign_id":"t3_other","targeting":{"keywords":["a"]}}}`, rev,
 			[]model.NegativeKeyword{broad("free")}, domain.ErrKeywordTargetingUnaddressable, false},

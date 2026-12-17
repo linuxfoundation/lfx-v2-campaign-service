@@ -62,7 +62,7 @@ func (d *RedditDispatcher) AddNegativeKeywords(ctx context.Context, projectID st
 	}
 	if groups := redditAdGroups(campaign); len(groups) > 1 {
 		return nil, fmt.Errorf("%s: campaign %s has %d ad groups (subreddit and keyword targeting) and reddit excludes keywords per ad group, so add them in Reddit Ads Manager: %w: %w",
-			op, campaign.PlatformCampaignID, len(groups), errRedditSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable)
+			op, campaign.PlatformCampaignID, len(groups), domain.ErrCampaignSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable)
 	}
 	adGroupID, err := redditTargetingAdGroup(op, campaign)
 	if err != nil {

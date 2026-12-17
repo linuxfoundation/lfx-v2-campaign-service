@@ -393,7 +393,7 @@ func TestRedditTargetingAdGroup_PicksTheKeywordAdGroup(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := redditTargetingAdGroup("read", &model.Campaign{PlatformCampaignID: "t3_c", Result: []byte(tc.result)})
 			if tc.want == "" {
-				if !errors.Is(err, domain.ErrKeywordTargetingUnaddressable) || !errors.Is(err, errRedditSeveralAdGroups) {
+				if !errors.Is(err, domain.ErrKeywordTargetingUnaddressable) || !errors.Is(err, domain.ErrCampaignSeveralAdGroups) {
 					t.Fatalf("want ErrKeywordTargetingUnaddressable, got %q, %v", got, err)
 				}
 				return

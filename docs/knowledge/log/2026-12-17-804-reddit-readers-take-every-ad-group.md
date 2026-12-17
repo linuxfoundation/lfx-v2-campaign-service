@@ -11,5 +11,7 @@ it teaches the readers of the persisted result the list before any row holds one
 - Keyword reads and removals address the `keywords` ad group; several with none of them is refused.
 - A bid write and a negative-keyword add are refused for a campaign with several ad groups: each
   writes one ad group, and writing one would leave the other on the old bid or the excluded terms.
+  Both refusals wrap `domain.ErrCampaignSeveralAdGroups`, which the service maps to a 409 that says
+  why (before the generic unaddressable text).
 
 See [Keyword targeting on Reddit and X](../architecture/keyword-targeting-reddit-x.md).

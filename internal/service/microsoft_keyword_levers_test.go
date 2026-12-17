@@ -267,6 +267,7 @@ func TestAddNegativeKeywords_RedditAndXErrorMapping(t *testing.T) {
 		{"x criteria cap", model.ProviderTwitterAds, fmt.Errorf("x: %w", domain.ErrKeywordTargetingLimit), &briefs.ConflictError{}, "more than 60 targeting criteria"},
 		{"x write in progress", model.ProviderTwitterAds, fmt.Errorf("x: %w", domain.ErrKeywordTargetingWriteInProgress), &briefs.ConflictError{}, "line item's keyword targeting is still in progress"},
 		{"unaddressable", model.ProviderTwitterAds, domain.ErrKeywordTargetingUnaddressable, &briefs.ConflictError{}, "cannot be addressed"},
+		{"reddit split ad groups", model.ProviderRedditAds, fmt.Errorf("x: %w: %w", domain.ErrCampaignSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable), &briefs.ConflictError{}, "several ad groups"},
 		{"provenance", model.ProviderTwitterAds, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch), &briefs.ConflictError{}, "re-dispatched"},
 		{"no reddit connection", model.ProviderRedditAds, domain.ErrNotFound, &briefs.NotFoundError{}, "reddit ads"},
 		{"no x connection", model.ProviderTwitterAds, domain.ErrNotFound, &briefs.NotFoundError{}, "x ads"},
