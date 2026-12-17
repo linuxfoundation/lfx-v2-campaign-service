@@ -21,65 +21,141 @@ import (
 
 const geoGateServingResult = `{"adGroupId":"333","adId":"777"}`
 
-func TestGoogleAdsRecordedGeo(t *testing.T) {
-	cases := []struct {
-		name   string
-		config string
-		result string
-		want   googleAdsGeoRecord
-	}{
-		{"no snapshot", "", geoGateServingResult, googleAdsGeoNotRecorded},
-		{"undecodable snapshot", `[1]`, geoGateServingResult, googleAdsGeoNotRecorded},
-		{"snapshot before geoTargets existed", `{"channel":"demand-gen"}`, geoGateServingResult, googleAdsGeoNotRecorded},
-		{"geoTargets of the wrong type", `{"geoTargets":"US"}`, geoGateServingResult, googleAdsGeoNotRecorded},
-		{"null geoTargets", `{"geoTargets":null,"proximityTargets":null}`, geoGateServingResult, googleAdsGeoNone},
-		{"blank geoTargets only", `{"geoTargets":[" "]}`, geoGateServingResult, googleAdsGeoNone},
-		{"exclusions alone do not bound it", `{"geoTargets":[],"excludedGeoTargets":["CN"]}`, `{"adGroupId":"333","adId":"777","geoCriterionIds":["9"]}`, googleAdsGeoNone},
-		{"asked, campaign-level criteria recorded", `{"geoTargets":["US"]}`, `{"adGroupId":"333","adId":"777","geoCriterionIds":["9"]}`, googleAdsGeoTargeted},
-		{"asked, ad-group criteria recorded", `{"geoTargets":["US"]}`, `{"adGroups":[{"id":"333","adIds":["777"],"geoCriterionIds":["9"]}]}`, googleAdsGeoTargeted},
-		{"proximity asked and recorded", `{"geoTargets":null,"proximityTargets":[{"latitude":1,"longitude":2,"radius":5,"radiusUnit":"MILES"}]}`, `{"geoCriterionIds":["9"]}`, googleAdsGeoTargeted},
-		{"asked, nothing recorded", `{"geoTargets":["US"]}`, geoGateServingResult, googleAdsGeoNotCreated},
-		{"asked, no result", `{"geoTargets":["US"]}`, "", googleAdsGeoNotCreated},
+// TestGoogleAdsGeoActivationGate_DecisionTable is the whole gate as one decision table: every
+// combination of what the snapshot records, the row's age, the Result's positive-only record
+// and its location criteria, with the answer and the 409 it gives. Read across a row:
+//
+//	snapshot  | absent, undecodable, no key, non-array (all "unrecorded"), null, [], blank,
+//	          | exclusion-only, a non-array proximityTargets, positive, proximity-only
+//	age       | old (before googleAdsGeoRecordedSince, or undated) / new
+//	positive  | Result.positiveGeoCriterionIds: nil / [] (exclusions only, or no geo asked) /
+//	          | non-empty
+//	criteria  | Result.geoCriterionIds (campaign or ad group): none / some
+//
+// The positive record is checked first and decides alone; an unrecorded snapshot then defers
+// to age and the criteria; a recorded one to what it asked for and the criteria.
+func TestGoogleAdsGeoActivationGate_DecisionTable(t *testing.T) {
+	const (
+		pass       = ""
+		none       = "no location or proximity targeting"
+		notCreated = "no record of it being created"
+	)
+	snapshots := map[string]string{
+		"absent":         "",
+		"undecodable":    `[1]`,
+		"no key":         `{"note":"x"}`,
+		"non-array":      `{"geoTargets":"US"}`,
+		"null":           `{"geoTargets":null,"proximityTargets":null}`,
+		"empty":          `{"geoTargets":[]}`,
+		"blank":          `{"geoTargets":[" "]}`,
+		"exclusion-only": `{"geoTargets":[],"excludedGeoTargets":["CN"]}`,
+		"positive":       `{"geoTargets":["US"]}`,
+		"proximity-only": `{"geoTargets":null,"proximityTargets":[{"latitude":1,"longitude":2,"radius":5,"radiusUnit":"MILES"}]}`,
+		"bad proximity":  `{"geoTargets":[],"proximityTargets":"x"}`,
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			c := &model.Campaign{ConfigSnapshot: []byte(tc.config), Result: []byte(tc.result)}
-			if got := googleAdsRecordedGeo(c); got != tc.want {
-				t.Errorf("googleAdsRecordedGeo = %d, want %d", got, tc.want)
-			}
-		})
-	}
-}
+	unrecorded := []string{"absent", "undecodable", "no key", "non-array"}
+	noneAsked := []string{"null", "empty", "blank", "exclusion-only", "bad proximity"}
+	asked := []string{"positive", "proximity-only"}
 
-// A snapshot that does not record geo only passes on a row created before geo was recorded.
-// On a newer row it means the caller rewrote the snapshot (UpdateCampaign), so the Result,
-// which no caller writes, decides.
-func TestGoogleAdsRecordedGeo_UnrecordedSnapshotOnANewerRowFallsBackToTheResult(t *testing.T) {
-	newer := googleAdsGeoRecordedSince.Add(24 * time.Hour)
-	older := googleAdsGeoRecordedSince.Add(-24 * time.Hour)
-	cases := []struct {
-		name    string
-		created time.Time
-		config  string
-		result  string
-		want    googleAdsGeoRecord
-	}{
-		{"older row, no key", older, `{"channel":"demand-gen"}`, geoGateServingResult, googleAdsGeoNotRecorded},
-		{"newer row, rewritten without the key, no criteria", newer, `{"note":"x"}`, geoGateServingResult, googleAdsGeoNone},
-		{"newer row, rewritten to a non-array", newer, `{"geoTargets":"US"}`, geoGateServingResult, googleAdsGeoNone},
-		{"newer row, no snapshot, no criteria", newer, "", geoGateServingResult, googleAdsGeoNone},
-		{"newer row from before the positive record, any criterion counts", newer, `{"note":"x"}`, `{"adGroupId":"333","adId":"777","geoCriterionIds":["9"]}`, googleAdsGeoTargeted},
-		{"newer row, positive criterion recorded", newer, `{"note":"x"}`, `{"geoCriterionIds":["9","10"],"positiveGeoCriterionIds":["9"]}`, googleAdsGeoTargeted},
-		{"newer row, exclusions alone recorded", newer, `{"note":"x"}`, `{"geoCriterionIds":["10"],"positiveGeoCriterionIds":[]}`, googleAdsGeoNone},
-		{"asked, exclusions alone recorded", newer, `{"geoTargets":["US"]}`, `{"geoCriterionIds":["10"],"positiveGeoCriterionIds":[]}`, googleAdsGeoNotCreated},
+	results := map[string]string{
+		"positive [9], criteria":          `{"adGroupId":"333","adId":"777","geoCriterionIds":["9","10"],"positiveGeoCriterionIds":["9"]}`,
+		"positive [], criteria":           `{"adGroupId":"333","adId":"777","geoCriterionIds":["10"],"positiveGeoCriterionIds":[]}`,
+		"positive [], no criteria":        `{"adGroupId":"333","adId":"777","positiveGeoCriterionIds":[]}`,
+		"positive nil, campaign criteria": `{"adGroupId":"333","adId":"777","geoCriterionIds":["9"]}`,
+		"positive nil, ad-group criteria": `{"adGroups":[{"id":"333","adIds":["777"],"geoCriterionIds":["9"]}]}`,
+		"positive nil, no criteria":       geoGateServingResult,
+		"no result":                       "",
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			c := &model.Campaign{CreatedAt: tc.created, ConfigSnapshot: []byte(tc.config), Result: []byte(tc.result)}
-			if got := googleAdsRecordedGeo(c); got != tc.want {
-				t.Errorf("googleAdsRecordedGeo = %d, want %d", got, tc.want)
+	old := googleAdsGeoRecordedSince.Add(-24 * time.Hour)
+	newer := googleAdsGeoRecordedSince.Add(24 * time.Hour)
+
+	type row struct {
+		snapshot string
+		created  time.Time
+		result   string
+		want     string
+	}
+	var rows []row
+	add := func(snaps []string, created time.Time, result, want string) {
+		for _, sn := range snaps {
+			rows = append(rows, row{sn, created, result, want})
+		}
+	}
+	all := append(append(append([]string{}, unrecorded...), noneAsked...), asked...)
+	for _, age := range []time.Time{{}, old, newer} {
+		// 1. The positive-only record decides alone, whatever the snapshot or age says.
+		add(all, age, "positive [9], criteria", pass)
+		add(all, age, "positive [], criteria", none)
+		add(all, age, "positive [], no criteria", none)
+	}
+	// 2. Unrecorded snapshot: an old or undated row passes; a newer one defers to the criteria.
+	for _, age := range []time.Time{{}, old} {
+		for _, res := range []string{"positive nil, campaign criteria", "positive nil, ad-group criteria", "positive nil, no criteria", "no result"} {
+			add(unrecorded, age, res, pass)
+		}
+	}
+	add(unrecorded, newer, "positive nil, campaign criteria", pass)
+	add(unrecorded, newer, "positive nil, ad-group criteria", pass)
+	add(unrecorded, newer, "positive nil, no criteria", none)
+	add(unrecorded, newer, "no result", none)
+	// 3. Recorded snapshot, row without the positive record: age does not matter.
+	for _, age := range []time.Time{{}, old, newer} {
+		for _, res := range []string{"positive nil, campaign criteria", "positive nil, ad-group criteria", "positive nil, no criteria", "no result"} {
+			add(noneAsked, age, res, none)
+		}
+		add(asked, age, "positive nil, campaign criteria", pass)
+		add(asked, age, "positive nil, ad-group criteria", pass)
+		add(asked, age, "positive nil, no criteria", notCreated)
+		add(asked, age, "no result", notCreated)
+	}
+
+	seen := map[row]bool{}
+	for _, r := range rows {
+		if seen[r] {
+			t.Fatalf("combination %+v is listed twice", r)
+		}
+		seen[r] = true
+	}
+	if want := len(all) * 3 * len(results); len(rows) != want {
+		t.Fatalf("the table has %d rows, want every combination (%d)", len(rows), want)
+	}
+	for _, variant := range []string{googleAdsChannelDisplay, googleAdsChannelDemandGen} {
+		for _, r := range rows {
+			age := "undated"
+			if r.created.Equal(old) {
+				age = "old"
+			} else if r.created.Equal(newer) {
+				age = "new"
 			}
-		})
+			t.Run(variant+"/"+r.snapshot+"/"+age+"/"+r.result, func(t *testing.T) {
+				snap, okS := snapshots[r.snapshot]
+				res, okR := results[r.result]
+				if !okS || !okR {
+					t.Fatalf("row names an unknown snapshot %q or result %q", r.snapshot, r.result)
+				}
+				c := geoGateCampaign(variant, snap, res)
+				c.CreatedAt = r.created
+				err := googleAdsGeoActivationGate(c)
+				if r.want == pass {
+					if err != nil {
+						t.Fatalf("want activate, got %v", err)
+					}
+					return
+				}
+				if !errors.Is(err, domain.ErrCampaignNotProvisioned) || !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
+					t.Fatalf("want a refusal carrying both sentinels, got %v", err)
+				}
+				if !strings.Contains(err.Error(), r.want) {
+					t.Errorf("refusal %q, want the %q message", err, r.want)
+				}
+			})
+		}
+	}
+	// Channels other than Display and Demand Gen are never gated.
+	c := geoGateCampaign(googleAdsChannelSearch, snapshots["null"], results["positive [], criteria"])
+	c.CreatedAt = newer
+	if err := googleAdsGeoActivationGate(c); err != nil {
+		t.Errorf("Search must not be geo-gated: %v", err)
 	}
 }
 

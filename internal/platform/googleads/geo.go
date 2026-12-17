@@ -468,6 +468,17 @@ func positiveGeoIDs(plan geoPlan, ids []string) *[]string {
 	return &out
 }
 
+// resultBoundsGeo reports whether a result's location criteria bound where the campaign
+// serves: from PositiveGeoCriterionIDs where recorded, so an exclusions-only campaign does not
+// count as targeted, and otherwise from GeoCriterionIDs. The Display and Demand Gen closing
+// steps use it so they agree with the activation gate's warning (#812).
+func resultBoundsGeo(res *CampaignResult) bool {
+	if res.PositiveGeoCriterionIDs != nil {
+		return len(*res.PositiveGeoCriterionIDs) > 0
+	}
+	return len(res.GeoCriterionIDs) > 0
+}
+
 // geoTargetResource renders a geo target constant id as the resource name a
 // location criterion references.
 func geoTargetResource(id string) string {

@@ -551,6 +551,9 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 			}
 			steps = append(steps, fmt.Sprintf("Geo targeting applied: %d ad-group location criteria (%s)", len(geoIDs), geoStep(in, pf.geo))+tag)
 			res.Steps = steps
+		} else if k == 0 {
+			// No geo asked: record that nothing bounds the campaign (#812); see display.go.
+			res.PositiveGeoCriterionIDs = &[]string{}
 		}
 
 		// Step 5: the group's Audience and the campaign's languages (#459), on the AD GROUP —
@@ -651,7 +654,7 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 	// It reads the FIRST group's fields, and that is true for every group (#460): the same
 	// geo goes on each, every named group must carry a creative, and the loop above
 	// returns on the first failure — so reaching here means every group got its ads.
-	steps = append(steps, demandGenClosingStep(len(res.GeoCriterionIDs) > 0, res.AdID != ""))
+	steps = append(steps, demandGenClosingStep(resultBoundsGeo(res), res.AdID != ""))
 	res.Steps = steps
 	return res, nil
 }

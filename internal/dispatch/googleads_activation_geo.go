@@ -26,16 +26,18 @@ const (
 	// such a row predates geo recording, and its locations may have been set in the Google Ads
 	// UI since. See googleAdsRecordedGeo for a newer row in the same state.
 	googleAdsGeoNotRecorded googleAdsGeoRecord = iota
-	// googleAdsGeoNone: the create asked for no positive location or proximity target, so the
-	// campaign serves wherever the ad account allows. Exclusions alone do not count: they
+	// googleAdsGeoNone: nothing the row holds bounds where the campaign serves, so it serves
+	// wherever the ad account allows. Either the Result records only exclusions, or a newer
+	// row's rewritten snapshot leaves a Result with no location criterion, or the snapshot
+	// asked for no positive location or proximity target. Exclusions alone never count: they
 	// narrow an unbounded campaign without bounding it, the rule the create-time warning uses.
 	googleAdsGeoNone
-	// googleAdsGeoNotCreated: positive targets were asked for, but the Result records no
-	// location criterion at all, so the geo step failed or was unconfirmed and the campaign may
-	// be untargeted upstream. Since #139 the same code that records the "geoTargets" key also
-	// records the criterion ids, so no older row lands here.
+	// googleAdsGeoNotCreated: the snapshot asked for a positive target, but the Result records
+	// no location criterion at all, so the geo step failed or was unconfirmed and the campaign
+	// may be untargeted upstream.
 	googleAdsGeoNotCreated
-	// googleAdsGeoTargeted: positive targets asked for, and criteria recorded.
+	// googleAdsGeoTargeted: the Result records a positive criterion, or (on a row without the
+	// positive-only record) a location criterion where nothing says it is only an exclusion.
 	googleAdsGeoTargeted
 )
 
@@ -45,42 +47,62 @@ const (
 // so every snapshot written since holds the "geoTargets" key, even as null.
 var googleAdsGeoRecordedSince = time.Date(2026, time.September, 1, 0, 0, 0, 0, time.UTC)
 
-// googleAdsRecordedGeo reads googleAdsGeoRecord off the row's ConfigSnapshot (what was asked
-// for) and Result (what was created). Criteria count at either level: campaign-level on
-// Display, ad-group level on Demand Gen, where every group carries the same geo and the
-// first group's ids are also copied onto the campaign-level field.
+// googleAdsRecordedGeo decides googleAdsGeoRecord from three things the row holds, checked in
+// this order, the service-owned evidence first:
 //
-// A snapshot that does not record geo is NOT proof of an old row: UpdateCampaign replaces the
-// snapshot with whatever config the caller sends, so a refused campaign could otherwise clear
-// this gate with one config-only update. Only the row's creation time, which no caller
-// writes, makes it old. A newer row in that state is judged by its Result, which no caller
-// writes either: a recorded positive location or proximity criterion passes, none refuses
-// (see googleAdsResultHasGeo for rows that predate the positive-only record).
+//  1. Result.PositiveGeoCriterionIDs, when recorded (every Display and Demand Gen create since
+//     #812 records it, as an empty list when no geo was asked). Non-empty passes; empty, no geo
+//     or exclusions alone, refuses as None. It outranks the
+//     snapshot because no caller writes it: UpdateCampaign replaces the snapshot wholesale
+//     without touching Google Ads, so a targeted campaign whose config was later edited to
+//     `"geoTargets": null` still passes, and an untargeted one edited to `["US"]` does not.
+//  2. A snapshot that does not record geo (none, undecodable, no "geoTargets" key or a
+//     non-array one). Only the row's creation time, which no caller writes, can make that an
+//     OLD row: created before googleAdsGeoRecordedSince (or undated), it is NotRecorded and
+//     passes. On a newer row a caller rewrote the snapshot, so the Result decides: any
+//     recorded location criterion passes, none refuses as None.
+//  3. A snapshot that records geo, on a row without the positive record (created before #812,
+//     or whose geo step failed). No
+//     positive target asked refuses as None; one asked passes on any recorded location
+//     criterion and otherwise refuses as NotCreated. GeoCriterionIDs mixes in exclusions,
+//     so on such a row it is trusted only where the snapshot says a positive target was
+//     asked for — the snapshot is the only record of which the ids were.
+//
+// Criteria count at either level: campaign-level on Display, ad-group level on Demand Gen,
+// where every group carries the same geo and the first group's ids are also copied onto the
+// campaign-level fields.
 func googleAdsRecordedGeo(campaign *model.Campaign) googleAdsGeoRecord {
 	if campaign == nil {
 		return googleAdsGeoNotRecorded
+	}
+	positive, anyCriterion := googleAdsResultGeo(campaign.Result)
+	if positive != nil {
+		if len(*positive) > 0 {
+			return googleAdsGeoTargeted
+		}
+		return googleAdsGeoNone
 	}
 	geo, proximity, ok := googleAdsSnapshotGeo(campaign.ConfigSnapshot)
 	if !ok {
 		if campaign.CreatedAt.IsZero() || campaign.CreatedAt.Before(googleAdsGeoRecordedSince) {
 			return googleAdsGeoNotRecorded
 		}
-		if googleAdsResultHasGeo(campaign.Result) {
+		if anyCriterion {
 			return googleAdsGeoTargeted
 		}
 		return googleAdsGeoNone
 	}
-	asked := false
+	asked := proximity > 0
 	for _, g := range geo {
 		if strings.TrimSpace(g) != "" {
 			asked = true
 			break
 		}
 	}
-	if !asked && proximity == 0 {
+	if !asked {
 		return googleAdsGeoNone
 	}
-	if googleAdsResultHasGeo(campaign.Result) {
+	if anyCriterion {
 		return googleAdsGeoTargeted
 	}
 	return googleAdsGeoNotCreated
@@ -88,7 +110,8 @@ func googleAdsRecordedGeo(campaign *model.Campaign) googleAdsGeoRecord {
 
 // googleAdsSnapshotGeo decodes the geo a config snapshot asked for: its "geoTargets" and the
 // number of "proximityTargets" (a key absent on rows written before proximity existed, which
-// asked for none). ok is false when the snapshot does not record geo at all.
+// asked for none). ok is false when the snapshot does not record geo at all: no snapshot, one
+// that is not a JSON object, or no usable "geoTargets" (absent, or not an array of strings).
 func googleAdsSnapshotGeo(snapshot json.RawMessage) (geo []string, proximity int, ok bool) {
 	if len(snapshot) == 0 {
 		return nil, 0, false
@@ -101,37 +124,33 @@ func googleAdsSnapshotGeo(snapshot json.RawMessage) (geo []string, proximity int
 	if !present || json.Unmarshal(rawGeo, &geo) != nil {
 		return nil, 0, false
 	}
+	// A proximityTargets that is not an array asks for no usable radius target; it does not
+	// unmake the geoTargets this snapshot does record.
 	if rawProx, present := raw["proximityTargets"]; present {
 		var prox []json.RawMessage
-		if json.Unmarshal(rawProx, &prox) != nil {
-			return nil, 0, false
+		if json.Unmarshal(rawProx, &prox) == nil {
+			proximity = len(prox)
 		}
-		proximity = len(prox)
 	}
 	return geo, proximity, true
 }
 
-// googleAdsResultHasGeo reports whether a Result records a criterion that bounds where the
-// campaign serves. PositiveGeoCriterionIDs answers that exactly, so exclusions alone do not
-// count. A row written before that field was recorded has only GeoCriterionIDs, which mixes
-// in the exclusions, and there any recorded location criterion counts, as it did before.
-func googleAdsResultHasGeo(blob json.RawMessage) bool {
+// googleAdsResultGeo reads what a Result records about location criteria: the positive-only
+// record (nil when not recorded; see CampaignResult.PositiveGeoCriterionIDs) and whether any
+// location criterion, exclusions included, is recorded at campaign or ad-group level. An
+// absent or undecodable Result records nothing.
+func googleAdsResultGeo(blob json.RawMessage) (positive *[]string, anyCriterion bool) {
 	var result googleads.CampaignResult
 	if len(blob) == 0 || json.Unmarshal(blob, &result) != nil {
-		return false
+		return nil, false
 	}
-	if result.PositiveGeoCriterionIDs != nil {
-		return len(*result.PositiveGeoCriterionIDs) > 0
-	}
-	if len(result.GeoCriterionIDs) > 0 {
-		return true
-	}
+	anyCriterion = len(result.GeoCriterionIDs) > 0
 	for _, g := range result.AdGroups {
 		if len(g.GeoCriterionIDs) > 0 {
-			return true
+			anyCriterion = true
 		}
 	}
-	return false
+	return result.PositiveGeoCriterionIDs, anyCriterion
 }
 
 // googleAdsGeoGated reports whether a channel's ACTIVATE is refused without location

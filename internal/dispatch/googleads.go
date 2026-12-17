@@ -3112,11 +3112,10 @@ func (d *GoogleAdsDispatcher) ListAccounts(ctx context.Context, projectID string
 // campaign never reports ENABLED before its children do.
 //
 // Display and Demand Gen take one more ACTIVATE condition (#812): googleAdsGeoActivationGate
-// refuses, with ErrCampaignNoLocationTargeting beside ErrCampaignNotProvisioned, a row whose
-// config asked for no positive location or proximity target, or whose asked-for targets were
-// never recorded as created. A config that does not record geo (no "geoTargets" key) passes
-// only on a row created before googleAdsGeoRecordedSince; on a newer row the Result's
-// recorded location criteria decide (googleAdsRecordedGeo).
+// refuses, with ErrCampaignNoLocationTargeting beside ErrCampaignNotProvisioned, a campaign
+// whose row shows nothing bounding where it serves. The Result's record of bounding criteria
+// decides first; only a row without it falls back to its config snapshot, its age and its
+// recorded location criteria — googleAdsRecordedGeo states the order.
 func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, status string) error {
 	gaStatus, err := googleAdsRunStatus(status)
 	if err != nil {

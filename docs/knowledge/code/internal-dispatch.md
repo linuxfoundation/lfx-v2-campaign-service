@@ -4233,21 +4233,21 @@ untouched by all of it — refusing to pause is refusing to stop spend.
 
 **Display and Demand Gen are refused without location targeting (#812).** Once the serving gate
 passes, `googleAdsGeoActivationGate` (`googleads_activation_geo.go`) refuses ACTIVATE on these two
-channels when the row shows the campaign would serve wherever the ad account allows. It reads two
-recorded facts: what the create ASKED for, from `ConfigSnapshot`'s `geoTargets` and
-`proximityTargets` (exclusions alone do not bound a campaign), and what it CREATED, from the
-`Result`'s location criterion ids at campaign or ad-group level. No positive target asked refuses;
-targets asked with no criterion recorded refuses (the geo step failed or was unconfirmed). **Not
-recorded is not none, but only on an old row:** `googleAdsConfig` carries no `omitempty`, so every
-snapshot written since geo targeting shipped (#139, v1.0.6) holds the `geoTargets` key. A snapshot
-without it passes only on a row created before `googleAdsGeoRecordedSince` (2026-09-01), whose
-locations may have been set in the Google Ads UI. On a newer row it means a caller rewrote the
-snapshot through UpdateCampaign, which replaces it wholesale, so the gate falls back to the
-`Result` (which no caller writes): a recorded positive criterion passes, none refuses. Without
-that, one config-only update cleared the gate. "Positive" is `CampaignResult.PositiveGeoCriterionIDs`,
-which Display and Demand Gen now record beside `GeoCriterionIDs` (that list mixes in exclusions,
-so an exclusion-only campaign would otherwise pass). It is a `*[]string`: nil means a row written
-before the split, where any recorded location criterion still counts; empty means exclusions only. The create path adds the matching warning as
+channels when the row shows the campaign would serve wherever the ad account allows.
+`googleAdsRecordedGeo` decides in a fixed order, service-owned evidence first, because
+UpdateCampaign replaces `ConfigSnapshot` wholesale without touching Google Ads:
+(1) `Result.PositiveGeoCriterionIDs`, when recorded, decides alone (non-empty passes; empty means
+no geo or exclusions only and refuses). Every Display and Demand Gen create since #812 records it,
+an empty list included when no geo was asked, so on those rows a config edit can neither clear nor
+lock out the gate; (2) a snapshot that does not record geo (no usable `geoTargets` array; `googleAdsConfig` has no
+`omitempty`, so every snapshot written since #139 shipped holds it) passes on a row created before
+`googleAdsGeoRecordedSince` (2026-09-01), and on a newer row passes only on a recorded location
+criterion; (3) otherwise no positive target asked refuses, and one asked passes on a recorded
+location criterion or refuses as not created. Steps 2-3 apply only to rows without the positive
+record (created before #812, or whose geo step failed), where `GeoCriterionIDs` mixes in
+exclusions. The Display and Demand Gen closing steps read the same record (`resultBoundsGeo`), so
+an exclusions-only create no longer reads as targeted. The whole decision is pinned by
+`TestGoogleAdsGeoActivationGate_DecisionTable`. The create path adds the matching warning as
 a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already wrote on all.
 The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
 the status toggle matches it first and answers a 409 naming the missing location targeting, so

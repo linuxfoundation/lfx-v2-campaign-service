@@ -486,22 +486,29 @@ type Service interface {
 	// distinct from the reason-less 409 for a campaign that is not fully
 	// provisioned, and the campaign is resumed in the ad platform's own UI. On
 	// google-ads `display` and `demand-gen` campaigns a resume ALSO needs location
-	// targeting (#812): it is refused with a reason-less 409 that names the
-	// missing location targeting when the recorded config asked for no positive
-	// geo or proximity target (exclusions alone do not count), or asked for one
-	// but no location criterion was recorded as created; a row whose config does
-	// not record its geo is judged by the location criteria its create recorded,
-	// where only targeted locations and radius targets count, except on a row
-	// recorded before that split was kept, where any recorded location criterion
-	// (an exclusion included) counts; a row created before geo was recorded
-	// (2026-09-01) still resumes. Locations added later in the Google Ads UI do
-	// not lift the refusal; such a campaign is resumed there. Pausing is never
-	// refused for this. Read the pause's effect from the ad platform, not from
-	// this row. META: ACTIVE cascades to the campaign's recorded ad set and its
-	// ads, EXCEPT that a recorded ad set deliberately paused through
-	// toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`) is left
-	// PAUSED — its ads and the campaign are still activated. That record is this
-	// service's, not Meta's, so the held ad set is READ first (GET
+	// targeting (#812), decided in this order and refused with a reason-less 409
+	// that names the missing location targeting: (1) when the create recorded
+	// which of its location criteria bound where the campaign serves (targeted
+	// locations and radius targets, as opposed to exclusions; every create since
+	// #812 records it, as an empty list when no geo was asked), that record
+	// decides alone: at least one resumes, none (no geo, or exclusions only) is
+	// refused, whatever the config now says; (2) otherwise (a row created before
+	// #812, or one whose geo step failed), a config that does not record its geo
+	// (no usable `geoTargets` array, e.g. after update-campaign) resumes on a row
+	// created before geo was recorded (2026-09-01), and on a newer row resumes
+	// only if the create recorded any location criterion; (3) otherwise the config
+	// decides: no positive geo or proximity target asked (exclusions alone do not
+	// count) is refused, and one asked resumes if any location criterion was
+	// recorded and is refused if none was. Steps 2 and 3 count any recorded
+	// location criterion, an exclusion included, since those rows do not record
+	// which is which. Locations added later in the Google Ads UI do not lift the
+	// refusal; such a campaign is resumed there. Pausing is never refused for
+	// this. Read the pause's effect from the ad platform, not from this row. META:
+	// ACTIVE cascades to the campaign's recorded ad set and its ads, EXCEPT that a
+	// recorded ad set deliberately paused through toggle-meta-ad-set-status
+	// (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the
+	// campaign are still activated. That record is this service's, not Meta's, so
+	// the held ad set is READ first (GET
 	// /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written
 	// unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an
 	// ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the

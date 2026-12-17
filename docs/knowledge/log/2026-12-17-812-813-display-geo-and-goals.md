@@ -2,14 +2,16 @@
 
 **Fix** — Two reach and spend guards on Google's network channels.
 
-- #812: `ToggleStatus` refuses ACTIVATE on a Display or Demand Gen campaign whose config snapshot
-  asked for no positive location or proximity target, or asked for one that the result never
-  recorded (`googleAdsGeoActivationGate`). A snapshot with no `geoTargets` key passes only on a row
-  created before 2026-09-01; on a newer one (a snapshot rewritten through UpdateCampaign) the
-  Result's positive location criteria (`PositiveGeoCriterionIDs`, new on Display and Demand Gen)
-  decide, so an update cannot clear the gate; a row recorded before that field falls back to any
-  recorded location criterion. PAUSE is untouched. Untargeted
-  creates on both channels also carry a warning step line.
+- #812: `ToggleStatus` refuses ACTIVATE on a Display or Demand Gen campaign whose row shows nothing
+  bounding where it serves (`googleAdsGeoActivationGate`). Display and Demand Gen creates now
+  record `PositiveGeoCriterionIDs` (targeted locations and radius targets, not exclusions; empty
+  when no geo was asked), and
+  that record decides first and alone, so a config edit through UpdateCampaign can neither clear
+  nor lock out the gate. A row without it falls back to its config snapshot: no `geoTargets` key
+  passes on a row created before 2026-09-01 and otherwise needs a recorded location criterion; a
+  recorded snapshot refuses when no positive target was asked, or when one was asked and no
+  criterion was recorded. `TestGoogleAdsGeoActivationGate_DecisionTable` pins every combination.
+  PAUSE is untouched. Untargeted creates on both channels also carry a warning step line.
   The refusal wraps `domain.ErrCampaignNoLocationTargeting`, which the status toggle maps to its own
   409 message, and `docs/api-catalog.md` states the rule.
 - #813: a Display create bidding toward conversions with no conversion action gets a step-line

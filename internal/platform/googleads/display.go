@@ -303,6 +303,10 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		res.PositiveGeoCriterionIDs = positiveGeoIDs(pf.geo, geoIDs)
 		steps = append(steps, fmt.Sprintf("Geo targeting applied: %d campaign location criteria (%s)", len(geoIDs), geoStep(in, pf.geo)))
 		res.Steps = steps
+	} else {
+		// No geo asked: record that nothing bounds the campaign, so the activation gate
+		// decides from this record rather than from an editable config snapshot (#812).
+		res.PositiveGeoCriterionIDs = &[]string{}
 	}
 
 	// Step 4: the remaining campaign criteria — all five kinds, as on Search and Video.
@@ -546,7 +550,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	// (#475): geo is campaign-level, every named group must carry a creative, and the pass
 	// above returns on the first failure — so reaching here with an ad means every group
 	// got its ad.
-	steps = append(steps, displayClosingStep(len(res.GeoCriterionIDs) > 0, res.AdID != ""))
+	steps = append(steps, displayClosingStep(resultBoundsGeo(res), res.AdID != ""))
 	res.Steps = steps
 	return res, nil
 }

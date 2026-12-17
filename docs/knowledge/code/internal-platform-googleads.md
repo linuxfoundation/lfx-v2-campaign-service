@@ -3072,8 +3072,9 @@ seeds a conversion action for marketing ops, so a refusal would fail every other
 two channels `positiveGeoIDs` also records `PositiveGeoCriterionIDs`: the included-location and
 proximity ids, picked by position (both geo create helpers send included, then excluded, then
 proximity, and get one id back per operation). A `*[]string`: nil is not recorded (an older row,
-another channel, a geo step that never ran or failed), empty is exclusions only. The dispatch
-activation gate reads it.
+another channel, a partial before the geo step, a failed geo step), empty is nothing bounding the
+campaign (no geo asked, or exclusions only). The dispatch activation gate reads it, and
+`resultBoundsGeo` drives the two channels' closing steps from it.
 
 **A pick that is exactly one account goal uses that goal, not a custom one**
 (`conversion_goal_standard.go`, #763). An account goal is a category and origin pair (PURCHASE /
