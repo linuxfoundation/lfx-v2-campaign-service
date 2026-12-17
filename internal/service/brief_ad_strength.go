@@ -69,6 +69,9 @@ func adStrengthToAPI(as *model.CampaignAdStrength) *briefs.CampaignAdStrength {
 			Status:      a.Status,
 			AdStrength:  a.AdStrength,
 			ActionItems: items,
+			// #814: absent when Google returned no policy summary.
+			ApprovalStatus: a.ApprovalStatus,
+			ReviewStatus:   a.ReviewStatus,
 		})
 	}
 	for _, g := range as.AssetGroups {

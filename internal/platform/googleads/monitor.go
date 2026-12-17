@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -29,7 +31,31 @@ type AccountCampaignRow struct {
 	Ctr             float64
 	SpendUSD        float64
 	Conversions     *float64
+	// ConversionValue is metrics.conversions_value (#818): the summed value of Conversions, in
+	// whole units of the account's currency (Google types it DOUBLE; it is not micros). nil when
+	// no row for the campaign carried it — absent, as Conversions is, never a fabricated 0 — and
+	// when a row carried a value that is not a usable non-negative number.
+	ConversionValue *float64
 	BudgetDailyUSD  float64
+	// PrimaryStatus is campaign.primary_status (#814): Google's own verdict on whether and how the
+	// campaign is serving — ELIGIBLE, LIMITED, LEARNING, PAUSED, NOT_ELIGIBLE and so on
+	// (CampaignPrimaryStatusEnum, v23). Status (campaign.status) only ever holds ENABLED, PAUSED
+	// or REMOVED, so "limited by Google" can only be read here (#815). Normalised by
+	// normalisePrimaryStatus; "" when Google sent none.
+	PrimaryStatus string
+	// PrimaryStatusReasons is campaign.primary_status_reasons: why PrimaryStatus is what it is
+	// (CampaignPrimaryStatusReasonEnum, e.g. BUDGET_CONSTRAINED), verbatim, blanks dropped. nil
+	// when Google sent none.
+	PrimaryStatusReasons []string
+	// SearchImpressionShare, SearchBudgetLostImpressionShare and SearchRankLostImpressionShare are
+	// the Search-only impression share metrics (#817), as the fractions Google reports (0.0–1.0;
+	// Google reports a share under 10% as 0.0999). Read by their own Search-only query
+	// (readSearchImpressionShare), so they are set on a SEARCH campaign only, and nil — not
+	// measured, never 0 — on every other channel, when Google sent none, and when that query
+	// failed.
+	SearchImpressionShare           *float64
+	SearchBudgetLostImpressionShare *float64
+	SearchRankLostImpressionShare   *float64
 	// CurrencyCode is customer.currency_code as Google returned it on this campaign's row(s): the
 	// ad account's currency, which SpendUSD and BudgetDailyUSD are in despite their names (no FX
 	// happens anywhere on this path). Unvalidated beyond being a JSON string; "" when any of the
@@ -61,6 +87,10 @@ type monitorGaqlRow struct {
 		Name                   string `json:"name"`
 		Status                 string `json:"status"`
 		AdvertisingChannelType string `json:"advertisingChannelType"`
+		// PrimaryStatus/PrimaryStatusReasons are enums, so REST JSON carries their names as
+		// strings (proto3 JSON), the same as Status above.
+		PrimaryStatus        string   `json:"primaryStatus"`
+		PrimaryStatusReasons []string `json:"primaryStatusReasons"`
 	} `json:"campaign"`
 	CampaignBudget struct {
 		AmountMicros string `json:"amountMicros"`
@@ -70,7 +100,41 @@ type monitorGaqlRow struct {
 		Clicks      string   `json:"clicks"`
 		CostMicros  string   `json:"costMicros"`
 		Conversions *float64 `json:"conversions"`
+		// ConversionsValue is metrics.conversions_value, a DOUBLE and so a bare JSON number, as
+		// Conversions is (see gaqlMetricsRow.ConversionsValue for the member-name assumption).
+		ConversionsValue *float64 `json:"conversionsValue"`
 	} `json:"metrics"`
+}
+
+// campaignPrimaryStatusValues is Google's CampaignPrimaryStatusEnum (v23). A value outside it is
+// reported as UNKNOWN rather than passed through, so the API can declare a closed enum without a
+// new upstream value failing the whole response.
+var campaignPrimaryStatusValues = map[string]struct{}{
+	"UNSPECIFIED": {}, "UNKNOWN": {}, "ELIGIBLE": {}, "PAUSED": {}, "REMOVED": {}, "ENDED": {},
+	"PENDING": {}, "MISCONFIGURED": {}, "LIMITED": {}, "LEARNING": {}, "NOT_ELIGIBLE": {},
+}
+
+// normalisePrimaryStatus maps campaign.primary_status into the closed vocabulary: "" stays "",
+// anything outside CampaignPrimaryStatusEnum becomes UNKNOWN.
+func normalisePrimaryStatus(v string) string {
+	if v == "" {
+		return ""
+	}
+	if _, ok := campaignPrimaryStatusValues[v]; ok {
+		return v
+	}
+	return "UNKNOWN"
+}
+
+// cleanPrimaryStatusReasons drops blank reasons, keeping Google's order; nil when none is left.
+func cleanPrimaryStatusReasons(reasons []string) []string {
+	var out []string
+	for _, r := range reasons {
+		if strings.TrimSpace(r) != "" {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // monitorCurrencyField is customer.currency_code when the raw field is a JSON string, and "" for
@@ -158,7 +222,12 @@ func (c *Client) ListAccountCampaignsInWindow(ctx context.Context, customerID st
 	if err != nil {
 		return nil, err
 	}
-	return c.appendUnservedMonitorRows(ctx, customerID, where, rows)
+	rows, err = c.appendUnservedMonitorRows(ctx, customerID, where, rows)
+	if err != nil {
+		return nil, err
+	}
+	c.readSearchImpressionShare(ctx, customerID, startDate, endDate, rows)
+	return rows, nil
 }
 
 // appendUnservedMonitorRows runs the attribute-only account-monitor query for where (no date
@@ -186,9 +255,13 @@ func (c *Client) appendUnservedMonitorRows(ctx context.Context, customerID, wher
 const (
 	// monitorAttributeSelect is the campaign and budget half of the account-monitor read: what a
 	// campaign is, with no metrics. monitorMetricsSelect adds the window's metrics.
+	//
+	// campaign.primary_status and primary_status_reasons (#814) are campaign attributes, so they
+	// ride both queries and an unserved campaign carries them too.
 	monitorAttributeSelect = "SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, " +
+		"campaign.primary_status, campaign.primary_status_reasons, " +
 		"campaign.advertising_channel_type, campaign_budget.amount_micros"
-	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions"
+	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value"
 	// monitorCampaignFilter is the scoped read's (ListAccountCampaignsIn) channel-type and status
 	// filter: the project's own ENABLED and PAUSED campaigns. The account read keeps the same
 	// channels but only ENABLED (monitorEnabledFilter, #751). See ListAccountCampaigns for why
@@ -236,18 +309,105 @@ func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, 
 
 	end := c.now().UTC()
 	start := end.AddDate(0, 0, -(days - 1))
+	startDate, endDate := start.Format("2006-01-02"), end.Format("2006-01-02")
 	metricsQuery := fmt.Sprintf(
 		monitorMetricsSelect+" FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND "+monitorCampaignFilter+" AND "+in,
-		start.Format("2006-01-02"), end.Format("2006-01-02"),
+		startDate, endDate,
 	)
 	rows, err := c.readAccountMonitorRows(ctx, customerID, metricsQuery)
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == len(ids) {
-		return rows, nil
+	if len(rows) != len(ids) {
+		rows, err = c.appendUnservedMonitorRows(ctx, customerID, monitorCampaignFilter+" AND "+in, rows)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return c.appendUnservedMonitorRows(ctx, customerID, monitorCampaignFilter+" AND "+in, rows)
+	c.readSearchImpressionShare(ctx, customerID, startDate, endDate, rows)
+	return rows, nil
+}
+
+// searchImpressionShareRow is one row of readSearchImpressionShare's query. The three metrics are
+// DOUBLEs, so bare JSON numbers; a pointer tells an absent member from a present 0.
+type searchImpressionShareRow struct {
+	Campaign struct {
+		ID string `json:"id"`
+	} `json:"campaign"`
+	Metrics struct {
+		SearchImpressionShare           *float64 `json:"searchImpressionShare"`
+		SearchBudgetLostImpressionShare *float64 `json:"searchBudgetLostImpressionShare"`
+		SearchRankLostImpressionShare   *float64 `json:"searchRankLostImpressionShare"`
+	} `json:"metrics"`
+}
+
+// readSearchImpressionShare fills the Search impression share fields (#817) on rows' SEARCH
+// campaigns, from a query of their own: the search_* impression share metrics are Search-only,
+// and selecting them beside DISPLAY, DEMAND_GEN, VIDEO or PERFORMANCE_MAX campaigns in the
+// account-monitor query is what this keeps from breaking that read. The query names only the
+// SEARCH campaigns rows already holds (by id, as Google returned them), over the same window, so
+// it reads nothing the monitor read did not, and makes no request at all when rows holds none.
+//
+// Best effort: the shares are an addition to the monitor, not what it is for, so a failed or
+// unreadable read logs a warning and leaves every share nil (not measured) rather than failing
+// the monitor. A campaign Google returns more than one row for keeps nil too: a share cannot be
+// summed across rows, and one row's figure would be a guess about which. A value outside 0–1 is
+// dropped as not a share.
+func (c *Client) readSearchImpressionShare(ctx context.Context, customerID, startDate, endDate string, rows []AccountCampaignRow) {
+	idx := make(map[string]int)
+	ids := make([]string, 0)
+	for i, r := range rows {
+		if r.IsSearchChannel && canonicalCampaignID(r.CampaignID) != "" {
+			if _, dup := idx[r.CampaignID]; !dup {
+				idx[r.CampaignID] = i
+				ids = append(ids, r.CampaignID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	sort.Strings(ids)
+	query := fmt.Sprintf(
+		"SELECT campaign.id, metrics.search_impression_share, metrics.search_budget_lost_impression_share, "+
+			"metrics.search_rank_lost_impression_share FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' "+
+			"AND campaign.advertising_channel_type = 'SEARCH' AND campaign.id IN (%s)",
+		startDate, endDate, strings.Join(ids, ", "),
+	)
+	raw, err := c.gaqlSearchForCustomer(ctx, customerID, query)
+	if err != nil {
+		slog.WarnContext(ctx, "google-ads search impression share read failed; shares left absent", "error", err)
+		return
+	}
+	decoded := make([]searchImpressionShareRow, 0, len(raw))
+	seen := make(map[string]int)
+	for _, r := range raw {
+		var row searchImpressionShareRow
+		if err := json.Unmarshal(r, &row); err != nil {
+			slog.WarnContext(ctx, "google-ads search impression share row would not decode; shares left absent", "error", err)
+			return
+		}
+		decoded = append(decoded, row)
+		seen[row.Campaign.ID]++
+	}
+	for _, row := range decoded {
+		i, ok := idx[row.Campaign.ID]
+		if !ok || seen[row.Campaign.ID] != 1 {
+			continue
+		}
+		rows[i].SearchImpressionShare = impressionShare(row.Metrics.SearchImpressionShare)
+		rows[i].SearchBudgetLostImpressionShare = impressionShare(row.Metrics.SearchBudgetLostImpressionShare)
+		rows[i].SearchRankLostImpressionShare = impressionShare(row.Metrics.SearchRankLostImpressionShare)
+	}
+}
+
+// impressionShare is v when it is a share (0–1 inclusive), and nil otherwise, absent included.
+func impressionShare(v *float64) *float64 {
+	if v == nil || math.IsNaN(*v) || *v < 0 || *v > 1 {
+		return nil
+	}
+	s := *v
+	return &s
 }
 
 // readAccountMonitorRows runs one account-monitor query and folds its rows into one
@@ -281,12 +441,14 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 		currency := monitorCurrencyField(row.Customer.CurrencyCode)
 		if !ok {
 			existing = &AccountCampaignRow{
-				CampaignID:      id,
-				Name:            row.Campaign.Name,
-				Status:          row.Campaign.Status,
-				IsSearchChannel: row.Campaign.AdvertisingChannelType == "SEARCH",
-				BudgetDailyUSD:  budgetUSD,
-				CurrencyCode:    currency,
+				CampaignID:           id,
+				Name:                 row.Campaign.Name,
+				Status:               row.Campaign.Status,
+				PrimaryStatus:        normalisePrimaryStatus(row.Campaign.PrimaryStatus),
+				PrimaryStatusReasons: cleanPrimaryStatusReasons(row.Campaign.PrimaryStatusReasons),
+				IsSearchChannel:      row.Campaign.AdvertisingChannelType == "SEARCH",
+				BudgetDailyUSD:       budgetUSD,
+				CurrencyCode:         currency,
 			}
 			byID[id] = existing
 			order = append(order, id)
@@ -341,6 +503,14 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 				existing.Conversions = &c
 			} else {
 				*existing.Conversions += c
+			}
+		}
+		if v := row.Metrics.ConversionsValue; v != nil && isUsableMetricDouble(*v) {
+			cv := *v
+			if existing.ConversionValue == nil {
+				existing.ConversionValue = &cv
+			} else {
+				*existing.ConversionValue += cv
 			}
 		}
 	}
@@ -401,7 +571,7 @@ func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID strin
 		return nil, fmt.Errorf("read account delivery totals: the window ends before it starts")
 	}
 	query := fmt.Sprintf(
-		"SELECT customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '%s' AND '%s'",
+		"SELECT customer.currency_code, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM customer WHERE segments.date BETWEEN '%s' AND '%s'",
 		window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"),
 	)
 	raw, err := c.gaqlSearchForCustomer(ctx, customerID, query)
@@ -430,6 +600,9 @@ func (c *Client) ReadAccountDeliveryTotals(ctx context.Context, customerID strin
 			continue
 		}
 		totals.Add(float64(cost)/1_000_000, impressions, clicks, row.Metrics.Conversions)
+		if v := row.Metrics.ConversionsValue; v != nil && isUsableMetricDouble(*v) {
+			totals.AddConversionValue(*v)
+		}
 	}
 	if !currencyOK {
 		totals.Currency = ""

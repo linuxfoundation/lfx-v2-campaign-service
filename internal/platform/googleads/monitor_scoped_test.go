@@ -15,7 +15,9 @@ import (
 )
 
 // scopedMonitorServer answers the metrics query (the one with a segments.date window) with
-// metricsBody and the attribute-only query with attributesBody, recording every query it saw.
+// metricsBody and the attribute-only query with attributesBody, recording every query it saw
+// except the Search impression share query (#817), which monitor_status_test.go covers: the
+// tests here count the metrics and attribute queries.
 func scopedMonitorServer(t *testing.T, metricsBody, attributesBody string) (*Client, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -29,7 +31,9 @@ func scopedMonitorServer(t *testing.T, metricsBody, attributesBody string) (*Cli
 		}
 		_ = json.Unmarshal(b, &req)
 		mu.Lock()
-		queries = append(queries, req.Query)
+		if !strings.Contains(req.Query, "metrics.search_impression_share") {
+			queries = append(queries, req.Query)
+		}
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		if strings.Contains(req.Query, "segments.date") {

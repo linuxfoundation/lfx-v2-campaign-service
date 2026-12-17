@@ -63,6 +63,9 @@ func (d *GoogleAdsDispatcher) ReadAdStrength(ctx context.Context, projectID stri
 			Status:      a.Status,
 			AdStrength:  a.AdStrength,
 			ActionItems: a.ActionItems,
+			// #814: the ad's policy summary, nil when Google returned none.
+			ApprovalStatus: a.ApprovalStatus,
+			ReviewStatus:   a.ReviewStatus,
 		})
 	}
 	for _, g := range as.AssetGroups {

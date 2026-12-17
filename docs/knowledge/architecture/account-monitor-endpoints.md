@@ -261,6 +261,22 @@ comments come out with each fix.
 | Reddit's underspend threshold/label mismatch (fires at `<40`, labeled `<50`) | `linuxfoundation/lfx-self-serve#3021` | **Fixed** — the alert is keyed off the label |
 | Reddit's account totals from an independent upstream call rather than a row sum | `linuxfoundation/lfx-self-serve#3022` | **Fixed** — every platform sums its rows on the project-scoped read; the account-wide read takes an account-level figure (#784) |
 
+**Google Ads status, impression share and conversion value (#814–#818).** The Google monitor
+select also reads `campaign.primary_status` and `primary_status_reasons` (both queries, so an
+unserved campaign has them) and `metrics.conversions_value`; the account-wide totals query reads
+`conversions_value` too. They return as the Optional `primary_status` (v23 enum, `UNKNOWN` for
+anything else), `primary_status_reasons`, `conversion_value` on each row and `conversion_value` on
+the totals — absent, never 0, when not reported, and on every other platform. The BFF's "Campaign
+limited by Google" rule compared `campaign.status` to `limited`, which Google never sets, so it
+never fired; it now reads `primary_status` `LIMITED` and lists the reasons (#815). Advice to add or
+change keywords (the limited, underspending and high-CPC items) is given to SEARCH campaigns only;
+other channels get audience/placement/bid advice (#816). Search impression share
+(`search_impression_share`, `search_budget_lost_impression_share`,
+`search_rank_lost_impression_share`, fractions 0–1) is read by a separate query over the same window
+naming only the read's SEARCH campaign ids, because those metrics are Search-only (#817). It is best
+effort: a failed share read logs a warning and leaves the shares absent rather than failing the
+monitor.
+
 **LinkedIn's "No ad creatives" (#693, off).** The BFF's first LinkedIn action-item branch, a HIGH
 "No ad creatives — campaign cannot deliver" for an ACTIVE campaign with zero creatives, was left out
 of the port with the per-creative metrics breakdown it was computed from. It is restored without

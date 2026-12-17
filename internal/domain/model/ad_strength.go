@@ -7,14 +7,17 @@ import "time"
 
 // AdStrengthAd is Google's Ad Strength rating of one ad (#768). AdStrength is nil when the
 // platform returned no rating: "not rated", which a caller must never show as POOR.
+// ApprovalStatus and ReviewStatus are the ad's policy summary (#814), nil when not returned.
 type AdStrengthAd struct {
-	AdGroupID   string
-	AdGroupName string
-	AdID        string
-	AdType      string
-	Status      string
-	AdStrength  *string
-	ActionItems []string
+	AdGroupID      string
+	AdGroupName    string
+	AdID           string
+	AdType         string
+	Status         string
+	AdStrength     *string
+	ActionItems    []string
+	ApprovalStatus *string
+	ReviewStatus   *string
 }
 
 // AdStrengthAssetGroup is the rating of one Performance Max asset group, which Google rates in

@@ -1293,6 +1293,32 @@ type AccountMonitorCampaign struct {
 	// no project records it, i.e. it was created outside LFX. Never set on a
 	// project-scoped read, whose rows are all the requesting project's.
 	RecordedProjectID *string
+	// Google Ads only (#818): metrics.conversions_value, the value of the
+	// conversions over the window in the account's currency. ABSENT when not
+	// reported — not a measured 0.
+	ConversionValue *float64
+	// Google Ads only (#814): campaign.primary_status, Google's verdict on whether
+	// and how the campaign serves. status (campaign.status) is only ever ENABLED,
+	// PAUSED or REMOVED; LIMITED, LEARNING and NOT_ELIGIBLE live here. A value
+	// outside this list is reported as UNKNOWN. Absent when not read.
+	PrimaryStatus *string
+	// Google Ads only (#814): campaign.primary_status_reasons, Google's
+	// CampaignPrimaryStatusReason names, verbatim (e.g. BUDGET_CONSTRAINED,
+	// HAS_ADS_DISAPPROVED). Absent when Google gave none.
+	PrimaryStatusReasons []string
+	// Google Ads Search campaigns only (#817): metrics.search_impression_share
+	// over the window, a fraction 0–1 (Google reports under 10% as 0.0999). Absent
+	// on every other channel and when not reported.
+	SearchImpressionShare *float64
+	// Google Ads Search campaigns only (#817):
+	// metrics.search_budget_lost_impression_share, the share of eligible
+	// impressions lost to budget, a fraction 0–1. Absent as for
+	// search_impression_share.
+	SearchBudgetLostImpressionShare *float64
+	// Google Ads Search campaigns only (#817):
+	// metrics.search_rank_lost_impression_share, the share of eligible impressions
+	// lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.
+	SearchRankLostImpressionShare *float64
 }
 
 type AccountMonitorConflictError struct {
@@ -1341,6 +1367,11 @@ type AccountMonitorTotals struct {
 	// reported a conversion measurement. With scope=account, over every campaign
 	// on the account that did. ABSENT when none of them did — not a measured 0.
 	Conversions *float64
+	// Google Ads only (#818): the value of those conversions in the account's
+	// currency, summed over the returned campaigns that reported one; with
+	// scope=account, the account's own figure over every campaign. ABSENT when
+	// none did, and on every other platform — not a measured 0.
+	ConversionValue *float64
 	// The length of the campaigns array. Without scope it is how many campaigns
 	// the totals sum; with scope=account the delivery totals cover the whole
 	// account and can include campaigns not counted here.
