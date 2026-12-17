@@ -680,6 +680,11 @@ type googleAdsConfig struct {
 	// lists — which must then be empty when this list is set. DISPLAY ONLY. Refusals are
 	// the client's preflight's.
 	DisplayAdGroups []googleAdsDisplayAdGroupConfig `json:"displayAdGroups"`
+	// DisplayAdGroupName names the single Display ad group (#810); self-serve sends its
+	// Targeting choice, as for demandGenAdGroupName. DISPLAY ONLY, refused beside
+	// displayAdGroups. No deployment flag: it is a name, not targeting. See
+	// googleads.CampaignInput.DisplayAdGroupName.
+	DisplayAdGroupName string `json:"displayAdGroupName"`
 	// DisplayDemographics is positive demographic TARGETING on every Display ad group (#499):
 	// each non-empty list restricts the ad to the values it names, in the exclusion fields'
 	// vocabulary. DISPLAY ONLY, and a value may not also be in its excluded* list. It names
@@ -1209,7 +1214,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		VideoCreative:            googleAdsVideoCreative(cfg.VideoCreative),
 		DisplayCreative:          googleAdsDisplayCreative(cfg.DisplayCreative),
 		DisplayAdGroups:          googleAdsDisplayAdGroups(cfg.DisplayAdGroups),
-		DisplayDemographics:      googleAdsDisplayDemographics(cfg.DisplayDemographics),
+		// Mapped verbatim; the channel fence, blank and length refusals are the client's
+		// preflight's (displaySingleGroupName).
+		DisplayAdGroupName:  cfg.DisplayAdGroupName,
+		DisplayDemographics: googleAdsDisplayDemographics(cfg.DisplayDemographics),
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,

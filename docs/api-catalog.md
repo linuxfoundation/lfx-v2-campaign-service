@@ -3528,7 +3528,8 @@ demandGenCreative?:             — OPTIONAL Demand Gen ad (LFXV2-2665). DEMAND 
    descriptions?: string[],       this brief; Google is handed uploaded image assets and never the URL.
    businessName?: string,         A URL is fetched by THIS SERVICE anonymously (no credentials are
    callToActionText?: string}     sent), following no redirects, refusing any address that is not a
-                                  public IP, and accepting only PNG, JPEG and GIF. An `imageAssetId` is
+                                  public IP, and accepting only PNG, JPEG and GIF; an animated GIF is
+                                  REFUSED, because Google takes static images only (#808). An `imageAssetId` is
                                   NOT fetched — its bytes come from this service's own asset store — but
                                   runs through the identical format, decode, size and shape checks. Each
                                   body is capped at 5 MiB and the sum of every image in one creative at
@@ -3924,6 +3925,17 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
                                   them, and an AMBIGUOUS failure is reported UNCONFIRMED rather than
                                   failed, so a retry does not create a second ad. The same validation
                                   runs on the `adoptExisting` path.
+displayAdGroupName?: string     — OPTIONAL name of the SINGLE Display ad group (#810), such as its
+                                  targeting type (`Prospecting`, `Retargeting`), as
+                                  `demandGenAdGroupName` is for Demand Gen. DISPLAY ONLY, REFUSED on
+                                  every other `channel` and beside `displayAdGroups` (which names
+                                  each group itself). Sanitized like every name part; blank after
+                                  that is REFUSED (omit it for the default). The group is named
+                                  `<name>` alone when `campaignName` is set (#766), else `<event
+                                  name> - Display Network | <name>`, at most 255 characters.
+                                  Omitted, the group is `<event name> - Display Network`, which is
+                                  held to 255 characters too (#809). Every refusal lands before the
+                                  budget mutate. No deployment flag.
 displayAdGroups?:               — OPTIONAL several named Display ad groups (#475), each with its own
   {name, creative,                responsive display ad and audiences — the shape of a Display campaign
    audienceSegments?,             split into, say, Retargeting and Prospecting. DISPLAY ONLY, and
