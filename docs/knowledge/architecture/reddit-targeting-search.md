@@ -43,8 +43,9 @@ of 0 is refused, never read as the default.
 | `interest` | 0 or 1: `GET /targeting/interests`, once per 10 minutes per replica |
 
 Reddit has no region-name search, so with a query the listing's country, regions and DMAs whose
-name contains the query are kept here, in Reddit's order, then the cities Reddit matched; the two
-are de-duplicated by id. `postal_code` is never sent, and an entry with `postal_code` set or a
+name contains the query are kept here, in Reddit's order, then only the city rows of the
+cities_search answer (any other row it returns is ignored, so it never takes a slot ahead of a
+city); the two are de-duplicated by id. `postal_code` is never sent, and an entry with `postal_code` set or a
 postal-shaped id (`US-90210`) is dropped. The interest list is not scoped to an ad account, so it
 is one cache entry for every caller, kept for 10 minutes after a successful read (a failed read is
 not cached), and filtered and sorted (name ignoring case, then id) locally. "Ignoring case" is
@@ -55,7 +56,8 @@ share one walk (`singleflight`, rechecking the cache first); the walk runs detac
 starting caller's cancellation with its own 10-second bound, and a caller whose deadline passes
 stops waiting. Success is shared, and so is a failure that is Reddit's or the answer's (a 429, a
 5xx, a malformed list): retrying it with another credential would only add load. A failure of the
-starting caller's credential (its token refused, or a 401/403) is not: a caller whose joined walk
+starting caller's credential (its token refused, or a 401; a 403 is shared, because the client keeps the cached token and a
+waiter on the same connection would only repeat it) is not: a caller whose joined walk
 failed that way reads the list itself with its own client and caches it. Each walk
 records its upstream outcome and duration once, when it returns, through a recorder the
 orchestrator puts on the context (`service.UpstreamCallRecorderFrom`), so a walk that succeeds
@@ -74,8 +76,9 @@ cut list would be cached for 10 minutes.
 
 `type`, `options` (`id`, `name`; for locations also `kind` — `country`, `region`, `dma` or
 `city`, read from the id's shape with `subcountry_geo.go`'s patterns — `country`, and Reddit's
-optional `region` and `dma`), `option_count` and `truncated` (more matched than `limit`, or a
-geolocation read still paging at its 10-page cap; never for interests).
+optional `region` and `dma`), `option_count` and `truncated` (more matched than `limit`, for both
+types; for locations only, also a geolocation read still paging at its 10-page cap — an interest
+list still paging at the cap fails the read instead).
 
 ## Trust boundary
 
@@ -115,7 +118,10 @@ still refused by the create unless the deployment's sub-country gates are on:
 `REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` for `excludedSubCountryGeoTargets`
 (`internal/dispatch/reddit_subcountry_geo.go`, `reddit_subcountry_exclusions.go`). Self Serve
 should expose the inclusion and exclusion pickers for sub-country locations only where those gates
-are on; a whole-country id for `geoTargets` needs neither.
+are on; a whole-country id for `geoTargets` needs neither. An interest id picked from the cached
+list is checked against Reddit at create only when `REDDIT_TARGETING_RESOLUTION_ENABLED` turns the
+create's interest resolution on (chart default off); without it a stale id is sent as given, so a
+deployment that needs stale picks to fail closed enables that flag with this one.
 
 Known limit: because the lookup resolves the connection as a create does, a Reddit connection
 with no selected ad account is refused, even though neither taxonomy request

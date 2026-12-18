@@ -492,7 +492,7 @@ func TestMergeRedditLocations(t *testing.T) {
 	}{
 		{"no query is the listing", "", 25, "[US-VA US-TX 573 US:1]", false},
 		{"no query, cut at limit", "", 3, "[US-VA US-TX 573]", true},
-		{"query matches regions and dmas, then cities; non-city extras need a name match", "virginia", 25, "[US-VA 573 US:2]", false},
+		{"query matches regions and dmas from the listing, then only cities from cities_search", "virginia", 25, "[US-VA 573 US:2]", false},
 		{"query, cut at limit", "virginia", 2, "[US-VA 573]", true},
 		{"query matching nothing", "ohio", 25, "[US:2]", false},
 	} {

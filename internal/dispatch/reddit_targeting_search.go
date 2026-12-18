@@ -124,7 +124,9 @@ func mergeRedditLocations(listing, cities []reddit.Geolocation, query string, li
 	}
 	if query != "" {
 		for _, g := range cities {
-			if g.Kind == reddit.GeoKindCity || reddit.NameMatches(g.Name, query) {
+			// Cities only: the country, regions and DMAs come from the listing pass above, so a
+			// non-city row cities_search also returned never takes a slot ahead of a city.
+			if g.Kind == reddit.GeoKindCity {
 				add(g)
 			}
 		}
@@ -161,8 +163,10 @@ func filterRedditInterests(rows []reddit.Interest, query string, limit int) ([]m
 }
 
 // redditInterestTTL bounds how long the interest list is reused. Reddit's interest taxonomy changes
-// rarely, and a retired id is still refused by the create's own interest resolution, so ten minutes
-// of staleness is harmless while sparing the shared Targeting Taxonomy rate limit.
+// rarely, and ten minutes of staleness spares the shared Targeting Taxonomy rate limit. A retired id
+// picked from a stale list is refused at create only when REDDIT_TARGETING_RESOLUTION_ENABLED turns
+// the create's interest resolution on (chart default off); without it the create sends the id as
+// given, so operators who need stale picks to fail closed enable that flag too.
 const redditInterestTTL = 10 * time.Minute
 
 // redditInterestCache holds the last successful interest list. One entry, not per account: GET

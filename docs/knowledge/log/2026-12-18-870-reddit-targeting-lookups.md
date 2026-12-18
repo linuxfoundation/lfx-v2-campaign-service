@@ -51,3 +51,8 @@ matched and sorted with Unicode case folding (`textfold.Key`), so final and medi
 a name of only variation selectors is refused; a DMA row whose `dma` field disagrees with its id
 is refused; and the docs note that sub-country ids still need `REDDIT_SUBCOUNTRY_GEO_ENABLED` or
 `REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` before those pickers are exposed.
+
+**Fix** — the cities_search pass keeps only city rows; the docs now say a 403 on the shared
+interest read is shared (only a refused token or a 401 sends a waiter to its own read), that
+`truncated` covers the `limit` cut for interests too, and that create-time interest checks need
+`REDDIT_TARGETING_RESOLUTION_ENABLED`.
