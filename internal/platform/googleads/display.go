@@ -104,11 +104,13 @@ type displayAdGroupCreate struct {
 	// TargetingSetting: see the type's doc. A pointer with omitempty so its absence is
 	// the pre-#462 payload exactly.
 	TargetingSetting *targetingSetting `json:"targetingSetting,omitempty"`
-	// OptimizedTargetingEnabled is sent on EVERY Display ad group, and no omitempty guards
-	// it (#830): the point is that false reaches Google rather than Google's default
-	// deciding. False matches what a read-back of three LFX Display ad groups created
-	// without the field showed. See CampaignInput.DisplayOptimizedTargeting.
-	OptimizedTargetingEnabled bool `json:"optimizedTargetingEnabled"`
+	// OptimizedTargetingEnabled is sent only when the caller set DisplayOptimizedTargeting
+	// (#830). omitempty keeps the default payload byte-identical to the one every Display
+	// create has sent, and a read-back of three LFX Display ad groups created without the
+	// field showed optimized targeting OFF. Sending an explicit false waits on a validateOnly
+	// probe of the create with the field: until then a refusal would break every Display
+	// create, not only the ones that asked for optimized targeting.
+	OptimizedTargetingEnabled bool `json:"optimizedTargetingEnabled,omitempty"`
 }
 
 // CreateDisplayCampaign creates a PAUSED Display campaign: images → budget → campaign →
@@ -368,7 +370,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			Campaign: campaignResource,
 			Status:   StatusPaused,
 			Type:     adGroupTypeDisplayStandard,
-			// Sent explicitly, false by default (#830).
+			// Sent only when true (#830); see displayAdGroupCreate.
 			OptimizedTargetingEnabled: pf.displayOptimizedTargeting,
 		}
 		// Audience criteria are attached as TARGETING (#462), which this setting declares;

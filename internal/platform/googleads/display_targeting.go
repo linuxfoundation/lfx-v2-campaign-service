@@ -432,9 +432,9 @@ func displayAdGroupTargetingSetting(audiences bool) *targetingSetting {
 // explicitly, and accepted with these criteria by a validateOnly probe on 2026-11-03. It
 // is SENT rather than left to a default because an ad group created without it was read
 // back with no AUDIENCE restriction at all, so the default is not established.
-// Optimized targeting is SENT on every Display ad group (#830): optimizedTargetingEnabled
-// false unless the caller set DisplayOptimizedTargeting, so the named segments decide reach
-// rather than Google's default; see displayAdGroupCreate.
+// Optimized targeting is sent only when the caller set DisplayOptimizedTargeting (#830);
+// otherwise the field is left out, as before, and a read-back of LFX Display ad groups
+// created that way showed it off. See displayAdGroupCreate.
 //
 // Every criterion is created ENABLED, as Search's are, for the reason
 // createAdGroupTargeting gives. Called after the ad group create and reported by the

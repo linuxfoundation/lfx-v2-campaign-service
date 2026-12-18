@@ -42,15 +42,16 @@ func TestCreateDisplayCampaign_OptimizedTargetingOnEveryGroup(t *testing.T) {
 	}
 }
 
-// Left out, the single group sends an explicit false and adds no step.
+// Left out, the single group sends no optimizedTargetingEnabled at all — the payload every
+// Display create sent before #830 — and adds no step.
 func TestCreateDisplayCampaign_OptimizedTargetingDefaultsOff(t *testing.T) {
 	rig, c, base := newDisplayRig(t, displayImages(t), nil)
 	res, err := c.CreateDisplayCampaign(context.Background(), displayInput(base))
 	if err != nil {
 		t.Fatalf("CreateDisplayCampaign: %v", err)
 	}
-	if got := rig.sent("adGroups:mutate"); len(got) != 1 || !strings.Contains(got[0], `"optimizedTargetingEnabled":false`) {
-		t.Errorf("ad group create = %v, want an explicit optimizedTargetingEnabled false", got)
+	if got := rig.sent("adGroups:mutate"); len(got) != 1 || strings.Contains(got[0], "optimizedTargetingEnabled") {
+		t.Errorf("ad group create = %v, want no optimizedTargetingEnabled", got)
 	}
 	if containsStep(res.Steps, displayOptimizedTargetingOnStep) {
 		t.Errorf("steps = %v, want no optimized targeting line by default", res.Steps)

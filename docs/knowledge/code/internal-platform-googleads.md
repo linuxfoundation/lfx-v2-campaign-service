@@ -3612,9 +3612,10 @@ AUDIENCE `bidOnly: false`, together with the four criteria, was accepted.
   AUDIENCE restriction, so the default is not established. The four are restated unchanged so
   the create keeps Google's demographic default rather than relying on how Google merges a
   partial list. With no audience input (demographic targeting, #499, does not change it) the
-  ad-group payload is the pre-#462 one plus `optimizedTargetingEnabled`, which every Display
-  ad group sends explicitly (#830): false unless `DisplayOptimizedTargeting` is true, matching
-  a read-back of three LFX Display ad groups created without the field.
+  ad-group payload is byte-identical to the pre-#462 one. `optimizedTargetingEnabled` is sent
+  only as `true`, when `DisplayOptimizedTargeting` asks for it (#830); left out, a read-back of
+  three LFX Display ad groups showed optimized targeting off. An explicit `false` on every
+  create waits on a validateOnly probe of that shape.
 - **Demographic exclusions (#829).** On Display, `ExcludedAgeRanges`/`ExcludedGenders` are
   moved from the campaign criteria to every ad group's demographic exclusions by
   `displayAdGroupDemographicExclusions` (after `validateDisplayDemographics`, so a targeted

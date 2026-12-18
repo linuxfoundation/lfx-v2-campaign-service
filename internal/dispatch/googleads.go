@@ -695,11 +695,11 @@ type googleAdsConfig struct {
 	// googleAdsDemographicTargetingEnabled). The other refusals are the client's preflight's;
 	// see googleads.validateDisplayDemographics.
 	DisplayDemographics *googleAdsDisplayDemographicsConfig `json:"displayDemographics"`
-	// DisplayOptimizedTargeting is every Display ad group's optimizedTargetingEnabled (#830),
-	// sent explicitly. Absent or false keeps what Display ad groups have always had (a
-	// read-back of three LFX ones showed false); true lets Google widen reach beyond the
-	// named audiences. DISPLAY ONLY for true. No deployment flag: false is the shape every
-	// Display create now sends. See googleads.CampaignInput.DisplayOptimizedTargeting.
+	// DisplayOptimizedTargeting, when true, sends optimizedTargetingEnabled true on every
+	// Display ad group (#830). Absent or false sends nothing, as before (a read-back of three
+	// LFX Display ad groups showed it off). DISPLAY ONLY for true. No deployment flag: the
+	// default payload is unchanged, and true is a shape only a caller who asks for it sends.
+	// See googleads.CampaignInput.DisplayOptimizedTargeting.
 	DisplayOptimizedTargeting bool `json:"displayOptimizedTargeting"`
 	// PerformanceMaxFinalURLExpansion opts a Performance Max create IN to final-URL expansion
 	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX

@@ -2480,8 +2480,8 @@ audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTI
                                   (Google's default for those, restated unchanged; never false, which
                                   Google refuses, whatever `displayDemographics` holds) then AUDIENCE
                                   bidOnly false, accepted with these criteria by a validateOnly
-                                  probe. Optimized targeting is sent explicitly on every
-                                  Display ad group, off unless `displayOptimizedTargeting` is
+                                  probe. Optimized targeting stays off (the read-back state of
+                                  LFX Display ad groups) unless `displayOptimizedTargeting` is
                                   true (#830). Each entry must be a user list on the campaign's OWN
                                   account: a malformed name, another customer's list, or a
                                   well-formed name of another kind is refused before anything is
@@ -4043,12 +4043,13 @@ displayDemographics?:           — OPTIONAL, DISPLAY ONLY (#499). Positive demo
                                   REFUSED before any request unless the deployment sets
                                   GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED to exactly `"true"`.
 
-displayOptimizedTargeting?:     — OPTIONAL, DISPLAY ONLY (#830). Sent as every Display ad group's
-  boolean                         `optimizedTargetingEnabled`. Omitted or false sends false, which
-                                  is what a read-back of three LFX Display ad groups created before
-                                  the field was sent showed, so the named audiences decide reach.
-                                  true lets Google widen reach beyond them, and a step on each ad
-                                  group says so. true on any other `channel` is REFUSED before
+displayOptimizedTargeting?:     — OPTIONAL, DISPLAY ONLY (#830). true sends
+  boolean                         `optimizedTargetingEnabled: true` on every Display ad group,
+                                  letting Google widen reach beyond the named audiences, and a step
+                                  on each ad group says so. Omitted or false sends no field, as
+                                  before; a read-back of three LFX Display ad groups created that
+                                  way showed optimized targeting off, so the named audiences decide
+                                  reach. true on any other `channel` is REFUSED before
                                   anything is created; false is accepted anywhere. A value that is
                                   not a JSON boolean fails the config decode, before anything is
                                   created. No deployment flag.

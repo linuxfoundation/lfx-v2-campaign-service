@@ -1645,9 +1645,10 @@ type CampaignCreateInput struct {
 	// Inf or a value outside it fails the job before any Google Ads request.
 	// Omitted or 0 keeps the previous behaviour: no bid is sent, and the ad group
 	// inherits whatever Google derives. GOOGLE ADS CHANNEL SETTINGS (#830):
-	// googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is sent as
-	// every Display ad group's optimizedTargetingEnabled; omitted or false sends
-	// false, true lets Google widen reach beyond the named audiences.
+	// googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is true
+	// sends optimizedTargetingEnabled true on every Display ad group, letting
+	// Google widen reach beyond the named audiences; omitted or false sends
+	// nothing, as before (optimized targeting off).
 	// googleAdsConfig.performanceMaxFinalUrlExpansion (boolean, Performance Max
 	// only) opts the campaign in to final-URL expansion; omitted or false keeps
 	// the opt-out every Performance Max create sends. Either set true on another

@@ -257,8 +257,8 @@ type CampaignInput struct {
 	//   - on Display they are attached as TARGETING criteria — the ad group is created
 	//     with AUDIENCE bidOnly false, accepted by a validateOnly probe — and each must
 	//     be on this campaign's own account (#462): see validateDisplayAudienceList and
-	//     createDisplayAudienceCriteria. Optimized targeting is sent explicitly on every
-	//     Display ad group, off unless DisplayOptimizedTargeting is set (#830).
+	//     createDisplayAudienceCriteria. Optimized targeting stays off (the read-back
+	//     state of LFX Display ad groups) unless DisplayOptimizedTargeting is set (#830).
 	//
 	// Refused on every other channel; on Demand Gen, whose ad group is audience-grouped,
 	// the segments go inside the Audience named by DemandGenAudience instead.
@@ -545,11 +545,11 @@ type CampaignInput struct {
 	// and a value may not also be in its exclusion list above. See
 	// validateDisplayDemographics.
 	DisplayDemographics DisplayDemographics
-	// DisplayOptimizedTargeting is sent as every Display ad group's optimizedTargetingEnabled
-	// (#830). False, the default, is what a read-back of three LFX Display ad groups created
-	// without the field showed, so an omitted value keeps today's behaviour while saying so
-	// in the request instead of leaving it to Google. True lets Google widen reach beyond the
-	// named audiences. DISPLAY ONLY: true on any other channel is refused at preflight.
+	// DisplayOptimizedTargeting, when true, sends optimizedTargetingEnabled true on every
+	// Display ad group (#830), letting Google widen reach beyond the named audiences. False,
+	// the default, sends nothing, exactly as before #830; a read-back of three LFX Display ad
+	// groups created that way showed optimized targeting off. DISPLAY ONLY: true on any other
+	// channel is refused at preflight.
 	DisplayOptimizedTargeting bool
 	// PerformanceMaxFinalURLExpansion opts a Performance Max campaign IN to final-URL
 	// expansion (#830). False, the default, keeps the opt-out every create has sent since
@@ -1478,7 +1478,8 @@ type campaignPreflight struct {
 	// its user-list exclusions and its creative — the single campaign-level group when
 	// DisplayAdGroups is empty, nil off Display. See validateDisplayAdGroups.
 	displayGroups []displayGroupPlan
-	// displayOptimizedTargeting is every Display ad group's optimizedTargetingEnabled, and
+	// displayOptimizedTargeting is whether every Display ad group sends optimizedTargetingEnabled
+	// true, and
 	// pmaxFinalURLExpansion whether the Performance Max create opts IN to final-URL expansion
 	// (#830). Both false by default, and false off their channel. See
 	// validateGoogleChannelSettings.
