@@ -431,6 +431,18 @@ openssl rand -base64 32
   (role gating is the removal's: `campaign_manager`); it keeps a write no live
   call has made off the shared ad account. The chart sets it to `"false"`
   (`app.environment.TWITTER_KEYWORD_ADD_ENABLED.value`).
+- `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to conversions in the Reddit metrics read (#857): for a
+  campaign this service created with the conversions objective, the report
+  also requests `CONVERSION_<EVENT>_CLICKS` for the recorded conversion event
+  (`PURCHASE`, the objective's default goal, when none was recorded) and
+  reports the sum over the rows as `conversions` (#175 statuses: a row
+  without the value, or with `null`, leaves conversions `unavailable`; an
+  empty report is a measured zero). Only the exact value `true` enables it;
+  anything else keeps the read as before (conversions `unavailable`). It
+  needs `REDDIT_METRICS_ENABLED` as well. Read-only, but the field has not
+  been read against a live account and a wrong one would publish a false
+  zero. The chart sets it to `"false"`.
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Meta metrics read (#550): for a
   campaign this service created with the conversions objective, the Insights

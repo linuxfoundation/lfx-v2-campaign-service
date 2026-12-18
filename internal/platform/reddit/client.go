@@ -886,6 +886,28 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 	return canonical, nil
 }
 
+// CountedConversionEvent is the pixel event a campaign created with objective and event optimises
+// toward, the one whose conversions the metrics read counts (#857), resolved exactly as
+// CreateCampaign resolves it: an empty objective is the default (conversions), and an omitted
+// event is that objective's own goal (PURCHASE). "" when the campaign has no conversion event: any
+// other objective, or a value CreateCampaign would have refused.
+func CountedConversionEvent(objective, event string) string {
+	if objective == "" {
+		objective = defaultRedditObjective
+	}
+	if objective != "conversions" {
+		return ""
+	}
+	resolved, err := ResolveConversionEvent(objective, event)
+	if err != nil {
+		return ""
+	}
+	if resolved == "" {
+		return redditObjectiveParams[objective].optimizationGoal
+	}
+	return resolved
+}
+
 // validVideoGoals is the set of concrete Reddit video optimization goals accepted
 // for the "video_views" objective. Reddit has no bare "VIDEO_VIEWS" goal, so a
 // video-view campaign must name a concrete goal.

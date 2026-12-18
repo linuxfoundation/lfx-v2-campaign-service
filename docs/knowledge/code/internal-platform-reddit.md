@@ -631,6 +631,23 @@ The `model.MetricsWindow`/`model.CampaignMetrics` types and the `service.Metrics
 interface this depends on come from the platform-agnostic metrics foundation
 (LFXV2-2997, merged to `main`), not from a per-branch copy.
 
+### Conversions on the metrics read (#857)
+
+`GetCampaignMetricsWithConversions(ctx, id, window, event)` is the same report read plus one
+field, `CONVERSION_<EVENT>_CLICKS` (Reddit's report field enum carries `_CLICKS` and `_VIEWS`
+for each pixel event; rows return it lower case, typed integer-or-null). The sum is reported as
+`conversions` with `conversions_status` `reported`. An empty report is a measured zero. A row
+without the key, or with `null`, means Reddit did not measure it for that row, so the whole read
+leaves conversions unreported rather than summing a partial total; a negative or non-integer value
+fails the read. An event outside the pixel list is refused before any request.
+
+`internal/dispatch` asks for it only behind `REDDIT_CONVERSIONS_METRICS_ENABLED` (exact `"true"`),
+and only for a campaign whose `ConfigSnapshot` records the CONVERSIONS objective:
+`reddit.CountedConversionEvent(objective, event)` returns the recorded `conversionEvent`, or the
+objective's default `PURCHASE` goal when none was recorded, and `""` for every other objective. A
+snapshot that does not decode keeps the plain read. Click-through only: view-through conversions are
+not counted, whatever attribution window the campaign was created with.
+
 ## Dispatch adapter (internal/dispatch)
 
 The `internal/dispatch` reddit adapter (see [internal/dispatch](internal-dispatch.md))

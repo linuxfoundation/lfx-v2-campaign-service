@@ -933,7 +933,16 @@ func (d *RedditDispatcher) ReadMetrics(ctx context.Context, projectID string, pl
 	if err := verifyRedditAccountMatch("read reddit campaign metrics", campaign, client); err != nil {
 		return nil, err
 	}
-	metrics, err := client.GetCampaignMetrics(ctx, campaign.PlatformCampaignID, window)
+	// Conversions (#857): only for a campaign created with the conversions objective, counted
+	// for its own pixel event, and only while REDDIT_CONVERSIONS_METRICS_ENABLED is "true".
+	// Every other campaign reports conversions as unavailable, as before. Never a guessed event:
+	// a wrong one would publish a false zero, which the no_conversions rule would flag.
+	var metrics *model.CampaignMetrics
+	if event := redditMetricsConversionEvent(campaign); event != "" {
+		metrics, err = client.GetCampaignMetricsWithConversions(ctx, campaign.PlatformCampaignID, window, event)
+	} else {
+		metrics, err = client.GetCampaignMetrics(ctx, campaign.PlatformCampaignID, window)
+	}
 	if err != nil {
 		if errors.Is(err, reddit.ErrUnsupportedWindow) {
 			return nil, fmt.Errorf("get campaign metrics from reddit: %w: %w", domain.ErrMetricsWindowUnsupported, err)
@@ -1501,4 +1510,19 @@ func decodeBriefFields(brief *model.CampaignBrief) (briefFields, error) {
 		return bf, fmt.Errorf("brief %s has no eventName in its details", brief.ID)
 	}
 	return bf, nil
+}
+
+// redditMetricsConversionEvent returns the pixel event whose conversions the metrics read counts
+// for campaign (#857), or "" when conversions are not read: the gate is off, the stored config
+// cannot be read, or the campaign was not created with the conversions objective. The event is
+// the one the create sent (reddit.CountedConversionEvent).
+func redditMetricsConversionEvent(campaign *model.Campaign) string {
+	if os.Getenv(constants.EnvRedditConversionsMetricsEnabled) != "true" || campaign == nil || len(campaign.ConfigSnapshot) == 0 {
+		return ""
+	}
+	var cfg redditConfig
+	if err := json.Unmarshal(campaign.ConfigSnapshot, &cfg); err != nil {
+		return ""
+	}
+	return reddit.CountedConversionEvent(cfg.Objective, cfg.ConversionEvent)
 }
