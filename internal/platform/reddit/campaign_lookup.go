@@ -54,8 +54,9 @@ type campaignLookupWire struct {
 //   - configured_status DELETED or ARCHIVED                  -> (nil, nil)
 //   - anything unverifiable                                  -> (nil, error)
 //
-// A campaign 404 alone does NOT prove absence: Reddit answers 404 the same way when the AD ACCOUNT in
-// the path is inaccessible or revoked, and reporting that as "no such campaign" is the ambiguous
+// A campaign 404 alone does NOT prove absence: GET /campaigns/{id} can also answer 404 when the
+// connection can no longer read its ad account (inaccessible or revoked), and reporting that as
+// "no such campaign" is the ambiguous
 // absence an operator acts on by creating a duplicate. So a campaign 404 is followed by ONE
 // confirming read of the account itself (GET /ad_accounts/{account_id}, confirmAccountReadable) through the
 // same client and credential: only when that answers 2xx, describing this exact account, is the

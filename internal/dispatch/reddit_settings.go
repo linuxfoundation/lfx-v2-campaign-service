@@ -15,7 +15,8 @@ import (
 )
 
 // ReadSettings implements service.SettingsReader for Reddit: it reads the campaign with ONE
-// account-scoped GET and compares it against what the campaign row recorded.
+// top-level GET (/campaigns/{id}, cs#800), checked against the connection's account, and
+// compares it against what the campaign row recorded.
 //
 // STRICTLY READ-ONLY. The only upstream call is reddit.Client.GetCampaignSettings; nothing here
 // mutates the platform and nothing writes to the campaign row.

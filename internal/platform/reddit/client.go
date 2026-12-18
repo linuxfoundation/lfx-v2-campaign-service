@@ -3555,11 +3555,11 @@ func (e *partialCascadeError) Unconfirmed() bool { return true }
 // top-level path, Reddit's only single-entity form (cs#800) — with the create path's envelope
 // ({"data": {"configured_status": ...}}), after verifyEntityAccount has confirmed the entity is
 // in the connection's ad account. A PATCH is idempotent (setting PAUSED on an
-// already-paused entity is a no-op), so a 429 IS retried by request(). Both ids are
-// interpolated into the path, so the account id is validated with the same accountIDRe guard
-// the create path uses and the entity id is validated with the letters/digits/underscores
-// guard (rejecting '/', '?', '#' and any other path/query-altering character). status must
-// be one of the two constants above.
+// already-paused entity is a no-op), so a 429 IS retried by request(). Only the entity id is
+// interpolated into the path, validated with the letters/digits/underscores guard (rejecting
+// '/', '?', '#' and any other path/query-altering character); the account id is validated with
+// the same guard because verifyEntityAccount compares the entity's ad_account_id against it.
+// status must be one of the two constants above.
 func (c *Client) updateEntityStatus(ctx context.Context, entity, id, status string) error {
 	if status != StatusActive && status != StatusPaused {
 		return fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
