@@ -15555,6 +15555,9 @@ func marshalLfxv2campaignserviceconnectionsAccountMonitorCampaignToAccountMonito
 		SearchBudgetLostImpressionShare: v.SearchBudgetLostImpressionShare,
 		SearchRankLostImpressionShare:   v.SearchRankLostImpressionShare,
 	}
+	if v.CreativeReview != nil {
+		res.CreativeReview = marshalLfxv2campaignserviceconnectionsLinkedinCreativeReviewToLinkedinCreativeReviewResponseBody(v.CreativeReview)
+	}
 	if v.AdRejectionReasons != nil {
 		res.AdRejectionReasons = make([]string, len(v.AdRejectionReasons))
 		for i, val := range v.AdRejectionReasons {
@@ -15565,6 +15568,70 @@ func marshalLfxv2campaignserviceconnectionsAccountMonitorCampaignToAccountMonito
 		res.PrimaryStatusReasons = make([]string, len(v.PrimaryStatusReasons))
 		for i, val := range v.PrimaryStatusReasons {
 			res.PrimaryStatusReasons[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinCreativeReviewToLinkedinCreativeReviewResponseBody
+// builds a value of type *LinkedinCreativeReviewResponseBody from a value of
+// type *lfxv2campaignserviceconnections.LinkedinCreativeReview.
+func marshalLfxv2campaignserviceconnectionsLinkedinCreativeReviewToLinkedinCreativeReviewResponseBody(v *lfxv2campaignserviceconnections.LinkedinCreativeReview) *LinkedinCreativeReviewResponseBody {
+	res := &LinkedinCreativeReviewResponseBody{
+		ServingState:       v.ServingState,
+		Serving:            v.Serving,
+		Rejected:           v.Rejected,
+		InReview:           v.InReview,
+		Held:               v.Held,
+		Paused:             v.Paused,
+		CampaignHold:       v.CampaignHold,
+		Archived:           v.Archived,
+		Unknown:            v.Unknown,
+		CreativesTruncated: v.CreativesTruncated,
+	}
+	if v.Creatives != nil {
+		res.Creatives = make([]*LinkedinCreativeStatusResponseBody, len(v.Creatives))
+		for i, val := range v.Creatives {
+			if val == nil {
+				res.Creatives[i] = nil
+				continue
+			}
+			res.Creatives[i] = marshalLfxv2campaignserviceconnectionsLinkedinCreativeStatusToLinkedinCreativeStatusResponseBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinCreativeStatusToLinkedinCreativeStatusResponseBody
+// builds a value of type *LinkedinCreativeStatusResponseBody from a value of
+// type *lfxv2campaignserviceconnections.LinkedinCreativeStatus.
+func marshalLfxv2campaignserviceconnectionsLinkedinCreativeStatusToLinkedinCreativeStatusResponseBody(v *lfxv2campaignserviceconnections.LinkedinCreativeStatus) *LinkedinCreativeStatusResponseBody {
+	res := &LinkedinCreativeStatusResponseBody{
+		CreativeID:      v.CreativeID,
+		State:           v.State,
+		ReviewStatus:    v.ReviewStatus,
+		ReviewStatusRaw: v.ReviewStatusRaw,
+		IsServing:       v.IsServing,
+		IntendedStatus:  v.IntendedStatus,
+	}
+	if v.RejectionReasons != nil {
+		res.RejectionReasons = make([]string, len(v.RejectionReasons))
+		for i, val := range v.RejectionReasons {
+			res.RejectionReasons[i] = val
+		}
+	}
+	if v.ServingHoldReasons != nil {
+		res.ServingHoldReasons = make([]string, len(v.ServingHoldReasons))
+		for i, val := range v.ServingHoldReasons {
+			res.ServingHoldReasons[i] = val
+		}
+	}
+	if v.ServingHoldReasonsRaw != nil {
+		res.ServingHoldReasonsRaw = make([]string, len(v.ServingHoldReasonsRaw))
+		for i, val := range v.ServingHoldReasonsRaw {
+			res.ServingHoldReasonsRaw[i] = val
 		}
 	}
 

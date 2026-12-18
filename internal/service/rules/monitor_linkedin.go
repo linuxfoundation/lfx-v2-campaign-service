@@ -6,6 +6,8 @@ package rules
 import (
 	"fmt"
 	"math"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -252,11 +254,17 @@ func linkedinActionItems(m model.AccountCampaignMetrics, pacingPct float64, labe
 
 	// Else-if'd ahead of underspending, as in the BFF: a campaign with no creatives cannot spend,
 	// so its underspending is this same finding. Only a count that was read and is zero fires it.
+	// The creative review items (#874) take the same place: a campaign none of whose ads LinkedIn
+	// will serve cannot spend either.
+	reviewItem, notServing := linkedinCreativeReviewItem(m)
+	if reviewItem != nil {
+		add(reviewItem.Priority, reviewItem.Issue, reviewItem.Action)
+	}
 	if m.Status == "ACTIVE" && m.CreativeCount != nil && *m.CreativeCount == 0 {
 		add(model.MonitorPriorityHigh,
 			"No ad creatives — campaign cannot deliver",
 			"Upload ad images and copy in LinkedIn Campaign Manager to start delivery")
-	} else if label == model.MonitorPacingUnderspending {
+	} else if label == model.MonitorPacingUnderspending && !notServing {
 		add(model.MonitorPriorityHigh,
 			fmt.Sprintf("Underspending — pacing below %d%%", monitorPacingUnderspendingBelow),
 			"Check targeting breadth, bid strategy, or budget floor")
@@ -294,4 +302,85 @@ func linkedinActionItems(m model.AccountCampaignMetrics, pacingPct float64, labe
 			"Confirm intentional pause or activate")
 	}
 	return items
+}
+
+// linkedinMaxReasonsInIssue bounds the rejection reasons one action item's issue text names.
+const linkedinMaxReasonsInIssue = 5
+
+// linkedinCreativeReviewItem is the action item an ACTIVE campaign's CreativeReview raises (#874),
+// or nil, and whether the review says none of its ads is serving for a reason of the ads' own
+// (every one rejected, held or paused), which the caller lets stand in for "Underspending":
+//   - all_rejected: HIGH, every ad was rejected by LinkedIn's review, with the reasons.
+//   - ads_held with any rejected or held ad: HIGH, LinkedIn holds every ad.
+//   - ads_held with every ad in review: MED, nothing to fix yet but the campaign is not serving.
+//   - ads_paused: MED, the campaign is ACTIVE but none of its ads is; it names any rejected, held
+//     or in-review ads beside the paused ones, so a rejected ad is not hidden behind the pause.
+//   - any other state with some ads rejected (serving, campaign_hold, unknown): MED, the rejected
+//     ones, with the reasons.
+//
+// Otherwise campaign_hold and unknown raise nothing: a campaign-level hold (budget, dates) is the
+// pacing rules' to report, and an unknown read is not evidence of anything.
+func linkedinCreativeReviewItem(m model.AccountCampaignMetrics) (*model.AccountMonitorActionItem, bool) {
+	rv := m.CreativeReview
+	if m.Status != "ACTIVE" || rv == nil {
+		return nil, false
+	}
+	item := func(p model.MonitorPriority, issue, action string) *model.AccountMonitorActionItem {
+		return &model.AccountMonitorActionItem{Priority: p, Issue: issue, Action: action}
+	}
+	const fixRejected = "Fix each rejected ad for the reason LinkedIn gives, or replace it, in LinkedIn Campaign Manager"
+	switch rv.ServingState {
+	case model.LinkedInServingStateAllRejected:
+		return item(model.MonitorPriorityHigh,
+			fmt.Sprintf("All %d ad(s) rejected by LinkedIn's review — campaign cannot deliver", rv.Rejected)+linkedinRejectionReasonsSuffix(rv),
+			fixRejected), true
+	case model.LinkedInServingStateAdsHeld:
+		if rv.Rejected == 0 && rv.Held == 0 {
+			return item(model.MonitorPriorityMed,
+				fmt.Sprintf("No ad is serving yet — %d ad(s) in LinkedIn's review", rv.InReview),
+				"Wait for LinkedIn's review to finish; check back if it does not clear"), true
+		}
+		return item(model.MonitorPriorityHigh,
+			fmt.Sprintf("No ad is serving — LinkedIn holds every ad (%d rejected, %d held, %d in review)", rv.Rejected, rv.Held, rv.InReview)+linkedinRejectionReasonsSuffix(rv),
+			fixRejected+"; for a held ad, fix its lead form, post or media"), true
+	case model.LinkedInServingStateAdsPaused:
+		if rv.Rejected+rv.Held+rv.InReview == 0 {
+			return item(model.MonitorPriorityMed,
+				"Campaign is ACTIVE but none of its ads is — every ad is paused, a draft or archived",
+				"Activate an ad in LinkedIn Campaign Manager, or pause the campaign"), true
+		}
+		return item(model.MonitorPriorityMed,
+			fmt.Sprintf("No ad is serving — %d paused or draft, %d rejected, %d held, %d in review", rv.Paused, rv.Rejected, rv.Held, rv.InReview)+linkedinRejectionReasonsSuffix(rv),
+			"Activate a paused ad in LinkedIn Campaign Manager, or pause the campaign; "+fixRejected), true
+	}
+	// Serving, a campaign-level hold or an unknown read: rejected ads are still worth fixing.
+	if rv.Rejected > 0 {
+		return item(model.MonitorPriorityMed,
+			fmt.Sprintf("%d ad(s) rejected by LinkedIn's review", rv.Rejected)+linkedinRejectionReasonsSuffix(rv),
+			fixRejected), false
+	}
+	return nil, false
+}
+
+// linkedinRejectionReasonsSuffix is " — " and the distinct rejection reasons of the review's
+// listed creatives, sorted, at most linkedinMaxReasonsInIssue, or "" when none were given.
+func linkedinRejectionReasonsSuffix(rv *model.LinkedInCreativeReview) string {
+	seen := map[string]bool{}
+	var reasons []string
+	for _, c := range rv.Creatives {
+		for _, r := range c.RejectionReasons {
+			if !seen[r] {
+				seen[r] = true
+				reasons = append(reasons, r)
+			}
+		}
+	}
+	if len(reasons) == 0 {
+		return ""
+	}
+	sort.Strings(reasons)
+	if len(reasons) > linkedinMaxReasonsInIssue {
+		reasons = append(reasons[:linkedinMaxReasonsInIssue], "…")
+	}
+	return " — " + strings.Join(reasons, ", ")
 }

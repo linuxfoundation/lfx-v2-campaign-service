@@ -70,9 +70,20 @@ const (
 
 // Keyword is a single positive Search keyword criterion. Text and MatchType
 // are both required; see validateKeywords for the exact rules.
+//
+// CPCBid is the keyword's own manual max CPC (G8, #869), in whole units of the ad ACCOUNT's
+// currency like CampaignInput.CPCBid, and under the same rules (validateCPCBid): 0 is UNSET,
+// and the keyword then bids its ad group's bid, which is what every keyword did before the
+// field existed. It is sent as the criterion's cpcBidMicros, which Google bids only under
+// manual CPC, so validateBiddingPlan refuses it under any other strategy rather than letting
+// Google store a bid it never uses. A NEGATIVE keyword carries no bid and refuses one.
 type Keyword struct {
 	Text      string
 	MatchType string
+	CPCBid    float64
+
+	// cpcBidMicros is CPCBid converted by validateKeywordList; 0 when unset.
+	cpcBidMicros int64
 }
 
 // keywordInfo is the "keyword" criterion payload in an adGroupCriteria:mutate
@@ -110,9 +121,13 @@ type userListInfo struct {
 // displayAudienceCriterionCreate (display_targeting.go). Carrying the field here
 // would make the payload advertise a targeting shape it can never populate.
 type adGroupCriterionCreate struct {
-	AdGroup        string              `json:"adGroup"`
-	Status         string              `json:"status,omitempty"`
-	Negative       bool                `json:"negative,omitempty"`
+	AdGroup  string `json:"adGroup"`
+	Status   string `json:"status,omitempty"`
+	Negative bool   `json:"negative,omitempty"`
+	// CpcBidMicros is a positive keyword's own bid (G8, #869). omitempty for the reason
+	// adGroupCreate's is: 0 is "no bid of its own", and the criterion then bids the ad
+	// group's, so a keyword without one is the same bytes it was before the field existed.
+	CpcBidMicros   int64               `json:"cpcBidMicros,omitempty"`
 	Keyword        *keywordInfo        `json:"keyword,omitempty"`
 	UserList       *userListInfo       `json:"userList,omitempty"`
 	AgeRange       *ageRangeInfo       `json:"ageRange,omitempty"`
@@ -173,7 +188,7 @@ func adGroupCriteriaStep(ids adGroupCriteriaIDs) string {
 // fall back to for a keyword, so a bad entry must fail loudly rather than be
 // silently dropped.
 func validateKeywords(keywords []Keyword) ([]Keyword, error) {
-	return validateKeywordList("keyword", keywords, maxKeywords)
+	return validateKeywordList("keyword", keywords, maxKeywords, true)
 }
 
 // validateNegativeKeywords is the NEGATIVE-keyword analogue of validateKeywords:
@@ -193,20 +208,21 @@ func validateKeywords(keywords []Keyword) ([]Keyword, error) {
 // criteria live at different levels — ad group vs campaign — and refusing the
 // combination here would reject a create Google accepts.
 func validateNegativeKeywords(keywords []Keyword) ([]Keyword, error) {
-	return validateKeywordList("negative keyword", keywords, maxNegativeKeywords)
+	return validateKeywordList("negative keyword", keywords, maxNegativeKeywords, false)
 }
 
 // validateKeywordList is the shared implementation behind validateKeywords and
 // validateNegativeKeywords. `noun` names the list in every error message; `max`
-// is that list's own sanity cap.
-func validateKeywordList(noun string, keywords []Keyword, max int) ([]Keyword, error) {
+// is that list's own sanity cap. bids says whether an entry may carry its own CPCBid
+// (G8): a positive list may, a negative one refuses it, since an exclusion is never bid.
+func validateKeywordList(noun string, keywords []Keyword, max int, bids bool) ([]Keyword, error) {
 	if len(keywords) == 0 {
 		return nil, nil
 	}
 	if len(keywords) > max {
 		return nil, fmt.Errorf("google-ads: at most %d %ss are supported, got %d", max, noun, len(keywords))
 	}
-	seen := map[string]struct{}{}
+	seen := map[string]int{}
 	out := make([]Keyword, 0, len(keywords))
 	for _, kw := range keywords {
 		text := strings.TrimSpace(kw.Text)
@@ -258,13 +274,49 @@ func validateKeywordList(noun string, keywords []Keyword, max int) ([]Keyword, e
 		// one, which no dispatcher key constrains — so the agreement is kept where it is
 		// load-bearing rather than widened where it is not.
 		key := matchType + "\x00" + textfold.Key(text)
-		if _, dup := seen[key]; dup {
+		micros, err := keywordBidMicros(noun, text, kw.CPCBid, bids)
+		if err != nil {
+			return nil, err
+		}
+		if at, dup := seen[key]; dup {
+			// A duplicate is dropped, so one that names a DIFFERENT bid would drop that bid with
+			// no signal; which of the two the caller meant cannot be told, so it is refused.
+			if out[at].cpcBidMicros != micros {
+				return nil, fmt.Errorf("google-ads: %s %q (%s) is listed twice with different CPC bids; keep one entry", noun, text, matchType)
+			}
 			continue
 		}
-		seen[key] = struct{}{}
-		out = append(out, Keyword{Text: text, MatchType: matchType})
+		seen[key] = len(out)
+		out = append(out, Keyword{Text: text, MatchType: matchType, CPCBid: kw.CPCBid, cpcBidMicros: micros})
 	}
 	return out, nil
+}
+
+// keywordBidMicros validates one keyword's own CPC bid (G8, #869) by the ad-group bid's rules
+// (validateCPCBid), naming the keyword in the error. 0 is unset. A list that takes no bids
+// (negative keywords) refuses a non-zero one rather than dropping it.
+func keywordBidMicros(noun, text string, bid float64, bids bool) (int64, error) {
+	if bid == 0 {
+		return 0, nil
+	}
+	if !bids {
+		return 0, fmt.Errorf("google-ads: %s %q carries a CPC bid, but an excluded keyword is never bid; omit its cpcBid", noun, text)
+	}
+	micros, err := validateCPCBid(bid)
+	if err != nil {
+		return 0, fmt.Errorf("google-ads: %s %q: %w", noun, text, err)
+	}
+	return micros, nil
+}
+
+// keywordsCarryCPCBid reports whether any keyword names its own bid (G8).
+func keywordsCarryCPCBid(keywords []Keyword) bool {
+	for _, kw := range keywords {
+		if kw.CPCBid != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // audienceCriterionField reports which oneof field a caller-supplied audience
@@ -459,9 +511,10 @@ func (c *Client) createAdGroupTargeting(ctx context.Context, adGroupResource, ad
 	ops := make([]mutateOperation, 0, set.count())
 	for _, kw := range set.keywords {
 		ops = append(ops, mutateOperation{Create: adGroupCriterionCreate{
-			AdGroup: adGroupResource,
-			Status:  StatusEnabled,
-			Keyword: &keywordInfo{Text: kw.Text, MatchType: kw.MatchType},
+			AdGroup:      adGroupResource,
+			Status:       StatusEnabled,
+			CpcBidMicros: kw.cpcBidMicros,
+			Keyword:      &keywordInfo{Text: kw.Text, MatchType: kw.MatchType},
 		}})
 	}
 	for _, seg := range set.audienceSegments {

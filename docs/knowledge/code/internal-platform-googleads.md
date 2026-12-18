@@ -1284,6 +1284,31 @@ account's user lists, so the create path requires `global_marketing_ops`
 (`service.GoogleAdsMarketingOpsInputs`, which already named the field on every channel). The Search
 request has not been run with validateOnly; Display's identical criterion was.
 
+## Keyword bids and responsive search ad pins (G8, G11, #869)
+
+Both are create-only and optional; omitted, the payloads are the bytes sent before.
+
+**Keyword bids (G8).** `Keyword.CPCBid` is a positive keyword's own manual max CPC, in whole
+units of the account currency, under `validateCPCBid`'s rules (0.01..100,000; 0 is unset).
+`validateKeywordList` converts it to micros (`cpcBidMicros`, unexported) and the criteria mutate
+sends it as the keyword criterion's `cpcBidMicros`, `omitempty`, so a keyword without one bids its
+ad group's bid as before. Refused: under any strategy but `manual-cpc` (`validateBiddingPlan`,
+campaign and ad-group keywords alike, because Google stores a criterion bid under automated
+bidding and never uses it); on any negative keyword list (`bids=false`); and when two entries
+that dedupe to one keyword name different bids. Search only, because keywords are.
+
+**Pins (G11).** `CampaignInput.HeadlinePins` / `DescriptionPins` and the same pair on each
+`AdSpec` are `TextPin{Text, PinnedField}`, matched to a line of the composed ad by its exact
+trimmed text (`ad_pins.go`, `applyAdPins`). Headline pins take only `HEADLINE_1..3`, description
+pins only `DESCRIPTION_1..2` (Google's other `ServedAssetFieldType` values are output-only). The
+fill rule is Google's, from the Responsive Search Ads guide: every position must be fillable by a
+line pinned to it or by a distinct unpinned line, so the positions no pin names need that many
+unpinned lines (`resolvePins`). A pin naming no line, a line pinned to two positions, or an
+unfillable set is refused before the budget mutate. Each `AdTextAsset` carries `pinnedField`,
+`omitempty`, so unpinned lines and every other ad type are unchanged. Search only: pins on any
+other channel are refused; campaign-level pins are dropped with the campaign-level copy when every
+ad group brings its own ads. Not yet run with `validateOnly`; the probe cases are listed in the PR.
+
 ## Campaign settings readback (LFXV2-3067)
 
 `GetCampaignSettings` (in `campaign_settings.go`) reads a campaign's CURRENT

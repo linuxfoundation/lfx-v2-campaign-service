@@ -957,6 +957,13 @@ raise "No ad creatives" only on a read zero. A campaign row whose list element i
 may be the last of a repeated key. A failed read logs a fixed `reason` token and the HTTP `status`,
 never the error: the credential tokens are `unusableConnectionReason`'s.
 
+**Creative review (#874).** `countCreativesByCampaign` also decodes each finder element's `review`,
+`isServing`, `servingHoldReasons` and `intendedStatus` as raw JSON (`creativeReviewFields`), so a
+field of an unexpected type never fails the count; `monitor_creative_review.go`'s `creativeStatus`
+maps them to `model.LinkedInCreativeStatus` (stable lower-case values beside the raw ones, only enum
+tokens passed on) and `summarizeCreativeReview` sets `AccountCampaignRow.CreativeReview` on every
+row given a non-zero count. Fields and enums are the Creatives API's at li-lms-2026-11.
+
 `LinkedInDispatcher.VerifyAccountOrg(ctx, projectID, platform)` implements another optional
 capability, `OrgReferenceVerifier` (`internal/service/orchestrator.go`) — LinkedIn is the ONLY
 adapter that does, since it is the only platform with an upstream signal to check (see "Org/account
