@@ -128,8 +128,38 @@ func TestRedditDisplayURL_ConfigSnapshotReplays(t *testing.T) {
 		if err := checkRedditDisplayURL(replay, again); err != nil {
 			t.Fatalf("snapshot %s does not replay: %v", snapshot, err)
 		}
-		if again.DisplayURL != cfg.DisplayURL {
-			t.Fatalf("replayed %q, want %q", again.DisplayURL, cfg.DisplayURL)
+		// The stored copy is the caller URL redacted to scheme and host, and still on the
+		// destination's domain.
+		want := ""
+		if cfg.DisplayURL != "" {
+			want = "https://events.example"
 		}
+		if again.DisplayURL != want {
+			t.Fatalf("replayed %q, want %q", again.DisplayURL, want)
+		}
+		if err := checkRedditDisplayURLDomain(again, "https://events.example/kc"); err != nil {
+			t.Fatalf("the stored display URL fails the domain check: %v", err)
+		}
+	}
+}
+
+// The stored config_snapshot redacts the display URL to scheme and host: a path or query may
+// carry a token, and the snapshot is persisted unencrypted. The full URL still reaches Reddit.
+func TestRedditDisplayURL_ConfigSnapshotRedactsIt(t *testing.T) {
+	t.Setenv(constants.EnvRedditDisplayURLEnabled, "true")
+	secret := `,"displayUrl":"https://events.example/reset/SECRET_PATH?token=SECRET#f"`
+	a := &commentsAPI{}
+	camp, err := a.dispatcher(t).Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, conversionEventCfg(commentsImage+secret))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if s := string(camp.ConfigSnapshot); strings.Contains(s, "SECRET") || !strings.Contains(s, `"displayUrl":"https://events.example"`) {
+		t.Fatalf("snapshot must keep only the display URL's scheme and host, got: %s", s)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	item, _ := a.post["content"].([]any)[0].(map[string]any)
+	if got, _ := item["display_url"].(string); !strings.Contains(got, "token=SECRET") {
+		t.Fatalf("the full display URL must still reach Reddit, got %q", got)
 	}
 }

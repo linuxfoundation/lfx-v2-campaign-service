@@ -1395,7 +1395,9 @@ func redditRunStatus(status string) (string, error) {
 // ImageAssetID, VideoAssetID, ThumbnailAssetID and each CarouselCards[].ImageAssetID (stored
 // asset keys, validated as UUIDs before the create), numbers and dates. A carousel card's
 // Headline is ad copy (sanitizeSnapshotText) and its DestinationURL a caller URL
-// (sanitizeSnapshotURL), like a variant's headline and the post URL.
+// (sanitizeSnapshotURL), like a variant's headline and the post URL. The display URL (#856) is a
+// caller URL too, kept as scheme and host only; that still replays through checkRedditDisplayURL
+// and its domain check.
 // Bidding is kept verbatim too: resolveBidding refuses a strategy other than automatic or
 // manual before anything is sent, and bidAmount is a number
 // (TestConfigSnapshot_BiddingRoundTripsThroughTheValidator replays the stored copy).
@@ -1407,6 +1409,7 @@ func redditSnapshotConfig(cfg redditConfig) redditConfig {
 	snapshot := cfg
 	snapshot.PostURL = sanitizeSnapshotURL(cfg.PostURL)
 	snapshot.ImageURL = sanitizeSnapshotURL(cfg.ImageURL)
+	snapshot.DisplayURL = sanitizeSnapshotURL(cfg.DisplayURL)
 	snapshot.GeoTargets = sanitizeSnapshotTexts(cfg.GeoTargets)
 	snapshot.SubCountryGeoTargets = sanitizeSnapshotTexts(cfg.SubCountryGeoTargets)
 	snapshot.Subreddits = sanitizeSnapshotTexts(cfg.Subreddits)

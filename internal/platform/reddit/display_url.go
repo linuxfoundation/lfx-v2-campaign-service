@@ -7,10 +7,26 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 )
 
 // FieldDisplayURL is the redditConfig key of the authored post's display URL (#856).
 const FieldDisplayURL = "displayUrl"
+
+// MaxDisplayURLRunes caps a display URL. Reddit documents no maximum; this bound keeps an
+// oversized value out of the stored config and the request, and is well past any URL a person
+// would want shown on an ad.
+const MaxDisplayURLRunes = 2048
+
+// DisplayURLDestinations returns the destinations a display URL must match (#856): every carousel
+// card's own destination when the post is a carousel, otherwise the registration URL. The
+// dispatcher's check and CreateCampaign's both build the list here, so they cannot drift apart.
+func DisplayURLDestinations(registrationURL string, cardDestinations []string) []string {
+	if len(cardDestinations) > 0 {
+		return append([]string(nil), cardDestinations...)
+	}
+	return []string{registrationURL}
+}
 
 // ValidateDisplayURL checks a display URL (#856) against the destinations the authored post
 // links to: the registration URL, or each carousel card's own destination. Reddit's post schema
@@ -43,6 +59,9 @@ func ValidateDisplayURL(display string, destinations []string) error {
 
 // displayURLHost parses a display URL and returns its host, lower case without a leading "www.".
 func displayURLHost(raw string) (string, error) {
+	if n := utf8.RuneCountInString(raw); n > MaxDisplayURLRunes {
+		return "", fmt.Errorf("%s is %d characters (max %d)", FieldDisplayURL, n, MaxDisplayURLRunes)
+	}
 	u, err := url.Parse(raw)
 	if err != nil {
 		return "", fmt.Errorf("%s is not a valid URL", FieldDisplayURL)

@@ -69,14 +69,11 @@ func checkRedditDisplayURLDomain(cfg redditConfig, registrationURL string) error
 	if strings.TrimSpace(cfg.DisplayURL) == "" {
 		return nil
 	}
-	destinations := []string{registrationURL}
-	if len(cfg.CarouselCards) > 0 {
-		destinations = destinations[:0]
-		for _, card := range cfg.CarouselCards {
-			destinations = append(destinations, card.DestinationURL)
-		}
+	var cards []string
+	for _, card := range cfg.CarouselCards {
+		cards = append(cards, card.DestinationURL)
 	}
-	if err := reddit.ValidateDisplayURL(cfg.DisplayURL, destinations); err != nil {
+	if err := reddit.ValidateDisplayURL(cfg.DisplayURL, reddit.DisplayURLDestinations(registrationURL, cards)); err != nil {
 		return redditDisplayURLInvalid("%s", strings.TrimPrefix(err.Error(), reddit.FieldDisplayURL+" "))
 	}
 	return nil

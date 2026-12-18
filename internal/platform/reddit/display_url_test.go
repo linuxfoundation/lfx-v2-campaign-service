@@ -28,6 +28,7 @@ func TestValidateDisplayURL(t *testing.T) {
 		{"events.example/kc", "must be absolute"},
 		{"ftp://events.example/kc", "http or https"},
 		{"https://user:pw@events.example/kc", "embedded credentials"},
+		{"https://events.example/" + strings.Repeat("a", MaxDisplayURLRunes), "characters (max"},
 	} {
 		err := ValidateDisplayURL(tc.display, dest)
 		if tc.err == "" {

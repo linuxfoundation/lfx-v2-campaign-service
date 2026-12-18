@@ -2100,14 +2100,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if strings.TrimSpace(in.PostURL) != "" {
 			return nil, domain.PreflightRefusalf("%s applies only to a post this service authors; omit it with postUrl, whose post is not changed", FieldDisplayURL)
 		}
-		destinations := []string{in.RegistrationURL}
-		if len(in.CarouselCards) > 0 {
-			destinations = destinations[:0]
-			for _, card := range in.CarouselCards {
-				destinations = append(destinations, card.DestinationURL)
-			}
+		var cards []string
+		for _, card := range in.CarouselCards {
+			cards = append(cards, card.DestinationURL)
 		}
-		if err := ValidateDisplayURL(in.DisplayURL, destinations); err != nil {
+		if err := ValidateDisplayURL(in.DisplayURL, DisplayURLDestinations(in.RegistrationURL, cards)); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 	}

@@ -1229,7 +1229,10 @@ ignored; `CreateCampaign` runs it, and refuses the field beside `PostURL`, befor
 upstream call. The dispatcher reads `redditConfig.displayUrl` (`omitempty`) behind
 `REDDIT_DISPLAY_URL_ENABLED` (`reddit_display_url.go`): the type, gate, `postUrl` and URL-shape
 rules are the synchronous 400 from `PreflightCreate`; the domain match needs the brief's
-registration URL, so `Dispatch` checks it before any Reddit call. Omitted sends none.
+registration URL, so `Dispatch` checks it before any Reddit call. Omitted sends none. Both
+checks take their destinations from `DisplayURLDestinations`; the value is capped at
+`MaxDisplayURLRunes`, and the stored `config_snapshot` keeps only its scheme and host
+(`redditSnapshotConfig`), while the full URL reaches Reddit.
 
 ## Comments on the authored post (#852)
 
