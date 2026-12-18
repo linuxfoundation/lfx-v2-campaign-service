@@ -694,6 +694,16 @@ type googleAdsConfig struct {
 	// googleAdsDemographicTargetingEnabled). The other refusals are the client's preflight's;
 	// see googleads.validateDisplayDemographics.
 	DisplayDemographics *googleAdsDisplayDemographicsConfig `json:"displayDemographics"`
+	// DisplayOptimizedTargeting is every Display ad group's optimizedTargetingEnabled (#830),
+	// sent explicitly. Absent or false keeps what Display ad groups have always had (a
+	// read-back of three LFX ones showed false); true lets Google widen reach beyond the
+	// named audiences. DISPLAY ONLY for true. No deployment flag: false is the shape every
+	// Display create now sends. See googleads.CampaignInput.DisplayOptimizedTargeting.
+	DisplayOptimizedTargeting bool `json:"displayOptimizedTargeting"`
+	// PerformanceMaxFinalURLExpansion opts a Performance Max create IN to final-URL expansion
+	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
+	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
+	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the campaign. SEARCH ONLY, refused on every other channel. Its two image
 	// lists take the same ImageRef entries as the creatives above, so they are resolved,
@@ -1218,6 +1228,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// preflight's (displaySingleGroupName).
 		DisplayAdGroupName:  cfg.DisplayAdGroupName,
 		DisplayDemographics: googleAdsDisplayDemographics(cfg.DisplayDemographics),
+		// Mapped verbatim; the channel fences are the client's preflight's
+		// (validateGoogleChannelSettings).
+		DisplayOptimizedTargeting:       cfg.DisplayOptimizedTargeting,
+		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,

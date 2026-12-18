@@ -432,8 +432,9 @@ func displayAdGroupTargetingSetting(audiences bool) *targetingSetting {
 // explicitly, and accepted with these criteria by a validateOnly probe on 2026-11-03. It
 // is SENT rather than left to a default because an ad group created without it was read
 // back with no AUDIENCE restriction at all, so the default is not established.
-// Optimized targeting is left at Google's default (optimizedTargetingEnabled is not
-// sent) and may widen reach beyond the named segments; that has not been checked.
+// Optimized targeting is SENT on every Display ad group (#830): optimizedTargetingEnabled
+// false unless the caller set DisplayOptimizedTargeting, so the named segments decide reach
+// rather than Google's default; see displayAdGroupCreate.
 //
 // Every criterion is created ENABLED, as Search's are, for the reason
 // createAdGroupTargeting gives. Called after the ad group create and reported by the
@@ -563,3 +564,21 @@ func (c *Client) createCampaignPlacementExclusions(ctx context.Context, campaign
 	}
 	return ids, nil
 }
+
+// validateGoogleChannelSettings fences the two channel settings of #830 to the channel each
+// belongs to. Only true is refused off-channel: false is the default on every channel, and a
+// caller that sends it has asked for nothing this client would have to drop.
+func validateGoogleChannelSettings(kind string, in CampaignInput) error {
+	if in.DisplayOptimizedTargeting && kind != campaignKindDisplay {
+		return fmt.Errorf("google-ads: DisplayOptimizedTargeting is not supported on %s (it sets optimizedTargetingEnabled on the Display ad group); omit it", kind)
+	}
+	if in.PerformanceMaxFinalURLExpansion && kind != campaignKindPerformanceMax {
+		return fmt.Errorf("google-ads: PerformanceMaxFinalURLExpansion is not supported on %s (final-URL expansion is a Performance Max campaign setting); omit it", kind)
+	}
+	return nil
+}
+
+// displayOptimizedTargetingOnStep is the step line for an ad group created with optimized
+// targeting ON (#830). The default, OFF, adds no line: it is what every Display ad group this
+// client created before #830 already had.
+const displayOptimizedTargetingOnStep = "Optimized targeting ON (optimizedTargetingEnabled true, as requested) — Google may widen reach beyond the named audience segments"

@@ -39,9 +39,9 @@ func TestCreateDisplayCampaign_DemographicTargetingOnEveryGroup(t *testing.T) {
 		`"campaign":"customers/1234567890/campaigns/222","status":"PAUSED","type":"DISPLAY_STANDARD",`+
 		`"targetingSetting":{"targetRestrictions":[{"targetingDimension":"AGE_RANGE","bidOnly":true},`+
 		`{"targetingDimension":"GENDER","bidOnly":true},{"targetingDimension":"PARENTAL_STATUS","bidOnly":true},`+
-		`{"targetingDimension":"INCOME_RANGE","bidOnly":true},{"targetingDimension":"AUDIENCE","bidOnly":false}]}}}]}`)
+		`{"targetingDimension":"INCOME_RANGE","bidOnly":true},{"targetingDimension":"AUDIENCE","bidOnly":false}]},"optimizedTargetingEnabled":false}}]}`)
 	sameJSON(t, groups[1], `{"operations":[{"create":{"name":"`+displayGroupBase+` | Prospecting",`+
-		`"campaign":"customers/1234567890/campaigns/222","status":"PAUSED","type":"DISPLAY_STANDARD"}}]}`)
+		`"campaign":"customers/1234567890/campaigns/222","status":"PAUSED","type":"DISPLAY_STANDARD","optimizedTargetingEnabled":false}}]}`)
 
 	criteria := rig.sent("adGroupCriteria:mutate")
 	// Group 1: demographics, then its audiences. Group 2: demographics only (its exclusion

@@ -131,8 +131,9 @@ func TestCreateDisplayCampaign_SendsAudiencesAndPlacementExclusions(t *testing.T
 	if string(adGroup) != wantSetting {
 		t.Errorf("ad group targetingSetting = %s, want %s — audiences must TARGET, demographics keep Google's default", adGroup, wantSetting)
 	}
-	if _, ok := mutateCreate(t, readAdGroup())["optimizedTargetingEnabled"]; ok {
-		t.Error("optimizedTargetingEnabled must not be sent; it is left at Google's default")
+	// Sent explicitly as false (#830), not left to Google's default.
+	if v, ok := mutateCreate(t, readAdGroup())["optimizedTargetingEnabled"]; !ok || v != false {
+		t.Errorf("optimizedTargetingEnabled = %v (sent %v), want an explicit false", v, ok)
 	}
 
 	want := []string{"campaignBudgets:mutate", "campaigns:mutate", "adGroups:mutate", "adGroupCriteria:mutate", "campaignCriteria:mutate"}
@@ -148,7 +149,7 @@ func TestCreateDisplayCampaign_SendsAudiencesAndPlacementExclusions(t *testing.T
 	}
 	steps := strings.Join(res.Steps, "\n")
 	for _, s := range []string{
-		"Audience targeting applied: 4 ad group criteria (1 user list(s); 1 custom audience(s); 1 custom affinity segment(s); 1 user interest(s)) — attached as targeting (AUDIENCE bidOnly false), not observation; optimized targeting is left at Google's default and may widen reach",
+		"Audience targeting applied: 4 ad group criteria (1 user list(s); 1 custom audience(s); 1 custom affinity segment(s); 1 user interest(s)) — attached as targeting (AUDIENCE bidOnly false), not observation",
 		"Placement exclusions applied: 2 campaign negative placement criteria",
 	} {
 		if !strings.Contains(steps, s) {
@@ -170,9 +171,10 @@ func TestCreateDisplayCampaign_EachHalfAlone(t *testing.T) {
 		if err != nil || len(res.ExcludedPlacementCriteriaIDs) != 1 || len(res.AudienceCriteriaIDs) != 0 {
 			t.Fatalf("res = %+v, err = %v", res, err)
 		}
-		// No audience input: the ad group payload is byte-identical to the pre-#462 one.
+		// No audience input: the ad group payload is the pre-#462 one plus the explicit
+		// optimizedTargetingEnabled false (#830).
 		want := `{"operations":[{"create":{"name":"` + displayAdGroupName(in) +
-			`","campaign":"customers/1234567890/campaigns/222","status":"PAUSED","type":"DISPLAY_STANDARD"}}]}`
+			`","campaign":"customers/1234567890/campaigns/222","status":"PAUSED","type":"DISPLAY_STANDARD","optimizedTargetingEnabled":false}}]}`
 		if got := readAdGroup(); got != want {
 			t.Errorf("ad group body = %s, want exactly %s", got, want)
 		}

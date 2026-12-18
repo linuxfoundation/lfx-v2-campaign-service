@@ -104,14 +104,19 @@ type displayAdGroupCreate struct {
 	// TargetingSetting: see the type's doc. A pointer with omitempty so its absence is
 	// the pre-#462 payload exactly.
 	TargetingSetting *targetingSetting `json:"targetingSetting,omitempty"`
+	// OptimizedTargetingEnabled is sent on EVERY Display ad group, and no omitempty guards
+	// it (#830): the point is that false reaches Google rather than Google's default
+	// deciding. False matches what a read-back of three LFX Display ad groups created
+	// without the field showed. See CampaignInput.DisplayOptimizedTargeting.
+	OptimizedTargetingEnabled bool `json:"optimizedTargetingEnabled"`
 }
 
 // CreateDisplayCampaign creates a PAUSED Display campaign: images → budget → campaign →
-// campaign-level geo → campaign-level criteria → ad group → ad-group exclusions →
+// campaign-level geo → campaign-level criteria → ad group → ad-group demographic exclusions →
 // ad-group audience criteria → campaign-level placement exclusions → campaign-level
 // audience exclusions (#475) → image assets → ad.
 //
-// With DisplayAdGroups (#475) the ad group, its income/parental exclusions, its audience
+// With DisplayAdGroups (#475) the ad group, its demographic exclusions, its audience
 // criteria and its own user-list exclusions repeat per group before the campaign-level
 // exclusions, and the image assets and ad repeat per group after them. Every criteria
 // step runs before any ad, as it did with one group.
@@ -300,10 +305,11 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		res.Steps = steps
 	}
 
-	// Step 4: the remaining campaign criteria — all five kinds, as on Search and Video.
-	// See validateCriteriaPlan for why this channel takes the un-narrowed set where
-	// Demand Gen splits it across two levels and refuses demographics, and Performance Max
-	// takes half.
+	// Step 4: the remaining campaign criteria — languages, ad schedules and devices. The
+	// age and gender exclusions are NOT here: on Display they go on every ad group, beside
+	// the income and parental-status exclusions (#829), because the campaign-level shape
+	// was never probed on this channel and the ad-group one was. See validateCriteriaPlan
+	// and displayAdGroupDemographicExclusions.
 	if !pf.criteria.empty() {
 		critIDs, critErr := c.createCampaignTargetingCriteria(ctx, campaignResource, campaignID, pf.criteria)
 		res.TargetingCriterionIDs = critIDs
@@ -318,7 +324,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		return res, fmt.Errorf("google-ads display creation aborted after campaign %s created (context done before ad group create): %w", campaignID, ctxErr)
 	}
 
-	// Once per ad group (#475): the ad group, its income/parental exclusions, its audience
+	// Once per ad group (#475): the ad group, its demographic exclusions, its audience
 	// criteria and its user-list exclusions. pf.displayGroups holds ONE group when the
 	// caller named none, built from the campaign-level fields, and for that group every
 	// request, step line and result field is what this cascade produced before the list
@@ -362,6 +368,8 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			Campaign: campaignResource,
 			Status:   StatusPaused,
 			Type:     adGroupTypeDisplayStandard,
+			// Sent explicitly, false by default (#830).
+			OptimizedTargetingEnabled: pf.displayOptimizedTargeting,
 		}
 		// Audience criteria are attached as TARGETING (#462), which this setting declares;
 		// without audience input it stays absent, demographic targeting (#499) or not. Per
@@ -404,12 +412,16 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			entry.ID = adGroupID
 		}
 		steps = append(steps, fmt.Sprintf("Ad group created: %s (%s)", adGroupID, adGroupTypeDisplayStandard)+tag)
+		if pf.displayOptimizedTargeting {
+			steps = append(steps, displayOptimizedTargetingOnStep+tag)
+		}
 		res.Steps = steps
 
-		// The income-range and parental-status exclusions (#473) go on every ad group, the
-		// level the validateOnly probes verified for Display, and before the audiences and
-		// the ad so a failure has as little built on it as possible. Same partial-result
-		// contract.
+		// The demographic exclusions go on every ad group — income range and parental status
+		// (#473), age range and gender (#829) — the level the validateOnly probes verified for
+		// Display, and before the audiences and the ad so a failure has as little built on it
+		// as possible. One adGroupCriteria:mutate per group, so a group gets all of them or
+		// none. Same partial-result contract.
 		//
 		// The demographic targeting (#499) rides in the SAME mutate, so a group never ends up
 		// with its exclusions and not its targeting, or the reverse.
@@ -453,7 +465,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			if audErr != nil {
 				return res, audErr
 			}
-			steps = append(steps, fmt.Sprintf("Audience targeting applied: %d ad group criteria (%s) — attached as targeting (AUDIENCE bidOnly false), not observation; optimized targeting is left at Google's default and may widen reach", len(audienceIDs), displayAudienceStep(g.targeting))+tag)
+			steps = append(steps, fmt.Sprintf("Audience targeting applied: %d ad group criteria (%s) — attached as targeting (AUDIENCE bidOnly false), not observation", len(audienceIDs), displayAudienceStep(g.targeting))+tag)
 			res.Steps = steps
 		}
 

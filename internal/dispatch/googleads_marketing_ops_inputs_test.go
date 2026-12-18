@@ -185,6 +185,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"demandGenVideoCreative": true, "demandGenAds": true, "performanceMaxCreative": true,
 	"performanceMaxSearchThemes": true, "videoCreative": true, "displayCreative": true,
 	"searchAssets": true, "adoptExisting": true, "observedDemographics": true,
+	// #830: two booleans that name no account resource.
+	"displayOptimizedTargeting": true, "performanceMaxFinalUrlExpansion": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are
 	// gated above.
 	"displayDemographics":                    true,
