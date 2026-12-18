@@ -183,6 +183,14 @@ type AccountCampaignMetrics struct {
 	// window: not measured, never zero.
 	Leads         *int64
 	LeadFormOpens *int64
+	// AdsRejected and AdsPendingReview are Reddit only: how many of the campaign's ads Reddit's
+	// review rejected (effective_status REJECTED) or still holds (PENDING_APPROVAL), and
+	// AdRejectionReasons the distinct rejection_reason values of the rejected ones (#858). Read
+	// only when the deployment opts in (REDDIT_MONITOR_AD_REVIEW_ENABLED). nil when it was not
+	// read or the read failed: unknown, never zero.
+	AdsRejected        *int
+	AdsPendingReview   *int
+	AdRejectionReasons []string
 	// FlightRanges is X only: the days the campaign is actually scheduled on, as the union of its
 	// line items' flights — sorted, disjoint, non-adjacent ranges of account-local calendar days.
 	// StartDate/EndDate above are only the envelope of these (earliest start, latest end), which

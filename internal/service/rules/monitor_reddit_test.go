@@ -353,3 +353,31 @@ func TestRedditPacingPct_DailyBudgetAtMidnight(t *testing.T) {
 		t.Errorf("flight starting today at midnight = %v (computable=%v), want 100 computable", pct, ok)
 	}
 }
+
+// Rejected ads raise a HIGH item naming Reddit's reasons, beside the zero-delivery item: some ads
+// may be approved and not delivering for another reason. A review not read raises nothing (#858).
+func TestRedditRejectedAds(t *testing.T) {
+	two, zero := 2, 0
+	base := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "KubeCon", Status: "ACTIVE"}
+
+	rejected := base
+	rejected.AdsRejected = &two
+	rejected.AdRejectionReasons = []string{"BROKEN_URL", "CONTENT"}
+	items := redditActionItems(rejected, 0, model.MonitorPacingNormal)
+	if len(items) != 2 || items[0].Priority != model.MonitorPriorityHigh ||
+		!strings.Contains(items[0].Issue, "2 ad(s) rejected") || !strings.Contains(items[0].Issue, "BROKEN_URL, CONTENT") ||
+		!strings.Contains(items[1].Issue, "zero impressions") {
+		t.Fatalf("items = %+v, want a HIGH rejected-ads item naming the reasons, then the zero-delivery item", items)
+	}
+
+	for name, m := range map[string]model.AccountCampaignMetrics{"not read": base, "none rejected": func() model.AccountCampaignMetrics {
+		r := base
+		r.AdsRejected = &zero
+		return r
+	}()} {
+		items := redditActionItems(m, 0, model.MonitorPacingNormal)
+		if len(items) != 1 || !strings.Contains(items[0].Issue, "zero impressions") {
+			t.Fatalf("%s: items = %+v, want only the zero-delivery item", name, items)
+		}
+	}
+}
