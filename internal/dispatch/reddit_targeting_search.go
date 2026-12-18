@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
@@ -40,14 +42,15 @@ func redditTargetingLookupEnabled() bool {
 // through the LF system credential is safe HERE for the reason Meta's targeting search gives: the
 // answer is Reddit's own taxonomy, the same for every token, and names nothing any ad account holds.
 //
-// A location search is one GET /targeting/geolocations for the country listing and, with a query,
-// a second with cities_search=<query> (Reddit has no region-name search, so regions and DMAs are
-// matched from the listing here). An interest search reads GET /targeting/interests once per
-// redditInterestTTL and filters locally; the cache sits AFTER resolution, so a project that can
-// reach no credential still gets its refusal, and concurrent misses share one walk
-// (redditInterests). called is false for the deployment gate, a local refusal and every interest
-// search: an interest walk records itself through service.UpstreamCallRecorderFrom(ctx), once,
-// whichever caller started it. The query is the operator's free text and is never logged.
+// A location search reads the country's GET /targeting/geolocations listing once per
+// redditGeolocationListingTTL (#884) and, with a query, makes one GET with cities_search=<query>
+// (Reddit has no region-name search, so regions and DMAs are matched from the listing here). An
+// interest search reads GET /targeting/interests once per redditInterestTTL and filters locally.
+// Both caches sit AFTER resolution, so a project that can reach no credential still gets its
+// refusal, and concurrent misses of one key share one walk (sharedRedditTaxonomyRead). called is
+// always false: every Reddit read records itself through service.UpstreamCallRecorderFrom(ctx),
+// once — a shared walk whichever caller started it, the cities read by its own caller — so the
+// orchestrator records nothing again. The query is the operator's free text and is never logged.
 func (d *RedditDispatcher) SearchRedditTargeting(ctx context.Context, projectID string, platform model.Provider, q model.RedditTargetingQuery) (_ *model.RedditTargetingOptions, called bool, _ error) {
 	if !redditTargetingLookupEnabled() {
 		return nil, false, fmt.Errorf("the reddit targeting search is disabled (%s is not \"true\") until the shape is exercised against a live ad account: %w",
@@ -71,25 +74,29 @@ func (d *RedditDispatcher) SearchRedditTargeting(ctx context.Context, projectID 
 		return &model.RedditTargetingOptions{Options: out, Truncated: truncated}, false, nil
 	}
 
-	listing, listingCut, dropped, err := client.ListGeolocations(ctx, search.Country, "")
+	// The listing walk records itself (redditGeolocationListing), and so does the cities read
+	// below, so called stays false here too.
+	listing, err := d.redditGeolocationListing(ctx, client, search.Country)
 	if err != nil {
-		return nil, true, err
+		return nil, false, err
 	}
 	var cities []reddit.Geolocation
 	citiesCut := false
 	if search.Query != "" {
-		var n int
-		if cities, citiesCut, n, err = client.ListGeolocations(ctx, search.Country, search.Query); err != nil {
-			return nil, true, err
+		var dropped int
+		start := time.Now()
+		cities, citiesCut, dropped, err = client.ListGeolocations(ctx, search.Country, search.Query)
+		service.UpstreamCallRecorderFrom(ctx)(err, time.Since(start))
+		if err != nil {
+			return nil, false, err
 		}
-		dropped += n
+		if dropped > 0 {
+			// Counts only: the query is never logged.
+			slog.DebugContext(ctx, "reddit targeting search dropped postal-code entries from a cities search", "dropped", dropped)
+		}
 	}
-	if dropped > 0 {
-		// Counts only: the query is never logged.
-		slog.DebugContext(ctx, "reddit targeting search dropped postal-code entries", "dropped", dropped)
-	}
-	out, truncated := mergeRedditLocations(listing, cities, search.Query, search.Limit)
-	return &model.RedditTargetingOptions{Options: out, Truncated: truncated || listingCut || citiesCut}, true, nil
+	out, truncated := mergeRedditLocations(listing.rows, cities, search.Query, search.Limit)
+	return &model.RedditTargetingOptions{Options: out, Truncated: truncated || listing.cut || citiesCut}, false, nil
 }
 
 // mergeRedditLocations builds a location answer. With no query it is the country listing. With
@@ -172,101 +179,183 @@ func filterRedditInterests(rows []reddit.Interest, query string, limit int) ([]m
 // running with broader targeting than picked.
 const redditInterestTTL = 10 * time.Minute
 
-// redditInterestCache holds the last successful interest list. One entry, not per account: GET
-// /targeting/interests is not scoped to an ad account, so the answer is the same for every caller.
-type redditInterestCache struct {
+// redditGeolocationListingTTL bounds how long one country's geolocation listing is reused (#884).
+// Every location search with a query read the listing again before its cities_search read, so
+// typing in the picker spent two Targeting Taxonomy requests per keystroke, on a quota (100 a
+// minute per credential) that creates resolving interests share. The listing (the country, its
+// regions, DMAs and the cities Reddit lists without a search) changes as rarely as the interest
+// taxonomy, so it is kept as long; a stale region or DMA id is still checked by the create's
+// geolocations validation when REDDIT_SUBCOUNTRY_GEO_ENABLED or REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED
+// sends it.
+const redditGeolocationListingTTL = 10 * time.Minute
+
+// redditTaxonomyFetchTimeout bounds one shared taxonomy walk (the interest list or one country's
+// geolocation listing). It equals the service's per-read budget (redditTargetingCallTimeout),
+// because the walk runs detached from the caller that started it (see sharedRedditTaxonomyRead)
+// and so needs a bound of its own.
+const redditTaxonomyFetchTimeout = 10 * time.Second
+
+// redditInterestsFlightKey is the interest list's one cache and singleflight key: the list is the
+// same for everyone. A geolocation listing's key is redditGeolocationListingKey(country), and the
+// two live in separate caches and singleflight groups, so they cannot collide.
+const redditInterestsFlightKey = "interests"
+
+// redditGeolocationListingKey is a country listing's cache and singleflight key: the uppercased ISO
+// code NormalizeTargetingSearch accepted, so at most one entry per ISO 3166-1 country exists.
+func redditGeolocationListingKey(country string) string { return country }
+
+// redditTaxonomyCache holds the last successful read of a Reddit taxonomy per key, for ttl. Not
+// per account: GET /targeting/interests and GET /targeting/geolocations are not scoped to an ad
+// account, so the answer is the same for every caller. clone hands each reader its own copy.
+// Expired entries are replaced on the next read of their key, not swept: the keys are bounded
+// (one interest key, one key per ISO 3166-1 country), so the map is too.
+type redditTaxonomyCache[T any] struct {
 	mu      sync.Mutex
 	now     func() time.Time
-	rows    []reddit.Interest
+	ttl     time.Duration
+	clone   func(T) T
+	entries map[string]redditTaxonomyEntry[T]
+}
+
+type redditTaxonomyEntry[T any] struct {
+	val     T
 	expires time.Time
 }
 
-func (c *redditInterestCache) get() ([]reddit.Interest, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.rows == nil || !c.now().Before(c.expires) {
-		return nil, false
-	}
-	return slices.Clone(c.rows), true
+func newRedditTaxonomyCache[T any](ttl time.Duration, clone func(T) T) *redditTaxonomyCache[T] {
+	return &redditTaxonomyCache[T]{now: time.Now, ttl: ttl, clone: clone, entries: map[string]redditTaxonomyEntry[T]{}}
 }
 
-func (c *redditInterestCache) put(rows []reddit.Interest) {
+func (c *redditTaxonomyCache[T]) get(key string) (T, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.rows = slices.Clone(rows)
-	if c.rows == nil {
-		c.rows = []reddit.Interest{}
+	e, ok := c.entries[key]
+	if !ok || !c.now().Before(e.expires) {
+		var zero T
+		return zero, false
 	}
-	c.expires = c.now().Add(redditInterestTTL)
+	return c.clone(e.val), true
 }
 
-// redditInterestFetchTimeout bounds one shared interest walk. It equals the service's per-search
-// budget for an interest search (redditTargetingCallTimeout), because the walk runs detached from
-// the caller that started it (see redditInterests) and so needs a bound of its own.
-const redditInterestFetchTimeout = 10 * time.Second
+func (c *redditTaxonomyCache[T]) put(key string, val T) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.entries[key] = redditTaxonomyEntry[T]{val: c.clone(val), expires: c.now().Add(c.ttl)}
+}
 
-// redditInterestsFlightKey is the one singleflight key: the interest list is the same for everyone.
-const redditInterestsFlightKey = "interests"
+// cloneInterests copies an interest list, never returning nil, so a cached empty list is a hit
+// that answers an empty, non-nil list.
+func cloneInterests(rows []reddit.Interest) []reddit.Interest {
+	out := slices.Clone(rows)
+	if out == nil {
+		out = []reddit.Interest{}
+	}
+	return out
+}
 
-// redditInterests returns the interest list from the cache or, on a miss, from one GET
-// /targeting/interests walk shared by every concurrent miss (singleflight), so a burst of misses
-// is one upstream walk, not one per caller. The shared call rechecks the cache first, in case a
-// walk finished between this caller's miss and its turn.
+// redditGeolocationListing is one country's listing as SearchRedditTargeting uses it: the rows and
+// whether the read stopped at its page cap.
+type redditGeolocationListing struct {
+	rows []reddit.Geolocation
+	cut  bool
+}
+
+func cloneGeolocationListing(l redditGeolocationListing) redditGeolocationListing {
+	rows := make([]reddit.Geolocation, len(l.rows))
+	for i, g := range l.rows {
+		if g.DMA != nil {
+			v := *g.DMA
+			g.DMA = &v
+		}
+		rows[i] = g
+	}
+	return redditGeolocationListing{rows: rows, cut: l.cut}
+}
+
+// redditTaxonomyReader is one walk of a Reddit taxonomy with the given client: it records its
+// upstream outcome and duration through record when it returns, caches its answer when that is
+// cacheable, and returns it.
+type redditTaxonomyReader[T any] func(ctx context.Context, client *reddit.Client, record service.UpstreamCallRecorder) (T, error)
+
+// sharedRedditTaxonomyRead returns key's entry from cache or, on a miss, from one walk (read)
+// shared by every concurrent miss of the same key (singleflight), so a burst of misses is one
+// upstream walk, not one per caller. The shared call rechecks the cache first, in case a walk
+// finished between this caller's miss and its turn.
 //
 // The walk runs on a context detached from the starting caller's cancellation
-// (context.WithoutCancel) and bounded by redditInterestFetchTimeout, so one caller giving up does
+// (context.WithoutCancel) and bounded by redditTaxonomyFetchTimeout, so one caller giving up does
 // not fail the walk for the others; any caller whose own ctx ends stops waiting and returns its
 // ctx error. Success is shared, and so is any failure that is Reddit's or the answer's (a 429, a
 // 5xx, a 403, a malformed list): a retry would only add load, and many callers share the LF
 // system connection's token, so a 403 would be retried with the very token Reddit just refused
 // (the client clears its token only on a 401). A failure specific to the starting caller's
-// credential (redditCredentialSpecific: its token refused, or a 401) is not: a caller that did not perform the walk and receives one reads the list itself with its
-// own client, bounded by its own ctx, and caches it on success.
+// credential (redditCredentialSpecific: its token refused, or a 401) is not: a caller that did not
+// perform the walk and receives one reads the taxonomy itself with its own client, bounded by its
+// own ctx, and caches it on success.
 //
 // Every walk records its outcome and duration itself, once, through the recorder of the caller
-// whose call performed it (service.UpstreamCallRecorderFrom), when ListInterests returns; so a
-// walk that succeeds after its starting caller gave up is recorded as the success it was. The
-// caller then reports called=false, so the orchestrator does not record it again.
-func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.Client) ([]reddit.Interest, error) {
-	cache := d.interestCache()
-	if rows, ok := cache.get(); ok {
-		return rows, nil
+// whose call performed it (service.UpstreamCallRecorderFrom), when the walk returns; so a walk
+// that succeeds after its starting caller gave up is recorded as the success it was. The caller
+// then reports called=false, so the orchestrator does not record it again. joined, when set, is a
+// test hook called once the caller is registered with the singleflight (started or joined).
+func sharedRedditTaxonomyRead[T any](ctx context.Context, client *reddit.Client, cache *redditTaxonomyCache[T], flight *singleflight.Group,
+	joined func(), key string, read redditTaxonomyReader[T]) (T, error) {
+	var zero T
+	if v, ok := cache.get(key); ok {
+		return v, nil
 	}
 	record := service.UpstreamCallRecorderFrom(ctx)
 	var performed atomic.Bool
-	ch := d.interestsFlight.DoChan(redditInterestsFlightKey, func() (any, error) {
-		if rows, ok := cache.get(); ok {
-			return rows, nil
+	ch := flight.DoChan(key, func() (any, error) {
+		if v, ok := cache.get(key); ok {
+			return v, nil
 		}
 		performed.Store(true)
-		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), redditInterestFetchTimeout)
+		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), redditTaxonomyFetchTimeout)
 		defer cancel()
-		return d.readInterests(fetchCtx, client, record)
+		return read(fetchCtx, client, record)
 	})
-	if d.interestsFlightJoined != nil {
-		d.interestsFlightJoined()
+	if joined != nil {
+		joined()
 	}
 	select {
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return zero, ctx.Err()
 	case res := <-ch:
 		if res.Err != nil {
 			if performed.Load() || !redditCredentialSpecific(res.Err) {
-				return nil, res.Err
+				return zero, res.Err
 			}
 			// Another caller's walk failed; that failure may be its credential, not ours.
-			if rows, ok := cache.get(); ok {
-				return rows, nil
+			if v, ok := cache.get(key); ok {
+				return v, nil
 			}
-			return d.readInterests(ctx, client, record)
+			return read(ctx, client, record)
 		}
-		shared, ok := res.Val.([]reddit.Interest)
+		shared, ok := res.Val.(T)
 		if !ok {
-			return nil, fmt.Errorf("reddit interest walk returned %T", res.Val)
+			return zero, fmt.Errorf("reddit taxonomy walk returned %T", res.Val)
 		}
-		// Every waiter gets the same slice: hand each its own copy, as the cache does.
-		return slices.Clone(shared), nil
+		// Every waiter gets the same value: hand each its own copy, as the cache does.
+		return cache.clone(shared), nil
 	}
+}
+
+// redditInterests returns the interest list, cached for redditInterestTTL and shared between
+// concurrent misses (sharedRedditTaxonomyRead).
+func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.Client) ([]reddit.Interest, error) {
+	return sharedRedditTaxonomyRead(ctx, client, d.interestCache(), &d.interestsFlight, d.interestsFlightJoined,
+		redditInterestsFlightKey, d.readInterests)
+}
+
+// redditGeolocationListing returns country's geolocation listing (GET /targeting/geolocations with
+// no cities_search), cached for redditGeolocationListingTTL per country and shared between
+// concurrent misses of the same country (sharedRedditTaxonomyRead, #884).
+func (d *RedditDispatcher) redditGeolocationListing(ctx context.Context, client *reddit.Client, country string) (redditGeolocationListing, error) {
+	return sharedRedditTaxonomyRead(ctx, client, d.geolocationListingCache(), &d.geoListingFlight, d.geoListingFlightJoined,
+		redditGeolocationListingKey(country), func(ctx context.Context, client *reddit.Client, record service.UpstreamCallRecorder) (redditGeolocationListing, error) {
+			return d.readGeolocationListing(ctx, client, record, country)
+		})
 }
 
 // redditCredentialSpecific reports whether err is a failure of the credential that made the call,
@@ -294,17 +383,50 @@ func (d *RedditDispatcher) readInterests(ctx context.Context, client *reddit.Cli
 	if err != nil {
 		return nil, err
 	}
-	d.interestCache().put(rows)
+	d.interestCache().put(redditInterestsFlightKey, rows)
 	return rows, nil
+}
+
+// readGeolocationListing is one GET /targeting/geolocations?country=<country> walk: recorded
+// through record when it returns, and cached on success unless it stopped at its page cap. A cut
+// listing is still answered, marked truncated, but not kept: a later search reads it again rather
+// than serving the cut for the whole TTL.
+func (d *RedditDispatcher) readGeolocationListing(ctx context.Context, client *reddit.Client, record service.UpstreamCallRecorder, country string) (redditGeolocationListing, error) {
+	start := time.Now()
+	rows, cut, dropped, err := client.ListGeolocations(ctx, country, "")
+	record(err, time.Since(start))
+	if err != nil {
+		return redditGeolocationListing{}, err
+	}
+	if dropped > 0 {
+		// Counts only.
+		slog.DebugContext(ctx, "reddit targeting search dropped postal-code entries from a country listing", "dropped", dropped)
+	}
+	l := redditGeolocationListing{rows: rows, cut: cut}
+	if !cut {
+		d.geolocationListingCache().put(redditGeolocationListingKey(country), l)
+	}
+	return l, nil
 }
 
 // interestCache returns the dispatcher's interest cache, building it on first use so a dispatcher
 // built by NewRedditDispatcher or directly gets one either way.
-func (d *RedditDispatcher) interestCache() *redditInterestCache {
+func (d *RedditDispatcher) interestCache() *redditTaxonomyCache[[]reddit.Interest] {
 	d.interestsOnce.Do(func() {
 		if d.interests == nil {
-			d.interests = &redditInterestCache{now: time.Now}
+			d.interests = newRedditTaxonomyCache(redditInterestTTL, cloneInterests)
 		}
 	})
 	return d.interests
+}
+
+// geolocationListingCache returns the dispatcher's per-country geolocation listing cache, built on
+// first use like interestCache.
+func (d *RedditDispatcher) geolocationListingCache() *redditTaxonomyCache[redditGeolocationListing] {
+	d.geoListingOnce.Do(func() {
+		if d.geoListings == nil {
+			d.geoListings = newRedditTaxonomyCache(redditGeolocationListingTTL, cloneGeolocationListing)
+		}
+	})
+	return d.geoListings
 }

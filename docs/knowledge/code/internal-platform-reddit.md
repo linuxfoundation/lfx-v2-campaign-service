@@ -1450,7 +1450,9 @@ interest needs a 1-64 character id of letters, digits and underscores, unique ig
 a name with at least one visible character and no control character. Anything else is `ErrTargetingListMalformed` with nothing partial and no Reddit
 text. `NormalizeTargetingSearch` is the one parameter rule set, shared by the service (400) and
 the dispatcher. The dispatcher (`internal/dispatch/reddit_targeting_search.go`) merges the
-location reads, caches the interest list for 10 minutes (concurrent misses share one walk) and is off unless
+location reads, caches the interest list and each country's geolocation listing for 10 minutes
+(#884; concurrent misses of one key share one walk, and a listing cut at the page cap is not
+cached) and is off unless
 `REDDIT_TARGETING_LOOKUP_ENABLED` is `"true"`; see
 [Reddit Targeting Search](../architecture/reddit-targeting-search.md).
 

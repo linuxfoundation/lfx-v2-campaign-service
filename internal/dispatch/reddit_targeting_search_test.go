@@ -27,6 +27,7 @@ import (
 // respond(path+query) and records it.
 type redditTargetingFixture struct {
 	d    *RedditDispatcher
+	api  *httptest.Server
 	mu   sync.Mutex
 	hits []string
 }
@@ -45,6 +46,7 @@ func newRedditTargetingFixture(t *testing.T, respond func(key string) string) *r
 		_, _ = io.WriteString(w, respond(key))
 	}))
 	t.Cleanup(api.Close)
+	f.api = api
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
 	}))
@@ -102,6 +104,7 @@ func TestReddit_SearchTargeting_RefusedBeforeAnyCall(t *testing.T) {
 
 // A location query reads the country listing and the cities_search answer, keeps the listing's
 // regions and DMAs whose name matches, then Reddit's cities, de-duplicated, postal codes dropped.
+// Each read records itself, so called stays false.
 func TestReddit_SearchTargeting_LocationWithQueryMergesBothReads(t *testing.T) {
 	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
 	const listing = `{"data":[
@@ -123,10 +126,14 @@ func TestReddit_SearchTargeting_LocationWithQueryMergesBothReads(t *testing.T) {
 		}
 		return cities
 	})
-	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
+	rec := &upstreamRecords{}
+	res, called, err := f.d.SearchRedditTargeting(rec.ctx(context.Background()), "cncf", model.ProviderRedditAds,
 		model.RedditTargetingQuery{Kind: "location", Country: sp("us"), Query: sp(" virginia ")})
-	if err != nil || !called {
-		t.Fatalf("called=%v err=%v", called, err)
+	if err != nil || called {
+		t.Fatalf("called=%v err=%v, want no error and called=false", called, err)
+	}
+	if errs := rec.get(); len(errs) != 2 || errs[0] != nil || errs[1] != nil {
+		t.Fatalf("recorded %v, want two successful reads", errs)
 	}
 	// The listing's city is not name-matched (cities come from cities_search), so Arlington
 	// appears once, from the cities answer.
@@ -160,7 +167,7 @@ func TestReddit_SearchTargeting_LocationWithoutQueryIsOneRead(t *testing.T) {
 	})
 	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
 		model.RedditTargetingQuery{Kind: "location", Country: sp("CA"), Limit: ip(2)})
-	if err != nil || !called || optionIDs(res) != "[CA CA-ON]" || !res.Truncated {
+	if err != nil || called || optionIDs(res) != "[CA CA-ON]" || !res.Truncated {
 		t.Fatalf("(%v, %v, %v)", res, called, err)
 	}
 	if hits := f.seen(); len(hits) != 1 || hits[0] != "/api/v3/targeting/geolocations?country=CA" {
@@ -168,16 +175,168 @@ func TestReddit_SearchTargeting_LocationWithoutQueryIsOneRead(t *testing.T) {
 	}
 }
 
-// An answer the client cannot believe fails the search with nothing partial, recorded as a call.
+// An answer the client cannot believe fails the search with nothing partial, recorded as a failed
+// call, and is not cached: the next search reads the listing again.
 func TestReddit_SearchTargeting_UntrustedAnswerFails(t *testing.T) {
 	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
 	f := newRedditTargetingFixture(t, func(string) string {
 		return `{"data":[{"id":"US-VA","name":"Virginia"},{"id":"US-VA","name":"Virginia"}]}`
 	})
-	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
-		model.RedditTargetingQuery{Kind: "location", Country: sp("US")})
-	if res != nil || !called || !errors.Is(err, reddit.ErrTargetingListMalformed) {
-		t.Fatalf("(%v, %v, %v), want nil, called, ErrTargetingListMalformed", res, called, err)
+	rec := &upstreamRecords{}
+	q := model.RedditTargetingQuery{Kind: "location", Country: sp("US")}
+	res, called, err := f.d.SearchRedditTargeting(rec.ctx(context.Background()), "cncf", model.ProviderRedditAds, q)
+	if res != nil || called || !errors.Is(err, reddit.ErrTargetingListMalformed) {
+		t.Fatalf("(%v, %v, %v), want nil, not called, ErrTargetingListMalformed", res, called, err)
+	}
+	if errs := rec.get(); len(errs) != 1 || errs[0] == nil {
+		t.Fatalf("recorded %v, want one failure", errs)
+	}
+	if _, _, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q); err == nil || len(f.seen()) != 2 {
+		t.Fatalf("second search: err=%v after %d requests, want a fresh read that fails again", err, len(f.seen()))
+	}
+}
+
+// A country's listing is read once per TTL (#884): further searches in that country, with or
+// without a query, make only their cities_search read; another country has its own entry; past
+// the TTL the listing is read again.
+func TestReddit_SearchTargeting_CountryListingIsCachedPerCountry(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	f := newRedditTargetingFixture(t, func(key string) string {
+		switch key {
+		case "/api/v3/targeting/geolocations?country=US":
+			return `{"data":[{"id":"US","name":"United States"},{"id":"US-VA","name":"Virginia","dma":573}]}`
+		case "/api/v3/targeting/geolocations?country=CA":
+			return `{"data":[{"id":"CA","name":"Canada"},{"id":"CA-ON","name":"Ontario"}]}`
+		}
+		return `{"data":[{"id":"US:4791259","name":"Virginia Beach, Virginia, United States"}]}`
+	})
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	f.d.geolocationListingCache().now = func() time.Time { return now }
+	rec := &upstreamRecords{}
+	search := func(country string, q *string) *model.RedditTargetingOptions {
+		t.Helper()
+		res, called, err := f.d.SearchRedditTargeting(rec.ctx(context.Background()), "cncf", model.ProviderRedditAds,
+			model.RedditTargetingQuery{Kind: "location", Country: sp(country), Query: q})
+		if err != nil || called {
+			t.Fatalf("search %s: called=%v err=%v, want no error and called=false", country, called, err)
+		}
+		return res
+	}
+	const usListing, usCities, caListing = "/api/v3/targeting/geolocations?country=US",
+		"/api/v3/targeting/geolocations?cities_search=vir&country=US", "/api/v3/targeting/geolocations?country=CA"
+
+	if got := optionIDs(search("US", sp("vir"))); got != "[US-VA US:4791259]" {
+		t.Fatalf("first search = %s", got)
+	}
+	if got := optionIDs(search("us", sp("vir"))); got != "[US-VA US:4791259]" {
+		t.Fatalf("cached search = %s", got)
+	}
+	if got := optionIDs(search("US", nil)); got != "[US US-VA]" {
+		t.Fatalf("cached listing = %s", got)
+	}
+	search("CA", nil)
+	want := []string{usListing, usCities, usCities, caListing}
+	if hits := f.seen(); fmt.Sprint(hits) != fmt.Sprint(want) {
+		t.Fatalf("within the TTL: requests = %v, want %v", hits, want)
+	}
+	if n := len(rec.get()); n != len(want) {
+		t.Fatalf("recorded %d reads, want one per request (%d)", n, len(want))
+	}
+	now = now.Add(redditGeolocationListingTTL)
+	search("US", nil)
+	if hits := f.seen(); len(hits) != 5 || hits[4] != usListing {
+		t.Fatalf("after the TTL: requests = %v, want a fresh listing read", hits)
+	}
+}
+
+// A cached listing hands each search its own copy: a caller that changes the rows it got changes
+// neither the cache nor another search's answer.
+func TestRedditTaxonomyCache_ListingIsCopied(t *testing.T) {
+	c := newRedditTaxonomyCache(time.Minute, cloneGeolocationListing)
+	dma := int64(573)
+	c.put("US", redditGeolocationListing{rows: []reddit.Geolocation{{ID: "US-VA", Name: "Virginia", DMA: &dma}}})
+	dma = 1
+	got, ok := c.get("US")
+	if !ok || *got.rows[0].DMA != 573 {
+		t.Fatalf("get = (%+v, %v), want the value put", got, ok)
+	}
+	got.rows[0].Name = "changed"
+	*got.rows[0].DMA = 2
+	again, _ := c.get("US")
+	if again.rows[0].Name != "Virginia" || *again.rows[0].DMA != 573 {
+		t.Fatalf("the cache changed through a returned copy: %+v", again.rows[0])
+	}
+}
+
+// A listing still paging at its cap is answered, marked truncated, but not cached: the next search
+// reads it again.
+func TestReddit_SearchTargeting_CutListingIsNotCached(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	var page atomic.Int32
+	var api *httptest.Server
+	f := newRedditTargetingFixture(t, func(key string) string {
+		n := page.Add(1)
+		// Every page names a next page that keeps the country: the read stops at its cap.
+		return fmt.Sprintf(`{"data":[{"id":"US-R%04d","name":"Region %d"}],"pagination":{"next_url":"%s/api/v3/targeting/geolocations?country=US&page=%d"}}`,
+			n, n, api.URL, n+1)
+	})
+	api = f.api
+	q := model.RedditTargetingQuery{Kind: "location", Country: sp("US")}
+	res, _, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q)
+	if err != nil || !res.Truncated {
+		t.Fatalf("(%+v, %v), want a truncated answer", res, err)
+	}
+	first := len(f.seen())
+	if _, ok := f.d.geolocationListingCache().get("US"); ok {
+		t.Fatal("a cut listing was cached")
+	}
+	if _, _, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q); err != nil || len(f.seen()) != 2*first {
+		t.Fatalf("second search: err=%v, %d requests after %d, want the listing read again", err, len(f.seen()), first)
+	}
+}
+
+// Concurrent searches in one country share one listing walk; each then makes its own cities read.
+func TestReddit_SearchTargeting_ConcurrentListingMissesShareOneWalk(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	f := newRedditTargetingFixture(t, func(key string) string {
+		if key == "/api/v3/targeting/geolocations?country=US" {
+			<-release
+			return `{"data":[{"id":"US-VA","name":"Virginia"}]}`
+		}
+		return `{"data":[]}`
+	})
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
+	joined := make(chan struct{}, 16)
+	f.d.geoListingFlightJoined = func() { joined <- struct{}{} }
+	const callers = 6
+	errs := make(chan error, callers)
+	for range callers {
+		go func() {
+			res, _, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
+				model.RedditTargetingQuery{Kind: "location", Country: sp("US"), Query: sp("vir")})
+			if err == nil && optionIDs(res) != "[US-VA]" {
+				err = fmt.Errorf("options = %s", optionIDs(res))
+			}
+			errs <- err
+		}()
+	}
+	awaitJoins(t, joined, callers)
+	releaseOnce.Do(func() { close(release) })
+	for range callers {
+		if err := <-errs; err != nil {
+			t.Errorf("caller: %v", err)
+		}
+	}
+	listings := 0
+	for _, h := range f.seen() {
+		if h == "/api/v3/targeting/geolocations?country=US" {
+			listings++
+		}
+	}
+	if listings != 1 || len(f.seen()) != 1+callers {
+		t.Fatalf("requests = %v, want one shared listing read and one cities read per caller", f.seen())
 	}
 }
 
@@ -434,7 +593,7 @@ func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) 
 				if got.err == nil || got.rows != nil || waiterHits.Load() != 0 || len(waiterRec.get()) != 0 {
 					t.Fatalf("waiter: (%v, %v) after %d reads of its own, want the shared error and no read", got.rows, got.err, waiterHits.Load())
 				}
-				if _, ok := d.interestCache().get(); ok {
+				if _, ok := d.interestCache().get(redditInterestsFlightKey); ok {
 					t.Error("a failed walk was cached")
 				}
 				return
@@ -445,7 +604,7 @@ func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) 
 			if n := waiterHits.Load(); n != 1 {
 				t.Errorf("waiter's client read %d times, want 1", n)
 			}
-			if cached, ok := d.interestCache().get(); !ok || len(cached) != 1 {
+			if cached, ok := d.interestCache().get(redditInterestsFlightKey); !ok || len(cached) != 1 {
 				t.Errorf("cache = (%v, %v), want the waiter's list", cached, ok)
 			}
 			if l, w := leaderRec.get(), waiterRec.get(); len(l) != 1 || l[0] == nil || len(w) != 1 || w[0] != nil {

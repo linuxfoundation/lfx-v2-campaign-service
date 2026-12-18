@@ -26,8 +26,9 @@ import (
 // A successful call MUST return a non-nil result with a NON-NIL Options slice. called reports
 // whether Reddit was contacted by a call the orchestrator should record: false for the deployment
 // gate, a local refusal before any request and a cache hit, and false for a call the searcher
-// already recorded itself through UpstreamCallRecorderFrom(ctx) (the shared interest walk, whose
-// outcome must not depend on whichever caller started it).
+// already recorded itself through UpstreamCallRecorderFrom(ctx) (the shared interest and country
+// listing walks, whose outcome must not depend on whichever caller started it, and the cities
+// read that follows a cached listing, #884).
 type RedditTargetingSearcher interface {
 	SearchRedditTargeting(ctx context.Context, projectID string, platform model.Provider, q model.RedditTargetingQuery) (res *model.RedditTargetingOptions, called bool, err error)
 }
@@ -56,7 +57,8 @@ func UpstreamCallRecorderFrom(ctx context.Context) UpstreamCallRecorder {
 
 // redditTargetingCallTimeout is the total budget of one search: a single deadline covering
 // credential resolution and every Reddit read (each paginated walk, every page and any 429 wait
-// included). A location search with a query makes two reads in sequence, so its total budget is
+// included). A location search with a query makes up to two reads in sequence (the country listing
+// may come from the cache, #884), so its total budget is
 // twice this (20s), as Meta's interest search does.
 const redditTargetingCallTimeout = 10 * time.Second
 
@@ -82,7 +84,7 @@ func (o *Orchestrator) ReadRedditTargeting(ctx context.Context, projectID string
 	}
 	callCtx, cancel := context.WithTimeout(ctx, redditTargetingTimeout(q))
 	defer cancel()
-	// A call the searcher records itself (the shared interest walk) may finish after this request
+	// A call the searcher records itself (a shared taxonomy walk) may finish after this request
 	// has returned or been cancelled, so it records on a context detached from that cancellation.
 	recordCtx := context.WithoutCancel(ctx)
 	callCtx = WithUpstreamCallRecorder(callCtx, func(err error, elapsed time.Duration) {
