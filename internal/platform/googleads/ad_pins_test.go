@@ -48,6 +48,8 @@ func TestResolvePins(t *testing.T) {
 			pins: []TextPin{{Text: "D1", PinnedField: "HEADLINE_1"}}, wantErr: "which a description cannot take"},
 		{name: "output-only field", lines: heads, fields: headlinePinFields,
 			pins: []TextPin{{Text: "A", PinnedField: "LONG_HEADLINE"}}, wantErr: "cannot take"},
+		{name: "oversized field is capped in the error", lines: heads, fields: headlinePinFields,
+			pins: []TextPin{{Text: "A", PinnedField: strings.Repeat("X", 500)}}, wantErr: "…\", which a headline cannot take"},
 		{name: "pin names no line", lines: heads, fields: headlinePinFields,
 			pins: []TextPin{{Text: "Z", PinnedField: "HEADLINE_1"}}, wantErr: "names no headline"},
 		{name: "blank pin text", lines: heads, fields: headlinePinFields,

@@ -87,7 +87,7 @@ func resolvePins(label string, lines []string, pins []TextPin, fields []string) 
 		field := strings.ToUpper(strings.TrimSpace(p.PinnedField))
 		if !slices.Contains(fields, field) {
 			return nil, fmt.Errorf("google-ads: %s %q has pinnedField %q, which a %s cannot take (want one of %s)",
-				label, capForError(text), p.PinnedField, label, strings.Join(fields, ", "))
+				label, capForError(text), capForError(p.PinnedField), label, strings.Join(fields, ", "))
 		}
 		i, ok := index[text]
 		if !ok {
