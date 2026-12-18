@@ -3931,7 +3931,8 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
 
                                   Google's EDITORIAL rules are refused before the budget mutate too
                                   (#833), because Google enforces them only at the ad, the last
-                                  mutate: no emoji (a plain ✓, ★ or ♯ is fine) or half-width katakana
+                                  mutate: no emoji (a plain ✓, ★, ♯ or ↗ is fine; ↗️ with its emoji
+                                  selector is not) or half-width katakana
                                   in any field; no `!` in a
                                   headline or the long headline (a description may carry one); no
                                   bullets or `*word*` emphasis; no punctuation or symbol repeated
@@ -3942,7 +3943,8 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
                                   listed names too),
                                   no line written entirely in capitals — three or more words, 15 or
                                   more capitals and at least one word of five letters or more, the
-                                  listed names not counted (so "CNCF LFX OSPO SPDX" and "FINOS ONAP
+                                  listed names and any word carrying a digit, such as a coupon
+                                  code ("SUMMER26"), not counted (so "CNCF LFX OSPO SPDX" and "FINOS ONAP
                                   CNCF SPDX" pass, "CNCF LFX OSPO EVENT" does not) — and no
                                   alternating case
                                   (`FlOwErS`). `businessName` gets only the character rule. The

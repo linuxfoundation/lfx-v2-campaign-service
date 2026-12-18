@@ -51,6 +51,11 @@ func TestParsePolicyFindings(t *testing.T) {
 			"Google Ads policy refused description 1",
 		},
 		{
+			"an image finding names its slot and position",
+			`{"error":{"details":[{"@type":"x.GoogleAdsFailure","errors":[{"errorCode":{"policyFindingError":"POLICY_FINDING"},"location":{"fieldPathElements":[{"fieldName":"operations","index":0},{"fieldName":"create"},{"fieldName":"ad"},{"fieldName":"responsive_display_ad"},{"fieldName":"marketing_images","index":0},{"fieldName":"asset"}]},"details":{"policyFindingDetails":{"policyTopicEntries":[{"topic":"IMAGE_QUALITY"}]}}}]}]}}`,
+			"Google Ads policy refused landscape image 1 [IMAGE_QUALITY]",
+		},
+		{
 			"no location names the ad",
 			`{"error":{"details":[{"@type":"x.GoogleAdsFailure","errors":[{"errorCode":{"policyFindingError":"POLICY_FINDING"},"details":{"policyFindingDetails":{"policyTopicEntries":[{"topic":"TRADEMARKS_IN_AD_TEXT"}]}}}]}]}}`,
 			"Google Ads policy refused ad [TRADEMARKS_IN_AD_TEXT]",

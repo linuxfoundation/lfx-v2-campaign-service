@@ -3770,15 +3770,16 @@ Display cascade, so a policy refusal there left a campaign with an ad group and 
 field through `DisplayCopyPolicyViolation` (`display_copy_policy.go`), an exported pure
 function self-serve mirrors row for row against its table test. It refuses only what Google's
 policy pages document: emoji — Unicode's default-emoji-presentation symbols, the pictograph
-planes, and a dingbat-block symbol followed by U+FE0F, but not a text symbol such as ✓, ★ or
-♯ — and half-width katakana (every field); an exclamation mark in a
+planes, and a symbol-block or other Emoji=Yes base (↗, ℹ, ‼ …) followed by U+FE0F, but not a
+text symbol such as ✓, ★ or ♯ on its own, nor ©/®/™ with a stray selector — and half-width katakana (every field); an exclamation mark in a
 headline or the long headline (descriptions may carry one); bullet glyphs and
 asterisk-wrapped words; the same punctuation or symbol twice in a row, or two or four-plus
 periods (`...` is an ellipsis); letters separated by periods (`F.L.O.W.E.R.S`); and gimmicky
 capitals — an all-capitals word of six letters or more that is not a listed name (AGNTCY,
 CAMARA, CHAOSS, ELISA, FINOS, NVIDIA, OPNFV, SPIFFE, SPIRE; a missing name is a false refusal, so add it with a pass row), a whole
 line in capitals (three or more words, 15+ capitals, at least one word of five letters;
-listed names and caseless scripts are not counted), or alternating case. The business name gets only the character rule,
+listed names, caseless scripts and any token carrying a digit — a coupon code such as
+"SUMMER26" — are not counted), or alternating case. The business name gets only the character rule,
 because Google lets brand names keep their own punctuation and capitals. Each rule cites its
 Google page in the file comment; the headline exclamation rule is the one the current
 consolidated pages do not restate, so it is the first a validateOnly probe should confirm.

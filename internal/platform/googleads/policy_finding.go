@@ -166,15 +166,19 @@ type pathElement struct {
 // policyFieldLabels are the operator's names for the ad-text fields a policy refusal can
 // point at, keyed by Google's proto field name. A list field takes its 1-based position.
 var policyFieldLabels = map[string]string{
-	"headlines":           "headline",
-	"long_headline":       "long headline",
-	"long_headlines":      "long headline",
-	"descriptions":        "description",
-	"business_name":       "business name",
-	"call_to_action_text": "call to action",
-	"final_urls":          "final URL",
-	"path1":               "display path 1",
-	"path2":               "display path 2",
+	"headlines":               "headline",
+	"long_headline":           "long headline",
+	"long_headlines":          "long headline",
+	"descriptions":            "description",
+	"marketing_images":        "landscape image",
+	"square_marketing_images": "square image",
+	"logo_images":             "logo",
+	"square_logo_images":      "square logo",
+	"business_name":           "business name",
+	"call_to_action_text":     "call to action",
+	"final_urls":              "final URL",
+	"path1":                   "display path 1",
+	"path2":                   "display path 2",
 }
 
 // policyFieldLabel names the refused field from its path: the LAST element with a known
@@ -189,7 +193,7 @@ func policyFieldLabel(path []pathElement) string {
 	}
 	for i := len(path) - 1; i >= 0; i-- {
 		n := path[i].name
-		if n == "text" || n == "operations" || n == "create" || !policyFieldShape.MatchString(n) {
+		if n == "text" || n == "asset" || n == "operations" || n == "create" || !policyFieldShape.MatchString(n) {
 			continue
 		}
 		return numbered(strings.ReplaceAll(n, "_", " "), path[i].index)

@@ -174,7 +174,9 @@ func hasEmoji(s string) bool {
 	prev := rune(-1)
 	for _, r := range s {
 		switch {
-		case r >= 0x1F000 && r <= 0x1FAFF: // pictographs, emoticons, transport, flags, supplemental
+		case emojiPictograph(r):
+			return true
+		case r == 0xFE0F && emojiTextDefaultSupplementary(prev):
 			return true
 		case r == 0x20E3:
 			return true
@@ -188,11 +190,52 @@ func hasEmoji(s string) bool {
 	return false
 }
 
-// emojiBlock reports the BMP blocks a text-presentation symbol turns into an emoji in when
-// U+FE0F follows it: miscellaneous technical, geometric shapes, miscellaneous symbols,
-// dingbats, supplemental arrows and miscellaneous symbols and arrows.
+// emojiPictograph reports the supplementary-plane emoji: the whole emoji blocks (pictographs,
+// emoticons, transport, supplemental symbols and pictographs, extended-A), the regional
+// indicators of a flag, the coloured circles and squares, and the Emoji_Presentation=Yes
+// code points in the enclosed and mahjong/card blocks. NOT the whole plane: it also holds
+// copyleft 🄯, the Creative Commons signs, ornamental dingbats, alchemical and chess symbols and
+// the Supplemental Arrows-C block, which are text symbols open-source copy may carry.
+func emojiPictograph(r rune) bool {
+	switch {
+	case r >= 0x1F300 && r <= 0x1F64F, r >= 0x1F680 && r <= 0x1F6FF, r >= 0x1F900 && r <= 0x1F9FF,
+		r >= 0x1FA70 && r <= 0x1FAFF, r >= 0x1F1E6 && r <= 0x1F1FF, r >= 0x1F7E0 && r <= 0x1F7EB:
+		return true
+	case r == 0x1F004, r == 0x1F0CF, r == 0x1F18E, r >= 0x1F191 && r <= 0x1F19A, r == 0x1F201,
+		r == 0x1F21A, r == 0x1F22F, r >= 0x1F232 && r <= 0x1F236, r >= 0x1F238 && r <= 0x1F23A,
+		r >= 0x1F250 && r <= 0x1F251:
+		return true
+	}
+	return false
+}
+
+// emojiTextDefaultSupplementary is the supplementary-plane emoji whose default presentation is
+// text — 🅰 🅱 🅾 🅿 🈂 🈷 — refused only when U+FE0F follows, as emojiBlock is.
+func emojiTextDefaultSupplementary(r rune) bool {
+	switch r {
+	case 0x1F170, 0x1F171, 0x1F17E, 0x1F17F, 0x1F202, 0x1F237:
+		return true
+	}
+	return false
+}
+
+// emojiBlock reports the text-presentation symbols that become an emoji when U+FE0F follows
+// them: the miscellaneous technical, geometric shapes, miscellaneous symbols, dingbats,
+// supplemental arrows and miscellaneous symbols and arrows blocks, plus the scattered
+// Emoji=Yes bases outside them — ‼ ⁉ ℹ, the arrows ↔–↙ ↩ ↪, Ⓜ, 〰 〽 ㊗ ㊙.
+//
+// ©, ® and ™ are deliberately NOT here: they are ordinary typographic marks in brand copy, and
+// pasted brand text carries a stray U+FE0F after them often enough that refusing "Linux®️"
+// would refuse a trademark Google accepts.
 func emojiBlock(r rune) bool {
-	return (r >= 0x2300 && r <= 0x23FF) || (r >= 0x25A0 && r <= 0x27BF) || (r >= 0x2900 && r <= 0x297F) || (r >= 0x2B00 && r <= 0x2BFF)
+	switch {
+	case r >= 0x2300 && r <= 0x23FF, r >= 0x25A0 && r <= 0x27BF, r >= 0x2900 && r <= 0x297F, r >= 0x2B00 && r <= 0x2BFF:
+		return true
+	case r == 0x203C, r == 0x2049, r == 0x2139, r >= 0x2194 && r <= 0x2199, r >= 0x21A9 && r <= 0x21AA,
+		r == 0x24C2, r == 0x3030, r == 0x303D, r == 0x3297, r == 0x3299:
+		return true
+	}
+	return false
 }
 
 // emojiPresentationBMP is Unicode's Emoji_Presentation=Yes set below U+10000 (emoji-data.txt):
@@ -257,7 +300,16 @@ func hasRepeatedPunctuation(s string) bool {
 // and "s", and "CNCFカンファレンス" is "CNCF": a letter from a script without case can neither
 // shout nor lengthen an acronym into a shouted word.
 func hasGimmickyCapitals(s string) bool {
-	words := strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsUpper(r) && !unicode.IsLower(r) })
+	// A token that carries a digit is a code, not a word — a coupon code ("SUMMER26"), a
+	// version ("K8S", "IPV6") — and Google lets coupon codes keep their capitals, so it is
+	// skipped whole before the cased-letter split could cut "SUMMER" out of it.
+	var words []string
+	for _, tok := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if strings.IndexFunc(tok, unicode.IsDigit) >= 0 {
+			continue
+		}
+		words = append(words, strings.FieldsFunc(tok, func(r rune) bool { return !unicode.IsUpper(r) && !unicode.IsLower(r) })...)
+	}
 	capsWords, capsLetters, lettered := 0, 0, 0
 	longCaps := false
 	for _, w := range words {
