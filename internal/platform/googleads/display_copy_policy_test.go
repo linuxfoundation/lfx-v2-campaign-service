@@ -46,7 +46,7 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		{"C++ is a name", d, "Talks on Rust, Go and C++.", ""},
 		{"listed LF project in capitals", h, "SPIFFE and SPIRE deep dive", ""},
 		{"listed sponsor in capitals", d, "Sponsored by NVIDIA.", ""},
-		{"zero-width joiner in Devanagari", d, "क्‍ष", ""},
+		{"zero-width joiner in Devanagari", d, "क्\u200dष", ""},
 
 		// 1. Emoji and unsupported characters — every field, the business name included.
 		{"emoji headline", h, "Join us 🚀", "emoji"},
