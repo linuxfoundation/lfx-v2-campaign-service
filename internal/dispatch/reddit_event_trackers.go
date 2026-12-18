@@ -51,7 +51,7 @@ func checkRedditEventTrackers(config json.RawMessage) error {
 		return redditEventTrackersInvalid("disabled on this deployment (%s is not \"true\"); omit %s, or ask an operator to set %s to \"true\"", env, reddit.FieldEventTrackers, env)
 	}
 	if _, err := reddit.ValidateEventTrackers(trackers); err != nil {
-		return redditEventTrackersInvalid("%s", strings.TrimPrefix(err.Error(), reddit.FieldEventTrackers))
+		return redditEventTrackersInvalid("%s", strings.TrimSpace(strings.TrimPrefix(err.Error(), reddit.FieldEventTrackers)))
 	}
 	return nil
 }

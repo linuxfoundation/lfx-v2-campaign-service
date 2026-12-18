@@ -39,7 +39,7 @@ type EventTracker struct {
 
 // ValidateEventTrackers checks the trackers' own shape: at most MaxEventTrackers, each a CLICK or
 // VIEW (case-insensitive) with an absolute https URL carrying no credentials. Repeats are not
-// refused: the config snapshot strips each URL's query, and a snapshot must replay. It returns them with the type canonicalised. Whether Reddit accepts each URL's domain needs a
+// refused: the config snapshot keeps only each URL's scheme and host, and a snapshot must replay. It returns them with the type canonicalised. Whether Reddit accepts each URL's domain needs a
 // read (checkEventTrackerDomains). Its errors are service-authored and never quote the URL, which
 // can carry a measurement provider's account parameters.
 func ValidateEventTrackers(trackers []EventTracker) ([]EventTracker, error) {
@@ -85,13 +85,15 @@ type trackerDomains struct {
 var errTrackerDomainsUnreadable = errors.New("third-party tracker domains could not be read")
 
 // readTrackerDomains reads the domains Reddit accepts for event trackers (GET /third_party_trackers).
+// A list Reddit leaves out is read as empty, so it refuses only trackers of that type; a data that
+// is not an object is unreadable and fails the create before any write.
 func (c *Client) readTrackerDomains(ctx context.Context) (trackerDomains, error) {
 	resp, err := c.request(ctx, http.MethodGet, "/third_party_trackers", nil)
 	if err != nil {
 		return trackerDomains{}, err
 	}
 	var d trackerDomains
-	if len(resp.Data) == 0 || json.Unmarshal(resp.Data, &d) != nil || d.Click == nil || d.Impression == nil {
+	if len(resp.Data) == 0 || string(resp.Data) == "null" || json.Unmarshal(resp.Data, &d) != nil {
 		return trackerDomains{}, fmt.Errorf("%w (%d bytes)", errTrackerDomainsUnreadable, len(resp.Data))
 	}
 	return d, nil

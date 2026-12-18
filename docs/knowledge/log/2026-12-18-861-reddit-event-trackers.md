@@ -5,7 +5,7 @@
 credentials. Behind `REDDIT_EVENT_TRACKERS_ENABLED` (chart default `"false"`): set while the flag is
 off, null, empty or malformed, it is the synchronous 400 from `PreflightCreate`, re-checked at
 dispatch. Before any write the client reads `GET /third_party_trackers` and refuses a tracker whose
-host is not a domain Reddit accepts for its type. The config snapshot keeps each URL without its
-query.
+host is not a domain Reddit accepts for its type. The config snapshot keeps each tracker's type and
+only its URL's scheme and host.
 
 **Why** — created ads carried no third-party measurement (Reddit queue D14).

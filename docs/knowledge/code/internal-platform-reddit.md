@@ -1253,8 +1253,10 @@ url}]` from approved measurement providers only, and `GET /third_party_trackers`
 `click_tracker_domains` and `impression_tracker_domains`. `ValidateEventTrackers` checks the shape (at
 most `MaxEventTrackers`, CLICK or VIEW, absolute https, no credentials, at most 2048 characters);
 `CreateCampaign` runs it, then reads the domains and refuses a tracker whose host is not one of them,
-or a subdomain of one, for its type. Both refusals come before the first write. Errors never quote a
-URL. Repeats are not refused, because the config snapshot strips each URL's query and must replay.
+or a subdomain of one, for its type. Both refusals come before the first write. A list the read
+leaves out counts as empty; a domains read that fails or whose `data` is not an object fails the
+create, as an upstream error rather than a caller refusal, before any write. Errors never quote a
+URL. Repeats are not refused, because the config snapshot keeps only each URL's scheme and host and must replay.
 The dispatcher reads `redditConfig.eventTrackers` behind `REDDIT_EVENT_TRACKERS_ENABLED`
 (`reddit_event_trackers.go`): presence, type, gate and shape are the synchronous 400 from
 `PreflightCreate`, re-checked at dispatch.

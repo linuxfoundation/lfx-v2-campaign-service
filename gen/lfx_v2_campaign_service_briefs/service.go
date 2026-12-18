@@ -1938,51 +1938,52 @@ type CampaignCreateInput struct {
 	// created. REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type,
 	// url}], at most 10) are sent as the event_trackers of every ad the create
 	// makes: type CLICK or VIEW (case-insensitive), url an absolute https URL with
-	// no credentials. It is OFF unless REDDIT_EVENT_TRACKERS_ENABLED is exactly
-	// "true". null, [], not an array, a bad type or URL, a case variant of the
-	// key, or the field set while the flag is off is refused with 400 "invalid
-	// campaign config: redditConfig.eventTrackers: ..." before any job exists.
-	// Before any write the job reads Reddit's accepted tracker domains (GET
-	// /third_party_trackers) and fails, creating nothing, when a tracker's host is
-	// not one of them for its type. REDDIT DAILY BUDGET (#549):
-	// redditConfig.budgetType is the pacing of budgetUsd: "lifetime" (the default,
-	// goal_type LIFETIME_SPEND, as before) or "daily" (goal_type DAILY_SPEND, so
-	// budgetUsd is a per-day cap), case-insensitive; the campaign row records the
-	// same budget_type. It is accepted only while the deployment sets
-	// REDDIT_DAILY_BUDGET_ENABLED to "true". An unknown value, an explicit null,
-	// an empty or non-string value, a case variant of the key, or the field
-	// (either value) while the flag is off is refused synchronously with 400
-	// "invalid campaign config: redditConfig.budgetType: ..." before any job
-	// exists. REDDIT GENDER, LANGUAGE AND DAYPARTING (#549): redditConfig.gender
-	// ("female" or "male", sent as the ad group's targeting.gender),
-	// redditConfig.languages (ISO 639-1 codes from Reddit's enum, sent as
-	// targeting.languages) and redditConfig.schedule ([{startDay, startHour,
-	// endDay, endHour}], days 0-6 from Sunday and hours 0-23, at most 50 windows,
-	// sent as the campaign's schedule, which replaces every ad group's under
-	// campaign budget optimization) are accepted only while the deployment sets
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A wrong JSON type, an
-	// unknown or blank value, a schedule window that is incomplete, out of range,
-	// starts where it ends or repeats another, or any of the three while the flag
-	// is off is refused synchronously with 400 "invalid campaign config:
-	// redditConfig.<field>: ..." before any job exists. REDDIT ONE AD PER VARIANT
-	// (#549): while the deployment sets REDDIT_AD_PER_VARIANT_ENABLED to "true", a
-	// create that authors its post (redditConfig.imageUrl or imageAssetId, no
-	// postUrl) with 2 to 5 redditConfig.variants authors one promoted post (that
-	// variant's headline, utm_content=variant-N) and one ad per variant; the
-	// campaign result records every ad id as adIds (adId stays the first) and
-	// variantAds, a failed variant leaves the others in place and marks the
-	// campaign created_degraded with a step naming the failed variants, and the
-	// status toggle cascades over every ad. More than 5 variants, or a blank or
-	// over-300-character variant headline, is refused synchronously with 400
-	// "invalid campaign config: redditConfig.variants...: ..." before any job
-	// exists. REDDIT CAROUSEL (#661): redditConfig.carouselCards is 2 to 6 cards,
-	// each {imageAssetId (a stored PNG or JPEG of this brief), headline (at most
-	// 180 characters, the card's caption), destinationUrl (an absolute http or
-	// https URL, sent with the post's UTM parameters and utm_content=card-<k>, the
-	// card's 1-based position)}, authored as one CAROUSEL post and one ad whose
-	// images Reddit fetches from short-lived signed URLs. Never with postUrl,
-	// imageUrl, imageAssetId, videoAssetId or thumbnailAssetId, nor with two or
-	// more variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
+	// no credentials, at most 2048 characters. It is OFF unless
+	// REDDIT_EVENT_TRACKERS_ENABLED is exactly "true". null, [], not an array, a
+	// bad type or URL, a case variant of the key, or the field set while the flag
+	// is off is refused with 400 "invalid campaign config:
+	// redditConfig.eventTrackers: ..." before any job exists. Before any write the
+	// job reads Reddit's accepted tracker domains (GET /third_party_trackers) and
+	// fails, creating nothing, when a tracker's host is not one of them for its
+	// type. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of
+	// budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or
+	// "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
+	// case-insensitive; the campaign row records the same budget_type. It is
+	// accepted only while the deployment sets REDDIT_DAILY_BUDGET_ENABLED to
+	// "true". An unknown value, an explicit null, an empty or non-string value, a
+	// case variant of the key, or the field (either value) while the flag is off
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.budgetType: ..." before any job exists. REDDIT GENDER, LANGUAGE
+	// AND DAYPARTING (#549): redditConfig.gender ("female" or "male", sent as the
+	// ad group's targeting.gender), redditConfig.languages (ISO 639-1 codes from
+	// Reddit's enum, sent as targeting.languages) and redditConfig.schedule
+	// ([{startDay, startHour, endDay, endHour}], days 0-6 from Sunday and hours
+	// 0-23, at most 50 windows, sent as the campaign's schedule, which replaces
+	// every ad group's under campaign budget optimization) are accepted only while
+	// the deployment sets REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A
+	// wrong JSON type, an unknown or blank value, a schedule window that is
+	// incomplete, out of range, starts where it ends or repeats another, or any of
+	// the three while the flag is off is refused synchronously with 400 "invalid
+	// campaign config: redditConfig.<field>: ..." before any job exists. REDDIT
+	// ONE AD PER VARIANT (#549): while the deployment sets
+	// REDDIT_AD_PER_VARIANT_ENABLED to "true", a create that authors its post
+	// (redditConfig.imageUrl or imageAssetId, no postUrl) with 2 to 5
+	// redditConfig.variants authors one promoted post (that variant's headline,
+	// utm_content=variant-N) and one ad per variant; the campaign result records
+	// every ad id as adIds (adId stays the first) and variantAds, a failed variant
+	// leaves the others in place and marks the campaign created_degraded with a
+	// step naming the failed variants, and the status toggle cascades over every
+	// ad. More than 5 variants, or a blank or over-300-character variant headline,
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.variants...: ..." before any job exists. REDDIT CAROUSEL
+	// (#661): redditConfig.carouselCards is 2 to 6 cards, each {imageAssetId (a
+	// stored PNG or JPEG of this brief), headline (at most 180 characters, the
+	// card's caption), destinationUrl (an absolute http or https URL, sent with
+	// the post's UTM parameters and utm_content=card-<k>, the card's 1-based
+	// position)}, authored as one CAROUSEL post and one ad whose images Reddit
+	// fetches from short-lived signed URLs. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId or thumbnailAssetId, nor with two or more
+	// variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
 	// REDDIT_CAROUSEL_ENABLED is exactly "true": the post shape is from Reddit's
 	// public schema and has not been sent live. The flag off, a wrong JSON type, a
 	// card count or field outside those limits, a non-UUID id or signed asset URLs

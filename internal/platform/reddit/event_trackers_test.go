@@ -77,6 +77,12 @@ func TestHostInDomains(t *testing.T) {
 // every request and the ad bodies.
 func trackerCreateServer(t *testing.T) (*Client, func() ([]string, []map[string]any)) {
 	t.Helper()
+	return trackerCreateServerWith(t, http.StatusOK, `{"data":{"click_tracker_domains":["doubleclick.net"],"impression_tracker_domains":["pixel.example"]}}`)
+}
+
+// trackerCreateServerWith is trackerCreateServer answering /third_party_trackers with status and body.
+func trackerCreateServerWith(t *testing.T, domainsStatus int, domainsBody string) (*Client, func() ([]string, []map[string]any)) {
+	t.Helper()
 	var mu sync.Mutex
 	var calls []string
 	var ads []map[string]any
@@ -94,7 +100,8 @@ func trackerCreateServer(t *testing.T) (*Client, func() ([]string, []map[string]
 		_ = json.NewDecoder(r.Body).Decode(&env)
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/third_party_trackers"):
-			_, _ = w.Write([]byte(`{"data":{"click_tracker_domains":["doubleclick.net"],"impression_tracker_domains":["pixel.example"]}}`))
+			w.WriteHeader(domainsStatus)
+			_, _ = w.Write([]byte(domainsBody))
 		case strings.HasSuffix(r.URL.Path, "/ad_accounts/t2_test") && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "t2_test"}})
 		case strings.HasSuffix(r.URL.Path, "/campaigns"):
@@ -202,5 +209,47 @@ func TestAdPerVariant_SendsEventTrackersOnEveryAd(t *testing.T) {
 		if string(trackers) != `[{"type":"CLICK","url":"https://ad.doubleclick.net/c"}]` {
 			t.Fatalf("ad %d event_trackers = %s", i, trackers)
 		}
+	}
+}
+
+// A domains read that fails or cannot be read fails the create with an error that is not a
+// caller refusal, after that one read and before any write. A list Reddit leaves out is empty:
+// it refuses only trackers of its type.
+func TestCreateCampaign_TrackerDomainsReadFailure(t *testing.T) {
+	click := []EventTracker{{Type: "CLICK", URL: "https://ad.doubleclick.net/c"}}
+	for _, tc := range []struct {
+		name        string
+		status      int
+		body        string
+		wantRefusal bool
+		wantOK      bool
+	}{
+		{"a server error", http.StatusInternalServerError, `{"error":"boom"}`, false, false},
+		{"data not an object", http.StatusOK, `{"data":["doubleclick.net"]}`, false, false},
+		{"data null", http.StatusOK, `{"data":null}`, false, false},
+		{"no lists at all", http.StatusOK, `{"data":{}}`, true, false},
+		{"only the click list", http.StatusOK, `{"data":{"click_tracker_domains":["doubleclick.net"]}}`, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, got := trackerCreateServerWith(t, tc.status, tc.body)
+			in := validRedditInput()
+			in.PostURL = "https://www.reddit.com/r/kubernetes/comments/abc123/post/"
+			in.EventTrackers = click
+			_, err := c.CreateCampaign(context.Background(), in)
+			calls, _ := got()
+			if tc.wantOK {
+				if err != nil {
+					t.Fatalf("CreateCampaign: %v", err)
+				}
+				return
+			}
+			var refusal *domain.PreflightRefusal
+			if err == nil || errors.As(err, &refusal) != tc.wantRefusal {
+				t.Fatalf("err = %v, want refusal=%v", err, tc.wantRefusal)
+			}
+			if len(calls) != 1 || !strings.HasSuffix(calls[0], "/third_party_trackers") {
+				t.Fatalf("requests = %v, want only the domains read", calls)
+			}
+		})
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -104,7 +105,7 @@ func TestRedditEventTrackers_DispatchRefusesBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-// The stored snapshot keeps each tracker's type and URL without its query (it carries the
+// The stored snapshot keeps each tracker's type and only its URL's scheme and host (the rest carries the
 // provider's account parameters), and replays through the checks.
 func TestRedditEventTrackers_ConfigSnapshotRedactsAndReplays(t *testing.T) {
 	t.Setenv(constants.EnvRedditEventTrackersEnabled, "true")
@@ -113,6 +114,13 @@ func TestRedditEventTrackers_ConfigSnapshotRedactsAndReplays(t *testing.T) {
 	snapshot := campaignFromReddit(context.Background(), &reddit.CampaignResult{}, cfg).ConfigSnapshot
 	if strings.Contains(string(snapshot), "SECRET") {
 		t.Fatalf("snapshot %s keeps a tracker's query", snapshot)
+	}
+	var stored redditConfig
+	if err := json.Unmarshal(snapshot, &stored); err != nil {
+		t.Fatalf("snapshot %s: %v", snapshot, err)
+	}
+	if want := []reddit.EventTracker{{Type: "CLICK", URL: "https://ad.doubleclick.net"}, {Type: "view", URL: "https://pixel.example"}}; !reflect.DeepEqual(stored.EventTrackers, want) {
+		t.Fatalf("stored trackers = %+v, want %+v (scheme and host only)", stored.EventTrackers, want)
 	}
 	replay := json.RawMessage(`{"redditConfig":` + string(snapshot) + `}`)
 	if err := checkRedditEventTrackers(replay); err != nil {

@@ -458,7 +458,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"card's destination) fails the job before anything is created. "+
 		"REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type, url}], at most 10) are sent as the "+
 		"event_trackers of every ad the create makes: type CLICK or VIEW (case-insensitive), url an absolute "+
-		"https URL with no credentials. It is OFF unless REDDIT_EVENT_TRACKERS_ENABLED is exactly \"true\". "+
+		"https URL with no credentials, at most 2048 characters. It is OFF unless REDDIT_EVENT_TRACKERS_ENABLED is exactly \"true\". "+
 		"null, [], not an array, a bad type or URL, a case variant of the key, or the field set while the flag "+
 		"is off is refused with 400 \"invalid campaign config: redditConfig.eventTrackers: ...\" before any job "+
 		"exists. Before any write the job reads Reddit's accepted tracker domains (GET /third_party_trackers) and "+

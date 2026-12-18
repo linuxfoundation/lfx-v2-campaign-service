@@ -1431,8 +1431,8 @@ func redditSnapshotConfig(cfg redditConfig) redditConfig {
 	snapshot.CallToAction = sanitizeSnapshotText(cfg.CallToAction)
 	snapshot.ConversionPixelID = sanitizeSnapshotText(cfg.ConversionPixelID)
 	snapshot.VideoGoal = sanitizeSnapshotText(cfg.VideoGoal)
-	// Tracker URLs carry a measurement provider's account parameters in their query: the
-	// snapshot keeps each type and its URL without query or fragment (#861).
+	// Tracker URLs carry a measurement provider's account parameters: the snapshot keeps each
+	// type and only its URL's scheme and host (path, query and fragment dropped, #861).
 	if cfg.EventTrackers != nil {
 		snapshot.EventTrackers = make([]reddit.EventTracker, len(cfg.EventTrackers))
 		for i, t := range cfg.EventTrackers {
