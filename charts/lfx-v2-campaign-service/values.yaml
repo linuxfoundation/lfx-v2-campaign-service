@@ -793,6 +793,18 @@ app:
     META_AD_SCHEDULE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to Advantage+ creative and multi-advertiser ads
+    # settings on every Meta creative (#831): each creative sends
+    # degrees_of_freedom_spec.creative_features_spec with every listed feature
+    # OPT_OUT (OPT_IN when metaConfig.advantageCreative is true) and
+    # contextual_multi_ads OPT_OUT. Off, creatives send neither, so the ad
+    # account's defaults apply as before, and advantageCreative true is refused
+    # with a 400. Off by default until the payload is verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. It names no account
+    # resource. Any value other than "true" is treated as off.
+    META_ADVANTAGE_CREATIVE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to toggle-meta-ad-status (#550): the per-ad
     # pause/resume lever under meta-ad-sets/{adSetId}/ads/{adId}/status. Off, the
     # endpoint answers 400. A campaign resume honours a per-ad deliberate-pause

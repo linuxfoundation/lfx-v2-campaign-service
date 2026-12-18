@@ -118,6 +118,10 @@ resume honours a per-ad deliberate-pause record whatever the flag says.
 only). Only exactly `"true"` enables it; off, a create carrying the field is refused with a 400
 before any job exists.
 
+`META_ADVANTAGE_CREATIVE_ENABLED` defaults to `"false"` (#831). On, every Meta creative sets each
+Advantage+ creative feature OPT_OUT (OPT_IN with `metaConfig.advantageCreative: true`) and
+multi-advertiser ads OPT_OUT; off, creatives send neither and `advantageCreative: true` is a 400.
+
 `META_LEAD_FORMS_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.leadFormId` (an existing Instant Form that makes the `leads` objective an
 `OUTCOME_LEADS` lead ad). The form is read and must be an active form of the connection's Page

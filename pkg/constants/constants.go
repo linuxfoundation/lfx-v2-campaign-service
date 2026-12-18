@@ -720,6 +720,15 @@ const (
 	// refuses the field with a 400 before any job exists. It names no account resource.
 	EnvMetaAdScheduleEnabled = "META_AD_SCHEDULE_ENABLED"
 
+	// EnvMetaAdvantageCreativeEnabled opts a deployment IN to setting Advantage+ creative and
+	// multi-advertiser ads on every Meta creative (#831): on, each creative sends
+	// degrees_of_freedom_spec.creative_features_spec with every listed feature OPT_OUT (OPT_IN when
+	// metaConfig.advantageCreative is true) and contextual_multi_ads OPT_OUT. Off, creatives send
+	// neither (the ad account's defaults apply) and a metaConfig.advantageCreative of true is
+	// refused with a 400 before any job exists. Only the exact value "true" enables it. It names
+	// no account resource.
+	EnvMetaAdvantageCreativeEnabled = "META_ADVANTAGE_CREATIVE_ENABLED"
+
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the
 	// endpoint 400 before the campaign is even read. The campaign resume honours a per-ad

@@ -412,9 +412,9 @@ func buildAdFinalURL(registrationURL string, tags finalURLTags) (string, error) 
 // utm_source is set to google and utm_medium to tags.medium unconditionally, overwriting any
 // values already in the URL: a click from a Google ad must never be attributed to an earlier
 // channel's source or medium. utm_campaign is the HubSpot token when there is one, replacing
-// any value in the URL (as the Microsoft client does); without one the URL's own utm_campaign
-// is kept, else the slug-based tags.campaign is set. utm_term and utm_content are set only
-// when the URL has none. The token is written as sent through utm.EncodeQuery: q.Encode would
+// any value in the URL (as the Microsoft client does); without one the URL's own non-empty
+// utm_campaign is kept, else the slug-based tags.campaign is set. utm_term and utm_content are
+// set only when the URL has none. The token is written as sent through utm.EncodeQuery: q.Encode would
 // escape its own `%` a second time and HubSpot would match no campaign (#734).
 func buildTaggedFinalURL(noun, raw string, tags finalURLTags) (string, error) {
 	u, err := validateServableURL(noun, raw)
@@ -425,8 +425,11 @@ func buildTaggedFinalURL(noun, raw string, tags finalURLTags) (string, error) {
 	q := u.Query()
 	q.Set("utm_source", "google")
 	q.Set("utm_medium", tags.medium)
-	if tags.campaign != "" {
-		setIfAbsent(q, "utm_campaign", tags.campaign)
+	// An EMPTY utm_campaign in the caller's URL counts as absent: no campaign sets the
+	// account template's utmcampaign parameter (#828), so the final URL's utm_campaign is the
+	// only one a click carries a value for, and it must not stay blank.
+	if tags.campaign != "" && q.Get("utm_campaign") == "" {
+		q.Set("utm_campaign", tags.campaign)
 	}
 	if tags.term != "" {
 		setIfAbsent(q, "utm_term", tags.term)
