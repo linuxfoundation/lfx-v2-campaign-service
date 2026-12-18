@@ -2303,7 +2303,9 @@ func (c *Client) findOrCreateCampaignGroup(ctx context.Context, accountID, name,
 
 // campaignGroupScheduleWire is the part of a campaign group a schedule check reads.
 type campaignGroupScheduleWire struct {
-	ID          flexibleID `json:"id"`
+	ID flexibleID `json:"id"`
+	// Name is read by the end-date update (#873) to take the event's group lock.
+	Name        *string `json:"name"`
 	RunSchedule *struct {
 		End *int64 `json:"end"`
 	} `json:"runSchedule"`
@@ -2433,16 +2435,23 @@ func (c *Client) ensureCampaignGroupCoversEndThen(ctx context.Context, accountID
 
 // readCampaignGroupEnd reads the group at path and returns its runSchedule.end (nil: none).
 func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string) (*int64, error) {
+	_, end, err := c.readCampaignGroupSchedule(ctx, path, groupID)
+	return end, err
+}
+
+// readCampaignGroupSchedule reads the group at path and returns its name ("" when not reported)
+// and runSchedule.end (nil: none), under readCampaignGroupEnd's trust rules.
+func (c *Client) readCampaignGroupSchedule(ctx context.Context, path, groupID string) (string, *int64, error) {
 	raw, err := c.doEntityGET(ctx, path)
 	if err != nil {
-		return nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
+		return "", nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
 	}
 	if err := identityjson.Check(raw); err != nil {
-		return nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
+		return "", nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
 	}
 	var wire campaignGroupScheduleWire
 	if err := json.Unmarshal(raw, &wire); err != nil {
-		return nil, fmt.Errorf("read campaign group %s: the response is not a campaign group object", groupID)
+		return "", nil, fmt.Errorf("read campaign group %s: the response is not a campaign group object", groupID)
 	}
 	// The id is the bare group id or exactly its sponsoredCampaignGroup URN. Any other URN type
 	// (a sponsoredCampaign with the same number, say) names a different entity whose schedule
@@ -2452,12 +2461,16 @@ func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string)
 		got = id
 	}
 	if got != groupID {
-		return nil, fmt.Errorf("read campaign group %s: the response does not describe the requested group, so its schedule cannot be trusted", groupID)
+		return "", nil, fmt.Errorf("read campaign group %s: the response does not describe the requested group, so its schedule cannot be trusted", groupID)
+	}
+	name := ""
+	if wire.Name != nil {
+		name = *wire.Name
 	}
 	if wire.RunSchedule == nil {
-		return nil, nil
+		return name, nil, nil
 	}
-	return wire.RunSchedule.End, nil
+	return name, wire.RunSchedule.End, nil
 }
 
 // createSponsoredCampaign returns an existing campaign's ID (idempotent by
