@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -99,6 +100,9 @@ func untrustedListing(what string) error {
 // so a failed or untrusted listing is logged and leaves that chunk's CreativeCount nil (unknown),
 // never zero. A false "No ad creatives" on a campaign that is serving is worse than no item.
 // PAUSED campaigns are not read: the rule is only about ACTIVE ones.
+//
+// The same elements also carry each creative's review and serving status, which it summarises
+// into CreativeReview on every row it sets a non-zero CreativeCount on (#874), at no extra call.
 func (c *Client) FillCreativeCounts(ctx context.Context, accountID string, rows []AccountCampaignRow) {
 	if ValidateAccountID(accountID) != nil {
 		return
@@ -124,7 +128,7 @@ func (c *Client) FillCreativeCounts(ctx context.Context, accountID string, rows 
 		for j, i := range chunk {
 			ids[j] = rows[i].CampaignID
 		}
-		counts, used, err := c.countCreativesByCampaign(ctx, accountID, ids, monitorCreativeMaxCalls-calls)
+		counts, reviews, used, err := c.countCreativesByCampaign(ctx, accountID, ids, monitorCreativeMaxCalls-calls)
 		calls += used
 		if err != nil {
 			slog.WarnContext(ctx, "linkedin monitor: creative counts were not read; these ACTIVE campaigns get no \"No ad creatives\" check",
@@ -135,20 +139,22 @@ func (c *Client) FillCreativeCounts(ctx context.Context, accountID string, rows 
 		for j, i := range chunk {
 			n := counts[ids[j]]
 			rows[i].CreativeCount = &n
+			rows[i].CreativeReview = summarizeCreativeReview(reviews[ids[j]])
 		}
 	}
 }
 
 // countCreativesByCampaign walks the creatives finder for campaignIDs (each a validated campaign
 // id) and returns how many distinct creatives each holds, a campaign with none absent from the
-// map, and the calls it spent. It spends at most budget calls.
+// map, each campaign's creatives' review and serving status read from the same elements (#874;
+// see creativeStatus), and the calls it spent. It spends at most budget calls.
 //
 // Only a complete, trusted enumeration counts, because a campaign is reported as having no
 // creatives by its ABSENCE: every page must pass identityjson and carry its metadata block, every
 // element must carry a usable creative id and name one of the campaigns asked for, and the cursor
 // must end within the budget without repeating. Anything else is an error, which leaves every
 // campaign in the chunk unknown.
-func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string, campaignIDs []string, budget int) (map[string]int, int, error) {
+func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string, campaignIDs []string, budget int) (map[string]int, map[string][]model.LinkedInCreativeStatus, int, error) {
 	const campaignPrefix = "urn:li:sponsoredCampaign:"
 	asked := make(map[string]struct{}, len(campaignIDs))
 	urns := make([]string, len(campaignIDs))
@@ -158,13 +164,14 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 	}
 	path := "adAccounts/" + accountID + "/creatives"
 	counts := make(map[string]int)
+	reviews := make(map[string][]model.LinkedInCreativeStatus)
 	creativeCampaign := make(map[string]string)
 	seenTokens := make(map[string]struct{})
 	pageToken := ""
 	calls := 0
 	for {
 		if calls >= budget {
-			return nil, calls, fmt.Errorf("count creatives: %w: %d calls were left of the %d one monitor read allows", errCreativeCallBudget, budget, monitorCreativeMaxCalls)
+			return nil, nil, calls, fmt.Errorf("count creatives: %w: %d calls were left of the %d one monitor read allows", errCreativeCallBudget, budget, monitorCreativeMaxCalls)
 		}
 		// The same finder and parameters as queryCreativeURNs, with several campaigns in the
 		// List(): "campaigns" is in preEncodedParams, so the encoded URNs and the commas between
@@ -180,53 +187,56 @@ func (c *Client) countCreativesByCampaign(ctx context.Context, accountID string,
 		calls++
 		var page json.RawMessage
 		if err := c.doMonitorGET(ctx, path, params, &page); err != nil {
-			return nil, calls, fmt.Errorf("count creatives: %w", err)
+			return nil, nil, calls, fmt.Errorf("count creatives: %w", err)
 		}
 		if err := identityjson.Check(page); err != nil {
-			return nil, calls, fmt.Errorf("%w: %w", untrustedListing("the response repeats a key"), err)
+			return nil, nil, calls, fmt.Errorf("%w: %w", untrustedListing("the response repeats a key"), err)
 		}
 		var resp struct {
 			// The id fields are responseElement's, so creativeURN reads the id from whichever
 			// form the finder returned it in, as queryCreativeURNs does.
 			Elements *[]struct {
 				responseElement
+				creativeReviewFields
 				Campaign string `json:"campaign"`
 			} `json:"elements"`
 			Metadata *linkedInMetadata `json:"metadata"`
 		}
 		if err := json.Unmarshal(page, &resp); err != nil {
-			return nil, calls, untrustedListing("response is not a creatives page of the expected shape")
+			return nil, nil, calls, untrustedListing("response is not a creatives page of the expected shape")
 		}
 		if resp.Elements == nil {
-			return nil, calls, untrustedListing("response has no elements field")
+			return nil, nil, calls, untrustedListing("response has no elements field")
 		}
 		for _, el := range *resp.Elements {
 			creative := creativeURN(el.responseElement)
 			if creative == "" {
-				return nil, calls, untrustedListing("an element has no usable creative id")
+				return nil, nil, calls, untrustedListing("an element has no usable creative id")
 			}
 			campaignID, ok := strings.CutPrefix(strings.TrimSpace(el.Campaign), campaignPrefix)
 			if _, wanted := asked[campaignID]; !ok || !wanted {
-				return nil, calls, untrustedListing("creative " + creative + " names no campaign this read asked for")
+				return nil, nil, calls, untrustedListing("creative " + creative + " names no campaign this read asked for")
 			}
 			if prev, dup := creativeCampaign[creative]; dup {
 				if prev != campaignID {
-					return nil, calls, untrustedListing("creative " + creative + " is listed under two campaigns")
+					return nil, nil, calls, untrustedListing("creative " + creative + " is listed under two campaigns")
 				}
 				continue
 			}
 			creativeCampaign[creative] = campaignID
 			counts[campaignID]++
+			reviews[campaignID] = append(reviews[campaignID],
+				creativeStatus(strings.TrimPrefix(creative, "urn:li:sponsoredCreative:"), el.creativeReviewFields))
 		}
 		if resp.Metadata == nil {
-			return nil, calls, untrustedListing("response has no metadata; cannot confirm every creative was enumerated")
+			return nil, nil, calls, untrustedListing("response has no metadata; cannot confirm every creative was enumerated")
 		}
 		next := resp.Metadata.NextPageToken
 		if next == "" {
-			return counts, calls, nil
+			return counts, reviews, calls, nil
 		}
 		if _, dup := seenTokens[next]; dup {
-			return nil, calls, untrustedListing("the listing did not terminate (repeated page cursor)")
+			return nil, nil, calls, untrustedListing("the listing did not terminate (repeated page cursor)")
 		}
 		seenTokens[next] = struct{}{}
 		pageToken = next
