@@ -29,7 +29,7 @@ import (
 // and int64 precision, a decimal with a trailing zero, an explicit null, a nested object and an
 // unknown member holding HTML-significant characters.
 func redditTargetingBody(keywords string) string {
-	return `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":` + redditTargetingObject(keywords) + `}}`
+	return `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":` + redditTargetingObject(keywords) + `}}`
 }
 
 func redditTargetingObject(keywords string) string {
@@ -155,11 +155,11 @@ func TestReddit_ReadKeywordTargeting_RefusesWhatItCannotProve(t *testing.T) {
 		name string
 		get  kwtReply
 	}{
-		{"ad group of another campaign", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_other","targeting":{"keywords":["a"]}}}`}},
-		{"campaign not reported", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"keywords":["a"]}}}`}},
+		{"ad group of another campaign", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_other","targeting":{"keywords":["a"]}}}`}},
+		{"campaign not reported", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","targeting":{"keywords":["a"]}}}`}},
 		{"ad group gone", kwtReply{http.StatusNotFound, `{}`}},
-		{"no targeting", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c"}}`}},
-		{"keywords not a string list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":[1,2]}}}`}},
+		{"no targeting", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c"}}`}},
+		{"keywords not a string list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":{"keywords":[1,2]}}}`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -323,8 +323,8 @@ func TestReddit_RemoveKeywordTargeting_AmbiguityIsUnconfirmed(t *testing.T) {
 		{"5xx on the PATCH", kwtReply{http.StatusBadGateway, `{}`}, read},
 		{"re-read shows the keyword still there", kwtReply{http.StatusOK, `{}`}, read},
 		{"re-read shows another dimension moved", kwtReply{http.StatusOK, `{}`},
-			kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"keywords":["b"]}}}`}},
-		{"echo with another keyword list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"keywords":["a"]}}}`}, read},
+			kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"keywords":["b"]}}}`}},
+		{"echo with another keyword list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","targeting":{"keywords":["a"]}}}`}, read},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -360,7 +360,7 @@ func TestReddit_RemoveKeywordTargeting_UntrustworthyReadWritesNothing(t *testing
 		"duplicate data-level id":             strings.Replace(clean, `"id":"t5_ag"`, `"id":"t5_other","id":"t5_ag"`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
-			s := newRedditKWTStub(t, kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"keywords":["b"]}}}`}, kwtReply{http.StatusOK, body})
+			s := newRedditKWTStub(t, kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","targeting":{"keywords":["b"]}}}`}, kwtReply{http.StatusOK, body})
 			_, err := removeReddit(s, redditBudgetCampaign(), rev, "a")
 			if !errors.Is(err, domain.ErrKeywordTargetingUnaddressable) || !errors.Is(err, reddit.ErrTargetingUnreadable) {
 				t.Fatalf("want an unreadable-targeting refusal, got %v", err)
@@ -386,7 +386,7 @@ func TestRedditTargetingAdGroup_PicksTheKeywordAdGroup(t *testing.T) {
 	}{
 		{"one ad group, written before adGroups existed", `{"adGroupId":"t5_one"}`, "t5_one"},
 		{"one recorded ad group", `{"adGroupId":"t5_one","adGroups":[{"id":"t5_one"}]}`, "t5_one"},
-		{"subreddit and keyword ad groups", `{"adGroupId":"t5_c","adGroups":[{"id":"t5_c","targeting":"communities"},{"id":"t5_k","targeting":"keywords"}]}`, "t5_k"},
+		{"subreddit and keyword ad groups", `{"adGroupId":"t5_c","adGroups":[{"id":"t5_c","ad_account_id":"t2_acct","targeting":"communities"},{"id":"t5_k","ad_account_id":"t2_acct","targeting":"keywords"}]}`, "t5_k"},
 		{"several with no keyword ad group", `{"adGroupId":"t5_a","adGroups":[{"id":"t5_a"},{"id":"t5_b","targeting":"communities"}]}`, ""},
 	}
 	for _, tc := range cases {

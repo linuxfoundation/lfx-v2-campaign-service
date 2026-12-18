@@ -266,7 +266,14 @@ func TestAdopters_FoundCampaignIsBoundWithProvenanceOnly(t *testing.T) {
 			if perr := d.ToggleStatus(context.Background(), "cncf", tc.provider, row, model.CampaignRunPaused); perr != nil {
 				t.Fatalf("PAUSE on an adopted row: %v", perr)
 			}
-			mutations := stub.apiRequests()[before:]
+			// GETs are not mutations: Reddit's toggle reads the campaign first to confirm it is in the
+			// connection's account (cs#800).
+			var mutations []string
+			for _, r := range stub.apiRequests()[before:] {
+				if !strings.HasPrefix(r, "GET ") {
+					mutations = append(mutations, r)
+				}
+			}
 			if len(mutations) != 1 {
 				t.Errorf("PAUSE sent %q, want exactly one campaign-level mutation", mutations)
 			}

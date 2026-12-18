@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -46,8 +45,9 @@ import (
 // divergence.
 //
 // PROVENANCE. Unknown provenance fails closed before any credential is resolved (409); a recorded
-// account that differs from the connection's is a mismatch (409). The read is account-scoped by
-// its path; an ad_account_id in the answer that names a different account is refused with
+// account that differs from the connection's is a mismatch (409). The read is top-level
+// (/campaigns/{id}, cs#800), so the client refuses a campaign not reported under the connection's
+// account; one reported under a different account is mapped here to
 // ErrCampaignUpstreamIdentityMismatch (409) — the connection already IS the recorded account, so
 // the remedy is to re-dispatch, not to reconnect.
 func (d *RedditDispatcher) ReadSettings(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignSettingsReadback, error) {
@@ -70,14 +70,14 @@ func (d *RedditDispatcher) ReadSettings(ctx context.Context, projectID string, p
 			return nil, res.systemScoped(fmt.Errorf("%w: %w: read reddit campaign settings: the connection's ad account id cannot address a reddit request: %w",
 				domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, err))
 		}
+		if mismatch := redditForeignAccount(err); mismatch != nil {
+			return nil, fmt.Errorf("read reddit campaign settings: campaign %s is reported under ad account %s, not the connection's account %s: %w",
+				campaign.PlatformCampaignID, mismatch.Reported, client.AccountID(), domain.ErrCampaignUpstreamIdentityMismatch)
+		}
 		return nil, fmt.Errorf("read reddit campaign settings: %w", err)
 	}
 	if settings == nil {
 		return nil, fmt.Errorf("%w: reddit campaign %s", domain.ErrPlatformCampaignAbsent, campaign.PlatformCampaignID)
-	}
-	if settings.AdAccountID != "" && settings.AdAccountID != strings.TrimSpace(client.AccountID()) {
-		return nil, fmt.Errorf("read reddit campaign settings: campaign %s is reported under ad account %s, not the connection's account %s: %w",
-			campaign.PlatformCampaignID, settings.AdAccountID, client.AccountID(), domain.ErrCampaignUpstreamIdentityMismatch)
 	}
 
 	rec := recordedSettings(campaign)

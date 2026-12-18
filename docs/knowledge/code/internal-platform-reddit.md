@@ -367,6 +367,48 @@ before its POST so a partial names it; `AdGroupID`/`AdGroupName` are the first, 
 of a split create, and `VariantAds` the first ad group's variant outcomes. Readers: see the status
 toggle below and the keyword and bid levers in `internal/dispatch`.
 
+## Single-entity paths and the account check (cs#800)
+
+Reddit Ads API v3 serves ONE campaign, ad group or ad only at the top level —
+`GET`/`PATCH /campaigns/{id}`, `/ad_groups/{id}`, `/ads/{id}` (Reddit's reference:
+`ads-api.reddit.com/docs/v3/api/get-campaign`, `/update-campaign`, `/update-ad-group`). Only
+collection create and list are account-scoped (`POST`/`GET /ad_accounts/{account}/campaigns`,
+`/ad_groups`, `/ads`, and `/reports`). Every single-entity call here used to address
+`/ad_accounts/{account}/{entity}/{id}`, which answered 404 in prod on 15 Dec 2026 (the settings
+read of an LFX-created campaign, cs#800) — so the settings readback, budget and bid edits,
+keyword targeting, adoption, and pause/resume (which since cs#806 walks every ad group) could not
+work.
+
+`entity_account.go` holds the replacement. `entityPath` builds `/{entity}/{id}` behind the same
+letters/digits/underscores guard (the connection's account id is still validated: it is what the
+answer is checked against). With no account segment in the path, ownership is CHECKED instead of
+implied, and fails closed:
+
+- **Reads** (`GetCampaignSettings`, `GetCampaignBudget`, `GetCampaign`, `GetAdGroupBid`,
+  `GetAdGroupTargeting`) refuse an entity whose `ad_account_id` is not exactly the connection's
+  account — another account, or none reported — with an `EntityAccountError`
+  (`errors.Is(err, ErrEntityAccountMismatch)`; `Reported` is `""` when none was). The Reddit
+  dispatchers map a REPORTED foreign account to the same domain errors their old "compared when
+  reported" checks returned (`ErrCampaignAccountMismatch` for budget, bid and adoption,
+  `ErrCampaignUpstreamIdentityMismatch` for the settings readback); an unreported one is an
+  ordinary read failure.
+- **Writes** (`UpdateCampaignBudget`, `UpdateAdGroupBid`, and `updateEntityStatus`, which every
+  status toggle goes through) first make an ownership read (`verifyEntityAccount`:
+  `GET /{entity}/{id}`, id echoed, `ad_account_id` the connection's) and send nothing unless it
+  passes. A failed ownership read — even a 5xx or transport failure — is a `preWriteReadError`,
+  which `IsOutcomeUnconfirmed` reports as DEFINITE: no write was sent. On the pause cascade a
+  child's failed ownership read after the campaign was paused is still a `partialCascadeError`
+  (unconfirmed), as any child failure there is. The budget and bid 2xx echoes are also checked for
+  a foreign `ad_account_id` (UNCONFIRMED). The keyword-targeting writes
+  (`RemoveAdGroupKeywords`, `AddAdGroupExcludedKeywords`) make no read of their own: they refuse
+  any `base` that `GetAdGroupTargeting` did not produce for the same ad group, and that read
+  already checked the account.
+
+Cost: every write is one extra GET; a pause of a campaign with N ad groups and M ads makes
+2·(1+N+M) requests. **Not yet run against the live API**: that a top-level single-entity read
+reports `ad_account_id` (Reddit's v3 Campaign, AdGroup and Ad objects carry it); if one does not,
+the read and the write are refused rather than trusted.
+
 ## Campaign status toggle
 
 `UpdateCampaignAndChildrenStatus(ctx, campaignID, adGroupID, adID, status)` pauses/resumes a
@@ -443,7 +485,7 @@ Both ids are checked with the letters/digits/underscores guard before interpolat
 (`ErrInvalidAccountID` / `ErrInvalidCampaignID`), so no request is built for an unsafe id.
 
 **Confidence.** Verified in this repo: the budget's location and units (the create body), the
-`/ad_accounts/{id}/campaigns/{id}` PATCH resource (the toggle), and `goal_value` in micros (the
+`/campaigns/{id}` PATCH resource (the toggle; top-level since cs#800), and `goal_value` in micros (the
 create body and the monitor read's `goal_value/1e6`). **Not verified against a live account or
 the published spec** (Reddit's OpenAPI document could not be fetched from this environment): the
 single-campaign GET on that path, whether it reports `is_campaign_budget_optimization` and
@@ -465,8 +507,9 @@ recognize.
 - `BidMicros(amount)` — positive, finite, at most `redditMaxBid` (1,000,000), rounded like
   `BudgetMicros`, refused if it rounds to zero; refusals are `ErrBidAmountInvalid` with a sentence
   (`BidAmountReason`).
-- `GetAdGroupBid(ctx, adGroupID)` — `GET /ad_accounts/{account}/ad_groups/{id}`; a pure read; 404
-  → `(nil, nil)`; an answer for another ad group is an error; an id that cannot address a path is
+- `GetAdGroupBid(ctx, adGroupID)` — `GET /ad_groups/{id}` (top-level, cs#800); a pure read; 404
+  → `(nil, nil)`; an answer for another ad group, or for an ad group not reported under the
+  connection's account, is an error; an id that cannot address a path is
   `ErrInvalidAdGroupID` before any request.
 - `UpdateAdGroupBid(ctx, adGroupID, micros)` — PATCH of the same path naming ONLY `bid_value`
   (never `bid_strategy`/`bid_type`), with `UpdateCampaignBudget`'s 429-retry and echo checks
@@ -838,7 +881,7 @@ ads-api.reddit.com refuses automated fetches); it has not been exercised against
   `FingerprintExceptExcluded()` fingerprints every other member, for the dispatcher's post-write
   comparison.
 - **Request shape.** `AddAdGroupExcludedKeywords(ctx, adGroupID, base, add)` sends one
-  `PATCH /ad_accounts/{account}/ad_groups/{id}` with `{"data":{"targeting":{...}}}`: every member of
+  `PATCH /ad_groups/{id}` with `{"data":{"targeting":{...}}}`: every member of
   `base` byte for byte, and `excluded_keywords` as the elements already read (a `null` kept) with
   the new strings appended. The body is encoded with HTML escaping off and sent pre-encoded, as the
   keyword removal's is.
@@ -869,7 +912,7 @@ the read sent).
 ## Adoption read (`campaign_lookup.go`, LFXV2-2665)
 
 `GetCampaign` is the read `RedditDispatcher.LookupCampaign` makes to adopt an existing campaign:
-one `GET /ad_accounts/{account}/campaigns/{id}` — the resource the budget read and the toggle
+one `GET /campaigns/{id}` (top-level, cs#800) — the resource the budget read and the toggle
 address — through `request()`, so a 429 is retried and an exhausted one is an error.
 `ValidateCampaignID` (letters/digits/underscore, ≤64, no padding) runs first and returns
 `ErrInvalidCampaignID` with no request. A `configured_status` of `DELETED` or `ARCHIVED` is
@@ -879,13 +922,15 @@ an inaccessible or revoked account 404s the campaign path the same way, so any o
 confirming read (404, 401/403, 5xx, throttle, a body naming another account) is an error. The
 confirming read is made only after a campaign 404; `ACTIVE`/`PAUSED` is a ref; any other status, a missing name, an id echo that
 differs, an empty `data`, a 401/403, and a body `identityjson.Check` refuses or that does not decode
-are errors. The read is path-scoped; `ad_account_id` is returned when present for the dispatcher to
-compare, and an unreported one is left to the path scoping.
+are errors. The path no longer scopes the read (cs#800), so `ad_account_id` must be reported and
+be the connection's account: a foreign or unreported one is an `EntityAccountError`, and the
+dispatcher maps a foreign one to `ErrCampaignAccountMismatch`.
 
 ## Settings readback read (LFXV2-2665)
 
-`GetCampaignSettings` (`campaign_settings.go`) reads the campaign at the same account-scoped
-path the budget read, adoption read and toggle use — name, `configured_status`, `goal_type`,
+`GetCampaignSettings` (`campaign_settings.go`) reads the campaign at the same top-level
+path (`GET /campaigns/{id}`, cs#800) the budget read, adoption read and toggle use, and refuses a
+campaign not reported under the connection's account — name, `configured_status`, `goal_type`,
 `goal_value`, `is_campaign_budget_optimization`, `start_time`, `end_time`, `bid_strategy`,
 `ad_account_id` — with `identityjson.Check` over the RAW body and a strict id echo. No ad group
 is read: the create path puts everything the readback compares on the campaign. A 404 is

@@ -25,7 +25,8 @@ import (
 type CampaignSettings struct {
 	// CampaignID is the id Reddit ECHOED, already checked against the requested one.
 	CampaignID string
-	// AdAccountID is the account Reddit reports the campaign under, "" when not reported.
+	// AdAccountID is the account Reddit reports the campaign under — always the connection's
+	// account: the read refuses any other answer.
 	AdAccountID      string
 	Name             *string
 	ConfiguredStatus *string
@@ -56,11 +57,15 @@ type campaignSettingsWire struct {
 	BidStrategy      *string         `json:"bid_strategy"`
 }
 
-// GetCampaignSettings reads one campaign via GET /ad_accounts/{accountID}/campaigns/{id} — the
-// SAME account-scoped resource the budget read, the adoption read and the status toggle address.
-// It is a PURE READ, retried on 429 like every request() GET, so every failure is definite.
+// GetCampaignSettings reads one campaign via GET /campaigns/{id} — the top-level path Reddit
+// serves a single campaign at (cs#800), the SAME resource the budget read, the adoption read and
+// the status toggle address. It is a PURE READ, retried on 429 like every request() GET, so every
+// failure is definite.
 //
-//   - a 404 → (nil, nil): Reddit answered and holds no such campaign in this account.
+//   - a 404 → (nil, nil): Reddit answered and holds no such campaign.
+//   - a campaign not reported under the connection's ad account (another account, or no
+//     ad_account_id) → an EntityAccountError: the path no longer scopes the read, so this is
+//     what keeps a wrong id from reading another account's campaign.
 //   - anything unusable → an error: a transport failure, a 5xx, an exhausted 429, a 401/403, a
 //     body identityjson refuses (checked over the RAW body, as the adoption read does, so a
 //     duplicated "data" or id key cannot be resolved last-wins), a body that does not decode, an
@@ -96,6 +101,9 @@ func (c *Client) GetCampaignSettings(ctx context.Context, campaignID string) (*C
 	}
 	if wire.ID == nil || *wire.ID != campaignID {
 		return nil, fmt.Errorf("reddit campaign settings read for %s: the response does not describe the requested campaign, so nothing in it can be trusted", campaignID)
+	}
+	if err := c.checkEntityAccount(entityCampaigns, campaignID, wire.AdAccountID); err != nil {
+		return nil, fmt.Errorf("reddit campaign settings read for %s: %w", campaignID, err)
 	}
 	out := &CampaignSettings{
 		CampaignID:                 campaignID,

@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-const targetingAdGroup = `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"geolocations":["US"],"expand_targeting":true,"keywords":["a","b"]}}}`
+const targetingAdGroup = `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"geolocations":["US"],"expand_targeting":true,"keywords":["a","b"]}}}`
 
 func TestGetAdGroupTargeting_ReadsKeywordsAndARevisionIndependentOfMemberOrder(t *testing.T) {
 	c, seen := budgetTestClient(t, http.StatusOK, targetingAdGroup)
@@ -24,15 +24,15 @@ func TestGetAdGroupTargeting_ReadsKeywordsAndARevisionIndependentOfMemberOrder(t
 	if got.CampaignID != "t3_c" || len(got.Keywords) != 2 || got.Keywords[0] != "a" || got.Keywords[1] != "b" {
 		t.Fatalf("unexpected shape: %+v", got)
 	}
-	if reqs := seen(); len(reqs) != 1 || !strings.HasPrefix(reqs[0], "GET /api/v3/ad_accounts/t2_test/ad_groups/t5_ag") {
+	if reqs := seen(); len(reqs) != 1 || !strings.HasPrefix(reqs[0], "GET /api/v3/ad_groups/t5_ag") {
 		t.Errorf("want one GET of the ad group, got %v", reqs)
 	}
-	reordered, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a","b"],"expand_targeting":true,"geolocations":["US"]}}}`)
+	reordered, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a","b"],"expand_targeting":true,"geolocations":["US"]}}}`)
 	got2, err := reordered.GetAdGroupTargeting(context.Background(), "t5_ag")
 	if err != nil || got2.Revision != got.Revision {
 		t.Errorf("the same targeting in another member order must fingerprint the same: %q vs %q (%v)", got.Revision, got2.Revision, err)
 	}
-	changed, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"expand_targeting":true,"keywords":["a","b"]}}}`)
+	changed, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"expand_targeting":true,"keywords":["a","b"]}}}`)
 	got3, _ := changed.GetAdGroupTargeting(context.Background(), "t5_ag")
 	if got3 == nil || got3.Revision == got.Revision {
 		t.Error("a change outside keywords must change the revision")
@@ -41,7 +41,7 @@ func TestGetAdGroupTargeting_ReadsKeywordsAndARevisionIndependentOfMemberOrder(t
 
 func TestGetAdGroupTargeting_Shapes(t *testing.T) {
 	t.Run("absent keywords is an empty list", func(t *testing.T) {
-		c, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"geolocations":["US"]}}}`)
+		c, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"geolocations":["US"]}}}`)
 		got, err := c.GetAdGroupTargeting(context.Background(), "t5_ag")
 		if err != nil || got.Keywords == nil || len(got.Keywords) != 0 {
 			t.Fatalf("want an empty list, got %+v, %v", got, err)
@@ -55,11 +55,11 @@ func TestGetAdGroupTargeting_Shapes(t *testing.T) {
 		}
 	})
 	for _, body := range []string{
-		`{"data":{"id":"t5_ag","campaign_id":"t3_c"}}`,
-		`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":null}}`,
-		`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":["x"]}}`,
-		`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":"a"}}}`,
-		`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":[{"k":"a"}]}}}`,
+		`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c"}}`,
+		`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":null}}`,
+		`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":["x"]}}`,
+		`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":"a"}}}`,
+		`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":[{"k":"a"}]}}}`,
 	} {
 		c, _ := budgetTestClient(t, http.StatusOK, body)
 		if _, err := c.GetAdGroupTargeting(context.Background(), "t5_ag"); !errors.Is(err, ErrTargetingUnreadable) {
@@ -90,7 +90,7 @@ func readTargeting(t *testing.T) *AdGroupTargeting {
 const richTargeting = `{"geolocations":["US"],"bid_cap":12345678901234567890,"ratio":1.10,"interests":null,"geo":{"include":[{"id":"US-CA","n":1}]},"x_unknown":"a<b&c","keywords":["a",null,"b"]}`
 
 func richAdGroup(targeting string) string {
-	return `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":` + targeting + `}}`
+	return `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":` + targeting + `}}`
 }
 
 func compactJSON(t *testing.T, raw []byte) string {
@@ -125,7 +125,7 @@ func TestRemoveAdGroupKeywords_RoundTripsEveryOtherMemberExactly(t *testing.T) {
 		t.Errorf("remaining = %q", remaining)
 	}
 	reqs := seen()
-	prefix := "PATCH /api/v3/ad_accounts/t2_test/ad_groups/t5_ag "
+	prefix := "PATCH /api/v3/ad_groups/t5_ag "
 	if len(reqs) != 1 || !strings.HasPrefix(reqs[0], prefix) {
 		t.Fatalf("want one PATCH of the ad group, got %v", reqs)
 	}
@@ -227,8 +227,8 @@ func TestRemoveAdGroupKeywords_Classification(t *testing.T) {
 		{"5xx", http.StatusBadGateway, `{}`, true},
 		{"definite 400", http.StatusBadRequest, `{"error":{}}`, false},
 		{"echo of another ad group", http.StatusOK, `{"data":{"id":"t5_x"}}`, true},
-		{"echo of another keyword list", http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"keywords":["a","b"]}}}`, true},
-		{"echo of the same keywords in another order", http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"keywords":["b"]}}}`, false},
+		{"echo of another keyword list", http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_test","targeting":{"keywords":["a","b"]}}}`, true},
+		{"echo of the same keywords in another order", http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_test","targeting":{"keywords":["b"]}}}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := budgetTestClient(t, tc.status, tc.body)
@@ -272,11 +272,11 @@ func TestRemoveAdGroupKeywords_429IsUnconfirmedAndNotRetried(t *testing.T) {
 // group id would PATCH a targeting the bytes never unambiguously said.
 func TestGetAdGroupTargeting_RefusesAnUntrustworthyBody(t *testing.T) {
 	for name, body := range map[string]string{
-		"duplicate keywords inside targeting": `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["z"],"keywords":["a","b"]}}}`,
-		"duplicate data-level id":             `{"data":{"id":"t5_other","id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a","b"]}}}`,
-		"duplicate data-level campaign_id":    `{"data":{"id":"t5_ag","campaign_id":"t3_other","campaign_id":"t3_c","targeting":{"keywords":["a","b"]}}}`,
-		"unpaired surrogate escape":           `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["\uD800","b"]}}}`,
-		"invalid UTF-8":                       "{\"data\":{\"id\":\"t5_ag\",\"campaign_id\":\"t3_c\",\"targeting\":{\"keywords\":[\"a\xff\",\"b\"]}}}",
+		"duplicate keywords inside targeting": `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["z"],"keywords":["a","b"]}}}`,
+		"duplicate data-level id":             `{"data":{"id":"t5_other","id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a","b"]}}}`,
+		"duplicate data-level campaign_id":    `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_other","campaign_id":"t3_c","targeting":{"keywords":["a","b"]}}}`,
+		"unpaired surrogate escape":           `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["\uD800","b"]}}}`,
+		"invalid UTF-8":                       "{\"data\":{\"id\":\"t5_ag\",\"ad_account_id\":\"t2_test\",\"campaign_id\":\"t3_c\",\"targeting\":{\"keywords\":[\"a\xff\",\"b\"]}}}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, _ := budgetTestClient(t, http.StatusOK, body)

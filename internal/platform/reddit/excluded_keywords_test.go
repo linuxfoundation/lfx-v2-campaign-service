@@ -17,11 +17,11 @@ func TestExcludedKeywords_Shapes(t *testing.T) {
 		want []string
 		bad  bool
 	}{
-		{`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"]}}}`, []string{}, false},
-		{`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":null}}}`, []string{}, false},
-		{`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":["x",null,"y"]}}}`, []string{"x", "y"}, false},
-		{`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":"x"}}}`, nil, true},
-		{`{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":[1]}}}`, nil, true},
+		{`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"]}}}`, []string{}, false},
+		{`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":null}}}`, []string{}, false},
+		{`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":["x",null,"y"]}}}`, []string{"x", "y"}, false},
+		{`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":"x"}}}`, nil, true},
+		{`{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":[1]}}}`, nil, true},
 	} {
 		c, _ := budgetTestClient(t, http.StatusOK, tc.body)
 		got, err := c.GetAdGroupTargeting(context.Background(), "t5_ag")
@@ -48,15 +48,15 @@ func TestAddAdGroupExcludedKeywords_RefusesBeforeAnyRequest(t *testing.T) {
 	for i := range many {
 		many[i] = fmt.Sprintf("%q", fmt.Sprintf("k%d", i))
 	}
-	full := `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":[` + strings.Join(many, ",") + `]}}}`
+	full := `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":[` + strings.Join(many, ",") + `]}}}`
 	for _, tc := range []struct {
 		name, body string
 		add        []string
 	}{
 		{"nothing to add", targetingAdGroup, nil},
-		{"already excluded", `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":["x"]}}}`, []string{"x"}},
+		{"already excluded", `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":["x"]}}}`, []string{"x"}},
 		{"over reddit's 2000", full, []string{"new"}},
-		{"null elements count toward reddit's 2000", `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":[` + strings.Join(many[:MaxExcludedKeywords-1], ",") + `,null]}}}`, []string{"new"}},
+		{"null elements count toward reddit's 2000", `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a"],"excluded_keywords":[` + strings.Join(many[:MaxExcludedKeywords-1], ",") + `,null]}}}`, []string{"new"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, seen := budgetTestClient(t, http.StatusOK, tc.body)

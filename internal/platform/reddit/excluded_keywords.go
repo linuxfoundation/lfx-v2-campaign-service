@@ -67,7 +67,7 @@ func (t *AdGroupTargeting) FingerprintExceptExcluded() (string, error) {
 }
 
 // AddAdGroupExcludedKeywords writes base's targeting back with add appended to
-// `excluded_keywords`, via PATCH /ad_accounts/{account}/ad_groups/{id} with
+// `excluded_keywords`, via PATCH /ad_groups/{id} with
 // {"data":{"targeting":{...}}}, and returns the excluded keywords the write leaves. Every other
 // targeting member, and every excluded element already there (a null one included), is sent
 // exactly as base read it. base MUST be the read of this same ad group the caller validated, and

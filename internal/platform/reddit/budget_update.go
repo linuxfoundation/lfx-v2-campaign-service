@@ -33,7 +33,8 @@ const (
 // spend is governed per ad group and the campaign's goal is not the budget a caller is changing.
 type CampaignBudget struct {
 	CampaignID string
-	// AdAccountID is the account Reddit reports the campaign under, "" when not reported.
+	// AdAccountID is the account Reddit reports the campaign under — always the connection's
+	// account: the read refuses any other answer.
 	AdAccountID string
 	// GoalType is the raw goal_type; "" when not reported.
 	GoalType string
@@ -101,19 +102,13 @@ func formatBudgetAmount(amount float64) string {
 	return strconv.FormatFloat(amount, 'f', -1, 64)
 }
 
-// campaignBudgetPath validates both interpolated ids with the letters/digits/underscores guard
-// the status toggle uses and returns the campaign's resource path — the SAME path
-// updateEntityStatus PATCHes, so the budget write addresses exactly the entity the toggle does.
+// campaignBudgetPath validates the connection's account id and the campaign id with the
+// letters/digits/underscores guard the status toggle uses and returns the campaign's top-level
+// path, /campaigns/{id} (cs#800) — the SAME path updateEntityStatus PATCHes, so the budget write
+// addresses exactly the entity the toggle does. The account is not in the path; every caller
+// checks the campaign's ad_account_id instead (checkEntityAccount / verifyEntityAccount).
 func (c *Client) campaignBudgetPath(campaignID string) (string, string, error) {
-	accountID := strings.TrimSpace(c.account.AccountID)
-	campaignID = strings.TrimSpace(campaignID)
-	if accountID == "" || !accountIDRe.MatchString(accountID) {
-		return "", "", fmt.Errorf("reddit: campaign budget: %w", ErrInvalidAccountID)
-	}
-	if campaignID == "" || !accountIDRe.MatchString(campaignID) {
-		return "", "", fmt.Errorf("reddit: campaign budget: %w", ErrInvalidCampaignID)
-	}
-	return "/ad_accounts/" + accountID + "/campaigns/" + campaignID, campaignID, nil
+	return c.entityPath("campaign budget", entityCampaigns, campaignID, ErrInvalidCampaignID)
 }
 
 // campaignBudgetWire is the subset of a Reddit campaign this path reads. goal_value is kept raw
@@ -134,7 +129,7 @@ type campaignBudgetWire struct {
 }
 
 // GetCampaignBudget reads one campaign's live budget state via
-// GET /ad_accounts/{accountID}/campaigns/{campaignID}. It is a PURE READ: its failure is always
+// GET /campaigns/{campaignID}. It is a PURE READ: its failure is always
 // definite and a caller must not classify it as an unconfirmed write.
 //
 // A 404 is reported as (nil, nil) — Reddit answered and holds no such campaign. A 2xx describing
@@ -165,6 +160,9 @@ func (c *Client) GetCampaignBudget(ctx context.Context, campaignID string) (*Cam
 			got = "no campaign id"
 		}
 		return nil, fmt.Errorf("reddit: read campaign %s budget returned %s instead", campaignID, got)
+	}
+	if err := c.checkEntityAccount(entityCampaigns, campaignID, wire.AdAccountID); err != nil {
+		return nil, fmt.Errorf("reddit: read campaign %s budget: %w", campaignID, err)
 	}
 	out := &CampaignBudget{
 		CampaignID:                 campaignID,
@@ -200,7 +198,9 @@ func parseGoalValue(raw json.RawMessage) (*int64, bool) {
 }
 
 // UpdateCampaignBudget sets an existing campaign's goal_value via
-// PATCH /ad_accounts/{accountID}/campaigns/{campaignID} with {"data":{"goal_value": micros}}.
+// PATCH /campaigns/{campaignID} with {"data":{"goal_value": micros}}, after verifyEntityAccount
+// has confirmed the campaign is in the connection's ad account (a failed check sends nothing and
+// is definite).
 // It writes the AMOUNT only: goal_type is never sent, so the campaign's pacing is unchanged, and
 // no schedule field is sent, so the flight is unchanged. The caller is responsible for having
 // established that the campaign's budget lives on the campaign (CBO on) and that its goal type
@@ -232,6 +232,9 @@ func (c *Client) UpdateCampaignBudget(ctx context.Context, campaignID string, mi
 		// constraint, not which helper should have produced the value.
 		return &budgetAmountError{msg: fmt.Sprintf("budget %d micro-units is not a valid amount; it must be a positive number of micro-units", micros)}
 	}
+	if err := c.verifyEntityAccount(ctx, path, entityCampaigns, campaignID); err != nil {
+		return fmt.Errorf("reddit: update campaign %s goal_value to %d: %w", campaignID, micros, err)
+	}
 	body := map[string]any{"data": map[string]any{"goal_value": micros}}
 	resp, err := c.request(ctx, http.MethodPatch, path, body)
 	if err != nil {
@@ -249,6 +252,9 @@ func (c *Client) UpdateCampaignBudget(ctx context.Context, campaignID string, mi
 	}
 	if got := strings.TrimSpace(echo.ID); got != "" && got != campaignID {
 		return &transportError{Method: http.MethodPatch, Path: "campaign budget", Err: fmt.Errorf("budget update for campaign %s was acknowledged for campaign %s", campaignID, got)}
+	}
+	if got := strings.TrimSpace(echo.AdAccountID); got != "" && got != strings.TrimSpace(c.account.AccountID) {
+		return &transportError{Method: http.MethodPatch, Path: "campaign budget", Err: fmt.Errorf("budget update for campaign %s was acknowledged under another ad account", campaignID)}
 	}
 	if got, unparseable := parseGoalValue(echo.GoalValue); unparseable || (got != nil && *got != micros) {
 		return &transportError{Method: http.MethodPatch, Path: "campaign budget", Err: fmt.Errorf("budget update for campaign %s was acknowledged with a goal_value other than the %d micro-units sent", campaignID, micros)}

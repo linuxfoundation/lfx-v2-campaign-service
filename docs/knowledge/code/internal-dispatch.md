@@ -4265,7 +4265,7 @@ order is the safety argument:
    so a live non-Search campaign is refused DEFINITELY — `domain.ErrAdoptionCampaignTypeUnsupported`,
    409 — rather than read as absent), Meta
    `GET /{campaign_id}?fields=id,name,status,effective_status,account_id,objective,daily_budget,lifetime_budget,bid_strategy`,
-   Reddit `GET /ad_accounts/{account}/campaigns/{id}`, X `GET accounts/:account_id/campaigns/:id`.
+   Reddit `GET /campaigns/{id}` (top-level, cs#800; `ad_account_id` must be the connection's), X `GET accounts/:account_id/campaigns/:id`.
    Meta's campaign-only fields (`objective`, the budget fields, `bid_strategy`) are load-bearing:
    they make Graph refuse an ad set or ad id read through the same `GET /{id}`. Reddit and X run
    `identityjson.Check` over the RAW response body (`apiResponse.raw`), not the decoded `data`, so a

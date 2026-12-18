@@ -22,18 +22,35 @@ import (
 // status/body and records each request. The handler never calls t.Fatal.
 func budgetTestClient(t *testing.T, status int, body string, opts ...Option) (*Client, func() []string) {
 	t.Helper()
+	return stubTestClient(t, false, status, body, opts...)
+}
+
+// budgetWriteTestClient is budgetTestClient for a write: the ownership read the write makes first
+// (verifyEntityAccount) is answered by withOwnershipRead and not recorded, so every other request
+// is answered with status/body as before.
+func budgetWriteTestClient(t *testing.T, status int, body string, opts ...Option) (*Client, func() []string) {
+	t.Helper()
+	return stubTestClient(t, true, status, body, opts...)
+}
+
+func stubTestClient(t *testing.T, ownershipRead bool, status int, body string, opts ...Option) (*Client, func() []string) {
+	t.Helper()
 	var (
 		mu   sync.Mutex
 		seen []string
 	)
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		mu.Lock()
 		seen = append(seen, r.Method+" "+r.URL.Path+" "+string(b))
 		mu.Unlock()
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
+	})
+	if ownershipRead {
+		h = withOwnershipRead(h)
+	}
+	api := httptest.NewServer(h)
 	t.Cleanup(api.Close)
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -110,7 +127,7 @@ func TestGetCampaignBudget_ReadsTheCampaignsGoal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetCampaignBudget: %v", err)
 	}
-	if got := seen(); len(got) != 1 || got[0] != "GET /api/v3/ad_accounts/t2_test/campaigns/t3_camp " {
+	if got := seen(); len(got) != 1 || got[0] != "GET /api/v3/campaigns/t3_camp " {
 		t.Fatalf("requests = %q, want one GET of the campaign", got)
 	}
 	if b.GoalType != GoalTypeLifetimeSpend || b.GoalValueMicros == nil || *b.GoalValueMicros != 7_000_000 ||
@@ -160,11 +177,11 @@ func TestCampaignBudget_InvalidCampaignIDRefusedBeforeAnyRequest(t *testing.T) {
 }
 
 func TestUpdateCampaignBudget_PatchesExactlyGoalValue(t *testing.T) {
-	c, seen := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t3_camp","goal_value":42000000}}`)
+	c, seen := budgetWriteTestClient(t, http.StatusOK, `{"data":{"id":"t3_camp","goal_value":42000000}}`)
 	if err := c.UpdateCampaignBudget(context.Background(), "t3_camp", 42_000_000); err != nil {
 		t.Fatalf("UpdateCampaignBudget: %v", err)
 	}
-	want := `PATCH /api/v3/ad_accounts/t2_test/campaigns/t3_camp {"data":{"goal_value":42000000}}`
+	want := `PATCH /api/v3/campaigns/t3_camp {"data":{"goal_value":42000000}}`
 	if got := seen(); len(got) != 1 || got[0] != want {
 		t.Fatalf("requests = %q, want [%q]", got, want)
 	}
@@ -174,10 +191,10 @@ func TestUpdateCampaignBudget_PatchesExactlyGoalValue(t *testing.T) {
 // UNCONFIRMED, never a definite failure.
 func TestUpdateCampaignBudget_ExhaustedThrottleIsUnconfirmed(t *testing.T) {
 	var calls atomic.Int32
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	api := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
 		w.WriteHeader(http.StatusTooManyRequests)
-	}))
+	})))
 	t.Cleanup(api.Close)
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -228,7 +245,7 @@ func TestUpdateCampaignBudget_OutcomeClassification(t *testing.T) {
 			if tc.status == 0 {
 				c = budgetTimeoutClient(t)
 			} else {
-				c, _ = budgetTestClient(t, tc.status, tc.body)
+				c, _ = budgetWriteTestClient(t, tc.status, tc.body)
 			}
 			err := c.UpdateCampaignBudget(context.Background(), "t3_camp", 1_000_000)
 			if (err != nil) != tc.wantErr {
@@ -253,12 +270,12 @@ func TestUpdateCampaignBudget_OutcomeClassification(t *testing.T) {
 func budgetTimeoutClient(t *testing.T) *Client {
 	t.Helper()
 	release := make(chan struct{})
-	api := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	api := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 		case <-release:
 		}
-	}))
+	})))
 	t.Cleanup(api.Close)
 	t.Cleanup(func() { close(release) })
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

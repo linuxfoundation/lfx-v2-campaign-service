@@ -1507,6 +1507,12 @@ func IsOutcomeUnconfirmed(err error) bool {
 	if errors.As(err, &u) && u.Unconfirmed() {
 		return true
 	}
+	// A write that failed its ownership read (verifyEntityAccount) sent nothing, so the outcome
+	// is definite even when the read itself failed with a transport error or a 5xx.
+	var pre *preWriteReadError
+	if errors.As(err, &pre) {
+		return false
+	}
 	return createOutcomeAmbiguous(err)
 }
 
@@ -3415,7 +3421,7 @@ const (
 )
 
 // UpdateCampaignStatus sets an existing campaign's configured_status to ACTIVE or PAUSED
-// via PATCH /ad_accounts/{accountID}/campaigns/{campaignID} (the same envelope shape the
+// via PATCH /campaigns/{campaignID} (the same envelope shape the
 // create path uses: {"data": {"configured_status": ...}}).
 //
 // NOTE: this toggles the CAMPAIGN alone. Because CreateCampaign sets configured_status to
@@ -3545,9 +3551,10 @@ func (e *partialCascadeError) Unwrap() error { return e.err }
 // Unconfirmed marks the outcome as ambiguous-applied for IsOutcomeUnconfirmed.
 func (e *partialCascadeError) Unconfirmed() bool { return true }
 
-// updateEntityStatus PATCHes one entity's configured_status via
-// PATCH /ad_accounts/{accountID}/{entity}/{id} with the create path's envelope
-// ({"data": {"configured_status": ...}}). A PATCH is idempotent (setting PAUSED on an
+// updateEntityStatus PATCHes one entity's configured_status via PATCH /{entity}/{id} — the
+// top-level path, Reddit's only single-entity form (cs#800) — with the create path's envelope
+// ({"data": {"configured_status": ...}}), after verifyEntityAccount has confirmed the entity is
+// in the connection's ad account. A PATCH is idempotent (setting PAUSED on an
 // already-paused entity is a no-op), so a 429 IS retried by request(). Both ids are
 // interpolated into the path, so the account id is validated with the same accountIDRe guard
 // the create path uses and the entity id is validated with the letters/digits/underscores
@@ -3575,8 +3582,15 @@ func (c *Client) updateEntityStatus(ctx context.Context, entity, id, status stri
 	if status != StatusActive && status != StatusPaused {
 		return fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
 	}
+	// Top-level path (cs#800): Reddit serves a single entity only at /{entity}/{id}. The
+	// account is no longer in the path, so the entity's ownership is read and checked first,
+	// and nothing is sent unless it is the connection's account.
+	path := "/" + entity + "/" + id
+	if err := c.verifyEntityAccount(ctx, path, entity, id); err != nil {
+		return fmt.Errorf("reddit: update %s %s status to %s: %w", entity, id, status, err)
+	}
 	body := map[string]any{"data": map[string]any{"configured_status": status}}
-	if _, err := c.request(ctx, http.MethodPatch, "/ad_accounts/"+accountID+"/"+entity+"/"+id, body); err != nil {
+	if _, err := c.request(ctx, http.MethodPatch, path, body); err != nil {
 		return fmt.Errorf("reddit: update %s %s status to %s: %w", entity, id, status, err)
 	}
 	return nil

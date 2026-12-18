@@ -101,14 +101,14 @@ func (d *RedditDispatcher) WriteBid(ctx context.Context, projectID string, platf
 		if errors.Is(err, reddit.ErrInvalidCampaignID) {
 			return fmt.Errorf("write reddit campaign bid: the campaign row's platform campaign id cannot address a reddit request: %w: %w", err, domain.ErrBidUnwritable)
 		}
+		if mismatch := redditForeignAccount(err); mismatch != nil {
+			return fmt.Errorf("write reddit campaign bid: campaign %s is reported under ad account %s, not the connection's account %s: %w",
+				campaign.PlatformCampaignID, mismatch.Reported, client.AccountID(), domain.ErrCampaignAccountMismatch)
+		}
 		return fmt.Errorf("write reddit campaign bid: read campaign bid strategy: %w", err)
 	}
 	if camp == nil {
 		return fmt.Errorf("%w: reddit campaign %s", domain.ErrPlatformCampaignAbsent, campaign.PlatformCampaignID)
-	}
-	if camp.AdAccountID != "" && camp.AdAccountID != strings.TrimSpace(client.AccountID()) {
-		return fmt.Errorf("write reddit campaign bid: campaign %s is reported under ad account %s, not the connection's account %s: %w",
-			campaign.PlatformCampaignID, camp.AdAccountID, client.AccountID(), domain.ErrCampaignAccountMismatch)
 	}
 	switch {
 	case camp.CampaignBudgetOptimization == nil:
