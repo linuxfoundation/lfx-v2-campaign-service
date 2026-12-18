@@ -2518,6 +2518,22 @@ descriptions?: string[]         — Optional Responsive Search Ad descriptions (
                                   each, 2-4 after padding). Same rules as headlines: over 90 is
                                   refused, duplicates and entries past 4 are dropped, fewer than 2
                                   are padded, and each change is reported in the steps.
+headlinePins?:                  — OPTIONAL pins of responsive search ad lines to positions (G11,
+  {text, pinnedField}[]           #869), sent as each AdTextAsset's `pinnedField`. `text` names a
+descriptionPins?:                 headline (or description) by its exact text after trimming;
+  {text, pinnedField}[]           `pinnedField` is `HEADLINE_1`..`HEADLINE_3` for a headline pin and
+                                  `DESCRIPTION_1`..`DESCRIPTION_2` for a description pin
+                                  (case-insensitive). Several lines may share a position (Google
+                                  rotates them). REFUSED before anything is created: a pin naming no
+                                  line, a field of the wrong kind or any other value, one line pinned
+                                  to two positions, or pins that leave a position nothing can fill —
+                                  Google's rule that every position must be fillable by a line pinned
+                                  to it or by a distinct unpinned line (Responsive Search Ads guide),
+                                  so e.g. all three headlines pinned to `HEADLINE_1` is refused.
+                                  Omitted, no line is pinned and the ad is the bytes sent before.
+                                  SEARCH ONLY, refused on every other `channel`; dropped with the
+                                  campaign-level copy when every `adGroups` entry brings its own
+                                  `ads`, which take their own pins.
 
                                   WEIGHTED, not plain runes: matching Google Ads' own counting,
                                   CJK and full-width characters (Hangul, Kana, CJK ideographs,
@@ -2537,13 +2553,21 @@ path2?: string                    shown after the final URL's domain, as in `exa
                                   `adGroups[].ads[]` entry that sets neither path. Each ad's path is
                                   reported in the steps ("Ad display path: /kubecon"). SEARCH ONLY,
                                   REFUSED on every other `channel` before any request.
-keywords?: {text, matchType}[]  — OPTIONAL positive Search keyword criteria (GA-4), attached to the
+keywords?: {text, matchType,    — OPTIONAL positive Search keyword criteria (GA-4), attached to the
+  cpcBid?}[]
                                   ad group created above. `text` ≤80 runes; `matchType` one of EXACT,
                                   PHRASE, BROAD (case-insensitive). At most 20 entries; duplicates
                                   (same matchType+text) are silently deduped, but an empty text or
                                   unsupported matchType fails the job BEFORE any Google Ads request is
                                   made. Left empty/omitted, the ad group has no criteria and can never
                                   serve — supply at least one for a campaign that should actually run.
+
+                                  `cpcBid` (G8, #869) is the keyword's own manual max CPC, sent as the
+                                  criterion's `cpcBidMicros`, in whole units of the account currency
+                                  under the `cpcBid` rules below (0.01..100000; 0 or omitted bids the
+                                  ad group's bid, as before). REFUSED under any `biddingStrategy`
+                                  other than `manual-cpc`, on any `negativeKeywords` entry, and when
+                                  two entries that dedupe to one keyword name different bids.
 
                                   SEARCH ONLY, and REFUSED rather than ignored on every other
                                   `channel`: keyword criteria are attached only on the Search cascade,
@@ -3588,7 +3612,9 @@ adGroups?:                      — OPTIONAL multiple themed ad groups (LFXV2-26
    negativeKeywords?,             instead, Display takes its own list (`displayAdGroups`), and
    ads?: {headlines?,             Performance Max has no ad groups at all. At most 20 groups, at
           descriptions?,          most 3 ads per group.
-          path1?, path2?}[]}[]
+          path1?, path2?,
+          headlinePins?,          An ad's `headlinePins`/`descriptionPins` pin its own lines by the
+          descriptionPins?}[]}[]  campaign-level rules above and never inherit the campaign's pins.
                                   `negativeKeywords` (#473) are the group's OWN exclusions, attached as
                                   negative ad-group criteria in the same mutate as its keywords. They
                                   are added beside the campaign-level `negativeKeywords`, never

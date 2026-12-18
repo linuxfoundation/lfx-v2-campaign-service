@@ -43,9 +43,14 @@ const (
 // consumed by the ad group/ad cascade (adgroup_ad.go), which lands in the
 // next stacked PR (GA-3b) and is not yet merged into this branch.
 //
+// PinnedField fixes a responsive search ad line to one position (G11, #869; see ad_pins.go).
+// omitempty, so an unpinned line, and every asset of the other ad types, which never set it,
+// is the same bytes it was before the field existed.
+//
 //nolint:unused // GA-3b dependency explained above.
 type adTextAsset struct {
-	Text string `json:"text"`
+	Text        string `json:"text"`
+	PinnedField string `json:"pinnedField,omitempty"`
 }
 
 // textAssets wraps plain strings as the {"text": ...} shape RSA headlines/
