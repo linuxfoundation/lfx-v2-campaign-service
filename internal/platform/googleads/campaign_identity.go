@@ -40,9 +40,14 @@ import (
 //   - The label step can fail after the campaign exists. The create then returns the campaign as
 //     a partial (campaign_created_setup_incomplete), and a later create of the same brief and slot
 //     recognises the unlabelled campaign as its own when the account holds this slot's label
-//     attached to NO campaign and the campaign carries no LFX label: only an attempt of this slot
-//     creates that label, and it creates it before any budget or campaign. The check then attaches
-//     the label, so the next answer is the ordinary labelled one.
+//     attached to NO campaign (removed ones included) and the campaign carries no LFX label. That
+//     is evidence of a created campaign, not merely of an attempt, because the label is created
+//     only AFTER this slot's campaign create has succeeded (labelCreatedCampaign), never before
+//     the budget: an attempt that failed before or at the campaign step leaves no label behind.
+//     The check then attaches the label, so the next answer is the ordinary labelled one. The one
+//     residual: that campaign removed, and a hand-built campaign of the identical name created
+//     in its place, before the retry. If the label could not even be created, nothing marks the
+//     campaign as ours and the retry refuses it, naming it, for an operator to decide.
 //
 // REMOVED campaigns never match (FindCampaignByName drops them). Whether Google still counts a
 // removed campaign's name toward DUPLICATE_CAMPAIGN_NAME has not been probed, so the campaign-step
@@ -297,9 +302,10 @@ func (c *Client) labelHasCampaigns(ctx context.Context, labelResource string) (b
 }
 
 // ensureIdentityLabel returns the resource name of the label called name, creating it when the
-// account has none. It runs before the budget, so a failure here costs nothing but the attempt;
-// a create that may have landed (ambiguous, or a duplicate from a concurrent attempt) is resolved
-// by reading the label back.
+// account has none. It runs only after this create's campaign exists (labelCreatedCampaign), which
+// is what lets the fail-safe read the label's existence as a created campaign. A create that may
+// have landed (ambiguous, a duplicate from a concurrent attempt, or a 2xx without a usable resource
+// name) is resolved by reading the label back.
 func (c *Client) ensureIdentityLabel(ctx context.Context, name string) (string, error) {
 	if found, err := c.findIdentityLabel(ctx, name); err != nil || found != "" {
 		return found, err
@@ -317,15 +323,15 @@ func (c *Client) ensureIdentityLabel(ctx context.Context, name string) (string, 
 		}
 	}
 	// Failed, or answered without a usable resource name: the label may exist all the same.
+	if err == nil {
+		err = errors.New("the create answered 2xx without a usable label resource name")
+	}
 	found, ferr := c.findIdentityLabel(ctx, name)
 	if ferr != nil {
-		return "", errors.Join(fmt.Errorf("google-ads identity label %q could not be created: %w", name, err), ferr)
+		return "", errors.Join(fmt.Errorf("google-ads identity label %q could not be created: %w", name, err), fmt.Errorf("and reading it back failed: %w", ferr))
 	}
 	if found == "" {
-		if err == nil {
-			err = errors.New("the create answered without a usable label resource name and no such label exists")
-		}
-		return "", fmt.Errorf("google-ads identity label %q could not be created: %w", name, err)
+		return "", fmt.Errorf("google-ads identity label %q could not be created (and no such label exists): %w", name, err)
 	}
 	return found, nil
 }
@@ -350,15 +356,20 @@ func (c *Client) attachCampaignLabel(ctx context.Context, campaignResource, labe
 	return c.validateResourceKind("campaignLabels", rn, false)
 }
 
-// labelCreatedCampaign attaches the identity label to a campaign this attempt just created. It is
-// the first step after the campaign, so a failure leaves nothing else built on it. The campaign is
+// labelCreatedCampaign finds or creates the identity label and attaches it to a campaign this
+// attempt just created. It is the first step after the campaign, so a failure leaves nothing else
+// built on it. The campaign is
 // returned as a partial (campaign_created_setup_incomplete); a later create of this brief and slot
 // recognises it and attaches the label (see findOwnCampaign's fail-safe).
-func (c *Client) labelCreatedCampaign(ctx context.Context, channel, campaignResource, campaignID string, identity campaignIdentity, labelResource string) (string, error) {
+func (c *Client) labelCreatedCampaign(ctx context.Context, channel, campaignResource, campaignID string, identity campaignIdentity) (string, error) {
 	if identity.label == "" {
 		return "", nil
 	}
-	if err := c.attachCampaignLabel(ctx, campaignResource, labelResource); err != nil {
+	labelResource, err := c.ensureIdentityLabel(ctx, identity.label)
+	if err == nil {
+		err = c.attachCampaignLabel(ctx, campaignResource, labelResource)
+	}
+	if err != nil {
 		return "", fmt.Errorf("google-ads %s campaign %s was created (PAUSED) but its LFX identity label %q could not be attached, so nothing else was built on it: %w — a later create of this brief and slot finds the campaign by name and attaches the label; or remove the campaign in Google Ads", channel, campaignID, identity.label, err)
 	}
 	return fmt.Sprintf("Identity label attached: %s", identity.label), nil

@@ -500,12 +500,13 @@ that Google Ads label (`campaign_identity.go`). The budget and ad group names ke
 the first write `refuseIfCampaignExists` runs `findOwnCampaign`: the pre-#786 `<base> | <suffix>`
 name first (an older row's retry), then the clean name, which is this attempt's own only when it
 carries this slot's label; any other holder (no LFX label, or another brief's or slot's) is refused
-with an operator-safe `PreflightRefusal` naming the campaign id. When the name is free the label is
-found or created (`labels:mutate`), still before the budget, and attached (`campaignLabels:mutate`)
-as the first step after the campaign; a failure there returns the campaign as a partial
-(`campaign_created_setup_incomplete`). Fail-safe: a later create meeting an UNLABELLED campaign of
-the clean name, while this slot's label exists and is on no campaign, treats it as its own earlier
-attempt and attaches the label. adoptExisting uses the same lookup (`FindOwnCampaign`). REMOVED
+with an operator-safe `PreflightRefusal` naming the campaign id. The label is found or created
+(`labels:mutate`) and attached (`campaignLabels:mutate`) as the first step after the campaign, never
+before it, so a label existing proves this slot created a campaign; a failure there returns the
+campaign as a partial (`campaign_created_setup_incomplete`). Fail-safe: a later create meeting an
+UNLABELLED campaign of the clean name, while this slot's label exists and is on no campaign (removed
+ones included), treats it as its own earlier attempt and attaches the label; if the label was never
+created the retry refuses the campaign, naming it. adoptExisting uses the same lookup (`FindOwnCampaign`). REMOVED
 campaigns never match; whether Google counts them toward DUPLICATE_CAMPAIGN_NAME is unprobed, so that
 refusal on a labelled create says a removed campaign may hold the name (`duplicateCampaignNameHint`).
 A second slot or channel sent the same convention name is refused, not given a marker (#786; LF Ads'

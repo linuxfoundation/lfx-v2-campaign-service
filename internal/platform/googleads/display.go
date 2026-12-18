@@ -172,7 +172,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	// Before the first write: a campaign of this name already in the account means a retry
 	// of a create that got past the campaign step, and the budget create below would succeed
 	// and orphan a second budget (#540). See refuseIfCampaignExists.
-	labelResource, r, err := c.refuseIfCampaignExists(ctx, "display", campaignName, pf.identity, namePartial)
+	r, err := c.refuseIfCampaignExists(ctx, "display", campaignName, pf.identity, namePartial)
 	if err != nil {
 		return r, err
 	}
@@ -280,7 +280,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	// The identity label (#786), first after the campaign: the step that makes a convention-named
 	// campaign recognisably this brief and slot's own. A failure returns the campaign as a partial
 	// with nothing else built on it. See labelCreatedCampaign.
-	if labelStep, labelErr := c.labelCreatedCampaign(ctx, "display", campaignResource, campaignID, pf.identity, labelResource); labelErr != nil {
+	if labelStep, labelErr := c.labelCreatedCampaign(ctx, "display", campaignResource, campaignID, pf.identity); labelErr != nil {
 		return res, labelErr
 	} else if labelStep != "" {
 		steps = append(steps, labelStep)

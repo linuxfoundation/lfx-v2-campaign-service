@@ -256,3 +256,67 @@ func TestDuplicateCampaignNameHint(t *testing.T) {
 		t.Errorf("identity hint = %q", got)
 	}
 }
+
+// ensureIdentityLabel's read-back decides whether a created campaign gets its label: every
+// arm that may have created the label reads it back, and only a label that is really absent
+// (or a read that fails) fails the step.
+func TestEnsureIdentityLabel(t *testing.T) {
+	labelRow := `{"label":{"resourceName":"` + idLabelResource + `","name":` + jsonQuote(idLabel) + `,"status":"ENABLED"}}`
+	cases := []struct {
+		name string
+		// lookups answers the label searches in order (the last answer repeats); a value of
+		// "500" answers 500.
+		lookups    []string
+		mutateCode int
+		mutateBody string
+		want       string
+		wantErr    string
+		wantCreate bool
+	}{
+		{name: "already in the account", lookups: []string{labelRow}, want: idLabelResource},
+		{name: "created", lookups: []string{""}, mutateCode: 200, mutateBody: `{"results":[{"resourceName":"` + idLabelResource + `"}]}`, want: idLabelResource, wantCreate: true},
+		{name: "create refused but the label exists", lookups: []string{"", labelRow}, mutateCode: 400, want: idLabelResource, wantCreate: true},
+		{name: "2xx without a resource name, label found", lookups: []string{"", labelRow}, mutateCode: 200, mutateBody: `{"results":[]}`, want: idLabelResource, wantCreate: true},
+		{name: "create refused and no label", lookups: []string{""}, mutateCode: 400, wantErr: "no such label exists", wantCreate: true},
+		{name: "2xx without a resource name, read-back fails", lookups: []string{"", "500"}, mutateCode: 200, mutateBody: `{}`, wantErr: "the create answered 2xx without a usable label resource name", wantCreate: true},
+		{name: "two enabled labels of the name", lookups: []string{labelRow[:len(labelRow)-2] + `}},` + strings.Replace(labelRow, "/labels/77", "/labels/78", 1)}, wantErr: "two enabled labels"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var (
+				mu      sync.Mutex
+				n       int
+				created bool
+			)
+			srv := demandGenTLSServer(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				mu.Lock()
+				defer mu.Unlock()
+				if strings.HasSuffix(r.URL.Path, "/labels:mutate") {
+					created = true
+					w.WriteHeader(tc.mutateCode)
+					_, _ = io.WriteString(w, tc.mutateBody)
+					return
+				}
+				answer := tc.lookups[min(n, len(tc.lookups)-1)]
+				n++
+				if answer == "500" {
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				_, _ = io.WriteString(w, `{"results":[`+answer+`]}`)
+			})
+			got, err := existingCampaignClient(t, srv).ensureIdentityLabel(context.Background(), idLabel)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) || strings.Contains(err.Error(), "%!") {
+					t.Fatalf("err = %v, want one containing %q", err, tc.wantErr)
+				}
+			} else if err != nil || got != tc.want {
+				t.Fatalf("ensureIdentityLabel = (%q, %v), want %q", got, err, tc.want)
+			}
+			if created != tc.wantCreate {
+				t.Errorf("labels:mutate sent = %v, want %v", created, tc.wantCreate)
+			}
+		})
+	}
+}

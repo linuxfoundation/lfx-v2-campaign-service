@@ -2,8 +2,8 @@
 
 **Update** — A Google campaign created with a caller's convention name (`campaignName`) is now named
 exactly that name: 8 segments, no brief-id tail, and utm_term follows. Identity moves to a Google Ads
-label `lfx:<brief-id>:<channel>:<slot>`, created before the budget and attached right after the
-campaign. Before any write the create looks for the pre-#786 suffixed name (so a retry of an older row
+label `lfx:<brief-id>:<channel>:<slot>`, created and attached right after the campaign (never
+before it, so the label's existence proves a campaign was created). Before any write the create looks for the pre-#786 suffixed name (so a retry of an older row
 still matches), then the clean name: a campaign carrying this slot's label is the earlier attempt
 (`campaign_name_taken`, or adopted with `adoptExisting`); any other holder is refused with a message
 naming its campaign id. Budget and ad group names keep the suffix. A failed label attach returns the

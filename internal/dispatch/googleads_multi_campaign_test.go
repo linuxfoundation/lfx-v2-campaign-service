@@ -612,3 +612,22 @@ func mustJSON(s string) []byte {
 	}
 	return b
 }
+
+// #786: the identity label is created only once the campaign exists, so an attempt that fails
+// before the campaign leaves no label behind for a later create to read as "we created one".
+func TestGoogleAds_NoLabelWithoutACampaign(t *testing.T) {
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	wire := &googleWire{budget: func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`, http.StatusBadRequest)
+	}}
+	d := wire.dispatcher(t)
+	if _, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+		json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"search","campaignName":"`+base+`"}}`)); err == nil {
+		t.Fatal("a refused budget must fail the dispatch")
+	}
+	wire.mu.Lock()
+	defer wire.mu.Unlock()
+	if len(wire.labelNames) != 0 || len(wire.labelAttaches) != 0 {
+		t.Errorf("labels created %q, attached %q, want none before a campaign exists", wire.labelNames, wire.labelAttaches)
+	}
+}
