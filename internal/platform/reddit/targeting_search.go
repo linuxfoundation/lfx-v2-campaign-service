@@ -227,6 +227,16 @@ func validTargetingText(s string) bool {
 	return strings.IndexFunc(s, unicode.IsControl) < 0
 }
 
+// hasVisibleRune reports whether s has at least one rune that shows: graphic, not a space and not
+// a format character (Cf: a zero-width joiner, a soft hyphen, a bidi mark). A name of only
+// invisible characters would be an option with no label; a joiner or soft hyphen INSIDE a visible
+// name is still accepted.
+func hasVisibleRune(s string) bool {
+	return strings.IndexFunc(s, func(r rune) bool {
+		return unicode.IsGraphic(r) && !unicode.IsSpace(r) && !unicode.Is(unicode.Cf, r)
+	}) >= 0
+}
+
 // geolocationNextPageCheck returns a check for each geolocation next page: it must keep exactly the
 // country and cities_search of the first request and carry no postal_code, so a next_url cannot
 // widen or redirect the read. A drifted page fails with fixed text; the URL and query, which carry
@@ -315,7 +325,7 @@ func (c *Client) ListGeolocations(ctx context.Context, country, citiesSearch str
 				}
 				name := strings.TrimSpace(e.Name)
 				region := strings.TrimSpace(e.Region)
-				if name == "" {
+				if !hasVisibleRune(name) {
 					return fmt.Errorf("%w: page %d: a geolocation has an unusable name or region", ErrTargetingListMalformed, page)
 				}
 				if e.DMA != nil && (*e.DMA < 1 || *e.DMA > maxDMACode) {
@@ -390,7 +400,7 @@ func (c *Client) ListInterests(ctx context.Context) ([]Interest, error) {
 					return fmt.Errorf("%w: page %d: the same interest was listed twice", ErrTargetingListMalformed, page)
 				}
 				name := strings.TrimSpace(e.Name)
-				if name == "" || !validTargetingText(e.Name) {
+				if !hasVisibleRune(name) || !validTargetingText(e.Name) {
 					return fmt.Errorf("%w: page %d: an interest has an unusable name", ErrTargetingListMalformed, page)
 				}
 				if len(out) >= maxInterestItems {

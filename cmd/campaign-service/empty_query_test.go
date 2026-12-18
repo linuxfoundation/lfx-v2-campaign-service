@@ -6,11 +6,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	connclient "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_connections/client"
 	exploresvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_audience_builder"
 	audiencesvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_audiences"
 	briefsvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
@@ -18,6 +20,7 @@ import (
 	svc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_svc"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/config"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
+	goahttp "goa.design/goa/v3/http"
 )
 
 // An explicitly empty q on the audience list (#496) is refused by the REAL mux with the
@@ -135,6 +138,12 @@ func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 		rec := do(raw)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), malformedQueryMessage) || strings.Contains(rec.Body.String(), "zz") {
 			t.Errorf("?%s: status = %d, want a 400 with the fixed malformed-query text and no echo; body %s", raw, rec.Code, rec.Body.String())
+		}
+		// The generated client reads it as the endpoint's typed BadRequestError, code included.
+		_, err := connclient.DecodeSearchRedditAdsTargetingResponse(goahttp.ResponseDecoder, false)(rec.Result())
+		var bad *connsvc.BadRequestError
+		if !errors.As(err, &bad) || bad.Code != "400" || bad.Message != malformedQueryMessage {
+			t.Errorf("?%s: generated client decoded %T %v, want BadRequestError{400, %q}", raw, err, err, malformedQueryMessage)
 		}
 	}
 	for _, raw := range []string{"type=interest", "type=interest&query=go&limit=5", "type=location&country=US", "type=location&country=us&query=boston", "type=interest&query=go%20lang"} {

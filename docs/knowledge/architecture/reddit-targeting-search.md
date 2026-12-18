@@ -25,8 +25,10 @@ sibling of `search-meta-targeting-options` and LinkedIn's targeting typeahead.
 An explicitly empty `query=`, `country=` or `limit=` is a 400 like a blank value
 (`refuseEmptyQueryParam` in `cmd/campaign-service/server.go`); the generated decoder alone reads it
 as omitted. A query string with an invalid percent escape (`query=%zz`) is a 400 with fixed text
-(`refuseMalformedQuery`, applied outermost on this route only): `r.URL.Query()` would drop the bad
-parameter silently and run an unfiltered or default-limit search. A bad parameter is a 400 before any credential is resolved or Reddit is called. The
+(`refuseMalformedQuery`, applied outermost on this route only), written through the route's
+generated error encoder as its typed `BadRequestError` (with `code`), so the generated client reads
+it like any other 400: `r.URL.Query()` would drop the bad parameter silently and run an unfiltered
+or default-limit search. A bad parameter is a 400 before any credential is resolved or Reddit is called. The
 rules live once, in `reddit.NormalizeTargetingSearch`, which the service and the dispatcher both
 apply; the query's 1-100 characters are counted after trimming, and an explicit limit of 0 is
 refused, never read as the default.
@@ -48,16 +50,19 @@ not cached), and filtered and sorted (name ignoring case, then id) locally. The 
 credential resolution, so a project with no usable connection is still refused. Concurrent misses
 share one walk (`singleflight`, rechecking the cache first); the walk runs detached from the
 starting caller's cancellation with its own 10-second bound, and a caller whose deadline passes
-stops waiting. Only success is shared: a caller whose joined walk failed (the starting project's
-credential may be revoked) reads the list itself with its own client and caches it. Each walk
+stops waiting. Success is shared, and so is a failure that is Reddit's or the answer's (a 429, a
+5xx, a malformed list): retrying it with another credential would only add load. A failure of the
+starting caller's credential (its token refused, or a 401/403) is not: a caller whose joined walk
+failed that way reads the list itself with its own client and caches it. Each walk
 records its upstream outcome and duration once, when it returns, through a recorder the
 orchestrator puts on the context (`service.UpstreamCallRecorderFrom`), so a walk that succeeds
 after its starting caller gave up is recorded as a success.
 
 Each read follows `pagination.next_url` for at most 10 pages. A geolocation next page must keep the
 first request's `country` and `cities_search` exactly and carry no `postal_code`, or the read fails
-(`ErrTargetingListMalformed`, fixed text); that check also runs on the continuation the cap stops
-short of, so a bad one on page 10 is a failure, not a truncation. A geolocation read still paging at the cap returns what
+(`ErrTargetingListMalformed`, fixed text); that check, and the check that the continuation does
+not repeat an earlier page, also run on the continuation the cap stops short of, so a bad or
+cyclic one on page 10 is a failure (503), not a truncation. A geolocation read still paging at the cap returns what
 it read with `truncated` set; an interest list still paging there fails the read (503), because a
 cut list would be cached for 10 minutes.
 
@@ -72,9 +77,11 @@ geolocation read still paging at its 10-page cap; never for interests).
 
 Every Reddit body is checked with `identityjson` (a duplicated key is refused, not resolved
 last-wins). An id that is not a country, region, DMA or city id of the country asked for (or, for
-interests, 1-64 letters, digits and underscores), a repeated id, a blank name, a name or region
+interests, 1-64 letters, digits and underscores), a repeated id, a name with no visible character
+(blank, or only spaces and format characters such as a lone zero-width joiner), a name or region
 over 200 characters or holding a control character (checked on Reddit's raw value, before
-trimming; other format characters such as a no-break space or a soft hyphen are ordinary text),
+trimming; other format characters such as a no-break space or a soft hyphen are ordinary text
+inside a visible name),
 a geolocation next page that changes the filters, a `country` field that disagrees with the id, or a
 DMA outside 1-999 fails the whole read with `ErrTargetingListMalformed`: a 503 with nothing
 partial and no Reddit text. The query is never logged or echoed: the cities_search request path

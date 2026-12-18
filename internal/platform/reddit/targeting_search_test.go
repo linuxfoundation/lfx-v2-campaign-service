@@ -166,6 +166,9 @@ func TestListGeolocations_UntrustedAnswersFail(t *testing.T) {
 		{"trailing control character in name", `{"data":[{"id":"US-VA","name":"Virginia\u0007"}]}`},
 		{"trailing newline in region", `{"data":[{"id":"US-VA","name":"Virginia","region":"VA\n"}]}`},
 		{"over 200 characters only with padding", `{"data":[{"id":"US-VA","name":" ` + strings.Repeat("a", 200) + ` "}]}`},
+		// A name of only invisible characters would be an option with no label.
+		{"name of a lone zero-width joiner", `{"data":[{"id":"US-VA","name":"\u200d"}]}`},
+		{"name of only format characters and spaces", `{"data":[{"id":"US-VA","name":" \u00ad\u200c\u00a0 "}]}`},
 		{"repeated id", `{"data":[{"id":"US-VA","name":"Virginia"},{"id":"US-VA","name":"Virginia"}]}`},
 		{"another country's id", `{"data":[{"id":"CA-ON","name":"Ontario"}]}`},
 		{"country field disagrees", `{"data":[{"id":"US-VA","name":"Virginia","country":"CA"}]}`},
@@ -291,6 +294,19 @@ func TestListGeolocations_NextPageMustKeepTheFilters(t *testing.T) {
 		t.Errorf("pages read = %d, want %d", n, targetingLookupMaxPages)
 	}
 
+	// So does a continuation on that page that points back to an earlier page: a cycle, not a
+	// truncation (an error ListGeolocations returns as-is, which the service maps to 503).
+	cycle := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
+		next := geolocationsPath + "?country=US&page.token=p" + strconv.Itoa(n+1)
+		if n == targetingLookupMaxPages {
+			next = geolocationsPath + "?country=US&page.token=p2"
+		}
+		return 200, `{"data":[{"id":"US:` + strconv.Itoa(1000+n) + `","name":"Item"}],"pagination":` + s.next(next) + `}`
+	}}
+	if got, truncated, _, err := newDiscoveryClient(t, cycle).ListGeolocations(context.Background(), "US", ""); got != nil || truncated || err == nil || !strings.Contains(err.Error(), "repeated an earlier page") {
+		t.Errorf("repeated continuation at the cap: (%d rows, truncated=%v, %v), want nil and the repeated-page error", len(got), truncated, err)
+	}
+
 	// Without a query, a next page must not add cities_search either.
 	stub := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
 		return 200, `{"data":[{"id":"US-VA","name":"Virginia"}],"pagination":` + s.next(geolocationsPath+"?cities_search=x&country=US") + `}`
@@ -323,6 +339,8 @@ func TestListInterests_UntrustedAnswersFail(t *testing.T) {
 		{"control character in name", `{"data":[{"id":"animals_v2","name":"Ani\nmals"}]}`},
 		{"trailing control character in name", `{"data":[{"id":"animals_v2","name":"Animals\t"}]}`},
 		{"over 200 characters only with padding", `{"data":[{"id":"animals_v2","name":"` + strings.Repeat("a", 200) + `  "}]}`},
+		{"name of a lone zero-width joiner", `{"data":[{"id":"animals_v2","name":"\u200d"}]}`},
+		{"name of only format characters and spaces", `{"data":[{"id":"animals_v2","name":"\u00ad \u200b\u00a0"}]}`},
 		{"repeated id ignoring case", `{"data":[{"id":"animals_v2","name":"Animals"},{"id":"Animals_V2","name":"Pets"}]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

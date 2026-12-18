@@ -29,3 +29,10 @@ to concurrent callers, who read with their own credential; each interest walk re
 outcome once, when it returns, whichever caller started it; a bad geolocation continuation on the
 10th page fails the read instead of reading as truncated; and the concurrency test can no longer
 hang its stub server on a failed assertion.
+
+**Fix** — third review round: the malformed-query 400 is the route's typed `BadRequestError`,
+written by its generated error encoder; a waiter falls back to its own interest read only when
+the shared walk failed on the starting caller's credential (token refused, 401 or 403), and
+returns any other shared failure as-is; a geolocation continuation on the 10th page that repeats
+an earlier page fails the read instead of reading as truncated; and a name with no visible
+character (a lone zero-width joiner) is refused.

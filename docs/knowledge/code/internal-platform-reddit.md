@@ -1401,15 +1401,16 @@ when given, `cities_search`; `postal_code` is never sent. `ListInterests` reads
 `GET /targeting/interests` (`list_interests`). Both decode the documented `{"data":[...]}` body,
 refuse a body `identityjson` rejects, and follow `pagination.next_url` for at most 10 pages
 (the spec documents none); a geolocation next page must keep the same `country` and
-`cities_search` and carry no `postal_code` (`walkPagesChecked`, which checks the continuation
-before applying the page cap, so a bad one on the last page fails the read). At the cap a geolocation read
+`cities_search` and carry no `postal_code` (`walkPagesChecked`, which checks the continuation's filters and
+that it repeats no earlier page before applying the page cap, so a bad or cyclic one on the last
+page fails the read). At the cap a geolocation read
 returns what it read with `truncated` set, while an interest read fails. A geolocation with `postal_code` set or a postal-shaped id is dropped;
 every other entry must have a country, region (`US-VA`), DMA (`662`) or city (`CA:6167865`) id
 of the country asked for (the kind is read from that shape, reusing `subcountry_geo.go`'s
-patterns), a name and region of at most 200 characters with no control character (checked raw,
-before trimming), a DMA of 1-999 and no repeated id. An
+patterns), a name with at least one visible character, a name and region of at most 200 characters with no
+control character (checked raw, before trimming), a DMA of 1-999 and no repeated id. An
 interest needs a 1-64 character id of letters, digits and underscores, unique ignoring case, and
-a non-blank name with no control character. Anything else is `ErrTargetingListMalformed` with nothing partial and no Reddit
+a name with at least one visible character and no control character. Anything else is `ErrTargetingListMalformed` with nothing partial and no Reddit
 text. `NormalizeTargetingSearch` is the one parameter rule set, shared by the service (400) and
 the dispatcher. The dispatcher (`internal/dispatch/reddit_targeting_search.go`) merges the
 location reads, caches the interest list for 10 minutes (concurrent misses share one walk) and is off unless

@@ -337,72 +337,99 @@ func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.
 	}
 }
 
-// Only success is shared: when the walk a caller joined fails (here, the starting project's Reddit
-// answers 401), the waiter reads the list itself with its own client and caches it.
-func TestRedditInterests_WaiterFallsBackWhenTheSharedWalkFails(t *testing.T) {
-	newClient := func(t *testing.T, h http.HandlerFunc) *reddit.Client {
-		t.Helper()
-		api := httptest.NewServer(h)
-		t.Cleanup(api.Close)
-		tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
-		}))
-		t.Cleanup(tok.Close)
-		return reddit.NewClient(reddit.Credentials{ClientID: "cid", ClientSecret: "sec", RefreshToken: "rt"}, reddit.AccountConfig{},
-			reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL))
-	}
-	release := make(chan struct{})
-	var releaseOnce sync.Once
-	var leaderHits, waiterHits atomic.Int32
-	leader := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		leaderHits.Add(1)
-		<-release
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = io.WriteString(w, `{}`)
-	})
-	waiter := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		waiterHits.Add(1)
-		_, _ = io.WriteString(w, `{"data":[{"id":"animals_v2","name":"Animals"}]}`)
-	})
-	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) }) // before the servers' Close
-	d := &RedditDispatcher{}
-	leaderRec, waiterRec := &upstreamRecords{}, &upstreamRecords{}
+// A failure of the starting caller's credential (here a 401) is not shared: the waiter reads the
+// list itself with its own client and caches it. A failure that is Reddit's (here a 429 whose
+// reset is past the client's wait cap) is shared: the waiter returns it without a read of its own.
+func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		status       int
+		retryAfter   string
+		wantFallback bool
+	}{
+		{"shared 401 falls back", http.StatusUnauthorized, "", true},
+		{"shared 429 is returned", http.StatusTooManyRequests, "3600", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newClient := func(t *testing.T, h http.HandlerFunc) *reddit.Client {
+				t.Helper()
+				api := httptest.NewServer(h)
+				t.Cleanup(api.Close)
+				tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+				}))
+				t.Cleanup(tok.Close)
+				return reddit.NewClient(reddit.Credentials{ClientID: "cid", ClientSecret: "sec", RefreshToken: "rt"}, reddit.AccountConfig{},
+					reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL))
+			}
+			release := make(chan struct{})
+			var releaseOnce sync.Once
+			var leaderHits, waiterHits atomic.Int32
+			leader := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				leaderHits.Add(1)
+				<-release
+				if tc.retryAfter != "" {
+					w.Header().Set("Retry-After", tc.retryAfter)
+				}
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, `{}`)
+			})
+			waiter := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+				waiterHits.Add(1)
+				_, _ = io.WriteString(w, `{"data":[{"id":"animals_v2","name":"Animals"}]}`)
+			})
+			t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) }) // before the servers' Close
+			d := &RedditDispatcher{}
+			leaderRec, waiterRec := &upstreamRecords{}, &upstreamRecords{}
 
-	leaderDone := make(chan error, 1)
-	go func() {
-		_, err := d.redditInterests(leaderRec.ctx(context.Background()), leader)
-		leaderDone <- err
-	}()
-	for deadline := time.Now().Add(5 * time.Second); leaderHits.Load() == 0; time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the leader's walk never started")
-		}
-	}
-	waiterDone := make(chan []reddit.Interest, 1)
-	waiterErr := make(chan error, 1)
-	go func() {
-		rows, err := d.redditInterests(waiterRec.ctx(context.Background()), waiter)
-		waiterDone <- rows
-		waiterErr <- err
-	}()
-	time.Sleep(50 * time.Millisecond) // let the waiter join the in-flight walk
-	releaseOnce.Do(func() { close(release) })
+			leaderDone := make(chan error, 1)
+			go func() {
+				_, err := d.redditInterests(leaderRec.ctx(context.Background()), leader)
+				leaderDone <- err
+			}()
+			for deadline := time.Now().Add(5 * time.Second); leaderHits.Load() == 0; time.Sleep(time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("the leader's walk never started")
+				}
+			}
+			type result struct {
+				rows []reddit.Interest
+				err  error
+			}
+			waiterDone := make(chan result, 1)
+			go func() {
+				rows, err := d.redditInterests(waiterRec.ctx(context.Background()), waiter)
+				waiterDone <- result{rows, err}
+			}()
+			time.Sleep(50 * time.Millisecond) // let the waiter join the in-flight walk
+			releaseOnce.Do(func() { close(release) })
 
-	if err := <-leaderDone; err == nil {
-		t.Fatal("leader: want its own walk's error")
-	}
-	rows, err := <-waiterDone, <-waiterErr
-	if err != nil || len(rows) != 1 || rows[0].ID != "animals_v2" {
-		t.Fatalf("waiter: (%v, %v), want the list from its own client", rows, err)
-	}
-	if n := waiterHits.Load(); n != 1 {
-		t.Errorf("waiter's client read %d times, want 1", n)
-	}
-	if cached, ok := d.interestCache().get(); !ok || len(cached) != 1 {
-		t.Errorf("cache = (%v, %v), want the waiter's list", cached, ok)
-	}
-	if l, w := leaderRec.get(), waiterRec.get(); len(l) != 1 || l[0] == nil || len(w) != 1 || w[0] != nil {
-		t.Errorf("recorded leader %v, waiter %v; want one failure and one success", l, w)
+			if err := <-leaderDone; err == nil {
+				t.Fatal("leader: want its own walk's error")
+			}
+			got := <-waiterDone
+			if !tc.wantFallback {
+				if got.err == nil || got.rows != nil || waiterHits.Load() != 0 || len(waiterRec.get()) != 0 {
+					t.Fatalf("waiter: (%v, %v) after %d reads of its own, want the shared error and no read", got.rows, got.err, waiterHits.Load())
+				}
+				if _, ok := d.interestCache().get(); ok {
+					t.Error("a failed walk was cached")
+				}
+				return
+			}
+			if got.err != nil || len(got.rows) != 1 || got.rows[0].ID != "animals_v2" {
+				t.Fatalf("waiter: (%v, %v), want the list from its own client", got.rows, got.err)
+			}
+			if n := waiterHits.Load(); n != 1 {
+				t.Errorf("waiter's client read %d times, want 1", n)
+			}
+			if cached, ok := d.interestCache().get(); !ok || len(cached) != 1 {
+				t.Errorf("cache = (%v, %v), want the waiter's list", cached, ok)
+			}
+			if l, w := leaderRec.get(), waiterRec.get(); len(l) != 1 || l[0] == nil || len(w) != 1 || w[0] != nil {
+				t.Errorf("recorded leader %v, waiter %v; want one failure and one success", l, w)
+			}
+		})
 	}
 }
 

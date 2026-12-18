@@ -164,7 +164,10 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	}
 	// Outermost, so a query string with an invalid escape (`query=%zz`), which r.URL.Query() would
 	// silently drop into an unfiltered or default-limit search, is a 400 before anything parses it.
-	connServer.SearchRedditAdsTargeting = refuseMalformedQuery(connServer.SearchRedditAdsTargeting)
+	connServer.SearchRedditAdsTargeting = refuseMalformedQuery(
+		&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage},
+		connsvcsvr.EncodeSearchRedditAdsTargetingError(nonEchoingResponseEncoder, nil),
+		connServer.SearchRedditAdsTargeting)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

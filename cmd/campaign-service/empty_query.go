@@ -4,12 +4,9 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
 	"net/http"
 	"net/url"
-
-	goahttp "goa.design/goa/v3/http"
-	goa "goa.design/goa/v3/pkg"
 )
 
 // refuseEmptyQueryParam makes an explicitly empty optional query parameter (`?q=`) reach the
@@ -48,13 +45,15 @@ const malformedQueryMessage = "the query string is not valid URL encoding"
 // all and run an unfiltered search, and a malformed limit would run with the default. Apply it
 // OUTERMOST, so it sees the raw query before refuseEmptyQueryParam re-encodes it (which would
 // drop the bad parameter for good). It is applied only to the routes that opt in.
-func refuseMalformedQuery(next http.Handler) http.Handler {
+//
+// The 400 is badRequest (the endpoint's own typed error, so it carries `code` like every other
+// 400 of the route) written through encodeErr, the endpoint's generated error encoder, so the
+// generated client decodes it as that error rather than as an untyped validation failure.
+func refuseMalformedQuery(badRequest error, encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, err := url.ParseQuery(r.URL.RawQuery); err != nil {
-			body := goahttp.NewErrorResponse(r.Context(), goa.PermanentError("bad_request", "%s", malformedQueryMessage))
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(body)
+			// The status line is already written if encoding fails; nothing more can be sent.
+			_ = encodeErr(r.Context(), w, badRequest)
 			return
 		}
 		next.ServeHTTP(w, r)

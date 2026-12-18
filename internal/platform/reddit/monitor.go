@@ -244,7 +244,8 @@ func (c *Client) walkPagesCapped(ctx context.Context, method, path string, body 
 
 // walkPagesChecked is walkPagesCapped with an optional checkNext, run on every next page's path
 // (relative to the API base, query included), including the one the cap stops short of, so a bad
-// continuation at the cap is an error, not a truncation; its error ends the walk as-is. With a
+// continuation at the cap is an error, not a truncation; its error ends the walk as-is. A checked
+// walk also refuses a repeated continuation before the cap, for the same reason. With a
 // nil checkNext it is exactly walkPagesCapped. The targeting search (targeting_search.go) uses it to keep a next_url from changing the
 // filters of the read it continues.
 func (c *Client) walkPagesChecked(ctx context.Context, method, path string, body any, maxPages int, capErr error, checkNext func(next string) error, visit func(page int, resp *apiResponse) error) error {
@@ -264,11 +265,15 @@ func (c *Client) walkPagesChecked(ctx context.Context, method, path string, body
 		if next == "" {
 			return nil
 		}
-		// checkNext runs before the cap: a bad continuation on the last page fails the walk
-		// rather than reading as a merely truncated one.
+		// A checked walk vets the continuation (its filters, then that it is not a repeat) before
+		// the cap: a bad continuation on the last page fails the walk rather than reading as a
+		// merely truncated one. An unchecked walk keeps its original order: cap, then repeat.
 		if checkNext != nil {
 			if err := checkNext(next); err != nil {
 				return err
+			}
+			if _, dup := seen[next]; dup {
+				return fmt.Errorf("page %d: pagination repeated an earlier page", page)
 			}
 		}
 		if page >= maxPages {

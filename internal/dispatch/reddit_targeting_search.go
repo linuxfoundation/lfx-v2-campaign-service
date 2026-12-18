@@ -5,8 +5,10 @@ package dispatch
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"slices"
 	"sort"
@@ -207,9 +209,11 @@ const redditInterestsFlightKey = "interests"
 // The walk runs on a context detached from the starting caller's cancellation
 // (context.WithoutCancel) and bounded by redditInterestFetchTimeout, so one caller giving up does
 // not fail the walk for the others; any caller whose own ctx ends stops waiting and returns its
-// ctx error. Only success is shared: a caller that did not perform the walk and receives its
-// error (the starting project's credential may be revoked while its own works) reads the list
-// itself with its own client, bounded by its own ctx, and caches it on success.
+// ctx error. Success is shared, and so is any failure that is Reddit's or the answer's (a 429, a
+// 5xx, a malformed list): a retry with another credential would only add load. A failure specific
+// to the starting caller's credential (redditCredentialSpecific: its token refused, or a 401/403)
+// is not: a caller that did not perform the walk and receives one reads the list itself with its
+// own client, bounded by its own ctx, and caches it on success.
 //
 // Every walk records its outcome and duration itself, once, through the recorder of the caller
 // whose call performed it (service.UpstreamCallRecorderFrom), when ListInterests returns; so a
@@ -236,7 +240,7 @@ func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.C
 		return nil, ctx.Err()
 	case res := <-ch:
 		if res.Err != nil {
-			if performed.Load() {
+			if performed.Load() || !redditCredentialSpecific(res.Err) {
 				return nil, res.Err
 			}
 			// Another caller's walk failed; that failure may be its credential, not ours.
@@ -252,6 +256,21 @@ func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.C
 		// Every waiter gets the same slice: hand each its own copy, as the cache does.
 		return slices.Clone(shared), nil
 	}
+}
+
+// redditCredentialSpecific reports whether err is a failure of the credential that made the call,
+// not of Reddit or its answer: the token endpoint refused the credential, or the API answered 401
+// or 403. Another caller's credential may well succeed where this one failed.
+func redditCredentialSpecific(err error) bool {
+	if errors.Is(err, reddit.ErrCredentialRejected) {
+		return true
+	}
+	var st interface{ UpstreamStatus() int }
+	if errors.As(err, &st) {
+		code := st.UpstreamStatus()
+		return code == http.StatusUnauthorized || code == http.StatusForbidden
+	}
+	return false
 }
 
 // readInterests is one GET /targeting/interests walk: recorded through record when it returns,
