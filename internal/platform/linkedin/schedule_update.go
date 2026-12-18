@@ -345,6 +345,15 @@ func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID, campa
 		return false, fmt.Errorf("%w: waiting for a create of this event was aborted before any write: %w", ErrScheduleGroupNotCovered, err)
 	}
 	defer release()
+	// A same-event create may have widened the group while this call waited for the lock; re-read
+	// it, and when it now covers the end there is nothing to widen, so neither the sibling check
+	// nor a group write applies.
+	if _, end, err = c.readCampaignGroupSchedule(ctx, path, groupID); err != nil {
+		return false, fmt.Errorf("%w: %w", ErrScheduleGroupNotCovered, err)
+	}
+	if end == nil || *end >= endMs {
+		return false, nil
+	}
 	// Any other campaign of the group with no end of its own (a daily-only continuous one as well
 	// as a capped lifetime one) stops only when the group ends, so widening would lengthen its
 	// flight and spend though the request names one campaign. Checked under the event lock, before

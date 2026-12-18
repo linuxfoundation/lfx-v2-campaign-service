@@ -8,6 +8,10 @@ refused. The end the campaign already has is now a no-op checked before the stat
 past-date rules, so a retry after LinkedIn confirmed a change whose row write failed reconciles the
 row; the dispatcher's account and provenance checks still run first.
 
-Round 3: the same-end no-op no longer needs LinkedIn to report the campaign group (no group is read
+**Fix** — round 3: the same-end no-op no longer needs LinkedIn to report the campaign group (no group is read
 or written for it), and the operation description now names the 409 for a project connection with no
 ad account selected or not usable.
+
+**Fix** — round 4: the campaign group is re-read after the event's group lock is taken, so a group a
+same-event create widened to cover the end while this call waited is left alone, with no sibling check
+and no group write.

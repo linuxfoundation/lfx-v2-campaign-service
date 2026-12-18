@@ -447,6 +447,48 @@ func TestUpdateCampaignEndDate_WideningWaitsForTheEventGroupLock(t *testing.T) {
 	}
 }
 
+// Review round 4: a same-event create that widens the group to cover the end while this call waits
+// for the lock (and adds its continuous campaign) leaves nothing to widen. The group is re-read under
+// the lock, so the sibling check does not refuse and only the campaign is written.
+func TestUpdateCampaignEndDate_GroupWidenedWhileWaitingNeedsNoWidening(t *testing.T) {
+	api := &scheduleAPI{groupEnd: ptrI64(eod(2026, 8, 16))}
+	c := api.client(t)
+	release, err := eventGroupLocks.acquire(context.Background(), c.baseURL+"\x00123456789\x00Events | KubeCon 2026 | cncf | b-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.UpdateCampaignEndDate(context.Background(), liveCampaign(), "2026-08-31")
+		done <- err
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for len(api.requests()) == 0 {
+		if time.Now().After(deadline) {
+			release()
+			t.Fatal("the group was never read")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// The "create" widens the group and adds its continuous capped campaign, then lets go.
+	api.mu.Lock()
+	api.groupEnd = ptrI64(eod(2026, 9, 30))
+	api.campaigns = `{"elements":[{"id":888,"status":"ACTIVE","campaignGroup":"urn:li:sponsoredCampaignGroup:555",` +
+		`"dailyBudget":{"amount":"20.00","currencyCode":"USD"},"totalBudget":{"amount":"1000.00","currencyCode":"USD"},` +
+		`"runSchedule":{"start":1785542400000}}],"metadata":{}}`
+	api.mu.Unlock()
+	release()
+	if err := <-done; err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if g := api.writes(groupWrite); len(g) != 0 {
+		t.Fatalf("the group was written though it already covered the end: %+v", g)
+	}
+	if n := len(api.writes(campaignWrite)); n != 1 {
+		t.Fatalf("campaign writes = %d, want 1", n)
+	}
+}
+
 // The campaign write is sent once and classified: LinkedIn's definite refusal is its own sentinel
 // with this package's sentence; a throttle or 5xx may have applied.
 func TestUpdateCampaignEndDate_WriteClassification(t *testing.T) {

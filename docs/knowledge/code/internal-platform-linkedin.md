@@ -1638,7 +1638,8 @@ total not reported in USD is `ErrScheduleUnwritable`, since that floor is USD-on
 names no rule against shortening a fixed-schedule lifetime budget, so shorter ends pass.
 `UpdateCampaignEndDate` sends nothing when the end is unchanged; otherwise it widens the campaign group
 first when it ends earlier (`widenGroupForEnd`: refused before any write for a campaign with no end of its own, whose
-group end stops it, or a group reported without a name; otherwise the event's `eventGroupLocks` by the group's name, then
+group end stops it, or a group reported without a name; otherwise the event's `eventGroupLocks` by the group's name, a re-read of the group (a same-event create may
+have widened it while the call waited; covering now means no widening), then
 `findUnboundedCampaignInGroup` with cappedOnly false, which refuses when any other campaign of the group that can still
 serve (statuses outside `cappedSearchIgnoredStatuses`) has no end of its own, a daily-only one included, then
 `ensureCampaignGroupCoversEnd` with capped false, whose capped-sibling refusal becomes
