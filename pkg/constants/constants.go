@@ -128,6 +128,15 @@ const (
 	// checked against Ads Manager.
 	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
 
+	// EnvRedditExtendedMetricsEnabled opts a deployment IN to the extended Reddit metrics read
+	// (#868): the report also requests REACH, FREQUENCY, ENGAGED_CLICK, VIDEO_STARTED,
+	// VIDEO_WATCHED_3_SECONDS and VIDEO_WATCHED_25/50/75/100_PERCENT and reports them as
+	// reach, frequency, engaged_clicks and the video_* counters. Only the exact value "true"
+	// enables it; unset or any other value keeps the request and response exactly as before. A
+	// read-only change, but the fields come from Reddit's public OpenAPI document and have not been
+	// read against a live account. Needs EnvRedditMetricsEnabled as well.
+	EnvRedditExtendedMetricsEnabled = "REDDIT_EXTENDED_METRICS_ENABLED"
+
 	// EnvRedditAudienceExtraDimensionsEnabled opts a deployment IN to the Reddit audience read's
 	// placement, region, dma and interest dimensions (get-reddit-ads-audience `dimensions`, #863:
 	// Reddit's PLACEMENT, REGION, DMA and INTEREST report breakdowns). Unset or any value other

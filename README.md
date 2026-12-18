@@ -491,6 +491,18 @@ openssl rand -base64 32
   needs `REDDIT_METRICS_ENABLED` as well. Read-only, but the field has not
   been read against a live account and a wrong one would publish a false
   zero. The chart sets it to `"false"`.
+- `REDDIT_EXTENDED_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the extended Reddit metrics read (#868): the report also
+  requests `REACH`, `FREQUENCY`, `ENGAGED_CLICK`, `VIDEO_STARTED`,
+  `VIDEO_WATCHED_3_SECONDS` and `VIDEO_WATCHED_25/50/75/100_PERCENT`, and the
+  metrics response carries `reach`, `frequency`, `engaged_clicks` and the
+  `video_*` counters. The counters are summed over the report rows and are
+  absent when any row lacks the value or sends `null`; reach and frequency do
+  not add up, so they are reported only when the report is a single row for
+  the campaign over the window. Only the exact value `true` enables it;
+  anything else keeps the request and response as before. It needs
+  `REDDIT_METRICS_ENABLED` as well. Read-only, but the fields have not been
+  read against a live account. The chart sets it to `"false"`.
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Meta metrics read (#550): for a
   campaign this service created with the conversions objective, the Insights

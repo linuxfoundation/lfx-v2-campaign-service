@@ -848,6 +848,25 @@ type CampaignMetrics struct {
 	// any element omitted the metric — never a measured zero.
 	Leads         *int64
 	LeadFormOpens *int64
+	// Reach and Frequency are Reddit only (#868), and only while
+	// REDDIT_EXTENDED_METRICS_ENABLED is "true": Reddit's unique users who saw the ad and its own
+	// average number of times each of them saw it, over Window. Neither adds across report rows,
+	// so both are set only when the report was exactly one row for the campaign over the window;
+	// nil otherwise, on every other channel, and when Reddit sent null. Frequency is Reddit's
+	// figure, never derived from Impressions and Reach.
+	Reach     *int64
+	Frequency *float64
+	// EngagedClicks and the Video* counters are Reddit only (#868), under the same flag: engaged
+	// clicks (such as RSVPs), video starts, plays of at least 3 seconds, and plays reaching 25,
+	// 50, 75 and 100% of the video, each summed over the report rows. nil when any row omitted
+	// the value or sent null, and on every other channel — never a measured 0.
+	EngagedClicks          *int64
+	VideoStarted           *int64
+	VideoWatched3Seconds   *int64
+	VideoWatched25Percent  *int64
+	VideoWatched50Percent  *int64
+	VideoWatched75Percent  *int64
+	VideoWatched100Percent *int64
 	// Email carries the counters that only an email channel has, and is nil for every ad
 	// platform. It exists because the four fields above cannot express an email send
 	// without lying: delivery, bounces and unsubscribes have no ad-platform analogue at
