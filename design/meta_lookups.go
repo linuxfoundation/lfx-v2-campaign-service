@@ -122,8 +122,16 @@ var MetaPixels = Type("meta-pixels", func() {
 		Example("act_193556282970417")
 	})
 	Attribute("pixels", ArrayOf(MetaPixel), "Every pixel of the account, sorted by name (ignoring case), then id")
-	Attribute("pixel_count", Int, "How many pixels are in `pixels`", func() { Example(1) })
+	Attribute("pixel_count", Int, "How many pixels are in `pixels`", func() { Example(2) })
 	Required("account_id", "pixels", "pixel_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"pixels": []map[string]any{
+			{"id": "1234567890123456", "name": "LF events site", "last_fired_time": "2026-12-01T17:30:00Z"},
+			{"id": "2345678901234567", "name": "Training site"},
+		},
+		"pixel_count": 2,
+	})
 })
 
 // metaAdsLookupMethods declares the Meta create-form reads inside the connections service, beside

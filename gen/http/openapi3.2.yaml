@@ -21161,14 +21161,13 @@ paths:
                                 $ref: '#/components/schemas/MetaPixels'
                             example:
                                 account_id: act_193556282970417
-                                pixel_count: 1
+                                pixel_count: 2
                                 pixels:
                                     - id: "1234567890123456"
                                       last_fired_time: "2026-12-01T17:30:00Z"
                                       name: LF events site
-                                    - id: "1234567890123456"
-                                      last_fired_time: "2026-12-01T17:30:00Z"
-                                      name: LF events site
+                                    - id: "2345678901234567"
+                                      name: Training site
                 "400":
                     description: 'BadRequest: Bad request'
                     content:
@@ -34672,7 +34671,7 @@ components:
                 pixel_count:
                     type: integer
                     description: How many pixels are in `pixels`
-                    example: 1
+                    example: 2
                     format: int64
                 pixels:
                     type: array
@@ -34688,14 +34687,13 @@ components:
                           name: LF events site
             example:
                 account_id: act_193556282970417
-                pixel_count: 1
+                pixel_count: 2
                 pixels:
                     - id: "1234567890123456"
                       last_fired_time: "2026-12-01T17:30:00Z"
                       name: LF events site
-                    - id: "1234567890123456"
-                      last_fired_time: "2026-12-01T17:30:00Z"
-                      name: LF events site
+                    - id: "2345678901234567"
+                      name: Training site
             required:
                 - account_id
                 - pixels
