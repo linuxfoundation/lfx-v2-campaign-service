@@ -71,8 +71,10 @@ create stops before the creatives for reconciliation, as for caller targeting an
 (`TargetingNotApplied`); an omitted facet keeps the earlier reuse. Two case-variant
 `locationFacet` keys in one request are refused (400).
 
-The reuse lookup for these stops runs before a reused campaign group's end is widened, so a create
-that stops for reconciliation never moves the group's schedule first.
+When a reused campaign group must be widened, the same-name lookup, with every reuse refusal
+(objective, bidding mode, Engagement's `MAX_CLICK`) and these stops, runs before the schedule
+write, so a create that stops or is refused never moves the group's schedule first. A group that
+needs no write gets no early lookup: the campaign is searched once.
 
 ## Rollback
 

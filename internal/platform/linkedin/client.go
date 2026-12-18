@@ -2364,6 +2364,18 @@ var eventGroupLocks = newKeyedLocks()
 // another group) is an error, never "covered", because the caller answers "covered" with a
 // campaign create.
 func (c *Client) ensureCampaignGroupCoversEnd(ctx context.Context, accountID, groupID string, endMs int64, capped bool) (bool, error) {
+	return c.ensureCampaignGroupCoversEndThen(ctx, accountID, groupID, endMs, capped, nil)
+}
+
+// errStopBeforeGroupWrite is CreateCampaign's beforeWrite answer for a same-name campaign it will
+// not reuse (caller targeting): the widening is abandoned with nothing written.
+var errStopBeforeGroupWrite = errors.New("same-name campaign found before widening the group; stopping without a write")
+
+// ensureCampaignGroupCoversEndThen is ensureCampaignGroupCoversEnd with beforeWrite, which, when
+// non-nil, runs once, under the group lock, only when a widening write is about to be made, after
+// the capped-sibling check: an error from it abandons the widening with nothing written and is
+// returned as is. CreateCampaign runs its same-name campaign lookup there (PR #849 review).
+func (c *Client) ensureCampaignGroupCoversEndThen(ctx context.Context, accountID, groupID string, endMs int64, capped bool, beforeWrite func() error) (bool, error) {
 	path := fmt.Sprintf("adAccounts/%s/adCampaignGroups/%s", accountID, groupID)
 	release, err := groupScheduleLocks.acquire(ctx, c.baseURL+"\x00"+accountID+"\x00"+groupID)
 	if err != nil {
@@ -2399,6 +2411,11 @@ func (c *Client) ensureCampaignGroupCoversEnd(ctx context.Context, accountID, gr
 			}
 			if holder != "" {
 				return false, cappedSiblingWidenRefusal(groupID, holder, end, endMs)
+			}
+			if beforeWrite != nil {
+				if err := beforeWrite(); err != nil {
+					return false, err
+				}
 			}
 		}
 		body := map[string]any{"patch": map[string]any{"runSchedule": map[string]any{
@@ -3788,9 +3805,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// Caller targeting that only a campaign this run creates can carry — custom targeting, caller
 	// job functions, an explicit location facet (#837) — stops a create that finds a same-name
-	// campaign (see the reuse stop below). In a reused group, look the name up BEFORE widening the
-	// group's end (PR #849 review): otherwise a create that is about to stop for reconciliation
-	// would first move a schedule it then leaves no campaign or creative under.
+	// campaign (see the reuse stop below). When a reused group must be widened, the same-name
+	// lookup, with all its reuse refusals (objective, bidding mode, ENGAGEMENT / MAX_CLICK), runs
+	// BEFORE the schedule write (PR #849 review): a create that is about to stop or be refused would
+	// otherwise first move a schedule it then leaves no campaign or creative under. A group that
+	// needs no write gets no early lookup, so that create searches once, in createSponsoredCampaign.
 	callerTargetingField := ""
 	switch {
 	case targeting != nil:
@@ -3810,16 +3829,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		r.CampaignReused, r.ReusedCampaign = true, reused
 		return r, fmt.Errorf("linkedin targeting NOT applied to reused campaign %s (%s is set only on a campaign this run creates; no conversion, image, dark post or creative was added): verify the campaign's targeting in Campaign Manager", campaignID, callerTargetingField)
 	}
-	if groupReused && callerTargetingField != "" {
-		existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
-		if err != nil {
-			return nil, fmt.Errorf("campaign group %q: looking up campaign %q failed; nothing was created, and a retry looks again: %w", groupID, campaignName, err)
-		}
-		if existing != "" {
-			return stopForReuse(existing, found)
-		}
-	}
-
 	// A reused group keeps the schedule its creating call set, and LinkedIn refuses a campaign
 	// whose run window falls outside its group's. Every campaign of an event shares this group
 	// (multi-campaign), so a later one can end after it: widen the group's end first (see
@@ -3836,7 +3845,28 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// anything is created (ErrCampaignGroupScheduleConflict), and so is widening a group that
 	// already holds such a campaign. A group THIS call created carries endMs and needs no check.
 	if groupReused {
-		extended, err := c.ensureCampaignGroupCoversEnd(ctx, accountID, groupID, endMs, dailyCap != "" && in.LifetimeBudget)
+		var earlyID string
+		var earlyFound *ReusedCampaign
+		var lookupErr error
+		beforeWrite := func() error {
+			existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+			if err != nil {
+				lookupErr = fmt.Errorf("campaign group %q: looking up campaign %q before widening the group failed or refused reuse; nothing was changed or created: %w", groupID, campaignName, err)
+				return lookupErr
+			}
+			if existing != "" && callerTargetingField != "" {
+				earlyID, earlyFound = existing, found
+				return errStopBeforeGroupWrite
+			}
+			return nil
+		}
+		extended, err := c.ensureCampaignGroupCoversEndThen(ctx, accountID, groupID, endMs, dailyCap != "" && in.LifetimeBudget, beforeWrite)
+		if errors.Is(err, errStopBeforeGroupWrite) {
+			return stopForReuse(earlyID, earlyFound)
+		}
+		if lookupErr != nil {
+			return nil, lookupErr
+		}
 		if errors.Is(err, ErrCampaignGroupScheduleConflict) {
 			return nil, err
 		}

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -109,5 +110,123 @@ func TestCreateCampaign_ReuseStopLeavesTheGroupScheduleAlone(t *testing.T) {
 				t.Errorf("group PARTIAL_UPDATEs = %d, want widening %v", groupUpdates, tc.wantWidens)
 			}
 		})
+	}
+}
+
+// liGroupReuseServer fakes LinkedIn for a create in reused group 100. groupEnd is the group's end
+// until a widening write, after which it covers everything; campaignJSON, when non-empty, is the
+// same-name campaign every adCampaigns search returns. It counts group writes and the campaign
+// searches whose query names campaignName.
+type liGroupReuseServer struct {
+	mu                         sync.Mutex
+	groupUpdates, nameSearches int
+	created                    bool
+}
+
+func newLIGroupReuseServer(t *testing.T, s *liGroupReuseServer, groupName, campaignName, groupEnd, campaignJSON string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "adCampaignGroups/100"):
+			end := groupEnd
+			if s.groupUpdates > 0 {
+				end = "99999999999999"
+			}
+			_, _ = io.WriteString(w, `{"id":100,"runSchedule":{"start":1000,"end":`+end+`}}`)
+		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "adCampaignGroups"):
+			_, _ = io.WriteString(w, `{"elements":[{"name":"`+groupName+`","status":"ACTIVE","id":"urn:li:sponsoredCampaignGroup:100"}],"metadata":{"nextPageToken":""}}`)
+		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "adCampaigns"):
+			if q, _ := url.QueryUnescape(r.URL.RawQuery); strings.Contains(q, campaignName) {
+				s.nameSearches++
+				if campaignJSON != "" {
+					_, _ = io.WriteString(w, `{"elements":[`+campaignJSON+`],"metadata":{"nextPageToken":""}}`)
+					return
+				}
+			}
+			_, _ = io.WriteString(w, `{"elements":[],"metadata":{"nextPageToken":""}}`)
+		case r.Method == http.MethodGet:
+			_, _ = io.WriteString(w, `{"elements":[],"metadata":{"nextPageToken":""}}`)
+		case strings.HasSuffix(r.URL.Path, "adCampaignGroups/100"):
+			s.groupUpdates++
+			w.WriteHeader(http.StatusNoContent)
+		case strings.HasSuffix(r.URL.Path, "adCampaigns"):
+			s.created = true
+			w.Header().Set("x-restli-id", "urn:li:sponsoredCampaign:200")
+			_, _ = io.WriteString(w, `{}`)
+		case strings.Contains(r.URL.Path, "posts"):
+			_, _ = io.WriteString(w, `{"id":"urn:li:share:300"}`)
+		case strings.Contains(r.URL.Path, "creatives"):
+			_, _ = io.WriteString(w, `{"id":"urn:li:sponsoredCreative:400"}`)
+		default:
+			http.Error(w, "unexpected "+r.Method+" "+r.URL.Path, http.StatusBadRequest)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func liGroupReuseInput() CampaignInput {
+	return CampaignInput{
+		EventName: "KubeCon", RegistrationURL: "https://events.example.org/kubecon",
+		BudgetUSD: 100, StartDate: "2099-01-01", EndDate: "2099-02-01",
+		GeoTargets:       []GeoTarget{{Label: "United States", URN: "urn:li:geo:103644278"}},
+		TargetingProfile: "cloud-native",
+		Variants:         []CreativeVariant{{IntroText: "Join us", Headline: "KubeCon 2099"}},
+		Project:          "CNCF",
+	}
+}
+
+// TestCreateCampaign_EngagementReuseRefusalLeavesTheGroupAlone (PR #849 review): an image
+// Engagement create with no caller targeting, in a reused group that must be widened, finds a
+// same-name ENGAGEMENT campaign bidding TARGET_COST_PER_CLICK. The finder's refusal runs before
+// the schedule write, so the create fails with no group PARTIAL_UPDATE and nothing created.
+func TestCreateCampaign_EngagementReuseRefusalLeavesTheGroupAlone(t *testing.T) {
+	in := liGroupReuseInput()
+	in.Objective = ObjectiveEngagement
+	plan, err := campaignBiddingFor(0, ObjectiveEngagement, FormatSingleImage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	campaignName := buildCampaignName("KubeCon", plan.nameObjective, "CNCF", in)
+	s := &liGroupReuseServer{}
+	srv := newLIGroupReuseServer(t, s, campaignGroupName("KubeCon", "CNCF", in), campaignName, "2000",
+		`{"id":777,"name":"`+campaignName+`","status":"PAUSED","campaignGroup":"urn:li:sponsoredCampaignGroup:100","objectiveType":"ENGAGEMENT","optimizationTargetType":"TARGET_COST_PER_CLICK"}`)
+	c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
+	res, err := c.CreateCampaign(context.Background(), in)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil || !strings.Contains(err.Error(), "not MAX_CLICK") {
+		t.Fatalf("want the ENGAGEMENT / MAX_CLICK reuse refusal, got res=%+v err=%v", res, err)
+	}
+	if s.groupUpdates != 0 || s.created {
+		t.Errorf("group PARTIAL_UPDATEs = %d, campaign created = %v; want neither", s.groupUpdates, s.created)
+	}
+}
+
+// TestCreateCampaign_NoWideningMeansOneCampaignSearch (PR #849 review): when the reused group
+// already covers the end, a create with caller targeting does no early lookup, so the same-name
+// campaign is searched exactly once (in createSponsoredCampaign) and the event-group lock is not
+// held for a second search.
+func TestCreateCampaign_NoWideningMeansOneCampaignSearch(t *testing.T) {
+	in := liGroupReuseInput()
+	in.LocationFacet = FacetProfileLocations
+	plan, err := campaignBidding(0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	campaignName := buildCampaignName("KubeCon", plan.nameObjective, "CNCF", in)
+	s := &liGroupReuseServer{}
+	srv := newLIGroupReuseServer(t, s, campaignGroupName("KubeCon", "CNCF", in), campaignName, "99999999999999", "")
+	c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
+	if _, err := c.CreateCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.nameSearches != 1 || s.groupUpdates != 0 || !s.created {
+		t.Errorf("campaign searches = %d, group updates = %d, created = %v; want 1, 0, true", s.nameSearches, s.groupUpdates, s.created)
 	}
 }
