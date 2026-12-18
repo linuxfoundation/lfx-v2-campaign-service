@@ -36,3 +36,11 @@ the shared walk failed on the starting caller's credential (token refused, 401 o
 returns any other shared failure as-is; a geolocation continuation on the 10th page that repeats
 an earlier page fails the read instead of reading as truncated; and a name with no visible
 character (a lone zero-width joiner) is refused.
+
+**Fix** — fourth review round: an explicitly empty `query`, `country` or `limit` is now the
+route's typed `BadRequestError` (with `code`) like a malformed escape, so the generated client
+decodes it; `NormalizeTargetingSearch` refuses a control character in the query as sent, before
+trimming; a checked walk recognizes a repeated page with its query parameters reordered; the
+shared-walk tests wait on a test hook until every caller has registered with the singleflight
+instead of sleeping; and the concept doc records the known limit that a connection with no
+selected ad account is refused although the taxonomy reads do not use the account.

@@ -22,16 +22,17 @@ sibling of `search-meta-targeting-options` and LinkedIn's targeting typeahead.
 * `limit` — 1-100, 25 when omitted. The design declares no `Default()` (Goa would make the field
   a non-pointer), and no length on `query` (Goa would count the padding): the service applies both.
 
-An explicitly empty `query=`, `country=` or `limit=` is a 400 like a blank value
-(`refuseEmptyQueryParam` in `cmd/campaign-service/server.go`); the generated decoder alone reads it
-as omitted. A query string with an invalid percent escape (`query=%zz`) is a 400 with fixed text
-(`refuseMalformedQuery`, applied outermost on this route only), written through the route's
-generated error encoder as its typed `BadRequestError` (with `code`), so the generated client reads
-it like any other 400: `r.URL.Query()` would drop the bad parameter silently and run an unfiltered
+An explicitly empty `query=`, `country=` or `limit=` is a 400 naming the parameter
+(`refuseEmptyQueryParamsTyped` in `cmd/campaign-service/empty_query.go`); the generated decoder
+alone reads it as omitted. A query string with an invalid percent escape (`query=%zz`) is a 400
+with fixed text (`refuseMalformedQuery`, applied outermost). Both wrap this route only, and both
+write the route's typed `BadRequestError` (with `code`) through its generated error encoder, so the
+generated client reads them like any other 400: `r.URL.Query()` would drop the bad parameter silently and run an unfiltered
 or default-limit search. A bad parameter is a 400 before any credential is resolved or Reddit is called. The
 rules live once, in `reddit.NormalizeTargetingSearch`, which the service and the dispatcher both
-apply; the query's 1-100 characters are counted after trimming, and an explicit limit of 0 is
-refused, never read as the default.
+apply; control characters are refused on the query as sent (so `"Boston\n"` is refused even by a
+caller that bypasses HTTP), its 1-100 characters are counted after trimming, and an explicit limit
+of 0 is refused, never read as the default.
 
 ## Upstream calls
 
@@ -61,7 +62,8 @@ after its starting caller gave up is recorded as a success.
 Each read follows `pagination.next_url` for at most 10 pages. A geolocation next page must keep the
 first request's `country` and `cities_search` exactly and carry no `postal_code`, or the read fails
 (`ErrTargetingListMalformed`, fixed text); that check, and the check that the continuation does
-not repeat an earlier page, also run on the continuation the cap stops short of, so a bad or
+not repeat an earlier page (compared with the query re-encoded, so a reordered repeat is still
+one), also run on the continuation the cap stops short of, so a bad or
 cyclic one on page 10 is a failure (503), not a truncation. A geolocation read still paging at the cap returns what
 it read with `truncated` set; an interest list still paging there fails the read (503), because a
 cut list would be cached for 10 minutes.
@@ -103,3 +105,8 @@ taxonomy, the same for every token, so like the Meta targeting search the route 
 `project-api` rule (`campaign_manager`), not `marketing-ops-api`, and credentials resolve as for a
 create (the project's own Reddit connection, or the LF system account). As for the other Reddit
 picker reads, the resolved connection must have an ad account selected.
+
+Known limit: because the lookup resolves the connection as a create does, a Reddit connection
+with no selected ad account is refused, even though neither taxonomy request
+(`/targeting/geolocations`, `/targeting/interests`) uses the account id. An account-less client
+path would be added only if a caller needs the targeting search before choosing an account.

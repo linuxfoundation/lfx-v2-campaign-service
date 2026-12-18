@@ -238,6 +238,9 @@ type RedditDispatcher struct {
 	// interestsFlight coalesces concurrent interest-cache misses into one GET
 	// /targeting/interests walk (redditInterests).
 	interestsFlight singleflight.Group
+	// interestsFlightJoined, when set, is called once a caller's interest walk is registered with
+	// interestsFlight (started or joined). A test hook only: nil in production.
+	interestsFlightJoined func()
 }
 
 // newRedditReportBudgets builds each dispatcher's reporting budget: the shared ledger. A var only

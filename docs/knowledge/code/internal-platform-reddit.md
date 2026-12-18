@@ -1402,7 +1402,8 @@ when given, `cities_search`; `postal_code` is never sent. `ListInterests` reads
 refuse a body `identityjson` rejects, and follow `pagination.next_url` for at most 10 pages
 (the spec documents none); a geolocation next page must keep the same `country` and
 `cities_search` and carry no `postal_code` (`walkPagesChecked`, which checks the continuation's filters and
-that it repeats no earlier page before applying the page cap, so a bad or cyclic one on the last
+that it repeats no earlier page (comparing paths with the query re-encoded, so a reordered
+repeat is caught) before applying the page cap, so a bad or cyclic one on the last
 page fails the read). At the cap a geolocation read
 returns what it read with `truncated` set, while an interest read fails. A geolocation with `postal_code` set or a postal-shaped id is dropped;
 every other entry must have a country, region (`US-VA`), DMA (`662`) or city (`CA:6167865`) id

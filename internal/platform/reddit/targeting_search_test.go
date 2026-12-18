@@ -43,6 +43,10 @@ func TestNormalizeTargetingSearch(t *testing.T) {
 		{name: "interest with country", kind: "interest", country: strPtr("US"), wantErr: true},
 		{name: "blank query", kind: "interest", query: strPtr("   "), wantErr: true},
 		{name: "control character", kind: "interest", query: strPtr("a\x07b"), wantErr: true},
+		// Controls are checked before trimming: TrimSpace would otherwise remove these.
+		{name: "trailing newline", kind: "location", country: strPtr("US"), query: strPtr("Boston\n"), wantErr: true},
+		{name: "leading tab", kind: "interest", query: strPtr("\ttech"), wantErr: true},
+		{name: "spaces and a no-break space are not controls", kind: "interest", query: strPtr(" tech\u00a0"), want: TargetingSearch{Kind: "interest", Query: "tech", Limit: 25}},
 		{name: "query too long", kind: "interest", query: strPtr(strings.Repeat("é", 101)), wantErr: true},
 		// The length is counted after trimming: 100 characters with padding is in bounds.
 		{name: "100 characters with padding", kind: "interest", query: strPtr("  " + strings.Repeat("é", 100) + " "), want: TargetingSearch{Kind: "interest", Query: strings.Repeat("é", 100), Limit: 25}},
@@ -305,6 +309,30 @@ func TestListGeolocations_NextPageMustKeepTheFilters(t *testing.T) {
 	}}
 	if got, truncated, _, err := newDiscoveryClient(t, cycle).ListGeolocations(context.Background(), "US", ""); got != nil || truncated || err == nil || !strings.Contains(err.Error(), "repeated an earlier page") {
 		t.Errorf("repeated continuation at the cap: (%d rows, truncated=%v, %v), want nil and the repeated-page error", len(got), truncated, err)
+	}
+	// The same repeat with its parameters reordered is still a repeat, not a new page.
+	reordered := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
+		next := geolocationsPath + "?country=US&page.token=p" + strconv.Itoa(n+1)
+		if n == targetingLookupMaxPages {
+			next = geolocationsPath + "?page.token=p2&country=US"
+		}
+		return 200, `{"data":[{"id":"US:` + strconv.Itoa(1000+n) + `","name":"Item"}],"pagination":` + s.next(next) + `}`
+	}}
+	if got, truncated, _, err := newDiscoveryClient(t, reordered).ListGeolocations(context.Background(), "US", ""); got != nil || truncated || err == nil || !strings.Contains(err.Error(), "repeated an earlier page") {
+		t.Errorf("reordered repeat at the cap: (%d rows, truncated=%v, %v), want nil and the repeated-page error", len(got), truncated, err)
+	}
+	// A reordered continuation to a NEW page is followed, and requested exactly as Reddit sent it.
+	fresh := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
+		if n == 1 {
+			return 200, `{"data":[{"id":"US:1","name":"One"}],"pagination":` + s.next(geolocationsPath+"?page.token=p2&country=US") + `}`
+		}
+		return 200, `{"data":[{"id":"US:2","name":"Two"}]}`
+	}}
+	if got, _, _, err := newDiscoveryClient(t, fresh).ListGeolocations(context.Background(), "US", ""); err != nil || len(got) != 2 {
+		t.Errorf("reordered new page: (%v, %v), want both pages", got, err)
+	}
+	if seen := fresh.seen(); len(seen) != 2 || seen[1] != geolocationsPath+"?page.token=p2&country=US" {
+		t.Errorf("requests = %v, want the continuation sent as Reddit spelled it", seen)
 	}
 
 	// Without a query, a next page must not add cities_search either.

@@ -249,7 +249,15 @@ func (c *Client) walkPagesCapped(ctx context.Context, method, path string, body 
 // nil checkNext it is exactly walkPagesCapped. The targeting search (targeting_search.go) uses it to keep a next_url from changing the
 // filters of the read it continues.
 func (c *Client) walkPagesChecked(ctx context.Context, method, path string, body any, maxPages int, capErr error, checkNext func(next string) error, visit func(page int, resp *apiResponse) error) error {
-	seen := map[string]struct{}{path: {}}
+	// pageKey is how a page is recognized as already read. An unchecked walk compares paths as
+	// sent. A checked walk compares them with the query re-encoded (sorted by key), so a
+	// continuation that repeats an earlier page with its parameters reordered is still a repeat;
+	// the path actually requested is always the one Reddit sent.
+	pageKey := func(p string) string { return p }
+	if checkNext != nil {
+		pageKey = canonicalPagePath
+	}
+	seen := map[string]struct{}{pageKey(path): {}}
 	for page := 1; ; page++ {
 		resp, err := c.request(ctx, method, path, body)
 		if err != nil {
@@ -272,19 +280,34 @@ func (c *Client) walkPagesChecked(ctx context.Context, method, path string, body
 			if err := checkNext(next); err != nil {
 				return err
 			}
-			if _, dup := seen[next]; dup {
+			if _, dup := seen[pageKey(next)]; dup {
 				return fmt.Errorf("page %d: pagination repeated an earlier page", page)
 			}
 		}
 		if page >= maxPages {
 			return capErr
 		}
-		if _, dup := seen[next]; dup {
+		if _, dup := seen[pageKey(next)]; dup {
 			return fmt.Errorf("page %d: pagination repeated an earlier page", page)
 		}
-		seen[next] = struct{}{}
+		seen[pageKey(next)] = struct{}{}
 		path = next
 	}
+}
+
+// canonicalPagePath is p with its query re-encoded by url.Values.Encode (sorted by key, each
+// key's values in order), so two spellings of the same page compare equal. A query that does
+// not parse is kept as sent.
+func canonicalPagePath(p string) string {
+	base, rawQuery, hasQuery := strings.Cut(p, "?")
+	if !hasQuery {
+		return p
+	}
+	vals, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return p
+	}
+	return base + "?" + vals.Encode()
 }
 
 // listMonitorCampaigns reads every page of the account's campaign list.

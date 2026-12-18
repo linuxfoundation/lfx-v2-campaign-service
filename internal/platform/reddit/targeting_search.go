@@ -134,16 +134,19 @@ func NormalizeTargetingSearch(kind string, country, query *string, limit *int) (
 		return TargetingSearch{}, fmt.Errorf("%w: unknown type", ErrTargetingSearchInvalid)
 	}
 	if query != nil {
+		// Encoding and control characters are checked on the value as sent, so a trailing "\n"
+		// that TrimSpace would remove is still refused (as the design's pattern refuses it over
+		// HTTP); blankness and length are judged after trimming.
 		q := strings.TrimSpace(*query)
 		switch {
+		case !utf8.ValidString(*query):
+			return TargetingSearch{}, fmt.Errorf("%w: query is not valid UTF-8", ErrTargetingSearchInvalid)
+		case strings.IndexFunc(*query, unicode.IsControl) >= 0:
+			return TargetingSearch{}, fmt.Errorf("%w: query holds a control character", ErrTargetingSearchInvalid)
 		case q == "":
 			return TargetingSearch{}, fmt.Errorf("%w: query is blank", ErrTargetingSearchInvalid)
-		case !utf8.ValidString(q):
-			return TargetingSearch{}, fmt.Errorf("%w: query is not valid UTF-8", ErrTargetingSearchInvalid)
 		case utf8.RuneCountInString(q) > MaxTargetingQueryLen:
 			return TargetingSearch{}, fmt.Errorf("%w: query is longer than %d characters", ErrTargetingSearchInvalid, MaxTargetingQueryLen)
-		case strings.IndexFunc(q, unicode.IsControl) >= 0:
-			return TargetingSearch{}, fmt.Errorf("%w: query holds a control character", ErrTargetingSearchInvalid)
 		}
 		out.Query = q
 	}

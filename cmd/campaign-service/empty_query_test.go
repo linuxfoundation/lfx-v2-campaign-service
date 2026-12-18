@@ -99,7 +99,8 @@ func TestMetaCustomAudiencesEmptyQIsRefusedByTheRealMux(t *testing.T) {
 }
 
 // The Reddit targeting search (#870) refuses an explicitly empty query, country or limit: the real
-// mux answers 400 naming the parameter, while omitting each one still gets past the decoder.
+// mux answers the route's typed 400 naming the parameter, while omitting each one still gets past
+// the decoder.
 func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 	mux, err := buildMux(context.Background(), &config.Config{},
 		svc.NewEndpoints(service.NewCampaignService(nil)),
@@ -130,6 +131,13 @@ func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 		rec := do(raw)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), name) {
 			t.Errorf("?%s: status = %d, want a 400 naming %s; body %s", raw, rec.Code, name, rec.Body.String())
+		}
+		// The generated client reads it as the endpoint's typed BadRequestError, code included,
+		// not as Goa's untyped validation body.
+		_, err := connclient.DecodeSearchRedditAdsTargetingResponse(goahttp.ResponseDecoder, false)(rec.Result())
+		var bad *connsvc.BadRequestError
+		if !errors.As(err, &bad) || bad.Code != "400" || bad.Message != emptyQueryParamMessage(name) {
+			t.Errorf("?%s: generated client decoded %T %v, want BadRequestError{400, %q}", raw, err, err, emptyQueryParamMessage(name))
 		}
 	}
 	// An invalid escape is a 400 with fixed text, not a parameter silently dropped into an

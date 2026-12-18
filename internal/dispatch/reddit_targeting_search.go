@@ -235,6 +235,9 @@ func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.C
 		defer cancel()
 		return d.readInterests(fetchCtx, client, record)
 	})
+	if d.interestsFlightJoined != nil {
+		d.interestsFlightJoined()
+	}
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()

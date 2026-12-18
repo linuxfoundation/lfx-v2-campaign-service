@@ -181,6 +181,19 @@ func TestReddit_SearchTargeting_UntrustedAnswerFails(t *testing.T) {
 	}
 }
 
+// awaitJoins waits until n callers have registered with the interest singleflight.
+func awaitJoins(t *testing.T, joined <-chan struct{}, n int) {
+	t.Helper()
+	timeout := time.After(5 * time.Second)
+	for i := 0; i < n; i++ {
+		select {
+		case <-joined:
+		case <-timeout:
+			t.Fatalf("%d of %d callers registered with the interest walk", i, n)
+		}
+	}
+}
+
 // upstreamRecords counts the calls a searcher records itself through the context recorder.
 type upstreamRecords struct {
 	mu   sync.Mutex
@@ -275,6 +288,10 @@ func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.
 	// Registered after the fixture, so it runs before the fixture's api.Close even if an
 	// assertion below fails first: a handler still blocked on release would hang Close.
 	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
+	// Every caller signals once its call is registered with the singleflight; the walk cannot end
+	// before release, so a registered waiter has joined the starting caller's walk.
+	joined := make(chan struct{}, 16)
+	f.d.interestsFlightJoined = func() { joined <- struct{}{} }
 	q := model.RedditTargetingQuery{Kind: "interest"}
 
 	// The first caller starts the walk, then gives up while it is still in flight.
@@ -310,7 +327,7 @@ func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.
 			errs <- err
 		}()
 	}
-	time.Sleep(50 * time.Millisecond) // let the waiters join the in-flight walk
+	awaitJoins(t, joined, 1+waiters) // the starting caller and every waiter
 	cancelFirst()
 	if err := <-firstDone; !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled caller: err = %v, want context.Canceled", err)
@@ -379,7 +396,8 @@ func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) 
 				_, _ = io.WriteString(w, `{"data":[{"id":"animals_v2","name":"Animals"}]}`)
 			})
 			t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) }) // before the servers' Close
-			d := &RedditDispatcher{}
+			joined := make(chan struct{}, 4)
+			d := &RedditDispatcher{interestsFlightJoined: func() { joined <- struct{}{} }}
 			leaderRec, waiterRec := &upstreamRecords{}, &upstreamRecords{}
 
 			leaderDone := make(chan error, 1)
@@ -401,7 +419,9 @@ func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) 
 				rows, err := d.redditInterests(waiterRec.ctx(context.Background()), waiter)
 				waiterDone <- result{rows, err}
 			}()
-			time.Sleep(50 * time.Millisecond) // let the waiter join the in-flight walk
+			// The leader's walk is blocked on release, so once both calls are registered the waiter
+			// has joined it: the waiter's outcome below is the shared read's.
+			awaitJoins(t, joined, 2)
 			releaseOnce.Do(func() { close(release) })
 
 			if err := <-leaderDone; err == nil {
