@@ -44,9 +44,10 @@ import (
 //
 // THE CAMPAIGN GROUP. LinkedIn refuses a campaign whose run window falls outside its group's, so a
 // new end past the group's end widens the group FIRST through ensureCampaignGroupCoversEnd, the
-// create path's own widening: it never moves a group's end earlier, and it refuses (before any
-// write) to widen a group that holds a daily-capped lifetime campaign, whose flight the group's end
-// bounds. Within this process the widening also holds the event's group lock (eventGroupLocks, by
+// create path's own widening: it never moves a group's end earlier. Before any write the lever
+// refuses to widen a group that holds any other campaign that can still serve with no end of its
+// own, whatever its budgets (a daily-only continuous one as well as a daily-capped lifetime one),
+// because the group's end is what bounds that campaign's flight. Within this process the widening also holds the event's group lock (eventGroupLocks, by
 // the group's name), so it cannot land between a same-event create's group check and its campaign
 // POST. Other replicas are not covered: cross-replica serialization is LFXV2-2665's. A shorter end
 // leaves the group alone.
@@ -277,12 +278,14 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 	if current.AccountID != accountID {
 		return nil, scheduleUnwritable("the campaign is not reported under this connection's ad account")
 	}
-	if !isPositiveLong(current.CampaignGroupID) {
-		return nil, scheduleUnwritable("LinkedIn reported a campaign group id this service cannot address; change the end date in LinkedIn Campaign Manager")
-	}
 	out := &ScheduleUpdateResult{EndMs: u.EndMs, Unchanged: u.Unchanged}
 	if u.Unchanged {
+		// No group is read or written for the end LinkedIn already holds, so the group id is not
+		// needed: a retry reconciles the row even when LinkedIn omits it.
 		return out, nil
+	}
+	if !isPositiveLong(current.CampaignGroupID) {
+		return nil, scheduleUnwritable("LinkedIn reported a campaign group id this service cannot address; change the end date in LinkedIn Campaign Manager")
 	}
 
 	extended, err := c.widenGroupForEnd(ctx, accountID, current.CampaignGroupID, current.CampaignID, u.EndMs, current.RunEnd != nil)
@@ -313,7 +316,7 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 // its group check and its campaign POST while the group moves. A capped sibling in the group is
 // ErrScheduleUnwritable; every other failure is ErrScheduleGroupNotCovered.
 //
-// Two more refusals, before any write (ErrScheduleUnwritable):
+// Three more refusals, before any write (ErrScheduleUnwritable):
 //   - ownEnd false (the campaign runs on a continuous schedule, so the group's end is what stops
 //     it): widening would extend its flight before its own end is written, and a campaign write
 //     refused or failed after that would leave it serving past the group's old end. The caller

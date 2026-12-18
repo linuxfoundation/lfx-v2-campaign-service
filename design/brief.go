@@ -3826,7 +3826,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"after the campaign's start, a lifetime budget the longer flight would put under LinkedIn's $10-a-day " +
 			"fixed-schedule floor, a platform without the capability, or LinkedIn's definite refusal — the response " +
 			"names which. " +
-			"**409** when refused BEFORE LinkedIn is written: the campaign is unprovisioned or still provisioning, was " +
+			"**409** when refused BEFORE LinkedIn is written: the project's own LinkedIn connection has no ad account " +
+			"selected or is not usable (inactive or otherwise; an LF system connection fault is a 500 instead), " +
+			"the campaign is unprovisioned or still provisioning, was " +
 			"adopted, does not record its ad account, belongs to another ad account than the connection now resolves " +
 			"to, has ended, is ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime campaign " +
 			"(LinkedIn runs a total plus a daily budget only on a continuous schedule, so its group's end bounds it), " +

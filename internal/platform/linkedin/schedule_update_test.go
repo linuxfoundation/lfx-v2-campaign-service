@@ -400,6 +400,15 @@ func TestUpdateCampaignEndDate_SameEndReconcilesAfterTheEnd(t *testing.T) {
 	if r := api.requests(); len(r) != 0 {
 		t.Fatalf("a no-op sent requests: %+v", r)
 	}
+	// LinkedIn omitting the group does not block the no-op: no group is read or written.
+	nogroup := *ended
+	nogroup.CampaignGroupID = ""
+	if res, err := api.client(t).UpdateCampaignEndDate(context.Background(), &nogroup, "2026-08-03"); err != nil || !res.Unchanged {
+		t.Fatalf("no group: result = %+v, err = %v, want unchanged", res, err)
+	}
+	if r := api.requests(); len(r) != 0 {
+		t.Fatalf("a no-op sent requests: %+v", r)
+	}
 	// A different end on the same completed campaign is still refused.
 	if _, err := api.client(t).UpdateCampaignEndDate(context.Background(), ended, "2026-08-31"); !errors.Is(err, ErrScheduleUnwritable) {
 		t.Fatalf("err = %v, want ErrScheduleUnwritable", err)
