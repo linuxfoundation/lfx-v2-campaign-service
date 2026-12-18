@@ -118,6 +118,16 @@ const (
 	// been read against a live account.
 	EnvRedditMonitorAdReviewEnabled = "REDDIT_MONITOR_AD_REVIEW_ENABLED"
 
+	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
+	// read (#857): for a campaign created with the conversions objective, the report also requests
+	// CONVERSION_<EVENT>_CLICKS for the event the create recorded on the campaign's result
+	// (its conversionEvent, PURCHASE when omitted) and reports the sum as conversions. Only the exact value "true" enables it;
+	// unset or any other value keeps the read exactly as before (conversions unavailable). A
+	// read-only change, but the field comes from Reddit's public OpenAPI document and has not been
+	// read against a live account, and a wrong field would publish a false zero. Turn it on per environment, in lfx-v2-argocd, after one read is
+	// checked against Ads Manager.
+	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
+
 	// EnvMicrosoftMetricsEnabled opts a deployment IN to Microsoft Advertising metrics
 	// reads. Unset or any value other than "true" leaves them off, and the metrics
 	// endpoint answers 400 "not supported for this campaign's platform" for Microsoft
