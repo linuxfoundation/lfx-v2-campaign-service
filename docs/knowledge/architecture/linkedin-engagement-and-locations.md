@@ -71,6 +71,21 @@ create stops before the creatives for reconciliation, as for caller targeting an
 (`TargetingNotApplied`); an omitted facet keeps the earlier reuse. Two case-variant
 `locationFacet` keys in one request are refused (400).
 
+The reuse lookup for these stops runs before a reused campaign group's end is widened, so a create
+that stops for reconciliation never moves the group's schedule first.
+
+## Rollback
+
+A build from before #837 does not know `locationFacet`: on create it ignores the key and sends
+`locations` (recent or permanent), and with `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` on its
+targeting update rebuilds a permanent-only campaign under `locations`. Either path widens a
+permanent-only campaign to recent visitors. Before rolling back past #837, or while any serving
+replica is older: stop sending `locationFacet: "profileLocations"` on creates, and turn
+`LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` off in every environment. Keep both off until every
+serving replica includes #837. Campaigns already created stay permanent-only on LinkedIn; only
+new writes are at risk. An older build also refuses `objective: "engagement"` outside a document
+with a 400, so Engagement creates for image, video and carousel fail safely rather than change.
+
 ## Live verification
 
 No LinkedIn call was made for either change. The paused creates that confirm them are listed in

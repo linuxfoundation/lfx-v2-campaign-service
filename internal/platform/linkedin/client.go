@@ -3765,6 +3765,61 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	steps = append(steps, fmt.Sprintf("Campaign group: %s (ID: %s)", groupName, groupID))
 
+	// A campaign created before #587 carries the legacy name (Region "LinkedIn", tactic appended
+	// to "Prospecting"). In a reused group, look that name up first: when it exists, keep using
+	// it, so a retry spanning the change reuses that campaign instead of creating a second one
+	// beside it. A new group cannot hold one, so it needs no lookup. A failed lookup returns
+	// (nil, err): the group existed before this call and nothing was created.
+	// A text or video campaign (#586), or a boost (#673), postdates #587, so none can carry the
+	// legacy name (always Static): skip the lookup, which could otherwise bind it to a
+	// single-image campaign.
+	if groupReused && format != FormatText && format != FormatBoost && campaignFormat == "" {
+		if legacy := legacyCampaignName(eventName, bidding.nameObjective, project, in); legacy != campaignName {
+			found, err := c.findCampaignByNameInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), legacy, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+			if err != nil {
+				return nil, fmt.Errorf("campaign group %q: looking up a campaign under its pre-#587 name failed; nothing was created, and a retry looks again: %w", groupID, err)
+			}
+			if found != "" {
+				campaignName = legacy
+				steps = append(steps, fmt.Sprintf("Found campaign %s under its earlier name %q; reusing it under that name", found, legacy))
+			}
+		}
+	}
+
+	// Caller targeting that only a campaign this run creates can carry — custom targeting, caller
+	// job functions, an explicit location facet (#837) — stops a create that finds a same-name
+	// campaign (see the reuse stop below). In a reused group, look the name up BEFORE widening the
+	// group's end (PR #849 review): otherwise a create that is about to stop for reconciliation
+	// would first move a schedule it then leaves no campaign or creative under.
+	callerTargetingField := ""
+	switch {
+	case targeting != nil:
+		callerTargetingField = "linkedInConfig.targeting"
+	case jobFns != nil:
+		callerTargetingField = "linkedInConfig.jobFunctions"
+	case in.LocationFacet != "":
+		// An explicit location choice (#837), either value, is caller targeting too: the name does
+		// not tell the facets apart, so the found campaign may match members by the other one. An
+		// omitted facet keeps the pre-#837 reuse.
+		callerTargetingField = "linkedInConfig.locationFacet"
+	}
+	stopForReuse := func(campaignID string, reused *ReusedCampaign) (*CampaignResult, error) {
+		steps = append(steps, fmt.Sprintf("Stopped before the creatives: campaign %s was found by name (an earlier attempt or an operator made it), and %s is applied only to a campaign this run creates; check its targeting in Campaign Manager and finish the campaign there", campaignID, callerTargetingField))
+		r := c.buildResult(accountID, groupName, groupID, campaignName, campaignID, 0, steps)
+		r.TargetingNotApplied = true
+		r.CampaignReused, r.ReusedCampaign = true, reused
+		return r, fmt.Errorf("linkedin targeting NOT applied to reused campaign %s (%s is set only on a campaign this run creates; no conversion, image, dark post or creative was added): verify the campaign's targeting in Campaign Manager", campaignID, callerTargetingField)
+	}
+	if groupReused && callerTargetingField != "" {
+		existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+		if err != nil {
+			return nil, fmt.Errorf("campaign group %q: looking up campaign %q failed; nothing was created, and a retry looks again: %w", groupID, campaignName, err)
+		}
+		if existing != "" {
+			return stopForReuse(existing, found)
+		}
+	}
+
 	// A reused group keeps the schedule its creating call set, and LinkedIn refuses a campaign
 	// whose run window falls outside its group's. Every campaign of an event shares this group
 	// (multi-campaign), so a later one can end after it: widen the group's end first (see
@@ -3790,27 +3845,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		if extended {
 			steps = append(steps, fmt.Sprintf("Campaign group %s end date extended to %s to cover this campaign", groupID, time.UnixMilli(endMs).UTC().Format(time.RFC3339)))
-		}
-	}
-
-	// A campaign created before #587 carries the legacy name (Region "LinkedIn", tactic appended
-	// to "Prospecting"). In a reused group, look that name up first: when it exists, keep using
-	// it, so a retry spanning the change reuses that campaign instead of creating a second one
-	// beside it. A new group cannot hold one, so it needs no lookup. A failed lookup returns
-	// (nil, err): the group existed before this call and nothing was created.
-	// A text or video campaign (#586), or a boost (#673), postdates #587, so none can carry the
-	// legacy name (always Static): skip the lookup, which could otherwise bind it to a
-	// single-image campaign.
-	if groupReused && format != FormatText && format != FormatBoost && campaignFormat == "" {
-		if legacy := legacyCampaignName(eventName, bidding.nameObjective, project, in); legacy != campaignName {
-			found, err := c.findCampaignByNameInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), legacy, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
-			if err != nil {
-				return nil, fmt.Errorf("campaign group %q: looking up a campaign under its pre-#587 name failed; nothing was created, and a retry looks again: %w", groupID, err)
-			}
-			if found != "" {
-				campaignName = legacy
-				steps = append(steps, fmt.Sprintf("Found campaign %s under its earlier name %q; reusing it under that name", found, legacy))
-			}
 		}
 	}
 
@@ -3894,23 +3928,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// created_degraded: a campaign id with no creatives would otherwise read as a degraded success,
 	// which the orchestrator reuses, and a repeated request would report success for targeting that
 	// was never applied (#557 review).
-	if campaignReused && (targeting != nil || jobFns != nil || in.LocationFacet != "") {
-		field := "linkedInConfig.targeting"
-		switch {
-		case targeting != nil:
-		case jobFns != nil:
-			field = "linkedInConfig.jobFunctions"
-		default:
-			// An explicit location choice (#837), either value, is caller targeting too: the name does
-			// not tell the facets apart, so the found campaign may match members by the other one.
-			// An omitted facet keeps the pre-#837 reuse.
-			field = "linkedInConfig.locationFacet"
-		}
-		steps = append(steps, fmt.Sprintf("Stopped before the creatives: campaign %s was found by name (an earlier attempt or an operator made it), and %s is applied only to a campaign this run creates; check its targeting in Campaign Manager and finish the campaign there", campaignID, field))
-		r := c.buildResult(accountID, groupName, groupID, campaignName, campaignID, 0, steps)
-		r.TargetingNotApplied = true
-		r.CampaignReused, r.ReusedCampaign = true, reusedCampaign
-		return r, fmt.Errorf("linkedin targeting NOT applied to reused campaign %s (%s is set only on a campaign this run creates; no conversion, image, dark post or creative was added): verify the campaign's targeting in Campaign Manager", campaignID, field)
+	// A new group cannot hold a same-name campaign, so the stop is reached here only through the
+	// create-time lookup of a group THIS call created, or a race with another create.
+	if campaignReused && callerTargetingField != "" {
+		return stopForReuse(campaignID, reusedCampaign)
 	}
 
 	// Conversions (#552) are associated as soon as the campaign exists, on a reused campaign too
