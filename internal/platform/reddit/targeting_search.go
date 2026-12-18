@@ -242,7 +242,7 @@ func validTargetingText(s string) bool {
 func hasVisibleRune(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool {
 		return unicode.IsGraphic(r) && !unicode.IsSpace(r) && !unicode.Is(unicode.Cf, r) &&
-			!unicode.Is(unicode.Variation_Selector, r)
+			!unicode.Is(unicode.Variation_Selector, r) && !unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r)
 	}) >= 0
 }
 
@@ -384,6 +384,14 @@ type citiesSearchError struct{ err error }
 func (e *citiesSearchError) Error() string {
 	if errors.Is(e.err, ErrTargetingListMalformed) {
 		return "list reddit geolocations (cities search): " + ErrTargetingListMalformed.Error()
+	}
+	var ae *apiError
+	if errors.As(e.err, &ae) {
+		// The status is a number Reddit sent, never text or the request path.
+		return fmt.Sprintf("list reddit geolocations (cities search): upstream status %d", ae.StatusCode)
+	}
+	if errors.Is(e.err, context.DeadlineExceeded) {
+		return "list reddit geolocations (cities search): timed out"
 	}
 	return "list reddit geolocations (cities search): upstream read failed"
 }

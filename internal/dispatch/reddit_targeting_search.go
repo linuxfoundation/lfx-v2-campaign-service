@@ -94,8 +94,8 @@ func (d *RedditDispatcher) SearchRedditTargeting(ctx context.Context, projectID 
 
 // mergeRedditLocations builds a location answer. With no query it is the country listing. With
 // one, it is the listing's countries, regions and DMAs whose name contains the query (ignoring
-// case), in Reddit's order, then the cities Reddit matched with cities_search (any other kind in
-// that answer is kept only when its name matches too), de-duplicated by id, first kept. At most
+// case), in Reddit's order, then the cities Reddit matched with cities_search (only its city rows;
+// any other kind in that answer is ignored, so it never takes a slot ahead of a city), de-duplicated by id, first kept. At most
 // limit are returned; truncated reports that more matched. It always returns a NON-NIL slice.
 func mergeRedditLocations(listing, cities []reddit.Geolocation, query string, limit int) ([]model.RedditTargetingOption, bool) {
 	out := make([]model.RedditTargetingOption, 0, min(limit, len(listing)+len(cities)))
@@ -166,7 +166,10 @@ func filterRedditInterests(rows []reddit.Interest, query string, limit int) ([]m
 // rarely, and ten minutes of staleness spares the shared Targeting Taxonomy rate limit. A retired id
 // picked from a stale list is refused at create only when REDDIT_TARGETING_RESOLUTION_ENABLED turns
 // the create's interest resolution on (chart default off); without it the create sends the id as
-// given, so operators who need stale picks to fail closed enable that flag too.
+// given, so operators who need stale picks to fail closed enable that flag too. Even with it on,
+// Reddit can still refuse an id when the ad group is created, and the create then retries the ad
+// group without interests (client.go), so the flag narrows, not removes, the chance of a create
+// running with broader targeting than picked.
 const redditInterestTTL = 10 * time.Minute
 
 // redditInterestCache holds the last successful interest list. One entry, not per account: GET

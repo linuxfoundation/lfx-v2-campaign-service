@@ -10,6 +10,7 @@ package reddit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -161,6 +162,9 @@ func TestListGeolocations_FailedCitiesSearchHidesTheQuery(t *testing.T) {
 			if strings.Contains(err.Error(), query) || strings.Contains(err.Error(), "cities_search") {
 				t.Errorf("error %q quotes the query", err)
 			}
+			if !tc.malformed && !strings.Contains(err.Error(), fmt.Sprintf("upstream status %d", tc.status)) {
+				t.Errorf("error %q does not name the upstream status %d", err, tc.status)
+			}
 			if errors.Is(err, ErrTargetingListMalformed) != tc.malformed {
 				t.Errorf("errors.Is(err, ErrTargetingListMalformed) = %v, want %v", !tc.malformed, tc.malformed)
 			}
@@ -190,6 +194,7 @@ func TestListGeolocations_UntrustedAnswersFail(t *testing.T) {
 		{"over 200 characters only with padding", `{"data":[{"id":"US-VA","name":" ` + strings.Repeat("a", 200) + ` "}]}`},
 		// A name of only invisible characters would be an option with no label.
 		{"name of a lone zero-width joiner", `{"data":[{"id":"US-VA","name":"\u200d"}]}`},
+		{"name of a lone combining grapheme joiner", `{"data":[{"id":"US-VA","name":"\u034f"}]}`},
 		{"name of only format characters and spaces", `{"data":[{"id":"US-VA","name":" \u00ad\u200c\u00a0 "}]}`},
 		{"repeated id", `{"data":[{"id":"US-VA","name":"Virginia"},{"id":"US-VA","name":"Virginia"}]}`},
 		{"another country's id", `{"data":[{"id":"CA-ON","name":"Ontario"}]}`},
@@ -390,6 +395,7 @@ func TestListInterests_UntrustedAnswersFail(t *testing.T) {
 		{"trailing control character in name", `{"data":[{"id":"animals_v2","name":"Animals\t"}]}`},
 		{"over 200 characters only with padding", `{"data":[{"id":"animals_v2","name":"` + strings.Repeat("a", 200) + `  "}]}`},
 		{"name of a lone zero-width joiner", `{"data":[{"id":"animals_v2","name":"\u200d"}]}`},
+		{"name of a lone combining grapheme joiner", `{"data":[{"id":"animals_v2","name":"\u034f"}]}`},
 		{"name of only a variation selector", `{"data":[{"id":"animals_v2","name":"\ufe0f"}]}`},
 		{"name of only format characters and spaces", `{"data":[{"id":"animals_v2","name":"\u00ad \u200b\u00a0"}]}`},
 		{"repeated id ignoring case", `{"data":[{"id":"animals_v2","name":"Animals"},{"id":"Animals_V2","name":"Pets"}]}`},

@@ -56,3 +56,8 @@ is refused; and the docs note that sub-country ids still need `REDDIT_SUBCOUNTRY
 interest read is shared (only a refused token or a 401 sends a waiter to its own read), that
 `truncated` covers the `limit` cut for interests too, and that create-time interest checks need
 `REDDIT_TARGETING_RESOLUTION_ENABLED`.
+
+**Fix** — a name of only default-ignorable characters (such as U+034F) counts as invisible; a
+failed cities_search read names Reddit's numeric status or a timeout, still without the query or
+path; and the docs say Reddit can still refuse an interest id at ad-group create, which retries
+without interests, even with `REDDIT_TARGETING_RESOLUTION_ENABLED` on.

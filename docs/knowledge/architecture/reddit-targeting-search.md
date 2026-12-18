@@ -121,7 +121,9 @@ should expose the inclusion and exclusion pickers for sub-country locations only
 are on; a whole-country id for `geoTargets` needs neither. An interest id picked from the cached
 list is checked against Reddit at create only when `REDDIT_TARGETING_RESOLUTION_ENABLED` turns the
 create's interest resolution on (chart default off); without it a stale id is sent as given, so a
-deployment that needs stale picks to fail closed enables that flag with this one.
+deployment that needs stale picks to fail closed enables that flag with this one. Even then Reddit
+can refuse an id when the ad group is created, and the create retries that ad group without
+interests, so the flag narrows, but does not remove, the chance of broader targeting than picked.
 
 Known limit: because the lookup resolves the connection as a create does, a Reddit connection
 with no selected ad account is refused, even though neither taxonomy request
