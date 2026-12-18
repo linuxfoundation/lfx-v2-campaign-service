@@ -89,7 +89,12 @@ type redditConfig struct {
 	// omitempty: an omitted event must stay ABSENT in the persisted ConfigSnapshot, because the
 	// validator refuses an explicit "" and a stored snapshot must replay as a valid config.
 	ConversionEvent string `json:"conversionEvent,omitempty"`
-	VideoGoal       string `json:"videoGoal"`
+	// AttributionWindow is a conversions campaign's view_through_conversion_type (#854); empty
+	// keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Gated by REDDIT_ATTRIBUTION_WINDOW_ENABLED and validated,
+	// synchronously, by checkRedditAttributionWindow (reddit_attribution_window.go). omitempty, like
+	// ConversionEvent, so a persisted ConfigSnapshot replays through the validator.
+	AttributionWindow string `json:"attributionWindow,omitempty"`
+	VideoGoal         string `json:"videoGoal"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
 	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign — see redditBidPlan.
 	Bidding *biddingConfig `json:"bidding,omitempty"`
@@ -316,6 +321,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if cerr := checkRedditConversionEvent(config, cfg); cerr != nil {
 			return nil, notCreated(cerr)
 		}
+		// Likewise a wrong-typed attributionWindow (#854).
+		if aerr := checkRedditAttributionWindow(config, cfg); aerr != nil {
+			return nil, notCreated(aerr)
+		}
 		// Likewise a wrong-typed budgetType (#549 gap 9).
 		if berr := checkRedditBudgetType(config); berr != nil {
 			return nil, notCreated(berr)
@@ -384,6 +393,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	// The conversion event, checked again here for any path that skipped PreflightCreate: the
 	// deployment gate, the exact key and a string value, and the value against the objective.
 	if err := checkRedditConversionEvent(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The attribution window (#854): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditAttributionWindow(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	bf, err := decodeBriefFields(brief)
@@ -515,6 +528,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		CallToAction:       cfg.CallToAction,
 		ConversionPixelID:  cfg.ConversionPixelID,
 		ConversionEvent:    cfg.ConversionEvent,
+		AttributionWindow:  cfg.AttributionWindow,
 		VideoGoal:          cfg.VideoGoal,
 		ManualCPCBid:       plan.amount,
 

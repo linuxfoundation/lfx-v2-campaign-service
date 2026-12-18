@@ -7546,15 +7546,25 @@ type CampaignCreateInputRequestBody struct {
 	// REDDIT_ALLOW_COMMENTS_ENABLED is exactly "true". A value that is not a
 	// boolean (null reads as absent), the field set while the flag is off (false
 	// included), or the field beside postUrl is refused with 400 "invalid campaign
-	// config: redditConfig.allowComments: ..." before any job exists. REDDIT DAILY
-	// BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd:
-	// "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or "daily"
-	// (goal_type DAILY_SPEND, so budgetUsd is a per-day cap), case-insensitive;
-	// the campaign row records the same budget_type. It is accepted only while the
-	// deployment sets REDDIT_DAILY_BUDGET_ENABLED to "true". An unknown value, an
-	// explicit null, an empty or non-string value, a case variant of the key, or
-	// the field (either value) while the flag is off is refused synchronously with
-	// 400 "invalid campaign config: redditConfig.budgetType: ..." before any job
+	// config: redditConfig.allowComments: ..." before any job exists. REDDIT
+	// ATTRIBUTION WINDOW (#854): redditConfig.attributionWindow (string, objective
+	// "conversions" only) is "SEVEN_DAY_CLICKS" or
+	// "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", case-insensitive, sent as the campaign's
+	// view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
+	// Reddit does not let it change after publish. It is OFF unless
+	// REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly "true". A value that is not one
+	// of the two (null and blank included), any other objective, a case variant of
+	// the key, or the field set while the flag is off (either value) is refused
+	// with 400 "invalid campaign config: redditConfig.attributionWindow: ..."
+	// before any job exists. REDDIT DAILY BUDGET (#549): redditConfig.budgetType
+	// is the pacing of budgetUsd: "lifetime" (the default, goal_type
+	// LIFETIME_SPEND, as before) or "daily" (goal_type DAILY_SPEND, so budgetUsd
+	// is a per-day cap), case-insensitive; the campaign row records the same
+	// budget_type. It is accepted only while the deployment sets
+	// REDDIT_DAILY_BUDGET_ENABLED to "true". An unknown value, an explicit null,
+	// an empty or non-string value, a case variant of the key, or the field
+	// (either value) while the flag is off is refused synchronously with 400
+	// "invalid campaign config: redditConfig.budgetType: ..." before any job
 	// exists. REDDIT GENDER, LANGUAGE AND DAYPARTING (#549): redditConfig.gender
 	// ("female" or "male", sent as the ad group's targeting.gender),
 	// redditConfig.languages (ISO 639-1 codes from Reddit's enum, sent as

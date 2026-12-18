@@ -1202,6 +1202,21 @@ expansion back on would serve beyond what the operator limited the ad group to. 
 (default off): no live create has sent a non-default value. The config snapshot omits an absent
 choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as the request did.
 
+## Attribution window (#854)
+
+`CampaignInput.AttributionWindow` is a conversions campaign's `view_through_conversion_type`, which
+`redditObjectiveParams` fixes at `SEVEN_DAY_CLICKS_ONE_DAY_VIEW`. Reddit documents two values for a
+campaign, `SEVEN_DAY_CLICKS` and `SEVEN_DAY_CLICKS_ONE_DAY_VIEW` (`AttributionWindows`). It needs
+campaign budget optimization, which every campaign here uses, and cannot change after publish.
+Under CBO an ad group's value must match the campaign's, so the ad groups send none and inherit it.
+`ResolveAttributionWindow` canonicalises the value (case-insensitive) and refuses it on any
+objective but conversions before the first upstream call. The dispatcher reads
+`redditConfig.attributionWindow` (`omitempty`) and keeps it behind
+`REDDIT_ATTRIBUTION_WINDOW_ENABLED` (`reddit_attribution_window.go`): set while the flag is off
+(either value), a case variant of the key, null, blank, not a string or not a documented value, it
+is the synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
+Omitted keeps the default.
+
 ## Comments on the authored post (#852)
 
 `CampaignInput.AllowComments` is the `allow_comments` of the post `createPromotedPost` authors
