@@ -747,6 +747,23 @@ defect; five other defects were fixed:
 
 See [internal/platform/reddit](../../../internal/platform/reddit).
 
+### Ad review status (`ad_review.go`, #858)
+
+`ReadAdReview` lists the account's ads with `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`
+(`walkPages`, so every page under `monitorMaxPages`) and groups them by `campaign_id`. Reddit's ad
+schema (`components_schema_ad`) has `effective_status` (`PENDING_APPROVAL`, `REJECTED` among
+others) and `rejection_reason` (an enum, e.g. `BROKEN_URL`). A campaign absent from the map has none,
+so only a complete listing is returned: a `data` that is not an array, an ad without an id or a valid
+campaign id, or an ad listed twice fails the read. An ad in another status (a filter Reddit did not
+apply) is skipped. Reasons are deduplicated, sorted and capped at `MaxAdRejectionReasons`; one that
+is not an upper-case enum token is reported as `OTHER`, since it reaches the monitor view.
+
+The dispatcher (`reddit_ad_review.go`) runs it only behind `REDDIT_MONITOR_AD_REVIEW_ENABLED`, after
+the campaign list, and sets `AdsRejected`, `AdsPendingReview` and `AdRejectionReasons` on every row
+that is not fetch-failed. A failed read is logged with a fixed reason token and leaves them nil
+(unknown). The rule engine (`rules/monitor_reddit.go`) raises a HIGH item for an ACTIVE campaign with
+rejected ads, in place of the zero-delivery item.
+
 ## Ad-account discovery (`accounts.go`, LFXV2-2665)
 
 `Client.ListAdAccounts` backs `list-reddit-ads-accounts`. It asks about the CREDENTIAL — the

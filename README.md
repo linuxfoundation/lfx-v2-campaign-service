@@ -980,6 +980,16 @@ openssl rand -base64 32
   creatives call. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live monitor read passes.
+- `REDDIT_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit account monitor's ad review read (#858): one
+  read-only `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`
+  per monitor read (every page, capped like the campaign list), reported per
+  campaign as `ads_rejected`, `ads_pending_review` and `ad_rejection_reasons`,
+  with a HIGH action item for an ACTIVE campaign whose ads were rejected. A
+  read that fails leaves the fields absent and the monitor never fails on it.
+  Only the exact value `true` enables it; off, the monitor makes no ad list
+  call. The chart sets it to `"false"`; enable it per environment in the
+  ArgoCD overlay once one live monitor read passes.
 - `SURVEY_SEQUENCE_WORKFLOW_ID` (default unset) — the HubSpot workflow
   `POST /projects/{project_id}/send-workflows` copies when a request
   names no `source_workflow_url`. Unset or empty selects the in-code

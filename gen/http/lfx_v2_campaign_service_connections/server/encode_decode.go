@@ -15535,12 +15535,20 @@ func marshalLfxv2campaignserviceconnectionsAccountMonitorCampaignToAccountMonito
 		CreativeCount:                   v.CreativeCount,
 		Leads:                           v.Leads,
 		LeadFormOpens:                   v.LeadFormOpens,
+		AdsRejected:                     v.AdsRejected,
+		AdsPendingReview:                v.AdsPendingReview,
 		RecordedProjectID:               v.RecordedProjectID,
 		ConversionValue:                 v.ConversionValue,
 		PrimaryStatus:                   v.PrimaryStatus,
 		SearchImpressionShare:           v.SearchImpressionShare,
 		SearchBudgetLostImpressionShare: v.SearchBudgetLostImpressionShare,
 		SearchRankLostImpressionShare:   v.SearchRankLostImpressionShare,
+	}
+	if v.AdRejectionReasons != nil {
+		res.AdRejectionReasons = make([]string, len(v.AdRejectionReasons))
+		for i, val := range v.AdRejectionReasons {
+			res.AdRejectionReasons[i] = val
+		}
 	}
 	if v.PrimaryStatusReasons != nil {
 		res.PrimaryStatusReasons = make([]string, len(v.PrimaryStatusReasons))
