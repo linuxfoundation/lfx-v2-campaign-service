@@ -735,8 +735,11 @@ app:
     # records which brief, channel and slot it belongs to as a Google Ads
     # campaign label lfx:<brief-id>:<channel>:<slot>. Off until the label
     # calls are probed against the live account; while off, names keep the
-    # `<campaignName> | <suffix>` tail and no label is written, exactly as
-    # before #786. Any value other than "true" is treated as off.
+    # `<campaignName> | <suffix>` tail and no label is written, as before
+    # #786, except that a create (or adoptExisting) whose bare campaignName is
+    # held by a live campaign (perhaps one made while this was on) is refused
+    # before any write, so turning it off never runs a second campaign. Any
+    # value other than "true" is treated as off.
     GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED:
       value: "false"
 

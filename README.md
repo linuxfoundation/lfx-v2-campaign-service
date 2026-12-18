@@ -603,7 +603,11 @@ openssl rand -base64 32
   suffix. Off until the label calls (`labels:mutate`,
   `campaignLabels:mutate`, GAQL `FROM label` / `campaign_label`) are probed
   live; while off, every name keeps the `<campaignName> | <suffix>` tail and
-  no label is written, exactly as before #786. Only the exact value `true`
+  no label is written, as before #786, except that a create (or
+  `adoptExisting`) whose bare `campaignName` is already held by a live
+  campaign, perhaps one made while the flag was on, is refused before any
+  write and with no label call, so turning the flag off never runs a second
+  campaign beside it. Only the exact value `true`
   enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.

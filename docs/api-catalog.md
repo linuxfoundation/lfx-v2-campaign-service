@@ -2399,7 +2399,9 @@ campaignName?: string           — OPTIONAL name in the marketing convention (#
                                   GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED to exactly "true" (off by
                                   default until the label calls are probed; off, every name below,
                                   the campaign's included, keeps `| <suffix>` and no label is
-                                  written, as before #786), the campaign is `<campaignName>` exactly (the convention's 8
+                                  written, as before #786, but a create or adoptExisting whose bare
+                                  `campaignName` is held by a live campaign is refused before any
+                                  write, so turning the flag off never runs a second campaign), the campaign is `<campaignName>` exactly (the convention's 8
                                   segments, no suffix, and `utm_term` follows it), its budget
                                   `<campaignName> | <budget kind> | <suffix>` and the single Search ad group
                                   `<campaignName> | Ad Group | <suffix>`. The campaign's identity is a Google

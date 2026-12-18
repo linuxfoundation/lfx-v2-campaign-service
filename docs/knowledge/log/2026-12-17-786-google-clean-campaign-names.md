@@ -1,7 +1,8 @@
 # 2026-12-17 — Google: clean 8-part campaign names, identity by label (#786)
 
 **Update** — Behind `GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED` (chart default `"false"`; off keeps
-the suffixed names and writes no label, exactly as before), a Google campaign created with a caller's
+the suffixed names and writes no label, as before, but refuses, by name alone, a create or adoptExisting
+whose bare `campaignName` is held by a live campaign, so turning the flag off never runs a second campaign), a Google campaign created with a caller's
 convention name (`campaignName`) is named exactly that name: 8 segments, no brief-id tail, and utm_term follows. Identity moves to a Google Ads
 label `lfx:<brief-id>:<channel>:<slot>`, created and attached right after the campaign (never
 before it, so a failed earlier step leaves no label). Before any write the create looks for the pre-#786 suffixed name (so a retry of an older row

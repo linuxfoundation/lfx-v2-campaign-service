@@ -884,15 +884,15 @@ func googleAdsDemandGenAdGroupAudiencesSet(cfg googleAdsConfig) string {
 // Two inputs are deliberately outside it, at both levels. userInterests name Google's own
 // affinity and in-market categories, the same ids on every account. And excludedPlacements are
 // public domains, not account resources. Neither names an account-owned segment.
+func googleAdsDisplayAudiencesEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayAudiencesEnabled) == "true"
+}
+
 // googleAdsCleanCampaignNamesEnabled reports whether this deployment opted in to #786's clean
 // campaign names with label identity (constants.EnvGoogleAdsCleanCampaignNamesEnabled). Only
 // the exact value "true" enables it; anything else keeps the suffixed names.
 func googleAdsCleanCampaignNamesEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled) == "true"
-}
-
-func googleAdsDisplayAudiencesEnabled() bool {
-	return os.Getenv(constants.EnvGoogleAdsDisplayAudiencesEnabled) == "true"
 }
 
 // googleAdsPMaxAudienceSignalEnabled reports whether this deployment opted in to

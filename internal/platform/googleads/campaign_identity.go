@@ -66,14 +66,23 @@ const maxLabelNameRunes = 80
 type campaignIdentity struct {
 	label      string
 	legacyName string
+	// cleanName is set only with clean names OFF (no label) on a convention-named create: the
+	// campaignName alone, which a create made while the flag was on may have named a campaign.
+	// findOwnCampaign refuses a create whose clean name is held, by name alone, with no label call.
+	cleanName string
 }
 
 // identityFor validates in.IdentityLabel and pairs it with the pre-#786 campaign name. It only
 // applies to a campaign kind with a convention name: without a NameBase the legacy names keep
 // their suffix and need no label.
 func identityFor(kind string, in CampaignInput) (campaignIdentity, error) {
-	if in.IdentityLabel == "" || !isCampaignKind(kind) || !HasNameBase(in.NameBase) {
+	if !isCampaignKind(kind) || !HasNameBase(in.NameBase) {
 		return campaignIdentity{}, nil
+	}
+	if in.IdentityLabel == "" {
+		// Clean names off (GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED): the campaign keeps its suffix,
+		// but a campaign of the bare campaignName may be one created while the flag was on.
+		return campaignIdentity{cleanName: strings.Join(nameBaseParts(in.NameBase), " | ")}, nil
 	}
 	if err := validateIdentityLabel(in.IdentityLabel); err != nil {
 		return campaignIdentity{}, err
@@ -129,6 +138,14 @@ func campaignNameHeldError(channel, campaignID, label string) error {
 	return domain.PreflightRefusalf("google-ads %s campaign creation not attempted: the campaign name is already used by campaign %s, which is not this brief's campaign for this channel and slot (it carries no LFX identity label, or another brief's or slot's); nothing was created — change the targeting so the name differs, or remove or rename campaign %s in Google Ads; if it is this brief's own campaign from an earlier attempt whose label step failed, attach the label %s to it in Google Ads and retry", channel, campaignID, campaignID, label)
 }
 
+// cleanNameHeldError refuses a create, with clean names off, whose campaignName alone is held by
+// a live campaign: possibly this brief's, created while GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED
+// was on, so creating the suffixed one could run a second paid campaign beside it. Raised before
+// any write; the campaign id is read and validated from the account, so it is operator-safe.
+func cleanNameHeldError(channel, campaignID string) error {
+	return domain.PreflightRefusalf("google-ads %s campaign creation not attempted: campaign %s already carries this campaignName without a brief-id suffix, and may be this brief's campaign from when clean campaign names were enabled (GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED); nothing was created, so no second campaign runs beside it — check campaign %s in Google Ads, then remove or rename it, change the targeting so the name differs, or re-enable clean campaign names", channel, campaignID, campaignID)
+}
+
 // FindOwnCampaign returns the id and name of the campaign this create's earlier attempt left in
 // the account, ("", "", nil) when there is none and the composed name is free, and an error
 // otherwise. With no identity label (no convention name) it is FindCampaignByName on the composed
@@ -149,7 +166,20 @@ func (c *Client) FindOwnCampaign(ctx context.Context, kind string, in CampaignIn
 func (c *Client) findOwnCampaign(ctx context.Context, channel, campaignName string, identity campaignIdentity) (string, string, error) {
 	if identity.label == "" {
 		id, err := c.FindCampaignByName(ctx, campaignName)
-		return id, campaignName, err
+		if err != nil || id != "" || identity.cleanName == "" || identity.cleanName == campaignName {
+			return id, campaignName, err
+		}
+		// Clean names off: a live campaign holding the bare campaignName may be this slot's, created
+		// while the flag was on. Its label cannot be read here (the label calls are unprobed), so it
+		// is refused rather than adopted or duplicated by a second paid campaign.
+		cleanID, err := c.FindCampaignByName(ctx, identity.cleanName)
+		if err != nil {
+			return "", "", err
+		}
+		if cleanID != "" {
+			return "", "", cleanNameHeldError(channel, cleanID)
+		}
+		return "", campaignName, nil
 	}
 	if identity.legacyName != "" && identity.legacyName != campaignName {
 		id, err := c.FindCampaignByName(ctx, identity.legacyName)

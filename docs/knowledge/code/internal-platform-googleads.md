@@ -498,7 +498,9 @@ Length refusals name `campaignName` as the field to shorten. Since #786 a conven
 campaign's OWN name is the base alone (8 segments, no suffix, so utm_term carries no tail either):
 the dispatcher also sends `IdentityLabel` = `lfx:<brief-id>:<channel>:<slot>` (only while
 `GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED` is `"true"`; without it the client composes the
-suffixed name and looks it up by name alone, as before #786), and identity moves to
+suffixed name and looks it up by name alone, as before #786, then refuses, by name alone and with
+no label call, a create whose bare `campaignName` is held by a live campaign: `cleanNameHeldError`,
+so turning the flag off never runs a second campaign beside a clean-named one), and identity moves to
 that Google Ads label (`campaign_identity.go`). The budget and ad group names keep the suffix. Before
 the first write `refuseIfCampaignExists` runs `findOwnCampaign`, which only reads: the pre-#786
 `<base> | <suffix>` name first (an older row's retry; ours when it carries no LFX label or this
