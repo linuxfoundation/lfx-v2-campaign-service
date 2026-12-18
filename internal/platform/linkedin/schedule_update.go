@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -193,6 +194,15 @@ func PrepareScheduleUpdate(current *CampaignSettings, endDate string, now time.T
 		return nil, scheduleInvalid("end_date %s is not after the campaign's start %s (UTC); the start cannot be changed", domain.CallerValue(endDate), current.RunStart.UTC().Format(time.RFC3339))
 	}
 	if hasTotal {
+		// The floor is USD-specific, like every minimum in this package; a total in another
+		// currency, or in one LinkedIn did not report, cannot be checked against it (#636).
+		if !strings.EqualFold(current.BudgetCurrency, "USD") {
+			cur := "a currency LinkedIn did not report"
+			if current.BudgetCurrency != "" {
+				cur = domain.CallerValue(current.BudgetCurrency)
+			}
+			return nil, scheduleUnwritable("the campaign's lifetime budget is in %s, and LinkedIn's lifetime minimum this service checks for a new end is in USD only; change the end date in LinkedIn Campaign Manager", cur)
+		}
 		total := float64(*current.TotalBudgetMicros) / 1e6
 		if err := ValidateFixedScheduleLifetime(total, startMs, endMs); err != nil {
 			reason, _ := BudgetAmountReason(err)

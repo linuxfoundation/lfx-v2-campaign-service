@@ -53,6 +53,7 @@ func lifetime(totalUSD int64) func(*CampaignSettings) {
 	return func(c *CampaignSettings) {
 		c.DailyBudgetMicros = nil
 		c.TotalBudgetMicros = ptrI64(totalUSD * 1_000_000)
+		c.BudgetCurrency = "USD"
 	}
 }
 
@@ -76,6 +77,9 @@ func TestPrepareScheduleUpdate(t *testing.T) {
 		{"shortens a lifetime campaign", liveCampaign(lifetime(1000)), "2026-08-10", nil, "", false},
 		{"extends a lifetime campaign the total still covers", liveCampaign(lifetime(1000)), "2026-09-30", nil, "", false},
 		// 1 Aug through 30 Sep is 61 days: $10 x 61 = $610 > $500.
+		// The floor is USD-only: a total in another currency, or none reported, is not checked against it.
+		{"a lifetime budget in EUR", liveCampaign(lifetime(1000), func(c *CampaignSettings) { c.BudgetCurrency = "EUR" }), "2026-08-31", ErrScheduleUnwritable, "USD only", false},
+		{"a lifetime budget with no currency", liveCampaign(lifetime(1000), func(c *CampaignSettings) { c.BudgetCurrency = "" }), "2026-08-31", ErrScheduleUnwritable, "did not report", false},
 		{"a longer flight under the $10/day floor", liveCampaign(lifetime(500)), "2026-09-30", ErrScheduleInvalid, "below LinkedIn's minimum of $610 for a 61-day flight", false},
 
 		{"not a date", liveCampaign(), "31/08/2026", ErrScheduleInvalid, "is not a YYYY-MM-DD date", false},
@@ -246,7 +250,10 @@ func TestUpdateCampaignEndDate_WidensTheGroupThenWritesTheRunSchedule(t *testing
 	if len(order) != 2 || !strings.HasSuffix(order[0], groupWrite) || !strings.HasSuffix(order[1], campaignWrite) {
 		t.Fatalf("writes = %v, want the group widened, then the campaign", order)
 	}
-	if got := *api.groupEnd; got != eod(2026, 8, 31) {
+	api.mu.Lock()
+	got := *api.groupEnd
+	api.mu.Unlock()
+	if got != eod(2026, 8, 31) {
 		t.Errorf("group end = %d, want the new end", got)
 	}
 	w := api.writes(campaignWrite)[0]

@@ -1604,25 +1604,6 @@ A call to action on an article dark post has not been sent to a live account yet
 
 ## Targeting update (`targeting_update.go`, #666)
 
-## End-date update (`schedule_update.go`, #873)
-
-`PrepareScheduleUpdate(current, endDate, now)` is pure and decides the lever's rules from the campaign
-`GetCampaignSettings` read. Refused as `ErrScheduleUnwritable` (409): status unreported, terminal,
-`ARCHIVED` or `COMPLETED`; start or group unreported; already ended; an unreadable budget; or both
-budgets (a daily-capped lifetime campaign, which LinkedIn runs only on a continuous schedule, so its
-group's end bounds it). Refused as `ErrScheduleInvalid` (400): not a YYYY-MM-DD calendar date, an end
-(23:59:59.999 UTC of the day, as `toMs` sends it) already past or not after the start, or a lifetime
-total a longer flight puts under `ValidateFixedScheduleLifetime`'s $10-a-day floor (#633). LinkedIn
-names no rule against shortening a fixed-schedule lifetime budget, so shorter ends pass.
-`UpdateCampaignEndDate` sends nothing when the end is unchanged; otherwise it widens the campaign group
-first when it ends earlier (`widenGroupForEnd`: the event's `eventGroupLocks` by the group's name, then
-`ensureCampaignGroupCoversEnd` with capped false, whose capped-sibling refusal becomes
-`ErrScheduleUnwritable`; any other failure is `ErrScheduleGroupNotCovered`), then sends one
-`PARTIAL_UPDATE` `{"patch":{"$set":{"runSchedule":{"start":<campaign's own>,"end":<new>}}}}`
-(`withSendOnce`; LinkedIn makes the start immutable). A definite 400/422 is `ErrScheduleUpdateRefused`;
-`ScheduleUpdateReason` returns the client-safe sentence. `readCampaignGroupSchedule` now also returns
-the group's name. Not probed live.
-
 `PrepareTargetingUpdate(t, geoURNs, employerExclusions)` is pure: 1-100 distinct canonical
 `urn:li:geo:<id>` locations, `ValidateTargeting` with the exclusions merged, and — when no include
 clause names `interfaceLocales` — one added clause `{interfaceLocales: [UpdateLocale]}`
@@ -1633,3 +1614,23 @@ none in its runtime config, can use it) and sends one `PARTIAL_UPDATE` whose `$s
 `targetingCriteria` alone (`withSendOnce`). A definite 400/422 is `ErrTargetingUpdateRefused`;
 `TargetingUpdateReason` returns the client-safe sentence for it and for `ErrTargetingInvalid`. Not
 probed live.
+
+## End-date update (`schedule_update.go`, #873)
+
+`PrepareScheduleUpdate(current, endDate, now)` is pure and decides the lever's rules from the campaign
+`GetCampaignSettings` read. Refused as `ErrScheduleUnwritable` (409): status unreported, terminal,
+`ARCHIVED` or `COMPLETED`; start or group unreported; already ended; an unreadable budget; or both
+budgets (a daily-capped lifetime campaign, which LinkedIn runs only on a continuous schedule, so its
+group's end bounds it). Refused as `ErrScheduleInvalid` (400): not a YYYY-MM-DD calendar date, an end
+(23:59:59.999 UTC of the day, as `toMs` sends it) already past or not after the start, or a lifetime
+total a longer flight puts under `ValidateFixedScheduleLifetime`'s $10-a-day floor (#633); a lifetime
+total not reported in USD is `ErrScheduleUnwritable`, since that floor is USD-only (#636). LinkedIn
+names no rule against shortening a fixed-schedule lifetime budget, so shorter ends pass.
+`UpdateCampaignEndDate` sends nothing when the end is unchanged; otherwise it widens the campaign group
+first when it ends earlier (`widenGroupForEnd`: the event's `eventGroupLocks` by the group's name, then
+`ensureCampaignGroupCoversEnd` with capped false, whose capped-sibling refusal becomes
+`ErrScheduleUnwritable`; any other failure is `ErrScheduleGroupNotCovered`), then sends one
+`PARTIAL_UPDATE` `{"patch":{"$set":{"runSchedule":{"start":<campaign's own>,"end":<new>}}}}`
+(`withSendOnce`; LinkedIn makes the start immutable). A definite 400/422 is `ErrScheduleUpdateRefused`;
+`ScheduleUpdateReason` returns the client-safe sentence. `readCampaignGroupSchedule` now also returns
+the group's name. Not probed live.

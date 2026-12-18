@@ -105,6 +105,13 @@ func (a *liScheduleAPI) start(t *testing.T) string {
 	return srv.URL
 }
 
+// posts is the number of campaign writes the fake answered, read under its lock.
+func (a *liScheduleAPI) posts() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.campaignPosts
+}
+
 func (a *liScheduleAPI) requests() []budgetRequest {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -143,8 +150,8 @@ func TestLinkedIn_WriteSchedule_WritesTheEndAndRecordsIt(t *testing.T) {
 	if err := writeLISchedule(d, row, "2026-08-31"); err != nil {
 		t.Fatalf("WriteSchedule: %v", err)
 	}
-	if api.campaignPosts != 1 {
-		t.Fatalf("campaign writes = %d, want 1 (%+v)", api.campaignPosts, api.requests())
+	if api.posts() != 1 {
+		t.Fatalf("campaign writes = %d, want 1 (%+v)", api.posts(), api.requests())
 	}
 	if row.EndDate == nil || !row.EndDate.Equal(time.Date(2026, 8, 31, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("row end_date = %v, want 2026-08-31", row.EndDate)
@@ -304,8 +311,8 @@ func TestLinkedIn_WriteSchedule_WriteOutcomeClassification(t *testing.T) {
 			d := liScheduleDispatcher(t, api)
 			row := liScheduleRow()
 			err := writeLISchedule(d, row, "2026-08-31")
-			if api.campaignPosts != 1 {
-				t.Errorf("the write was sent %d times, want exactly once", api.campaignPosts)
+			if api.posts() != 1 {
+				t.Errorf("the write was sent %d times, want exactly once", api.posts())
 			}
 			if err == nil {
 				t.Fatal("a failed write reported success")
@@ -344,7 +351,7 @@ func TestLinkedIn_WriteSchedule_GroupFailureIsNotAnUnconfirmedCampaignWrite(t *t
 	if errors.As(err, &u) && u.Unconfirmed() {
 		t.Fatalf("a group failure was reported as an unconfirmed campaign write: %v", err)
 	}
-	if api.campaignPosts != 0 {
+	if api.posts() != 0 {
 		t.Fatalf("the campaign was written after the group failed")
 	}
 }
