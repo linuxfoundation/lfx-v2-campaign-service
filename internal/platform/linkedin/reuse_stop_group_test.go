@@ -230,3 +230,28 @@ func TestCreateCampaign_NoWideningMeansOneCampaignSearch(t *testing.T) {
 		t.Errorf("campaign searches = %d, group updates = %d, created = %v; want 1, 0, true", s.nameSearches, s.groupUpdates, s.created)
 	}
 }
+
+// TestEnsureCampaignGroupCoversEndThen_CappedSearchFollowsTheLookup (PR #849 review): the
+// same-name lookup (beforeWrite) runs before the capped-sibling search, so a daily-capped lifetime
+// campaign that appears while the lookup runs is still seen, and the widening is refused with the
+// group untouched.
+func TestEnsureCampaignGroupCoversEndThen_CappedSearchFollowsTheLookup(t *testing.T) {
+	const capped = `{"id":"urn:li:sponsoredCampaign:901","status":"ACTIVE","campaignGroup":"urn:li:sponsoredCampaignGroup:555","totalBudget":{"amount":"100.00","currencyCode":"USD"},"dailyBudget":{"amount":"20.00","currencyCode":"USD"},"runSchedule":{"start":1000}}`
+	g := &groupScheduleServer{end: i64(3_000_000_000_000)}
+	c := g.client(t)
+	lookups := 0
+	beforeWrite := func() error {
+		lookups++
+		g.mu.Lock()
+		g.campaigns = `{"elements":[` + capped + `],"metadata":{"nextPageToken":""}}`
+		g.mu.Unlock()
+		return nil
+	}
+	wrote, err := c.ensureCampaignGroupCoversEndThen(context.Background(), "123456789", "555", 4_000_000_000_000, false, beforeWrite)
+	assertScheduleRefusal(t, err, `campaign "901"`)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if wrote || len(g.patches) != 0 || lookups != 1 {
+		t.Fatalf("wrote=%v, %d group writes, %d lookups; want no write and one lookup", wrote, len(g.patches), lookups)
+	}
+}

@@ -2372,8 +2372,8 @@ func (c *Client) ensureCampaignGroupCoversEnd(ctx context.Context, accountID, gr
 var errStopBeforeGroupWrite = errors.New("same-name campaign found before widening the group; stopping without a write")
 
 // ensureCampaignGroupCoversEndThen is ensureCampaignGroupCoversEnd with beforeWrite, which, when
-// non-nil, runs once, under the group lock, only when a widening write is about to be made, after
-// the capped-sibling check: an error from it abandons the widening with nothing written and is
+// non-nil, runs once, under the group lock, only when a widening write is about to be made, BEFORE
+// the capped-sibling search (so that search is the last read before the write): an error from it abandons the widening with nothing written and is
 // returned as is. CreateCampaign runs its same-name campaign lookup there (PR #849 review).
 func (c *Client) ensureCampaignGroupCoversEndThen(ctx context.Context, accountID, groupID string, endMs int64, capped bool, beforeWrite func() error) (bool, error) {
 	path := fmt.Sprintf("adAccounts/%s/adCampaignGroups/%s", accountID, groupID)
@@ -2405,17 +2405,19 @@ func (c *Client) ensureCampaignGroupCoversEndThen(ctx context.Context, accountID
 		// Widening moves the end of every campaign in the group that has none of its own. Check
 		// once, before the first write; later rounds re-write the same end this check approved.
 		if writes == 0 {
+			// beforeWrite (CreateCampaign's same-name lookup) runs FIRST, so the capped-sibling
+			// search below is the last read before the write and sees a campaign added meanwhile.
+			if beforeWrite != nil {
+				if err := beforeWrite(); err != nil {
+					return false, err
+				}
+			}
 			holder, err := c.findUnboundedCappedCampaignInGroup(ctx, accountID, groupID)
 			if err != nil {
 				return false, fmt.Errorf("campaign group %s could not be checked for a daily-capped lifetime campaign before widening its end; nothing was changed: %w", groupID, err)
 			}
 			if holder != "" {
 				return false, cappedSiblingWidenRefusal(groupID, holder, end, endMs)
-			}
-			if beforeWrite != nil {
-				if err := beforeWrite(); err != nil {
-					return false, err
-				}
 			}
 		}
 		body := map[string]any{"patch": map[string]any{"runSchedule": map[string]any{
@@ -3958,8 +3960,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// created_degraded: a campaign id with no creatives would otherwise read as a degraded success,
 	// which the orchestrator reuses, and a repeated request would report success for targeting that
 	// was never applied (#557 review).
-	// A new group cannot hold a same-name campaign, so the stop is reached here only through the
-	// create-time lookup of a group THIS call created, or a race with another create.
+	// The stop for a campaign found by createSponsoredCampaign's lookup. This is the NORMAL path
+	// when a reused group already covers the end (beforeWrite never runs then, and the campaign may
+	// simply have been there all along); otherwise it is reached for a group this call created, or
+	// when another replica creates the campaign after beforeWrite's lookup. Only an omitted
+	// locationFacet keeps the pre-#837 reuse: an explicit one, "locations" included, stops here.
 	if campaignReused && callerTargetingField != "" {
 		return stopForReuse(campaignID, reusedCampaign)
 	}
