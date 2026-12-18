@@ -1130,6 +1130,42 @@ matching rule.
 `CampaignResult.BidApplied` is always true on success: this client never reuses a campaign or ad
 group by name.
 
+## Campaign bid strategies (`bid_strategy.go`, #880)
+
+`CampaignInput.BidStrategy` is `TARGET_CPX` (a target cost) or `MAXIMIZE_VOLUME` (a cost cap), and
+`BidValue` its amount in the account currency. Reddit's published Ads API v3 OpenAPI document puts
+bidding on the campaign under campaign budget optimization, which every campaign here uses:
+`components_schema_campaign_create_manual.bid_strategy` is "Required when
+`is_campaign_budget_optimization` is `true`" with enum `BIDLESS`, `MAXIMIZE_VOLUME`, `TARGET_CPX`;
+its `bid_value` is "Used when `is_campaign_budget_optimization` is `true`. Optional when
+`bid_strategy` is `MAXIMIZE_VOLUME`. If set at campaign level, it **can't be set** at ad group
+level"; and the ad group's `bid_strategy` and `bid_type` (`components_schema_ad_group_manual`) must
+match the campaign's for CBO. So `CreateCampaign` sends the strategy and the objective's `bid_type`
+on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
+only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`awareness`,
+`traffic`, `conversions`; `video_views` is refused because the spec requires `bid_type` `CPV15` for
+`VIDEO_VIEW_15S` and this service sends `CPM`) and the amount (finite, above zero, at most
+1,000,000, whole micro-units), all before the first mutating call; `ManualCPCBid` with a strategy is
+refused too. Omitted, the request is byte-for-byte as before
+(`TestCreateCampaign_DefaultBidPayloadUnchanged`).
+
+The dispatcher exposes them as `redditConfig.bidding.strategy` `"targetCost"` and `"costCap"` with
+`bidAmount` (`internal/dispatch/reddit_bid_strategy.go`), behind `REDDIT_BID_STRATEGIES_ENABLED`
+(default off): `redditBidPlan` resolves them before `resolveBidding`, so the refusal is the
+synchronous 400 from `PreflightCreate` and is re-checked in `Dispatch` before any Reddit call. The
+row records `automatic` with no `max_cpc_bid`, so the bid lever refuses the campaign. The config
+snapshot keeps `bidding` verbatim and replays through the same plan. No new top-level redditConfig
+key, so the marketing-ops field classification is unchanged.
+
+Not verified: no live create has sent either strategy. The spec states no objective or
+optimization-goal table for `TARGET_CPX` or `MAXIMIZE_VOLUME` (only that `bid_type` "must fit the
+`optimization_goal` and campaign `objective`"), no minimum or maximum for a campaign-level
+`bid_value` (the "$3.50 and $100 USD when `bid_type` is `CPM`" range is stated on the ad group's
+`bid_value` only, so it is not applied), and nothing on whether a cost target can change after
+publish. A manual CPM bid is not offered: `MANUAL_BIDDING` is absent from the campaign enum, so it
+has no documented CBO shape. The existing manual CPC create sends `MANUAL_BIDDING` on the campaign
+anyway; that predates this page's spec reading and is unchanged here.
+
 ## Conversion event (`CampaignInput.ConversionEvent`, #549)
 
 A conversions campaign optimizes toward `PURCHASE` unless the caller names another pixel event.

@@ -192,6 +192,11 @@ type bidPlan struct {
 	// targetCost is linkedInConfig's automatic-bidding target (#674), in USD; zero for none.
 	// Recorded as automatic, like targetCPA: LinkedIn sets every bid toward it.
 	targetCost float64
+	// redditBidStrategy is redditConfig's campaign bid strategy (#880), reddit.BidStrategyTargetCost
+	// or reddit.BidStrategyCostCap, and redditBidValue its target cost or cost cap in the account
+	// currency; empty and zero otherwise. Recorded as automatic: Reddit sets every bid toward it.
+	redditBidStrategy string
+	redditBidValue    float64
 }
 
 // manual reports whether the plan creates a manual max-CPC campaign.

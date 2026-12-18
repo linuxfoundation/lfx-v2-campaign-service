@@ -215,7 +215,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
 		"at dispatch), and only for the traffic or leads objective; "+
-		"Reddit only for the traffic objective; "+
+		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES); "+
 		"LinkedIn whole cents; "+
 		"X at most the campaign's daily budget (X does not accept a line item bid above it). "+
 		"REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and "+
@@ -453,6 +453,16 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"(null reads as absent), the field set while the flag is off (false included), or the field beside "+
 		"postUrl is refused with 400 \"invalid campaign config: redditConfig.allowComments: ...\" before any "+
 		"job exists. "+
+		"REDDIT BID STRATEGIES (#880): redditConfig.bidding.strategy also takes \"targetCost\" (Reddit "+
+		"TARGET_CPX) and \"costCap\" (MAXIMIZE_VOLUME), exact spelling, each REQUIRING bidAmount: the target "+
+		"cost or the cost cap per result in the ad account's currency (> 0, at most 1,000,000, whole micro-units). "+
+		"Under campaign budget optimization, which every Reddit campaign here uses, Reddit takes bidding on the "+
+		"campaign: the strategy and the objective's bid_type (CPC for traffic, CPM otherwise) go on the campaign "+
+		"and every ad group, split ones included, and bidAmount only as the campaign's bid_value. Objectives "+
+		"awareness, traffic and conversions only. Recorded as automatic, so update-campaign-bid answers 409. It "+
+		"is OFF unless REDDIT_BID_STRATEGIES_ENABLED is exactly \"true\". Either strategy while the flag is off, "+
+		"without bidAmount, with objective video_views, or an amount breaking the rules above is refused with "+
+		"400 \"invalid campaign config: redditConfig.bidding: ...\" before any job exists. "+
 		"REDDIT ATTRIBUTION WINDOW (#854): redditConfig.attributionWindow (string, objective \"conversions\" "+
 		"only) is \"SEVEN_DAY_CLICKS\" or \"SEVEN_DAY_CLICKS_ONE_DAY_VIEW\", case-insensitive, sent as the "+
 		"campaign's view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not "+
@@ -3073,6 +3083,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). " +
 			"So is a redditConfig.allowComments that is not a boolean, is sent with postUrl, or is sent while " +
 			"REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). " +
+			"So is a redditConfig.bidding with strategy targetCost or costCap that has no bidAmount, has objective " +
+			"video_views, or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). " +
 			"So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, " +
 			"is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED " +
 			"is off (#854). " +
