@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
@@ -18,18 +19,36 @@ type redditAdReviewReader interface {
 	ReadAdReview(ctx context.Context, accountID string) (map[string]reddit.AdReview, error)
 }
 
+// The ad review read shares the monitor call's deadline (the orchestrator's accountsCallTimeout,
+// 20 s) with the reads that come after it: the account-wide totals and the currency. So it gets at
+// most redditAdReviewTimeout, and is skipped when less than that plus redditAdReviewReserve is left,
+// which keeps the essential reads from being starved by an optional one. Vars so tests can shorten
+// them.
+var (
+	redditAdReviewTimeout = 5 * time.Second
+	redditAdReviewReserve = 8 * time.Second
+)
+
 // readRedditAdReview runs the account monitor's ad review read (#858) when the deployment opts in
-// (REDDIT_MONITOR_AD_REVIEW_ENABLED, exact "true"). nil means not read: the flag is off or the read
-// failed. It is best-effort, like LinkedIn's creative counts: the monitor's own reads have already
-// succeeded, so a failure is logged, without upstream text, and leaves every row's review unknown.
+// (REDDIT_MONITOR_AD_REVIEW_ENABLED, exact "true"). nil means not read: the flag is off, too little
+// of the call's deadline is left, or the read failed. It is best-effort, like LinkedIn's creative
+// counts: the monitor's own reads have already succeeded, so a skip or failure is logged, without
+// upstream text, and leaves every row's review unknown.
 func readRedditAdReview(ctx context.Context, client redditAdReviewReader, accountID string) map[string]reddit.AdReview {
 	if os.Getenv(constants.EnvRedditMonitorAdReviewEnabled) != "true" {
 		return nil
 	}
-	review, err := client.ReadAdReview(ctx, accountID)
+	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < redditAdReviewTimeout+redditAdReviewReserve {
+		slog.WarnContext(ctx, "reddit monitor: ad review was not read; campaigns get no rejected-ads check",
+			"account_id", accountID, "reason", "deadline_reserved")
+		return nil
+	}
+	rctx, cancel := context.WithTimeout(ctx, redditAdReviewTimeout)
+	defer cancel()
+	review, err := client.ReadAdReview(rctx, accountID)
 	if err != nil {
 		slog.WarnContext(ctx, "reddit monitor: ad review was not read; campaigns get no rejected-ads check",
-			"account_id", accountID, "reason", redditAdReviewFailureReason(ctx))
+			"account_id", accountID, "reason", redditAdReviewFailureReason(ctx, rctx))
 		return nil
 	}
 	return review
@@ -37,9 +56,12 @@ func readRedditAdReview(ctx context.Context, client redditAdReviewReader, accoun
 
 // redditAdReviewFailureReason names a failed ad review read from a fixed vocabulary, so the log
 // line never carries the error, which can quote Reddit's body.
-func redditAdReviewFailureReason(ctx context.Context) string {
-	if ctx.Err() != nil {
+func redditAdReviewFailureReason(ctx, rctx context.Context) string {
+	switch {
+	case ctx.Err() != nil:
 		return "request_canceled"
+	case rctx.Err() != nil:
+		return "timed_out"
 	}
 	return "read_failed"
 }

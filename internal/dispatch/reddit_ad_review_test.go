@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
@@ -22,11 +23,51 @@ type fakeAdReviewReader struct {
 	review map[string]reddit.AdReview
 	err    error
 	calls  int
+	// block, when set, makes the read wait for its context to end, like a slow Reddit.
+	block bool
 }
 
-func (f *fakeAdReviewReader) ReadAdReview(context.Context, string) (map[string]reddit.AdReview, error) {
+func (f *fakeAdReviewReader) ReadAdReview(ctx context.Context, _ string) (map[string]reddit.AdReview, error) {
 	f.calls++
+	if f.block {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	return f.review, f.err
+}
+
+// The optional ad review read must not eat the deadline the account-wide totals and currency
+// reads after it share: it is skipped when too little is left, and a slow one is cut off at its
+// own bound, long before the call's deadline.
+func TestReadRedditAdReview_BoundedDeadline(t *testing.T) {
+	t.Setenv(constants.EnvRedditMonitorAdReviewEnabled, "true")
+	oldTimeout, oldReserve := redditAdReviewTimeout, redditAdReviewReserve
+	t.Cleanup(func() { redditAdReviewTimeout, redditAdReviewReserve = oldTimeout, oldReserve })
+	redditAdReviewTimeout, redditAdReviewReserve = 50*time.Millisecond, 200*time.Millisecond
+
+	t.Run("too little left: not read", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+		f := &fakeAdReviewReader{review: map[string]reddit.AdReview{}}
+		if got := readRedditAdReview(ctx, f, "t2_acct"); got != nil || f.calls != 0 {
+			t.Fatalf("calls = %d, read = %v; want no call and no read", f.calls, got != nil)
+		}
+	})
+	t.Run("a slow read is cut off at its own bound", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		f := &fakeAdReviewReader{block: true}
+		start := time.Now()
+		if got := readRedditAdReview(ctx, f, "t2_acct"); got != nil {
+			t.Fatalf("read = %v, want none", got)
+		}
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
+			t.Fatalf("read took %v, want it cut off near %v", elapsed, redditAdReviewTimeout)
+		}
+		if ctx.Err() != nil {
+			t.Fatal("the call's own deadline was used up")
+		}
+	})
 }
 
 // The ad review read runs only behind REDDIT_MONITOR_AD_REVIEW_ENABLED, and a failed read leaves

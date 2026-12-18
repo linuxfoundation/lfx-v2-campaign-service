@@ -4,12 +4,15 @@
 package reddit
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // Ad effective_status values the account monitor's ad review read asks for (#858). Reddit's ad
@@ -57,8 +60,8 @@ type adReviewElement struct {
 // /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL, every page, capped like the
 // campaign list) and groups them by campaign. A campaign with no such ad is absent from the map:
 // the caller reads absence as a measured zero, so only a complete, trusted listing is returned.
-// An ad without a campaign id or id, an ad listed twice, or a response that is not an array fails
-// the read; an ad in any other effective_status (a filter Reddit did not apply) is skipped, not
+// A page with a repeated JSON key, a missing, null or non-array `data`, an ad without a campaign id
+// or id, or an ad listed twice fails the read; an ad in any other effective_status (a filter Reddit did not apply) is skipped, not
 // counted.
 func (c *Client) ReadAdReview(ctx context.Context, accountID string) (map[string]AdReview, error) {
 	if err := ValidateAccountID(accountID); err != nil {
@@ -69,11 +72,22 @@ func (c *Client) ReadAdReview(ctx context.Context, accountID string) (map[string
 	reasons := map[string]map[string]struct{}{}
 	seen := map[string]struct{}{}
 	err := c.walkPages(ctx, http.MethodGet, path, nil, func(page int, resp *apiResponse) error {
+		// The page is checked RAW before anything is decoded: encoding/json resolves a repeated key
+		// (exact or case-folded) in favour of the last value, so a repeated `data` could swap the
+		// listing for an empty one and a repeated `effective_status` could hide a rejected ad, and
+		// either would publish a false zero.
+		if err := identityjson.Check(resp.raw); err != nil {
+			return fmt.Errorf("page %d: ad-list response is ambiguous: %w", page, err)
+		}
+		// Only an actual array is a listing. A missing or null `data` is no listing at all, and
+		// reading it as empty would report a measured zero that was never measured.
+		trimmed := bytes.TrimSpace(resp.Data)
+		if len(trimmed) == 0 || trimmed[0] != '[' {
+			return fmt.Errorf("page %d: ad-list response has no data array (%d bytes)", page, len(resp.Data))
+		}
 		var ads []adReviewElement
-		if len(resp.Data) > 0 && string(resp.Data) != "null" {
-			if err := json.Unmarshal(resp.Data, &ads); err != nil {
-				return fmt.Errorf("page %d: malformed ad-list response (%d bytes)", page, len(resp.Data))
-			}
+		if err := json.Unmarshal(trimmed, &ads); err != nil {
+			return fmt.Errorf("page %d: malformed ad-list response (%d bytes)", page, len(resp.Data))
 		}
 		for i, ad := range ads {
 			if ad.ID == "" || ValidateCampaignID(ad.CampaignID) != nil {

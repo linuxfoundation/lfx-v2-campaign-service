@@ -68,6 +68,10 @@ func TestReadAdReview_EmptyAccountIsAMeasuredNone(t *testing.T) {
 func TestReadAdReview_RefusesAnUntrustedListing(t *testing.T) {
 	for name, body := range map[string]string{
 		"not an array":      `{"data":{"ads":[]}}`,
+		"no data":           `{"pagination":{"next_url":null}}`,
+		"null data":         `{"data":null}`,
+		"a repeated data":   `{"data":[{"id":"a1","campaign_id":"c1","effective_status":"REJECTED"}],"data":[]}`,
+		"a case-folded key": `{"data":[{"id":"a1","campaign_id":"c1","effective_status":"REJECTED","Effective_Status":"ACTIVE"}]}`,
 		"no campaign id":    `{"data":[{"id":"a1","effective_status":"REJECTED"}]}`,
 		"no ad id":          `{"data":[{"campaign_id":"c1","effective_status":"REJECTED"}]}`,
 		"the same ad twice": `{"data":[{"id":"a1","campaign_id":"c1","effective_status":"REJECTED"},{"id":"a1","campaign_id":"c1","effective_status":"REJECTED"}]}`,
