@@ -77,6 +77,14 @@ func rawPresent(raw json.RawMessage) bool {
 // element of another group (the filter was not honoured) or an unreadable element is an error,
 // never "none", because the caller answers "none" by widening the group.
 func (c *Client) findUnboundedCappedCampaignInGroup(ctx context.Context, accountID, groupID string) (string, error) {
+	return c.findUnboundedCampaignInGroup(ctx, accountID, groupID, true, "")
+}
+
+// findUnboundedCampaignInGroup is findUnboundedCappedCampaignInGroup's walk with the budget filter
+// optional: cappedOnly false returns ANY campaign of the group, other than except, that can still
+// serve and has no runSchedule.end of its own, whatever its budgets — every such campaign stops only
+// when the group ends, so widening the group lengthens its flight (the end-date lever, #873).
+func (c *Client) findUnboundedCampaignInGroup(ctx context.Context, accountID, groupID string, cappedOnly bool, except string) (string, error) {
 	nestedPath := fmt.Sprintf("adAccounts/%s/adCampaigns", accountID)
 	groupURN := "urn:li:sponsoredCampaignGroup:" + groupID
 	seen := map[string]struct{}{}
@@ -121,7 +129,10 @@ func (c *Client) findUnboundedCappedCampaignInGroup(ctx context.Context, account
 			if _, gone := cappedSearchIgnoredStatuses[el.Status]; gone {
 				continue
 			}
-			if !rawPresent(el.DailyBudget) || !rawPresent(el.TotalBudget) {
+			if id == except {
+				continue
+			}
+			if cappedOnly && (!rawPresent(el.DailyBudget) || !rawPresent(el.TotalBudget)) {
 				continue
 			}
 			if el.RunSchedule != nil && el.RunSchedule.End != nil && *el.RunSchedule.End > 0 {

@@ -1618,7 +1618,9 @@ probed live.
 ## End-date update (`schedule_update.go`, #873)
 
 `PrepareScheduleUpdate(current, endDate, now)` is pure and decides the lever's rules from the campaign
-`GetCampaignSettings` read. Refused as `ErrScheduleUnwritable` (409): status unreported, terminal,
+`GetCampaignSettings` read. The end the campaign already has returns `Unchanged` first, before every
+rule below, so a retry after a confirmed write whose row update failed reconciles even once that end has
+passed or the campaign completed (the dispatcher's account/provenance checks still run). Refused as `ErrScheduleUnwritable` (409): status unreported, terminal,
 `ARCHIVED` or `COMPLETED`; start or group unreported; already ended; an unreadable budget or none; or both
 budgets (a daily-capped lifetime campaign, which LinkedIn runs only on a continuous schedule, so its
 group's end bounds it). Refused as `ErrScheduleInvalid` (400): not a YYYY-MM-DD calendar date, an end
@@ -1630,6 +1632,8 @@ names no rule against shortening a fixed-schedule lifetime budget, so shorter en
 `UpdateCampaignEndDate` sends nothing when the end is unchanged; otherwise it widens the campaign group
 first when it ends earlier (`widenGroupForEnd`: refused before any write for a campaign with no end of its own, whose
 group end stops it, or a group reported without a name; otherwise the event's `eventGroupLocks` by the group's name, then
+`findUnboundedCampaignInGroup` with cappedOnly false, which refuses when any other campaign of the group that can still
+serve (statuses outside `cappedSearchIgnoredStatuses`) has no end of its own, a daily-only one included, then
 `ensureCampaignGroupCoversEnd` with capped false, whose capped-sibling refusal becomes
 `ErrScheduleUnwritable`; any other failure is `ErrScheduleGroupNotCovered`), then sends one
 `PARTIAL_UPDATE` `{"patch":{"$set":{"runSchedule":{"start":<campaign's own>,"end":<new>}}}}`

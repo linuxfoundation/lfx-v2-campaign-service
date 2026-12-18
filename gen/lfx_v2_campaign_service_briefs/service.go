@@ -762,8 +762,11 @@ type Service interface {
 	// checked for a longer flight is USD-only), the group would need widening but
 	// the campaign has no end of its own (the group's end is what stops it) or
 	// LinkedIn reports the group without a name, or its campaign group ends
-	// earlier and holds a daily-capped lifetime campaign that widening the group
-	// would extend. **404** when LinkedIn holds no campaign with the stored id
+	// earlier and holds another campaign that can still serve with no end of its
+	// own (any budgets, a daily-only one included), whose flight widening the
+	// group would lengthen. An end the campaign already has is recorded without a
+	// write and without these campaign checks, so a retry after a confirmed change
+	// reconciles. **404** when LinkedIn holds no campaign with the stored id
 	// (deleted upstream), or the project has no connection for the channel.
 	// **500** when the LF system connection is missing or unusable or stored
 	// credentials cannot be decrypted. **503** when LinkedIn could not be reached,

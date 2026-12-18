@@ -158,6 +158,18 @@ func PrepareScheduleUpdate(current *CampaignSettings, endDate string, now time.T
 	}
 	nowMs := now.UTC().UnixMilli()
 
+	// THE SAME END LinkedIn already holds: nothing is sent, so none of the rules below about what
+	// may be CHANGED apply. This is what lets a retry reconcile the row after LinkedIn confirmed a
+	// change whose row write failed, even once that end has passed or the campaign has completed.
+	// The caller's identity checks (account, provenance) still run before this.
+	if current.RunEnd != nil && current.RunEnd.UnixMilli() == endMs {
+		u := &ScheduleUpdate{EndMs: endMs, Unchanged: true}
+		if current.RunStart != nil {
+			u.StartMs = current.RunStart.UnixMilli()
+		}
+		return u, nil
+	}
+
 	// THE CAMPAIGN first: a campaign that can never take a new end is refused whatever the date.
 	if current.Status == nil {
 		return nil, scheduleUnwritable("LinkedIn did not report the campaign's status, so it cannot be established that it can still serve; change the end date in LinkedIn Campaign Manager")
@@ -218,11 +230,7 @@ func PrepareScheduleUpdate(current *CampaignSettings, endDate string, now time.T
 			return nil, scheduleInvalid("%s; raise the lifetime budget first, or choose an earlier end date", reason)
 		}
 	}
-	return &ScheduleUpdate{
-		StartMs:   startMs,
-		EndMs:     endMs,
-		Unchanged: current.RunEnd != nil && current.RunEnd.UnixMilli() == endMs,
-	}, nil
+	return &ScheduleUpdate{StartMs: startMs, EndMs: endMs}, nil
 }
 
 // ScheduleUpdateResult is what UpdateCampaignEndDate did.
@@ -277,7 +285,7 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 		return out, nil
 	}
 
-	extended, err := c.widenGroupForEnd(ctx, accountID, current.CampaignGroupID, u.EndMs, current.RunEnd != nil)
+	extended, err := c.widenGroupForEnd(ctx, accountID, current.CampaignGroupID, current.CampaignID, u.EndMs, current.RunEnd != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +320,9 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 //     chooses an end within the group's, or moves the group in Campaign Manager.
 //   - a group LinkedIn reports with no name: the event's lock cannot be taken, and widening
 //     unlocked could land between a same-event capped create's group check and its campaign POST.
-func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID string, endMs int64, ownEnd bool) (bool, error) {
+//   - another campaign of the group, still able to serve, with no end of its own (any budgets):
+//     the group's end is what stops it, so widening would lengthen its flight.
+func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID, campaignID string, endMs int64, ownEnd bool) (bool, error) {
 	path := fmt.Sprintf("adAccounts/%s/adCampaignGroups/%s", accountID, groupID)
 	name, end, err := c.readCampaignGroupSchedule(ctx, path, groupID)
 	if err != nil {
@@ -332,6 +342,17 @@ func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID string
 		return false, fmt.Errorf("%w: waiting for a create of this event was aborted before any write: %w", ErrScheduleGroupNotCovered, err)
 	}
 	defer release()
+	// Any other campaign of the group with no end of its own (a daily-only continuous one as well
+	// as a capped lifetime one) stops only when the group ends, so widening would lengthen its
+	// flight and spend though the request names one campaign. Checked under the event lock, before
+	// any write; ensureCampaignGroupCoversEnd still makes its own capped check before writing.
+	holder, err := c.findUnboundedCampaignInGroup(ctx, accountID, groupID, false, campaignID)
+	if err != nil {
+		return false, fmt.Errorf("%w: the group's campaigns could not be checked before widening it; nothing was changed: %w", ErrScheduleGroupNotCovered, err)
+	}
+	if holder != "" {
+		return false, scheduleUnwritable("the campaign group %s ends before the new end date and holds campaign %s, which has no end date of its own and stops when the group ends; widening the group would lengthen that campaign's flight too. Choose an end on or before the group's end (%s), or give campaign %s its own end first", groupID, holder, time.UnixMilli(*end).UTC().Format(time.RFC3339), holder)
+	}
 	extended, err := c.ensureCampaignGroupCoversEnd(ctx, accountID, groupID, endMs, false)
 	if err != nil {
 		if errors.Is(err, ErrCampaignGroupScheduleConflict) && !extended {

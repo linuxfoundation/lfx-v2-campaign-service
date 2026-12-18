@@ -332,11 +332,77 @@ func TestUpdateCampaignEndDate_RefusesToWidenAGroupHoldingACappedCampaign(t *tes
 	if !errors.Is(err, ErrScheduleUnwritable) {
 		t.Fatalf("err = %v, want ErrScheduleUnwritable", err)
 	}
-	if reason, _ := ScheduleUpdateReason(err); !strings.Contains(reason, "daily-capped lifetime campaign") {
+	if reason, _ := ScheduleUpdateReason(err); !strings.Contains(reason, "holds campaign 888, which has no end date of its own") {
 		t.Errorf("reason = %q", reason)
 	}
 	if w := append(api.writes(groupWrite), api.writes(campaignWrite)...); len(w) != 0 {
 		t.Fatalf("a refusal wrote: %+v", w)
+	}
+}
+
+// Review round 2: a sibling with only a daily budget and no end of its own also stops when the
+// group ends, so widening the group would lengthen its flight. Refused before any write. A sibling
+// with its own end, a canceled continuous sibling, and the target campaign itself do not block.
+func TestUpdateCampaignEndDate_RefusesToWidenAGroupHoldingAnUnboundedSibling(t *testing.T) {
+	const group = `"campaignGroup":"urn:li:sponsoredCampaignGroup:555",`
+	daily := `"dailyBudget":{"amount":"20.00","currencyCode":"USD"},`
+	t.Run("daily-only continuous sibling", func(t *testing.T) {
+		api := &scheduleAPI{
+			groupEnd:  ptrI64(eod(2026, 8, 16)),
+			campaigns: `{"elements":[{"id":889,"status":"ACTIVE",` + group + daily + `"runSchedule":{"start":1785542400000}}],"metadata":{}}`,
+		}
+		_, err := api.client(t).UpdateCampaignEndDate(context.Background(), liveCampaign(), "2026-08-31")
+		if !errors.Is(err, ErrScheduleUnwritable) {
+			t.Fatalf("err = %v, want ErrScheduleUnwritable", err)
+		}
+		if reason, _ := ScheduleUpdateReason(err); !strings.Contains(reason, "holds campaign 889") {
+			t.Errorf("reason = %q", reason)
+		}
+		if w := append(api.writes(groupWrite), api.writes(campaignWrite)...); len(w) != 0 {
+			t.Fatalf("a refusal wrote: %+v", w)
+		}
+	})
+	t.Run("bounded, canceled and self siblings do not block", func(t *testing.T) {
+		api := &scheduleAPI{
+			groupEnd: ptrI64(eod(2026, 8, 16)),
+			campaigns: `{"elements":[` +
+				`{"id":890,"status":"ACTIVE",` + group + daily + `"runSchedule":{"start":1785542400000,"end":1786924799999}},` +
+				`{"id":891,"status":"CANCELED",` + group + daily + `"runSchedule":{"start":1785542400000}},` +
+				`{"id":777,"status":"ACTIVE",` + group + daily + `"runSchedule":{"start":1785542400000}}` +
+				`],"metadata":{}}`,
+		}
+		if _, err := api.client(t).UpdateCampaignEndDate(context.Background(), liveCampaign(), "2026-08-31"); err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if len(api.writes(groupWrite)) != 1 || len(api.writes(campaignWrite)) != 1 {
+			t.Fatalf("want one group and one campaign write; got group %d, campaign %d", len(api.writes(groupWrite)), len(api.writes(campaignWrite)))
+		}
+	})
+}
+
+// Review round 2: a retry of a change LinkedIn already confirmed (the row write failed) reconciles
+// even after that end has passed or the campaign has completed: the same end is a no-op that sends
+// nothing, whatever the status.
+func TestUpdateCampaignEndDate_SameEndReconcilesAfterTheEnd(t *testing.T) {
+	ended := liveCampaign()
+	end := time.UnixMilli(eod(2026, 8, 3)).UTC()
+	ended.RunEnd = &end
+	completed := "COMPLETED"
+	ended.Status = &completed
+	api := &scheduleAPI{groupEnd: ptrI64(eod(2026, 8, 16))}
+	res, err := api.client(t).UpdateCampaignEndDate(context.Background(), ended, "2026-08-03")
+	if err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if !res.Unchanged || res.EndMs != eod(2026, 8, 3) {
+		t.Fatalf("result = %+v, want unchanged at the held end", res)
+	}
+	if r := api.requests(); len(r) != 0 {
+		t.Fatalf("a no-op sent requests: %+v", r)
+	}
+	// A different end on the same completed campaign is still refused.
+	if _, err := api.client(t).UpdateCampaignEndDate(context.Background(), ended, "2026-08-31"); !errors.Is(err, ErrScheduleUnwritable) {
+		t.Fatalf("err = %v, want ErrScheduleUnwritable", err)
 	}
 }
 
