@@ -117,7 +117,8 @@ not to stretch the wait inside the provider call.
 
 - The `VIDEO_VIEW` objective (`costType` `CPV`, `optimizationTargetType` `MAX_VIDEO_VIEW`) and the
   other video objectives: video campaigns use the existing bidding plans (`WEBSITE_VISIT`
-  automatic, `WEBSITE_CONVERSION` manual), both of which allow `SINGLE_VIDEO`.
+  automatic, `WEBSITE_CONVERSION` manual), both of which allow `SINGLE_VIDEO`, and since #836
+  `ENGAGEMENT` / `MAX_CLICK` ([LinkedIn Engagement Objective and Location Facet](linkedin-engagement-and-locations.md)).
 - Captions (SRT) and a custom thumbnail. (The call to action is the variant's `callToAction`,
   #588, or `REGISTER` when it names none.)
 - Decoupling the Videos API upload from create (pre-upload at asset-store time or an earlier job

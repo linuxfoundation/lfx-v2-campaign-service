@@ -46,7 +46,10 @@ Campaign Objectives, not Website Visits or Conversions. A document create is **E
 default (`MAX_REACH`, `CPM`, automatic only, name segment `Engagement`); `objective: "lead_generation"`
 with a Lead Gen Form makes it `LEAD_GENERATION` / `MAX_LEAD` with the form on the creative (the
 lead gen flag and `global_marketing_ops` still apply). `"traffic"`, `"conversions"` and a manual bid
-are refused. The client refuses ENGAGEMENT for any other format.
+are refused. Since #836 ENGAGEMENT is also created for image, video and carousel ads, optimising for
+engagement clicks (`MAX_CLICK`) rather than reach; see
+[LinkedIn Engagement Objective and Location Facet](linkedin-engagement-and-locations.md). A
+document create is unchanged, and `objective: "engagement"` stays refused for it.
 
 ## What is created
 

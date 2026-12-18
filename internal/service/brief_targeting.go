@@ -160,6 +160,10 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 		slog.WarnContext(ctx, "campaign targeting change blocked: campaign belongs to a different ad account than the current connection",
 			append(logArgs, "error", safeErrSummary(werr))...)
 		return &briefs.ConflictError{Code: "409", Message: "the campaign belongs to a different ad account than this project's current connection — reconnect the original account to change its targeting"}
+	case errors.Is(werr, domain.ErrTargetingLocationFacetUnknown):
+		slog.WarnContext(ctx, "campaign targeting change refused: the row records an unknown location facet",
+			append(logArgs, "error", safeErrSummary(werr))...)
+		return &briefs.ConflictError{Code: "409", Message: "this campaign's targeting cannot be changed here: its row records a location facet (recent or permanent location vs permanent only) this service does not send, so an update could change who it reaches — change it in LinkedIn Campaign Manager"}
 	case errors.Is(werr, ErrTargetingUnwritable):
 		slog.WarnContext(ctx, "campaign targeting change refused: the targeting cannot be replaced here",
 			append(logArgs, "error", safeErrSummary(werr))...)

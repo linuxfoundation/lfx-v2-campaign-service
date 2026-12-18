@@ -324,6 +324,11 @@ var (
 	// improves it. An outcome the platform did not confirm is never this sentinel.
 	ErrTargetingUnwritable = errors.New("the campaign's targeting could not be replaced")
 
+	// ErrTargetingLocationFacetUnknown narrows ErrTargetingUnwritable (and is always wrapped beside
+	// it): the row's result blob records a LinkedIn location facet (#837) this service does not
+	// send, so an update cannot keep the campaign's location matching. Maps to its own 409 message.
+	ErrTargetingLocationFacetUnknown = errors.New("the campaign records an unknown location facet")
+
 	// ErrTargetingRejected indicates the requested TARGETING was refused and the platform was NOT
 	// changed: by the deployment gate, by the adapter's own rules before the write, or by the
 	// platform's definite refusal of the write. Maps to 400. The adapter's sentence is

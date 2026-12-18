@@ -220,7 +220,7 @@ func linkedinRecordedObjective(ctx context.Context, campaign *model.Campaign) *s
 // A blob with no objectiveType was written before #582 recorded it. Before #582 the only
 // objective an automatic create sent was WEBSITE_VISIT, so that is what such a row was created
 // with. An empty or undecodable blob, or an objectiveType outside the four this service creates
-// (ENGAGEMENT only for a document create, #665),
+// (ENGAGEMENT for a document create, #665, and an image, video or carousel create, #836),
 // is nil: nothing trustworthy was recorded.
 func linkedinResultObjective(ctx context.Context, campaign *model.Campaign) *string {
 	if len(campaign.Result) == 0 {

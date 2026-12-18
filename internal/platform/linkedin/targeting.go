@@ -270,7 +270,8 @@ func (c *Client) resolveAccountID(override string) (string, error) {
 }
 
 // buildTargetingCriteria builds the targetingCriteria block for a campaign:
-// locations AND (skills OR groups) AND jobFunctions, the "narrow audience" shape
+// locations (or profileLocations, locationFacet, #837) AND (skills OR groups) AND jobFunctions,
+// the "narrow audience" shape
 // LF's own Campaign Manager campaigns use (#585). jobFunctions is a clause of its
 // own so it narrows the profile's skills and groups; in one `or` with them, as the
 // TypeScript port had it, every member in those functions qualified whatever their
@@ -280,8 +281,8 @@ func (c *Client) resolveAccountID(override string) (string, error) {
 //
 // The profile "custom" is treated as an alias for "cloud-native" (matching the
 // TypeScript fallback). Any other profile must exist in the runtime config.
-func (c *Client) buildTargetingCriteria(profile string, geoURNs, jobFns []string) (map[string]any, error) {
-	return c.buildProfileTargeting(profile, geoURNs, jobFns, false)
+func (c *Client) buildTargetingCriteria(profile string, geoURNs, jobFns []string, locationFacet string) (map[string]any, error) {
+	return c.buildProfileTargeting(profile, geoURNs, jobFns, locationFacet, false)
 }
 
 // buildProfileTargeting is buildTargetingCriteria with one option: omitGroups leaves the profile's
@@ -289,7 +290,7 @@ func (c *Client) buildTargetingCriteria(profile string, geoURNs, jobFns []string
 // to resend a POST LinkedIn refused with TARGETING_EEA_GEO_FOR_FACET_NOT_ALLOWED (#696,
 // eea_groups.go). The profile's groups are still validated, so a bad config fails the same way
 // with or without the option.
-func (c *Client) buildProfileTargeting(profile string, geoURNs, jobFns []string, omitGroups bool) (map[string]any, error) {
+func (c *Client) buildProfileTargeting(profile string, geoURNs, jobFns []string, locationFacet string, omitGroups bool) (map[string]any, error) {
 	var skills, groups []string
 
 	lookup := profile
@@ -339,20 +340,12 @@ func (c *Client) buildProfileTargeting(profile string, geoURNs, jobFns []string,
 	if ferr != nil {
 		return nil, ferr
 	}
-	if geoURNs == nil {
-		geoURNs = []string{}
-	}
 	if jobFns == nil {
 		jobFns = jobFunctions
 	}
 
-	and := []any{
-		map[string]any{
-			"or": map[string]any{
-				"urn:li:adTargetingFacet:locations": geoURNs,
-			},
-		},
-	}
+	// The geo clause, under the create's location facet (#837; "" is locations).
+	and := []any{locationClause(geoURNs, locationFacet)}
 	if omitGroups {
 		if len(skills) > 0 {
 			and = append(and, map[string]any{

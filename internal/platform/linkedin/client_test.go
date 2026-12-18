@@ -128,7 +128,7 @@ func includeAnd(t *testing.T, crit map[string]any) ([]map[string]any, map[string
 // every member in those functions.
 func TestBuildTargetingCriteria_JobFunctionsNarrowSkillsAndGroups(t *testing.T) {
 	c := NewClient(Credentials{AccessToken: "t"}, testConfig())
-	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil)
+	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil, "")
 	if err != nil {
 		t.Fatalf("buildTargetingCriteria: %v", err)
 	}
@@ -168,7 +168,7 @@ func TestBuildTargetingCriteria_JobFunctionsNarrowSkillsAndGroups(t *testing.T) 
 // (#585) replaces the default three in their own clause.
 func TestBuildTargetingCriteria_CallerJobFunctionsReplaceTheDefault(t *testing.T) {
 	c := NewClient(Credentials{AccessToken: "t"}, testConfig())
-	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, []string{"urn:li:function:4"})
+	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, []string{"urn:li:function:4"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestBuildTargetingCriteria_NoSkillsOrGroupsOmitsTheirClause(t *testing.T) {
 	cfg := testConfig()
 	cfg.TargetingProfiles = []TargetingProfileConfig{{ID: "cloud-native"}}
 	c := NewClient(Credentials{AccessToken: "t"}, cfg)
-	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil)
+	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestBuildTargetingCriteria_NoSkillsOrGroupsOmitsTheirClause(t *testing.T) {
 
 func TestBuildTargetingCriteria_CustomAliasesCloudNative(t *testing.T) {
 	c := NewClient(Credentials{AccessToken: "t"}, testConfig())
-	crit, err := c.buildTargetingCriteria("custom", []string{"urn:li:geo:1"}, nil)
+	crit, err := c.buildTargetingCriteria("custom", []string{"urn:li:geo:1"}, nil, "")
 	if err != nil {
 		t.Fatalf("custom should not error: %v", err)
 	}
@@ -209,7 +209,7 @@ func TestBuildTargetingCriteria_CustomAliasesCloudNative(t *testing.T) {
 
 func TestBuildTargetingCriteria_UnknownProfileErrors(t *testing.T) {
 	c := NewClient(Credentials{AccessToken: "t"}, testConfig())
-	if _, err := c.buildTargetingCriteria("nonexistent", nil, nil); err == nil {
+	if _, err := c.buildTargetingCriteria("nonexistent", nil, nil, ""); err == nil {
 		t.Fatal("expected error for unknown targeting profile")
 	}
 }

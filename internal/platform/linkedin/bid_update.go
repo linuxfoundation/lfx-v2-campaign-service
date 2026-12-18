@@ -162,11 +162,12 @@ func campaignBidding(manualBid float64, objective string) (campaignBiddingPlan, 
 	switch objective {
 	case "", ObjectiveWebsiteVisit, ObjectiveWebsiteConversion, ObjectiveLeadGeneration, ObjectiveEngagement:
 	default:
-		return campaignBiddingPlan{}, fmt.Errorf("linkedin: objective %q is not one this service creates; use %s, %s or %s (or %s for a document create)", objective, ObjectiveWebsiteVisit, ObjectiveWebsiteConversion, ObjectiveLeadGeneration, ObjectiveEngagement)
+		return campaignBiddingPlan{}, fmt.Errorf("linkedin: objective %q is not one this service creates; use %s, %s or %s (or %s for a document, image, video or carousel create)", objective, ObjectiveWebsiteVisit, ObjectiveWebsiteConversion, ObjectiveLeadGeneration, ObjectiveEngagement)
 	}
-	// ENGAGEMENT (#665) is a document create's default: automatic only, optimising for reach
-	// (MAX_REACH, costType CPM), the Campaign Objectives row for documents. Name segment
-	// "Engagement". CreateCampaign creates it for a document only.
+	// ENGAGEMENT here is the DOCUMENT plan (#665), a document create's default: automatic only,
+	// optimising for reach (MAX_REACH, costType CPM), the Campaign Objectives row for documents.
+	// Name segment "Engagement". An image, video or carousel ENGAGEMENT create (#836) never gets
+	// here: campaignBiddingFor (engagement.go) builds it as MAX_CLICK ("Engagement clicks").
 	if objective == ObjectiveEngagement {
 		if manualBid != 0 {
 			return campaignBiddingPlan{}, fmt.Errorf("linkedin: objective %s is created with automatic bidding (%s) only; omit the manual bid", ObjectiveEngagement, OptimizationTargetMaxReach)

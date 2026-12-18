@@ -92,6 +92,12 @@ func (d *LinkedInDispatcher) WriteTargeting(ctx context.Context, projectID strin
 	if err != nil {
 		return fmt.Errorf("write linkedin campaign targeting: campaign %s: %w: %w", campaignID, err, domain.ErrTargetingUnwritable)
 	}
+	// The location facet the create sent (#837), from the same service-owned blob, so an update
+	// keeps a permanent-only campaign permanent-only.
+	locationFacet, err := linkedinRecordedLocationFacet(campaign)
+	if err != nil {
+		return fmt.Errorf("write linkedin campaign targeting: campaign %s: %w: %w", campaignID, err, domain.ErrTargetingUnwritable)
+	}
 	snap := linkedinTargetingSnapshot(campaign.ConfigSnapshot)
 
 	// THE REQUEST — a pure function of it and the row, refused before any call (400).
@@ -100,6 +106,7 @@ func (d *LinkedInDispatcher) WriteTargeting(ctx context.Context, projectID strin
 		reason, _ := linkedin.TargetingUpdateReason(err)
 		return targetingRejected("targeting: "+reason, err)
 	}
+	update.LocationFacet = locationFacet
 
 	res, creds, err := d.resolveLinkedInCredentials(ctx, projectID, platform, d.creds.existingResolver(created))
 	if err != nil {
@@ -239,6 +246,19 @@ func (s *linkedinRowSnapshot) withTargeting(u *linkedin.TargetingUpdate) (json.R
 	out["targeting"] = t
 	out["geoTargets"] = g
 	out["employerExclusions"] = e
+	// The trusted location facet sent (#837), from the result blob, not the snapshot: recorded for a
+	// permanent-only campaign, and a stale value cleared for the default, so the snapshot never
+	// says locations while LinkedIn serves profileLocations, or the reverse.
+	// Every case variant goes first: create reads the key case-insensitively, so a stale
+	// "LocationFacet" left beside the canonical key would still claim a facet.
+	for k := range out {
+		if strings.EqualFold(k, "locationFacet") {
+			delete(out, k)
+		}
+	}
+	if u.LocationFacet == linkedin.FacetProfileLocations {
+		out["locationFacet"] = json.RawMessage(`"` + linkedin.FacetProfileLocations + `"`)
+	}
 	// A custom targeting replaces the profile clause and job functions, which create refuses beside
 	// it; drop them so the snapshot stays a config the validator accepts and names only what serves.
 	for _, k := range []string{"targetingProfile", "targetingProfiles", "jobFunctions"} {
