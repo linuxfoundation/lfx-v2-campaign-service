@@ -44,18 +44,23 @@ func (d *RedditDispatcher) AudienceEnabled() error { return redditReportsEnabled
 
 // AudienceDimensionsEnabled implements service.RedditAudienceReader: the second gate, on the
 // dimensions the read names. Gender, country and community — the default set — pass whatever the
-// flag; placement, region, dma and interest (#863) only while
-// REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is exactly "true", read per call. Refused, a read answers
-// AudienceEnabled's 400 ("not supported"), before any credential is resolved or request made. The
-// orchestrator asks it BEFORE the scope lookup, and ReadRedditAudienceInsights re-checks it.
+// flags; placement, region, dma and interest (#863) only while
+// REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is exactly "true", and date (#878) only while
+// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is exactly "true", each read per call and independent of
+// the other. Refused, a read answers AudienceEnabled's 400 ("not supported"), before any
+// credential is resolved or request made. The orchestrator asks it BEFORE the scope lookup, and
+// ReadRedditAudienceInsights re-checks it.
 func (d *RedditDispatcher) AudienceDimensionsEnabled(dimensions []string) error {
-	if os.Getenv(constants.EnvRedditAudienceExtraDimensionsEnabled) == "true" {
-		return nil
-	}
+	extraOn := os.Getenv(constants.EnvRedditAudienceExtraDimensionsEnabled) == "true"
+	dateOn := os.Getenv(constants.EnvRedditAudienceDateDimensionEnabled) == "true"
 	for _, dim := range dimensions {
-		if model.IsRedditAudienceExtraDimension(dim) {
+		if !extraOn && model.IsRedditAudienceExtraDimension(dim) {
 			return fmt.Errorf("reddit audience placement, region, dma and interest dimensions are disabled (%s is not \"true\"): %w",
 				constants.EnvRedditAudienceExtraDimensionsEnabled, domain.ErrKeywordInsightsUnsupported)
+		}
+		if !dateOn && dim == model.RedditAudienceDimensionDate {
+			return fmt.Errorf("reddit audience date dimension is disabled (%s is not \"true\"): %w",
+				constants.EnvRedditAudienceDateDimensionEnabled, domain.ErrKeywordInsightsUnsupported)
 		}
 	}
 	return nil

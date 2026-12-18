@@ -1323,7 +1323,9 @@ type GetRedditAdsAudienceResponseBody struct {
 	// Every bucket across the requested breakdowns, discriminated by `dimension`.
 	// Ordered by dimension in the order the request named them (gender, country,
 	// community when `dimensions` is omitted), then impressions descending, then
-	// value (a value-less bucket last among equals).
+	// value (a value-less bucket last among equals); date buckets are a trend
+	// instead: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero.
 	Buckets []*RedditAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
 	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
@@ -8410,15 +8412,24 @@ type MicrosoftAdsAudienceBucketResponseBody struct {
 type RedditAdsAudienceBucketResponseBody struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
 	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
-	// (PLACEMENT), region (REGION), dma (DMA) or interest (INTEREST)
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
+	// one bucket per UTC day of the window that Reddit reported delivery for,
+	// oldest first; days with no rows are absent, not zero)
 	Dimension *string `form:"dimension,omitempty" json:"dimension,omitempty" xml:"dimension,omitempty"`
 	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
-	// name, a placement such as FEED, a region such as CA, a DMA code such as 641
-	// or an interest such as gaming_v2). ABSENT when Reddit reported an explicit
-	// null for this dimension: traffic Reddit did not attribute to any value, kept
-	// so the dimension's buckets still total its traffic. A value outside a
-	// conservative charset fails the read rather than being returned.
+	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
+	// an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT
+	// when Reddit reported an explicit null for this dimension: traffic Reddit did
+	// not attribute to any value, kept so the dimension's buckets still total its
+	// traffic (never for date: a row with no day fails the read). A value outside
+	// a conservative charset fails the read rather than being returned.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the
+	// row's `date`), on date buckets only — the same day as `value`, typed as a
+	// date. Always a real calendar day inside the window: a row whose day is
+	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
+	// ABSENT on every other dimension.
+	Date *string `form:"date,omitempty" json:"date,omitempty" xml:"date,omitempty"`
 	// Impressions over the window
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
 	// Clicks over the window
@@ -29400,8 +29411,8 @@ func ValidateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", "body"))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest"}))
+		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest" || *body.Dimension == "date") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date"}))
 		}
 	}
 	if body.Value != nil {
@@ -29409,6 +29420,9 @@ func ValidateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		if utf8.RuneCountInString(*body.Value) > 64 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.value", *body.Value, utf8.RuneCountInString(*body.Value), 64, false))
 		}
+	}
+	if body.Date != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.date", *body.Date, goa.FormatDate))
 	}
 	return
 }
@@ -29433,8 +29447,8 @@ func validateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", path))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest"}))
+		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest" || *body.Dimension == "date") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date"}))
 		}
 	}
 	if body.Value != nil {
@@ -29442,6 +29456,9 @@ func validateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		if utf8.RuneCountInString(*body.Value) > 64 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".value", *body.Value, utf8.RuneCountInString(*body.Value), 64, false))
 		}
+	}
+	if body.Date != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".date", *body.Date, goa.FormatDate))
 	}
 	return
 }
