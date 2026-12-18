@@ -74,6 +74,8 @@ func (a *variantAPI) client(t *testing.T) *Client {
 			}
 		}
 		switch {
+		case strings.HasSuffix(path, "/third_party_trackers"):
+			_, _ = w.Write([]byte(`{"data":{"click_tracker_domains":["doubleclick.net"],"impression_tracker_domains":[]}}`))
 		case r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "t2_test"}})
 		case strings.HasSuffix(path, "/posts"):

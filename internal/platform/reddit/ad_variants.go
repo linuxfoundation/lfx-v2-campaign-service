@@ -246,6 +246,9 @@ func (c *Client) createVariantAds(ctx context.Context, accountID, adGroupID stri
 				"click_url":         buildRedditUTMURL(in, i),
 			},
 		}
+		if trackers := eventTrackersBody(in.EventTrackers); trackers != nil {
+			adBody["data"].(map[string]any)["event_trackers"] = trackers
+		}
 		adResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ads", adBody)
 		if err != nil {
 			outcome := classifyAdFailure(ctx, err)

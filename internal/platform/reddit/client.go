@@ -602,6 +602,12 @@ type CampaignInput struct {
 	// must be on the destination's domain (ValidateDisplayURL), and is refused with PostURL,
 	// whose existing post is not changed; both checks run before the first upstream call.
 	DisplayURL string
+	// EventTrackers are the third-party trackers sent as event_trackers on every ad the create
+	// makes (#861): at most MaxEventTrackers, each a CLICK or VIEW with an absolute https URL.
+	// CreateCampaign validates their shape and then, before any mutating call, reads GET
+	// /third_party_trackers and refuses one whose host is not a domain Reddit accepts for its
+	// type. The dispatcher sets them only behind REDDIT_EVENT_TRACKERS_ENABLED.
+	EventTrackers []EventTracker
 	// AdPerVariant switches a create that AUTHORS its post (ImageURL or ImageURLSource, no
 	// PostURL) and carries two or more Variants to one post and one ad per variant (#549 gap 6,
 	// ad_variants.go): at most MaxAdVariants, each with a non-blank headline, checked with
@@ -2202,6 +2208,23 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, domain.PreflightRefusalf("%s", msg)
 	}
 
+	// Third-party trackers (#861), before any mutating call: their shape, then the domains
+	// Reddit accepts (a read), so a tracker Reddit would refuse orphans nothing.
+	eventTrackers, err := ValidateEventTrackers(in.EventTrackers)
+	if err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
+	if len(eventTrackers) > 0 {
+		domains, derr := c.readTrackerDomains(ctx)
+		if derr != nil {
+			return nil, fmt.Errorf("read third-party tracker domains: %w", derr)
+		}
+		if derr := checkEventTrackerDomains(eventTrackers, domains); derr != nil {
+			return nil, domain.WrapPreflightRefusal(derr)
+		}
+	}
+	in.EventTrackers = eventTrackers
+
 	var validatedPostID string
 	if in.PostURL != "" {
 		id, err := extractRedditPostID(in.PostURL)
@@ -3242,6 +3265,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 					"configured_status": "PAUSED",
 					"click_url":         utmURL,
 				},
+			}
+			if trackers := eventTrackersBody(in.EventTrackers); trackers != nil {
+				adBody["data"].(map[string]any)["event_trackers"] = trackers
 			}
 
 			adResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ads", adBody)

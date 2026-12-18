@@ -120,6 +120,10 @@ type redditConfig struct {
 	// (reddit_display_url.go). omitempty keeps an omitted choice ABSENT in the persisted
 	// ConfigSnapshot, so a snapshot replays through the gate.
 	DisplayURL string `json:"displayUrl,omitempty"`
+	// EventTrackers are the ads' third-party trackers (#861), behind REDDIT_EVENT_TRACKERS_ENABLED
+	// and checked by checkRedditEventTrackers (reddit_event_trackers.go). omitempty keeps an
+	// omitted list ABSENT in the persisted ConfigSnapshot, so a snapshot replays through the gate.
+	EventTrackers []reddit.EventTracker `json:"eventTrackers,omitempty"`
 	// Gender, Languages and Schedule are gender, language and dayparting targeting (#549 gap 13),
 	// gated by REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED and validated by
 	// checkRedditDemographicTargeting (reddit_demographic_targeting.go). omitempty keeps an
@@ -333,6 +337,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if derr := checkRedditDisplayURL(config, cfg); derr != nil {
 			return nil, notCreated(derr)
 		}
+		// Likewise wrong-typed eventTrackers (#861).
+		if terr := checkRedditEventTrackers(config); terr != nil {
+			return nil, notCreated(terr)
+		}
 		// Likewise a wrong-typed budgetType (#549 gap 9).
 		if berr := checkRedditBudgetType(config); berr != nil {
 			return nil, notCreated(berr)
@@ -409,6 +417,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	}
 	// The display URL (#856): the same, for any path that skipped PreflightCreate.
 	if err := checkRedditDisplayURL(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The trackers (#861): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditEventTrackers(config); err != nil {
 		return nil, notCreated(err)
 	}
 	bf, err := decodeBriefFields(brief)
@@ -545,6 +557,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		ConversionPixelID:  cfg.ConversionPixelID,
 		ConversionEvent:    cfg.ConversionEvent,
 		AttributionWindow:  cfg.AttributionWindow,
+		EventTrackers:      cfg.EventTrackers,
 		VideoGoal:          cfg.VideoGoal,
 		ManualCPCBid:       plan.amount,
 
@@ -1418,6 +1431,14 @@ func redditSnapshotConfig(cfg redditConfig) redditConfig {
 	snapshot.CallToAction = sanitizeSnapshotText(cfg.CallToAction)
 	snapshot.ConversionPixelID = sanitizeSnapshotText(cfg.ConversionPixelID)
 	snapshot.VideoGoal = sanitizeSnapshotText(cfg.VideoGoal)
+	// Tracker URLs carry a measurement provider's account parameters in their query: the
+	// snapshot keeps each type and its URL without query or fragment (#861).
+	if cfg.EventTrackers != nil {
+		snapshot.EventTrackers = make([]reddit.EventTracker, len(cfg.EventTrackers))
+		for i, t := range cfg.EventTrackers {
+			snapshot.EventTrackers[i] = reddit.EventTracker{Type: t.Type, URL: sanitizeSnapshotURL(t.URL)}
+		}
+	}
 	if cfg.CarouselCards != nil {
 		snapshot.CarouselCards = make([]redditCarouselCard, len(cfg.CarouselCards))
 		for i, c := range cfg.CarouselCards {

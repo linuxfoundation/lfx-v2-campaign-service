@@ -322,6 +322,14 @@ openssl rand -base64 32
   with `postUrl` too, whose existing post is not changed. Not role-gated.
   Comments on a sponsored post are public, so enable it only where someone
   moderates them. The chart sets it to `"false"`.
+- `REDDIT_EVENT_TRACKERS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.eventTrackers` (#861), the third-party
+  trackers sent as `event_trackers` on every ad the create makes (CLICK or
+  VIEW, https URLs on a domain Reddit accepts, read from
+  `GET /third_party_trackers` before any write). Only the exact value `true`
+  enables it; anything else fails closed, and a create naming the field is
+  refused with a 400 before any job exists. Not role-gated. The chart sets
+  it to `"false"`.
 - `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.attributionWindow` (#854), sent as a
   conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`

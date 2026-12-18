@@ -163,6 +163,11 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	if err := checkRedditDisplayURL(config, cfg); err != nil {
 		return err
 	}
+	// The trackers (#861), on the raw key for the same reason; Reddit's accepted domains are a
+	// read, which the client makes before any write.
+	if err := checkRedditEventTrackers(config); err != nil {
+		return err
+	}
 	// The custom audiences' gate and id rules run on the best-effort decode too, like the bid
 	// plan: an unrelated mistyped field must not turn a gated or invalid list into an accepted
 	// job. checkRedditCustomAudienceShape above already refused a mistyped list, so both decoded.

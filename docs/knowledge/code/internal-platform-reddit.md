@@ -1245,6 +1245,20 @@ comment above Step 1.5 in `client.go`). The dispatcher reads `redditConfig.allow
 existing post is not changed), or not a boolean, it is the synchronous 400 from
 `PreflightCreate` and is re-checked at dispatch before any Reddit call. Omitted keeps `false`.
 
+## Third-party event trackers (`event_trackers.go`, #861)
+
+`CampaignInput.EventTrackers` are sent as `event_trackers` on every ad the create makes, the one-ad
+path and one ad per variant alike. Reddit's ad schema (`event_trackers`) takes `[{type: CLICK|VIEW,
+url}]` from approved measurement providers only, and `GET /third_party_trackers` lists the accepted
+`click_tracker_domains` and `impression_tracker_domains`. `ValidateEventTrackers` checks the shape (at
+most `MaxEventTrackers`, CLICK or VIEW, absolute https, no credentials, at most 2048 characters);
+`CreateCampaign` runs it, then reads the domains and refuses a tracker whose host is not one of them,
+or a subdomain of one, for its type. Both refusals come before the first write. Errors never quote a
+URL. Repeats are not refused, because the config snapshot strips each URL's query and must replay.
+The dispatcher reads `redditConfig.eventTrackers` behind `REDDIT_EVENT_TRACKERS_ENABLED`
+(`reddit_event_trackers.go`): presence, type, gate and shape are the synchronous 400 from
+`PreflightCreate`, re-checked at dispatch.
+
 ## Campaign name (multi-campaign cs-3)
 
 `buildRedditCampaignName` composes the data pipeline's 8-segment name, `Events | <event> |

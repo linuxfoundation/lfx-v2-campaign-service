@@ -437,6 +437,15 @@ app:
     REDDIT_DISPLAY_URL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.eventTrackers (#861): third-party
+    # CLICK and VIEW trackers sent as event_trackers on every ad the create
+    # makes, each on a domain Reddit accepts (GET /third_party_trackers, read
+    # before any write). Not role-gated: it names no account resource. While
+    # off, a create naming it is refused with a 400 before any job exists. Any
+    # value other than "true" is treated as off.
+    REDDIT_EVENT_TRACKERS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.budgetType (#549 gap 9): "daily"
     # creates the campaign with goal_type DAILY_SPEND (budgetUsd is a per-day
     # cap) instead of LIFETIME_SPEND. Default off: no live create has sent

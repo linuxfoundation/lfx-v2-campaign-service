@@ -456,6 +456,13 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"set while the flag is off is refused with 400 \"invalid campaign config: redditConfig.displayUrl: ...\" "+
 		"before any job exists. A display URL off the domain of the registration URL (or of any carousel "+
 		"card's destination) fails the job before anything is created. "+
+		"REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type, url}], at most 10) are sent as the "+
+		"event_trackers of every ad the create makes: type CLICK or VIEW (case-insensitive), url an absolute "+
+		"https URL with no credentials. It is OFF unless REDDIT_EVENT_TRACKERS_ENABLED is exactly \"true\". "+
+		"null, [], not an array, a bad type or URL, a case variant of the key, or the field set while the flag "+
+		"is off is refused with 400 \"invalid campaign config: redditConfig.eventTrackers: ...\" before any job "+
+		"exists. Before any write the job reads Reddit's accepted tracker domains (GET /third_party_trackers) and "+
+		"fails, creating nothing, when a tracker's host is not one of them for its type. "+
 		"REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd: "+
 		"\"lifetime\" (the default, goal_type LIFETIME_SPEND, as before) or \"daily\" (goal_type DAILY_SPEND, "+
 		"so budgetUsd is a per-day cap), case-insensitive; the campaign row records the same budget_type. "+
@@ -3010,6 +3017,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"is off (#854). " +
 			"So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent " +
 			"while REDDIT_DISPLAY_URL_ENABLED is off (#856). " +
+			"So is a redditConfig.eventTrackers that is not a non-empty array of CLICK or VIEW trackers with https " +
+			"URLs, or is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). " +
 			"So is a redditConfig.budgetType that is not lifetime or daily, or is sent while " +
 			"REDDIT_DAILY_BUDGET_ENABLED is off (#549). " +
 			"So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while " +
