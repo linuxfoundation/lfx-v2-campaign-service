@@ -141,6 +141,32 @@ func spendCapMinorUnits(spendCap float64, offset int64, currency string) (int64,
 	return minor, nil
 }
 
+// checkReusedSpendCap reads the spend_cap of a campaign a create reuses by name and refuses the
+// create unless it is exactly the requested cap, in minor units. The reuse path sends no campaign
+// POST, so a different cap (or none) would otherwise be dropped silently while ads run under the
+// old campaign's cap. Called before the first write of the create; a failed read stops it too.
+func (c *Client) checkReusedSpendCap(ctx context.Context, campaignID string, want int64) error {
+	raw, err := c.getChecked(ctx, "/"+campaignID+"?fields=spend_cap")
+	if err != nil {
+		return fmt.Errorf("meta spend cap: the existing campaign's spend_cap could not be read, so nothing was created: %w", err)
+	}
+	var w struct {
+		SpendCap graphID `json:"spend_cap"`
+	}
+	if err := json.Unmarshal(raw, &w); err != nil {
+		return fmt.Errorf("meta spend cap: the existing campaign's spend_cap was not a whole number, so nothing was created: %w", err)
+	}
+	got := string(w.SpendCap)
+	if got != strconv.FormatInt(want, 10) {
+		have := "no spend cap"
+		if got != "" {
+			have = "a different spend_cap"
+		}
+		return domain.PreflightRefusalf("meta spend cap: campaign %s already exists by name with %s; a reused campaign keeps its own cap, so spendCap cannot be applied — change the cap in Ads Manager or omit spendCap; nothing was created", campaignID, have)
+	}
+	return nil
+}
+
 // spendCapRemoveSentinel is the spend_cap Meta reads as "remove the spend cap" (campaign
 // reference: "Set the value to 922337203685478 to remove the spend cap"). A cap that encodes to it
 // or above would silently mean no cap, so it is refused.

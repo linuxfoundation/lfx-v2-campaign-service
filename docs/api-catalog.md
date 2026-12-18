@@ -4418,7 +4418,8 @@ spendCap?: number               — OPTIONAL campaign spend limit (#835), in who
                                   POST, the first write. One that encodes to 922337203685478 minor
                                   units or more (Meta's "remove the spend cap" value) fails the
                                   same way. A campaign reused by name keeps its own
-                                  cap. Refused with a 400 unless META_SPEND_CAP_ENABLED is exactly
+                                  cap, so its spend_cap is read first and the job fails before
+                                  any write unless it is exactly the requested cap. Refused with a 400 unless META_SPEND_CAP_ENABLED is exactly
                                   "true". null/absent → no cap.
 brandSafety?:                   — OPTIONAL ad set brand safety (#835), sent in the ad set's
   {contentFilterLevels?:          `targeting`: `contentFilterLevels` →

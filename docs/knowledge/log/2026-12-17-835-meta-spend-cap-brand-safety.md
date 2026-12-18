@@ -24,3 +24,7 @@ Pre-PR review follow-up: excluded block list ids are now read against the ad acc
 the first write (an unknown id orphaned a campaign at the ad set POST), a spend cap at or above
 Meta's remove-the-cap value 922337203685478 is refused, and the spend-cap error no longer calls the
 amount a "budget".
+
+PR #848 review: a create that reuses a campaign by name (ReconcileByName) used to drop a requested
+spend cap with only a step. It now reads the reused campaign's `spend_cap` and refuses before any
+write unless it matches. The README and values.yaml now say the input is in whole currency units.

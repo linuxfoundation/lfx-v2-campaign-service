@@ -47,4 +47,6 @@ func TestMetaPublisherBlockListsExampleIsAPossibleResponse(t *testing.T) {
 	if ex.BlockListCount != len(ex.BlockLists) {
 		t.Fatalf("example block_list_count %d, want %d", ex.BlockListCount, len(ex.BlockLists))
 	}
+
+	assertUniqueListExampleIDs(t, raw, "MetaPublisherBlockLists", "block_lists")
 }

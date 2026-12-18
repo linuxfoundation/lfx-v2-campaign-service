@@ -617,8 +617,9 @@ openssl rand -base64 32
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
 - `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
-  to `metaConfig.spendCap` (#835): the campaign's `spend_cap`, in the ad
-  account currency's minor units. Only the exact value `true` enables it;
+  to `metaConfig.spendCap` (#835): the campaign's cap, in whole units of
+  the ad account's currency like `budget` (the service converts it to
+  Meta's `spend_cap` in minor units). Only the exact value `true` enables it;
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.

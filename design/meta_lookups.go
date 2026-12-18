@@ -117,7 +117,12 @@ var MetaPublisherBlockLists = Type("meta-publisher-block-lists", func() {
 	Attribute("account_id", String, "The Meta ad account the block lists were read from: the account a Meta create for this project uses", func() {
 		Example("act_193556282970417")
 	})
-	Attribute("block_lists", ArrayOf(MetaPublisherBlockList), "Every block list of the account, sorted by name (ignoring case), then id")
+	Attribute("block_lists", ArrayOf(MetaPublisherBlockList), "Every block list of the account, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "1234567890123456", "name": "Gambling sites"},
+			{"id": "2345678901234567", "name": "Unrelated news"},
+		})
+	})
 	Attribute("block_list_count", Int, "How many block lists are in `block_lists`", func() { Example(2) })
 	Required("account_id", "block_lists", "block_list_count")
 	Example(map[string]any{

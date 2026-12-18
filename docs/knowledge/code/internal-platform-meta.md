@@ -1069,7 +1069,8 @@ positive before any request; `spendCapMinorUnits` refuses one under 10000 cents 
 or finer than the minor unit, or at or above 922337203685478 (Meta's "remove the spend cap"
 value), after the account read and before the first write. Other currencies'
 minimum is left to Meta, at the campaign POST, which is the first write, so its refusal orphans
-nothing. A campaign reused by name keeps its own cap (a step says so).
+nothing. A campaign reused by name keeps its own cap: `checkReusedSpendCap` reads its `spend_cap` before
+the first write and refuses the create unless it is exactly the requested cap (PR #848 review).
 
 `CampaignInput.BrandSafety` adds `brand_safety_content_filter_levels` and
 `excluded_publisher_list_ids` to the ad set's `targeting` (Placement Targeting reference).

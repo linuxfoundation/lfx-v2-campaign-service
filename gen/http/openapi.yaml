@@ -27927,8 +27927,8 @@ definitions:
                 example:
                     - id: "1234567890123456"
                       name: Gambling sites
-                    - id: "1234567890123456"
-                      name: Gambling sites
+                    - id: "2345678901234567"
+                      name: Unrelated news
         example:
             account_id: act_193556282970417
             block_list_count: 2

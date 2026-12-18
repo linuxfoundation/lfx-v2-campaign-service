@@ -325,3 +325,77 @@ func TestCreateCampaign_ForeignBlockListCreatesNothing(t *testing.T) {
 		})
 	}
 }
+
+// A create that reuses a campaign by name sends no campaign POST, so a requested spend cap must
+// already be the reused campaign's spend_cap; a different cap, no cap or a failed read is refused
+// before any write, and a matching cap proceeds.
+func TestCreateCampaign_ReusedCampaignSpendCapMustMatch(t *testing.T) {
+	for _, tc := range []struct {
+		name, campaign, want string
+		status               int
+	}{
+		{"matching cap proceeds", `{"id":"120100000000123","spend_cap":"150000"}`, "", http.StatusOK},
+		{"matching cap as a number", `{"id":"120100000000123","spend_cap":150000}`, "", http.StatusOK},
+		{"different cap", `{"id":"120100000000123","spend_cap":"99000"}`, "already exists by name with a different spend_cap", http.StatusOK},
+		{"no cap", `{"id":"120100000000123"}`, "already exists by name with no spend cap", http.StatusOK},
+		{"read fails", `{"error":{"message":"denied","code":200}}`, "spend_cap could not be read, so nothing was created", http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
+			var writes []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.Method != http.MethodGet:
+					mu.Lock()
+					writes = append(writes, r.URL.Path)
+					mu.Unlock()
+					switch {
+					case strings.HasSuffix(r.URL.Path, "/adsets"):
+						_, _ = io.WriteString(w, `{"id":"120200000000456"}`)
+					case strings.HasSuffix(r.URL.Path, "/adcreatives"):
+						_, _ = io.WriteString(w, `{"id":"creative_1"}`)
+					default:
+						_, _ = io.WriteString(w, `{"id":"ad_1"}`)
+					}
+				case r.URL.Path == "/act_777/campaigns":
+					_, _ = io.WriteString(w, `{"data":[{"id":"120100000000123","status":"PAUSED","objective":"OUTCOME_TRAFFIC"}]}`)
+				case r.URL.Path == "/120100000000123/adsets":
+					_, _ = io.WriteString(w, `{"data":[]}`)
+				case r.URL.Path == "/120100000000123" && r.URL.Query().Get("fields") == "spend_cap":
+					w.WriteHeader(tc.status)
+					_, _ = io.WriteString(w, tc.campaign)
+				default:
+					_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"USD"}`)
+				}
+			}))
+			defer srv.Close()
+			in := metaFieldInput()
+			in.SpendCap = f64p(1500)
+			in.ReconcileByName = true
+			res, err := biddingClient(srv.URL, 0).CreateCampaign(context.Background(), in)
+			mu.Lock()
+			defer mu.Unlock()
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("CreateCampaign: %v", err)
+				}
+				for _, p := range writes {
+					if strings.HasSuffix(p, "/campaigns") {
+						t.Fatalf("a reused campaign must not be re-created: %v", writes)
+					}
+				}
+				if !anyStepContains(res.Steps, "Spend cap matches") {
+					t.Fatalf("steps = %v, want the spend-cap match recorded", res.Steps)
+				}
+				return
+			}
+			if res != nil || err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("CreateCampaign = %+v, %v; want an error containing %q", res, err, tc.want)
+			}
+			if len(writes) != 0 {
+				t.Fatalf("writes = %v, want none", writes)
+			}
+		})
+	}
+}

@@ -3688,8 +3688,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if existingCampaignID != "" {
 		campaignID = existingCampaignID
 		steps = append(steps, fmt.Sprintf("Campaign already exists by name: %s (not re-created)", campaignID))
+		// A reused campaign keeps the spend_cap it was created with, so a requested cap must
+		// already be that cap (a reconcile resumes the same dispatch, whose first POST sent it).
+		// Anything else is refused here, before the first write of this call (#835, PR #848).
 		if spendCapMinor > 0 {
-			steps = append(steps, "Spend cap NOT applied: the existing campaign keeps its own spend_cap")
+			if err := c.checkReusedSpendCap(ctx, existingCampaignID, spendCapMinor); err != nil {
+				return nil, err
+			}
+			steps = append(steps, "Spend cap matches the existing campaign's spend_cap")
 		}
 	} else {
 		var campaignResp createResponse
