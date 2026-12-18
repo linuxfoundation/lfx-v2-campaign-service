@@ -4,6 +4,7 @@
 package hubspot
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -76,6 +77,9 @@ type KeptChrome struct {
 	// BodyImagesDropped counts the previous issue's images left out of the draft because the body
 	// named its slots (see imageSlotMarker) and gave those images none.
 	BodyImagesDropped int
+	// ImageRowsKept counts the previous issue's image-only sections (a logo grid) kept whole,
+	// columns included, because every image in them was kept in order (keptImageRow).
+	ImageRowsKept int
 }
 
 // Widget kinds, as far as keeping a draft's header and footer needs to tell modules apart.
@@ -334,8 +338,25 @@ func (c *Client) ReplaceEmailBodyKeepingChrome(ctx context.Context, id string, i
 	// issue's headerEndIndex would take for the header: it is where a kept legacy key must not go.
 	opensHeaderless := headerImage == nil
 	textWritten := false
-	for _, it := range items {
+	for i := 0; i < len(items); i++ {
+		it := items[i]
 		if it.image != nil {
+			// A row of images kept whole — last issue's project-logo grid, three logos across one
+			// section — stays one section, its columns with it. Written one image per section,
+			// as a kept image that shared its section otherwise is, the grid would stack: six
+			// logos in six rows, as the PyTorch newsletter's did.
+			if run := keptImageRow(items[i:], opensHeaderless && !textWritten); run > 0 {
+				for _, row := range items[i : i+run] {
+					key := row.image.prev.key
+					newWidgets[key] = rawWidgets[key]
+					placed[key] = nil
+					kept.BodyImages = append(kept.BodyImages, BodyImageOutcome{Image: row.image.prev.image, Slot: row.image.slot, Key: key})
+				}
+				kept.ImageRowsKept++
+				newSections = append(newSections, it.image.prev.section.raw)
+				i += run - 1
+				continue
+			}
 			sec, outcome, ierr := c.imageSlotSection(it.image, rawWidgets, sectionStyle, taken, opensHeaderless && !textWritten)
 			if ierr != nil {
 				return nil, kept, fmt.Errorf("hubspot: build email %s image slot %d: %w", id, it.image.slot, ierr)
@@ -553,6 +574,39 @@ func (c *Client) imageSlotSection(fill *slotFill, rawWidgets map[string]json.Raw
 		}
 	}
 	return out, BodyImageOutcome{Image: written, Slot: fill.slot, Replaced: fill.supplied != nil, Key: key}, nil
+}
+
+// keptImageRow reports how many items at the head of items are the previous issue's images,
+// kept as they were, that together make up one whole section: a section holding nothing but
+// those images, in that order, two or more of them (one alone is imageSlotSection's case). Such
+// a run is written as that section, byte for byte, so a logo grid keeps its columns. 0 when the
+// head is anything else: a supplied image, an image whose section also held text, a section
+// only partly kept or kept in another order, or (aboveText) a run above every text block of a
+// draft with no header image, where imageSlotSection re-keys legacy modules so the next issue
+// does not read them as the header.
+func keptImageRow(items []layoutItem, aboveText bool) int {
+	if aboveText || len(items) == 0 || items[0].image == nil {
+		return 0
+	}
+	first := items[0].image
+	if first.supplied != nil || first.prev == nil || first.prev.alone {
+		return 0
+	}
+	section := first.prev.section
+	n := len(section.widgets)
+	if n < 2 || n > len(items) {
+		return 0
+	}
+	for i := 0; i < n; i++ {
+		fill := items[i].image
+		if fill == nil || fill.supplied != nil || fill.prev == nil {
+			return 0
+		}
+		if fill.prev.key != section.widgets[i] || !bytes.Equal(fill.prev.section.raw, section.raw) {
+			return 0
+		}
+	}
+	return n
 }
 
 // mainAreaName picks the flex area to rebuild: `main`, else the first in name order.

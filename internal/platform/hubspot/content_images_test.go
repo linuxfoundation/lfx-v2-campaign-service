@@ -6,6 +6,7 @@ package hubspot
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -411,5 +412,165 @@ func TestRebuildEmailContent_SlotImagesAreModulesTheNextIssueReads(t *testing.T)
 	}
 	if len(issue.BodyImages) != 2 || issue.BodyImages[0].Image.Src != images[0].Src || issue.BodyImages[0].Image.Link != images[0].Link || issue.BodyImages[1].Image.Src != images[2].Src {
 		t.Errorf("next issue's slots = %+v, want the two rebuilt image modules in order", issue.BodyImages)
+	}
+}
+
+// logoGridDraft is newsletterDraft with last issue's project-logo grid under its content: two
+// three-column sections of one logo each, as the PyTorch Foundation newsletter carries, then a
+// second text block, then the footer run.
+func logoGridDraft() map[string]any {
+	draft := newsletterDraft()
+	widgets, _ := draft["widgets"].(map[string]any)
+	logos := []string{"pytorch", "vllm", "deepspeed", "ray", "helion", "safetensors"}
+	for _, name := range logos {
+		widgets["logo_"+name] = map[string]any{"body": map[string]any{"module_id": 1367093, "img": map[string]any{"src": "https://f.example/logos/" + name + ".png", "alt": name, "width": 160}, "link": "https://" + name + ".example/"}}
+	}
+	widgets["old_item2"] = map[string]any{"body": map[string]any{"path": "@hubspot/rich_text", "module_id": 1155639, "html": "<h2>Second October item</h2><p>Stale</p>"}}
+	row := func(id string, keys ...string) map[string]any {
+		cols := make([]any, 0, len(keys))
+		for i, key := range keys {
+			cols = append(cols, map[string]any{"id": fmt.Sprintf("%s-col-%d", id, i), "width": 4, "widgets": []string{key}})
+		}
+		return map[string]any{"id": id, "style": map[string]any{"backgroundType": "CONTENT", "paddingTop": "10px"}, "columns": cols}
+	}
+	main, _ := draft["flexAreas"].(map[string]any)["main"].(map[string]any)
+	sections, _ := main["sections"].([]any)
+	item2 := map[string]any{"id": "s-item2", "columns": []any{map[string]any{"id": "s-item2-col", "width": 12, "widgets": []string{"old_item2"}}}}
+	// s-logo, s-intro, s-image, [s-grid-1, s-grid-2, s-item2], footer...
+	main["sections"] = append(append(append([]any{}, sections[:3]...),
+		row("s-grid-1", "logo_pytorch", "logo_vllm", "logo_deepspeed"),
+		row("s-grid-2", "logo_ray", "logo_helion", "logo_safetensors"),
+		item2), sections[3:]...)
+	return draft
+}
+
+// savedSections reads the saved draft's sections back as id -> the widget keys of each column.
+func savedSections(t *testing.T, doc rawEmailContent) (ids []string, columns map[string][][]string) {
+	t.Helper()
+	var flex map[string]struct {
+		Sections []struct {
+			ID      string `json:"id"`
+			Columns []struct {
+				Widgets []string `json:"widgets"`
+				Width   int      `json:"width"`
+			} `json:"columns"`
+		} `json:"sections"`
+	}
+	if err := json.Unmarshal(doc.Content["flexAreas"], &flex); err != nil {
+		t.Fatalf("decode saved flex areas: %v", err)
+	}
+	columns = map[string][][]string{}
+	for _, sec := range flex["main"].Sections {
+		ids = append(ids, sec.ID)
+		for _, col := range sec.Columns {
+			columns[sec.ID] = append(columns[sec.ID], col.Widgets)
+		}
+	}
+	return ids, columns
+}
+
+// TestReplaceEmailBodyKeepingChrome_KeptLogoGridKeepsItsColumns is the PyTorch newsletter defect:
+// last issue's six project logos sat three across in two sections, and were kept, but each came
+// back in a full-width section of its own, so the grid stacked into six rows. A section of
+// images kept whole stays one section, columns and all.
+func TestReplaceEmailBodyKeepingChrome_KeptLogoGridKeepsItsColumns(t *testing.T) {
+	c, _ := rebuildTestServer(t, logoGridDraft())
+
+	_, kept, err := c.ReplaceEmailBodyKeepingChrome(context.Background(), "email-1", ReplaceEmailBodyInput{
+		BodyHTML: `<h1>December</h1><p>Lead-in.</p><h2>First item</h2><p>About it.</p><h2>Second item</h2><p>More.</p>`,
+	})
+	if err != nil {
+		t.Fatalf("ReplaceEmailBodyKeepingChrome: %v", err)
+	}
+	widgets, order, doc := savedDraft(t, c)
+	ids, columns := savedSections(t, doc)
+	for _, id := range []string{"s-grid-1", "s-grid-2"} {
+		if len(columns[id]) != 3 {
+			t.Fatalf("section %s has %d column(s), want 3: sections %v", id, len(columns[id]), ids)
+		}
+	}
+	if got := strings.Join(columns["s-grid-1"][0], ",") + "|" + strings.Join(columns["s-grid-2"][2], ","); got != "logo_pytorch|logo_safetensors" {
+		t.Errorf("grid columns = %q, want the logos where they were", got)
+	}
+	for _, id := range ids {
+		if strings.HasPrefix(id, "section-kept-") {
+			t.Errorf("a kept grid image got a section of its own: %s (sections %v)", id, ids)
+		}
+	}
+	// The grid keeps its place among the text: halfway down the text like last issue's image, after it,
+	// as it sat in last issue, ahead of the footer.
+	want := "logo,staging_body,staging_body_2,old_image,logo_pytorch,logo_vllm,logo_deepspeed,logo_ray,logo_helion,logo_safetensors,staging_body_3,follow_title,social,rule,sent_by,footer"
+	if got := strings.Join(order, ","); got != want {
+		t.Fatalf("layout = %s\nwant     %s", got, want)
+	}
+	img, link := imageModule(t, widgets, "logo_vllm")
+	if img["src"] != "https://f.example/logos/vllm.png" || img["width"] != float64(160) || link != "https://vllm.example/" {
+		t.Errorf("a kept logo must be kept as it was: %v -> %q", img, link)
+	}
+	if kept.ImageRowsKept != 2 || len(kept.BodyImages) != 7 || kept.BodyImagesDropped != 0 {
+		t.Errorf("kept = rows %d, images %d, dropped %d; want 2 rows, 7 images, 0 dropped", kept.ImageRowsKept, len(kept.BodyImages), kept.BodyImagesDropped)
+	}
+	for _, out := range kept.BodyImages {
+		if out.Replaced {
+			t.Errorf("a kept image reported as replaced: %+v", out)
+		}
+	}
+	if keys := strings.Join(kept.ContentKeys, ","); strings.Contains(keys, "logo_") {
+		t.Errorf("kept logos are not this write's own content: %s", keys)
+	}
+}
+
+// TestReplaceEmailBodyKeepingChrome_PartlyKeptGridFallsBackToRows: the body's slot lines keep two
+// of a row's three logos, or replace one; the row cannot be kept as it was, so each image kept
+// gets a section of its own as before, and nothing is lost or doubled.
+func TestReplaceEmailBodyKeepingChrome_PartlyKeptGridFallsBackToRows(t *testing.T) {
+	cases := []struct {
+		name   string
+		body   string
+		images []HeaderImage
+		want   string
+	}{
+		{
+			name: "two of three kept",
+			// Slots: 1 old_image, 2-4 grid 1, 5-7 grid 2. Grid 2 is kept whole, grid 1 only partly.
+			body: `<h1>December</h1><p>[Image 1]</p><p>Lead-in.</p><p>[Image 2]</p><p>[Image 4]</p><p>[Image 5]</p><p>[Image 6]</p><p>[Image 7]</p>`,
+			want: "logo,staging_body,old_image,staging_body_2,logo_pytorch,logo_deepspeed,logo_ray,logo_helion,logo_safetensors,follow_title,social,rule,sent_by,footer",
+		},
+		{
+			name:   "one of three replaced",
+			body:   `<h1>December</h1><p>[Image 1]</p><p>Lead-in.</p><p>[Image 2]</p><p>[Image 3]</p><p>[Image 4]</p><p>[Image 5]</p><p>[Image 6]</p><p>[Image 7]</p>`,
+			images: []HeaderImage{{}, {}, {Src: "https://f.example/hubfs/email-staging/new-vllm.png"}},
+			want:   "logo,staging_body,old_image,staging_body_2,logo_pytorch,staging_image_3,logo_deepspeed,logo_ray,logo_helion,logo_safetensors,follow_title,social,rule,sent_by,footer",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := rebuildTestServer(t, logoGridDraft())
+			_, kept, err := c.ReplaceEmailBodyKeepingChrome(context.Background(), "email-1", ReplaceEmailBodyInput{BodyHTML: tc.body, BodyImages: tc.images})
+			if err != nil {
+				t.Fatalf("ReplaceEmailBodyKeepingChrome: %v", err)
+			}
+			_, order, doc := savedDraft(t, c)
+			if got := strings.Join(order, ","); got != tc.want {
+				t.Fatalf("layout = %s\nwant     %s", got, tc.want)
+			}
+			ids, columns := savedSections(t, doc)
+			seen := map[string]bool{}
+			for _, id := range ids {
+				if seen[id] {
+					t.Fatalf("section id %s placed twice: %v", id, ids)
+				}
+				seen[id] = true
+			}
+			if len(columns["s-grid-2"]) != 3 {
+				t.Errorf("the grid kept whole has %d column(s), want 3: %v", len(columns["s-grid-2"]), ids)
+			}
+			if _, stacked := columns["s-grid-1"]; stacked {
+				t.Errorf("a partly kept grid must not come back as its old section: %v", ids)
+			}
+			if kept.ImageRowsKept != 1 {
+				t.Errorf("ImageRowsKept = %d, want 1", kept.ImageRowsKept)
+			}
+		})
 	}
 }
