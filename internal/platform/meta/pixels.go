@@ -117,24 +117,12 @@ func decodePixel(raw json.RawMessage) (Pixel, error) {
 		return Pixel{}, fmt.Errorf("name exceeds %d bytes", maxPixelNameBytes)
 	}
 	if w.LastFiredTime != nil && *w.LastFiredTime != "" {
-		t, err := parseGraphDateTime(*w.LastFiredTime)
-		if err != nil {
+		t, ok := parseMetaTimestamp(*w.LastFiredTime)
+		if !ok {
 			return Pixel{}, errors.New("last_fired_time is not a Graph datetime")
 		}
+		t = t.UTC()
 		px.LastFiredTime = &t
 	}
 	return px, nil
-}
-
-// parseGraphDateTime reads a Graph API datetime in one of metaTimestampLayouts (Meta's own
-// colon-less offset, 2026-12-01T09:30:00+0000, or RFC 3339). The result is in UTC.
-func parseGraphDateTime(s string) (time.Time, error) {
-	var err error
-	for _, layout := range metaTimestampLayouts {
-		var t time.Time
-		if t, err = time.Parse(layout, s); err == nil {
-			return t.UTC(), nil
-		}
-	}
-	return time.Time{}, err
 }

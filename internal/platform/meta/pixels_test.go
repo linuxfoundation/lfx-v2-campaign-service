@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -108,6 +109,18 @@ func TestListPixels_MorePagesThanTheBoundFails(t *testing.T) {
 		pages[i] = `{"data":[{"id":"` + string(rune('1'+i)) + `"}],"paging":{"cursors":{"after":"C` + string(rune('1'+i)) + `"},"next":"https://x"}}`
 	}
 	srv, _ := pixelPages(t, pages...)
+	if _, err := audienceClient(srv.URL).ListPixels(context.Background(), "act_777"); !errors.Is(err, ErrPixelListTooLarge) {
+		t.Fatalf("err = %v, want ErrPixelListTooLarge", err)
+	}
+}
+
+// One page holding more rows than the bound fails too: the bound is on rows, not only pages.
+func TestListPixels_MoreRowsThanTheBoundFails(t *testing.T) {
+	rows := make([]string, pixelListPageSize*pixelListMaxPages+1)
+	for i := range rows {
+		rows[i] = `{"id":"` + strconv.Itoa(1000+i) + `"}`
+	}
+	srv, _ := pixelPages(t, `{"data":[`+strings.Join(rows, ",")+`]}`)
 	if _, err := audienceClient(srv.URL).ListPixels(context.Background(), "act_777"); !errors.Is(err, ErrPixelListTooLarge) {
 		t.Fatalf("err = %v, want ErrPixelListTooLarge", err)
 	}
