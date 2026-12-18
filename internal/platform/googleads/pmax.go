@@ -30,6 +30,9 @@ const (
 	// is a real member of that enum and not a string Google ignored.
 	assetAutomationFinalURLExpansion = "FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION"
 	assetAutomationOptedOut          = "OPTED_OUT"
+	// assetAutomationOptedIn is the status a caller's PerformanceMaxFinalURLExpansion sends
+	// instead (#830): the other member of AssetAutomationStatusEnum. Not probed yet.
+	assetAutomationOptedIn = "OPTED_IN"
 
 	// expansionOptedOutStep records, for a campaign THIS request created, that the opt-out
 	// went out with the create. It is a plain step and not an ACTION REQUIRED: the setting
@@ -62,6 +65,30 @@ const (
 	// established when it is precautionary.
 	expansionActionRequiredIfExists = "ACTION REQUIRED: if that campaign exists, check its final-URL expansion in the Google Ads UI and turn it OFF if it is on — this service now opts out at create, but a campaign left by an earlier attempt may predate that, and expanded URLs carry none of the UTM attribution the data pipeline parses back out"
 )
+
+// expansionOptedInStep records that the create opted IN to final-URL expansion because the
+// caller asked for it (PerformanceMaxFinalURLExpansion, #830). It names the cost the opt-out
+// exists to avoid, so the operator who turned it on reads it beside the campaign.
+const expansionOptedInStep = "Final-URL expansion: OPTED IN at create, as requested (campaign.asset_automation_settings) — Google may send traffic to other pages of the site, whose URLs need not carry the UTM attribution the data pipeline parses back out"
+
+// performanceMaxExpansion is the final-URL expansion status a Performance Max create sends,
+// the step that records it, and the hedge for a campaign an earlier attempt may have left
+// (#830). Opted out, the default, is what every create sent before #830. Opted in there is
+// no hedge: it tells the operator to turn expansion OFF, the opposite of what was asked.
+func performanceMaxExpansion(optIn bool) (status, step, hedge string) {
+	if optIn {
+		return assetAutomationOptedIn, expansionOptedInStep, ""
+	}
+	return assetAutomationOptedOut, expansionOptedOutStep, expansionActionRequiredIfExists
+}
+
+// appendNonEmpty appends s to steps unless it is empty.
+func appendNonEmpty(steps []string, s string) []string {
+	if s == "" {
+		return steps
+	}
+	return append(steps, s)
+}
 
 // assetAutomationSetting is one entry of `campaign.asset_automation_settings`. Both
 // fields are sent unconditionally — no `omitempty` — for the reason
@@ -136,7 +163,9 @@ type performanceMaxCampaignCreate struct {
 	// should replace this field.
 	//
 	BrandGuidelinesEnabled bool `json:"brandGuidelinesEnabled"`
-	// AssetAutomationSettings carries the final-URL-expansion opt-out, which is what this
+	// AssetAutomationSettings carries the final-URL-expansion status: OPTED_OUT by default,
+	// OPTED_IN only when the caller set PerformanceMaxFinalURLExpansion (#830). The opt-out
+	// is what this
 	// payload used to spell `urlExpansionOptOut: true` — stopping Performance Max from
 	// crawling the site, generating its own landing pages, and spending the event's budget
 	// on URLs carrying none of the UTM attribution the data pipeline parses back out.
@@ -158,9 +187,10 @@ type performanceMaxCampaignCreate struct {
 	// decides nothing — `encoding/json` writes a nil slice as `null` and an empty one as
 	// `[]`, and proto3 JSON reads both exactly as an unset repeated field, which is also
 	// what omitting the key does. All three spellings mean "no opt-out". The thing that
-	// actually guarantees the opt-out ships is the one-element slice literal at the
+	// actually guarantees the status ships is the one-element slice literal at the
 	// `campaigns:mutate` call below, and it is pinned by
-	// TestCreatePerformanceMaxCampaign_CampaignShape — so that test, not this tag, is what
+	// TestCreatePerformanceMaxCampaign_CampaignShape (and, opted in, by
+	// TestCreatePerformanceMaxCampaign_FinalURLExpansionOptIn) — so that test, not this tag, is what
 	// a future edit has to get past.
 	AssetAutomationSettings []assetAutomationSetting `json:"assetAutomationSettings"`
 	// StartDateTime/EndDateTime are the same campaign-level v23 fields both other
@@ -171,9 +201,6 @@ type performanceMaxCampaignCreate struct {
 	// does not have.
 	StartDateTime string `json:"startDateTime,omitempty"`
 	EndDateTime   string `json:"endDateTime,omitempty"`
-	// URLCustomParameters is the utmcampaign custom parameter (#476), from the same
-	// shared preflight as on every sibling payload; see campaignCreate.URLCustomParameters.
-	URLCustomParameters []urlCustomParameter `json:"urlCustomParameters,omitempty"`
 }
 
 // CreatePerformanceMaxCampaign creates a PAUSED Performance Max campaign: budget →
@@ -195,6 +222,10 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	if err != nil {
 		return nil, err // pre-create: nothing was sent
 	}
+	// The final-URL expansion status this create sends, the step that records it, and the
+	// hedge for a campaign an earlier attempt may have left (#830). See
+	// performanceMaxExpansion.
+	expansionStatus, expansionStep, expansionHedge := performanceMaxExpansion(pf.pmaxFinalURLExpansion)
 
 	// The asset-group images are downloaded BEFORE the first mutate, exactly as the
 	// Demand Gen cascade downloads its creative's, and through the same hardened
@@ -237,7 +268,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 			// The existing campaign may predate the final-URL-expansion opt-out, exactly as
 			// on the DUPLICATE_CAMPAIGN_NAME arm below, and this check neither reads nor
 			// changes that setting.
-			r.Steps = append(r.Steps, expansionActionRequiredIfExists)
+			r.Steps = appendNonEmpty(r.Steps, expansionHedge)
 		}
 		return r, err
 	}
@@ -314,7 +345,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		// and the cost of the hedge is one UI check the operator is already being sent
 		// to make. The two arms below stay silent because there the budget itself is
 		// the open question and the campaign create provably was never reached.
-		steps = append(steps, expansionActionRequiredIfExists)
+		steps = appendNonEmpty(steps, expansionHedge)
 		// BOTH errors are wrapped, and the DUPLICATE_NAME refusal goes FIRST
 		// because that order is load-bearing: isDuplicateBudgetNameErr (and every
 		// other errors.As predicate) stops at the FIRST *apiError in the chain, so
@@ -356,11 +387,10 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		BrandGuidelinesEnabled:         false,
 		AssetAutomationSettings: []assetAutomationSetting{{
 			AssetAutomationType:   assetAutomationFinalURLExpansion,
-			AssetAutomationStatus: assetAutomationOptedOut,
+			AssetAutomationStatus: expansionStatus,
 		}},
-		StartDateTime:       pf.startDateTime,
-		EndDateTime:         pf.endDateTime,
-		URLCustomParameters: pf.urlCustomParameters,
+		StartDateTime: pf.startDateTime,
+		EndDateTime:   pf.endDateTime,
 		// Resolved by the SHARED preflight, which on this channel admits only the four
 		// conversion-based strategies — Performance Max has no manual bidding at all.
 		biddingFields: pf.bidding.fields(),
@@ -371,10 +401,10 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		case isDuplicateCampaignNameErr(err):
 			// Hedged, not omitted: the name is taken, so a campaign by this name exists —
 			// created by an attempt that may itself have died before reaching the step below.
-			steps = append(steps, expansionActionRequiredIfExists)
+			steps = appendNonEmpty(steps, expansionHedge)
 			return budgetPartial(), fmt.Errorf("google-ads performance max campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — a prior attempt likely created it; verify in Google Ads before retrying: %w", campaignName, budgetID, err)
 		case createOutcomeAmbiguous(err):
-			steps = append(steps, expansionActionRequiredIfExists)
+			steps = appendNonEmpty(steps, expansionHedge)
 			return budgetPartial(), fmt.Errorf("google-ads performance max campaign creation UNCONFIRMED (budget %s in place; campaign %q may exist — verify in Google Ads before retrying): %w", budgetID, campaignName, err)
 		default:
 			// The one arm that stays silent: a definite non-ambiguous error means no campaign
@@ -388,17 +418,14 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	// that tells the operator a billable campaign is out there at all.
 	campaignResource, campaignID, err := firstResourceName(campaignResp)
 	if err != nil {
-		steps = append(steps, expansionOptedOutStep)
+		steps = append(steps, expansionStep)
 		return budgetPartial(), fmt.Errorf("google-ads performance max campaign creation UNCONFIRMED (budget %s in place; 2xx with no/malformed resource name — verify in Google Ads before retrying): %w", budgetID, err)
 	}
 	if verr := c.validateCampaignResource(campaignResource); verr != nil {
-		steps = append(steps, expansionOptedOutStep)
+		steps = append(steps, expansionStep)
 		return budgetPartial(), fmt.Errorf("google-ads performance max campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, PERFORMANCE_MAX, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
-	if pf.utmCampaignStep != "" {
-		steps = append(steps, pf.utmCampaignStep)
-	}
 	// HERE, immediately after the campaign is confirmed, and not down beside the closing
 	// step. Every return below this line hands back a campaign that is already billable, and
 	// internal/dispatch/googleads.go keeps and persists the claim on a non-nil result — so a
@@ -406,8 +433,8 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	// asset-group work by hand in the Google Ads UI and launching from there. Appended at the
 	// end, this step would reach only the operator least likely to need it. The returns ABOVE
 	// this line carry it too, for the same reason: a 2xx with an unusable resource name is
-	// still a campaign, and it is still one this request opted out at create.
-	steps = append(steps, expansionOptedOutStep)
+	// still a campaign, and it still carries the expansion status this request sent.
+	steps = append(steps, expansionStep)
 
 	res := budgetPartial()
 	res.CampaignID = campaignID

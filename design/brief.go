@@ -243,6 +243,15 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"NaN, Inf or a value outside it fails the job before any Google Ads request. "+
 		"Omitted or 0 keeps the previous behaviour: no bid is sent, and the ad group inherits whatever Google "+
 		"derives. "+
+		"GOOGLE ADS CHANNEL SETTINGS (#830): googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is "+
+		"true sends optimizedTargetingEnabled true on every Display ad group, letting Google widen reach "+
+		"beyond the named audiences; omitted or false sends nothing, as before (optimized targeting off). googleAdsConfig.performanceMaxFinalUrlExpansion "+
+		"(boolean, Performance Max only) opts the campaign in to final-URL expansion; omitted or false keeps "+
+		"the opt-out every Performance Max create sends. Either set true on another channel fails the job "+
+		"before anything is created. "+
+		"GOOGLE ADS DISPLAY DEMOGRAPHIC EXCLUSIONS (#829): on Display, googleAdsConfig.excludedAgeRanges and "+
+		"excludedGenders are attached as negative criteria on every ad group, beside excludedIncomeRanges and "+
+		"excludedParentalStatuses, not on the campaign; Search and Video keep them on the campaign. "+
 		"FLIGHT DATES: metaConfig (required) and microsoftConfig (optional) take `startDate` and `endDate` as "+
 		"YYYY-MM-DD strings that must be real calendar dates, with the start not before today and the end "+
 		"after the start. "+
@@ -3019,6 +3028,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account's " +
 			"time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, " +
 			"or while META_AD_SCHEDULE_ENABLED is not \"true\". " +
+			"So is a metaConfig.advantageCreative that is not a boolean, or true while " +
+			"META_ADVANTAGE_CREATIVE_ENABLED is not \"true\" (#831); while the flag is on every Meta creative " +
+			"sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) " +
+			"and multi-advertiser ads OPT_OUT, at create only. " +
 			"So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, " +
 			"that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while " +
 			"META_LEAD_FORMS_ENABLED is not \"true\"; with leads it makes an OUTCOME_LEADS lead ad, and the form " +
