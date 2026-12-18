@@ -102,10 +102,16 @@ func (c *Client) ResolveTargetingEntityNames(ctx context.Context, urns []string)
 }
 
 // usableTargetingName trims name and reports whether it may be published: non-empty, valid UTF-8,
-// at most maxTargetingNameRunes characters and free of control characters.
+// at most maxTargetingNameRunes characters, free of control characters and free of U+FFFD.
+// encoding/json replaces invalid UTF-8 bytes and a lone surrogate escape (\uD800) with U+FFFD
+// without an error, so a name carrying one was damaged on the wire and is not shown or cached; no
+// LinkedIn industry or place name contains the replacement character itself.
 func usableTargetingName(name string) (string, bool) {
 	n := strings.TrimSpace(name)
 	if n == "" || !utf8.ValidString(n) || utf8.RuneCountInString(n) > maxTargetingNameRunes {
+		return "", false
+	}
+	if strings.ContainsRune(n, utf8.RuneError) {
 		return "", false
 	}
 	if strings.IndexFunc(n, unicode.IsControl) >= 0 {

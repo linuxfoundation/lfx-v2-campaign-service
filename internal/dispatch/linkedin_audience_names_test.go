@@ -281,3 +281,49 @@ func TestLinkedIn_ReadAudience_ValueNameOnTheWire(t *testing.T) {
 		}
 	}
 }
+
+// Concurrent reads that miss the same URNs share one lookup.
+func TestLinkedIn_ReadAudience_ConcurrentMissesShareOneLookup(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsAudienceValueNamesEnabled, "true")
+	up := &linkedInNamesUpstream{namesBody: linkedInNamesOK, namesDelay: 300 * time.Millisecond}
+	d := linkedInAudienceDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, up.server(t).URL)
+
+	var wg sync.WaitGroup
+	got := make([]map[string]model.LinkedInAudienceBucket, 3)
+	for i := range got {
+		wg.Go(func() { got[i] = readNamedAudience(t, d) })
+	}
+	wg.Wait()
+	for i, g := range got {
+		if g["industry"].ValueName != "Software Development" {
+			t.Errorf("read %d: industry %q", i, g["industry"].ValueName)
+		}
+	}
+	if up.calls() != 1 {
+		t.Errorf("name lookups = %d for 3 concurrent reads, want 1", up.calls())
+	}
+}
+
+// The account currency is read before the optional names, so a slow lookup that runs the
+// request out of time cannot cost the read its currency.
+func TestLinkedIn_ReadAudience_SlowNamesDoNotCostTheCurrency(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsAudienceValueNamesEnabled, "true")
+	up := &linkedInNamesUpstream{namesBody: linkedInNamesOK, namesDelay: 5 * time.Second}
+	d := linkedInAudienceDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, up.server(t).URL)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 750*time.Millisecond)
+	defer cancel()
+	ai, err := d.ReadLinkedInAudienceInsights(ctx, "proj", model.ProviderLinkedInAds,
+		model.MetricsWindowLast30Days, ownScope(`{"campaignId":"555","accountId":"123456789"}`))
+	if err != nil {
+		t.Fatalf("ReadLinkedInAudienceInsights: %v", err)
+	}
+	if ai.AccountCurrency != "USD" {
+		t.Errorf("account currency = %q, want USD: the name lookup must not spend its budget", ai.AccountCurrency)
+	}
+	for _, b := range ai.Buckets {
+		if b.ValueName != "" {
+			t.Errorf("%s named %q by a lookup that never answered", b.Dimension, b.ValueName)
+		}
+	}
+}

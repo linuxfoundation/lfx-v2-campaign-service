@@ -5872,8 +5872,11 @@ industry and country buckets are named after the read has succeeded:
 `nameLinkedInAudienceValues` serves what it can from `d.entityNames` (`targetingNameCache`, per
 URN, 6 h TTL, 4096 entries, `""` cached for 30 minutes for a URN LinkedIn answered without a name) and sends the
 rest to `linkedin.Client.ResolveTargetingEntityNames` under `linkedInAudienceNamesTimeout` (3 s).
-A failure is logged with the URN count only, not cached, and leaves `ValueName` empty; it never
-fails the read. Tests: `linkedin_audience_names_test.go` (names on industry and country only from
+Concurrent reads missing the same URNs share one call (`d.nameLookups`, a `singleflight.Group` keyed by
+the sorted URNs; the call runs detached from any one caller's cancellation). It runs after
+`linkedInCostCurrency`, so a slow lookup cannot cost the read its currency. A failure is logged
+with the URN count and whether it timed out (never the error text), not cached, and leaves
+`ValueName` empty; it never fails the read. Tests: `linkedin_audience_names_test.go` (names on industry and country only from
 one request and then the cache, flag off makes no call, 429/500/no elements/not JSON/slow lookups
 keep the read whole and are retried next read, an unnamed URN is cached, cache TTL and bound).
 

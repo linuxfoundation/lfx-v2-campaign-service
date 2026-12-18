@@ -1479,8 +1479,8 @@ read's optional `value_name`. Only URNs matching `nameableURNRE` (`urn:li:indust
 `urn:li:geo:<id>`, canonical positive id; `IsNameableTargetingURN`) are sent, de-duplicated,
 `MaxTargetingNameURNsPerRequest` = 50 per request, each with `withSendOnce`; `urns` joins
 `preEncodedParams`. An element is kept only when its `urn` was asked for and its trimmed `name` is
-non-empty valid UTF-8 of at most 200 runes with no control character; the first answer per URN
-wins. Any failure (transport, non-2xx, no `elements`) returns an error and no names. Tests:
+non-empty valid UTF-8 of at most 200 runes with no control character and no U+FFFD (which
+`encoding/json` substitutes for invalid bytes or a lone surrogate); the first answer per URN wins. Any failure (transport, non-2xx, no `elements`) returns an error and no names. Tests:
 `targeting_entity_names_test.go` (request shape, nothing nameable sends nothing, element filtering,
 batching at 50, failures sent once).
 

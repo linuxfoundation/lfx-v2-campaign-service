@@ -5,8 +5,11 @@ package dispatch
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,12 +55,12 @@ func (d *LinkedInDispatcher) nameLinkedInAudienceValues(ctx context.Context, cli
 	if len(missing) == 0 {
 		return
 	}
-	lctx, cancel := context.WithTimeout(ctx, linkedInAudienceNamesTimeout)
-	defer cancel()
-	names, err := client.ResolveTargetingEntityNames(lctx, missing)
+	names, err := d.lookupTargetingNames(ctx, client, missing)
 	if err != nil {
+		// The URN count and whether the cap ran out, not the error text: a transport error can
+		// quote the request URL, and a credential failure names the connection.
 		slog.WarnContext(ctx, "linkedin audience value name lookup failed; industry and country values published without names",
-			"urns", len(missing), "error", err.Error())
+			"urns", len(missing), "timed_out", errors.Is(err, context.DeadlineExceeded))
 		return
 	}
 	for _, urn := range missing {
@@ -68,6 +71,34 @@ func (d *LinkedInDispatcher) nameLinkedInAudienceValues(ctx context.Context, cli
 		if b.ValueName == "" && linkedInAudienceNameable(b) {
 			b.ValueName = names[b.Value]
 		}
+	}
+}
+
+// lookupTargetingNames resolves missing through one ResolveTargetingEntityNames call, shared by
+// every concurrent read missing the same URNs (d.nameLookups, keyed by the sorted URN list), so
+// overlapping reads after a restart or an expiry spend one adTargetingEntities call, not one each.
+// The shared call runs under linkedInAudienceNamesTimeout on a context detached from any one
+// caller's cancellation, so a caller that goes away does not fail the others; each caller still
+// waits no longer than its own context and the same cap allow.
+func (d *LinkedInDispatcher) lookupTargetingNames(ctx context.Context, client *linkedin.Client, missing []string) (map[string]string, error) {
+	key := append([]string(nil), missing...)
+	sort.Strings(key)
+	ch := d.nameLookups.DoChan(strings.Join(key, ","), func() (any, error) {
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), linkedInAudienceNamesTimeout)
+		defer cancel()
+		return client.ResolveTargetingEntityNames(lctx, missing)
+	})
+	wctx, cancel := context.WithTimeout(ctx, linkedInAudienceNamesTimeout)
+	defer cancel()
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		names, _ := r.Val.(map[string]string)
+		return names, nil
+	case <-wctx.Done():
+		return nil, wctx.Err()
 	}
 }
 

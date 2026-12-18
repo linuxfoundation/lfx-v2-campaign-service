@@ -73,11 +73,11 @@ Sources: [Reporting](https://learn.microsoft.com/en-us/linkedin/marketing/integr
   (LinkedIn's Ad Targeting "Find Entities by URNs" finder, the resource the #585 typeahead reads;
   default locale en_US), 50 URNs per request, each sent once (a 429 is not retried), under its own
   3 s cap. Only an element whose `urn` was asked for and whose trimmed `name` is non-empty UTF-8 of
-  at most 200 characters with no control character is kept. Names are cached per URN for 6 hours
+  at most 200 characters with no control character and no U+FFFD (what `encoding/json` leaves for invalid UTF-8 or a lone surrogate) is kept. The lookup runs after the account currency read, so it cannot spend that read's budget, and concurrent reads missing the same URNs share one call (`singleflight`). Names are cached per URN for 6 hours
   (`targetingNameCache`, 4096 entries); a URN LinkedIn answers without a name is cached as unnamed for 30 minutes,
   and a failed lookup is not cached. The name goes out as the bucket's optional `value_name`;
   absent when the flag is off, on other dimensions, when LinkedIn does not name the URN, or when the
-  lookup fails, which is logged and never fails the read. Verified only against LinkedIn's
+  lookup fails, which is logged (URN count and whether it timed out, never the error text) and never fails the read. Verified only against LinkedIn's
   published Ad Targeting page, not a live account: the flag stays off until one live read shows
   the names.
 - **`approximate` is always `true`** — a property of the source, not of an answer, so it is set

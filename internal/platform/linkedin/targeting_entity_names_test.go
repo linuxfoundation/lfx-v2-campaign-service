@@ -141,3 +141,22 @@ func TestResolveTargetingEntityNames_UpstreamFailures(t *testing.T) {
 		})
 	}
 }
+
+// encoding/json turns invalid UTF-8 and a lone surrogate into U+FFFD without an error; such a
+// name was damaged on the wire and is dropped.
+func TestResolveTargetingEntityNames_DropsDamagedNames(t *testing.T) {
+	body := "{\"elements\":[" +
+		`{"urn":"urn:li:industry:4","name":"Soft\uD800ware"},` +
+		"{\"urn\":\"urn:li:geo:104738515\",\"name\":\"Ire\xffland\"}," +
+		`{"urn":"urn:li:geo:103644278","name":"United States"}` +
+		"]}"
+	srv, _ := typeaheadServer(t, http.StatusOK, body, nil)
+	c := NewClient(Credentials{AccessToken: "t"}, RuntimeConfig{}, WithBaseURL(srv.URL))
+	got, err := c.ResolveTargetingEntityNames(context.Background(), []string{"urn:li:industry:4", "urn:li:geo:104738515", "urn:li:geo:103644278"})
+	if err != nil {
+		t.Fatalf("ResolveTargetingEntityNames: %v", err)
+	}
+	if len(got) != 1 || got["urn:li:geo:103644278"] != "United States" {
+		t.Errorf("got %q, want only United States", got)
+	}
+}
