@@ -257,8 +257,8 @@ type CampaignInput struct {
 	//   - on Display they are attached as TARGETING criteria — the ad group is created
 	//     with AUDIENCE bidOnly false, accepted by a validateOnly probe — and each must
 	//     be on this campaign's own account (#462): see validateDisplayAudienceList and
-	//     createDisplayAudienceCriteria. Optimized targeting is left at Google's default
-	//     and may widen reach beyond the named segments.
+	//     createDisplayAudienceCriteria. Optimized targeting is sent explicitly on every
+	//     Display ad group, off unless DisplayOptimizedTargeting is set (#830).
 	//
 	// Refused on every other channel; on Demand Gen, whose ad group is audience-grouped,
 	// the segments go inside the Audience named by DemandGenAudience instead.
@@ -400,9 +400,10 @@ type CampaignInput struct {
 	// the vocabulary, and are sent as updates of the device rows Google creates on the
 	// campaign; excluding all four devices is refused.
 	DeviceBidModifiers []DeviceBidModifier
-	// ExcludedAgeRanges and ExcludedGenders are campaign-level demographic
-	// EXCLUSIONS ("18-24", "MALE", …). Optional. Exclusion-only is Google's own
-	// shape at campaign level, not a narrowing — see campaign_criteria.go. Refused on
+	// ExcludedAgeRanges and ExcludedGenders are demographic EXCLUSIONS ("18-24", "MALE",
+	// …): campaign criteria on Search and Video, and on Display negative ad-group criteria
+	// on every ad group, beside the income and parental-status exclusions (#829). Optional.
+	// Exclusion-only is Google's own shape, not a narrowing — see campaign_criteria.go. Refused on
 	// Demand Gen: Google refuses demographics on its audience-grouped ad group, so they
 	// belong inside the Audience DemandGenAudience references.
 	ExcludedAgeRanges []string
@@ -2140,41 +2141,41 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		return nil, err
 	}
 	return &campaignPreflight{
-		amountMicros:             amountMicros,
-		budgetName:               budgetName,
-		campaignName:             campaignName,
-		finalURL:                 finalURL,
-		adGroupName:              adGroupName,
-		headlines:                ad.headlines,
-		descriptions:             ad.descriptions,
-		keywords:                 keywords,
-		audienceSegments:         audienceSegments,
-		demandGenAudience:        demandGenAudience,
-		campaignAudienceSegments: campaignAudienceSegments,
-		searchExcludedUserLists:  searchExcludedUserLists,
-		demandGenGroups:          demandGenGroups,
-		geo:                      geo,
-		criteria:                 criteria,
-		adGroupDemographics:      adGroupDemographics,
-		displayDemographics:      displayDemographics,
-		assets:                   assets,
-		creative:                 creative,
-		pmax:                     pmax,
-		pmaxSignals:              pmaxSignals,
-		video:                    video,
-		display:                  display,
-		displayTargeting:         displayTargeting,
-		displayGroups:            displayGroups,
+		amountMicros:              amountMicros,
+		budgetName:                budgetName,
+		campaignName:              campaignName,
+		finalURL:                  finalURL,
+		adGroupName:               adGroupName,
+		headlines:                 ad.headlines,
+		descriptions:              ad.descriptions,
+		keywords:                  keywords,
+		audienceSegments:          audienceSegments,
+		demandGenAudience:         demandGenAudience,
+		campaignAudienceSegments:  campaignAudienceSegments,
+		searchExcludedUserLists:   searchExcludedUserLists,
+		demandGenGroups:           demandGenGroups,
+		geo:                       geo,
+		criteria:                  criteria,
+		adGroupDemographics:       adGroupDemographics,
+		displayDemographics:       displayDemographics,
+		assets:                    assets,
+		creative:                  creative,
+		pmax:                      pmax,
+		pmaxSignals:               pmaxSignals,
+		video:                     video,
+		display:                   display,
+		displayTargeting:          displayTargeting,
+		displayGroups:             displayGroups,
 		displayOptimizedTargeting: in.DisplayOptimizedTargeting,
 		pmaxFinalURLExpansion:     in.PerformanceMaxFinalURLExpansion,
-		searchAssets:             searchAssets,
-		sharedNegativeLists:      sharedNegativeLists,
-		adGroups:                 adGroups,
-		negativeKeywords:         negativeKeywords,
-		cpcBidMicros:             cpcBidMicros,
-		bidding:                  bidding,
-		startDateTime:            startDateTime,
-		endDateTime:              endDateTime,
+		searchAssets:              searchAssets,
+		sharedNegativeLists:       sharedNegativeLists,
+		adGroups:                  adGroups,
+		negativeKeywords:          negativeKeywords,
+		cpcBidMicros:              cpcBidMicros,
+		bidding:                   bidding,
+		startDateTime:             startDateTime,
+		endDateTime:               endDateTime,
 
 		urlCustomParameters: urlCustomParameters,
 		utmCampaignStep:     utmCampaignStep,

@@ -163,7 +163,9 @@ type performanceMaxCampaignCreate struct {
 	// should replace this field.
 	//
 	BrandGuidelinesEnabled bool `json:"brandGuidelinesEnabled"`
-	// AssetAutomationSettings carries the final-URL-expansion opt-out, which is what this
+	// AssetAutomationSettings carries the final-URL-expansion status: OPTED_OUT by default,
+	// OPTED_IN only when the caller set PerformanceMaxFinalURLExpansion (#830). The opt-out
+	// is what this
 	// payload used to spell `urlExpansionOptOut: true` — stopping Performance Max from
 	// crawling the site, generating its own landing pages, and spending the event's budget
 	// on URLs carrying none of the UTM attribution the data pipeline parses back out.
@@ -185,9 +187,10 @@ type performanceMaxCampaignCreate struct {
 	// decides nothing — `encoding/json` writes a nil slice as `null` and an empty one as
 	// `[]`, and proto3 JSON reads both exactly as an unset repeated field, which is also
 	// what omitting the key does. All three spellings mean "no opt-out". The thing that
-	// actually guarantees the opt-out ships is the one-element slice literal at the
+	// actually guarantees the status ships is the one-element slice literal at the
 	// `campaigns:mutate` call below, and it is pinned by
-	// TestCreatePerformanceMaxCampaign_CampaignShape — so that test, not this tag, is what
+	// TestCreatePerformanceMaxCampaign_CampaignShape (and, opted in, by
+	// TestCreatePerformanceMaxCampaign_FinalURLExpansionOptIn) — so that test, not this tag, is what
 	// a future edit has to get past.
 	AssetAutomationSettings []assetAutomationSetting `json:"assetAutomationSettings"`
 	// StartDateTime/EndDateTime are the same campaign-level v23 fields both other
@@ -437,7 +440,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	// asset-group work by hand in the Google Ads UI and launching from there. Appended at the
 	// end, this step would reach only the operator least likely to need it. The returns ABOVE
 	// this line carry it too, for the same reason: a 2xx with an unusable resource name is
-	// still a campaign, and it is still one this request opted out at create.
+	// still a campaign, and it still carries the expansion status this request sent.
 	steps = append(steps, expansionStep)
 
 	res := budgetPartial()

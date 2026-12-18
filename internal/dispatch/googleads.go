@@ -520,8 +520,9 @@ type googleAdsConfig struct {
 	// Languages are the languages the campaign serves in, as ISO 639-1 codes (EN, DE,
 	// JA) or raw numeric language constant ids. All FIVE slices below — Languages,
 	// AdSchedules, DeviceBidModifiers, ExcludedAgeRanges and ExcludedGenders — are
-	// campaign-level criteria everywhere but "demand-gen" languages, and the channels
-	// differ: "demand-gen" takes Languages on its AD GROUP (#459) and AdSchedules and
+	// campaign-level criteria everywhere but "demand-gen" languages and "display"
+	// demographic exclusions, and the channels differ: "display" puts ExcludedAgeRanges
+	// and ExcludedGenders on every AD GROUP as negative criteria (#829); "demand-gen" takes Languages on its AD GROUP (#459) and AdSchedules and
 	// DeviceBidModifiers at the campaign level (#474) — a schedule without a bidModifier,
 	// a device only with bidModifier 0 — and refuses the two demographic exclusions,
 	// which belong inside the Audience demandGenAudience references; "performance-max"
