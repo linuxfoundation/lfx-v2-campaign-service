@@ -137,13 +137,10 @@ func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, wind
 		return empty, nil
 	}
 
-	// metrics.Conversions is never set by this reader, and that is a consequence of the
-	// UNVERIFIED-CONTRACT banner above rather than an omission. The three fields this
-	// request names are already inferences from this package's other endpoints; a
-	// conversions field name would be a further guess, and a guessed field that decodes to
-	// zero is indistinguishable from a campaign that converted nothing. Leaving it nil says
-	// "Reddit did not tell us", which is the only claim this adapter can support until the
-	// real reporting contract is available.
+	// The plain read (event == "") never sets metrics.Conversions: nothing in it names a
+	// conversion field, so nil says "Reddit did not tell us". The #857 read (event set) sets it
+	// only from sumConversionClicks over the one CONVERSION_<EVENT>_CLICKS field it asked for, and
+	// leaves it nil when any row lacks that value.
 	var metrics model.CampaignMetrics
 	impressions, clicks, spendMicros, err := sumReportRows(rows, id)
 	if err != nil {

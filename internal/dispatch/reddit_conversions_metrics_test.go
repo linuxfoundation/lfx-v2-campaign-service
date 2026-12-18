@@ -21,14 +21,15 @@ import (
 // while REDDIT_CONVERSIONS_METRICS_ENABLED is "true" (#857).
 func TestReddit_ReadMetrics_Conversions(t *testing.T) {
 	for _, tc := range []struct {
-		name, flag, snapshot, wantField string
-		wantConversions                 bool
+		name, flag, recorded, snapshot, wantField string
+		wantConversions                           bool
 	}{
-		{"gate off", "", `{"objective":"conversions"}`, "", false},
-		{"default objective and event", "true", `{}`, "CONVERSION_PURCHASE_CLICKS", true},
-		{"the campaign's own event", "true", `{"objective":"conversions","conversionEvent":"SIGN_UP"}`, "CONVERSION_SIGN_UP_CLICKS", true},
-		{"a traffic campaign", "true", `{"objective":"traffic"}`, "", false},
-		{"no stored config", "true", ``, "", false},
+		{"gate off", "", "PURCHASE", ``, "", false},
+		{"the recorded default event", "true", "PURCHASE", ``, "CONVERSION_PURCHASE_CLICKS", true},
+		// The snapshot is not read: a later config edit replaces it without a create.
+		{"the recorded event, not the edited config's", "true", "SIGN_UP", `{"objective":"traffic"}`, "CONVERSION_SIGN_UP_CLICKS", true},
+		{"no recorded event, whatever the config says", "true", "", `{}`, "", false},
+		{"a recorded value outside the pixel list", "true", "BOGUS", ``, "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvRedditMetricsEnabled, "true")
@@ -58,6 +59,7 @@ func TestReddit_ReadMetrics_Conversions(t *testing.T) {
 				reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
 			)
 			camp := toggleCampaign("t3_c", "t5_ag", "t6_ad")
+			camp.Result = json.RawMessage(`{"adGroupId":"t5_ag","adId":"t6_ad","conversionEvent":"` + tc.recorded + `"}`)
 			if tc.snapshot != "" {
 				camp.ConfigSnapshot = json.RawMessage(tc.snapshot)
 			}

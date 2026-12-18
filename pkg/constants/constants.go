@@ -112,12 +112,11 @@ const (
 
 	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
 	// read (#857): for a campaign created with the conversions objective, the report also requests
-	// CONVERSION_<EVENT>_CLICKS for the campaign's own event (its stored conversionEvent, PURCHASE
-	// when omitted) and reports the sum as conversions. Only the exact value "true" enables it;
+	// CONVERSION_<EVENT>_CLICKS for the event the create recorded on the campaign's result
+	// (its conversionEvent, PURCHASE when omitted) and reports the sum as conversions. Only the exact value "true" enables it;
 	// unset or any other value keeps the read exactly as before (conversions unavailable). A
-	// read-only change, but the field comes from Reddit's published spec and has been compared
-	// with Reddit Ads Manager for one campaign only (lfx-self-serve#2885), and a wrong field would
-	// publish a false zero. Turn it on per environment, in lfx-v2-argocd, after one read is
+	// read-only change, but the field comes from Reddit's public OpenAPI document and has not been
+	// read against a live account, and a wrong field would publish a false zero. Turn it on per environment, in lfx-v2-argocd, after one read is
 	// checked against Ads Manager.
 	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
 

@@ -66,8 +66,8 @@ type Input struct {
 	// A POINTER, because the clicks-without-conversions rule turns entirely on the
 	// difference between the two zeros. A campaign that earned 500 clicks and 0 measured
 	// conversions is the finding the rule exists for; a campaign that earned 500 clicks on a
-	// platform with no conversions concept — X, Reddit, HubSpot, and Meta outside its #550
-	// recorded-event read — has no conversion
+	// platform with no conversions concept — X, HubSpot, and Meta and Reddit outside their
+	// #550/#857 recorded-event reads — has no conversion
 	// figure at all, and firing on it would report the ABSENCE OF MEASUREMENT as a campaign
 	// defect. A plain number cannot hold those apart: both arrive as 0.
 	//

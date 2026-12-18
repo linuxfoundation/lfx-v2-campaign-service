@@ -1513,16 +1513,23 @@ func decodeBriefFields(brief *model.CampaignBrief) (briefFields, error) {
 }
 
 // redditMetricsConversionEvent returns the pixel event whose conversions the metrics read counts
-// for campaign (#857), or "" when conversions are not read: the gate is off, the stored config
-// cannot be read, or the campaign was not created with the conversions objective. The event is
-// the one the create sent (reddit.CountedConversionEvent).
+// for campaign (#857), or "" when conversions are not read: the gate is off, the stored result
+// cannot be read or records no event (a campaign not created with the conversions objective, or
+// one created before the event was recorded). It reads the service-written Result, never the
+// ConfigSnapshot: a later config edit replaces the snapshot without a create, so the event it
+// names need not be the one the campaign optimises toward.
 func redditMetricsConversionEvent(campaign *model.Campaign) string {
-	if os.Getenv(constants.EnvRedditConversionsMetricsEnabled) != "true" || campaign == nil || len(campaign.ConfigSnapshot) == 0 {
+	if os.Getenv(constants.EnvRedditConversionsMetricsEnabled) != "true" || campaign == nil || len(campaign.Result) == 0 {
 		return ""
 	}
-	var cfg redditConfig
-	if err := json.Unmarshal(campaign.ConfigSnapshot, &cfg); err != nil {
+	var result reddit.CampaignResult
+	if err := json.Unmarshal(campaign.Result, &result); err != nil {
 		return ""
 	}
-	return reddit.CountedConversionEvent(cfg.Objective, cfg.ConversionEvent)
+	// Re-checked so a stored value outside the pixel list keeps the plain read rather than
+	// failing it: CountedConversionEvent of the conversions objective returns "" for one.
+	if result.ConversionEvent == "" {
+		return ""
+	}
+	return reddit.CountedConversionEvent("conversions", result.ConversionEvent)
 }

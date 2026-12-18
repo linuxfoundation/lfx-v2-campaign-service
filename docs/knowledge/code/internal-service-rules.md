@@ -301,10 +301,11 @@ does for a campaign this service created with the conversions objective while
 `META_CONVERSIONS_METRICS_ENABLED` is on (it reads the recorded event's action type, #550); X
 exposes conversions solely as per-action-type structures with no scalar to read, Meta does
 likewise for every other campaign,
-Reddit's reporting read does not request a conversion field at all, and the email channel has no
+Reddit's reporting read requests a conversion field only for a campaign that recorded its event,
+while `REDDIT_CONVERSIONS_METRICS_ENABLED` is on (#857), and the email channel has no
 conversion concept.
-Flattening a nil to 0 anywhere along the path would flag **every** campaign on X, Reddit and
-email, and every Meta campaign outside the #550 read, forever — reporting the absence of measurement as a campaign defect, which is the
+Flattening a nil to 0 anywhere along the path would flag **every** campaign on X and
+email, and every Meta or Reddit campaign outside the #550/#857 reads, forever — reporting the absence of measurement as a campaign defect, which is the
 failure mode the whole pointer exists to prevent.
 
 `isActive` is an allow-list of the statuses where the campaign is meant to be spending, and it

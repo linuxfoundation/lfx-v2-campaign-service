@@ -133,3 +133,28 @@ func TestCountedConversionEvent(t *testing.T) {
 		}
 	}
 }
+
+// CreateCampaign records the event the campaign optimises toward on its result (#857), so the
+// metrics read never has to trust a config that can be edited after create.
+func TestCreateCampaign_RecordsTheCountedConversionEvent(t *testing.T) {
+	for _, tc := range []struct{ objective, event, want string }{
+		{"", "", "PURCHASE"},
+		{"conversions", "sign_up", "SIGN_UP"},
+		{"traffic", "", ""},
+	} {
+		t.Run(tc.objective+"/"+tc.event, func(t *testing.T) {
+			c, _, cleanup := newBodyCaptureServers(t)
+			defer cleanup()
+			in := validRedditInput()
+			in.Objective = tc.objective
+			in.ConversionEvent = tc.event
+			res, err := c.CreateCampaign(context.Background(), in)
+			if err != nil {
+				t.Fatalf("CreateCampaign: %v", err)
+			}
+			if res.ConversionEvent != tc.want {
+				t.Fatalf("ConversionEvent = %q, want %q", res.ConversionEvent, tc.want)
+			}
+		})
+	}
+}

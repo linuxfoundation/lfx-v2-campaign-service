@@ -434,11 +434,13 @@ openssl rand -base64 32
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Reddit metrics read (#857): for a
   campaign this service created with the conversions objective, the report
-  also requests `CONVERSION_<EVENT>_CLICKS` for the recorded conversion event
+  also requests `CONVERSION_<EVENT>_CLICKS` for the conversion event the create
+  recorded on the campaign's result (never the editable config)
   (`PURCHASE`, the objective's default goal, when none was recorded) and
   reports the sum over the rows as `conversions` (#175 statuses: a row
   without the value, or with `null`, leaves conversions `unavailable`; an
-  empty report is a measured zero). Only the exact value `true` enables it;
+  empty report is a measured zero, `no_conversions` when there were no clicks
+  either). Only the exact value `true` enables it;
   anything else keeps the read as before (conversions `unavailable`). It
   needs `REDDIT_METRICS_ENABLED` as well. Read-only, but the field has not
   been read against a live account and a wrong one would publish a false

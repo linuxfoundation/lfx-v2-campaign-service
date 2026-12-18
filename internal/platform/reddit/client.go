@@ -758,6 +758,11 @@ type CampaignResult struct {
 	// ad, which is then AdID. The status toggle cascades over all of them (the dispatcher's
 	// redditChildIDs reads adIds, falling back to adId).
 	AdIDs []string `json:"adIds,omitempty"`
+	// ConversionEvent is the pixel event the campaign was created toward (#857), the one the
+	// metrics read counts: CountedConversionEvent of the create's objective and event, so PURCHASE
+	// for a conversions campaign that named none, and empty for every other objective. Omitted on a
+	// row written before it existed, whose conversions the read leaves unavailable.
+	ConversionEvent string `json:"conversionEvent,omitempty"`
 	// VariantAds records each variant's post, ad and outcome class on a one-ad-per-variant
 	// create; omitted otherwise.
 	VariantAds []VariantAd `json:"variantAds,omitempty"`
@@ -2031,6 +2036,18 @@ func stripSubredditPrefix(s string) string {
 // the ad POST is the exception — it is fatal and follows the partial-result rule
 // above.
 func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
+	result, err := c.createCampaign(ctx, in)
+	if result != nil {
+		// Recorded on every result, partial ones included, from the input the create ran with,
+		// so the metrics read counts the event the campaign was created toward (#857) and not
+		// whatever a later config edit says.
+		result.ConversionEvent = CountedConversionEvent(in.Objective, in.ConversionEvent)
+	}
+	return result, err
+}
+
+// createCampaign is CreateCampaign's body.
+func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
 	var steps []string
 
 	// Validation.
