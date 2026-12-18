@@ -283,6 +283,44 @@ app:
     REDDIT_METRICS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to conversions on the Reddit metrics read (#857). For a campaign this
+    # service created with the CONVERSIONS objective, the report also requests the
+    # CONVERSION_<EVENT>_CLICKS field of the recorded conversion event (PURCHASE when none was
+    # recorded) and reports its sum as `conversions`. Off by default: the field is from Reddit's
+    # public OpenAPI document and has not been read against a live account, and a wrong field
+    # would publish a false zero. Needs REDDIT_METRICS_ENABLED too.
+    REDDIT_CONVERSIONS_METRICS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the extended Reddit metrics read (#868): the report also requests
+    # reach, frequency, engaged clicks and the video counters (starts, 3-second plays, 25/50/75/100%
+    # completions). Off by default: the fields are from Reddit's public OpenAPI document and have not
+    # been read against a live account. Needs REDDIT_METRICS_ENABLED too.
+    REDDIT_EXTENDED_METRICS_ENABLED:
+      value: "false"
+
+    # Opt-in for the Reddit audience read's placement, region, dma and interest
+    # dimensions (reddit-ads/audience?dimensions=..., #863: Reddit's PLACEMENT,
+    # REGION, DMA and INTEREST report breakdowns). Default OFF: they follow
+    # Reddit's published OpenAPI document but, unlike gender, country and
+    # community, have not been read from a live ad account. While this is
+    # "false", a read naming any of them answers 400 "not supported"; the default
+    # gender, country, community read is unaffected. Any value other than "true"
+    # is treated as off. REDDIT_METRICS_ENABLED still gates the whole read.
+    REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED:
+      value: "false"
+
+    # Opt-in for the Reddit audience read's date dimension (reddit-ads/audience?dimensions=date,
+    # #878: Reddit's DATE report breakdown, a daily trend, one bucket per UTC day of the window
+    # that Reddit reported delivery for, oldest first; days with no rows are absent, not zero).
+    # Default OFF: DATE follows Reddit's published OpenAPI document but has not been read from a
+    # live ad account. While this is "false", a read naming date answers 400 "not supported";
+    # every other dimension is unaffected. Independent of
+    # REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED. Any value other than "true" is treated as off.
+    # REDDIT_METRICS_ENABLED still gates the whole read.
+    REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED:
+      value: "false"
+
     # The HubSpot workflow a survey send series (POST /projects/{project_id}/send-workflows) is
     # copied from when the request names no source_workflow_url. The copy keeps its schedule,
     # sending windows and suppression lists and gets the series' own drafts and audience; the
@@ -399,6 +437,17 @@ app:
     REDDIT_SUBCOUNTRY_GEO_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.excludedSubCountryGeoTargets
+    # (#865): Reddit region, city and DMA geolocation ids excluded inside a
+    # country the create targets as a whole, confirmed with
+    # POST /targeting/geolocations_validations before create and sent in the
+    # ad group's targeting.excluded_geolocations after the country exclusions.
+    # Default off: no live create has sent one. Not role-gated. While off, a
+    # create naming the field is refused with a 400 before any job exists. Any
+    # value other than "true" is treated as off.
+    REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.placements, platforms and
     # expandTargeting (#549 gap 7), sent at create time as the ad group's
     # targeting.locations, platforms and expand_targeting instead of the fixed
@@ -407,6 +456,52 @@ app:
     # off, a create naming any of the three is refused with a 400 before any
     # job exists. Any value other than "true" is treated as off.
     REDDIT_PLACEMENT_TARGETING_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.allowComments (#852), sent as the
+    # allow_comments of the post the service authors for the ad (image, video
+    # or carousel) instead of the fixed false. Not role-gated: it names no
+    # account resource. While off, a create naming it (either value) is refused
+    # with a 400 before any job exists. Any value other than "true" is treated
+    # as off. Comments left on a sponsored post are public: turn it on only
+    # where someone moderates them.
+    REDDIT_ALLOW_COMMENTS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.bidding strategies "targetCost"
+    # (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME) (#880): bidAmount is
+    # sent as the campaign's bid_value and the strategy on the campaign and every
+    # ad group. Default off: no live create has sent one. Not role-gated. While
+    # off, a create naming either strategy is refused with a 400 before any job
+    # exists. Any value other than "true" is treated as off.
+    REDDIT_BID_STRATEGIES_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.attributionWindow (#854), sent as
+    # a conversions campaign's view_through_conversion_type: SEVEN_DAY_CLICKS
+    # or SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Not
+    # role-gated: it names no account resource. While off, a create naming it
+    # (either value) is refused with a 400 before any job exists. Any value
+    # other than "true" is treated as off.
+    REDDIT_ATTRIBUTION_WINDOW_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.displayUrl (#856), sent as the
+    # display_url of the post the service authors for the ad (image, video or
+    # carousel): Reddit shows it in place of the destination URL, and it must
+    # be on the destination's domain. Not role-gated: it names no account
+    # resource. While off, a create naming it is refused with a 400 before any
+    # job exists. Any value other than "true" is treated as off.
+    REDDIT_DISPLAY_URL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.eventTrackers (#861): third-party
+    # CLICK and VIEW trackers sent as event_trackers on every ad the create
+    # makes, each on a domain Reddit accepts (GET /third_party_trackers, read
+    # before any write). Not role-gated: it names no account resource. While
+    # off, a create naming it is refused with a 400 before any job exists. Any
+    # value other than "true" is treated as off.
+    REDDIT_EVENT_TRACKERS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to redditConfig.budgetType (#549 gap 9): "daily"
@@ -436,6 +531,17 @@ app:
     # global_marketing_ops (marketing-ops-api). Any value other than "true" is
     # treated as off.
     REDDIT_PIXEL_LIST_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Reddit targeting search (#870),
+    # GET /projects/{project_id}/reddit-ads/targeting-search (Reddit GET
+    # /targeting/geolocations and /targeting/interests): Reddit locations and
+    # interests by name for the create form's pickers. A campaign_manager read
+    # of Reddit's own taxonomy. Default off: built from Reddit's public OpenAPI
+    # document, not yet exercised against a live account. While off the read
+    # answers 400 "not supported". Any value other than "true" is treated as
+    # off.
+    REDDIT_TARGETING_LOOKUP_ENABLED:
       value: "false"
 
     # Opts this deployment IN to redditConfig.gender, languages and schedule
@@ -729,6 +835,20 @@ app:
     GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to clean Google campaign names (#786): a create
+    # with googleAdsConfig.campaignName names the campaign exactly that (the
+    # convention's 8 segments, no brief-id suffix; utm_term follows) and
+    # records which brief, channel and slot it belongs to as a Google Ads
+    # campaign label lfx:<brief-id>:<channel>:<slot>. Off until the label
+    # calls are probed against the live account; while off, names keep the
+    # `<campaignName> | <suffix>` tail and no label is written, as before
+    # #786, except that a create (or adoptExisting) whose bare campaignName is
+    # held by a live campaign (perhaps one made while this was on) is refused
+    # before any write, so turning it off never runs a second campaign. Any
+    # value other than "true" is treated as off.
+    GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
     # ad, e.g. SIGN_UP or BUY_TICKETS instead of LEARN_MORE) and
     # metaConfig.conversionEvent (the conversions objective's custom_event_type,
@@ -761,6 +881,29 @@ app:
     META_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.spendCap (#835): the campaign's
+    # cap, in whole units of the ad account's currency like budget; the service
+    # sends it as Meta's spend_cap in minor units (Meta's minimum is 100 USD or
+    # the local equivalent). Off by default until the payload is
+    # verified against a live ad account; set exactly "true" in lfx-v2-argocd.
+    # While off, a create carrying the field is refused with a 400 before any
+    # job exists. It names no account resource. Any value other than "true" is
+    # treated as off.
+    META_SPEND_CAP_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's
+    # targeting brand_safety_content_filter_levels and
+    # excluded_publisher_list_ids, and the meta-ads/publisher-block-lists
+    # picker read. Off by default until the payload is verified against a live
+    # ad account; set exactly "true" in lfx-v2-argocd. While off, a create
+    # carrying the field is refused with a 400 before any job exists and the
+    # picker answers 400. The block list ids name resources of the shared ad
+    # account, so they need global_marketing_ops. Any value other than "true"
+    # is treated as off.
+    META_BRAND_SAFETY_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.adSchedule (#550): days and whole
     # hours, in the ad account's time zone, sent as the ad set's adset_schedule
     # with pacing_type day_parting. Meta schedules only lifetime-budget ad sets,
@@ -769,6 +912,18 @@ app:
     # lfx-v2-argocd. It names no account resource. Any value other than "true"
     # is treated as off.
     META_AD_SCHEDULE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to Advantage+ creative and multi-advertiser ads
+    # settings on every Meta creative (#831): each creative sends
+    # degrees_of_freedom_spec.creative_features_spec with every listed feature
+    # OPT_OUT (OPT_IN when metaConfig.advantageCreative is true) and
+    # contextual_multi_ads OPT_OUT. Off, creatives send neither, so the ad
+    # account's defaults apply as before, and advantageCreative true is refused
+    # with a 400. Off by default until the payload is verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. It names no account
+    # resource. Any value other than "true" is treated as off.
+    META_ADVANTAGE_CREATIVE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to toggle-meta-ad-status (#550): the per-ad
@@ -972,6 +1127,17 @@ app:
     LINKEDIN_ADS_TARGETING_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the LinkedIn end-date update lever (#873):
+    # PATCH .../campaigns/{campaign_id}/schedule moves an existing campaign's
+    # end date (a runSchedule PARTIAL_UPDATE carrying its own, immutable
+    # start), widening the campaign group's end first when it ends earlier.
+    # No schedule update has been sent to a live LinkedIn account. Set it to
+    # exactly "true" in lfx-v2-argocd once a paused probe campaign confirms
+    # it. While off, the endpoint answers 400 before LinkedIn is contacted.
+    # Any value other than "true" is treated as off.
+    LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
     # rule ids associated with the campaign through a Campaign Conversions PUT
     # once it exists. The PUT has not been exercised against a live LinkedIn
@@ -1134,6 +1300,16 @@ app:
     # finder attributing creatives to their campaigns. While off, the monitor
     # makes no creatives call. Any value other than "true" is treated as off.
     LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Reddit account monitor's ad review read
+    # (#858): one read-only GET /ad_accounts/{id}/ads?effective_status=
+    # REJECTED,PENDING_APPROVAL per monitor read, reported per campaign as
+    # ads_rejected, ads_pending_review and ad_rejection_reasons, with a HIGH
+    # action item for rejected ads. A read that fails leaves them absent. Set it
+    # to exactly "true" in lfx-v2-argocd once one live monitor read passes.
+    # Any value other than "true" is treated as off.
+    REDDIT_MONITOR_AD_REVIEW_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the X (Twitter) Ads ACCOUNT MONITOR

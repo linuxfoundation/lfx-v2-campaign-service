@@ -49,7 +49,7 @@ type redditStatefulStub struct {
 // cannot leave a handler parked and hang the server's Close.
 func (s *redditStatefulStub) releaseAll() { s.releaseOnce.Do(func() { close(s.release) }) }
 
-const redditStubAdGroupsPrefix = "/api/v3/ad_accounts/t2_acct/ad_groups/"
+const redditStubAdGroupsPrefix = "/api/v3/ad_groups/"
 
 func newRedditStatefulStub(t *testing.T, initial map[string]string, hold ...string) *redditStatefulStub {
 	t.Helper()
@@ -77,7 +77,7 @@ func newRedditStatefulStub(t *testing.T, initial map[string]string, hold ...stri
 			s.gets[id]++
 			tg := s.targeting[id]
 			s.mu.Unlock()
-			_, _ = io.WriteString(w, `{"data":{"id":"`+id+`","campaign_id":"t3_c","targeting":`+string(tg)+`}}`)
+			_, _ = io.WriteString(w, `{"data":{"id":"`+id+`","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":`+string(tg)+`}}`)
 		case http.MethodPatch:
 			var body struct {
 				Data struct {
@@ -450,7 +450,7 @@ func (s *redditStatefulStub) member(t *testing.T, id, name string) string {
 
 func revisionOfTargeting(t *testing.T, obj string) string {
 	t.Helper()
-	return redditRevisionOf(t, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":`+obj+`}}`)
+	return redditRevisionOf(t, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":`+obj+`}}`)
 }
 
 // A DELAYED NEGATIVE ADD vs a waiting removal. The add's PATCH is UNCONFIRMED (502) and lands

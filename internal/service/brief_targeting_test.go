@@ -124,6 +124,10 @@ func TestUpdateCampaignTargeting_DispatcherErrorsMapToStatuses(t *testing.T) {
 		{"unsupported", ErrTargetingUnsupported, isBadRequest},
 		{"rejected", ErrTargetingRejected, isBadRequest},
 		{"unwritable", ErrTargetingUnwritable, isConflict},
+		{"unknown recorded location facet (#837)", fmt.Errorf("%w: %w", domain.ErrTargetingLocationFacetUnknown, ErrTargetingUnwritable), func(err error) bool {
+			var ce *briefs.ConflictError
+			return errors.As(err, &ce) && strings.Contains(ce.Message, "location facet")
+		}},
 		{"unknown provenance", domain.ErrCampaignProvenanceUnknown, isConflict},
 		{"account mismatch", ErrCampaignAccountMismatch, isConflict},
 		{"absent upstream", domain.ErrPlatformCampaignAbsent, isNotFound},

@@ -302,7 +302,9 @@ type CampaignInput struct {
 	// Objective is the requested objectiveType (#582): "" lets ManualCPCBid decide, as above,
 	// except for FormatDocument (#665), where "" becomes ObjectiveEngagement (MAX_REACH, automatic
 	// only) and only ObjectiveEngagement or ObjectiveLeadGeneration is accepted (documentObjective);
-	// ObjectiveEngagement is refused for every other format;
+	// ObjectiveEngagement for an image, video or carousel create (#836) is "Engagement clicks"
+	// (MAX_CLICK, costType CPM, automatic only, no TargetCost) and is refused for text and boost
+	// (ValidateEngagement);
 	// ObjectiveWebsiteVisit is MAX_CLICK when automatic and a manual CPC (NONE) with a bid (#675;
 	// the dispatcher gates that pairing); ObjectiveWebsiteConversion with ManualCPCBid 0 is
 	// automatic bidding for conversions (MAX_CONVERSION, costType CPM) and requires Conversions,
@@ -360,6 +362,12 @@ type CampaignInput struct {
 	// seniorityExclusions; the runtime config's EmployerExclusions still join exclude.employers.
 	// CreateCampaign runs ValidateTargeting on it before any request. See targeting_criteria.go.
 	Targeting *Targeting
+	// LocationFacet is the facet GeoTargets are sent under (#837): "" or FacetLocations (a
+	// member's recent or permanent location, the default) or FacetProfileLocations (permanent
+	// location only). It applies to the profile and the custom targeting alike. CreateCampaign
+	// runs ValidateLocationFacet on it before any request. A campaign found by name is not given
+	// FacetProfileLocations: the create stops for reconciliation, as for Targeting.
+	LocationFacet string
 	// Format is the campaign format (#586): "" or FormatSingleImage creates today's
 	// SPONSORED_UPDATES campaign from Variants; FormatText creates a TEXT_AD campaign from
 	// TextAds, which requires a manual bid (ManualCPCBid > 0) and no Variants. See text_ads.go.
@@ -448,6 +456,12 @@ type CampaignResult struct {
 	// TargetCost is the automatic target (#674) this run created the campaign with, as the USD
 	// unitCost amount string it sent; set beside BidApplied, omitted when the create named none.
 	TargetCost string `json:"targetCost,omitempty"`
+	// LocationFacet is the location facet this run created the campaign with when it is not the
+	// default (#837): FacetProfileLocations, recorded so the targeting update lever keeps the
+	// permanent-only choice from service-owned data. Omitted for FacetLocations (every row created
+	// before #837 sent locations) and on a campaign found by name. Set by the dispatcher beside
+	// EmployerExclusions, not CreateCampaign.
+	LocationFacet string `json:"locationFacet,omitempty"`
 	// EmployerExclusions are the configured employer exclusions this create merged into the
 	// targeting (#666), recorded so the targeting update lever re-merges the create-time list from
 	// service-owned data rather than from the caller-replaceable config snapshot. Non-nil (possibly
@@ -1777,6 +1791,24 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 		// same-name campaign with no reported target may be either. Reusing it for an automatic
 		// MAX_CLICK request would attach creatives to a campaign still bidding its manual CPC, and
 		// for a manual request to one LinkedIn bids automatically — so neither reuses it.
+		// An image, video or carousel ENGAGEMENT create (#836) bids MAX_CLICK. LinkedIn also allows
+		// TARGET_COST_PER_CLICK, CAP_COST_AND_MAXIMIZE_CLICKS, ENHANCED_CONVERSION and NONE under
+		// ENGAGEMENT, which the manual-vs-automated check below would not all tell apart, so a
+		// same-name ENGAGEMENT campaign is reused only when it reports exactly MAX_CLICK AND objectiveType
+		// ENGAGEMENT (MAX_CLICK is Website visits' target too, and the objective check above lets an
+		// unreported objectiveType through); a different or unreported target or objective aborts. A
+		// document's ENGAGEMENT (MAX_REACH) is unchanged.
+		if objectiveType == ObjectiveEngagement && optimizationTarget == OptimizationTargetMaxClick &&
+			(el.OptimizationTargetType != OptimizationTargetMaxClick || el.ObjectiveType != ObjectiveEngagement) {
+			reported := el.OptimizationTargetType
+			if reported == "" {
+				reported = "no optimizationTargetType"
+			}
+			if el.ObjectiveType == "" {
+				reported += " and no objectiveType"
+			}
+			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
+		}
 		if optimizationTarget != "" && el.OptimizationTargetType == "" &&
 			(objectiveType == ObjectiveWebsiteVisit ||
 				(objectiveType == ObjectiveWebsiteConversion && !manualBiddingTarget(optimizationTarget))) {
@@ -2271,7 +2303,9 @@ func (c *Client) findOrCreateCampaignGroup(ctx context.Context, accountID, name,
 
 // campaignGroupScheduleWire is the part of a campaign group a schedule check reads.
 type campaignGroupScheduleWire struct {
-	ID          flexibleID `json:"id"`
+	ID flexibleID `json:"id"`
+	// Name is read by the end-date update (#873) to take the event's group lock.
+	Name        *string `json:"name"`
 	RunSchedule *struct {
 		End *int64 `json:"end"`
 	} `json:"runSchedule"`
@@ -2332,6 +2366,18 @@ var eventGroupLocks = newKeyedLocks()
 // another group) is an error, never "covered", because the caller answers "covered" with a
 // campaign create.
 func (c *Client) ensureCampaignGroupCoversEnd(ctx context.Context, accountID, groupID string, endMs int64, capped bool) (bool, error) {
+	return c.ensureCampaignGroupCoversEndThen(ctx, accountID, groupID, endMs, capped, nil)
+}
+
+// errStopBeforeGroupWrite is CreateCampaign's beforeWrite answer for a same-name campaign it will
+// not reuse (caller targeting): the widening is abandoned with nothing written.
+var errStopBeforeGroupWrite = errors.New("same-name campaign found before widening the group; stopping without a write")
+
+// ensureCampaignGroupCoversEndThen is ensureCampaignGroupCoversEnd with beforeWrite, which, when
+// non-nil, runs once, under the group lock, only when a widening write is about to be made, BEFORE
+// the capped-sibling search (so that search is the last read before the write): an error from it abandons the widening with nothing written and is
+// returned as is. CreateCampaign runs its same-name campaign lookup there (PR #849 review).
+func (c *Client) ensureCampaignGroupCoversEndThen(ctx context.Context, accountID, groupID string, endMs int64, capped bool, beforeWrite func() error) (bool, error) {
 	path := fmt.Sprintf("adAccounts/%s/adCampaignGroups/%s", accountID, groupID)
 	release, err := groupScheduleLocks.acquire(ctx, c.baseURL+"\x00"+accountID+"\x00"+groupID)
 	if err != nil {
@@ -2361,6 +2407,13 @@ func (c *Client) ensureCampaignGroupCoversEnd(ctx context.Context, accountID, gr
 		// Widening moves the end of every campaign in the group that has none of its own. Check
 		// once, before the first write; later rounds re-write the same end this check approved.
 		if writes == 0 {
+			// beforeWrite (CreateCampaign's same-name lookup) runs FIRST, so the capped-sibling
+			// search below is the last read before the write and sees a campaign added meanwhile.
+			if beforeWrite != nil {
+				if err := beforeWrite(); err != nil {
+					return false, err
+				}
+			}
 			holder, err := c.findUnboundedCappedCampaignInGroup(ctx, accountID, groupID)
 			if err != nil {
 				return false, fmt.Errorf("campaign group %s could not be checked for a daily-capped lifetime campaign before widening its end; nothing was changed: %w", groupID, err)
@@ -2382,16 +2435,23 @@ func (c *Client) ensureCampaignGroupCoversEnd(ctx context.Context, accountID, gr
 
 // readCampaignGroupEnd reads the group at path and returns its runSchedule.end (nil: none).
 func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string) (*int64, error) {
+	_, end, err := c.readCampaignGroupSchedule(ctx, path, groupID)
+	return end, err
+}
+
+// readCampaignGroupSchedule reads the group at path and returns its name ("" when not reported)
+// and runSchedule.end (nil: none), under readCampaignGroupEnd's trust rules.
+func (c *Client) readCampaignGroupSchedule(ctx context.Context, path, groupID string) (string, *int64, error) {
 	raw, err := c.doEntityGET(ctx, path)
 	if err != nil {
-		return nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
+		return "", nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
 	}
 	if err := identityjson.Check(raw); err != nil {
-		return nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
+		return "", nil, fmt.Errorf("read campaign group %s: %w", groupID, err)
 	}
 	var wire campaignGroupScheduleWire
 	if err := json.Unmarshal(raw, &wire); err != nil {
-		return nil, fmt.Errorf("read campaign group %s: the response is not a campaign group object", groupID)
+		return "", nil, fmt.Errorf("read campaign group %s: the response is not a campaign group object", groupID)
 	}
 	// The id is the bare group id or exactly its sponsoredCampaignGroup URN. Any other URN type
 	// (a sponsoredCampaign with the same number, say) names a different entity whose schedule
@@ -2401,12 +2461,16 @@ func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string)
 		got = id
 	}
 	if got != groupID {
-		return nil, fmt.Errorf("read campaign group %s: the response does not describe the requested group, so its schedule cannot be trusted", groupID)
+		return "", nil, fmt.Errorf("read campaign group %s: the response does not describe the requested group, so its schedule cannot be trusted", groupID)
+	}
+	name := ""
+	if wire.Name != nil {
+		name = *wire.Name
 	}
 	if wire.RunSchedule == nil {
-		return nil, nil
+		return name, nil, nil
 	}
-	return wire.RunSchedule.End, nil
+	return name, wire.RunSchedule.End, nil
 }
 
 // createSponsoredCampaign returns an existing campaign's ID (idempotent by
@@ -2431,7 +2495,7 @@ func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string)
 // format is the campaign's ad format: empty (LinkedIn sets it from the first creative, the
 // behaviour every image campaign has always had) or campaignFormatSingleVideo for a video
 // campaign, which LinkedIn requires to be set at creation (#586).
-func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused *ReusedCampaign, groupsOmitted bool, err error) {
+func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, locationFacet, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused *ReusedCampaign, groupsOmitted bool, err error) {
 	campaignsPath := fmt.Sprintf("adAccounts/%s/adCampaigns", accountID)
 
 	// Scope the idempotency lookup to the resolved campaign group: the campaign
@@ -2474,9 +2538,9 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 
 	var targeting map[string]any
 	if custom != nil {
-		targeting, err = c.buildCustomTargetingCriteria(custom, geoURNs)
+		targeting, err = c.buildCustomTargetingCriteria(custom, geoURNs, locationFacet)
 	} else {
-		targeting, err = c.buildTargetingCriteria(targetingProfile, geoURNs, jobFns)
+		targeting, err = c.buildTargetingCriteria(targetingProfile, geoURNs, jobFns, locationFacet)
 	}
 	if err != nil {
 		return "", nil, false, err
@@ -2558,7 +2622,7 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 		// The resend needs the profile's skills: without them a groups-only profile would go out
 		// with no interest facet at all, a far broader paid audience than the profile names. That
 		// profile keeps the definite failure, as caller targeting does.
-		retry, rerr := c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, true)
+		retry, rerr := c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, locationFacet, true)
 		if rerr != nil {
 			return "", nil, false, rerr
 		}
@@ -3210,6 +3274,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// the org and the configured employer exclusions still are, since both still reach the wire.
 	var targeting *Targeting
 	var jobFns []string
+	// The location facet (#837): locations by default, profileLocations as asked, never both.
+	locationFacet, err := ValidateLocationFacet(in.LocationFacet)
+	if err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
 	if in.Targeting != nil {
 		if in.JobFunctions != nil {
 			return nil, domain.WrapPreflightRefusal(targetingInvalid("jobFunctions is not read with targeting; put them in a targeting clause instead"))
@@ -3296,15 +3365,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// is refused here, with nothing created, rather than after the campaign group exists. The plan
 	// also decides the objective and the campaign name's Objective segment.
 	// A document create's objective (#665): ENGAGEMENT by default, LEAD_GENERATION as asked, and
-	// nothing else; ENGAGEMENT is created for a document only.
-	if f, ferr := NormalizeFormat(in.Format); ferr == nil && f == FormatDocument {
+	// nothing else. ENGAGEMENT for an image, video or carousel create (#836) is "Engagement
+	// clicks" (MAX_CLICK, automatic, no target cost) and refused for text and boost (engagement.go).
+	normFormat, _ := NormalizeFormat(in.Format)
+	if normFormat == FormatDocument {
 		if in.Objective, err = documentObjective(in.Objective); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 	} else if in.Objective == ObjectiveEngagement {
-		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: objective %s is created for format %q only", ErrFormatInvalid, ObjectiveEngagement, FormatDocument))
+		if err := ValidateEngagement(normFormat, in.ManualCPCBid, in.TargetCost); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
 	}
-	bidding, err := campaignBidding(in.ManualCPCBid, in.Objective)
+	bidding, err := campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
 	if err != nil {
 		// ValidateBidAmount's sentences are service-authored and numeric-only (issue #208), and
 		// campaignBidding's objective sentences name only this package's constants.
@@ -3724,34 +3797,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	steps = append(steps, fmt.Sprintf("Campaign group: %s (ID: %s)", groupName, groupID))
 
-	// A reused group keeps the schedule its creating call set, and LinkedIn refuses a campaign
-	// whose run window falls outside its group's. Every campaign of an event shares this group
-	// (multi-campaign), so a later one can end after it: widen the group's end first (see
-	// ensureCampaignGroupCoversEnd for the concurrency rules). Only the end is written.
-	//
-	// A failure here returns (nil, err), not a partial: the group existed before this call and
-	// no campaign was sent, so this call created nothing. A partial would be persisted as an
-	// orphan the orchestrator refuses to retry ("reconciliation required"), when a plain retry,
-	// which re-reads the group, is exactly what recovers it. A widening write whose outcome is
-	// unknown is safe to repeat.
-	//
-	// A daily-capped lifetime campaign (#584) has no end of its own, so for it the reused group
-	// must end exactly at this campaign's end: a group ending later, or never, is refused before
-	// anything is created (ErrCampaignGroupScheduleConflict), and so is widening a group that
-	// already holds such a campaign. A group THIS call created carries endMs and needs no check.
-	if groupReused {
-		extended, err := c.ensureCampaignGroupCoversEnd(ctx, accountID, groupID, endMs, dailyCap != "" && in.LifetimeBudget)
-		if errors.Is(err, ErrCampaignGroupScheduleConflict) {
-			return nil, err
-		}
-		if err != nil {
-			return nil, fmt.Errorf("campaign group %q (%q) could not be confirmed to cover the campaign's end date; nothing was created, and a retry re-reads the group: %w", groupID, groupName, err)
-		}
-		if extended {
-			steps = append(steps, fmt.Sprintf("Campaign group %s end date extended to %s to cover this campaign", groupID, time.UnixMilli(endMs).UTC().Format(time.RFC3339)))
-		}
-	}
-
 	// A campaign created before #587 carries the legacy name (Region "LinkedIn", tactic appended
 	// to "Prospecting"). In a reused group, look that name up first: when it exists, keep using
 	// it, so a retry spanning the change reuses that campaign instead of creating a second one
@@ -3773,7 +3818,82 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	campaignID, reusedCampaign, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
+	// Caller targeting that only a campaign this run creates can carry — custom targeting, caller
+	// job functions, an explicit location facet (#837) — stops a create that finds a same-name
+	// campaign (see the reuse stop below). When a reused group must be widened, the same-name
+	// lookup, with all its reuse refusals (objective, bidding mode, ENGAGEMENT / MAX_CLICK), runs
+	// BEFORE the schedule write (PR #849 review): a create that is about to stop or be refused would
+	// otherwise first move a schedule it then leaves no campaign or creative under. A group that
+	// needs no write gets no early lookup, so that create searches once, in createSponsoredCampaign.
+	callerTargetingField := ""
+	switch {
+	case targeting != nil:
+		callerTargetingField = "linkedInConfig.targeting"
+	case jobFns != nil:
+		callerTargetingField = "linkedInConfig.jobFunctions"
+	case in.LocationFacet != "":
+		// An explicit location choice (#837), either value, is caller targeting too: the name does
+		// not tell the facets apart, so the found campaign may match members by the other one. An
+		// omitted facet keeps the pre-#837 reuse.
+		callerTargetingField = "linkedInConfig.locationFacet"
+	}
+	stopForReuse := func(campaignID string, reused *ReusedCampaign) (*CampaignResult, error) {
+		steps = append(steps, fmt.Sprintf("Stopped before the creatives: campaign %s was found by name (an earlier attempt or an operator made it), and %s is applied only to a campaign this run creates; check its targeting in Campaign Manager and finish the campaign there", campaignID, callerTargetingField))
+		r := c.buildResult(accountID, groupName, groupID, campaignName, campaignID, 0, steps)
+		r.TargetingNotApplied = true
+		r.CampaignReused, r.ReusedCampaign = true, reused
+		return r, fmt.Errorf("linkedin targeting NOT applied to reused campaign %s (%s is set only on a campaign this run creates; no conversion, image, dark post or creative was added): verify the campaign's targeting in Campaign Manager", campaignID, callerTargetingField)
+	}
+	// A reused group keeps the schedule its creating call set, and LinkedIn refuses a campaign
+	// whose run window falls outside its group's. Every campaign of an event shares this group
+	// (multi-campaign), so a later one can end after it: widen the group's end first (see
+	// ensureCampaignGroupCoversEnd for the concurrency rules). Only the end is written.
+	//
+	// A failure here returns (nil, err), not a partial: the group existed before this call and
+	// no campaign was sent, so this call created nothing. A partial would be persisted as an
+	// orphan the orchestrator refuses to retry ("reconciliation required"), when a plain retry,
+	// which re-reads the group, is exactly what recovers it. A widening write whose outcome is
+	// unknown is safe to repeat.
+	//
+	// A daily-capped lifetime campaign (#584) has no end of its own, so for it the reused group
+	// must end exactly at this campaign's end: a group ending later, or never, is refused before
+	// anything is created (ErrCampaignGroupScheduleConflict), and so is widening a group that
+	// already holds such a campaign. A group THIS call created carries endMs and needs no check.
+	if groupReused {
+		var earlyID string
+		var earlyFound *ReusedCampaign
+		var lookupErr error
+		beforeWrite := func() error {
+			existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+			if err != nil {
+				lookupErr = fmt.Errorf("campaign group %q: looking up campaign %q before widening the group failed or refused reuse; nothing was changed or created: %w", groupID, campaignName, err)
+				return lookupErr
+			}
+			if existing != "" && callerTargetingField != "" {
+				earlyID, earlyFound = existing, found
+				return errStopBeforeGroupWrite
+			}
+			return nil
+		}
+		extended, err := c.ensureCampaignGroupCoversEndThen(ctx, accountID, groupID, endMs, dailyCap != "" && in.LifetimeBudget, beforeWrite)
+		if errors.Is(err, errStopBeforeGroupWrite) {
+			return stopForReuse(earlyID, earlyFound)
+		}
+		if lookupErr != nil {
+			return nil, lookupErr
+		}
+		if errors.Is(err, ErrCampaignGroupScheduleConflict) {
+			return nil, err
+		}
+		if err != nil {
+			return nil, fmt.Errorf("campaign group %q (%q) could not be confirmed to cover the campaign's end date; nothing was created, and a retry re-reads the group: %w", groupID, groupName, err)
+		}
+		if extended {
+			steps = append(steps, fmt.Sprintf("Campaign group %s end date extended to %s to cover this campaign", groupID, time.UnixMilli(endMs).UTC().Format(time.RFC3339)))
+		}
+	}
+
+	campaignID, reusedCampaign, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, locationFacet, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
 	// A campaign found by name (#722) is reused, never created: reusedCampaign carries what LinkedIn
 	// reported about it.
 	campaignReused := reusedCampaign != nil
@@ -3845,22 +3965,21 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// profile criteria of a campaign this run creates, so a found campaign with them set stops
 	// here in the same way. A profile create with the default job functions keeps reusing the
 	// campaign as before: its criteria are derived from the service's own targeting profile
-	// rather than per-campaign caller input, and that retry path predates #552.
+	// rather than per-campaign caller input, and that retry path predates #552. A permanent-only
+	// location choice (LocationFacet FacetProfileLocations, #837) stops here the same way; the
+	// default locations facet keeps reusing, as before #837.
 	//
 	// The partial carries TargetingNotApplied so the dispatcher records it as pending rather than
 	// created_degraded: a campaign id with no creatives would otherwise read as a degraded success,
 	// which the orchestrator reuses, and a repeated request would report success for targeting that
 	// was never applied (#557 review).
-	if campaignReused && (targeting != nil || jobFns != nil) {
-		field := "linkedInConfig.targeting"
-		if targeting == nil {
-			field = "linkedInConfig.jobFunctions"
-		}
-		steps = append(steps, fmt.Sprintf("Stopped before the creatives: campaign %s was found by name (an earlier attempt or an operator made it), and %s is applied only to a campaign this run creates; check its targeting in Campaign Manager and finish the campaign there", campaignID, field))
-		r := c.buildResult(accountID, groupName, groupID, campaignName, campaignID, 0, steps)
-		r.TargetingNotApplied = true
-		r.CampaignReused, r.ReusedCampaign = true, reusedCampaign
-		return r, fmt.Errorf("linkedin targeting NOT applied to reused campaign %s (%s is set only on a campaign this run creates; no conversion, image, dark post or creative was added): verify the campaign's targeting in Campaign Manager", campaignID, field)
+	// The stop for a campaign found by createSponsoredCampaign's lookup. This is the NORMAL path
+	// when a reused group already covers the end (beforeWrite never runs then, and the campaign may
+	// simply have been there all along); otherwise it is reached for a group this call created, or
+	// when another replica creates the campaign after beforeWrite's lookup. Only an omitted
+	// locationFacet keeps the pre-#837 reuse: an explicit one, "locations" included, stops here.
+	if campaignReused && callerTargetingField != "" {
+		return stopForReuse(campaignID, reusedCampaign)
 	}
 
 	// Conversions (#552) are associated as soon as the campaign exists, on a reused campaign too

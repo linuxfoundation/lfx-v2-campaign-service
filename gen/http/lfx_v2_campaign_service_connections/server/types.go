@@ -963,6 +963,32 @@ type ListMetaLeadFormsResponseBody struct {
 	FormCount int `form:"form_count" json:"form_count" xml:"form_count"`
 }
 
+// ListMetaPublisherBlockListsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body.
+type ListMetaPublisherBlockListsResponseBody struct {
+	// The Meta ad account the block lists were read from: the account a Meta
+	// create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// Every block list of the account, sorted by name (ignoring case), then id
+	BlockLists []*MetaPublisherBlockListResponseBody `form:"block_lists" json:"block_lists" xml:"block_lists"`
+	// How many block lists are in `block_lists`
+	BlockListCount int `form:"block_list_count" json:"block_list_count" xml:"block_list_count"`
+}
+
+// ListMetaPixelsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body.
+type ListMetaPixelsResponseBody struct {
+	// The Meta ad account the pixels were read from: the account a Meta create for
+	// this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// Every pixel of the account, sorted by name (ignoring case), then id
+	Pixels []*MetaPixelResponseBody `form:"pixels" json:"pixels" xml:"pixels"`
+	// How many pixels are in `pixels`
+	PixelCount int `form:"pixel_count" json:"pixel_count" xml:"pixel_count"`
+}
+
 // ListRedditAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body.
@@ -992,6 +1018,27 @@ type ListRedditAdsPixelsResponseBody struct {
 	PixelCount int `form:"pixel_count" json:"pixel_count" xml:"pixel_count"`
 	// True when Reddit still had more pages after the 10 this read follows; the
 	// list is then incomplete
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
+// SearchRedditAdsTargetingResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body.
+type SearchRedditAdsTargetingResponseBody struct {
+	// The type searched, as requested
+	Type string `form:"type" json:"type" xml:"type"`
+	// The matches, de-duplicated by id, at most `limit`. Locations: regions, DMAs
+	// and the country whose name matched, in Reddit's order, then the cities
+	// Reddit matched; with no query, the country's listing in Reddit's order.
+	// Postal codes are never listed. Interests: sorted by name ignoring case, then
+	// id. Empty when nothing matches.
+	Options []*RedditAdsTargetingOptionResponseBody `form:"options" json:"options" xml:"options"`
+	// How many options are in `options`
+	OptionCount int `form:"option_count" json:"option_count" xml:"option_count"`
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
 }
 
@@ -1068,9 +1115,10 @@ type GetTwitterAdsAudienceResponseBody struct {
 	// Ordered by dimension (age, gender, platform), then impressions descending,
 	// then value.
 	Buckets []*TwitterAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
 	// ISO 4217 currency of the ad account that cost_micros is denominated in, as X
 	// reports it on the account. ABSENT when X was not contacted (the project has
@@ -1293,13 +1341,17 @@ type GetRedditAdsAudienceResponseBody struct {
 	// The reporting window these counters cover, as UTC days (the Reddit campaign
 	// metrics read's range for the same window)
 	Window string `form:"window" json:"window" xml:"window"`
-	// Every bucket across the three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension (gender, country, community), then impressions
-	// descending, then value (a value-less bucket last among equals).
+	// Every bucket across the requested breakdowns, discriminated by `dimension`.
+	// Ordered by dimension in the order the request named them (gender, country,
+	// community when `dimensions` is omitted), then impressions descending, then
+	// value (a value-less bucket last among equals); date buckets are a trend
+	// instead: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero.
 	Buckets []*RedditAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
 }
 
@@ -4993,6 +5045,132 @@ type ListMetaLeadFormsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListMetaPublisherBlockListsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListMetaPublisherBlockListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListMetaPublisherBlockListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListMetaPublisherBlockListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "NotFound" error.
+type ListMetaPublisherBlockListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListMetaPublisherBlockListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListMetaPublisherBlockListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "BadRequest" error.
+type ListMetaPixelsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ListMetaPixelsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ListMetaPixelsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "NotFound" error.
+type ListMetaPixelsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ListMetaPixelsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ListMetaPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ListRedditAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body for the
@@ -5113,6 +5291,66 @@ type ListRedditAdsPixelsPayloadTooLargeResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "list-reddit-ads-pixels"
 // endpoint HTTP response body for the "Unauthorized" error.
 type ListRedditAdsPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "BadRequest" error.
+type SearchRedditAdsTargetingBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type SearchRedditAdsTargetingServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "InternalServerError" error.
+type SearchRedditAdsTargetingInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "NotFound" error.
+type SearchRedditAdsTargetingNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type SearchRedditAdsTargetingPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "Unauthorized" error.
+type SearchRedditAdsTargetingUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -7927,6 +8165,28 @@ type MetaLeadFormResponseBody struct {
 	Status string `form:"status" json:"status" xml:"status"`
 }
 
+// MetaPublisherBlockListResponseBody is used to define fields on response body
+// types.
+type MetaPublisherBlockListResponseBody struct {
+	// The block list id, exactly what
+	// metaConfig.brandSafety.excludedPublisherListIds takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// The block list's name. Not an identifier; empty when Meta sent none.
+	Name string `form:"name" json:"name" xml:"name"`
+}
+
+// MetaPixelResponseBody is used to define fields on response body types.
+type MetaPixelResponseBody struct {
+	// The pixel id, exactly what metaConfig.pixelId takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// The pixel's name in Events Manager. Not an identifier; empty when Meta sent
+	// none.
+	Name string `form:"name" json:"name" xml:"name"`
+	// When the pixel last fired, in UTC. Absent when Meta reported none (a pixel
+	// that never fired).
+	LastFiredTime *string `form:"last_fired_time,omitempty" json:"last_fired_time,omitempty" xml:"last_fired_time,omitempty"`
+}
+
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
@@ -7961,6 +8221,29 @@ type RedditAdsPixelResponseBody struct {
 	// The Reddit business that owns the pixel, verbatim. Absent when Reddit sent
 	// none.
 	BusinessID *string `form:"business_id,omitempty" json:"business_id,omitempty" xml:"business_id,omitempty"`
+}
+
+// RedditAdsTargetingOptionResponseBody is used to define fields on response
+// body types.
+type RedditAdsTargetingOptionResponseBody struct {
+	// The option id, exactly what the create takes: for location, a geolocation id
+	// for redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a
+	// region US-CA, a city CA:6167865, a DMA 662), or, for a whole country, the
+	// ISO code geoTargets takes; for interest, an interest id for
+	// redditConfig.interests. Send it as-is.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Reddit's display name for the option. Not an identifier.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Location answers only: what the id is, read from its shape
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Location answers only: the ISO 3166-1 alpha-2 country the location is in
+	Country *string `form:"country,omitempty" json:"country,omitempty" xml:"country,omitempty"`
+	// Location answers only: Reddit's region code for the location (for the US,
+	// the state). Absent when Reddit sent none.
+	Region *string `form:"region,omitempty" json:"region,omitempty" xml:"region,omitempty"`
+	// Location answers only: the Nielsen DMA code Reddit gives the location.
+	// Absent when Reddit sent none.
+	Dma *int64 `form:"dma,omitempty" json:"dma,omitempty" xml:"dma,omitempty"`
 }
 
 // TwitterAdsCustomAudienceResponseBody is used to define fields on response
@@ -8232,14 +8515,25 @@ type MicrosoftAdsAudienceBucketResponseBody struct {
 // body types.
 type RedditAdsAudienceBucketResponseBody struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
-	// country (COUNTRY) or community (COMMUNITY, the subreddit)
+	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
+	// one bucket per UTC day of the window that Reddit reported delivery for,
+	// oldest first; days with no rows are absent, not zero)
 	Dimension string `form:"dimension" json:"dimension" xml:"dimension"`
-	// Reddit's breakdown value, verbatim (a gender, a country code or a subreddit
-	// name). ABSENT when Reddit reported an explicit null for this dimension:
-	// traffic Reddit did not attribute to any value, kept so the dimension's
-	// buckets still total its traffic. A value outside a conservative charset
-	// fails the read rather than being returned.
+	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
+	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
+	// an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT
+	// when Reddit reported an explicit null for this dimension: traffic Reddit did
+	// not attribute to any value, kept so the dimension's buckets still total its
+	// traffic (never for date: a row with no day fails the read). A value outside
+	// a conservative charset fails the read rather than being returned.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the
+	// row's `date`), on date buckets only — the same day as `value`, typed as a
+	// date. Always a real calendar day inside the window: a row whose day is
+	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
+	// ABSENT on every other dimension.
+	Date *string `form:"date,omitempty" json:"date,omitempty" xml:"date,omitempty"`
 	// Impressions over the window
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
 	// Clicks over the window
@@ -8464,6 +8758,16 @@ type AccountMonitorCampaignResponseBody struct {
 	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
 	// raises the HIGH "No ad creatives" action item.
 	CreativeCount *int `form:"creative_count,omitempty" json:"creative_count,omitempty" xml:"creative_count,omitempty"`
+	// LinkedIn Ads only (#874): whether the campaign's creatives are serving, and
+	// why not — LinkedIn's review status, rejection reasons and serving holds,
+	// read from the same creatives finder response as creative_count. Present
+	// exactly when creative_count is present and above 0; ABSENT otherwise (not
+	// read, never "serving"). An ACTIVE campaign whose serving_state is
+	// all_rejected or ads_held raises a HIGH action item (MED when every ad is
+	// only in review), ads_paused a MED one (naming any rejected, held or
+	// in-review ads beside the paused ones), and any other campaign with rejected
+	// ads a MED one.
+	CreativeReview *LinkedinCreativeReviewResponseBody `form:"creative_review,omitempty" json:"creative_review,omitempty" xml:"creative_review,omitempty"`
 	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
 	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
 	// campaign, including a campaign with no activity in the window — not a
@@ -8472,6 +8776,20 @@ type AccountMonitorCampaignResponseBody struct {
 	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only: how many of the campaign's ads Reddit's review rejected (ad
+	// effective_status REJECTED, #858). Read only where the deployment enables the
+	// ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not
+	// read or the read failed, never a measured 0.
+	AdsRejected *int `form:"ads_rejected,omitempty" json:"ads_rejected,omitempty" xml:"ads_rejected,omitempty"`
+	// Reddit Ads only: how many of the campaign's ads Reddit's review still holds
+	// (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as
+	// ads_rejected.
+	AdsPendingReview *int `form:"ads_pending_review,omitempty" json:"ads_pending_review,omitempty" xml:"ads_pending_review,omitempty"`
+	// Reddit Ads only: the distinct rejection_reason values of the campaign's
+	// rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is
+	// not an upper-case enum token is reported as OTHER. ABSENT when there are
+	// none or the read did not run.
+	AdRejectionReasons []string `form:"ad_rejection_reasons,omitempty" json:"ad_rejection_reasons,omitempty" xml:"ad_rejection_reasons,omitempty"`
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a
@@ -8503,6 +8821,85 @@ type AccountMonitorCampaignResponseBody struct {
 	// metrics.search_rank_lost_impression_share, the share of eligible impressions
 	// lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.
 	SearchRankLostImpressionShare *float64 `form:"search_rank_lost_impression_share,omitempty" json:"search_rank_lost_impression_share,omitempty" xml:"search_rank_lost_impression_share,omitempty"`
+}
+
+// LinkedinCreativeReviewResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeReviewResponseBody struct {
+	// What keeps the campaign's ads off LinkedIn, if anything, over its creatives
+	// that are not archived, first that applies: serving (at least one ad is
+	// serving), unknown (some ad's state could not be read), all_rejected
+	// (LinkedIn's review rejected every ad), ads_held (every ad is rejected, in
+	// review or held by LinkedIn), campaign_hold (an ad is held only by its
+	// campaign, group or account: a budget reached, a date, an audience too
+	// small), ads_paused (otherwise: the advertiser paused, left in draft or
+	// archived every ad LinkedIn would serve). all_rejected and ads_held tell a
+	// campaign LinkedIn will not serve apart from one whose ads are merely paused
+	// (ads_paused).
+	ServingState string `form:"serving_state" json:"serving_state" xml:"serving_state"`
+	// How many of the campaign's creatives are serving.
+	Serving int `form:"serving" json:"serving" xml:"serving"`
+	// How many are rejected by LinkedIn's review.
+	Rejected int `form:"rejected" json:"rejected" xml:"rejected"`
+	// How many are still in LinkedIn's review or processing.
+	InReview int `form:"in_review" json:"in_review" xml:"in_review"`
+	// How many LinkedIn holds for a reason of its own (a lead form, failed
+	// processing, content quality, a job posting).
+	Held int `form:"held" json:"held" xml:"held"`
+	// How many the advertiser paused or left in draft.
+	Paused int `form:"paused" json:"paused" xml:"paused"`
+	// How many are held only by their campaign, campaign group or account.
+	CampaignHold int `form:"campaign_hold" json:"campaign_hold" xml:"campaign_hold"`
+	// How many are archived, canceled or deleted; they do not decide serving_state.
+	Archived int `form:"archived" json:"archived" xml:"archived"`
+	// How many could not be classified.
+	Unknown int `form:"unknown" json:"unknown" xml:"unknown"`
+	// The creatives that are neither serving nor archived, rejected first, then
+	// held, in review, unknown, campaign_hold and paused, by id within each; at
+	// most 20.
+	Creatives []*LinkedinCreativeStatusResponseBody `form:"creatives,omitempty" json:"creatives,omitempty" xml:"creatives,omitempty"`
+	// True when more creatives than creatives lists were not serving. The counts
+	// still cover every one.
+	CreativesTruncated bool `form:"creatives_truncated" json:"creatives_truncated" xml:"creatives_truncated"`
+}
+
+// LinkedinCreativeStatusResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeStatusResponseBody struct {
+	// The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
+	CreativeID string `form:"creative_id" json:"creative_id" xml:"creative_id"`
+	// Why the creative is not serving, first that applies: rejected (LinkedIn's
+	// review rejected it), paused (the advertiser stopped it: the STOPPED hold, or
+	// intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW,
+	// or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD,
+	// PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD,
+	// JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or
+	// account holds it), unknown (isServing absent, or false with no reason this
+	// service can read).
+	State string `form:"state" json:"state" xml:"state"`
+	// review.status mapped to lower case; other for a value this service does not
+	// know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a
+	// response that omits it).
+	ReviewStatus *string `form:"review_status,omitempty" json:"review_status,omitempty" xml:"review_status,omitempty"`
+	// review.status as LinkedIn sent it. ABSENT when there was none, or it was not
+	// an enum token (upper-case letters, digits, underscores).
+	ReviewStatusRaw *string `form:"review_status_raw,omitempty" json:"review_status_raw,omitempty" xml:"review_status_raw,omitempty"`
+	// review.rejectionReasons as LinkedIn sent them (e.g. MISLEADING_CLAIMS), in
+	// LinkedIn's order, at most 25; a value that is not an enum token is dropped.
+	// ABSENT when there are none.
+	RejectionReasons []string `form:"rejection_reasons,omitempty" json:"rejection_reasons,omitempty" xml:"rejection_reasons,omitempty"`
+	// isServing as LinkedIn sent it. ABSENT when LinkedIn did not send it.
+	IsServing *bool `form:"is_serving,omitempty" json:"is_serving,omitempty" xml:"is_serving,omitempty"`
+	// servingHoldReasons mapped to lower case (UNDER_REVIEW -> under_review), or
+	// other for a value this service does not know, index for index with
+	// serving_hold_reasons_raw. At most 25.
+	ServingHoldReasons []string `form:"serving_hold_reasons,omitempty" json:"serving_hold_reasons,omitempty" xml:"serving_hold_reasons,omitempty"`
+	// servingHoldReasons as LinkedIn sent them, index for index with
+	// serving_hold_reasons; an empty string where the value was not an enum token.
+	ServingHoldReasonsRaw []string `form:"serving_hold_reasons_raw,omitempty" json:"serving_hold_reasons_raw,omitempty" xml:"serving_hold_reasons_raw,omitempty"`
+	// intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when
+	// LinkedIn did not send it or it was not an enum token.
+	IntendedStatus *string `form:"intended_status,omitempty" json:"intended_status,omitempty" xml:"intended_status,omitempty"`
 }
 
 // AccountMonitorActionItemResponseBody is used to define fields on response
@@ -9913,6 +10310,52 @@ func NewListMetaLeadFormsResponseBody(res *lfxv2campaignserviceconnections.MetaL
 	return body
 }
 
+// NewListMetaPublisherBlockListsResponseBody builds the HTTP response body
+// from the result of the "list-meta-publisher-block-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsResponseBody(res *lfxv2campaignserviceconnections.MetaPublisherBlockLists) *ListMetaPublisherBlockListsResponseBody {
+	body := &ListMetaPublisherBlockListsResponseBody{
+		AccountID:      res.AccountID,
+		BlockListCount: res.BlockListCount,
+	}
+	if res.BlockLists != nil {
+		body.BlockLists = make([]*MetaPublisherBlockListResponseBody, len(res.BlockLists))
+		for i, val := range res.BlockLists {
+			if val == nil {
+				body.BlockLists[i] = nil
+				continue
+			}
+			body.BlockLists[i] = marshalLfxv2campaignserviceconnectionsMetaPublisherBlockListToMetaPublisherBlockListResponseBody(val)
+		}
+	} else {
+		body.BlockLists = []*MetaPublisherBlockListResponseBody{}
+	}
+	return body
+}
+
+// NewListMetaPixelsResponseBody builds the HTTP response body from the result
+// of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsResponseBody(res *lfxv2campaignserviceconnections.MetaPixels) *ListMetaPixelsResponseBody {
+	body := &ListMetaPixelsResponseBody{
+		AccountID:  res.AccountID,
+		PixelCount: res.PixelCount,
+	}
+	if res.Pixels != nil {
+		body.Pixels = make([]*MetaPixelResponseBody, len(res.Pixels))
+		for i, val := range res.Pixels {
+			if val == nil {
+				body.Pixels[i] = nil
+				continue
+			}
+			body.Pixels[i] = marshalLfxv2campaignserviceconnectionsMetaPixelToMetaPixelResponseBody(val)
+		}
+	} else {
+		body.Pixels = []*MetaPixelResponseBody{}
+	}
+	return body
+}
+
 // NewListRedditAdsCustomAudiencesResponseBody builds the HTTP response body
 // from the result of the "list-reddit-ads-custom-audiences" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -9957,6 +10400,30 @@ func NewListRedditAdsPixelsResponseBody(res *lfxv2campaignserviceconnections.Red
 		}
 	} else {
 		body.Pixels = []*RedditAdsPixelResponseBody{}
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingResponseBody builds the HTTP response body from
+// the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingResponseBody(res *lfxv2campaignserviceconnections.RedditAdsTargetingOptions) *SearchRedditAdsTargetingResponseBody {
+	body := &SearchRedditAdsTargetingResponseBody{
+		Type:        res.Type,
+		OptionCount: res.OptionCount,
+		Truncated:   res.Truncated,
+	}
+	if res.Options != nil {
+		body.Options = make([]*RedditAdsTargetingOptionResponseBody, len(res.Options))
+		for i, val := range res.Options {
+			if val == nil {
+				body.Options[i] = nil
+				continue
+			}
+			body.Options[i] = marshalLfxv2campaignserviceconnectionsRedditAdsTargetingOptionToRedditAdsTargetingOptionResponseBody(val)
+		}
+	} else {
+		body.Options = []*RedditAdsTargetingOptionResponseBody{}
 	}
 	return body
 }
@@ -14649,6 +15116,138 @@ func NewListMetaLeadFormsUnauthorizedResponseBody(res *lfxv2campaignserviceconne
 	return body
 }
 
+// NewListMetaPublisherBlockListsBadRequestResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListMetaPublisherBlockListsBadRequestResponseBody {
+	body := &ListMetaPublisherBlockListsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListMetaPublisherBlockListsServiceUnavailableResponseBody {
+	body := &ListMetaPublisherBlockListsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListMetaPublisherBlockListsInternalServerErrorResponseBody {
+	body := &ListMetaPublisherBlockListsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsNotFoundResponseBody builds the HTTP response
+// body from the result of the "list-meta-publisher-block-lists" endpoint of
+// the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListMetaPublisherBlockListsNotFoundResponseBody {
+	body := &ListMetaPublisherBlockListsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListMetaPublisherBlockListsPayloadTooLargeResponseBody {
+	body := &ListMetaPublisherBlockListsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListMetaPublisherBlockListsUnauthorizedResponseBody {
+	body := &ListMetaPublisherBlockListsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsBadRequestResponseBody builds the HTTP response body from
+// the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListMetaPixelsBadRequestResponseBody {
+	body := &ListMetaPixelsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListMetaPixelsServiceUnavailableResponseBody {
+	body := &ListMetaPixelsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListMetaPixelsInternalServerErrorResponseBody {
+	body := &ListMetaPixelsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsNotFoundResponseBody builds the HTTP response body from the
+// result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListMetaPixelsNotFoundResponseBody {
+	body := &ListMetaPixelsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListMetaPixelsPayloadTooLargeResponseBody {
+	body := &ListMetaPixelsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListMetaPixelsUnauthorizedResponseBody {
+	body := &ListMetaPixelsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListRedditAdsCustomAudiencesBadRequestResponseBody builds the HTTP
 // response body from the result of the "list-reddit-ads-custom-audiences"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -14775,6 +15374,72 @@ func NewListRedditAdsPixelsPayloadTooLargeResponseBody(res *lfxv2campaignservice
 // "lfx-v2-campaign-service-connections" service.
 func NewListRedditAdsPixelsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListRedditAdsPixelsUnauthorizedResponseBody {
 	body := &ListRedditAdsPixelsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingBadRequestResponseBody builds the HTTP response
+// body from the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *SearchRedditAdsTargetingBadRequestResponseBody {
+	body := &SearchRedditAdsTargetingBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "search-reddit-ads-targeting" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *SearchRedditAdsTargetingServiceUnavailableResponseBody {
+	body := &SearchRedditAdsTargetingServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "search-reddit-ads-targeting" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *SearchRedditAdsTargetingInternalServerErrorResponseBody {
+	body := &SearchRedditAdsTargetingInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingNotFoundResponseBody builds the HTTP response
+// body from the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *SearchRedditAdsTargetingNotFoundResponseBody {
+	body := &SearchRedditAdsTargetingNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "search-reddit-ads-targeting" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *SearchRedditAdsTargetingPayloadTooLargeResponseBody {
+	body := &SearchRedditAdsTargetingPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *SearchRedditAdsTargetingUnauthorizedResponseBody {
+	body := &SearchRedditAdsTargetingUnauthorizedResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -18039,6 +18704,27 @@ func NewListMetaLeadFormsPayload(projectID string, bearerToken *string) *lfxv2ca
 	return v
 }
 
+// NewListMetaPublisherBlockListsPayload builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint payload.
+func NewListMetaPublisherBlockListsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload {
+	v := &lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListMetaPixelsPayload builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint payload.
+func NewListMetaPixelsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPixelsPayload {
+	v := &lfxv2campaignserviceconnections.ListMetaPixelsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewListRedditAdsCustomAudiencesPayload builds a
 // lfx-v2-campaign-service-connections service list-reddit-ads-custom-audiences
 // endpoint payload.
@@ -18055,6 +18741,21 @@ func NewListRedditAdsCustomAudiencesPayload(projectID string, bearerToken *strin
 func NewListRedditAdsPixelsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListRedditAdsPixelsPayload {
 	v := &lfxv2campaignserviceconnections.ListRedditAdsPixelsPayload{}
 	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingPayload builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint payload.
+func NewSearchRedditAdsTargetingPayload(projectID string, type_ string, country *string, query *string, limit *int, bearerToken *string) *lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload {
+	v := &lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload{}
+	v.ProjectID = projectID
+	v.Type = type_
+	v.Country = country
+	v.Query = query
+	v.Limit = limit
 	v.BearerToken = bearerToken
 
 	return v
@@ -18225,10 +18926,11 @@ func NewGetMicrosoftAdsAudiencePayload(projectID string, window *string, bearerT
 
 // NewGetRedditAdsAudiencePayload builds a lfx-v2-campaign-service-connections
 // service get-reddit-ads-audience endpoint payload.
-func NewGetRedditAdsAudiencePayload(projectID string, window *string, bearerToken *string) *lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload {
+func NewGetRedditAdsAudiencePayload(projectID string, window *string, dimensions []string, bearerToken *string) *lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload {
 	v := &lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v

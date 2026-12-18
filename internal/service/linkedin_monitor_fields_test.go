@@ -66,3 +66,37 @@ func TestBriefService_GetCampaignMetrics_LeadsAndCurrency(t *testing.T) {
 		t.Errorf("unset fields = currency %v leads %v opens %v, want all absent", none.Currency, none.Leads, none.LeadFormOpens)
 	}
 }
+
+// #874: the LinkedIn creative review reaches the monitor response with its stable and raw fields,
+// empty strings absent, and is absent when it was not read.
+func TestToConnAccountMonitorCampaign_CreativeReview(t *testing.T) {
+	notServing := false
+	read := toConnAccountMonitorCampaign(model.AccountMonitorRow{Metrics: model.AccountCampaignMetrics{
+		PlatformCampaignID: "612345001",
+		CreativeReview: &model.LinkedInCreativeReview{
+			ServingState: model.LinkedInServingStateAllRejected, Rejected: 1, Archived: 1, CreativesTruncated: true,
+			Creatives: []model.LinkedInCreativeStatus{{
+				CreativeID: "77", State: model.LinkedInCreativeRejected, ReviewStatus: "rejected", ReviewStatusRaw: "REJECTED",
+				RejectionReasons: []string{"TEST_ADS"}, IsServing: &notServing,
+				ServingHoldReasons: []string{"rejected"}, ServingHoldReasonsRaw: []string{"REJECTED"},
+			}},
+		},
+	}})
+	rv := read.CreativeReview
+	if rv == nil || rv.ServingState != "all_rejected" || rv.Rejected != 1 || rv.Archived != 1 || !rv.CreativesTruncated || len(rv.Creatives) != 1 {
+		t.Fatalf("review = %+v", rv)
+	}
+	c := rv.Creatives[0]
+	if c.CreativeID != "77" || c.State != "rejected" || c.ReviewStatus == nil || *c.ReviewStatus != "rejected" ||
+		c.ReviewStatusRaw == nil || *c.ReviewStatusRaw != "REJECTED" || c.IsServing == nil || *c.IsServing ||
+		len(c.RejectionReasons) != 1 || c.ServingHoldReasons[0] != "rejected" || c.ServingHoldReasonsRaw[0] != "REJECTED" {
+		t.Errorf("creative = %+v", c)
+	}
+	if c.IntendedStatus != nil {
+		t.Errorf("intended status = %q, want absent for an empty value", *c.IntendedStatus)
+	}
+	notRead := toConnAccountMonitorCampaign(model.AccountMonitorRow{Metrics: model.AccountCampaignMetrics{PlatformCampaignID: "612345003"}})
+	if notRead.CreativeReview != nil {
+		t.Errorf("not read: review = %+v, want absent", notRead.CreativeReview)
+	}
+}

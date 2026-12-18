@@ -27,8 +27,8 @@ type CampaignRef struct {
 	Name string
 	// Status is configured_status — ACTIVE or PAUSED here, never anything else.
 	Status string
-	// AdAccountID is the account Reddit reports the campaign under, "" when not reported. The
-	// read is account-scoped by its path, so the caller compares this only when it is present.
+	// AdAccountID is the account Reddit reports the campaign under — always the connection's
+	// account: the read refuses any other answer, and an absent one (cs#800).
 	AdAccountID string
 }
 
@@ -42,8 +42,9 @@ type campaignLookupWire struct {
 	AdAccountID      string  `json:"ad_account_id"`
 }
 
-// GetCampaign reads one campaign for adoption via GET /ad_accounts/{accountID}/campaigns/{id} —
-// the SAME account-scoped resource the budget read and the status toggle address. It is a PURE
+// GetCampaign reads one campaign for adoption via GET /campaigns/{id} — the top-level path Reddit
+// serves a single campaign at (cs#800), the SAME resource the budget read and the status toggle
+// address. It is a PURE
 // READ, retried on 429 like every request() GET.
 //
 // The outcomes are the CampaignAdopter contract's:
@@ -53,8 +54,9 @@ type campaignLookupWire struct {
 //   - configured_status DELETED or ARCHIVED                  -> (nil, nil)
 //   - anything unverifiable                                  -> (nil, error)
 //
-// A campaign 404 alone does NOT prove absence: Reddit answers 404 the same way when the AD ACCOUNT in
-// the path is inaccessible or revoked, and reporting that as "no such campaign" is the ambiguous
+// A campaign 404 alone does NOT prove absence: GET /campaigns/{id} can also answer 404 when the
+// connection can no longer read its ad account (inaccessible or revoked), and reporting that as
+// "no such campaign" is the ambiguous
 // absence an operator acts on by creating a duplicate. So a campaign 404 is followed by ONE
 // confirming read of the account itself (GET /ad_accounts/{account_id}, confirmAccountReadable) through the
 // same client and credential: only when that answers 2xx, describing this exact account, is the
@@ -72,9 +74,11 @@ type campaignLookupWire struct {
 // or that does not decode, an id that is not the one asked for, a missing name, and a
 // configured_status outside the four documented values.
 //
-// PROVENANCE. The path names the connection's account, so Reddit resolves the id inside it; the
-// returned ad_account_id, when present, is handed to the caller to cross-check rather than
-// trusted (see RedditDispatcher.LookupCampaign).
+// PROVENANCE. The path does not name the account, so the campaign's ad_account_id must be
+// exactly the connection's account; another account, or none reported, is an
+// EntityAccountError (the dispatcher maps a reported foreign account to an account mismatch).
+// The check runs after the id check and before configured_status is read, so a foreign
+// campaign is never reported absent (DELETED/ARCHIVED) either.
 func (c *Client) GetCampaign(ctx context.Context, campaignID string) (*CampaignRef, error) {
 	if err := ValidateCampaignID(campaignID); err != nil {
 		return nil, err
@@ -111,6 +115,9 @@ func (c *Client) GetCampaign(ctx context.Context, campaignID string) (*CampaignR
 	}
 	if wire.ID == nil || *wire.ID != campaignID {
 		return nil, fmt.Errorf("reddit campaign lookup for %s: the response does not describe the requested campaign, so nothing in it can be trusted", campaignID)
+	}
+	if err := c.checkEntityAccount(entityCampaigns, campaignID, wire.AdAccountID); err != nil {
+		return nil, fmt.Errorf("reddit campaign lookup for %s: %w", campaignID, err)
 	}
 	if wire.Name == nil || strings.TrimSpace(*wire.Name) == "" {
 		return nil, fmt.Errorf("reddit campaign lookup for %s: the campaign was returned without a usable name", campaignID)

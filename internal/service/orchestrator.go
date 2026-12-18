@@ -422,6 +422,20 @@ type TargetingWriter interface {
 	WriteTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.TargetingChange) error
 }
 
+// ScheduleWriter is an OPTIONAL dispatcher capability (#873): change an existing campaign's END DATE
+// ON THE AD PLATFORM. Type-asserted like TargetingWriter, so a dispatcher without it yields
+// ErrScheduleUnsupported -> 400. LinkedIn alone implements it.
+//
+// BidWriter's rules apply: confirm before persisting, never report an unconfirmed write as
+// success, and enforce the account-identity invariant before the write.
+type ScheduleWriter interface {
+	// WriteSchedule changes the campaign's end date on the platform. Returns nil ONLY when the
+	// platform confirmed it (or already ended there). The adapter MAY update campaign.EndDate and
+	// campaign.ConfigSnapshot to record it; the caller persists them on nil, and drops them on any
+	// error.
+	WriteSchedule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.ScheduleChange) error
+}
+
 // AccountLister is an OPTIONAL dispatcher capability: enumerate accessible ad accounts for a
 // project's stored, encrypted connection. Not every platform's dispatcher implements it, so —
 // like StatusToggler and MetricsReader — the orchestrator type-asserts for it rather than
@@ -947,6 +961,15 @@ var (
 	// change. A permanent request fault, answered 400.
 	ErrTargetingRejected = domain.ErrTargetingRejected
 
+	// ErrScheduleUnsupported: the campaign's platform has no schedule-write capability wired.
+	ErrScheduleUnsupported = domain.ErrScheduleUnsupported
+	// ErrScheduleUnwritable: the end date cannot be changed through this service; the platform
+	// confirmed NO change.
+	ErrScheduleUnwritable = domain.ErrScheduleUnwritable
+	// ErrScheduleRejected: the requested end date was refused and the platform confirmed NO
+	// change. A permanent request fault, answered 400.
+	ErrScheduleRejected = domain.ErrScheduleRejected
+
 	// ErrAccountsUnsupported: the platform has no account-listing capability wired.
 	ErrAccountsUnsupported = domain.ErrAccountsUnsupported
 
@@ -1132,6 +1155,7 @@ const (
 	opWriteBudget                = "write_budget"
 	opWriteBid                   = "write_bid"
 	opWriteTargeting             = "write_targeting"
+	opWriteSchedule              = "write_schedule"
 	opListAccounts               = "list_accounts"
 	opListAccountCampaignMetrics = "list_account_campaign_metrics"
 	opSearchEmails               = "search_emails"
@@ -3521,6 +3545,29 @@ func (o *Orchestrator) WriteCampaignTargeting(ctx context.Context, projectID str
 	return werr
 }
 
+// WriteCampaignSchedule changes an already-created campaign's end date on its ad platform (#873).
+// WriteCampaignTargeting's twin: the same pre-platform guard, call timeout and confirm-then-persist
+// split, with the schedule sentinels.
+func (o *Orchestrator) WriteCampaignSchedule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.ScheduleChange) error {
+	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
+		return ErrCampaignNotProvisioned
+	}
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return fmt.Errorf("%w: no dispatcher registered for platform %s", ErrScheduleUnsupported, platform)
+	}
+	writer, ok := d.(ScheduleWriter)
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrScheduleUnsupported, platform)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, bidWriteCallTimeout)
+	defer cancel()
+	start := time.Now()
+	werr := writer.WriteSchedule(callCtx, projectID, platform, campaign, change)
+	o.recordUpstream(ctx, platform, opWriteSchedule, start, werr)
+	return werr
+}
+
 // ReadCampaignMetrics fetches live performance metrics for one campaign from its ad
 // platform. It never mutates the platform or the DB — a pure read, not persisted here.
 func (o *Orchestrator) ReadCampaignMetrics(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, window model.MetricsWindow) (*model.CampaignMetrics, error) {
@@ -4691,8 +4738,10 @@ type TwitterAudienceReader interface {
 	ReadTwitterAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.TwitterAudienceInsights, error)
 }
 
-// RedditAudienceReader is an OPTIONAL dispatcher capability: Reddit's GENDER, COUNTRY and
-// COMMUNITY report breakdowns for the campaigns a project OWNS. Type-asserted like
+// RedditAudienceReader is an OPTIONAL dispatcher capability: Reddit's report breakdowns (GENDER,
+// COUNTRY and COMMUNITY by default; PLACEMENT, REGION, DMA and INTEREST on request, #863, and DATE,
+// #878) for the
+// campaigns a project OWNS. Type-asserted like
 // TwitterAudienceReader, so a dispatcher without it — every platform but Reddit — yields
 // ErrKeywordInsightsUnsupported → 400. Separate from TwitterAudienceReader because the dimensions
 // and result type differ. scope carries KeywordInsightsReader's contract: never empty from the
@@ -4701,10 +4750,15 @@ type TwitterAudienceReader interface {
 //
 // AudienceEnabled is TwitterAudienceReader's gate, for its reason: asked BEFORE the scope lookup,
 // so a disabled read is the documented 400 for a project with no Reddit campaigns too, not a 200
-// with empty buckets.
+// with empty buckets. AudienceDimensionsEnabled is the second gate, on the dimensions requested
+// (the extra four are off unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true", date unless
+// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is), asked at the
+// same point for the same reason. dimensions are already validated (1–3 distinct known tokens, or
+// nil for the default set) and are passed in request order, the order of the buckets returned.
 type RedditAudienceReader interface {
 	AudienceEnabled() error
-	ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.RedditAudienceInsights, error)
+	AudienceDimensionsEnabled(dimensions []string) error
+	ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.RedditAudienceInsights, error)
 }
 
 // RedditKeywordReader is an OPTIONAL dispatcher capability: Reddit's KEYWORD report breakdown for
@@ -5004,8 +5058,9 @@ func (o *Orchestrator) ReadTwitterAudienceInsights(ctx context.Context, projectI
 
 // ReadRedditAudienceInsights reads Reddit audience breakdowns across the project's OWN campaigns.
 // ReadTwitterAudienceInsights' shape exactly — capability check, gate, then readScopedAudience
-// (empty scope answers empty WITHOUT contacting Reddit) — only the capability and result type differ.
-func (o *Orchestrator) ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow) (*model.RedditAudienceInsights, error) {
+// (empty scope answers empty WITHOUT contacting Reddit) — only the capability and result type
+// differ, plus the dimension gate, asked with the enable gate before the scope lookup.
+func (o *Orchestrator) ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, dimensions []string) (*model.RedditAudienceInsights, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {
 		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordInsightsUnsupported, platform)
@@ -5017,9 +5072,12 @@ func (o *Orchestrator) ReadRedditAudienceInsights(ctx context.Context, projectID
 	if err := reader.AudienceEnabled(); err != nil {
 		return nil, err
 	}
+	if err := reader.AudienceDimensionsEnabled(dimensions); err != nil {
+		return nil, err
+	}
 	return readScopedAudience(ctx, o, projectID, platform,
 		func(callCtx context.Context, scope []model.ProjectCampaignScope) (*model.RedditAudienceInsights, error) {
-			return reader.ReadRedditAudienceInsights(callCtx, projectID, platform, window, scope)
+			return reader.ReadRedditAudienceInsights(callCtx, projectID, platform, window, scope, dimensions)
 		},
 		func() *model.RedditAudienceInsights {
 			return &model.RedditAudienceInsights{Window: window, Buckets: []model.RedditAudienceBucket{}}

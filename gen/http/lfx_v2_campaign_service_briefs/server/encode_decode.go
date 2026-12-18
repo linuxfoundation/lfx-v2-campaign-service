@@ -4944,6 +4944,257 @@ func EncodeUpdateCampaignTargetingError(encoder func(context.Context, http.Respo
 	}
 }
 
+// EncodeUpdateCampaignScheduleResponse returns an encoder for responses
+// returned by the lfx-v2-campaign-service-briefs update-campaign-schedule
+// endpoint.
+func EncodeUpdateCampaignScheduleResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignservicebriefs.Campaign)
+		enc := encoder(ctx, w)
+		body := NewUpdateCampaignScheduleResponseBody(res)
+		if res.Etag != nil {
+			w.Header().Set("Etag", *res.Etag)
+		}
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeUpdateCampaignScheduleRequest returns a decoder for requests sent to
+// the lfx-v2-campaign-service-briefs update-campaign-schedule endpoint.
+func DecodeUpdateCampaignScheduleRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload, error) {
+	return func(r *http.Request) (*lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload, error) {
+		var payload *lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload
+		var (
+			body UpdateCampaignScheduleRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateUpdateCampaignScheduleRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			projectID   string
+			briefID     string
+			campaignID  string
+			bearerToken *string
+			ifMatch     *string
+			xSync       bool
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		briefID = params["brief_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		campaignID = params["campaign_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		ifMatchRaw := r.Header.Get("If-Match")
+		if ifMatchRaw != "" {
+			ifMatch = &ifMatchRaw
+		}
+		{
+			xSyncRaw := r.Header.Get("X-Sync")
+			if xSyncRaw != "" {
+				v, err2 := strconv.ParseBool(xSyncRaw)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("x_sync", xSyncRaw, "boolean"))
+				}
+				xSync = v
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewUpdateCampaignSchedulePayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch, xSync)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeUpdateCampaignScheduleError returns an encoder for errors returned by
+// the update-campaign-schedule lfx-v2-campaign-service-briefs endpoint.
+func EncodeUpdateCampaignScheduleError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignservicebriefs.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignservicebriefs.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignservicebriefs.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "IndexPending":
+			var res *lfxv2campaignservicebriefs.IndexPendingError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleIndexPendingResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusGatewayTimeout)
+			return enc.Encode(body)
+		case "IndexRejected":
+			var res *lfxv2campaignservicebriefs.IndexRejectedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleIndexRejectedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadGateway)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignservicebriefs.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignservicebriefs.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignservicebriefs.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignSchedulePayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "PreconditionFailed":
+			var res *lfxv2campaignservicebriefs.PreconditionFailedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignSchedulePreconditionFailedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusPreconditionFailed)
+			return enc.Encode(body)
+		case "PreconditionRequired":
+			var res *lfxv2campaignservicebriefs.PreconditionRequiredError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignSchedulePreconditionRequiredResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusPreconditionRequired)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignservicebriefs.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewUpdateCampaignScheduleUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeApplyKeywordActionsResponse returns an encoder for responses returned
 // by the lfx-v2-campaign-service-briefs apply-keyword-actions endpoint.
 func EncodeApplyKeywordActionsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -9844,20 +10095,29 @@ func marshalLfxv2campaignservicebriefsBriefMetricsRowToBriefMetricsRowResponseBo
 // *lfxv2campaignservicebriefs.CampaignMetrics.
 func marshalLfxv2campaignservicebriefsCampaignMetricsToCampaignMetricsResponseBody(v *lfxv2campaignservicebriefs.CampaignMetrics) *CampaignMetricsResponseBody {
 	res := &CampaignMetricsResponseBody{
-		CampaignID:         v.CampaignID,
-		PlatformCampaignID: v.PlatformCampaignID,
-		Window:             v.Window,
-		Impressions:        v.Impressions,
-		Clicks:             v.Clicks,
-		CostMicros:         v.CostMicros,
-		Ctr:                v.Ctr,
-		Conversions:        v.Conversions,
-		ConversionsStatus:  v.ConversionsStatus,
-		ConversionValue:    v.ConversionValue,
-		Roas:               v.Roas,
-		Currency:           v.Currency,
-		Leads:              v.Leads,
-		LeadFormOpens:      v.LeadFormOpens,
+		CampaignID:             v.CampaignID,
+		PlatformCampaignID:     v.PlatformCampaignID,
+		Window:                 v.Window,
+		Impressions:            v.Impressions,
+		Clicks:                 v.Clicks,
+		CostMicros:             v.CostMicros,
+		Ctr:                    v.Ctr,
+		Conversions:            v.Conversions,
+		ConversionsStatus:      v.ConversionsStatus,
+		ConversionValue:        v.ConversionValue,
+		Roas:                   v.Roas,
+		Currency:               v.Currency,
+		Leads:                  v.Leads,
+		LeadFormOpens:          v.LeadFormOpens,
+		Reach:                  v.Reach,
+		Frequency:              v.Frequency,
+		EngagedClicks:          v.EngagedClicks,
+		VideoStarted:           v.VideoStarted,
+		VideoWatched3Seconds:   v.VideoWatched3Seconds,
+		VideoWatched25Percent:  v.VideoWatched25Percent,
+		VideoWatched50Percent:  v.VideoWatched50Percent,
+		VideoWatched75Percent:  v.VideoWatched75Percent,
+		VideoWatched100Percent: v.VideoWatched100Percent,
 	}
 	if v.Email != nil {
 		res.Email = marshalLfxv2campaignservicebriefsEmailMetricsToEmailMetricsResponseBody(v.Email)

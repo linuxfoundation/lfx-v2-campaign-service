@@ -144,16 +144,30 @@ type Service interface {
 	// supply imageUrl'): 400 with that message. A redditConfig.excludedSubreddits
 	// or excludedGeoTargets that breaks its rules, or is sent while
 	// REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see
-	// the config attribute). So is a redditConfig.placements, platforms or
-	// expandTargeting that breaks its rules, or is sent while
-	// REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a
-	// redditConfig.budgetType that is not lifetime or daily, or is sent while
-	// REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender,
-	// languages or schedule that breaks its rules or is sent while
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while
-	// REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with
-	// more than 5 variants or a blank or over-long variant headline (#549). So,
-	// while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
+	// the config attribute). So is a redditConfig.excludedSubCountryGeoTargets
+	// that breaks its rules, or is sent while REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED
+	// is off (#865). So is a redditConfig.placements, platforms or expandTargeting
+	// that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED
+	// is off (#549). So is a redditConfig.allowComments that is not a boolean, is
+	// sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off
+	// (#852). So is a redditConfig.bidding with strategy targetCost or costCap
+	// that has no bidAmount, has objective video_views, or is sent while
+	// REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a
+	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
+	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
+	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
+	// (#854). So is a redditConfig.displayUrl that is not an absolute http(s) URL,
+	// is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off
+	// (#856). So is a redditConfig.eventTrackers that is not a non-empty array of
+	// CLICK or VIEW trackers with https URLs, or is sent while
+	// REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType
+	// that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED
+	// is off (#549). So is a redditConfig.gender, languages or schedule that
+	// breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED
+	// is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an
+	// authored-post Reddit create with more than 5 variants or a blank or
+	// over-long variant headline (#549). So, while
+	// REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
 	// redditConfig.subreddits entry Reddit's GET /targeting/communities does not
 	// list, or an interests entry that is neither a GET /targeting/interests id
 	// nor exactly one interest name: that check reads Reddit, fails open when the
@@ -219,6 +233,22 @@ type Service interface {
 	// (days 0-6 and whole-hour startMinute/endMinute in the ad account's time
 	// zone) on a daily budget (Meta schedules only lifetime budgets), with invalid
 	// days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a
+	// metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the
+	// ad account's currency like budget) that is not a positive number, or sent
+	// while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under
+	// Meta's 100 USD minimum, or one finer than the currency's minor unit, or one
+	// at or above Meta's remove-the-cap value 922337203685478 minor units, fails
+	// the job before anything is created. So is a metaConfig.brandSafety (#835:
+	// contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or
+	// STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher
+	// Block List ids, at most 200), sent in the ad set's targeting, that breaks
+	// those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an
+	// excluded list id that is not a block list of the ad account fails the job
+	// before anything is created. So is a metaConfig.advantageCreative that is not
+	// a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true"
+	// (#831); while the flag is on every Meta creative sets each Advantage+
+	// creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or
+	// absent) and multi-advertiser ads OPT_OUT, at create only. So is a
 	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
 	// than leads, that is not a numeric id, with manual bidding, with a
 	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
@@ -279,9 +309,11 @@ type Service interface {
 	// names custom audiences of the Meta ad account every foundation shares, and a
 	// metaConfig.leadFormId (any value but null or "") names an Instant Form of
 	// the connection's Page, the shared LF Page for every project without its own
-	// connection; either requires global_marketing_ops on this project (403 naming
-	// them, 503 when the check cannot be made); age, gender and advantageAudience
-	// are not gated. An invalid metaConfig.targeting, or any targeting block while
+	// connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds
+	// names Publisher Block Lists of the shared ad account (#835); each requires
+	// global_marketing_ops on this project (403 naming them, 503 when the check
+	// cannot be made); age, gender and advantageAudience are not gated. An invalid
+	// metaConfig.targeting, or any targeting block while
 	// META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
 	// synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block
 	// that sets only targeting.locales, targeting.devicePlatforms,
@@ -705,20 +737,69 @@ type Service interface {
 	// unprovisioned or still provisioning, was adopted, does not record its ad
 	// account or the employer exclusions it was created with (rows created before
 	// #666, or whose create reused a same-name campaign), belongs to another ad
-	// account than the connection now resolves to, or LinkedIn reports it terminal
-	// or omits its account or status. **400** for a request fault: the gate off, a
-	// targeting or geo_targets the rules refuse, a platform without the
-	// capability, or LinkedIn's definite refusal of the targeting — the response
-	// names which. **404** when LinkedIn holds no campaign with the stored id
-	// (deleted upstream), or the project has no connection for the channel.
-	// **500** when the LF system connection is missing or unusable or stored
-	// credentials cannot be decrypted. **503** when LinkedIn could not be reached
-	// or did not confirm (a 429 is never retried in-call); verify the targeting in
-	// Campaign Manager before retrying. On success the row's config snapshot
-	// records the targeting, locations and employer exclusions sent and drops
-	// targetingProfile, targetingProfiles and jobFunctions, which a custom
-	// targeting leaves unread.
+	// account than the connection now resolves to, LinkedIn reports it terminal or
+	// omits its account or status, or (#837) the row's result records a
+	// locationFacet key that is neither "locations" nor "profileLocations" (null,
+	// "", another word or type), with its own message. The update keeps the
+	// recorded location facet; an absent key means the default "locations".
+	// **400** for a request fault: the gate off, a targeting or geo_targets the
+	// rules refuse, a platform without the capability, or LinkedIn's definite
+	// refusal of the targeting — the response names which. **404** when LinkedIn
+	// holds no campaign with the stored id (deleted upstream), or the project has
+	// no connection for the channel. **500** when the LF system connection is
+	// missing or unusable or stored credentials cannot be decrypted. **503** when
+	// LinkedIn could not be reached or did not confirm (a 429 is never retried
+	// in-call); verify the targeting in Campaign Manager before retrying. On
+	// success the row's config snapshot records the targeting, locations and
+	// employer exclusions sent and drops targetingProfile, targetingProfiles and
+	// jobFunctions, which a custom targeting leaves unread.
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
+	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
+	// brief row L20), then record it on the row (end_date and the config
+	// snapshot's endDate). LinkedIn only: a campaign on any other platform is
+	// refused with 400. A MUTATION on a live paid campaign with
+	// update-campaign-bid's ONE-WAY invariant: nothing is recorded before LinkedIn
+	// confirms; a failed row write after that answers 500 with LinkedIn holding
+	// the new end, and re-sending the same request reconciles it (a campaign
+	// already ending there is recorded without a write). `end_date` is a
+	// YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as
+	// at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's
+	// own start, which LinkedIn makes immutable, and the new end; status, budget,
+	// bidding and targeting are never sent. When the new end is later than the
+	// campaign group's end, the group's end is widened to it first (the create
+	// path's widening: it never moves a group's end earlier). A shorter end leaves
+	// the group alone. Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default
+	// (400 while off). **400** for a request fault: the gate off, an end_date that
+	// is not a calendar date, already past, or not after the campaign's start, a
+	// lifetime budget the longer flight would put under LinkedIn's $10-a-day
+	// fixed-schedule floor, a platform without the capability, or LinkedIn's
+	// definite refusal — the response names which. **409** when refused BEFORE
+	// LinkedIn is written: the project's own LinkedIn connection has no ad account
+	// selected or is not usable (inactive or otherwise; an LF system connection
+	// fault is a 500 instead), the campaign is unprovisioned or still
+	// provisioning, was adopted, does not record its ad account, belongs to
+	// another ad account than the connection now resolves to, has ended, is
+	// ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime
+	// campaign (LinkedIn runs a total plus a daily budget only on a continuous
+	// schedule, so its group's end bounds it), LinkedIn omits its account, status,
+	// start, group or a readable budget (or reports no budget), its lifetime
+	// budget is not in USD (the floor checked for a longer flight is USD-only),
+	// the group would need widening but the campaign has no end of its own (the
+	// group's end is what stops it) or LinkedIn reports the group without a name,
+	// or its campaign group ends earlier and holds another campaign that can still
+	// serve with no end of its own or one later than the group's (any budgets, a
+	// daily-only one included), whose flight widening the group would lengthen, or
+	// the campaign's own end is later than its group's end. An end the campaign
+	// already has is recorded without a write and without these campaign checks,
+	// so a retry after a confirmed change reconciles. **404** when LinkedIn holds
+	// no campaign with the stored id (deleted upstream), or the project has no
+	// connection for the channel. **500** when the LF system connection is missing
+	// or unusable or stored credentials cannot be decrypted. **503** when LinkedIn
+	// could not be reached, the campaign group could not be confirmed to cover the
+	// new end (the campaign was not modified), or the campaign write was not
+	// confirmed (sent once; a 429 is never retried in-call): verify the end date
+	// in Campaign Manager before retrying.
+	UpdateCampaignSchedule(context.Context, *UpdateCampaignSchedulePayload) (res *Campaign, err error)
 	// Pause or remove Google Ads or Microsoft Advertising keywords on one
 	// campaign. A MUTATION on a live paid campaign: pausing or removing a keyword
 	// changes what serves, so it is validated exactly like a create. The batch's
@@ -1186,7 +1267,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [51]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
+var MethodNames = [52]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -1634,28 +1715,28 @@ type CampaignCreateInput struct {
 	// `bidding` still means a manual bid at that amount; with `bidding` it must be
 	// omitted or equal bidAmount); Meta at most two decimals, a whole minor unit
 	// of the account currency (checked against the currency at dispatch), and only
-	// for the traffic or leads objective; Reddit only for the traffic objective;
-	// LinkedIn whole cents; X at most the campaign's daily budget (X does not
-	// accept a line item bid above it). REDDIT CUSTOM AUDIENCES (#549):
-	// redditConfig takes `customAudienceIds` and `excludedCustomAudienceIds`,
-	// arrays of Reddit custom audience ids (list-reddit-ads-custom-audiences
-	// offers them) to target and to exclude, sent as the ad group's
-	// targeting.custom_audience_ids and targeting.excluded_custom_audience_ids on
-	// every ad-group attempt, including the retry that drops communities and
-	// interests. Each id is 1-64 letters, digits, underscores or single dots
-	// between them, sent exactly as given; at most 100 per list; no id twice and
-	// none in both lists. Off unless REDDIT_CUSTOM_AUDIENCES_ENABLED is "true"
-	// (built from Reddit's public OpenAPI document, not yet exercised live), and
-	// only for global_marketing_ops (see create-campaigns). Keys are exact:
-	// `bidding`, `strategy` and `bidAmount`; a case variant (`Bidding`,
-	// `Strategy`) or an unknown key inside `bidding` is refused. `automatic` with
-	// a `bidAmount`, an unknown strategy, a wrong JSON type, an explicit null or
-	// empty value (only an ABSENT field defaults: `"strategy": null` or `""`,
-	// `"bidAmount": null` and `"bidding": null` are refused), or a bid breaking
-	// these rules is refused synchronously with 400 "invalid campaign config:
-	// <configKey>.bidding: ..." before any job exists. googleAdsConfig.bidding is
-	// refused with 400: Google Ads takes its strategy from
-	// googleAdsConfig.biddingStrategy and a manual bid from
+	// for the traffic or leads objective; Reddit only for the traffic objective (a
+	// target cost or cost cap: see REDDIT BID STRATEGIES); LinkedIn whole cents; X
+	// at most the campaign's daily budget (X does not accept a line item bid above
+	// it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds`
+	// and `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
+	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
+	// sent as the ad group's targeting.custom_audience_ids and
+	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
+	// the retry that drops communities and interests. Each id is 1-64 letters,
+	// digits, underscores or single dots between them, sent exactly as given; at
+	// most 100 per list; no id twice and none in both lists. Off unless
+	// REDDIT_CUSTOM_AUDIENCES_ENABLED is "true" (built from Reddit's public
+	// OpenAPI document, not yet exercised live), and only for global_marketing_ops
+	// (see create-campaigns). Keys are exact: `bidding`, `strategy` and
+	// `bidAmount`; a case variant (`Bidding`, `Strategy`) or an unknown key inside
+	// `bidding` is refused. `automatic` with a `bidAmount`, an unknown strategy, a
+	// wrong JSON type, an explicit null or empty value (only an ABSENT field
+	// defaults: `"strategy": null` or `""`, `"bidAmount": null` and `"bidding":
+	// null` are refused), or a bid breaking these rules is refused synchronously
+	// with 400 "invalid campaign config: <configKey>.bidding: ..." before any job
+	// exists. googleAdsConfig.bidding is refused with 400: Google Ads takes its
+	// strategy from googleAdsConfig.biddingStrategy and a manual bid from
 	// googleAdsConfig.cpcBid. GOOGLE ADS CPC BID: googleAdsConfig.cpcBid is the ad
 	// group's manual max cost-per-click bid, sent as cpcBidMicros, in whole units
 	// of the ad account's own currency (no FX conversion, like the budget). Search
@@ -1663,49 +1744,61 @@ type CampaignCreateInput struct {
 	// other channel or strategy. Accepted range 0.01 to 100,000 inclusive; NaN,
 	// Inf or a value outside it fails the job before any Google Ads request.
 	// Omitted or 0 keeps the previous behaviour: no bid is sent, and the ad group
-	// inherits whatever Google derives. FLIGHT DATES: metaConfig (required) and
-	// microsoftConfig (optional) take `startDate` and `endDate` as YYYY-MM-DD
-	// strings that must be real calendar dates, with the start not before today
-	// and the end after the start. For metaConfig today is the UTC calendar day.
-	// For microsoftConfig it is the calendar day at UTC-12, with or without
-	// timeZone, so only a date already past in every time zone is refused up
-	// front; Microsoft reads the dates in the campaign's time zone and remains the
-	// final judge. Microsoft Advertising sets them on the campaign's AD GROUP
-	// (AdGroup.StartDate/EndDate), each independently optional: an omitted
-	// startDate leaves Microsoft's default (eligible from today, so an endDate
-	// alone must be after today) and an omitted endDate runs until stopped;
-	// omitting both creates the campaign exactly as before. An invalid Microsoft
-	// date fails the platform job before anything is created, as an invalid Meta
-	// date does. Microsoft dates are recorded on the campaign row only when this
-	// run created the ad group that carries them; a retry that reuses an existing
-	// ad group leaves its schedule unchanged and records no dates. META LAUNCH
-	// READINESS: metaConfig takes `instagramUserId` (the numeric Instagram account
-	// id, IGSID, bound to each ad creative as `instagram_user_id` when an
-	// Instagram placement is enabled — the default placements include Instagram
-	// Feed) and `dsaBeneficiary` / `dsaPayor` (the EU Digital Services Act
-	// advertiser and payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`).
-	// Supply both disclosures or neither; when geoTargets include any EU or EEA
-	// country (the 27 member states, Åland, France's outermost regions, Iceland,
-	// Liechtenstein and Norway) both are required, because Meta will not publish
-	// an EU-targeted ad set without them. A missing or one-sided pair, a
-	// disclosure over 256 characters or with a control, line-separator or bidi
-	// character, a non-numeric instagramUserId, and any of the three with a
-	// non-string JSON type (null counts as absent) are refused here with a 400,
-	// before any job exists. An absent instagramUserId is not refused, but Meta
-	// will not publish an Instagram placement without it. LINKEDIN VARIANT NAME,
-	// CALL TO ACTION AND DESCRIPTION (#588, #589): each linkedInConfig.variants
-	// entry takes optional strings `name`, `callToAction` and `description`.
-	// `name` names the variant's creative (whitespace collapsed, trimmed, cut to
-	// LinkedIn's 255 characters, dashes kept); omitted or empty keeps `<event> |
-	// variant-N`. `callToAction` is the dark post's button, exactly one of APPLY,
-	// DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN,
-	// ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611),
-	// opening the variant's registration URL; omitted sends none. `description` is
-	// the article description, normalized like introText and cut to 300
-	// characters; omitted sends an empty one. Refused with a 400 before any job
-	// exists: a value that is not a JSON string (null included), an unknown
-	// callToAction, two variants whose names match once normalized, and any
-	// callToAction while the deployment has not set
+	// inherits whatever Google derives. GOOGLE ADS CHANNEL SETTINGS (#830):
+	// googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is true
+	// sends optimizedTargetingEnabled true on every Display ad group, letting
+	// Google widen reach beyond the named audiences; omitted or false sends
+	// nothing, as before (optimized targeting off).
+	// googleAdsConfig.performanceMaxFinalUrlExpansion (boolean, Performance Max
+	// only) opts the campaign in to final-URL expansion; omitted or false keeps
+	// the opt-out every Performance Max create sends. Either set true on another
+	// channel fails the job before anything is created. GOOGLE ADS DISPLAY
+	// DEMOGRAPHIC EXCLUSIONS (#829): on Display, googleAdsConfig.excludedAgeRanges
+	// and excludedGenders are attached as negative criteria on every ad group,
+	// beside excludedIncomeRanges and excludedParentalStatuses, not on the
+	// campaign; Search and Video keep them on the campaign. FLIGHT DATES:
+	// metaConfig (required) and microsoftConfig (optional) take `startDate` and
+	// `endDate` as YYYY-MM-DD strings that must be real calendar dates, with the
+	// start not before today and the end after the start. For metaConfig today is
+	// the UTC calendar day. For microsoftConfig it is the calendar day at UTC-12,
+	// with or without timeZone, so only a date already past in every time zone is
+	// refused up front; Microsoft reads the dates in the campaign's time zone and
+	// remains the final judge. Microsoft Advertising sets them on the campaign's
+	// AD GROUP (AdGroup.StartDate/EndDate), each independently optional: an
+	// omitted startDate leaves Microsoft's default (eligible from today, so an
+	// endDate alone must be after today) and an omitted endDate runs until
+	// stopped; omitting both creates the campaign exactly as before. An invalid
+	// Microsoft date fails the platform job before anything is created, as an
+	// invalid Meta date does. Microsoft dates are recorded on the campaign row
+	// only when this run created the ad group that carries them; a retry that
+	// reuses an existing ad group leaves its schedule unchanged and records no
+	// dates. META LAUNCH READINESS: metaConfig takes `instagramUserId` (the
+	// numeric Instagram account id, IGSID, bound to each ad creative as
+	// `instagram_user_id` when an Instagram placement is enabled — the default
+	// placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU
+	// Digital Services Act advertiser and payer, set on the ad set as
+	// `dsa_beneficiary` / `dsa_payor`). Supply both disclosures or neither; when
+	// geoTargets include any EU or EEA country (the 27 member states, Åland,
+	// France's outermost regions, Iceland, Liechtenstein and Norway) both are
+	// required, because Meta will not publish an EU-targeted ad set without them.
+	// A missing or one-sided pair, a disclosure over 256 characters or with a
+	// control, line-separator or bidi character, a non-numeric instagramUserId,
+	// and any of the three with a non-string JSON type (null counts as absent) are
+	// refused here with a 400, before any job exists. An absent instagramUserId is
+	// not refused, but Meta will not publish an Instagram placement without it.
+	// LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
+	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
+	// and `description`. `name` names the variant's creative (whitespace
+	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
+	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
+	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
+	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
+	// sends none. `description` is the article description, normalized like
+	// introText and cut to 300 characters; omitted sends an empty one. Refused
+	// with a 400 before any job exists: a value that is not a JSON string (null
+	// included), an unknown callToAction, two variants whose names match once
+	// normalized, and any callToAction while the deployment has not set
 	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
@@ -1753,11 +1846,12 @@ type CampaignCreateInput struct {
 	// so conversions also require global_marketing_ops on the project (403; 503
 	// when the check cannot be made). LINKEDIN OBJECTIVE (#582): linkedInConfig
 	// takes an optional `objective`, "traffic" or "conversions" (exact,
-	// lowercase), or "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS).
-	// Omitted, the bidding strategy decides as before (automatic: objectiveType
-	// WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION
-	// with a manual CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM
-	// and is offered with automatic bidding only. "conversions" is objectiveType
+	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS), or
+	// "engagement" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy
+	// decides as before (automatic: objectiveType WEBSITE_VISIT,
+	// optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a manual
+	// CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered
+	// with automatic bidding only. "conversions" is objectiveType
 	// WEBSITE_CONVERSION: with manual bidding it is the manual create unchanged
 	// (optimizationTargetType NONE, costType CPC, unitCost = bidAmount); with
 	// automatic bidding (LinkedIn's Maximum delivery) it is optimizationTargetType
@@ -1773,9 +1867,9 @@ type CampaignCreateInput struct {
 	// ENHANCED_CONVERSION versus automated) is never reused. update-campaign-bid
 	// answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has
 	// no manual bid. Refused with a 400 before any job exists: an objective that
-	// is not one of the two strings (an explicit null, "", a number, another word
-	// or casing), "traffic" with manual bidding, and "conversions" with automatic
-	// bidding and no conversions. LINKEDIN TARGET COST (#674):
+	// is not one of the four strings above (an explicit null, "", a number,
+	// another word or casing), "traffic" with manual bidding, and "conversions"
+	// with automatic bidding and no conversions. LINKEDIN TARGET COST (#674):
 	// linkedInConfig.bidding alone also takes an optional `targetAmount` (USD,
 	// whole cents, greater than zero, at most 1,000,000), automatic bidding's
 	// target: it is sent as the campaign's unitCost beside the automated
@@ -1793,23 +1887,46 @@ type CampaignCreateInput struct {
 	// ending at the campaign's end is refused). Refused with a 400 before any job
 	// exists when it is set without lifetimeBudget, is not a number (null
 	// included), is not above zero, is under LinkedIn's $10 daily minimum, or is
-	// more than the lifetime budget. LINKEDIN LEAD GEN FORMS (#664):
-	// linkedInConfig.objective "lead_generation" creates a LEAD_GENERATION
-	// campaign with automatic bidding (MAX_LEAD; a manual bid is refused) whose
-	// creatives open the Lead Gen Form `leadGenForm` names (required: the form's
-	// numeric id or urn:li:adForm:<id>, built in Campaign Manager on the create's
-	// ad account; list-linkedin-ads-lead-forms lists them), sent as each
-	// creative's leadgenCallToAction with the button label `leadGenCallToAction`
-	// (optional, default REGISTER; one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE,
-	// SIGN_UP, SUBSCRIBE, REGISTER, REQUEST_DEMO, JOIN, ATTEND,
-	// UNLOCK_FULL_DOCUMENT, SHOP_NOW, BUY_NOW, SEE_MORE). leadGenForm names a
-	// resource of the ad account, so it requires global_marketing_ops of the
-	// project. Refused with a 400 before any job exists: any of the three while
-	// the deployment has not set LINKEDIN_ADS_LEAD_GEN_ENABLED to "true";
-	// lead_generation without leadGenForm, or leadGenForm or leadGenCallToAction
-	// without lead_generation; a leadGenForm that is not a string of a positive
-	// integer id; an unknown label; format "text"; offsiteDeliveryEnabled true;
-	// and a variants[].callToAction (the form's button is the call to action). The
+	// more than the lifetime budget. LINKEDIN ENGAGEMENT (#836):
+	// linkedInConfig.objective "engagement" creates an image, video or carousel
+	// campaign under LinkedIn's Engagement objective: objectiveType ENGAGEMENT,
+	// optimizationTargetType MAX_CLICK (the "Engagement clicks" goal), costType
+	// CPM, no unitCost, name segment Engagement; the settings readback compares
+	// objective_type against the recorded ENGAGEMENT. Refused with a 400 before
+	// any job exists: a manual bid, bidding.targetAmount, and format "text" or
+	// "boost". A document create is unchanged: its objective is omitted
+	// (ENGAGEMENT, optimising for reach, MAX_REACH) or "lead_generation", and
+	// "engagement" is refused for it. LINKEDIN LOCATION FACET (#837):
+	// linkedInConfig takes an optional `locationFacet`, the facet geoTargets are
+	// sent under: "locations" (the default: a member's recent or permanent
+	// location, what every create has always sent) or "profileLocations"
+	// (permanent location only). Exactly one facet is sent, never both, with the
+	// same geoTargets URN rules, for the profile and the custom targeting alike; a
+	// targeting clause naming locations or profileLocations is refused (locations
+	// come from geoTargets). A permanent-only create records the choice in the
+	// row's result, so update-campaign-targeting keeps it. A campaign found by
+	// name is not given an explicit choice, either value (the name does not tell
+	// the facets apart; an omitted facet keeps the earlier reuse): the create
+	// stops before the creatives for reconciliation, as with targeting. Refused
+	// with a 400 before any job exists: a value that is not one of the two strings
+	// (null, "", another word or casing, an array), or two case-variant
+	// locationFacet keys. LINKEDIN LEAD GEN FORMS (#664): linkedInConfig.objective
+	// "lead_generation" creates a LEAD_GENERATION campaign with automatic bidding
+	// (MAX_LEAD; a manual bid is refused) whose creatives open the Lead Gen Form
+	// `leadGenForm` names (required: the form's numeric id or urn:li:adForm:<id>,
+	// built in Campaign Manager on the create's ad account;
+	// list-linkedin-ads-lead-forms lists them), sent as each creative's
+	// leadgenCallToAction with the button label `leadGenCallToAction` (optional,
+	// default REGISTER; one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, REQUEST_DEMO, JOIN, ATTEND, UNLOCK_FULL_DOCUMENT,
+	// SHOP_NOW, BUY_NOW, SEE_MORE). leadGenForm names a resource of the ad
+	// account, so it requires global_marketing_ops of the project. Refused with a
+	// 400 before any job exists: any of the three while the deployment has not set
+	// LINKEDIN_ADS_LEAD_GEN_ENABLED to "true"; lead_generation without
+	// leadGenForm, or leadGenForm or leadGenCallToAction without lead_generation;
+	// a leadGenForm that is not a string of a positive integer id; an unknown
+	// label; format "text"; offsiteDeliveryEnabled true; and a
+	// variants[].callToAction (the form's button is the call to action). The
 	// create reads the form before anything is created and fails the job, with
 	// nothing created, when it is not the ad account's own or is archived.
 	// LINKEDIN AUDIENCE EXPANSION AND AUDIENCE NETWORK (#667): linkedInConfig
@@ -1848,57 +1965,126 @@ type CampaignCreateInput struct {
 	// blank or invalid entry, an overlap, a list over its cap, a value that is not
 	// an array of strings (null reads as absent), or either list while the flag is
 	// off, is refused with 400 "invalid campaign config: redditConfig.<field>:
-	// ..." before any job exists. REDDIT PLACEMENTS (#549): redditConfig takes
-	// `placements` (FEED, COMMENTS_PAGE), `platforms` (DESKTOP, MOBILE_NATIVE,
-	// MOBILE_WEB) and `expandTargeting` (boolean), sent as the ad group's
-	// targeting.locations, targeting.platforms and targeting.expand_targeting on
-	// every ad-group attempt. Values are case-insensitive, de-duplicated and sent
-	// upper-case in that fixed order. Omitted (or an empty list) keeps the
-	// long-standing default: both placements, platforms ALL, expansion true; ALL
-	// is not an accepted entry. All three are OFF unless
-	// REDDIT_PLACEMENT_TARGETING_ENABLED is exactly "true". A blank or unknown
-	// entry, a list that is not an array of strings or an expandTargeting that is
-	// not a boolean (null reads as absent), or any of the three set while the flag
-	// is off (expandTargeting: true included), is refused with 400 "invalid
+	// ..." before any job exists. REDDIT SUB-COUNTRY EXCLUSIONS (#865):
+	// redditConfig.excludedSubCountryGeoTargets (at most 50) are Reddit region
+	// ("US-CA"), city ("CA:6167865") or DMA ("662") geolocation ids to exclude
+	// inside a country the create targets as a whole (geoTargets, or the US
+	// default when geoTargets and subCountryGeoTargets are empty), trimmed,
+	// uppercased and de-duplicated, sent in targeting.excluded_geolocations after
+	// the excludedGeoTargets countries. It is OFF unless
+	// REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is exactly "true". A blank entry, a
+	// bare country (put it in excludedGeoTargets), a postal code or other shape,
+	// an id also in subCountryGeoTargets, an id inside a country
+	// excludedGeoTargets excludes or one the create does not target as a whole
+	// (including a country reached only through subCountryGeoTargets), null, [],
+	// not an array of strings, a case variant of the key, or the field while the
+	// flag is off is refused with 400 "invalid campaign config:
+	// redditConfig.excludedSubCountryGeoTargets: ..." before any job exists.
+	// Before any write each id is confirmed with POST
+	// /targeting/geolocations_validations, in the same read as
+	// subCountryGeoTargets; an id Reddit marks untargetable fails the create with
+	// nothing created. REDDIT PLACEMENTS (#549): redditConfig takes `placements`
+	// (FEED, COMMENTS_PAGE), `platforms` (DESKTOP, MOBILE_NATIVE, MOBILE_WEB) and
+	// `expandTargeting` (boolean), sent as the ad group's targeting.locations,
+	// targeting.platforms and targeting.expand_targeting on every ad-group
+	// attempt. Values are case-insensitive, de-duplicated and sent upper-case in
+	// that fixed order. Omitted (or an empty list) keeps the long-standing
+	// default: both placements, platforms ALL, expansion true; ALL is not an
+	// accepted entry. All three are OFF unless REDDIT_PLACEMENT_TARGETING_ENABLED
+	// is exactly "true". A blank or unknown entry, a list that is not an array of
+	// strings or an expandTargeting that is not a boolean (null reads as absent),
+	// or any of the three set while the flag is off (expandTargeting: true
+	// included), is refused with 400 "invalid campaign config:
+	// redditConfig.<field>: ..." before any job exists. REDDIT COMMENTS (#852):
+	// redditConfig.allowComments (boolean) is the allow_comments of the post the
+	// service authors for the ad (imageUrl, imageAssetId, a video or a carousel);
+	// omitted keeps false. It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is
+	// exactly "true". A value that is not a boolean (null reads as absent), the
+	// field set while the flag is off (false included), or the field beside
+	// postUrl is refused with 400 "invalid campaign config:
+	// redditConfig.allowComments: ..." before any job exists. REDDIT BID
+	// STRATEGIES (#880): redditConfig.bidding.strategy also takes "targetCost"
+	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
+	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad
+	// account's currency (> 0, at most 1,000,000, whole micro-units). Under
+	// campaign budget optimization, which every Reddit campaign here uses, Reddit
+	// takes bidding on the campaign: the strategy and the objective's bid_type
+	// (CPC for traffic, CPM otherwise) go on the campaign and every ad group,
+	// split ones included, and bidAmount only as the campaign's bid_value.
+	// Objectives awareness, traffic and conversions only. Recorded as automatic,
+	// so update-campaign-bid answers 409. It is OFF unless
+	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
+	// flag is off, without bidAmount, with objective video_views, or an amount
+	// breaking the rules above is refused with 400 "invalid campaign config:
+	// redditConfig.bidding: ..." before any job exists. REDDIT ATTRIBUTION WINDOW
+	// (#854): redditConfig.attributionWindow (string, objective "conversions"
+	// only) is "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW",
+	// case-insensitive, sent as the campaign's view_through_conversion_type;
+	// omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change
+	// after publish. It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly
+	// "true". A value that is not one of the two (null and blank included), any
+	// other objective, a case variant of the key, or the field set while the flag
+	// is off (either value) is refused with 400 "invalid campaign config:
+	// redditConfig.attributionWindow: ..." before any job exists. REDDIT DISPLAY
+	// URL (#856): redditConfig.displayUrl (string) is the display_url of every
+	// content item of the post the service authors for the ad (imageUrl,
+	// imageAssetId, a video or a carousel), which Reddit shows in place of the
+	// destination URL; omitted sends none. It is OFF unless
+	// REDDIT_DISPLAY_URL_ENABLED is exactly "true". A value that is not a
+	// non-blank string, not an absolute http(s) URL, carries credentials, sits
+	// beside postUrl, uses a case variant of the key, or is set while the flag is
+	// off is refused with 400 "invalid campaign config: redditConfig.displayUrl:
+	// ..." before any job exists. A display URL off the domain of the registration
+	// URL (or of any carousel card's destination) fails the job before anything is
+	// created. REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type,
+	// url}], at most 10) are sent as the event_trackers of every ad the create
+	// makes: type CLICK or VIEW (case-insensitive), url an absolute https URL with
+	// no credentials, at most 2048 characters. It is OFF unless
+	// REDDIT_EVENT_TRACKERS_ENABLED is exactly "true". null, [], not an array, a
+	// bad type or URL, a case variant of the key, or the field set while the flag
+	// is off is refused with 400 "invalid campaign config:
+	// redditConfig.eventTrackers: ..." before any job exists. Before any write the
+	// job reads Reddit's accepted tracker domains (GET /third_party_trackers) and
+	// fails, creating nothing, when a tracker's host is not one of them for its
+	// type. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of
+	// budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or
+	// "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
+	// case-insensitive; the campaign row records the same budget_type. It is
+	// accepted only while the deployment sets REDDIT_DAILY_BUDGET_ENABLED to
+	// "true". An unknown value, an explicit null, an empty or non-string value, a
+	// case variant of the key, or the field (either value) while the flag is off
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.budgetType: ..." before any job exists. REDDIT GENDER, LANGUAGE
+	// AND DAYPARTING (#549): redditConfig.gender ("female" or "male", sent as the
+	// ad group's targeting.gender), redditConfig.languages (ISO 639-1 codes from
+	// Reddit's enum, sent as targeting.languages) and redditConfig.schedule
+	// ([{startDay, startHour, endDay, endHour}], days 0-6 from Sunday and hours
+	// 0-23, at most 50 windows, sent as the campaign's schedule, which replaces
+	// every ad group's under campaign budget optimization) are accepted only while
+	// the deployment sets REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A
+	// wrong JSON type, an unknown or blank value, a schedule window that is
+	// incomplete, out of range, starts where it ends or repeats another, or any of
+	// the three while the flag is off is refused synchronously with 400 "invalid
 	// campaign config: redditConfig.<field>: ..." before any job exists. REDDIT
-	// DAILY BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd:
-	// "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or "daily"
-	// (goal_type DAILY_SPEND, so budgetUsd is a per-day cap), case-insensitive;
-	// the campaign row records the same budget_type. It is accepted only while the
-	// deployment sets REDDIT_DAILY_BUDGET_ENABLED to "true". An unknown value, an
-	// explicit null, an empty or non-string value, a case variant of the key, or
-	// the field (either value) while the flag is off is refused synchronously with
-	// 400 "invalid campaign config: redditConfig.budgetType: ..." before any job
-	// exists. REDDIT GENDER, LANGUAGE AND DAYPARTING (#549): redditConfig.gender
-	// ("female" or "male", sent as the ad group's targeting.gender),
-	// redditConfig.languages (ISO 639-1 codes from Reddit's enum, sent as
-	// targeting.languages) and redditConfig.schedule ([{startDay, startHour,
-	// endDay, endHour}], days 0-6 from Sunday and hours 0-23, at most 50 windows,
-	// sent as the campaign's schedule, which replaces every ad group's under
-	// campaign budget optimization) are accepted only while the deployment sets
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A wrong JSON type, an
-	// unknown or blank value, a schedule window that is incomplete, out of range,
-	// starts where it ends or repeats another, or any of the three while the flag
-	// is off is refused synchronously with 400 "invalid campaign config:
-	// redditConfig.<field>: ..." before any job exists. REDDIT ONE AD PER VARIANT
-	// (#549): while the deployment sets REDDIT_AD_PER_VARIANT_ENABLED to "true", a
-	// create that authors its post (redditConfig.imageUrl or imageAssetId, no
-	// postUrl) with 2 to 5 redditConfig.variants authors one promoted post (that
-	// variant's headline, utm_content=variant-N) and one ad per variant; the
-	// campaign result records every ad id as adIds (adId stays the first) and
-	// variantAds, a failed variant leaves the others in place and marks the
-	// campaign created_degraded with a step naming the failed variants, and the
-	// status toggle cascades over every ad. More than 5 variants, or a blank or
-	// over-300-character variant headline, is refused synchronously with 400
-	// "invalid campaign config: redditConfig.variants...: ..." before any job
-	// exists. REDDIT CAROUSEL (#661): redditConfig.carouselCards is 2 to 6 cards,
-	// each {imageAssetId (a stored PNG or JPEG of this brief), headline (at most
-	// 180 characters, the card's caption), destinationUrl (an absolute http or
-	// https URL, sent with the post's UTM parameters and utm_content=card-<k>, the
-	// card's 1-based position)}, authored as one CAROUSEL post and one ad whose
-	// images Reddit fetches from short-lived signed URLs. Never with postUrl,
-	// imageUrl, imageAssetId, videoAssetId or thumbnailAssetId, nor with two or
-	// more variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
+	// ONE AD PER VARIANT (#549): while the deployment sets
+	// REDDIT_AD_PER_VARIANT_ENABLED to "true", a create that authors its post
+	// (redditConfig.imageUrl or imageAssetId, no postUrl) with 2 to 5
+	// redditConfig.variants authors one promoted post (that variant's headline,
+	// utm_content=variant-N) and one ad per variant; the campaign result records
+	// every ad id as adIds (adId stays the first) and variantAds, a failed variant
+	// leaves the others in place and marks the campaign created_degraded with a
+	// step naming the failed variants, and the status toggle cascades over every
+	// ad. More than 5 variants, or a blank or over-300-character variant headline,
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.variants...: ..." before any job exists. REDDIT CAROUSEL
+	// (#661): redditConfig.carouselCards is 2 to 6 cards, each {imageAssetId (a
+	// stored PNG or JPEG of this brief), headline (at most 180 characters, the
+	// card's caption), destinationUrl (an absolute http or https URL, sent with
+	// the post's UTM parameters and utm_content=card-<k>, the card's 1-based
+	// position)}, authored as one CAROUSEL post and one ad whose images Reddit
+	// fetches from short-lived signed URLs. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId or thumbnailAssetId, nor with two or more
+	// variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
 	// REDDIT_CAROUSEL_ENABLED is exactly "true": the post shape is from Reddit's
 	// public schema and has not been sent live. The flag off, a wrong JSON type, a
 	// card count or field outside those limits, a non-UUID id or signed asset URLs
@@ -2441,6 +2627,41 @@ type CampaignMetrics struct {
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// unique users who saw the ad over the window (report field REACH). Unique
+	// users do not add up across report rows, so it is present only when Reddit's
+	// report was a single row for the campaign over the window. ABSENT otherwise,
+	// when Reddit sent null, and on every other channel — never a measured 0.
+	Reach *int64
+	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
+	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Reddit reports it — never derived from impressions and reach. ABSENT
+	// whenever reach would be, and when Reddit's value is not a non-negative
+	// number.
+	Frequency *float64
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK),
+	// summed over the report rows. ABSENT when any row omitted the value or sent
+	// null, and on every other channel — never a measured 0.
+	EngagedClicks *int64
+	// Reddit Ads only (#868): times the ad was served and the video began playing
+	// (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.
+	VideoStarted *int64
+	// Reddit Ads only (#868): times at least 3 seconds of the video were played
+	// (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.
+	VideoWatched3Seconds *int64
+	// Reddit Ads only (#868): times at least 25% of the video was played
+	// (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched25Percent *int64
+	// Reddit Ads only (#868): times at least 50% of the video was played
+	// (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched50Percent *int64
+	// Reddit Ads only (#868): times at least 75% of the video was played
+	// (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched75Percent *int64
+	// Reddit Ads only (#868): times the whole video was watched
+	// (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched100Percent *int64
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetrics
@@ -2513,8 +2734,9 @@ type CampaignSettingsField struct {
 	// currency is not reported, never a bare number) are upstream-only, and
 	// `objective_type` is compared against the objective the recorded bidding
 	// strategy implies (automatic WEBSITE_VISIT, or the WEBSITE_CONVERSION,
-	// LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create) the create
-	// recorded; manual WEBSITE_CONVERSION; `unknown` when none is recorded);
+	// LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create; #836, an
+	// image, video or carousel create) the create recorded; manual
+	// WEBSITE_CONVERSION; `unknown` when none is recorded);
 	// `audience_expansion_enabled` and `offsite_delivery_enabled` (#667:
 	// LinkedIn's audienceExpansionEnabled and offsiteDeliveryEnabled, `true` or
 	// `false`, absent when not reported) are upstream-only; a campaign reporting
@@ -4375,6 +4597,29 @@ type UpdateCampaignPayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch  *string
 	Campaign *CampaignUpdateInput
+}
+
+// UpdateCampaignSchedulePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-campaign-schedule method.
+type UpdateCampaignSchedulePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// The new end date, YYYY-MM-DD; the campaign runs through the end of that day,
+	// UTC
+	EndDate string
 }
 
 // UpdateCampaignTargetingPayload is the payload type of the

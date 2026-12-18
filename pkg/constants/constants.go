@@ -110,6 +110,64 @@ const (
 	// breakdowns added — more of the same unexercised contract.
 	EnvRedditMetricsEnabled = "REDDIT_METRICS_ENABLED"
 
+	// EnvRedditMonitorAdReviewEnabled opts a deployment IN to the Reddit account monitor's ad
+	// review read (#858): one GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL
+	// per monitor read, reported per campaign as ads_rejected, ads_pending_review and
+	// ad_rejection_reasons, with a HIGH action item for rejected ads. Only the exact value "true"
+	// enables it; anything else leaves those fields absent. Off by default: the ad list has not
+	// been read against a live account.
+	EnvRedditMonitorAdReviewEnabled = "REDDIT_MONITOR_AD_REVIEW_ENABLED"
+
+	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
+	// read (#857): for a campaign created with the conversions objective, the report also requests
+	// CONVERSION_<EVENT>_CLICKS for the event the create recorded on the campaign's result
+	// (its conversionEvent, PURCHASE when omitted) and reports the sum as conversions. Only the exact value "true" enables it;
+	// unset or any other value keeps the read exactly as before (conversions unavailable). A
+	// read-only change, but the field comes from Reddit's public OpenAPI document and has not been
+	// read against a live account, and a wrong field would publish a false zero. Turn it on per environment, in lfx-v2-argocd, after one read is
+	// checked against Ads Manager.
+	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
+
+	// EnvRedditExtendedMetricsEnabled opts a deployment IN to the extended Reddit metrics read
+	// (#868): the report also requests REACH, FREQUENCY, ENGAGED_CLICK, VIDEO_STARTED,
+	// VIDEO_WATCHED_3_SECONDS and VIDEO_WATCHED_25/50/75/100_PERCENT and reports them as
+	// reach, frequency, engaged_clicks and the video_* counters. Only the exact value "true"
+	// enables it; unset or any other value keeps the request and response exactly as before. A
+	// read-only change, but the fields come from Reddit's public OpenAPI document and have not been
+	// read against a live account. Needs EnvRedditMetricsEnabled as well.
+	EnvRedditExtendedMetricsEnabled = "REDDIT_EXTENDED_METRICS_ENABLED"
+
+	// EnvRedditAudienceExtraDimensionsEnabled opts a deployment IN to the Reddit audience read's
+	// placement, region, dma and interest dimensions (get-reddit-ads-audience `dimensions`, #863:
+	// Reddit's PLACEMENT, REGION, DMA and INTEREST report breakdowns). Unset or any value other
+	// than "true" leaves them off, and a read naming any of them answers 400 "not supported"
+	// before any credential is resolved or request made; gender, country and community — the
+	// default set — are unaffected. It is read per call and sits UNDER EnvRedditMetricsEnabled,
+	// which still gates the whole read.
+	//
+	// Default-off for EnvRedditMetricsEnabled's reason, one step further: these four breakdowns
+	// follow Reddit's published OpenAPI document (each is in both the `breakdowns` and `fields`
+	// enums, and a property of the Metric schema), but unlike GENDER, COUNTRY and COMMUNITY no
+	// live read (#167) has confirmed Reddit accepts them alongside CAMPAIGN_ID or what values it
+	// returns, and a value outside the read's charset fails the whole read.
+	EnvRedditAudienceExtraDimensionsEnabled = "REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED"
+
+	// EnvRedditAudienceDateDimensionEnabled opts a deployment IN to the Reddit audience read's
+	// date dimension (get-reddit-ads-audience `dimensions=date`, #878: Reddit's DATE report
+	// breakdown, a daily trend: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero). Unset or any value other than "true" leaves it
+	// off, and a read naming it answers 400 "not supported" before any credential is resolved or
+	// request made; every other dimension is unaffected. Separate from
+	// EnvRedditAudienceExtraDimensionsEnabled so either can be enabled without the other. It is
+	// read per call and sits UNDER EnvRedditMetricsEnabled, which still gates the whole read.
+	//
+	// Default-off for the same reason as the extra dimensions: DATE is in both the `breakdowns`
+	// and `fields` enums of Reddit's published OpenAPI document and `date` (format date) is a
+	// Metric property, but no live read has confirmed Reddit accepts it beside CAMPAIGN_ID or the
+	// exact form of the day it returns; a day that is not YYYY-MM-DD inside the window fails the
+	// whole read.
+	EnvRedditAudienceDateDimensionEnabled = "REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED"
+
 	// EnvMicrosoftMetricsEnabled opts a deployment IN to Microsoft Advertising metrics
 	// reads. Unset or any value other than "true" leaves them off, and the metrics
 	// endpoint answers 400 "not supported for this campaign's platform" for Microsoft
@@ -223,6 +281,17 @@ const (
 	// environment, in lfx-v2-argocd.
 	EnvRedditSubCountryGeoEnabled = "REDDIT_SUBCOUNTRY_GEO_ENABLED"
 
+	// EnvRedditSubCountryExclusionsEnabled opts a deployment IN to
+	// redditConfig.excludedSubCountryGeoTargets (#865): Reddit region, city and DMA geolocation ids
+	// excluded inside a country the create targets as a whole, confirmed with
+	// POST /targeting/geolocations_validations (the same read as subCountryGeoTargets) and sent in
+	// the ad group's targeting.excluded_geolocations after the country exclusions. Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a create naming the field
+	// is refused with a 400 before any job exists (and again at dispatch). It names no account
+	// resource, so it is not role-gated. Default off because no live create has sent a sub-country
+	// exclusion. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditSubCountryExclusionsEnabled = "REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED"
+
 	// EnvRedditPlacementTargetingEnabled opts a deployment IN to redditConfig.placements,
 	// redditConfig.platforms and redditConfig.expandTargeting (#549 gap 7), sent at create time as
 	// the ad group's targeting.locations, targeting.platforms and targeting.expand_targeting in
@@ -233,6 +302,51 @@ const (
 	// value other than the fixed defaults; the platform values come from the gap review's reading
 	// of Reddit's published v3 schema. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditPlacementTargetingEnabled = "REDDIT_PLACEMENT_TARGETING_ENABLED"
+
+	// EnvRedditAllowCommentsEnabled opts a deployment IN to redditConfig.allowComments (#852), sent
+	// as the allow_comments of the post this service authors for the ad (image, video or carousel)
+	// in place of the fixed false. Only the exact value "true" enables it; unset or any other value
+	// fails closed, and a create that sets the field (either value) is refused with a 400 before any
+	// job exists (and again at dispatch, before anything upstream), so Self Serve can offer the
+	// choice only where it is sent. It names no account resource, so it is not role-gated. Turn it
+	// on per environment, in lfx-v2-argocd.
+	EnvRedditAllowCommentsEnabled = "REDDIT_ALLOW_COMMENTS_ENABLED"
+
+	// EnvRedditAttributionWindowEnabled opts a deployment IN to redditConfig.attributionWindow
+	// (#854): a conversions campaign's view_through_conversion_type, SEVEN_DAY_CLICKS or
+	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Only the exact value "true" enables
+	// it; unset or any other value fails closed, and a create that sets the field (either value) is
+	// refused with a 400 before any job exists (and again at dispatch, before anything upstream), so
+	// Self Serve can offer the choice only where it is sent. It names no account resource, so it is
+	// not role-gated. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditAttributionWindowEnabled = "REDDIT_ATTRIBUTION_WINDOW_ENABLED"
+
+	// EnvRedditDisplayURLEnabled opts a deployment IN to redditConfig.displayUrl (#856), sent as the
+	// display_url of every content item of the post this service authors for the ad (image, video
+	// or carousel), which Reddit shows in place of the destination URL. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create that sets the field is
+	// refused with a 400 before any job exists (and again at dispatch, before anything upstream), so
+	// Self Serve can offer the field only where it is sent. It names no account resource, so it is
+	// not role-gated. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditDisplayURLEnabled = "REDDIT_DISPLAY_URL_ENABLED"
+
+	// EnvRedditEventTrackersEnabled opts a deployment IN to redditConfig.eventTrackers (#861): the
+	// third-party trackers sent as event_trackers on every ad the create makes, each a CLICK or
+	// VIEW with an https URL on a domain Reddit accepts (GET /third_party_trackers, read before any
+	// write). Only the exact value "true" enables it; unset or any other value fails closed, and a
+	// create that sets the field is refused with a 400 before any job exists (and again at
+	// dispatch). It names no account resource, so it is not role-gated. Turn it on per
+	// environment, in lfx-v2-argocd.
+	EnvRedditEventTrackersEnabled = "REDDIT_EVENT_TRACKERS_ENABLED"
+
+	// EnvRedditBidStrategiesEnabled opts a deployment IN to redditConfig.bidding strategies
+	// "targetCost" (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME) (#880): bidAmount is sent as
+	// the campaign's bid_value, and the campaign and every ad group carry the strategy. Only the
+	// exact value "true" enables it; unset or any other value fails closed, and a create naming
+	// either strategy is refused with a 400 before any job exists (and again at dispatch, before
+	// anything upstream). It names no account resource, so it is not role-gated. Turn it on per
+	// environment, in lfx-v2-argocd.
+	EnvRedditBidStrategiesEnabled = "REDDIT_BID_STRATEGIES_ENABLED"
 
 	// EnvRedditDailyBudgetEnabled opts a deployment IN to redditConfig.budgetType (#549 gap 9):
 	// "daily" creates the campaign with goal_type DAILY_SPEND, so budgetUsd is a per-day cap, and
@@ -261,6 +375,15 @@ const (
 	// pixels. Default off because the read is built from Reddit's public OpenAPI document
 	// (list_pixels_by_ad_account) and has not been exercised against a live ad account.
 	EnvRedditPixelListEnabled = "REDDIT_PIXEL_LIST_ENABLED"
+
+	// EnvRedditTargetingLookupEnabled opts a deployment IN to the Reddit targeting search (#870),
+	// GET /projects/{project_id}/reddit-ads/targeting-search, which lists Reddit locations
+	// (GET /targeting/geolocations) and interests (GET /targeting/interests) by name for the
+	// create form's pickers. Only the exact value "true" enables it; unset or any other value
+	// answers 400 "not supported" without contacting Reddit. The answer is Reddit's own taxonomy,
+	// so the gateway admits campaign_manager (project-api). Default off because the read is built
+	// from Reddit's public OpenAPI document and has not been exercised against a live account.
+	EnvRedditTargetingLookupEnabled = "REDDIT_TARGETING_LOOKUP_ENABLED"
 
 	// EnvRedditGenderLanguageDaypartingEnabled opts a deployment IN to redditConfig.gender,
 	// languages and schedule (#549 gap 13): the ad group's targeting.gender and
@@ -575,6 +698,15 @@ const (
 	// account resource and are not gated.
 	EnvGoogleAdsDisplayAudiencesEnabled = "GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED"
 
+	// EnvGoogleAdsCleanCampaignNamesEnabled opts a deployment IN to #786's clean Google campaign
+	// names: a create with googleAdsConfig.campaignName names the campaign exactly that (8
+	// segments, no brief-id suffix) and records its identity as a Google Ads campaign label
+	// `lfx:<brief-id>:<channel>:<slot>` instead. Off until the label calls (labels:mutate,
+	// campaignLabels:mutate, GAQL FROM label / campaign_label) are probed against the live
+	// account. Only the exact value "true" enables it; unset or any other value fails closed to
+	// the suffixed names `<campaignName> | <suffix>` and no label, exactly as before #786.
+	EnvGoogleAdsCleanCampaignNamesEnabled = "GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying
@@ -602,6 +734,21 @@ const (
 	// carrying the field while it is off is a 400 before any job exists, and it is off by default
 	// until the payload is verified against a live ad account. It names no account resource.
 	EnvMetaFrequencyCapEnabled = "META_FREQUENCY_CAP_ENABLED"
+
+	// EnvMetaSpendCapEnabled opts a deployment IN to metaConfig.spendCap (#835): the campaign's
+	// cap, in whole units of the ad account's currency like budget; the service sends it as Meta's
+	// spend_cap in minor units. Same rules as EnvMetaFrequencyCapEnabled:
+	// only the exact value "true" enables it, a create carrying the field while it is off is a 400
+	// before any job exists, and it is off by default until the payload is verified against a live
+	// ad account. It names no account resource.
+	EnvMetaSpendCapEnabled = "META_SPEND_CAP_ENABLED"
+
+	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
+	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
+	// list-meta-publisher-block-lists picker read. Same rules as EnvMetaFrequencyCapEnabled. The
+	// block list ids name resources of the shared ad account, so they also need
+	// global_marketing_ops, as the picker does.
+	EnvMetaBrandSafetyEnabled = "META_BRAND_SAFETY_ENABLED"
 
 	// EnvMetaVideoEnabled opts a deployment IN to Meta video ads (#550 gap 9):
 	// metaConfig.variants[].videoAssetId, a stored MP4 uploaded to /act_<id>/advideos and run as a
@@ -706,6 +853,15 @@ const (
 	// refuses the field with a 400 before any job exists. It names no account resource.
 	EnvMetaAdScheduleEnabled = "META_AD_SCHEDULE_ENABLED"
 
+	// EnvMetaAdvantageCreativeEnabled opts a deployment IN to setting Advantage+ creative and
+	// multi-advertiser ads on every Meta creative (#831): on, each creative sends
+	// degrees_of_freedom_spec.creative_features_spec with every listed feature OPT_OUT (OPT_IN when
+	// metaConfig.advantageCreative is true) and contextual_multi_ads OPT_OUT. Off, creatives send
+	// neither (the ad account's defaults apply) and a metaConfig.advantageCreative of true is
+	// refused with a 400 before any job exists. Only the exact value "true" enables it. It names
+	// no account resource.
+	EnvMetaAdvantageCreativeEnabled = "META_ADVANTAGE_CREATIVE_ENABLED"
+
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the
 	// endpoint 400 before the campaign is even read. The campaign resume honours a per-ad
@@ -775,6 +931,14 @@ const (
 	// EnvLinkedInAdsTargetingEnabled, which gates the create. Ad-segment facets also require
 	// global_marketing_ops on the project, as at create.
 	EnvLinkedInAdsTargetingUpdateEnabled = "LINKEDIN_ADS_TARGETING_UPDATE_ENABLED"
+
+	// EnvLinkedInAdsScheduleUpdateEnabled opts a deployment IN to the LinkedIn end-date update lever
+	// (#873, LinkedIn brief row L20): update-campaign-schedule, a PARTIAL_UPDATE of an existing
+	// campaign's runSchedule (its own start sent back, the new end), widening the campaign group
+	// first when it ends earlier. Only the exact value "true" enables it; unset or any other value
+	// fails closed, and the endpoint answers 400 before LinkedIn is contacted. It keeps an
+	// UNVERIFIED request shape off the live ad account until a paused probe campaign confirms it.
+	EnvLinkedInAdsScheduleUpdateEnabled = "LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED"
 
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.

@@ -210,6 +210,10 @@ type linkedinConfig struct {
 	// LINKEDIN_ADS_TARGETING_ENABLED. Set, it replaces TargetingProfile and the hard-coded
 	// job functions and seniority exclusions. See linkedin.Targeting.
 	Targeting *linkedin.Targeting `json:"targeting,omitempty"`
+	// LocationFacet is the facet geoTargets are sent under (#837): omitted or "locations" (a
+	// member's recent or permanent location, the default) or "profileLocations" (permanent
+	// location only). See linkedinLocationFacet.
+	LocationFacet string `json:"locationFacet,omitempty"`
 	// Conversions are conversion rule ids associated with the campaign once it exists (#552),
 	// behind LINKEDIN_ADS_CONVERSIONS_ENABLED. See linkedin.ValidateConversions.
 	Conversions []string `json:"conversions,omitempty"`
@@ -390,10 +394,12 @@ func linkedinConversions(cfg linkedinConfig) ([]string, error) {
 }
 
 // The linkedInConfig.objective spellings (#582), exactly — the Reddit and Meta configs' words for
-// the same two goals.
+// the same two goals — and "engagement" (#836), LinkedIn's Engagement objective for image, video
+// and carousel creates.
 const (
 	linkedinObjectiveTraffic     = "traffic"
 	linkedinObjectiveConversions = "conversions"
+	linkedinObjectiveEngagement  = "engagement"
 )
 
 // linkedinTrafficManualBidEnabled reports whether this deployment opted in to
@@ -599,7 +605,7 @@ func checkObjectiveShape(config json.RawMessage) error {
 		var str string
 		// An empty string decodes like an omitted field and is refused as null is.
 		if isJSONNull(raw) || json.Unmarshal(raw, &str) != nil || str == "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\" or \"lead_generation\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\", \"lead_generation\" or \"engagement\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
 		}
 	}
 	return nil
@@ -611,6 +617,8 @@ func checkObjectiveShape(config json.RawMessage) error {
 // PreflightCreate, and the same sentence failing the job from Dispatch.
 //
 //   - omitted: "" — automatic is WEBSITE_VISIT / MAX_CLICK, manual WEBSITE_CONVERSION / NONE.
+//   - "engagement" (#836): ENGAGEMENT / MAX_CLICK ("Engagement clicks") for an image, video or
+//     carousel create, automatic only; see linkedinEngagementObjective.
 //   - "traffic": WEBSITE_VISIT. Automatic is MAX_CLICK. Manual (#675) is costType CPC,
 //     optimizationTargetType NONE and unitCost = the bid — the manual CPC LinkedIn allows under
 //     Website visits ("Ad Budget Type Allowable Combinations": row WEBSITE_VISIT allows NONE), and
@@ -631,8 +639,10 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 	// #674: a target cost is sent as unitCost beside MAX_CLICK or MAX_CONVERSION only. A lead gen
 	// campaign (MAX_LEAD) or a document campaign (MAX_REACH by default) is another automated target
 	// nobody has checked unitCost against, so it is refused rather than sent.
-	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Format == linkedin.FormatDocument) {
-		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation or document ads; remove targetAmount")
+	// An engagement create (#836) is another: MAX_CLICK under ENGAGEMENT has not been checked with a
+	// target either.
+	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Objective == linkedinObjectiveEngagement || cfg.Format == linkedin.FormatDocument) {
+		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation, engagement or document ads; remove targetAmount")
 	}
 	switch cfg.Objective {
 	case "":
@@ -651,6 +661,8 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 				domain.ErrCreateConfigInvalid))
 		}
 		return linkedin.ObjectiveLeadGeneration, nil
+	case linkedinObjectiveEngagement:
+		return linkedinEngagementObjective(cfg, plan)
 	case linkedinObjectiveConversions:
 		if !plan.manual() && len(cfg.Conversions) == 0 {
 			gate := ""
@@ -662,7 +674,7 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 		}
 		return linkedin.ObjectiveWebsiteConversion, nil
 	}
-	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\" or \"lead_generation\"", domain.ErrCreateConfigInvalid))
+	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\" or \"engagement\"", domain.ErrCreateConfigInvalid))
 }
 
 // linkedinBidPlan resolves linkedInConfig's bidding choice. Unless linkedInConfig.objective names
@@ -886,6 +898,13 @@ func (d *LinkedInDispatcher) PreflightCreate(ctx context.Context, projectID stri
 		return err
 	}
 	if _, err := linkedinTargeting(cfg); err != nil {
+		return err
+	}
+	// linkedInConfig.locationFacet (#837) likewise, a wrong JSON type included.
+	if err := checkLocationFacetShape(config); err != nil {
+		return err
+	}
+	if _, err := linkedinLocationFacet(cfg); err != nil {
 		return err
 	}
 	// linkedInConfig.adAccountId (#581) is a synchronous 400 when it is not a JSON string (the
@@ -1115,6 +1134,14 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	if cfg.Targeting, err = linkedinTargeting(cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// The location facet (#837), validated before any upstream call. Omitted stays omitted, so a
+	// create without it stores the snapshot it always did.
+	if err := checkLocationFacetShape(config); err != nil {
+		return nil, notCreated(err)
+	}
+	if cfg.LocationFacet, err = linkedinLocationFacet(cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	// Per-variant name, call to action and description (#588, #589), gated and validated before
 	// any upstream call.
 	if err := checkVariantsShape(config); err != nil {
@@ -1260,6 +1287,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		Objective:        objective,
 		Conversions:      cfg.Conversions,
 		Targeting:        cfg.Targeting,
+		LocationFacet:    cfg.LocationFacet,
 		Format:           cfg.Format,
 		TextAds:          cfg.TextAds,
 		// A carousel create's cards (#665), their asset ids canonicalised by resolveLinkedInImages.
@@ -1831,6 +1859,7 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 			EndDate:            r.EndDate,
 			SpendBeforeWindow:  r.SpendBeforeWindow,
 			CreativeCount:      r.CreativeCount,
+			CreativeReview:     r.CreativeReview,
 			Leads:              r.Leads,
 			LeadFormOpens:      r.LeadFormOpens,
 			FetchFailed:        r.FetchFailed,
@@ -2408,6 +2437,10 @@ func campaignFromLinkedIn(ctx context.Context, r *linkedin.CampaignResult, reque
 	if r.CampaignCreated {
 		exclusions := append([]string{}, cfg.EmployerExclusions...)
 		r.EmployerExclusions = &exclusions
+		// The permanent-only location choice (#837), for the same lever: an update keeps it.
+		if cfg.LocationFacet == linkedin.FacetProfileLocations {
+			r.LocationFacet = linkedin.FacetProfileLocations
+		}
 	}
 	if raw, err := json.Marshal(r); err != nil {
 		// A marshal failure should be near-impossible for this plain struct, but do NOT

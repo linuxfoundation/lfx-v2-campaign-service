@@ -331,11 +331,33 @@ var (
 	// improves it. An outcome the platform did not confirm is never this sentinel.
 	ErrTargetingUnwritable = errors.New("the campaign's targeting could not be replaced")
 
+	// ErrTargetingLocationFacetUnknown narrows ErrTargetingUnwritable (and is always wrapped beside
+	// it): the row's result blob records a LinkedIn location facet (#837) this service does not
+	// send, so an update cannot keep the campaign's location matching. Maps to its own 409 message.
+	ErrTargetingLocationFacetUnknown = errors.New("the campaign records an unknown location facet")
+
 	// ErrTargetingRejected indicates the requested TARGETING was refused and the platform was NOT
 	// changed: by the deployment gate, by the adapter's own rules before the write, or by the
 	// platform's definite refusal of the write. Maps to 400. The adapter's sentence is
 	// service-authored (caller values quoted through CallerValue) and is returned to the caller.
 	ErrTargetingRejected = errors.New("the requested targeting was rejected")
+
+	// ErrScheduleUnsupported indicates the campaign's platform has no schedule-write capability
+	// wired (no dispatcher, or the dispatcher is not a ScheduleWriter). The platform is never
+	// contacted. Maps to 400. LinkedIn alone implements it (#873).
+	ErrScheduleUnsupported = errors.New("schedule updates are not supported for this platform")
+
+	// ErrScheduleUnwritable indicates the campaign's end date cannot be changed through this
+	// service, and the campaign was NOT changed: it was adopted, does not record its ad account,
+	// has ended or is archived, completed or terminal, is a daily-capped lifetime campaign, the
+	// platform omits what the write needs, or its campaign group cannot be widened. Maps to 409:
+	// no retry improves it. The adapter's sentence is service-authored and returned to the caller.
+	ErrScheduleUnwritable = errors.New("the campaign's schedule could not be changed")
+
+	// ErrScheduleRejected indicates the requested END DATE was refused and the platform was NOT
+	// changed: by the deployment gate, by the adapter's own rules before the write (shape, past,
+	// not after the start, a lifetime floor), or by the platform's definite refusal. Maps to 400.
+	ErrScheduleRejected = errors.New("the requested schedule was rejected")
 
 	// ErrMetricsWindowUnsupported indicates the requested window is one of the seven
 	// closed model.MetricsWindow values but this platform's MetricsReader does not

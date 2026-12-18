@@ -344,7 +344,7 @@ func TestRefuseIfCampaignExists_ContextDoneAfterReadIsPreCreate(t *testing.T) {
 	hc.Transport = cancelAfterSearchTransport{base: hc.Transport, cancel: cancel}
 	c.httpClient = &hc
 
-	res, err := c.refuseIfCampaignExists(ctx, "demand gen", "LFX | DemandGen Campaign | x", func() *CampaignResult { return &CampaignResult{} })
+	res, err := c.refuseIfCampaignExists(ctx, "demand gen", "LFX | DemandGen Campaign | x", campaignIdentity{}, func() *CampaignResult { return &CampaignResult{} })
 	if res != nil || err == nil {
 		t.Fatalf("got res=%v err=%v, want a pre-create (nil, err)", res, err)
 	}

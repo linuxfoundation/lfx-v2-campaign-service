@@ -75,9 +75,6 @@ type displayCampaignCreate struct {
 	// would make the campaigns table claim a date the campaign does not have.
 	StartDateTime string `json:"startDateTime,omitempty"`
 	EndDateTime   string `json:"endDateTime,omitempty"`
-	// URLCustomParameters is the utmcampaign custom parameter (#476), from the same
-	// shared preflight as on every sibling payload; see campaignCreate.URLCustomParameters.
-	URLCustomParameters []urlCustomParameter `json:"urlCustomParameters,omitempty"`
 }
 
 // displayAdGroupCreate is the ad group a responsive display ad hangs off.
@@ -104,14 +101,21 @@ type displayAdGroupCreate struct {
 	// TargetingSetting: see the type's doc. A pointer with omitempty so its absence is
 	// the pre-#462 payload exactly.
 	TargetingSetting *targetingSetting `json:"targetingSetting,omitempty"`
+	// OptimizedTargetingEnabled is sent only when the caller set DisplayOptimizedTargeting
+	// (#830). omitempty keeps the default payload byte-identical to the one every Display
+	// create has sent, and a read-back of three LFX Display ad groups created without the
+	// field showed optimized targeting OFF. Sending an explicit false waits on a validateOnly
+	// probe of the create with the field: until then a refusal would break every Display
+	// create, not only the ones that asked for optimized targeting.
+	OptimizedTargetingEnabled bool `json:"optimizedTargetingEnabled,omitempty"`
 }
 
 // CreateDisplayCampaign creates a PAUSED Display campaign: images → budget → campaign →
-// campaign-level geo → campaign-level criteria → ad group → ad-group exclusions →
+// campaign-level geo → campaign-level criteria → ad group → ad-group demographic exclusions →
 // ad-group audience criteria → campaign-level placement exclusions → campaign-level
 // audience exclusions (#475) → image assets → ad.
 //
-// With DisplayAdGroups (#475) the ad group, its income/parental exclusions, its audience
+// With DisplayAdGroups (#475) the ad group, its demographic exclusions, its audience
 // criteria and its own user-list exclusions repeat per group before the campaign-level
 // exclusions, and the image assets and ad repeat per group after them. Every criteria
 // step runs before any ad, as it did with one group.
@@ -172,7 +176,8 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	// Before the first write: a campaign of this name already in the account means a retry
 	// of a create that got past the campaign step, and the budget create below would succeed
 	// and orphan a second budget (#540). See refuseIfCampaignExists.
-	if r, err := c.refuseIfCampaignExists(ctx, "display", campaignName, namePartial); err != nil {
+	r, err := c.refuseIfCampaignExists(ctx, "display", campaignName, pf.identity, namePartial)
+	if err != nil {
 		return r, err
 	}
 
@@ -246,13 +251,12 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		StartDateTime:                  pf.startDateTime,
 		EndDateTime:                    pf.endDateTime,
 		biddingFields:                  pf.bidding.fields(),
-		URLCustomParameters:            pf.urlCustomParameters,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
 		switch {
 		case isDuplicateCampaignNameErr(err):
-			return budgetPartial(), fmt.Errorf("google-ads display campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — a prior attempt likely created it; verify in Google Ads before retrying: %w", campaignName, budgetID, err)
+			return budgetPartial(), fmt.Errorf("google-ads display campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — %s: %w", campaignName, budgetID, duplicateCampaignNameHint(pf.identity), err)
 		case createOutcomeAmbiguous(err):
 			return budgetPartial(), fmt.Errorf("google-ads display campaign creation UNCONFIRMED (budget %s in place; campaign %q may exist — verify in Google Ads before retrying): %w", budgetID, campaignName, err)
 		default:
@@ -267,14 +271,21 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		return budgetPartial(), fmt.Errorf("google-ads display campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, %s, %s, %s)", campaignID, advertisingChannelDisplay, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
-	if pf.utmCampaignStep != "" {
-		steps = append(steps, pf.utmCampaignStep)
-	}
 
 	res := budgetPartial()
 	res.CampaignID = campaignID
 	res.GoogleAdsURL = "https://ads.google.com/aw/campaigns?ocid=" + c.account.CustomerID
 	res.Steps = steps
+
+	// The identity label (#786), first after the campaign: the step that makes a convention-named
+	// campaign recognisably this brief and slot's own. A failure returns the campaign as a partial
+	// with nothing else built on it. See labelCreatedCampaign.
+	if labelStep, labelErr := c.labelCreatedCampaign(ctx, "display", campaignResource, campaignID, pf.identity); labelErr != nil {
+		return res, labelErr
+	} else if labelStep != "" {
+		steps = append(steps, labelStep)
+		res.Steps = steps
+	}
 
 	// The campaign-level conversion goal (#436), first of the post-create steps so a failure
 	// leaves as little built on the campaign as possible. Same partial-result contract as geo.
@@ -309,10 +320,11 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		res.PositiveGeoCriterionIDs = &[]string{}
 	}
 
-	// Step 4: the remaining campaign criteria — all five kinds, as on Search and Video.
-	// See validateCriteriaPlan for why this channel takes the un-narrowed set where
-	// Demand Gen splits it across two levels and refuses demographics, and Performance Max
-	// takes half.
+	// Step 4: the remaining campaign criteria — languages, ad schedules and devices. The
+	// age and gender exclusions are NOT here: on Display they go on every ad group, beside
+	// the income and parental-status exclusions (#829), because the campaign-level shape
+	// was never probed on this channel and the ad-group one was. See validateCriteriaPlan
+	// and displayAdGroupDemographicExclusions.
 	if !pf.criteria.empty() {
 		critIDs, critErr := c.createCampaignTargetingCriteria(ctx, campaignResource, campaignID, pf.criteria)
 		res.TargetingCriterionIDs = critIDs
@@ -327,7 +339,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		return res, fmt.Errorf("google-ads display creation aborted after campaign %s created (context done before ad group create): %w", campaignID, ctxErr)
 	}
 
-	// Once per ad group (#475): the ad group, its income/parental exclusions, its audience
+	// Once per ad group (#475): the ad group, its demographic exclusions, its audience
 	// criteria and its user-list exclusions. pf.displayGroups holds ONE group when the
 	// caller named none, built from the campaign-level fields, and for that group every
 	// request, step line and result field is what this cascade produced before the list
@@ -371,6 +383,8 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			Campaign: campaignResource,
 			Status:   StatusPaused,
 			Type:     adGroupTypeDisplayStandard,
+			// Sent only when true (#830); see displayAdGroupCreate.
+			OptimizedTargetingEnabled: pf.displayOptimizedTargeting,
 		}
 		// Audience criteria are attached as TARGETING (#462), which this setting declares;
 		// without audience input it stays absent, demographic targeting (#499) or not. Per
@@ -413,12 +427,16 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			entry.ID = adGroupID
 		}
 		steps = append(steps, fmt.Sprintf("Ad group created: %s (%s)", adGroupID, adGroupTypeDisplayStandard)+tag)
+		if pf.displayOptimizedTargeting {
+			steps = append(steps, displayOptimizedTargetingOnStep+tag)
+		}
 		res.Steps = steps
 
-		// The income-range and parental-status exclusions (#473) go on every ad group, the
-		// level the validateOnly probes verified for Display, and before the audiences and
-		// the ad so a failure has as little built on it as possible. Same partial-result
-		// contract.
+		// The demographic exclusions go on every ad group — income range and parental status
+		// (#473), age range and gender (#829) — the level the validateOnly probes verified for
+		// Display, and before the audiences and the ad so a failure has as little built on it
+		// as possible. One adGroupCriteria:mutate per group, so a group gets all of them or
+		// none. Same partial-result contract.
 		//
 		// The demographic targeting (#499) rides in the SAME mutate, so a group never ends up
 		// with its exclusions and not its targeting, or the reverse.
@@ -462,7 +480,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			if audErr != nil {
 				return res, audErr
 			}
-			steps = append(steps, fmt.Sprintf("Audience targeting applied: %d ad group criteria (%s) — attached as targeting (AUDIENCE bidOnly false), not observation; optimized targeting is left at Google's default and may widen reach", len(audienceIDs), displayAudienceStep(g.targeting))+tag)
+			steps = append(steps, fmt.Sprintf("Audience targeting applied: %d ad group criteria (%s) — attached as targeting (AUDIENCE bidOnly false), not observation", len(audienceIDs), displayAudienceStep(g.targeting))+tag)
 			res.Steps = steps
 		}
 
@@ -526,6 +544,13 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			res.AdGroups[k].CreativeAssetIDs = assetIDs
 		}
 		if adErr != nil {
+			// Each named group carries its own creative, so "headline 2" alone does not say
+			// whose headline Google refused: the operator reason names the group by position
+			// (#842 review). By position, not by name: the name is caller text, and
+			// domain.UpstreamReason drops a reason whose shape it cannot vouch for.
+			if multi {
+				adErr = &adGroupPolicyError{err: adErr, group: k + 1, groups: len(pf.displayGroups)}
+			}
 			// Every ad group exists before this pass starts, so a stop on group k leaves
 			// groups k+1..n created with NO ad. adGroups lists them with their ids and no
 			// adIds; the error names them too, so the caller need not infer it.

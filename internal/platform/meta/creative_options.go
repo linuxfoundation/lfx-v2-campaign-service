@@ -15,13 +15,17 @@ import (
 const DefaultCallToAction = "LEARN_MORE"
 
 // callToActionTypes are the call-to-action buttons a website-click event ad may carry: values of
-// the Ad Creative Link Data `call_to_action.type` enum (Marketing API v23,
-// AdCreativeLinkDataCallToAction.Type) that send the click to the ad's link. The enum has many more
-// (app installs, messaging, shopping); those do not fit a link to an event page, so they are not
-// offered. REGISTER_NOW is not a value of the enum; SIGN_UP and BUY_TICKETS are the registration
-// buttons.
+// the Ad Creative Link Data `call_to_action.type` enum (Marketing API v25.0, the version the client
+// calls — DefaultBaseURL; AdCreativeLinkDataCallToAction.Type) that send the click to the ad's
+// link. The enum has many more (app installs, messaging, shopping); those do not fit a link to an
+// event page, so they are not offered. REGISTER_NOW and INTERESTED are not values of the enum;
+// SIGN_UP and BUY_TICKETS are the registration buttons. EVENT_RSVP is left out: it reads as a
+// Facebook Events button, not a link. GET_OFFER, GET_DETAILS and FIND_OUT_MORE were added by #832;
+// which values each objective accepts is not documented, so each is unverified until one paused
+// create per objective.
 var callToActionTypes = []string{
 	"LEARN_MORE", "SIGN_UP", "BUY_TICKETS", "APPLY_NOW", "BOOK_NOW", "SUBSCRIBE", "DOWNLOAD", "WATCH_MORE", "CONTACT_US",
+	"GET_OFFER", "GET_DETAILS", "FIND_OUT_MORE",
 }
 
 // DefaultConversionEvent is the promoted object's custom_event_type for the conversions objective
@@ -30,7 +34,7 @@ var callToActionTypes = []string{
 const DefaultConversionEvent = "PURCHASE"
 
 // conversionEvents are the promoted-object `custom_event_type` values (Ad Promoted Object,
-// Marketing API v23) an event campaign optimizes for: a ticket purchase, a free registration, a
+// Marketing API v25.0) an event campaign optimizes for: a ticket purchase, a free registration, a
 // lead, a CFP or scholarship application, a newsletter subscription.
 var conversionEvents = []string{"PURCHASE", "COMPLETE_REGISTRATION", "LEAD", "SUBMIT_APPLICATION", "SUBSCRIBE"}
 

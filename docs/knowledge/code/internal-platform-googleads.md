@@ -256,7 +256,8 @@ fail-closed logic mirrors the other clients' lookups (meta's `findCampaignByName
 result. It is the first one **exported** — the others are called only from inside their own
 create path; this one is exported because `GoogleAdsDispatcher.Dispatch` calls it before
 creating, to adopt a campaign that already carries the composed name rather than create a
-second paid one (LFXV2-3042).
+second paid one (LFXV2-3042). Since #786 a convention-named create adopts through
+`FindOwnCampaign` instead, which adds the identity-label check (below).
 
 Adoption is **opt-in** — `googleAdsConfig.adoptExisting`, default `false` — and the default
 is a correctness property, not a convenience. `ComposeName` is deterministic in
@@ -493,7 +494,34 @@ their kind (`<base> | <kind> | NameSuffix`) so the three stay distinct; the stag
 are left out, since the convention carries funnel and targeting. The dispatcher then passes the brief
 id's first 12 hex characters, `-<channel>` on every channel but Search, and `-<n>` on slot ≥2 as the
 suffix (`googleAdsNameSuffix`); `HasNameBase` is the one test both sides use for "a name was sent".
-Length refusals name `campaignName` as the field to shorten. NOTE: a non-shared
+Length refusals name `campaignName` as the field to shorten. Since #786 a convention-named
+campaign's OWN name is the base alone (8 segments, no suffix, so utm_term carries no tail either):
+the dispatcher also sends `IdentityLabel` = `lfx:<brief-id>:<channel>:<slot>` (only while
+`GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED` is `"true"`; without it the client composes the
+suffixed name and looks it up by name alone, as before #786, then refuses, by name alone and with
+no label call, a create whose bare `campaignName` is held by a live campaign: `cleanNameHeldError`,
+so turning the flag off never runs a second campaign beside a clean-named one), and identity moves to
+that Google Ads label (`campaign_identity.go`). The budget and ad group names keep the suffix. Before
+the first write `refuseIfCampaignExists` runs `findOwnCampaign`, which only reads: the pre-#786
+`<base> | <suffix>` name first (an older row's retry; ours when it carries no LFX label or this
+slot's), then the clean name, which is this attempt's own only when it carries this slot's label.
+Any other holder (no LFX label, or another brief's or slot's) is refused with an operator-safe
+`PreflightRefusal` naming the campaign id and the label an operator can attach if it is this brief's.
+A label row with no name fails the read rather than counting as "no label". The label is found or
+created (`labels:mutate`) and attached (`campaignLabels:mutate`, confirmed only by the exact
+`<campaign>~<label>` resource name) as the first step after the campaign; a failure there returns
+the campaign as a partial (`campaign_created_setup_incomplete`), whose row keeps the id for
+reconciliation, which needs no label. Nothing claims an unlabelled campaign of the clean name. The
+pre-#786 name still matches an unlabelled campaign, as before #786, and a `campaignName` whose last
+segment has a suffix shape (`legacySuffixShape`, or the full brief id `briefIDSuffixShape`) is refused so no clean name can equal another
+brief's legacy name. Ownership rests on the label name, so anyone with write access to the account
+could forge it; account users are trusted operators.
+adoptExisting uses the same lookup (`FindOwnCampaign`). REMOVED campaigns never match; whether
+Google counts them toward DUPLICATE_CAMPAIGN_NAME is unprobed, so that refusal on a labelled create
+says a removed campaign (or a concurrent same-name create) may hold the name and that the
+unattached budget accrues no spend (`duplicateCampaignNameHint`).
+A second slot or channel sent the same convention name is refused, not given a marker (#786; LF Ads'
+answer pending). Microsoft's `composeName` keeps its suffix for now. NOTE: a non-shared
 budget's name syncs to the campaign name once attached; Google does NOT document
 that the original budget name is then freed for reuse, so for at-most-once retries
 callers should pass a stable-per-logical-campaign `NameSuffix` (which makes the
@@ -937,14 +965,18 @@ tagged with `utm_source=google`, `utm_medium=<channel medium>` (see above),
   the event slug, else the event name made URL-safe. With neither it is the project, the value
   every URL carried before #736.
 
-The account's tracking template still appends its own `utm_campaign={_utmcampaign}` and
-`utm_term={keyword}` at click time; hand-built campaigns carry both sets the same way.
+The account's tracking template still appends its own `utm_campaign={_utmcampaign}`,
+`utm_term={keyword}`, `utm_source=google` and `utm_medium=ppc` at click time, after the final
+URL's query, so the final URL's values come first. Since #828 no campaign sets `utmcampaign`,
+so the template's `utm_campaign` is empty (see "Click tracking" below).
 
 `utm_source` and `utm_medium` are set UNCONDITIONALLY
 (`q.Set`), overwriting any values the registration URL carried — a click on
 a Google ad must be attributed to Google and this channel's medium, never to an
-earlier channel's tag. `utm_term` and `utm_content`, and `utm_campaign` when there is
-no token, use `setIfAbsent`, so a caller-supplied value wins. Every other query param the URL
+earlier channel's tag. `utm_term` and `utm_content` use `setIfAbsent`, so a caller-supplied
+value wins. With no token, a caller-supplied `utm_campaign` wins too unless it is empty: an
+empty one is replaced like a missing one (#828), because the template's `utm_campaign` is now
+empty as well. Every other query param the URL
 already carries is preserved untouched. An empty/non-http(s)/no-host registration URL is rejected
 before any mutate runs, so a bad input never orphans an ad group with no ad.
 
@@ -1251,6 +1283,31 @@ an ad group also observes. Unlike Display's, they are not behind
 account's user lists, so the create path requires `global_marketing_ops`
 (`service.GoogleAdsMarketingOpsInputs`, which already named the field on every channel). The Search
 request has not been run with validateOnly; Display's identical criterion was.
+
+## Keyword bids and responsive search ad pins (G8, G11, #869)
+
+Both are create-only and optional; omitted, the payloads are the bytes sent before.
+
+**Keyword bids (G8).** `Keyword.CPCBid` is a positive keyword's own manual max CPC, in whole
+units of the account currency, under `validateCPCBid`'s rules (0.01..100,000; 0 is unset).
+`validateKeywordList` converts it to micros (`cpcBidMicros`, unexported) and the criteria mutate
+sends it as the keyword criterion's `cpcBidMicros`, `omitempty`, so a keyword without one bids its
+ad group's bid as before. Refused: under any strategy but `manual-cpc` (`validateBiddingPlan`,
+campaign and ad-group keywords alike, because Google stores a criterion bid under automated
+bidding and never uses it); on any negative keyword list (`bids=false`); and when two entries
+that dedupe to one keyword name different bids. Search only, because keywords are.
+
+**Pins (G11).** `CampaignInput.HeadlinePins` / `DescriptionPins` and the same pair on each
+`AdSpec` are `TextPin{Text, PinnedField}`, matched to a line of the composed ad by its exact
+trimmed text (`ad_pins.go`, `applyAdPins`). Headline pins take only `HEADLINE_1..3`, description
+pins only `DESCRIPTION_1..2` (Google's other `ServedAssetFieldType` values are output-only). The
+fill rule is Google's, from the Responsive Search Ads guide: every position must be fillable by a
+line pinned to it or by a distinct unpinned line, so the positions no pin names need that many
+unpinned lines (`resolvePins`). A pin naming no line, a line pinned to two positions, or an
+unfillable set is refused before the budget mutate. Each `AdTextAsset` carries `pinnedField`,
+`omitempty`, so unpinned lines and every other ad type are unchanged. Search only: pins on any
+other channel are refused; campaign-level pins are dropped with the campaign-level copy when every
+ad group brings its own ads. Not yet run with `validateOnly`; the probe cases are listed in the PR.
 
 ## Campaign settings readback (LFXV2-3067)
 
@@ -2691,8 +2748,8 @@ and the loop returns on the first failure.
 
 Click tracking (#476) needs nothing per group or per ad: every ad in every group, image or
 video, takes `pf.finalURL`, which the preflight tagged with Demand Gen's
-`utm_medium=display`, and the `utmcampaign` custom parameter is set once on the campaign
-create, which every ad group and ad under it inherits. `TestCreateDemandGenCampaign_TwoAdGroups` pins both.
+`utm_medium=display` and its own `utm_campaign`; the campaign create sends no `utmcampaign`
+custom parameter (#828). `TestCreateDemandGenCampaign_TwoAdGroups` pins both.
 
 ## Demand Gen parity: conversion bidding, campaign criteria, sitelinks, several ads (#474)
 
@@ -3629,9 +3686,16 @@ AUDIENCE `bidOnly: false`, together with the four criteria, was accepted.
   AUDIENCE restriction, so the default is not established. The four are restated unchanged so
   the create keeps Google's demographic default rather than relying on how Google merges a
   partial list. With no audience input (demographic targeting, #499, does not change it) the
-  ad-group payload is byte-identical to the pre-#462 one. `optimizedTargetingEnabled` is not
-  sent: optimized targeting is left at Google's default and may widen reach beyond the named
-  segments (not checked).
+  ad-group payload is byte-identical to the pre-#462 one. `optimizedTargetingEnabled` is sent
+  only as `true`, when `DisplayOptimizedTargeting` asks for it (#830); left out, a read-back of
+  three LFX Display ad groups showed optimized targeting off. An explicit `false` on every
+  create waits on a validateOnly probe of that shape.
+- **Demographic exclusions (#829).** On Display, `ExcludedAgeRanges`/`ExcludedGenders` are
+  moved from the campaign criteria to every ad group's demographic exclusions by
+  `displayAdGroupDemographicExclusions` (after `validateDisplayDemographics`, so a targeted
+  dimension's complement never repeats an excluded value), and go out as negative `ageRange` /
+  `gender` adGroupCriteria in the same mutate as the income and parental-status exclusions.
+  Search and Video keep them as campaign criteria.
 - **Cascade.** After the ad group (every criteria step runs before the ad, the only step that
   makes the campaign servable, so a failure leaves a paused campaign with no ad): #473's
   income and parental-status exclusions in their own `adGroupCriteria:mutate` when asked for,
@@ -3769,39 +3833,73 @@ and format characters through unchanged. Widening it to `unicode.IsControl` or t
 other: ANY `DISPLAY` campaign fills the `display` slot. One slot per channel TYPE is the
 model, not a Display-specific gap.
 
+**Editorial policy is checked before the budget mutate (#833).** Google reads responsive
+display ad copy against its editorial policy at `adGroupAds:mutate`, the LAST mutate of the
+Display cascade, so a policy refusal there left a campaign with an ad group and no ad, and
+`refuseIfCampaignExists` blocked the retry. `validateDisplayCreative` now runs every text
+field through `DisplayCopyPolicyViolation` (`display_copy_policy.go`), an exported pure
+function self-serve mirrors row for row against its table test. It refuses only what Google's
+policy pages document: emoji — Unicode's default-emoji-presentation symbols, the pictograph
+planes, and a symbol-block or other Emoji=Yes base (↗, ℹ, ‼ …) followed by U+FE0F, but not a
+text symbol such as ✓, ★ or ♯ on its own, nor ©/®/™ with a stray selector — and half-width katakana (every field); an exclamation mark in a
+headline or the long headline (descriptions may carry one); bullet glyphs and
+asterisk-wrapped words; the same punctuation or symbol twice in a row, or two or four-plus
+periods (`...` is an ellipsis); letters separated by periods (`F.L.O.W.E.R.S`); and gimmicky
+capitals — an all-capitals word of six letters or more that is not a listed name (AGNTCY,
+CAMARA, CHAOSS, ELISA, FINOS, NVIDIA, OPNFV, SPIFFE, SPIRE; a missing name is a false refusal, so add it with a pass row), a whole
+line in capitals (three or more words, 15+ capitals, at least one word of five letters;
+listed names, caseless scripts and any token carrying a digit — a coupon code such as
+"SUMMER26" — are not counted), or alternating case. The business name gets only the character rule,
+because Google lets brand names keep their own punctuation and capitals. Each rule cites its
+Google page in the file comment; the headline exclamation rule is the one the current
+consolidated pages do not restate, so it is the first a validateOnly probe should confirm.
 
-## Click tracking: the utmcampaign custom parameter and utm_medium (#476)
+**A policy refusal at the ad mutate names the field and topic (#833).** `doRequest` parses
+`policyFindingError` POLICY_FINDING (`policyFindingDetails.policyTopicEntries[].topic`) and
+`policyViolationError` POLICY_ERROR (`policyViolationDetails.key.policyName`,
+`externalPolicyName`) out of the full error body into `apiError.PolicyFindings`
+(`policy_finding.go`), labelling the asset from its field path — `headlines[1]` is
+"headline 2". Only field names, indexes and identifier-shaped topics are kept; Google's
+`trigger` / `violatingText` echo of the copy never is. `apiError.UpstreamReason` renders them
+("Google Ads policy refused headline 2 [TOPIC]"), `createDisplayAd`'s error carries the same
+phrase, and `service.DispatchFailureMessage` appends the reason to the
+`campaign_created_setup_incomplete` sentence. With several `displayAdGroups` the refused
+group is named by position (`adGroupPolicyError`: "ad group 2 of 3: ..."), never by its
+caller-written name. `UpstreamReason` is client-wide, so a policy
+refusal on any Google Ads channel is named the same way; `policyReason` stops before
+`domain.UpstreamReason`'s 600-character shape and counts the rest ("; and N more"). A retry that adds the ad to the existing ad
+group instead of leaving the slot stuck is a follow-up, #839.
+
+
+## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
 
 The Google Ads account has an ACCOUNT-level tracking template that every campaign
-inherits. Beside HubSpot's `hsa_*` parameters it sets `utm_campaign={_utmcampaign}`,
-a reference to a campaign custom parameter named `utmcampaign`. Campaigns the team
-builds by hand override the template with a literal `utm_campaign` holding the
-campaign name; an LFX campaign defined no `utmcampaign`, so the template's
-`utm_campaign` came out empty on its clicks. The final URL's own event-level
-`utm_campaign` was never affected.
+inherits and that this service cannot change:
+`{lpurl}?campaignid=…&utm_term={keyword}&utm_campaign={_utmcampaign}&utm_source=google&utm_medium=ppc&utm_id={campaignid}&hsa_…`.
+Google appends its parameters after the final URL's query, so every `utm_*` key the final
+URL carries comes first on a click, and HubSpot reads the first value of a repeated key.
 
-Every channel's campaign create (`campaignCreate`, `demandGenCampaignCreate`,
-`displayCampaignCreate`, `performanceMaxCampaignCreate` and the retained
-`videoCampaignCreate`) now sends
-`urlCustomParameters: [{key: "utmcampaign", value: url.QueryEscape(<composed name>)}]`.
-`url.QueryEscape` spells a space `+`, `|` `%7C` and `+` `%2B`, which is the
-encoding the hand-built campaigns' literal already uses. The rules come from
-validateOnly probes on 2026-11-03 (v23): a `url.QueryEscape`'d campaign name was
-accepted on Search, Demand Gen, Display and Performance Max campaign creates; the raw
-name was refused with `ILLEGAL_CHARS` on Search, Demand Gen and Display; the key
-`_utmcampaign` was refused; and a 251-character value was refused with `TOO_LONG`.
-Video was not probed — its creation is refused before any request.
+`utm_campaign`: #476 (2026-11-03) made every channel's campaign create send
+`urlCustomParameters: [{key: "utmcampaign", value: url.QueryEscape(<composed name>)}]`, so
+the template's `utm_campaign={_utmcampaign}` was not empty. #736 (10 Dec) then put the
+HubSpot token (else the event slug or name) on every final URL as `utm_campaign`, so each
+click carried two different values. #828 removed the parameter and its plumbing (the
+`urlCustomParameters` payload field on all five campaign creates, the preflight decision and
+the over-250-characters omission step). The preflight refuses a blank event name, so every
+final URL always carries a non-empty `utm_campaign`
+(`TestBuildTaggedFinalURL_AlwaysCarriesUTMCampaign`); the template's key still appears, empty,
+after it. The probe facts, should the parameter ever come back: a `url.QueryEscape`'d name was
+accepted on Search, Demand Gen, Display and Performance Max (validateOnly, 2026-11-03, v23);
+a raw name was refused with `ILLEGAL_CHARS`; the key `_utmcampaign` was refused; and a
+251-character value was `TOO_LONG`.
 
-`utmCampaignCustomParameters` (in `tracking.go`) decides the parameter in
-`preflightCampaignKind`, from the composed campaign name alone, so the length
-decision is made before the budget mutate and can never be what fails a create
-after its budget exists. An escaped value over 250 characters is OMITTED, not
-refused and not cut: the key is left out of the payload, the create goes ahead, and
-the cascade records `tracking template's utm_campaign left empty: the query-escaped
-campaign name is <n> characters, …` directly after its `Campaign created` step.
-Because the step is added once the campaign exists, a later failure's partial result
-carries it too.
-Adoption (`adoptExisting`) creates nothing and sends no parameter.
+`utm_source` / `utm_medium`: the final URL owns them. `utm_source` is `google` on both
+sides; `utm_medium` is the channel's on the final URL and `ppc` in the template, and the
+final URL's comes first, so HubSpot keeps the channel's. The only way to make each appear once
+from code would be to drop them from the final URL, which would hand attribution to the
+template's generic `ppc` and leave a click with no source or medium wherever the template does
+not reach (a campaign-level template override, or a change to the account's). Removing the
+three keys from the account template is an account change for the ads team.
 
 `utmMediumFor` maps the kind to the `utm_medium` every tagged final URL carries:
 the ad's, on Search each sitelink, promotion and price-offering destination, and on
@@ -3809,10 +3907,6 @@ Performance Max each sitelink destination (#461) — `validateAssetPlan` passes
 `utmMediumFor(kind)` to the extension validators, so a Performance Max sitelink
 carries `cpc`. Their `utm_campaign`, `utm_term` and `utm_content` are set by
 `finalURLTags` (#736; see the ad's final URL above).
-
-The settings readback (`GetCampaignSettings`) does not read `url_custom_parameters`
-back. The value is derived from the campaign name the readback already reports,
-and no campaign row records it, so there is no recorded side to compare against.
 
 ## Scope
 

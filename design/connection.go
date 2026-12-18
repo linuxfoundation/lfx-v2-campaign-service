@@ -1265,6 +1265,53 @@ var HubSpotConnection = Type("hubspot-connection", func() {
 	commonConnectionRequired()
 })
 
+// LinkedInCreativeStatus is one LinkedIn creative that is not serving, on the account monitor
+// (#874): stable fields this service derives, each beside the raw Creatives API value it came from.
+var LinkedInCreativeStatus = Type("linkedin-creative-status", func() {
+	Attribute("creative_id", String, "The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).", func() { Example("120560935") })
+	Attribute("state", String, "Why the creative is not serving, first that applies: rejected (LinkedIn's review rejected it), paused (the advertiser stopped it: the STOPPED hold, or intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW, or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD, PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or account holds it), unknown (isServing absent, or false with no reason this service can read).", func() {
+		Enum("rejected", "in_review", "held", "paused", "campaign_hold", "unknown")
+		Example("rejected")
+	})
+	Attribute("review_status", String, "review.status mapped to lower case; other for a value this service does not know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a response that omits it).", func() {
+		Enum("pending", "approved", "rejected", "needs_review", "other")
+		Example("rejected")
+	})
+	Attribute("review_status_raw", String, "review.status as LinkedIn sent it. ABSENT when there was none, or it was not an enum token (upper-case letters, digits, underscores).", func() { Example("REJECTED") })
+	Attribute("rejection_reasons", ArrayOf(String), "review.rejectionReasons as LinkedIn sent them (e.g. MISLEADING_CLAIMS), in LinkedIn's order, at most 25; a value that is not an enum token is dropped. ABSENT when there are none.", func() {
+		Example([]string{"MISLEADING_CLAIMS"})
+	})
+	Attribute("is_serving", Boolean, "isServing as LinkedIn sent it. ABSENT when LinkedIn did not send it.", func() { Example(false) })
+	Attribute("serving_hold_reasons", ArrayOf(String), "servingHoldReasons mapped to lower case (UNDER_REVIEW -> under_review), or other for a value this service does not know, index for index with serving_hold_reasons_raw. At most 25.", func() {
+		Example([]string{"rejected", "campaign_stopped"})
+	})
+	Attribute("serving_hold_reasons_raw", ArrayOf(String), "servingHoldReasons as LinkedIn sent them, index for index with serving_hold_reasons; an empty string where the value was not an enum token.", func() {
+		Example([]string{"REJECTED", "CAMPAIGN_STOPPED"})
+	})
+	Attribute("intended_status", String, "intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when LinkedIn did not send it or it was not an enum token.", func() { Example("ACTIVE") })
+	Required("creative_id", "state")
+})
+
+// LinkedInCreativeReview summarises a LinkedIn campaign's creatives by serving state on the
+// account monitor (#874).
+var LinkedInCreativeReview = Type("linkedin-creative-review", func() {
+	Attribute("serving_state", String, "What keeps the campaign's ads off LinkedIn, if anything, over its creatives that are not archived, first that applies: serving (at least one ad is serving), unknown (some ad's state could not be read), all_rejected (LinkedIn's review rejected every ad), ads_held (every ad is rejected, in review or held by LinkedIn), campaign_hold (an ad is held only by its campaign, group or account: a budget reached, a date, an audience too small), ads_paused (otherwise: the advertiser paused, left in draft or archived every ad LinkedIn would serve). all_rejected and ads_held tell a campaign LinkedIn will not serve apart from one whose ads are merely paused (ads_paused).", func() {
+		Enum("serving", "all_rejected", "ads_held", "ads_paused", "campaign_hold", "unknown")
+		Example("all_rejected")
+	})
+	Attribute("serving", Int, "How many of the campaign's creatives are serving.", func() { Minimum(0); Example(0) })
+	Attribute("rejected", Int, "How many are rejected by LinkedIn's review.", func() { Minimum(0); Example(2) })
+	Attribute("in_review", Int, "How many are still in LinkedIn's review or processing.", func() { Minimum(0); Example(0) })
+	Attribute("held", Int, "How many LinkedIn holds for a reason of its own (a lead form, failed processing, content quality, a job posting).", func() { Minimum(0); Example(0) })
+	Attribute("paused", Int, "How many the advertiser paused or left in draft.", func() { Minimum(0); Example(0) })
+	Attribute("campaign_hold", Int, "How many are held only by their campaign, campaign group or account.", func() { Minimum(0); Example(0) })
+	Attribute("archived", Int, "How many are archived, canceled or deleted; they do not decide serving_state.", func() { Minimum(0); Example(0) })
+	Attribute("unknown", Int, "How many could not be classified.", func() { Minimum(0); Example(0) })
+	Attribute("creatives", ArrayOf(LinkedInCreativeStatus), "The creatives that are neither serving nor archived, rejected first, then held, in review, unknown, campaign_hold and paused, by id within each; at most 20.")
+	Attribute("creatives_truncated", Boolean, "True when more creatives than creatives lists were not serving. The counts still cover every one.", func() { Example(false) })
+	Required("serving_state", "serving", "rejected", "in_review", "held", "paused", "campaign_hold", "archived", "unknown", "creatives_truncated")
+})
+
 // AccountMonitorCampaign is one campaign row from the account-scoped monitor read, mirroring
 // model.AccountCampaignMetrics plus the rule engine's per-row pacing output
 // (model.AccountMonitorRow). One shared type across all five platforms rather than a
@@ -1304,6 +1351,7 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 		Minimum(0)
 		Example(3)
 	})
+	Attribute("creative_review", LinkedInCreativeReview, "LinkedIn Ads only (#874): whether the campaign's creatives are serving, and why not — LinkedIn's review status, rejection reasons and serving holds, read from the same creatives finder response as creative_count. Present exactly when creative_count is present and above 0; ABSENT otherwise (not read, never \"serving\"). An ACTIVE campaign whose serving_state is all_rejected or ads_held raises a HIGH action item (MED when every ad is only in review), ads_paused a MED one (naming any rejected, held or in-review ads beside the paused ones), and any other campaign with rejected ads a MED one.")
 	Attribute("leads", Int64, "LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the campaign, including a campaign with no activity in the window — not a measured 0.", func() {
 		Minimum(0)
 		Example(14)
@@ -1311,6 +1359,19 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 	Attribute("lead_form_opens", Int64, "LinkedIn Ads only: lead gen form opens over the window (Ad Analytics oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.", func() {
 		Minimum(0)
 		Example(52)
+	})
+	// Reddit only (#858). OPTIONAL: absent means not read, which a renderer must keep apart from
+	// a measured 0.
+	Attribute("ads_rejected", Int, "Reddit Ads only: how many of the campaign's ads Reddit's review rejected (ad effective_status REJECTED, #858). Read only where the deployment enables the ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.", func() {
+		Minimum(0)
+		Example(1)
+	})
+	Attribute("ads_pending_review", Int, "Reddit Ads only: how many of the campaign's ads Reddit's review still holds (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as ads_rejected.", func() {
+		Minimum(0)
+		Example(2)
+	})
+	Attribute("ad_rejection_reasons", ArrayOf(String), "Reddit Ads only: the distinct rejection_reason values of the campaign's rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is not an upper-case enum token is reported as OTHER. ABSENT when there are none or the read did not run.", func() {
+		Example([]string{"BROKEN_URL"})
 	})
 	Attribute("recorded_project_id", String, "scope=account reads only (#672): the project (the {project_id} it was created or adopted under) this service records the campaign for; absent when no project records it, i.e. it was created outside LFX. Never set on a project-scoped read, whose rows are all the requesting project's.", func() { Example("tlf") })
 	// #814/#817/#818: Google Ads only, all Optional — absent means not read (another platform, a
@@ -2045,10 +2106,21 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	})
 
 	Method("get-reddit-ads-audience", func() {
-		Description("Read Reddit Ads audience insights — gender, country and community (subreddit), the " +
+		Description("Read Reddit Ads audience insights — by default gender, country and community (subreddit), the " +
 			"Reddit Ads API v3 report breakdowns GENDER, COUNTRY and COMMUNITY — for this project's own " +
-			"campaigns, live from POST /ad_accounts/{id}/reports on the connected ad account. Reddit offers " +
-			"no AGE breakdown, so there is no age dimension. The credential follows the account monitor's rule (#705), " +
+			"campaigns, live from POST /ad_accounts/{id}/reports on the connected ad account. `dimensions` " +
+			"(repeat the parameter, 1 to 3 distinct values) picks the breakdowns instead: gender, country, " +
+			"community, placement (PLACEMENT: FEED or COMMENTS_PAGE), region (REGION: a US state or UK country), " +
+			"dma (DMA: a designated market area code), interest (INTEREST) or date (DATE: a daily trend, one " +
+			"bucket per UTC day of the window that Reddit reported delivery for, oldest first; days with no rows are " +
+			"absent, not zero; the day also in the bucket's `date`); omitted means gender, country, " +
+			"community. A repeated, unknown or empty value, or more than 3, is 400 before any credential is " +
+			"looked up; placement, region, dma and interest are 400 (not supported) unless " +
+			"REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\", and date unless " +
+			"REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is \"true\". A date row whose day is missing, null, not " +
+			"YYYY-MM-DD or outside the window fails the read (503). Reddit offers no AGE breakdown, so there is " +
+			"no age dimension, and OS_TYPE is a breakdown Reddit does not echo as a report field, so there is " +
+			"no OS dimension. The credential follows the account monitor's rule (#705), " +
 			"keyed on the ad account the project's campaigns record they were created under: the project's own " +
 			"connection when it is configured for that account, else the LF system connection when THAT is, else the " +
 			"project's own connection again (its campaigns are then 409 as created under another account); with no " +
@@ -2064,9 +2136,9 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			"is 503 with nothing partial. Identical concurrent reads share one upstream read, and a successful read " +
 			"is reused for 60 seconds within the same UTC day. " +
 			"A pure read-through; nothing is persisted. A project with no Reddit campaigns of its own receives " +
-			"an empty `buckets` array and Reddit is not contacted. All three breakdowns must load or the " +
+			"an empty `buckets` array and Reddit is not contacted. Every requested breakdown must load or the " +
 			"request fails (503): each covers the same traffic independently, and one presented without the " +
-			"others is a partial picture. Spend is in the account's own currency; no FX conversion is " +
+			"others is a partial picture. A cached read is reused only for the same dimensions in the same order. Spend is in the account's own currency; no FX conversion is " +
 			"performed. There is no conversions counter. Disabled (400 not supported) unless " +
 			"REDDIT_METRICS_ENABLED is \"true\", like the Reddit metrics reads that share the reporting " +
 			"contract.")
@@ -2074,6 +2146,14 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			bearerToken()
 			projectIDAttr()
 			Attribute("window", String, "Reporting window; defaults to last_30_days when omitted. yesterday and last_14_days are not available on Reddit.", redditAudienceWindowEnum)
+			Attribute("dimensions", ArrayOf(String, func() {
+				Enum("gender", "country", "community", "placement", "region", "dma", "interest", "date")
+			}), "The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means gender, country, community. placement, region, dma and interest are refused (400 not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\"; date (a daily trend) unless REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is \"true\".", func() {
+				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
+				// refusing the default read. An empty list is refused by the service instead.
+				MaxLength(3)
+				Example([]string{"gender", "country", "community"})
+			})
 			Required("project_id")
 		})
 		Result(RedditAdsAudience)
@@ -2089,6 +2169,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Param("window")
+			Param("dimensions")
 			Response(StatusOK)
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)

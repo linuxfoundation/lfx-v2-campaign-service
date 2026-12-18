@@ -194,6 +194,32 @@ openssl rand -base64 32
   sets it to `"false"`
   (`charts/lfx-v2-campaign-service/values.yaml`); flip it only after
   the contract is verified against a live Reddit ad account.
+- `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the Reddit audience read's `placement`,
+  `region`, `dma` and `interest` dimensions
+  (`GET /projects/{project_id}/reddit-ads/audience?dimensions=...`,
+  #863). Only the exact value `true` enables them; while off, a read
+  naming any of them answers 400 "not supported" before any credential
+  is resolved, and the default `gender`, `country`, `community` read is
+  unaffected. `REDDIT_METRICS_ENABLED` still gates the whole read. Off by
+  default because these four breakdowns follow Reddit's published
+  OpenAPI document but have not been read from a live ad account. The
+  chart sets it to `"false"`
+  (`charts/lfx-v2-campaign-service/values.yaml`).
+- `REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the Reddit audience read's `date` dimension
+  (`GET /projects/{project_id}/reddit-ads/audience?dimensions=date`,
+  #878): Reddit's `DATE` report breakdown, a daily trend with one bucket
+  per UTC day of the window that Reddit reported delivery for, oldest
+  first; days with no rows are absent, not zero. Only the exact value `true`
+  enables it; while off, a read naming `date` answers 400 "not
+  supported" before any credential is resolved, and every other
+  dimension is unaffected. Independent of
+  `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED`; `REDDIT_METRICS_ENABLED`
+  still gates the whole read. Off by default because `DATE` follows
+  Reddit's published OpenAPI document but has not been read from a live
+  ad account. The chart sets it to `"false"`
+  (`charts/lfx-v2-campaign-service/values.yaml`).
 - `CAMPAIGN_JOB_RETENTION` (default `4320h`, i.e. 180 days) — how long a
   **terminal** campaign job (`succeeded`, `partial`, `failed`) is kept
   before the retention sweeper deletes it. A Go duration string.
@@ -305,6 +331,17 @@ openssl rand -base64 32
   closed, and a create naming the field is refused with a 400 before any job
   exists. Not role-gated. Neither the read nor a sub-country create has been
   exercised live. The chart sets it to `"false"`.
+- `REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.excludedSubCountryGeoTargets` (#865): Reddit
+  region, city and DMA geolocation ids to exclude inside a country the create
+  targets as a whole (`geoTargets`, or the `US` default), confirmed with the
+  same `POST /targeting/geolocations_validations` read as
+  `subCountryGeoTargets` before anything is created and sent in the ad group's
+  `targeting.excluded_geolocations` after the country exclusions. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  naming the field is refused with a 400 before any job exists. Not
+  role-gated. No live create has sent one yet. The chart sets it to
+  `"false"`.
 - `REDDIT_PLACEMENT_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.placements`, `platforms` and
   `expandTargeting` (#549 gap 7), sent at create time as the ad group's
@@ -313,6 +350,48 @@ openssl rand -base64 32
   `true` enables them; anything else fails closed, and a create naming any of
   them is refused with a 400 before any job exists. Not role-gated. No live
   create has sent a non-default value yet. The chart sets it to `"false"`.
+- `REDDIT_ALLOW_COMMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.allowComments` (#852), sent as the
+  `allow_comments` of the post the service authors for the ad (image, video
+  or carousel) in place of the fixed `false`. Only the exact value `true`
+  enables it; anything else fails closed, and a create naming the field
+  (either value) is refused with a 400 before any job exists. It is refused
+  with `postUrl` too, whose existing post is not changed. Not role-gated.
+  Comments on a sponsored post are public, so enable it only where someone
+  moderates them. The chart sets it to `"false"`.
+- `REDDIT_EVENT_TRACKERS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.eventTrackers` (#861), the third-party
+  trackers sent as `event_trackers` on every ad the create makes (CLICK or
+  VIEW, https URLs on a domain Reddit accepts, read from
+  `GET /third_party_trackers` before any write). Only the exact value `true`
+  enables it; anything else fails closed, and a create naming the field is
+  refused with a 400 before any job exists. Not role-gated. The chart sets
+  it to `"false"`.
+- `REDDIT_BID_STRATEGIES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.bidding.strategy` `"targetCost"` (Reddit
+  `TARGET_CPX`) and `"costCap"` (`MAXIMIZE_VOLUME`) (#880), each with
+  `bidAmount` as the target cost or cost cap. Under campaign budget
+  optimization the amount is the campaign's `bid_value` and the campaign and
+  every ad group carry the strategy and the objective's bid type. Objectives
+  `awareness`, `traffic` and `conversions` only. Only the exact value `true`
+  enables it; anything else fails closed, and a create naming either strategy
+  is refused with a 400 before any job exists. Not role-gated. No live create
+  has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.attributionWindow` (#854), sent as a
+  conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`
+  or `SEVEN_DAY_CLICKS_ONE_DAY_VIEW` (the default when omitted). Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  naming the field (either value) is refused with a 400 before any job
+  exists. It is refused with any other objective too. Not role-gated. The
+  chart sets it to `"false"`.
+- `REDDIT_DISPLAY_URL_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.displayUrl` (#856), sent as the `display_url` of the
+  post the service authors for the ad (image, video or carousel), which
+  Reddit shows in place of the destination URL. It must be on the
+  destination's domain. Only the exact value `true` enables it; anything
+  else fails closed, and a create naming the field is refused with a 400
+  before any job exists. Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_DAILY_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.budgetType` (#549 gap 9): `"daily"` creates the campaign
   with `goal_type` `DAILY_SPEND`, so `budgetUsd` is a per-day cap, and
@@ -333,6 +412,14 @@ openssl rand -base64 32
   on `global_marketing_ops`. Only the exact value `true` enables it;
   anything else answers 400 "not supported" without contacting Reddit. Not
   yet exercised live. The chart sets it to `"false"`.
+- `REDDIT_TARGETING_LOOKUP_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit targeting search
+  `GET /projects/{project_id}/reddit-ads/targeting-search` (#870; Reddit
+  `GET /targeting/geolocations` and `GET /targeting/interests`), the
+  campaign_manager picker read that finds Reddit locations and interests by
+  name. Only the exact value `true` enables it; anything else answers 400 "not
+  supported" without contacting Reddit. Not yet exercised live. The chart sets
+  it to `"false"`.
 - `REDDIT_AD_PER_VARIANT_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to one ad per variant (#549 gap 6): a Reddit create that
   authors its post (`imageUrl` or `imageAssetId`, no `postUrl`) and carries
@@ -414,6 +501,32 @@ openssl rand -base64 32
   (role gating is the removal's: `campaign_manager`); it keeps a write no live
   call has made off the shared ad account. The chart sets it to `"false"`
   (`app.environment.TWITTER_KEYWORD_ADD_ENABLED.value`).
+- `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to conversions in the Reddit metrics read (#857): for a
+  campaign this service created with the conversions objective, the report
+  also requests `CONVERSION_<EVENT>_CLICKS` for the conversion event the create
+  recorded on the campaign's result (never the editable config)
+  (`PURCHASE`, the objective's default goal, when none was recorded) and
+  reports the sum over the rows as `conversions` (#175 statuses: a row
+  without the value, or with `null`, leaves conversions `unavailable`; an
+  empty report is a measured zero, `no_conversions` when there were no clicks
+  either). Only the exact value `true` enables it;
+  anything else keeps the read as before (conversions `unavailable`). It
+  needs `REDDIT_METRICS_ENABLED` as well. Read-only, but the field has not
+  been read against a live account and a wrong one would publish a false
+  zero. The chart sets it to `"false"`.
+- `REDDIT_EXTENDED_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the extended Reddit metrics read (#868): the report also
+  requests `REACH`, `FREQUENCY`, `ENGAGED_CLICK`, `VIDEO_STARTED`,
+  `VIDEO_WATCHED_3_SECONDS` and `VIDEO_WATCHED_25/50/75/100_PERCENT`, and the
+  metrics response carries `reach`, `frequency`, `engaged_clicks` and the
+  `video_*` counters. The counters are summed over the report rows and are
+  absent when any row lacks the value or sends `null`; reach and frequency do
+  not add up, so they are reported only when the report is a single row for
+  the campaign over the window. Only the exact value `true` enables it;
+  anything else keeps the request and response as before. It needs
+  `REDDIT_METRICS_ENABLED` as well. Read-only, but the fields have not been
+  read against a live account. The chart sets it to `"false"`.
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Meta metrics read (#550): for a
   campaign this service created with the conversions objective, the Insights
@@ -593,6 +706,24 @@ openssl rand -base64 32
   so they too require `global_marketing_ops`. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED.value`); enable
   it per-environment by setting it to `"true"` in the ArgoCD overlay.
+- `GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to clean Google campaign names (#786). A create with
+  `googleAdsConfig.campaignName` names the campaign exactly that (8 segments,
+  no brief-id suffix; utm_term follows), and its identity becomes a Google
+  Ads campaign label `lfx:<brief-id>:<channel>:<slot>`, attached right after
+  the campaign is created. A name held by a campaign without this slot's
+  label is refused before any write. Budget and ad group names keep the
+  suffix. Off until the label calls (`labels:mutate`,
+  `campaignLabels:mutate`, GAQL `FROM label` / `campaign_label`) are probed
+  live; while off, every name keeps the `<campaignName> | <suffix>` tail and
+  no label is written, as before #786, except that a create (or
+  `adoptExisting`) whose bare `campaignName` is already held by a live
+  campaign, perhaps one made while the flag was on, is refused before any
+  write and with no label call, so turning the flag off never runs a second
+  campaign beside it. Only the exact value `true`
+  enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
@@ -616,6 +747,23 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.spendCap` (#835): the campaign's cap, in whole units of
+  the ad account's currency like `budget` (the service converts it to
+  Meta's `spend_cap` in minor units). Only the exact value `true` enables it;
+  anything else fails closed, and a create carrying the field is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
+- `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.brandSafety` (#835): the ad set's
+  `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
+  and the `GET /projects/{p}/meta-ads/publisher-block-lists` picker (400
+  while off). Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying the field is refused with a 400 before any
+  job exists. A non-empty `excludedPublisherListIds` needs
+  `global_marketing_ops` (403), and each id must be a block list of the ad
+  account, read before anything is created. The chart sets it to
+  `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_AD_PAUSE_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `toggle-meta-ad-status` (#550), the per-ad pause/resume lever
   (`POST .../meta-ad-sets/{ad_set_id}/ads/{ad_id}/status`). Off, the
@@ -629,6 +777,14 @@ openssl rand -base64 32
   value `true` enables it; anything else fails closed, and a create
   carrying the field is refused with a 400 before any job exists. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_ADVANTAGE_CREATIVE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to setting Advantage+ creative and multi-advertiser ads on
+  every Meta creative (#831): each Advantage+ creative feature in
+  `degrees_of_freedom_spec.creative_features_spec` is OPT_OUT, or OPT_IN
+  when `metaConfig.advantageCreative` is true, and `contextual_multi_ads` is
+  OPT_OUT. Off, creatives send neither and `advantageCreative: true` is
+  refused with a 400. Only the exact value `true` enables it. The chart sets
+  it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_LEAD_FORMS_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.leadFormId` (#550): an existing Instant Form (created in
   Ads Manager, with the Page's lead terms accepted) that turns the `leads`
@@ -868,6 +1024,16 @@ openssl rand -base64 32
   is contacted. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_TARGETING_UPDATE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn end-date update lever (#873),
+  `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,
+  which moves a live campaign's end date (a `runSchedule` PARTIAL_UPDATE that
+  sends its own start back unchanged) and widens its campaign group first when
+  the group ends earlier. Only the exact value `true` enables it; anything else
+  fails closed and the endpoint answers 400 before LinkedIn is contacted. The
+  chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional
@@ -920,6 +1086,16 @@ openssl rand -base64 32
   creatives call. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live monitor read passes.
+- `REDDIT_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit account monitor's ad review read (#858): one
+  read-only `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`
+  per monitor read (every page, capped like the campaign list), reported per
+  campaign as `ads_rejected`, `ads_pending_review` and `ad_rejection_reasons`,
+  with a HIGH action item for an ACTIVE campaign whose ads were rejected. A
+  read that fails leaves the fields absent and the monitor never fails on it.
+  Only the exact value `true` enables it; off, the monitor makes no ad list
+  call. The chart sets it to `"false"`; enable it per environment in the
+  ArgoCD overlay once one live monitor read passes.
 - `SURVEY_SEQUENCE_WORKFLOW_ID` (default unset) — the HubSpot workflow
   `POST /projects/{project_id}/send-workflows` copies when a request
   names no `source_workflow_url`. Unset or empty selects the in-code

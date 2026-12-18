@@ -24,7 +24,7 @@ func redditExcludedBody(excluded string) string {
 	if excluded != "" {
 		obj = strings.Replace(obj, `"keywords":`, `"excluded_keywords":`+excluded+`,"keywords":`, 1)
 	}
-	return `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":` + obj + `}}`
+	return `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":` + obj + `}}`
 }
 
 // redditRevisionOf reads body once through the dispatcher, for the revision a caller holds.
@@ -172,10 +172,10 @@ func TestReddit_AddNegativeKeywords_RefusalsWriteNothing(t *testing.T) {
 		{"provenance unknown", &model.Campaign{ID: "camp-1", Platform: model.ProviderRedditAds, PlatformCampaignID: "t3_c",
 			Result: json.RawMessage(`{"adGroupId":"t5_ag"}`)}, body, rev, []model.NegativeKeyword{broad("free")}, domain.ErrCampaignProvenanceUnknown, true},
 		{"several ad groups (subreddits and keywords split, #804)", &model.Campaign{ID: "camp-1", Platform: model.ProviderRedditAds, PlatformCampaignID: "t3_c",
-			Result: json.RawMessage(`{"accountId":"t2_acct","adGroupId":"t5_c","adGroups":[{"id":"t5_c","targeting":"communities"},{"id":"t5_k","targeting":"keywords"}]}`)},
+			Result: json.RawMessage(`{"accountId":"t2_acct","adGroupId":"t5_c","adGroups":[{"id":"t5_c","ad_account_id":"t2_acct","targeting":"communities"},{"id":"t5_k","ad_account_id":"t2_acct","targeting":"keywords"}]}`)},
 			body, rev, []model.NegativeKeyword{broad("free")}, domain.ErrCampaignSeveralAdGroups, true},
 		{"unprovisioned", &model.Campaign{ID: "camp-1", Platform: model.ProviderRedditAds}, body, rev, []model.NegativeKeyword{broad("free")}, domain.ErrCampaignNotProvisioned, true},
-		{"ad group of another campaign", redditBudgetCampaign(), `{"data":{"id":"t5_ag","campaign_id":"t3_other","targeting":{"keywords":["a"]}}}`, rev,
+		{"ad group of another campaign", redditBudgetCampaign(), `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_other","targeting":{"keywords":["a"]}}}`, rev,
 			[]model.NegativeKeyword{broad("free")}, domain.ErrKeywordTargetingUnaddressable, false},
 		{"stale revision", redditBudgetCampaign(), body, "sha256:stale", []model.NegativeKeyword{broad("free")}, domain.ErrKeywordTargetingChanged, false},
 		{"excluded keywords not a string list", redditBudgetCampaign(), redditExcludedBody(`{"a":1}`), redditRevisionOf(t, redditExcludedBody(`{"a":1}`)),
@@ -214,8 +214,8 @@ func TestReddit_AddNegativeKeywords_AmbiguityIsUnconfirmed(t *testing.T) {
 		{"429 on the PATCH", kwtReply{http.StatusTooManyRequests, `{}`}, read},
 		{"re-read shows the keyword missing", kwtReply{http.StatusOK, `{}`}, read},
 		{"re-read shows another dimension moved", kwtReply{http.StatusOK, `{}`},
-			kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"keywords":["kubernetes"],"excluded_keywords":["jobs","free"]}}}`}},
-		{"echo with another excluded list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"keywords":["kubernetes"],"excluded_keywords":["jobs"]}}}`}, read},
+			kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"keywords":["kubernetes"],"excluded_keywords":["jobs","free"]}}}`}},
+		{"echo with another excluded list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","targeting":{"keywords":["kubernetes"],"excluded_keywords":["jobs"]}}}`}, read},
 		{"echo naming another ad group", kwtReply{http.StatusOK, `{"data":{"id":"t5_other"}}`}, read},
 	}
 	for _, tc := range cases {
@@ -260,12 +260,12 @@ func TestReddit_AddNegativeKeywords_MixedBatchKeepsAlreadyPresentWhenTheWriteFai
 		{"definite 400 on the PATCH", kwtReply{http.StatusBadRequest, `{"error":{"message":"secret upstream text"}}`}, read, model.KeywordOutcomeFailed, model.KeywordTargetingErrRejected},
 		{"5xx on the PATCH", kwtReply{http.StatusBadGateway, `{}`}, read, model.KeywordOutcomeUnconfirmed, ""},
 		{"429 on the PATCH", kwtReply{http.StatusTooManyRequests, `{}`}, read, model.KeywordOutcomeUnconfirmed, ""},
-		{"echo with another excluded list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"keywords":["kubernetes"],"excluded_keywords":["jobs"]}}}`}, read, model.KeywordOutcomeUnconfirmed, ""},
+		{"echo with another excluded list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","targeting":{"keywords":["kubernetes"],"excluded_keywords":["jobs"]}}}`}, read, model.KeywordOutcomeUnconfirmed, ""},
 		{"re-read finds no ad group", kwtReply{http.StatusOK, `{}`}, kwtReply{http.StatusNotFound, `{}`}, model.KeywordOutcomeUnconfirmed, ""},
 		{"re-read fails", kwtReply{http.StatusOK, `{}`}, kwtReply{http.StatusBadRequest, `{}`}, model.KeywordOutcomeUnconfirmed, ""},
 		{"re-read shows the keyword missing", kwtReply{http.StatusOK, `{}`}, read, model.KeywordOutcomeUnconfirmed, ""},
 		{"re-read shows another dimension moved", kwtReply{http.StatusOK, `{}`},
-			kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"keywords":["kubernetes"],"excluded_keywords":["jobs","free"]}}}`},
+			kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":{"geolocations":["GB"],"keywords":["kubernetes"],"excluded_keywords":["jobs","free"]}}}`},
 			model.KeywordOutcomeUnconfirmed, ""},
 	}
 	for _, tc := range cases {

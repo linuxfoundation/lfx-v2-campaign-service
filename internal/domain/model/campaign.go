@@ -95,6 +95,14 @@ type TargetingChange struct {
 	GeoTargets []string
 }
 
+// ScheduleChange is a request to change an existing campaign's END DATE on its ad platform: the
+// payload of the ScheduleWriter capability (#873). A REQUEST, never an observation. EndDate is a
+// YYYY-MM-DD calendar date; the campaign runs through the end of that day, UTC. The start is never
+// changed (LinkedIn's runSchedule.start is immutable).
+type ScheduleChange struct {
+	EndDate string
+}
+
 // Campaign is one platform's campaign, subordinate to a brief. A brief drives
 // many campaigns (one per platform), discriminated by Platform and sharing
 // BriefID. The row is updated in place (not recreated) when a brief changes
@@ -199,7 +207,9 @@ func SlotNameSuffix(base string, slotVersion int) string {
 // finds-or-reuses a campaign by name; HubSpot clones an email under the same name. Microsoft and
 // Google fold the slot version into their name suffix (SlotNameSuffix) — on Google into the
 // budget and campaign names (and the Search ad group's), so its DUPLICATE_NAME budget reuse and
-// its adoptExisting lookup key on the slot's own names. Reddit and Meta (cs-3) put a "#<n>" slot
+// its adoptExisting lookup key on the slot's own names. A convention-named Google campaign (#786)
+// carries no suffix; the slot is in its identity label instead, and slot 2 composing slot 1's name
+// is refused before any write rather than bound to slot 1. Reddit and Meta (cs-3) put a "#<n>" slot
 // token in their name's Targeting segment from slot 2 on (SlotNameToken); neither binds a
 // campaign by name on the dispatch path (Reddit never looks one up, and Meta's by-name lookup is
 // gated off). LinkedIn and X (cs-4) carry the same token, and their by-name reuse lookups
@@ -704,7 +714,8 @@ type CampaignMetrics struct {
 	// consumer publishes the total only through ReportedConversions. The cases that reach nil:
 	//
 	//   - ConversionsUnavailable: the channel reports no campaign-level conversion count at all
-	//     (X, Reddit, HubSpot — see the entries below; Meta unless its conversions read applies),
+	//     (X, HubSpot — see the entries below; Meta unless its conversions read applies; Reddit
+	//     unless its #857 conversions read applies),
 	//     or this account on it does not (LinkedIn when no returned element carried externalWebsiteConversions; Microsoft
 	//     when the ConversionsQualified column is missing or every cell is blank, typically no
 	//     Universal Event Tracking);
@@ -772,9 +783,10 @@ type CampaignMetrics struct {
 	//     conversion_sign_ups, and so on), each a JSON object rather than a count, and only
 	//     under the WEB_CONVERSION/MOBILE_CONVERSION metric groups. There is no single number to
 	//     read, and no recorded event to choose one by.
-	//   - Reddit's v3 reporting contract has no public documentation at all (see the banner
-	//     on reddit.GetCampaignMetrics), so a conversions field name here would be a guess
-	//     dressed as a measurement.
+	//   - Reddit reports conversions only per pixel event (CONVERSION_<EVENT>_CLICKS), so its
+	//     read counts one only for a campaign that recorded the event it was created toward, and
+	//     only while REDDIT_CONVERSIONS_METRICS_ENABLED is on (#857); every other Reddit read
+	//     arrives as nil.
 	//   - HubSpot stages marketing emails, whose statistics endpoint returns a counter
 	//     vocabulary with no conversion counter in it. An email send has no campaign-level
 	//     conversion concept to report.
@@ -844,6 +856,25 @@ type CampaignMetrics struct {
 	// any element omitted the metric — never a measured zero.
 	Leads         *int64
 	LeadFormOpens *int64
+	// Reach and Frequency are Reddit only (#868), and only while
+	// REDDIT_EXTENDED_METRICS_ENABLED is "true": Reddit's unique users who saw the ad and its own
+	// average number of times each of them saw it, over Window. Neither adds across report rows,
+	// so both are set only when the report was exactly one row for the campaign over the window;
+	// nil otherwise, on every other channel, and when Reddit sent null. Frequency is Reddit's
+	// figure, never derived from Impressions and Reach.
+	Reach     *int64
+	Frequency *float64
+	// EngagedClicks and the Video* counters are Reddit only (#868), under the same flag: engaged
+	// clicks (such as RSVPs), video starts, plays of at least 3 seconds, and plays reaching 25,
+	// 50, 75 and 100% of the video, each summed over the report rows. nil when any row omitted
+	// the value or sent null, and on every other channel — never a measured 0.
+	EngagedClicks          *int64
+	VideoStarted           *int64
+	VideoWatched3Seconds   *int64
+	VideoWatched25Percent  *int64
+	VideoWatched50Percent  *int64
+	VideoWatched75Percent  *int64
+	VideoWatched100Percent *int64
 	// Email carries the counters that only an email channel has, and is nil for every ad
 	// platform. It exists because the four fields above cannot express an email send
 	// without lying: delivery, bounces and unsubscribes have no ad-platform analogue at
@@ -1192,8 +1223,9 @@ const (
 	// ConversionsReported: a complete measurement; Conversions holds it (a 0 is a measured 0).
 	ConversionsReported ConversionsStatus = "reported"
 	// ConversionsUnavailable: the channel, or this account on it, does not report a
-	// campaign-level conversion count (X, Reddit, email; Meta without a recorded conversion event or
-	// with META_CONVERSIONS_METRICS_ENABLED off; LinkedIn when no returned element
+	// campaign-level conversion count (X, email; Meta without a recorded conversion event or
+	// with META_CONVERSIONS_METRICS_ENABLED off; Reddit likewise, with
+	// REDDIT_CONVERSIONS_METRICS_ENABLED (#857); LinkedIn when no returned element
 	// carried the metric; Microsoft without the ConversionsQualified column or with every cell
 	// blank). No total.
 	ConversionsUnavailable ConversionsStatus = "unavailable"

@@ -2788,7 +2788,8 @@ calls `DispatchFailureMessage(p, derr, preCreate)`, which says WHY without quoti
   anything was created" for a 4xx, or "answered HTTP n before anything was created (a retry
   may succeed)" for a 5xx or 429. The status may come from a read that preceded the create,
   so neither sentence says the create was refused. When the client also implements
-  `domain.UpstreamReasonCarrier` (Reddit's `apiError`, #703), the reason follows the status, as
+  `domain.UpstreamReasonCarrier` (Reddit's `apiError`, #703; Google Ads' `apiError` when the
+  body carried a policy refusal, #833), the reason follows the status, as
   `(HTTP n; <reason>)` on the 4xx sentence and `HTTP n (<reason>)` on the 5xx/429 one, only if
   `domain.UpstreamReason`'s shape check passes → the generic string.
 - The connection arms precede the refusal arm so that a chain carrying credential-derived text
@@ -2802,7 +2803,10 @@ fallback); its client errors still carry no `PreflightRefusal`. On the retained 
 the one provider that says more than "could not be confirmed": its `*apiError` implements
 `domain.UpstreamStatusCarrier` (see [internal/dispatch](internal-dispatch.md)), so the status
 sentence is reachable for it at all, and the dispatcher tags the failure with a create-outcome
-token that selects one of the five fixed sentences above.
+token that selects one of the five fixed sentences above. The `campaign_created_setup_incomplete` sentence
+alone also carries `; <reason>` when the chain implements `domain.UpstreamReasonCarrier` and
+`domain.UpstreamReason`'s shape check passes (#833): a Display ad Google refused on policy reads
+"…; Google Ads policy refused headline 2 [TOPIC]", field names and topic identifiers only.
 
 ### The survey delivery surface
 
@@ -2981,6 +2985,15 @@ found. `TargetingUpdateMarketingOpsInputs` names segment facets (`audienceMatchi
 `dynamicSegments`) in any clause or in exclude; any of them takes `requireGlobalMarketingOps`
 before the row is loaded (403/503). A credential-decrypt failure is logged against `credentialOwnerProject` with
 `requested_by_project_id` beside it and no error text, as the bid and budget handlers log it.
+
+**End-date update (#873).** `BriefService.UpdateCampaignSchedule` (`brief_schedule.go`, backing
+`PATCH .../campaigns/{id}/schedule`) is `UpdateCampaignTargeting`'s twin without a role check (it names
+no ad-account resource; the route's `campaign_manager` rule applies, as for budget and bid): If-Match,
+a non-empty `end_date`, toggleable or `created_degraded` rows only, claim,
+`Orchestrator.WriteCampaignSchedule` (optional `ScheduleWriter`, `ErrScheduleUnsupported` → 400, op
+`write_schedule`), then `ReplaceCampaign` with the `end_date` and snapshot the adapter recorded, on a
+copy. A refusal carrying `ScheduleRefusalReason()` answers with that sentence (400 for
+`ErrScheduleRejected`, 409 for `ErrScheduleUnwritable`); unconfirmed holds the claim for the cooldown.
 
 **Ad Strength (#768, `brief_ad_strength.go`).** `GetCampaignAdStrength` loads the
 (project, brief, campaign) row and refuses any platform but Google Ads with a 400 before the

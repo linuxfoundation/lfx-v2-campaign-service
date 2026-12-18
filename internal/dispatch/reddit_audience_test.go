@@ -60,7 +60,10 @@ func newRedditAudienceServer(t *testing.T) *redditAudienceServer {
 		if len(req.Data.Breakdowns) == 2 && req.Data.Breakdowns[0] == "CAMPAIGN_ID" {
 			key = strings.ToLower(req.Data.Breakdowns[1])
 		}
-		val := map[string]string{"gender": `"female"`, "country": `"US"`, "community": `"kubernetes"`, "keyword": `"service mesh"`}[key]
+		val := map[string]string{"gender": `"female"`, "country": `"US"`, "community": `"kubernetes"`, "keyword": `"service mesh"`, "placement": `"FEED"`, "region": `"CA"`, "dma": `"641"`, "interest": `"gaming_v2"`,
+			// Two days back (#878): inside last_30_days and last_7_days only — the windows the tests
+			// that use this stub read — whatever the wall clock.
+			"date": `"` + time.Now().UTC().AddDate(0, 0, -2).Format("2006-01-02") + `"`}[key]
 		_, _ = io.WriteString(w, `{"data":{"metrics":[{"campaign_id":"`+id+`","impressions":1000,"clicks":40,"spend":2500000,"`+key+`":`+val+`}]},"pagination":{}}`)
 	}))
 	t.Cleanup(s.api.Close)
@@ -102,7 +105,7 @@ func TestReddit_ReadRedditAudienceInsights_MapsBucketsOnTheBoundAccount(t *testi
 	s := newRedditAudienceServer(t)
 	d := s.dispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)})
 
-	ai, err := d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowThisMonth, redditScope("t3_c"))
+	ai, err := d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowThisMonth, redditScope("t3_c"), nil)
 	if err != nil {
 		t.Fatalf("ReadRedditAudienceInsights: %v", err)
 	}
@@ -169,7 +172,7 @@ func TestReddit_ReadRedditAudienceInsights_RefusedBeforeAnyRequest(t *testing.T)
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvRedditMetricsEnabled, "true")
 			s := newRedditAudienceServer(t)
-			ai, err := s.dispatcher(tc.repo).ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, tc.window, tc.scope)
+			ai, err := s.dispatcher(tc.repo).ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, tc.window, tc.scope, nil)
 			for _, w := range tc.want {
 				if !errors.Is(err, w) {
 					t.Errorf("error = %v, want it to wrap %v", err, w)
@@ -196,7 +199,7 @@ func TestReddit_ReadRedditAudienceInsights_GatedOffByDefault(t *testing.T) {
 			if err := d.AudienceEnabled(); !errors.Is(err, domain.ErrKeywordInsightsUnsupported) {
 				t.Errorf("AudienceEnabled = %v, want ErrKeywordInsightsUnsupported", err)
 			}
-			_, err := d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"))
+			_, err := d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"), nil)
 			if !errors.Is(err, domain.ErrKeywordInsightsUnsupported) {
 				t.Errorf("error = %v, want ErrKeywordInsightsUnsupported", err)
 			}
@@ -219,7 +222,7 @@ func TestReddit_ReadRedditAudienceInsights_AccountMismatchRefusesWholeRead(t *te
 			t.Setenv(constants.EnvRedditMetricsEnabled, "true")
 			s := newRedditAudienceServer(t)
 			_, err := s.dispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}).
-				ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, scope)
+				ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, scope, nil)
 			if !errors.Is(err, domain.ErrCampaignAccountMismatch) || errors.Is(err, domain.ErrCampaignProvenanceUnknown) || errors.Is(err, domain.ErrCampaignProvenanceMixed) {
 				t.Fatalf("error = %v, want ErrCampaignAccountMismatch alone", err)
 			}
@@ -243,7 +246,7 @@ func TestReddit_ReadRedditAudienceInsights_UnknownProvenanceRefusesWholeRead(t *
 			t.Setenv(constants.EnvRedditMetricsEnabled, "true")
 			s := newRedditAudienceServer(t)
 			_, err := s.dispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}).
-				ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, scope)
+				ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, scope, nil)
 			if !errors.Is(err, domain.ErrCampaignProvenanceUnknown) || !errors.Is(err, domain.ErrCampaignAccountMismatch) || errors.Is(err, domain.ErrCampaignProvenanceMixed) {
 				t.Fatalf("error = %v, want ErrCampaignProvenanceUnknown joined with ErrCampaignAccountMismatch, not mixed", err)
 			}
@@ -267,7 +270,7 @@ func TestReddit_ReadRedditAudienceInsights_ForeignAndUnknownReportsBoth(t *testi
 			t.Setenv(constants.EnvRedditMetricsEnabled, "true")
 			s := newRedditAudienceServer(t)
 			_, err := s.dispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}).
-				ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, scope)
+				ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, scope, nil)
 			for _, want := range []error{domain.ErrCampaignProvenanceMixed, domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch} {
 				if !errors.Is(err, want) {
 					t.Errorf("error = %v, want it to match %v", err, want)
@@ -285,7 +288,7 @@ func TestReddit_ReadRedditAudienceInsights_MatchingProvenanceReads(t *testing.T)
 	t.Setenv(constants.EnvRedditMetricsEnabled, "true")
 	s := newRedditAudienceServer(t)
 	if _, err := s.dispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}).
-		ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_a", "t3_b")); err != nil {
+		ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_a", "t3_b"), nil); err != nil {
 		t.Fatalf("ReadRedditAudienceInsights: %v", err)
 	}
 	s.mu.Lock()
@@ -306,7 +309,7 @@ func TestReddit_ReadRedditAudienceInsights_UpstreamFailureIsUnclassified(t *test
 	s := newRedditAudienceServer(t)
 	s.status = http.StatusForbidden
 	_, err := s.dispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}).
-		ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"))
+		ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"), nil)
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -328,7 +331,7 @@ func TestReddit_ReadRedditAudienceInsights_BudgetExhaustedIsUnclassified(t *test
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	ai, err := s.dispatcherWithBudget(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, reddit.NewReportBudgets(time.Minute, 100, 2)).
-		ReadRedditAudienceInsights(ctx, "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"))
+		ReadRedditAudienceInsights(ctx, "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"), nil)
 	if !errors.Is(err, reddit.ErrReportBudgetExhausted) || ai != nil {
 		t.Fatalf("got (%+v, %v), want ErrReportBudgetExhausted and no result", ai, err)
 	}

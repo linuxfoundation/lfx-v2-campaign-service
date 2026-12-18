@@ -58,6 +58,16 @@ var redditUngatedFields = map[string]bool{
 	"carouselCards": true,
 	// Sub-country geolocation ids (#549 gap 11) are Reddit's public geolocation taxonomy.
 	"subCountryGeoTargets": true,
+	// Sub-country exclusions (#865) are ids from the same public geolocation taxonomy.
+	"excludedSubCountryGeoTargets": true,
+	// allowComments (#852) is a setting of the post this service authors for the ad.
+	"allowComments": true,
+	// attributionWindow (#854) is the conversion attribution setting of the campaign itself.
+	"attributionWindow": true,
+	// displayUrl (#856) is a setting of the post this service authors for the ad.
+	"displayUrl": true,
+	// eventTrackers (#861) are measurement URLs on the ads this service creates.
+	"eventTrackers": true,
 }
 
 // TestEveryRedditConfigFieldIsClassifiedForTheMarketingOpsGate fails when a redditConfig field is

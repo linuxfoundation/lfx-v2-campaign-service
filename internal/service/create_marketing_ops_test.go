@@ -430,3 +430,20 @@ func TestMetaMarketingOpsInputs_CaseVariantThenNullLeadForm(t *testing.T) {
 		}
 	}
 }
+
+// TestMetaMarketingOpsInputs_PublisherBlockLists (#835): a non-empty
+// brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared Meta ad account,
+// so it is gated; the content filter levels name nothing and are not.
+func TestMetaMarketingOpsInputs_PublisherBlockLists(t *testing.T) {
+	for cfg, want := range map[string]string{
+		`{"metaConfig":{"brandSafety":{"excludedPublisherListIds":["111"]}}}`:                                     "brandSafety.excludedPublisherListIds",
+		`{"metaConfig":{"brandSafety":{"contentFilterLevels":["FEED_STRICT"]}}}`:                                  "",
+		`{"metaConfig":{"brandSafety":{"excludedPublisherListIds":[]}}}`:                                          "",
+		`{"metaConfig":{"brandSafety":null}}`:                                                                     "",
+		`{"metaConfig":{"targeting":{"customAudiences":["1"]},"brandSafety":{"excludedPublisherListIds":["2"]}}}`: "targeting.customAudiences,brandSafety.excludedPublisherListIds",
+	} {
+		if got := strings.Join(MetaMarketingOpsInputs(json.RawMessage(cfg)), ","); got != want {
+			t.Errorf("MetaMarketingOpsInputs(%s) = %q, want %q", cfg, got, want)
+		}
+	}
+}

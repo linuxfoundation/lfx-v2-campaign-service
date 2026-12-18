@@ -43,6 +43,8 @@ func TestLinkedIn_TargetAmountPreflight(t *testing.T) {
 		{"omitted strategy with a target", "true", `"bidding":{"targetAmount":17.88}`, ""},
 		{"explicit traffic with a target", "true", `"objective":"traffic",` + auto("17.88"), ""},
 		{"conversions automatic with a target", "true", `"objective":"conversions","conversions":["104012"],` + auto("10"), ""},
+		// #836: MAX_CLICK under ENGAGEMENT has not been checked with a target, so it is refused.
+		{"engagement with a target", "true", `"objective":"engagement",` + auto("10"), "not for lead generation, engagement or document ads"},
 		{"manual with a target", "true", `"bidding":{"strategy":"manual","bidAmount":4.5,"targetAmount":10}`, manualRefusal},
 		{"manual conversions with a target", "true", `"objective":"conversions","bidding":{"strategy":"manual","bidAmount":4.5,"targetAmount":10}`, manualRefusal},
 		{"zero", "true", auto("0"), "linkedInConfig.bidding: targetAmount: the target cost must be a finite number greater than zero"},

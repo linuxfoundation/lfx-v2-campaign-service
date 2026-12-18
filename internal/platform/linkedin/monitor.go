@@ -58,6 +58,10 @@ type AccountCampaignRow struct {
 	// FillCreativeCounts on an ACTIVE campaign (#693). nil when it was not read or could not be
 	// trusted: unknown, never zero.
 	CreativeCount *int
+	// CreativeReview is whether the campaign's creatives are serving and why not, read from the
+	// same finder response by FillCreativeCounts (#874). Set exactly when CreativeCount is set and
+	// above zero; nil otherwise.
+	CreativeReview *model.LinkedInCreativeReview
 	// PacingUnknown is set on a row whose budget names a currency when the campaign list's
 	// budgets disagree about the account's currency: which of them is in the spend's currency
 	// cannot be told, so none is paced (see budgetCurrencies).

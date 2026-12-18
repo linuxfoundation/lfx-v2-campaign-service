@@ -69,6 +69,11 @@ type TargetingUpdate struct {
 	EmployerExclusions []string
 	// LocaleAdded reports whether the update added the UpdateLocale clause.
 	LocaleAdded bool
+	// LocationFacet is the facet GeoURNs are sent under (#837): "" or FacetLocations, or
+	// FacetProfileLocations for a campaign created permanent-only. PrepareTargetingUpdate leaves
+	// it ""; the dispatcher sets it from the row's service-owned result blob, so an update keeps
+	// the create's choice. UpdateCampaignTargeting runs ValidateLocationFacet on it.
+	LocationFacet string
 }
 
 // PrepareTargetingUpdate validates an update and returns it ready to send. It makes no request,
@@ -163,7 +168,11 @@ func (c *Client) UpdateCampaignTargeting(ctx context.Context, campaignID string,
 	if err != nil {
 		return err
 	}
-	criteria, err := customTargetingCriteria(prepared.Targeting, prepared.GeoURNs, prepared.EmployerExclusions)
+	locationFacet, err := ValidateLocationFacet(u.LocationFacet)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrTargetingInvalid, err)
+	}
+	criteria, err := customTargetingCriteria(prepared.Targeting, prepared.GeoURNs, prepared.EmployerExclusions, locationFacet)
 	if err != nil {
 		return err
 	}

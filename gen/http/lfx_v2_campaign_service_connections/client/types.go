@@ -963,6 +963,32 @@ type ListMetaLeadFormsResponseBody struct {
 	FormCount *int `form:"form_count,omitempty" json:"form_count,omitempty" xml:"form_count,omitempty"`
 }
 
+// ListMetaPublisherBlockListsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body.
+type ListMetaPublisherBlockListsResponseBody struct {
+	// The Meta ad account the block lists were read from: the account a Meta
+	// create for this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// Every block list of the account, sorted by name (ignoring case), then id
+	BlockLists []*MetaPublisherBlockListResponseBody `form:"block_lists,omitempty" json:"block_lists,omitempty" xml:"block_lists,omitempty"`
+	// How many block lists are in `block_lists`
+	BlockListCount *int `form:"block_list_count,omitempty" json:"block_list_count,omitempty" xml:"block_list_count,omitempty"`
+}
+
+// ListMetaPixelsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body.
+type ListMetaPixelsResponseBody struct {
+	// The Meta ad account the pixels were read from: the account a Meta create for
+	// this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// Every pixel of the account, sorted by name (ignoring case), then id
+	Pixels []*MetaPixelResponseBody `form:"pixels,omitempty" json:"pixels,omitempty" xml:"pixels,omitempty"`
+	// How many pixels are in `pixels`
+	PixelCount *int `form:"pixel_count,omitempty" json:"pixel_count,omitempty" xml:"pixel_count,omitempty"`
+}
+
 // ListRedditAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body.
@@ -992,6 +1018,27 @@ type ListRedditAdsPixelsResponseBody struct {
 	PixelCount *int `form:"pixel_count,omitempty" json:"pixel_count,omitempty" xml:"pixel_count,omitempty"`
 	// True when Reddit still had more pages after the 10 this read follows; the
 	// list is then incomplete
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
+// SearchRedditAdsTargetingResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body.
+type SearchRedditAdsTargetingResponseBody struct {
+	// The type searched, as requested
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// The matches, de-duplicated by id, at most `limit`. Locations: regions, DMAs
+	// and the country whose name matched, in Reddit's order, then the cities
+	// Reddit matched; with no query, the country's listing in Reddit's order.
+	// Postal codes are never listed. Interests: sorted by name ignoring case, then
+	// id. Empty when nothing matches.
+	Options []*RedditAdsTargetingOptionResponseBody `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
+	// How many options are in `options`
+	OptionCount *int `form:"option_count,omitempty" json:"option_count,omitempty" xml:"option_count,omitempty"`
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
 }
 
@@ -1068,9 +1115,10 @@ type GetTwitterAdsAudienceResponseBody struct {
 	// Ordered by dimension (age, gender, platform), then impressions descending,
 	// then value.
 	Buckets []*TwitterAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount *int `form:"bucket_count,omitempty" json:"bucket_count,omitempty" xml:"bucket_count,omitempty"`
 	// ISO 4217 currency of the ad account that cost_micros is denominated in, as X
 	// reports it on the account. ABSENT when X was not contacted (the project has
@@ -1293,13 +1341,17 @@ type GetRedditAdsAudienceResponseBody struct {
 	// The reporting window these counters cover, as UTC days (the Reddit campaign
 	// metrics read's range for the same window)
 	Window *string `form:"window,omitempty" json:"window,omitempty" xml:"window,omitempty"`
-	// Every bucket across the three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension (gender, country, community), then impressions
-	// descending, then value (a value-less bucket last among equals).
+	// Every bucket across the requested breakdowns, discriminated by `dimension`.
+	// Ordered by dimension in the order the request named them (gender, country,
+	// community when `dimensions` is omitted), then impressions descending, then
+	// value (a value-less bucket last among equals); date buckets are a trend
+	// instead: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero.
 	Buckets []*RedditAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount *int `form:"bucket_count,omitempty" json:"bucket_count,omitempty" xml:"bucket_count,omitempty"`
 }
 
@@ -4993,6 +5045,132 @@ type ListMetaLeadFormsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListMetaPublisherBlockListsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListMetaPublisherBlockListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListMetaPublisherBlockListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListMetaPublisherBlockListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "NotFound" error.
+type ListMetaPublisherBlockListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListMetaPublisherBlockListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListMetaPublisherBlockListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "BadRequest" error.
+type ListMetaPixelsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ListMetaPixelsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ListMetaPixelsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "NotFound" error.
+type ListMetaPixelsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ListMetaPixelsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ListMetaPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ListRedditAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body for the
@@ -5113,6 +5291,66 @@ type ListRedditAdsPixelsPayloadTooLargeResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "list-reddit-ads-pixels"
 // endpoint HTTP response body for the "Unauthorized" error.
 type ListRedditAdsPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "BadRequest" error.
+type SearchRedditAdsTargetingBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type SearchRedditAdsTargetingServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "InternalServerError" error.
+type SearchRedditAdsTargetingInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "NotFound" error.
+type SearchRedditAdsTargetingNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type SearchRedditAdsTargetingPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "Unauthorized" error.
+type SearchRedditAdsTargetingUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -7927,6 +8165,28 @@ type MetaLeadFormResponseBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// MetaPublisherBlockListResponseBody is used to define fields on response body
+// types.
+type MetaPublisherBlockListResponseBody struct {
+	// The block list id, exactly what
+	// metaConfig.brandSafety.excludedPublisherListIds takes
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The block list's name. Not an identifier; empty when Meta sent none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+}
+
+// MetaPixelResponseBody is used to define fields on response body types.
+type MetaPixelResponseBody struct {
+	// The pixel id, exactly what metaConfig.pixelId takes
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The pixel's name in Events Manager. Not an identifier; empty when Meta sent
+	// none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// When the pixel last fired, in UTC. Absent when Meta reported none (a pixel
+	// that never fired).
+	LastFiredTime *string `form:"last_fired_time,omitempty" json:"last_fired_time,omitempty" xml:"last_fired_time,omitempty"`
+}
+
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
@@ -7961,6 +8221,29 @@ type RedditAdsPixelResponseBody struct {
 	// The Reddit business that owns the pixel, verbatim. Absent when Reddit sent
 	// none.
 	BusinessID *string `form:"business_id,omitempty" json:"business_id,omitempty" xml:"business_id,omitempty"`
+}
+
+// RedditAdsTargetingOptionResponseBody is used to define fields on response
+// body types.
+type RedditAdsTargetingOptionResponseBody struct {
+	// The option id, exactly what the create takes: for location, a geolocation id
+	// for redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a
+	// region US-CA, a city CA:6167865, a DMA 662), or, for a whole country, the
+	// ISO code geoTargets takes; for interest, an interest id for
+	// redditConfig.interests. Send it as-is.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Reddit's display name for the option. Not an identifier.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Location answers only: what the id is, read from its shape
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Location answers only: the ISO 3166-1 alpha-2 country the location is in
+	Country *string `form:"country,omitempty" json:"country,omitempty" xml:"country,omitempty"`
+	// Location answers only: Reddit's region code for the location (for the US,
+	// the state). Absent when Reddit sent none.
+	Region *string `form:"region,omitempty" json:"region,omitempty" xml:"region,omitempty"`
+	// Location answers only: the Nielsen DMA code Reddit gives the location.
+	// Absent when Reddit sent none.
+	Dma *int64 `form:"dma,omitempty" json:"dma,omitempty" xml:"dma,omitempty"`
 }
 
 // TwitterAdsCustomAudienceResponseBody is used to define fields on response
@@ -8232,14 +8515,25 @@ type MicrosoftAdsAudienceBucketResponseBody struct {
 // body types.
 type RedditAdsAudienceBucketResponseBody struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
-	// country (COUNTRY) or community (COMMUNITY, the subreddit)
+	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
+	// one bucket per UTC day of the window that Reddit reported delivery for,
+	// oldest first; days with no rows are absent, not zero)
 	Dimension *string `form:"dimension,omitempty" json:"dimension,omitempty" xml:"dimension,omitempty"`
-	// Reddit's breakdown value, verbatim (a gender, a country code or a subreddit
-	// name). ABSENT when Reddit reported an explicit null for this dimension:
-	// traffic Reddit did not attribute to any value, kept so the dimension's
-	// buckets still total its traffic. A value outside a conservative charset
-	// fails the read rather than being returned.
+	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
+	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
+	// an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT
+	// when Reddit reported an explicit null for this dimension: traffic Reddit did
+	// not attribute to any value, kept so the dimension's buckets still total its
+	// traffic (never for date: a row with no day fails the read). A value outside
+	// a conservative charset fails the read rather than being returned.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the
+	// row's `date`), on date buckets only — the same day as `value`, typed as a
+	// date. Always a real calendar day inside the window: a row whose day is
+	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
+	// ABSENT on every other dimension.
+	Date *string `form:"date,omitempty" json:"date,omitempty" xml:"date,omitempty"`
 	// Impressions over the window
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
 	// Clicks over the window
@@ -8464,6 +8758,16 @@ type AccountMonitorCampaignResponseBody struct {
 	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
 	// raises the HIGH "No ad creatives" action item.
 	CreativeCount *int `form:"creative_count,omitempty" json:"creative_count,omitempty" xml:"creative_count,omitempty"`
+	// LinkedIn Ads only (#874): whether the campaign's creatives are serving, and
+	// why not — LinkedIn's review status, rejection reasons and serving holds,
+	// read from the same creatives finder response as creative_count. Present
+	// exactly when creative_count is present and above 0; ABSENT otherwise (not
+	// read, never "serving"). An ACTIVE campaign whose serving_state is
+	// all_rejected or ads_held raises a HIGH action item (MED when every ad is
+	// only in review), ads_paused a MED one (naming any rejected, held or
+	// in-review ads beside the paused ones), and any other campaign with rejected
+	// ads a MED one.
+	CreativeReview *LinkedinCreativeReviewResponseBody `form:"creative_review,omitempty" json:"creative_review,omitempty" xml:"creative_review,omitempty"`
 	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
 	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
 	// campaign, including a campaign with no activity in the window — not a
@@ -8472,6 +8776,20 @@ type AccountMonitorCampaignResponseBody struct {
 	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only: how many of the campaign's ads Reddit's review rejected (ad
+	// effective_status REJECTED, #858). Read only where the deployment enables the
+	// ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not
+	// read or the read failed, never a measured 0.
+	AdsRejected *int `form:"ads_rejected,omitempty" json:"ads_rejected,omitempty" xml:"ads_rejected,omitempty"`
+	// Reddit Ads only: how many of the campaign's ads Reddit's review still holds
+	// (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as
+	// ads_rejected.
+	AdsPendingReview *int `form:"ads_pending_review,omitempty" json:"ads_pending_review,omitempty" xml:"ads_pending_review,omitempty"`
+	// Reddit Ads only: the distinct rejection_reason values of the campaign's
+	// rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is
+	// not an upper-case enum token is reported as OTHER. ABSENT when there are
+	// none or the read did not run.
+	AdRejectionReasons []string `form:"ad_rejection_reasons,omitempty" json:"ad_rejection_reasons,omitempty" xml:"ad_rejection_reasons,omitempty"`
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a
@@ -8503,6 +8821,85 @@ type AccountMonitorCampaignResponseBody struct {
 	// metrics.search_rank_lost_impression_share, the share of eligible impressions
 	// lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.
 	SearchRankLostImpressionShare *float64 `form:"search_rank_lost_impression_share,omitempty" json:"search_rank_lost_impression_share,omitempty" xml:"search_rank_lost_impression_share,omitempty"`
+}
+
+// LinkedinCreativeReviewResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeReviewResponseBody struct {
+	// What keeps the campaign's ads off LinkedIn, if anything, over its creatives
+	// that are not archived, first that applies: serving (at least one ad is
+	// serving), unknown (some ad's state could not be read), all_rejected
+	// (LinkedIn's review rejected every ad), ads_held (every ad is rejected, in
+	// review or held by LinkedIn), campaign_hold (an ad is held only by its
+	// campaign, group or account: a budget reached, a date, an audience too
+	// small), ads_paused (otherwise: the advertiser paused, left in draft or
+	// archived every ad LinkedIn would serve). all_rejected and ads_held tell a
+	// campaign LinkedIn will not serve apart from one whose ads are merely paused
+	// (ads_paused).
+	ServingState *string `form:"serving_state,omitempty" json:"serving_state,omitempty" xml:"serving_state,omitempty"`
+	// How many of the campaign's creatives are serving.
+	Serving *int `form:"serving,omitempty" json:"serving,omitempty" xml:"serving,omitempty"`
+	// How many are rejected by LinkedIn's review.
+	Rejected *int `form:"rejected,omitempty" json:"rejected,omitempty" xml:"rejected,omitempty"`
+	// How many are still in LinkedIn's review or processing.
+	InReview *int `form:"in_review,omitempty" json:"in_review,omitempty" xml:"in_review,omitempty"`
+	// How many LinkedIn holds for a reason of its own (a lead form, failed
+	// processing, content quality, a job posting).
+	Held *int `form:"held,omitempty" json:"held,omitempty" xml:"held,omitempty"`
+	// How many the advertiser paused or left in draft.
+	Paused *int `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
+	// How many are held only by their campaign, campaign group or account.
+	CampaignHold *int `form:"campaign_hold,omitempty" json:"campaign_hold,omitempty" xml:"campaign_hold,omitempty"`
+	// How many are archived, canceled or deleted; they do not decide serving_state.
+	Archived *int `form:"archived,omitempty" json:"archived,omitempty" xml:"archived,omitempty"`
+	// How many could not be classified.
+	Unknown *int `form:"unknown,omitempty" json:"unknown,omitempty" xml:"unknown,omitempty"`
+	// The creatives that are neither serving nor archived, rejected first, then
+	// held, in review, unknown, campaign_hold and paused, by id within each; at
+	// most 20.
+	Creatives []*LinkedinCreativeStatusResponseBody `form:"creatives,omitempty" json:"creatives,omitempty" xml:"creatives,omitempty"`
+	// True when more creatives than creatives lists were not serving. The counts
+	// still cover every one.
+	CreativesTruncated *bool `form:"creatives_truncated,omitempty" json:"creatives_truncated,omitempty" xml:"creatives_truncated,omitempty"`
+}
+
+// LinkedinCreativeStatusResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeStatusResponseBody struct {
+	// The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
+	CreativeID *string `form:"creative_id,omitempty" json:"creative_id,omitempty" xml:"creative_id,omitempty"`
+	// Why the creative is not serving, first that applies: rejected (LinkedIn's
+	// review rejected it), paused (the advertiser stopped it: the STOPPED hold, or
+	// intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW,
+	// or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD,
+	// PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD,
+	// JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or
+	// account holds it), unknown (isServing absent, or false with no reason this
+	// service can read).
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// review.status mapped to lower case; other for a value this service does not
+	// know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a
+	// response that omits it).
+	ReviewStatus *string `form:"review_status,omitempty" json:"review_status,omitempty" xml:"review_status,omitempty"`
+	// review.status as LinkedIn sent it. ABSENT when there was none, or it was not
+	// an enum token (upper-case letters, digits, underscores).
+	ReviewStatusRaw *string `form:"review_status_raw,omitempty" json:"review_status_raw,omitempty" xml:"review_status_raw,omitempty"`
+	// review.rejectionReasons as LinkedIn sent them (e.g. MISLEADING_CLAIMS), in
+	// LinkedIn's order, at most 25; a value that is not an enum token is dropped.
+	// ABSENT when there are none.
+	RejectionReasons []string `form:"rejection_reasons,omitempty" json:"rejection_reasons,omitempty" xml:"rejection_reasons,omitempty"`
+	// isServing as LinkedIn sent it. ABSENT when LinkedIn did not send it.
+	IsServing *bool `form:"is_serving,omitempty" json:"is_serving,omitempty" xml:"is_serving,omitempty"`
+	// servingHoldReasons mapped to lower case (UNDER_REVIEW -> under_review), or
+	// other for a value this service does not know, index for index with
+	// serving_hold_reasons_raw. At most 25.
+	ServingHoldReasons []string `form:"serving_hold_reasons,omitempty" json:"serving_hold_reasons,omitempty" xml:"serving_hold_reasons,omitempty"`
+	// servingHoldReasons as LinkedIn sent them, index for index with
+	// serving_hold_reasons; an empty string where the value was not an enum token.
+	ServingHoldReasonsRaw []string `form:"serving_hold_reasons_raw,omitempty" json:"serving_hold_reasons_raw,omitempty" xml:"serving_hold_reasons_raw,omitempty"`
+	// intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when
+	// LinkedIn did not send it or it was not an enum token.
+	IntendedStatus *string `form:"intended_status,omitempty" json:"intended_status,omitempty" xml:"intended_status,omitempty"`
 }
 
 // AccountMonitorActionItemResponseBody is used to define fields on response
@@ -14151,6 +14548,188 @@ func NewListMetaLeadFormsUnauthorized(body *ListMetaLeadFormsUnauthorizedRespons
 	return v
 }
 
+// NewListMetaPublisherBlockListsMetaPublisherBlockListsOK builds a
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint result from a HTTP "OK" response.
+func NewListMetaPublisherBlockListsMetaPublisherBlockListsOK(body *ListMetaPublisherBlockListsResponseBody) *lfxv2campaignserviceconnections.MetaPublisherBlockLists {
+	v := &lfxv2campaignserviceconnections.MetaPublisherBlockLists{
+		AccountID:      *body.AccountID,
+		BlockListCount: *body.BlockListCount,
+	}
+	v.BlockLists = make([]*lfxv2campaignserviceconnections.MetaPublisherBlockList, len(body.BlockLists))
+	for i, val := range body.BlockLists {
+		if val == nil {
+			v.BlockLists[i] = nil
+			continue
+		}
+		v.BlockLists[i] = unmarshalMetaPublisherBlockListResponseBodyToLfxv2campaignserviceconnectionsMetaPublisherBlockList(val)
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsBadRequest builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint BadRequest error.
+func NewListMetaPublisherBlockListsBadRequest(body *ListMetaPublisherBlockListsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint ServiceUnavailable error.
+func NewListMetaPublisherBlockListsServiceUnavailable(body *ListMetaPublisherBlockListsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsInternalServerError builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint InternalServerError error.
+func NewListMetaPublisherBlockListsInternalServerError(body *ListMetaPublisherBlockListsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsNotFound builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint NotFound error.
+func NewListMetaPublisherBlockListsNotFound(body *ListMetaPublisherBlockListsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint PayloadTooLarge error.
+func NewListMetaPublisherBlockListsPayloadTooLarge(body *ListMetaPublisherBlockListsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsUnauthorized builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint Unauthorized error.
+func NewListMetaPublisherBlockListsUnauthorized(body *ListMetaPublisherBlockListsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewListMetaPixelsMetaPixelsOK builds a "lfx-v2-campaign-service-connections"
+// service "list-meta-pixels" endpoint result from a HTTP "OK" response.
+func NewListMetaPixelsMetaPixelsOK(body *ListMetaPixelsResponseBody) *lfxv2campaignserviceconnections.MetaPixels {
+	v := &lfxv2campaignserviceconnections.MetaPixels{
+		AccountID:  *body.AccountID,
+		PixelCount: *body.PixelCount,
+	}
+	v.Pixels = make([]*lfxv2campaignserviceconnections.MetaPixel, len(body.Pixels))
+	for i, val := range body.Pixels {
+		if val == nil {
+			v.Pixels[i] = nil
+			continue
+		}
+		v.Pixels[i] = unmarshalMetaPixelResponseBodyToLfxv2campaignserviceconnectionsMetaPixel(val)
+	}
+
+	return v
+}
+
+// NewListMetaPixelsBadRequest builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint BadRequest error.
+func NewListMetaPixelsBadRequest(body *ListMetaPixelsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service list-meta-pixels endpoint
+// ServiceUnavailable error.
+func NewListMetaPixelsServiceUnavailable(body *ListMetaPixelsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsInternalServerError builds a
+// lfx-v2-campaign-service-connections service list-meta-pixels endpoint
+// InternalServerError error.
+func NewListMetaPixelsInternalServerError(body *ListMetaPixelsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsNotFound builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint NotFound error.
+func NewListMetaPixelsNotFound(body *ListMetaPixelsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service list-meta-pixels endpoint
+// PayloadTooLarge error.
+func NewListMetaPixelsPayloadTooLarge(body *ListMetaPixelsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsUnauthorized builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint Unauthorized error.
+func NewListMetaPixelsUnauthorized(body *ListMetaPixelsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewListRedditAdsCustomAudiencesRedditAdsCustomAudiencesOK builds a
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint result from a HTTP "OK" response.
@@ -14329,6 +14908,100 @@ func NewListRedditAdsPixelsPayloadTooLarge(body *ListRedditAdsPixelsPayloadTooLa
 // lfx-v2-campaign-service-connections service list-reddit-ads-pixels endpoint
 // Unauthorized error.
 func NewListRedditAdsPixelsUnauthorized(body *ListRedditAdsPixelsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingRedditAdsTargetingOptionsOK builds a
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint result from a HTTP "OK" response.
+func NewSearchRedditAdsTargetingRedditAdsTargetingOptionsOK(body *SearchRedditAdsTargetingResponseBody) *lfxv2campaignserviceconnections.RedditAdsTargetingOptions {
+	v := &lfxv2campaignserviceconnections.RedditAdsTargetingOptions{
+		Type:        *body.Type,
+		OptionCount: *body.OptionCount,
+		Truncated:   *body.Truncated,
+	}
+	v.Options = make([]*lfxv2campaignserviceconnections.RedditAdsTargetingOption, len(body.Options))
+	for i, val := range body.Options {
+		if val == nil {
+			v.Options[i] = nil
+			continue
+		}
+		v.Options[i] = unmarshalRedditAdsTargetingOptionResponseBodyToLfxv2campaignserviceconnectionsRedditAdsTargetingOption(val)
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingBadRequest builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint BadRequest error.
+func NewSearchRedditAdsTargetingBadRequest(body *SearchRedditAdsTargetingBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint ServiceUnavailable error.
+func NewSearchRedditAdsTargetingServiceUnavailable(body *SearchRedditAdsTargetingServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingInternalServerError builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint InternalServerError error.
+func NewSearchRedditAdsTargetingInternalServerError(body *SearchRedditAdsTargetingInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingNotFound builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint NotFound error.
+func NewSearchRedditAdsTargetingNotFound(body *SearchRedditAdsTargetingNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint PayloadTooLarge error.
+func NewSearchRedditAdsTargetingPayloadTooLarge(body *SearchRedditAdsTargetingPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingUnauthorized builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint Unauthorized error.
+func NewSearchRedditAdsTargetingUnauthorized(body *SearchRedditAdsTargetingUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
 	v := &lfxv2campaignserviceconnections.UnauthorizedError{
 		Code:    *body.Code,
 		Message: *body.Message,
@@ -19055,6 +19728,50 @@ func ValidateListMetaLeadFormsResponseBody(body *ListMetaLeadFormsResponseBody) 
 	return
 }
 
+// ValidateListMetaPublisherBlockListsResponseBody runs the validations defined
+// on ListMetaPublisherBlockListsResponseBody
+func ValidateListMetaPublisherBlockListsResponseBody(body *ListMetaPublisherBlockListsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.BlockLists == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("block_lists", "body"))
+	}
+	if body.BlockListCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("block_list_count", "body"))
+	}
+	for _, e := range body.BlockLists {
+		if e != nil {
+			if err2 := validateMetaPublisherBlockListResponseBody(e, "body.block_lists[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateListMetaPixelsResponseBody runs the validations defined on
+// ListMetaPixelsResponseBody
+func ValidateListMetaPixelsResponseBody(body *ListMetaPixelsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.Pixels == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pixels", "body"))
+	}
+	if body.PixelCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pixel_count", "body"))
+	}
+	for _, e := range body.Pixels {
+		if e != nil {
+			if err2 := validateMetaPixelResponseBody(e, "body.pixels[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateListRedditAdsCustomAudiencesResponseBody runs the validations
 // defined on ListRedditAdsCustomAudiencesResponseBody
 func ValidateListRedditAdsCustomAudiencesResponseBody(body *ListRedditAdsCustomAudiencesResponseBody) (err error) {
@@ -19098,6 +19815,36 @@ func ValidateListRedditAdsPixelsResponseBody(body *ListRedditAdsPixelsResponseBo
 	for _, e := range body.Pixels {
 		if e != nil {
 			if err2 := validateRedditAdsPixelResponseBody(e, "body.pixels[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingResponseBody runs the validations defined on
+// SearchRedditAdsTargetingResponseBody
+func ValidateSearchRedditAdsTargetingResponseBody(body *SearchRedditAdsTargetingResponseBody) (err error) {
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if body.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	if body.OptionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option_count", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.Type != nil {
+		if !(*body.Type == "location" || *body.Type == "interest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"location", "interest"}))
+		}
+	}
+	for _, e := range body.Options {
+		if e != nil {
+			if err2 := validateRedditAdsTargetingOptionResponseBody(e, "body.options[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -24286,6 +25033,152 @@ func ValidateListMetaLeadFormsUnauthorizedResponseBody(body *ListMetaLeadFormsUn
 	return
 }
 
+// ValidateListMetaPublisherBlockListsBadRequestResponseBody runs the
+// validations defined on ListMetaPublisherBlockListsBadRequestResponseBody
+func ValidateListMetaPublisherBlockListsBadRequestResponseBody(body *ListMetaPublisherBlockListsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsServiceUnavailableResponseBody runs the
+// validations defined on
+// ListMetaPublisherBlockListsServiceUnavailableResponseBody
+func ValidateListMetaPublisherBlockListsServiceUnavailableResponseBody(body *ListMetaPublisherBlockListsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsInternalServerErrorResponseBody runs the
+// validations defined on
+// ListMetaPublisherBlockListsInternalServerErrorResponseBody
+func ValidateListMetaPublisherBlockListsInternalServerErrorResponseBody(body *ListMetaPublisherBlockListsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsNotFoundResponseBody runs the validations
+// defined on ListMetaPublisherBlockListsNotFoundResponseBody
+func ValidateListMetaPublisherBlockListsNotFoundResponseBody(body *ListMetaPublisherBlockListsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsPayloadTooLargeResponseBody runs the
+// validations defined on ListMetaPublisherBlockListsPayloadTooLargeResponseBody
+func ValidateListMetaPublisherBlockListsPayloadTooLargeResponseBody(body *ListMetaPublisherBlockListsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsUnauthorizedResponseBody runs the
+// validations defined on ListMetaPublisherBlockListsUnauthorizedResponseBody
+func ValidateListMetaPublisherBlockListsUnauthorizedResponseBody(body *ListMetaPublisherBlockListsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsBadRequestResponseBody runs the validations defined on
+// ListMetaPixelsBadRequestResponseBody
+func ValidateListMetaPixelsBadRequestResponseBody(body *ListMetaPixelsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsServiceUnavailableResponseBody runs the validations
+// defined on ListMetaPixelsServiceUnavailableResponseBody
+func ValidateListMetaPixelsServiceUnavailableResponseBody(body *ListMetaPixelsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsInternalServerErrorResponseBody runs the validations
+// defined on ListMetaPixelsInternalServerErrorResponseBody
+func ValidateListMetaPixelsInternalServerErrorResponseBody(body *ListMetaPixelsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsNotFoundResponseBody runs the validations defined on
+// ListMetaPixelsNotFoundResponseBody
+func ValidateListMetaPixelsNotFoundResponseBody(body *ListMetaPixelsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsPayloadTooLargeResponseBody runs the validations
+// defined on ListMetaPixelsPayloadTooLargeResponseBody
+func ValidateListMetaPixelsPayloadTooLargeResponseBody(body *ListMetaPixelsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsUnauthorizedResponseBody runs the validations defined
+// on ListMetaPixelsUnauthorizedResponseBody
+func ValidateListMetaPixelsUnauthorizedResponseBody(body *ListMetaPixelsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateListRedditAdsCustomAudiencesBadRequestResponseBody runs the
 // validations defined on ListRedditAdsCustomAudiencesBadRequestResponseBody
 func ValidateListRedditAdsCustomAudiencesBadRequestResponseBody(body *ListRedditAdsCustomAudiencesBadRequestResponseBody) (err error) {
@@ -24424,6 +25317,79 @@ func ValidateListRedditAdsPixelsPayloadTooLargeResponseBody(body *ListRedditAdsP
 // ValidateListRedditAdsPixelsUnauthorizedResponseBody runs the validations
 // defined on ListRedditAdsPixelsUnauthorizedResponseBody
 func ValidateListRedditAdsPixelsUnauthorizedResponseBody(body *ListRedditAdsPixelsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingBadRequestResponseBody runs the validations
+// defined on SearchRedditAdsTargetingBadRequestResponseBody
+func ValidateSearchRedditAdsTargetingBadRequestResponseBody(body *SearchRedditAdsTargetingBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingServiceUnavailableResponseBody runs the
+// validations defined on SearchRedditAdsTargetingServiceUnavailableResponseBody
+func ValidateSearchRedditAdsTargetingServiceUnavailableResponseBody(body *SearchRedditAdsTargetingServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingInternalServerErrorResponseBody runs the
+// validations defined on
+// SearchRedditAdsTargetingInternalServerErrorResponseBody
+func ValidateSearchRedditAdsTargetingInternalServerErrorResponseBody(body *SearchRedditAdsTargetingInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingNotFoundResponseBody runs the validations
+// defined on SearchRedditAdsTargetingNotFoundResponseBody
+func ValidateSearchRedditAdsTargetingNotFoundResponseBody(body *SearchRedditAdsTargetingNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingPayloadTooLargeResponseBody runs the
+// validations defined on SearchRedditAdsTargetingPayloadTooLargeResponseBody
+func ValidateSearchRedditAdsTargetingPayloadTooLargeResponseBody(body *SearchRedditAdsTargetingPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingUnauthorizedResponseBody runs the
+// validations defined on SearchRedditAdsTargetingUnauthorizedResponseBody
+func ValidateSearchRedditAdsTargetingUnauthorizedResponseBody(body *SearchRedditAdsTargetingUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
@@ -27992,6 +28958,59 @@ func validateMetaLeadFormResponseBody(body *MetaLeadFormResponseBody, path strin
 	return
 }
 
+// ValidateMetaPublisherBlockListResponseBody runs the validations defined on
+// meta-publisher-block-list
+func ValidateMetaPublisherBlockListResponseBody(body *MetaPublisherBlockListResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	return
+}
+
+// validateMetaPublisherBlockListResponseBody checks meta-publisher-block-list
+// and reports errors using the path supplied by its caller
+func validateMetaPublisherBlockListResponseBody(body *MetaPublisherBlockListResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	return
+}
+
+// ValidateMetaPixelResponseBody runs the validations defined on meta-pixel
+func ValidateMetaPixelResponseBody(body *MetaPixelResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.LastFiredTime != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.last_fired_time", *body.LastFiredTime, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateMetaPixelResponseBody checks meta-pixel and reports errors using the
+// path supplied by its caller
+func validateMetaPixelResponseBody(body *MetaPixelResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.LastFiredTime != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".last_fired_time", *body.LastFiredTime, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateRedditAdsCustomAudienceResponseBody runs the validations defined on
 // reddit-ads-custom-audience
 func ValidateRedditAdsCustomAudienceResponseBody(body *RedditAdsCustomAudienceResponseBody) (err error) {
@@ -28067,6 +29086,41 @@ func validateRedditAdsPixelResponseBody(body *RedditAdsPixelResponseBody, path s
 	}
 	if body.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[A-Za-z0-9_]{1,64}$"))
+	}
+	return
+}
+
+// ValidateRedditAdsTargetingOptionResponseBody runs the validations defined on
+// reddit-ads-targeting-option
+func ValidateRedditAdsTargetingOptionResponseBody(body *RedditAdsTargetingOptionResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "country" || *body.Kind == "region" || *body.Kind == "dma" || *body.Kind == "city") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"country", "region", "dma", "city"}))
+		}
+	}
+	return
+}
+
+// validateRedditAdsTargetingOptionResponseBody checks
+// reddit-ads-targeting-option and reports errors using the path supplied by
+// its caller
+func validateRedditAdsTargetingOptionResponseBody(body *RedditAdsTargetingOptionResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "country" || *body.Kind == "region" || *body.Kind == "dma" || *body.Kind == "city") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"country", "region", "dma", "city"}))
+		}
 	}
 	return
 }
@@ -28693,8 +29747,8 @@ func ValidateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", "body"))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"gender", "country", "community"}))
+		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest" || *body.Dimension == "date") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date"}))
 		}
 	}
 	if body.Value != nil {
@@ -28702,6 +29756,9 @@ func ValidateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		if utf8.RuneCountInString(*body.Value) > 64 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.value", *body.Value, utf8.RuneCountInString(*body.Value), 64, false))
 		}
+	}
+	if body.Date != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.date", *body.Date, goa.FormatDate))
 	}
 	return
 }
@@ -28726,8 +29783,8 @@ func validateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", path))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"gender", "country", "community"}))
+		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest" || *body.Dimension == "date") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date"}))
 		}
 	}
 	if body.Value != nil {
@@ -28735,6 +29792,9 @@ func validateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		if utf8.RuneCountInString(*body.Value) > 64 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".value", *body.Value, utf8.RuneCountInString(*body.Value), 64, false))
 		}
+	}
+	if body.Date != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".date", *body.Date, goa.FormatDate))
 	}
 	return
 }
@@ -29034,6 +30094,11 @@ func ValidateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.creative_count", *body.CreativeCount, 0, true))
 		}
 	}
+	if body.CreativeReview != nil {
+		if err2 := validateLinkedinCreativeReviewResponseBody(body.CreativeReview, "body.creative_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Leads != nil {
 		if *body.Leads < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.leads", *body.Leads, 0, true))
@@ -29042,6 +30107,16 @@ func ValidateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.AdsRejected != nil {
+		if *body.AdsRejected < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ads_rejected", *body.AdsRejected, 0, true))
+		}
+	}
+	if body.AdsPendingReview != nil {
+		if *body.AdsPendingReview < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ads_pending_review", *body.AdsPendingReview, 0, true))
 		}
 	}
 	if body.PrimaryStatus != nil {
@@ -29137,6 +30212,11 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".creative_count", *body.CreativeCount, 0, true))
 		}
 	}
+	if body.CreativeReview != nil {
+		if err2 := validateLinkedinCreativeReviewResponseBody(body.CreativeReview, path+".creative_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Leads != nil {
 		if *body.Leads < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".leads", *body.Leads, 0, true))
@@ -29145,6 +30225,16 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.AdsRejected != nil {
+		if *body.AdsRejected < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".ads_rejected", *body.AdsRejected, 0, true))
+		}
+	}
+	if body.AdsPendingReview != nil {
+		if *body.AdsPendingReview < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".ads_pending_review", *body.AdsPendingReview, 0, true))
 		}
 	}
 	if body.PrimaryStatus != nil {
@@ -29174,6 +30264,226 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 		}
 		if *body.SearchRankLostImpressionShare > 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".search_rank_lost_impression_share", *body.SearchRankLostImpressionShare, 1, false))
+		}
+	}
+	return
+}
+
+// ValidateLinkedinCreativeReviewResponseBody runs the validations defined on
+// linkedin-creative-review
+func ValidateLinkedinCreativeReviewResponseBody(body *LinkedinCreativeReviewResponseBody) (err error) {
+	if body.ServingState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving_state", "body"))
+	}
+	if body.Serving == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving", "body"))
+	}
+	if body.Rejected == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rejected", "body"))
+	}
+	if body.InReview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_review", "body"))
+	}
+	if body.Held == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("held", "body"))
+	}
+	if body.Paused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
+	}
+	if body.CampaignHold == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_hold", "body"))
+	}
+	if body.Archived == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("archived", "body"))
+	}
+	if body.Unknown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unknown", "body"))
+	}
+	if body.CreativesTruncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creatives_truncated", "body"))
+	}
+	if body.ServingState != nil {
+		if !(*body.ServingState == "serving" || *body.ServingState == "all_rejected" || *body.ServingState == "ads_held" || *body.ServingState == "ads_paused" || *body.ServingState == "campaign_hold" || *body.ServingState == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.serving_state", *body.ServingState, []any{"serving", "all_rejected", "ads_held", "ads_paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.Serving != nil {
+		if *body.Serving < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.serving", *body.Serving, 0, true))
+		}
+	}
+	if body.Rejected != nil {
+		if *body.Rejected < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.rejected", *body.Rejected, 0, true))
+		}
+	}
+	if body.InReview != nil {
+		if *body.InReview < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.in_review", *body.InReview, 0, true))
+		}
+	}
+	if body.Held != nil {
+		if *body.Held < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.held", *body.Held, 0, true))
+		}
+	}
+	if body.Paused != nil {
+		if *body.Paused < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.paused", *body.Paused, 0, true))
+		}
+	}
+	if body.CampaignHold != nil {
+		if *body.CampaignHold < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.campaign_hold", *body.CampaignHold, 0, true))
+		}
+	}
+	if body.Archived != nil {
+		if *body.Archived < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.archived", *body.Archived, 0, true))
+		}
+	}
+	if body.Unknown != nil {
+		if *body.Unknown < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.unknown", *body.Unknown, 0, true))
+		}
+	}
+	for _, e := range body.Creatives {
+		if e != nil {
+			if err2 := validateLinkedinCreativeStatusResponseBody(e, "body.creatives[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateLinkedinCreativeReviewResponseBody checks linkedin-creative-review
+// and reports errors using the path supplied by its caller
+func validateLinkedinCreativeReviewResponseBody(body *LinkedinCreativeReviewResponseBody, path string) (err error) {
+	if body.ServingState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving_state", path))
+	}
+	if body.Serving == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving", path))
+	}
+	if body.Rejected == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rejected", path))
+	}
+	if body.InReview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_review", path))
+	}
+	if body.Held == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("held", path))
+	}
+	if body.Paused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paused", path))
+	}
+	if body.CampaignHold == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_hold", path))
+	}
+	if body.Archived == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("archived", path))
+	}
+	if body.Unknown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unknown", path))
+	}
+	if body.CreativesTruncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creatives_truncated", path))
+	}
+	if body.ServingState != nil {
+		if !(*body.ServingState == "serving" || *body.ServingState == "all_rejected" || *body.ServingState == "ads_held" || *body.ServingState == "ads_paused" || *body.ServingState == "campaign_hold" || *body.ServingState == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".serving_state", *body.ServingState, []any{"serving", "all_rejected", "ads_held", "ads_paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.Serving != nil {
+		if *body.Serving < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".serving", *body.Serving, 0, true))
+		}
+	}
+	if body.Rejected != nil {
+		if *body.Rejected < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".rejected", *body.Rejected, 0, true))
+		}
+	}
+	if body.InReview != nil {
+		if *body.InReview < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".in_review", *body.InReview, 0, true))
+		}
+	}
+	if body.Held != nil {
+		if *body.Held < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".held", *body.Held, 0, true))
+		}
+	}
+	if body.Paused != nil {
+		if *body.Paused < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".paused", *body.Paused, 0, true))
+		}
+	}
+	if body.CampaignHold != nil {
+		if *body.CampaignHold < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".campaign_hold", *body.CampaignHold, 0, true))
+		}
+	}
+	if body.Archived != nil {
+		if *body.Archived < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".archived", *body.Archived, 0, true))
+		}
+	}
+	if body.Unknown != nil {
+		if *body.Unknown < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".unknown", *body.Unknown, 0, true))
+		}
+	}
+	for _, e := range body.Creatives {
+		if e != nil {
+			if err2 := validateLinkedinCreativeStatusResponseBody(e, path+".creatives[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateLinkedinCreativeStatusResponseBody runs the validations defined on
+// linkedin-creative-status
+func ValidateLinkedinCreativeStatusResponseBody(body *LinkedinCreativeStatusResponseBody) (err error) {
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "rejected" || *body.State == "in_review" || *body.State == "held" || *body.State == "paused" || *body.State == "campaign_hold" || *body.State == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"rejected", "in_review", "held", "paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.ReviewStatus != nil {
+		if !(*body.ReviewStatus == "pending" || *body.ReviewStatus == "approved" || *body.ReviewStatus == "rejected" || *body.ReviewStatus == "needs_review" || *body.ReviewStatus == "other") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_status", *body.ReviewStatus, []any{"pending", "approved", "rejected", "needs_review", "other"}))
+		}
+	}
+	return
+}
+
+// validateLinkedinCreativeStatusResponseBody checks linkedin-creative-status
+// and reports errors using the path supplied by its caller
+func validateLinkedinCreativeStatusResponseBody(body *LinkedinCreativeStatusResponseBody, path string) (err error) {
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "rejected" || *body.State == "in_review" || *body.State == "held" || *body.State == "paused" || *body.State == "campaign_hold" || *body.State == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"rejected", "in_review", "held", "paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.ReviewStatus != nil {
+		if !(*body.ReviewStatus == "pending" || *body.ReviewStatus == "approved" || *body.ReviewStatus == "rejected" || *body.ReviewStatus == "needs_review" || *body.ReviewStatus == "other") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".review_status", *body.ReviewStatus, []any{"pending", "approved", "rejected", "needs_review", "other"}))
 		}
 	}
 	return

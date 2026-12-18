@@ -53,9 +53,23 @@ type googleAdsCreds struct {
 // googleads.Keyword; kept as a separate JSON-tagged type here rather than importing
 // googleads' struct directly, mirroring how the rest of this file keeps the wire
 // shape and the platform client's Go type independently named.
+//
+// CPCBid is the keyword's own manual max CPC (G8, #869), in whole units of the ad account's
+// currency like googleAdsConfig.CPCBid; absent or 0 bids the ad group's bid, as every keyword
+// did before. The type is shared with the negative-keyword lists, where the client refuses a
+// bid rather than dropping it.
 type googleAdsKeywordConfig struct {
-	Text      string `json:"text"`
-	MatchType string `json:"matchType"`
+	Text      string  `json:"text"`
+	MatchType string  `json:"matchType"`
+	CPCBid    float64 `json:"cpcBid"`
+}
+
+// googleAdsTextPinConfig pins one responsive search ad line (G11, #869): text names the line
+// by its exact trimmed text, pinnedField is HEADLINE_1..3 or DESCRIPTION_1..2. Maps 1:1 to
+// googleads.TextPin, whose preflight judges it.
+type googleAdsTextPinConfig struct {
+	Text        string `json:"text"`
+	PinnedField string `json:"pinnedField"`
 }
 
 // The wire shapes for the targeting, extension and ad-group inputs the Search path
@@ -201,11 +215,15 @@ type googleAdsLeadFormConfig struct {
 // optional in exactly the way the campaign-level headlines/descriptions are — the
 // client pads missing slots to Google's minimums. path1/path2 are the ad's display
 // paths (#473); an ad that sets neither takes the campaign-level pair.
+//
+// headlinePins/descriptionPins pin this ad's own lines (G11); see googleAdsConfig.HeadlinePins.
 type googleAdsAdConfig struct {
-	Headlines    []string `json:"headlines"`
-	Descriptions []string `json:"descriptions"`
-	Path1        string   `json:"path1"`
-	Path2        string   `json:"path2"`
+	Headlines       []string                 `json:"headlines"`
+	Descriptions    []string                 `json:"descriptions"`
+	Path1           string                   `json:"path1"`
+	Path2           string                   `json:"path2"`
+	HeadlinePins    []googleAdsTextPinConfig `json:"headlinePins"`
+	DescriptionPins []googleAdsTextPinConfig `json:"descriptionPins"`
 }
 
 // googleAdsAdGroupConfig is one ad group: a theme, the keywords that express it, and
@@ -251,9 +269,11 @@ const googleAdsShortIDLen = 12
 // googleAdsNameSuffix is the unique, deterministic tail of a Google campaign's names. With the
 // caller's convention name (googleads.HasNameBase, the same test ComposeName applies) it is the brief
 // id's first twelve hex characters, plus the channel for any channel but Search, so two channels of
-// one brief never share a campaign name whatever text the caller sent; without it, the full brief id,
+// one brief never share a budget name whatever text the caller sent; without it, the full brief id,
 // so every campaign named before #697 keeps its exact names. The slot version is folded in either way
-// (model.SlotNameSuffix).
+// (model.SlotNameSuffix). Since #786 a convention-named campaign's OWN name drops it (identity is the
+// label, googleAdsIdentityLabel), while its budget and ad groups keep it, and the client still looks
+// up the pre-#786 `<name> | <suffix>` so a retry of an older row finds its campaign.
 func googleAdsNameSuffix(campaignName, briefID, channel string, slotVersion int) string {
 	if !googleads.HasNameBase(campaignName) {
 		return model.SlotNameSuffix(briefID, slotVersion)
@@ -268,6 +288,24 @@ func googleAdsNameSuffix(campaignName, briefID, channel string, slotVersion int)
 		short += "-" + c
 	}
 	return model.SlotNameSuffix(short, slotVersion)
+}
+
+// googleAdsIdentityLabel is the Google Ads label naming a convention-named campaign's brief,
+// channel and slot (#786): `lfx:<brief-id>:<channel>:<slot>`, with the channel normalised as
+// Dispatch normalises it (absent means search) and the slot as model.NormalizeSlotVersion does.
+// "" without a convention name: legacy-named campaigns keep the brief id in their name and carry
+// no label. "" too while GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED is not "true": with no label the
+// client composes the suffixed `<campaignName> | <suffix>` name and looks it up by name alone,
+// exactly as before #786.
+func googleAdsIdentityLabel(campaignName, briefID, channel string, slotVersion int) string {
+	if !googleads.HasNameBase(campaignName) || !googleAdsCleanCampaignNamesEnabled() {
+		return ""
+	}
+	c := strings.ToLower(strings.TrimSpace(channel))
+	if c == "" {
+		c = googleAdsChannelSearch
+	}
+	return fmt.Sprintf("lfx:%s:%s:%d", briefID, c, model.NormalizeSlotVersion(slotVersion))
 }
 
 // googleAdsConfig is the per-platform campaign config the caller passes for Google Ads
@@ -301,15 +339,23 @@ type googleAdsConfig struct {
 	// CampaignName is the caller's name for the campaign in the marketing convention (#697),
 	// `Events | <event> | <region> | <objective> | <targeting> | <ad format> | <foundation> |
 	// <funnel>`, which self-serve composes and shows before Create. Optional: absent or blank keeps
-	// the `LFX | <kind> | <project> | <event>` names. The brief id is appended either way, so the
-	// names stay unique per account: the full id without a name, and with one its first 12 hex
-	// characters plus the channel off Search (see googleAdsNameSuffix).
+	// the `LFX | <kind> | <project> | <event>` names, which carry the full brief id. With one, the
+	// campaign is named exactly this (#786: 8 segments, no suffix) and carries the identity label
+	// googleAdsIdentityLabel instead; its budget and ad group names keep the short-id suffix
+	// (googleAdsNameSuffix). A name already held by a campaign that is not this brief and slot's
+	// own is refused before any write, so two campaigns of one event need names that differ.
 	CampaignName string `json:"campaignName"`
 	// Headlines/Descriptions are optional Responsive Search Ad copy overrides (GA-3b).
 	// Left nil/empty, the client composes deterministic placeholder copy from the
 	// brief's EventName/Project (see googleads.composeAdCopy).
 	Headlines    []string `json:"headlines"`
 	Descriptions []string `json:"descriptions"`
+	// HeadlinePins/DescriptionPins are optional pins of that copy's lines to positions of the
+	// responsive search ad (G11, #869), sent as each AdTextAsset's pinnedField. SEARCH ONLY,
+	// refused on every other channel. Absent, no line is pinned, as before. See
+	// googleads.CampaignInput.HeadlinePins.
+	HeadlinePins    []googleAdsTextPinConfig `json:"headlinePins"`
+	DescriptionPins []googleAdsTextPinConfig `json:"descriptionPins"`
 	// Path1/Path2 are the responsive search ad's optional display paths (#473), each at
 	// most 15 display-width units, path2 only with path1. SEARCH ONLY, refused on every
 	// other channel. See googleads.CampaignInput.Path1.
@@ -520,8 +566,9 @@ type googleAdsConfig struct {
 	// Languages are the languages the campaign serves in, as ISO 639-1 codes (EN, DE,
 	// JA) or raw numeric language constant ids. All FIVE slices below — Languages,
 	// AdSchedules, DeviceBidModifiers, ExcludedAgeRanges and ExcludedGenders — are
-	// campaign-level criteria everywhere but "demand-gen" languages, and the channels
-	// differ: "demand-gen" takes Languages on its AD GROUP (#459) and AdSchedules and
+	// campaign-level criteria everywhere but "demand-gen" languages and "display"
+	// demographic exclusions, and the channels differ: "display" puts ExcludedAgeRanges
+	// and ExcludedGenders on every AD GROUP as negative criteria (#829); "demand-gen" takes Languages on its AD GROUP (#459) and AdSchedules and
 	// DeviceBidModifiers at the campaign level (#474) — a schedule without a bidModifier,
 	// a device only with bidModifier 0 — and refuses the two demographic exclusions,
 	// which belong inside the Audience demandGenAudience references; "performance-max"
@@ -694,6 +741,16 @@ type googleAdsConfig struct {
 	// googleAdsDemographicTargetingEnabled). The other refusals are the client's preflight's;
 	// see googleads.validateDisplayDemographics.
 	DisplayDemographics *googleAdsDisplayDemographicsConfig `json:"displayDemographics"`
+	// DisplayOptimizedTargeting, when true, sends optimizedTargetingEnabled true on every
+	// Display ad group (#830). Absent or false sends nothing, as before (a read-back of three
+	// LFX Display ad groups showed it off). DISPLAY ONLY for true. No deployment flag: the
+	// default payload is unchanged, and true is a shape only a caller who asks for it sends.
+	// See googleads.CampaignInput.DisplayOptimizedTargeting.
+	DisplayOptimizedTargeting bool `json:"displayOptimizedTargeting"`
+	// PerformanceMaxFinalURLExpansion opts a Performance Max create IN to final-URL expansion
+	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
+	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
+	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the campaign. SEARCH ONLY, refused on every other channel. Its two image
 	// lists take the same ImageRef entries as the creatives above, so they are resolved,
@@ -853,6 +910,13 @@ func googleAdsDemandGenAdGroupAudiencesSet(cfg googleAdsConfig) string {
 // public domains, not account resources. Neither names an account-owned segment.
 func googleAdsDisplayAudiencesEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayAudiencesEnabled) == "true"
+}
+
+// googleAdsCleanCampaignNamesEnabled reports whether this deployment opted in to #786's clean
+// campaign names with label identity (constants.EnvGoogleAdsCleanCampaignNamesEnabled). Only
+// the exact value "true" enables it; anything else keeps the suffixed names.
+func googleAdsCleanCampaignNamesEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled) == "true"
 }
 
 // googleAdsPMaxAudienceSignalEnabled reports whether this deployment opted in to
@@ -1154,6 +1218,8 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		RegistrationURL:  bf.RegistrationURL,
 		Headlines:        cfg.Headlines,
 		Descriptions:     cfg.Descriptions,
+		HeadlinePins:     googleAdsTextPins(cfg.HeadlinePins),
+		DescriptionPins:  googleAdsTextPins(cfg.DescriptionPins),
 		Path1:            cfg.Path1,
 		Path2:            cfg.Path2,
 		Keywords:         googleAdsKeywords(cfg.Keywords),
@@ -1218,6 +1284,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// preflight's (displaySingleGroupName).
 		DisplayAdGroupName:  cfg.DisplayAdGroupName,
 		DisplayDemographics: googleAdsDisplayDemographics(cfg.DisplayDemographics),
+		// Mapped verbatim; the channel fences are the client's preflight's
+		// (validateGoogleChannelSettings).
+		DisplayOptimizedTargeting:       cfg.DisplayOptimizedTargeting,
+		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,
@@ -1267,6 +1337,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// never re-sent (isReusableCampaign), so a base edited between two attempts can only follow
 		// a create that failed cleanly, and at worst leaves that attempt's unused budget behind.
 		NameBase: cfg.CampaignName,
+		// The campaign's identity once its name is the convention name alone (#786): which brief,
+		// channel and slot it belongs to, as a Google Ads label. Composed from the brief and the
+		// claimed row's slot, never the request's text, so a retry composes the same label.
+		IdentityLabel: googleAdsIdentityLabel(cfg.CampaignName, brief.ID, cfg.Channel, model.DispatchSlotVersion(ctx)),
 		// The funnel-stage token and tactic of a LABELLED campaign, read from the claimed
 		// row's stored labels (model.DispatchLabels), never from the request: a retry of that
 		// row composes the same names, and an unlabelled (legacy) row composes the names it
@@ -1342,7 +1416,6 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	if err := client.ValidateCampaignInputKind(campaignKind, in); err != nil {
 		return nil, notCreated(err)
 	}
-	campaignName := googleads.ComposeName(campaignKind, in)
 	// Adoption is OPT-IN (see googleAdsConfig.AdoptExisting for why the default must be
 	// off). When asked for: ComposeName is deterministic in the brief (and in the request's
 	// campaignName, #697), so the caller is
@@ -1353,14 +1426,17 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	// customer), so the lookup never reduces an unverifiable response to a clean
 	// "not found".
 	if cfg.AdoptExisting {
-		adoptID, adoptErr := client.FindCampaignByName(ctx, campaignName)
+		// FindOwnCampaign is FindCampaignByName for a legacy name. For a convention name (#786) it
+		// finds this brief and slot's own campaign by its identity label (or its pre-#786
+		// suffixed name), and refuses a name held by any other campaign rather than adopt it.
+		adoptID, adoptName, adoptErr := client.FindOwnCampaign(ctx, campaignKind, in)
 		if adoptErr != nil {
 			// notCreated: nothing was created upstream, so the orchestrator releases the
-			// claim. FindCampaignByName already wraps with its own context.
+			// claim. FindOwnCampaign already wraps with its own context.
 			return nil, notCreated(adoptErr)
 		}
 		if adoptID != "" {
-			return campaignFromGoogleAdsAdoption(ctx, adoptID, campaignName, accountID, res.label, cfg), nil
+			return campaignFromGoogleAdsAdoption(ctx, adoptID, adoptName, accountID, res.label, cfg), nil
 		}
 	}
 	// The GA client's contract (mirrors reddit/meta/twitter): (nil, err) ONLY when
@@ -1495,7 +1571,20 @@ func googleAdsKeywords(in []googleAdsKeywordConfig) []googleads.Keyword {
 	}
 	out := make([]googleads.Keyword, len(in))
 	for i, kw := range in {
-		out[i] = googleads.Keyword{Text: kw.Text, MatchType: kw.MatchType}
+		out[i] = googleads.Keyword{Text: kw.Text, MatchType: kw.MatchType, CPCBid: kw.CPCBid}
+	}
+	return out
+}
+
+// googleAdsTextPins maps the wire-shaped pins to the client's; nil for none, so an omitted
+// field stays nil end to end.
+func googleAdsTextPins(in []googleAdsTextPinConfig) []googleads.TextPin {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]googleads.TextPin, len(in))
+	for i, p := range in {
+		out[i] = googleads.TextPin{Text: p.Text, PinnedField: p.PinnedField}
 	}
 	return out
 }
@@ -1854,7 +1943,10 @@ func googleAdsAds(in []googleAdsAdConfig) []googleads.AdSpec {
 	}
 	out := make([]googleads.AdSpec, len(in))
 	for i, a := range in {
-		out[i] = googleads.AdSpec{Headlines: a.Headlines, Descriptions: a.Descriptions, Path1: a.Path1, Path2: a.Path2}
+		out[i] = googleads.AdSpec{
+			Headlines: a.Headlines, Descriptions: a.Descriptions, Path1: a.Path1, Path2: a.Path2,
+			HeadlinePins: googleAdsTextPins(a.HeadlinePins), DescriptionPins: googleAdsTextPins(a.DescriptionPins),
+		}
 	}
 	return out
 }

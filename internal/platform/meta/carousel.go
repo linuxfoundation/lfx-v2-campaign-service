@@ -172,6 +172,8 @@ func (c *Client) createCarouselAd(ctx context.Context, in CampaignInput, adSetID
 	if in.InstagramUserID != "" {
 		creativeBody["instagram_user_id"] = in.InstagramUserID
 	}
+	// The Advantage+ creative features and multi-advertiser ads (#831); carousel cards are images.
+	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, false)
 	var creativeResp createResponse
 	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody, &creativeResp); err != nil {
 		return "", "", hashes, err

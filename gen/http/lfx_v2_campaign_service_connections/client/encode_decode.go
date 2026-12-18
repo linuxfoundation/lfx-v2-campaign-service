@@ -11004,6 +11004,404 @@ func DecodeListMetaLeadFormsResponse(decoder func(*http.Response) goahttp.Decode
 	}
 }
 
+// BuildListMetaPublisherBlockListsRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-connections"
+// service "list-meta-publisher-block-lists" endpoint
+func (c *Client) BuildListMetaPublisherBlockListsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", "*lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListMetaPublisherBlockListsLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListMetaPublisherBlockListsRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-connections
+// list-meta-publisher-block-lists server.
+func EncodeListMetaPublisherBlockListsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", "*lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListMetaPublisherBlockListsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// list-meta-publisher-block-lists endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeListMetaPublisherBlockListsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListMetaPublisherBlockListsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListMetaPublisherBlockListsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			err = ValidateListMetaPublisherBlockListsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			res := NewListMetaPublisherBlockListsMetaPublisherBlockListsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListMetaPublisherBlockListsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			err = ValidateListMetaPublisherBlockListsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			return nil, NewListMetaPublisherBlockListsBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListMetaPublisherBlockListsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			err = ValidateListMetaPublisherBlockListsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			return nil, NewListMetaPublisherBlockListsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListMetaPublisherBlockListsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			err = ValidateListMetaPublisherBlockListsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			return nil, NewListMetaPublisherBlockListsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListMetaPublisherBlockListsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			err = ValidateListMetaPublisherBlockListsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			return nil, NewListMetaPublisherBlockListsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListMetaPublisherBlockListsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			err = ValidateListMetaPublisherBlockListsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			return nil, NewListMetaPublisherBlockListsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListMetaPublisherBlockListsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			err = ValidateListMetaPublisherBlockListsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			return nil, NewListMetaPublisherBlockListsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "list-meta-publisher-block-lists", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildListMetaPixelsRequest instantiates a HTTP request object with method
+// and path set to call the "lfx-v2-campaign-service-connections" service
+// "list-meta-pixels" endpoint
+func (c *Client) BuildListMetaPixelsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaPixelsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-pixels", "*lfxv2campaignserviceconnections.ListMetaPixelsPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListMetaPixelsLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "list-meta-pixels", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListMetaPixelsRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-connections list-meta-pixels server.
+func EncodeListMetaPixelsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaPixelsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-pixels", "*lfxv2campaignserviceconnections.ListMetaPixelsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListMetaPixelsResponse returns a decoder for responses returned by the
+// lfx-v2-campaign-service-connections list-meta-pixels endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListMetaPixelsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListMetaPixelsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListMetaPixelsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			err = ValidateListMetaPixelsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			res := NewListMetaPixelsMetaPixelsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListMetaPixelsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			err = ValidateListMetaPixelsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			return nil, NewListMetaPixelsBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListMetaPixelsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			err = ValidateListMetaPixelsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			return nil, NewListMetaPixelsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListMetaPixelsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			err = ValidateListMetaPixelsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			return nil, NewListMetaPixelsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListMetaPixelsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			err = ValidateListMetaPixelsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			return nil, NewListMetaPixelsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListMetaPixelsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			err = ValidateListMetaPixelsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			return nil, NewListMetaPixelsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListMetaPixelsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			err = ValidateListMetaPixelsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			return nil, NewListMetaPixelsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "list-meta-pixels", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListRedditAdsCustomAudiencesRequest instantiates a HTTP request object
 // with method and path set to call the "lfx-v2-campaign-service-connections"
 // service "list-reddit-ads-custom-audiences" endpoint
@@ -11399,6 +11797,218 @@ func DecodeListRedditAdsPixelsResponse(decoder func(*http.Response) goahttp.Deco
 				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-reddit-ads-pixels", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "list-reddit-ads-pixels", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildSearchRedditAdsTargetingRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-connections"
+// service "search-reddit-ads-targeting" endpoint
+func (c *Client) BuildSearchRedditAdsTargetingRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", "*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SearchRedditAdsTargetingLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSearchRedditAdsTargetingRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-connections search-reddit-ads-targeting
+// server.
+func EncodeSearchRedditAdsTargetingRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", "*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		values.Add("type", p.Type)
+		if p.Country != nil {
+			values.Add("country", *p.Country)
+		}
+		if p.Query != nil {
+			values.Add("query", *p.Query)
+		}
+		if p.Limit != nil {
+			values.Add("limit", strconv.Itoa(*p.Limit))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeSearchRedditAdsTargetingResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// search-reddit-ads-targeting endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeSearchRedditAdsTargetingResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeSearchRedditAdsTargetingResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body SearchRedditAdsTargetingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			res := NewSearchRedditAdsTargetingRedditAdsTargetingOptionsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body SearchRedditAdsTargetingBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body SearchRedditAdsTargetingServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body SearchRedditAdsTargetingInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body SearchRedditAdsTargetingNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body SearchRedditAdsTargetingPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body SearchRedditAdsTargetingUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -14373,6 +14983,9 @@ func EncodeGetRedditAdsAudienceRequest(encoder func(*http.Request) goahttp.Encod
 		values := req.URL.Query()
 		if p.Window != nil {
 			values.Add("window", *p.Window)
+		}
+		for _, value := range p.Dimensions {
+			values.Add("dimensions", value)
 		}
 		req.URL.RawQuery = values.Encode()
 		return nil
@@ -19898,6 +20511,32 @@ func unmarshalMetaLeadFormResponseBodyToLfxv2campaignserviceconnectionsMetaLeadF
 	return res
 }
 
+// unmarshalMetaPublisherBlockListResponseBodyToLfxv2campaignserviceconnectionsMetaPublisherBlockList
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaPublisherBlockList from a value of type
+// *MetaPublisherBlockListResponseBody.
+func unmarshalMetaPublisherBlockListResponseBodyToLfxv2campaignserviceconnectionsMetaPublisherBlockList(v *MetaPublisherBlockListResponseBody) *lfxv2campaignserviceconnections.MetaPublisherBlockList {
+	res := &lfxv2campaignserviceconnections.MetaPublisherBlockList{
+		ID:   *v.ID,
+		Name: *v.Name,
+	}
+
+	return res
+}
+
+// unmarshalMetaPixelResponseBodyToLfxv2campaignserviceconnectionsMetaPixel
+// builds a value of type *lfxv2campaignserviceconnections.MetaPixel from a
+// value of type *MetaPixelResponseBody.
+func unmarshalMetaPixelResponseBodyToLfxv2campaignserviceconnectionsMetaPixel(v *MetaPixelResponseBody) *lfxv2campaignserviceconnections.MetaPixel {
+	res := &lfxv2campaignserviceconnections.MetaPixel{
+		ID:            *v.ID,
+		Name:          *v.Name,
+		LastFiredTime: v.LastFiredTime,
+	}
+
+	return res
+}
+
 // unmarshalRedditAdsCustomAudienceResponseBodyToLfxv2campaignserviceconnectionsRedditAdsCustomAudience
 // builds a value of type
 // *lfxv2campaignserviceconnections.RedditAdsCustomAudience from a value of
@@ -19923,6 +20562,23 @@ func unmarshalRedditAdsPixelResponseBodyToLfxv2campaignserviceconnectionsRedditA
 		ID:         *v.ID,
 		Name:       *v.Name,
 		BusinessID: v.BusinessID,
+	}
+
+	return res
+}
+
+// unmarshalRedditAdsTargetingOptionResponseBodyToLfxv2campaignserviceconnectionsRedditAdsTargetingOption
+// builds a value of type
+// *lfxv2campaignserviceconnections.RedditAdsTargetingOption from a value of
+// type *RedditAdsTargetingOptionResponseBody.
+func unmarshalRedditAdsTargetingOptionResponseBodyToLfxv2campaignserviceconnectionsRedditAdsTargetingOption(v *RedditAdsTargetingOptionResponseBody) *lfxv2campaignserviceconnections.RedditAdsTargetingOption {
+	res := &lfxv2campaignserviceconnections.RedditAdsTargetingOption{
+		ID:      *v.ID,
+		Name:    *v.Name,
+		Kind:    v.Kind,
+		Country: v.Country,
+		Region:  v.Region,
+		Dma:     v.Dma,
 	}
 
 	return res
@@ -20151,6 +20807,7 @@ func unmarshalRedditAdsAudienceBucketResponseBodyToLfxv2campaignserviceconnectio
 	res := &lfxv2campaignserviceconnections.RedditAdsAudienceBucket{
 		Dimension:   *v.Dimension,
 		Value:       v.Value,
+		Date:        v.Date,
 		Impressions: *v.Impressions,
 		Clicks:      *v.Clicks,
 		CostMicros:  *v.CostMicros,
@@ -20244,6 +20901,8 @@ func unmarshalAccountMonitorCampaignResponseBodyToLfxv2campaignserviceconnection
 		CreativeCount:                   v.CreativeCount,
 		Leads:                           v.Leads,
 		LeadFormOpens:                   v.LeadFormOpens,
+		AdsRejected:                     v.AdsRejected,
+		AdsPendingReview:                v.AdsPendingReview,
 		RecordedProjectID:               v.RecordedProjectID,
 		ConversionValue:                 v.ConversionValue,
 		PrimaryStatus:                   v.PrimaryStatus,
@@ -20251,10 +20910,85 @@ func unmarshalAccountMonitorCampaignResponseBodyToLfxv2campaignserviceconnection
 		SearchBudgetLostImpressionShare: v.SearchBudgetLostImpressionShare,
 		SearchRankLostImpressionShare:   v.SearchRankLostImpressionShare,
 	}
+	if v.CreativeReview != nil {
+		res.CreativeReview = unmarshalLinkedinCreativeReviewResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeReview(v.CreativeReview)
+	}
+	if v.AdRejectionReasons != nil {
+		res.AdRejectionReasons = make([]string, len(v.AdRejectionReasons))
+		for i, val := range v.AdRejectionReasons {
+			res.AdRejectionReasons[i] = val
+		}
+	}
 	if v.PrimaryStatusReasons != nil {
 		res.PrimaryStatusReasons = make([]string, len(v.PrimaryStatusReasons))
 		for i, val := range v.PrimaryStatusReasons {
 			res.PrimaryStatusReasons[i] = val
+		}
+	}
+
+	return res
+}
+
+// unmarshalLinkedinCreativeReviewResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeReview
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinCreativeReview from a value of type
+// *LinkedinCreativeReviewResponseBody.
+func unmarshalLinkedinCreativeReviewResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeReview(v *LinkedinCreativeReviewResponseBody) *lfxv2campaignserviceconnections.LinkedinCreativeReview {
+	res := &lfxv2campaignserviceconnections.LinkedinCreativeReview{
+		ServingState:       *v.ServingState,
+		Serving:            *v.Serving,
+		Rejected:           *v.Rejected,
+		InReview:           *v.InReview,
+		Held:               *v.Held,
+		Paused:             *v.Paused,
+		CampaignHold:       *v.CampaignHold,
+		Archived:           *v.Archived,
+		Unknown:            *v.Unknown,
+		CreativesTruncated: *v.CreativesTruncated,
+	}
+	if v.Creatives != nil {
+		res.Creatives = make([]*lfxv2campaignserviceconnections.LinkedinCreativeStatus, len(v.Creatives))
+		for i, val := range v.Creatives {
+			if val == nil {
+				res.Creatives[i] = nil
+				continue
+			}
+			res.Creatives[i] = unmarshalLinkedinCreativeStatusResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeStatus(val)
+		}
+	}
+
+	return res
+}
+
+// unmarshalLinkedinCreativeStatusResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeStatus
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinCreativeStatus from a value of type
+// *LinkedinCreativeStatusResponseBody.
+func unmarshalLinkedinCreativeStatusResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeStatus(v *LinkedinCreativeStatusResponseBody) *lfxv2campaignserviceconnections.LinkedinCreativeStatus {
+	res := &lfxv2campaignserviceconnections.LinkedinCreativeStatus{
+		CreativeID:      *v.CreativeID,
+		State:           *v.State,
+		ReviewStatus:    v.ReviewStatus,
+		ReviewStatusRaw: v.ReviewStatusRaw,
+		IsServing:       v.IsServing,
+		IntendedStatus:  v.IntendedStatus,
+	}
+	if v.RejectionReasons != nil {
+		res.RejectionReasons = make([]string, len(v.RejectionReasons))
+		for i, val := range v.RejectionReasons {
+			res.RejectionReasons[i] = val
+		}
+	}
+	if v.ServingHoldReasons != nil {
+		res.ServingHoldReasons = make([]string, len(v.ServingHoldReasons))
+		for i, val := range v.ServingHoldReasons {
+			res.ServingHoldReasons[i] = val
+		}
+	}
+	if v.ServingHoldReasonsRaw != nil {
+		res.ServingHoldReasonsRaw = make([]string, len(v.ServingHoldReasonsRaw))
+		for i, val := range v.ServingHoldReasonsRaw {
+			res.ServingHoldReasonsRaw[i] = val
 		}
 	}
 

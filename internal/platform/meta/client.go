@@ -141,29 +141,20 @@ var objectiveParams = map[string]ObjectiveParams{
 		OptimizationGoal:   "POST_ENGAGEMENT",
 		PromotedObjectType: PromotedObjectPageID,
 	},
-	// "leads" INTENTIONALLY DIVERGES from the @lfx-one/shared TS contract
-	// (campaign.constants.ts META_OBJECTIVE_PARAMS), which maps leads ->
-	// LEAD_GENERATION with a page_id promoted object. This is a deliberate,
-	// documented divergence — NOT an oversight or a bug. That shared mapping assumes
-	// an on-Facebook instant lead form: LEAD_GENERATION requires the ad's creative
-	// to reference a lead_gen_form_id (an instant form). This Go client only builds
-	// a website-click creative (object_story_spec.link_data pointing at the
-	// registration URL — see createVariantAd); it never constructs an instant lead
-	// form, so LEAD_GENERATION would fail at ad-set/ad creation.
-	//
-	// The interim mapping runs a WEBSITE-TRAFFIC campaign: OUTCOME_TRAFFIC
-	// optimizing for LINK_CLICKS to the registration (lead-capture) URL, with no
-	// promoted object. OUTCOME_TRAFFIC is the objective that cleanly supports
-	// LINK_CLICKS optimization with NO pixel/promoted-object requirement, so the
-	// ad-set POST always succeeds (a consistent, spendable configuration
-	// end-to-end). OUTCOME_LEADS + LINK_CLICKS is avoided precisely because Meta
-	// requires a pixel_id + custom_event_type for that pairing, which this interim
-	// flow does not supply — it would create the campaign then fail at the ad set,
-	// orphaning a paid resource.
+	// "leads" without a form INTENTIONALLY DIVERGES from the @lfx-one/shared TS contract
+	// (campaign.constants.ts META_OBJECTIVE_PARAMS), which maps leads -> LEAD_GENERATION with a
+	// page_id promoted object. LEAD_GENERATION requires every creative to reference an instant
+	// form (lead_gen_form_id), so this entry — the mapping used when the caller names no form —
+	// runs a WEBSITE-TRAFFIC campaign instead: OUTCOME_TRAFFIC optimizing for LINK_CLICKS to the
+	// registration (lead-capture) URL, with no promoted object. OUTCOME_TRAFFIC supports
+	// LINK_CLICKS with NO pixel/promoted-object requirement, so the ad-set POST always succeeds.
+	// OUTCOME_LEADS + LINK_CLICKS is avoided because Meta requires a pixel_id + custom_event_type
+	// for that pairing, which would create the campaign then fail at the ad set, orphaning a paid
+	// resource.
 	//
 	// A caller that names an existing Instant Form (metaConfig.leadFormId, #550 gap 8)
 	// gets the real lead ad instead: leadFormObjectiveParams (lead_forms.go) replaces
-	// this entry for that create. Without a form this interim mapping still applies.
+	// this entry for that create.
 	"leads": {
 		CampaignObjective:  "OUTCOME_TRAFFIC",
 		OptimizationGoal:   "LINK_CLICKS",
@@ -2873,6 +2864,13 @@ type CampaignInput struct {
 	// DefaultConversionEvent (PURCHASE, the only event before #550). Refused before any request on
 	// any other objective or when not in the list.
 	ConversionEvent string
+	// CreativeEnrollment is the enroll status every creative sends for its Advantage+ creative
+	// features (#831, advantage_creative.go): "" sends nothing, so the ad account's defaults apply
+	// (the payload before #831); OPT_OUT or OPT_IN sets each feature in
+	// degrees_of_freedom_spec.creative_features_spec, and either one also sends
+	// contextual_multi_ads OPT_OUT. The dispatcher sets it from metaConfig.advantageCreative while
+	// META_ADVANTAGE_CREATIVE_ENABLED is "true". Refused before any request when not one of the three.
+	CreativeEnrollment string
 	// Format is the creative format (metaConfig.format, #550 gap 10): "" or "single" keeps one ad
 	// per variant; "carousel" builds ONE ad whose cards are the variants (carousel.go,
 	// ValidateCarousel). Refused before any request when not one of the two.
@@ -2906,6 +2904,15 @@ type CampaignInput struct {
 	// #550), sent as frequency_control_specs. Nil sends nothing. Refused before any request on any
 	// other objective or with a value outside 1..90 (NormalizeFrequencyCap).
 	FrequencyCap *FrequencyCap
+	// SpendCap is the campaign's spend_cap (metaConfig.spendCap, #835) in whole units of the ad
+	// ACCOUNT's currency, like Budget; nil sends nothing. Refused before any request when not
+	// positive (CheckSpendCap), and before the first write when it is finer than the currency's
+	// minor unit or, on a USD account, under Meta's 100 USD minimum (spendCapMinorUnits).
+	SpendCap *float64
+	// BrandSafety is the ad set's brand_safety_content_filter_levels and
+	// excluded_publisher_list_ids (metaConfig.brandSafety, #835), sent in its targeting spec. Nil
+	// or empty sends nothing. Checked before any request (NormalizeBrandSafety).
+	BrandSafety *BrandSafety
 	// ReconcileByName opts THIS call in to looking the campaign (and its ad set) up by
 	// name before creating, and reusing a PAUSED match instead of creating a second one.
 	//
@@ -3291,6 +3298,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if in.CallToAction, err = NormalizeCallToAction(in.CallToAction); err != nil {
 		return nil, err
 	}
+	if in.CreativeEnrollment, err = NormalizeCreativeEnrollment(in.CreativeEnrollment); err != nil {
+		return nil, err
+	}
 	conversionEvent, err := NormalizeConversionEvent(objective, in.ConversionEvent)
 	if err != nil {
 		return nil, err
@@ -3309,6 +3319,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 	if err := NormalizeFrequencyCap(objective, in.FrequencyCap); err != nil {
+		return nil, err
+	}
+	// The campaign spend cap and the ad set's brand-safety controls (#835), before any request.
+	if err := CheckSpendCap(in.SpendCap); err != nil {
+		return nil, err
+	}
+	brandSafety, err := NormalizeBrandSafety(in.BrandSafety)
+	if err != nil {
 		return nil, err
 	}
 	// The ad schedule (#550, gap 16), lifetime budgets only, checked before any request.
@@ -3484,6 +3502,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := c.checkLeadForm(ctx, in.LeadFormID); err != nil {
 		return nil, err
 	}
+	// Every excluded Publisher Block List is checked the same way (#835): it must be a block list
+	// of this ad account, or the ad set create would refuse it after the campaign exists.
+	blockListIDs, _ := brandSafety["excluded_publisher_list_ids"].([]string)
+	if err := c.checkPublisherBlockLists(ctx, accountID, blockListIDs); err != nil {
+		return nil, err
+	}
 	// Every region and city is looked up the same way (#550, gap 13), and its parent country must
 	// pass the country rules. A region- or city-only create names its campaign after those countries.
 	geoParents, err := c.checkGeoLocations(ctx, audience, geoCountries, in.DSABeneficiary != "" && in.DSAPayor != "")
@@ -3533,6 +3557,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	budgetMinor, err := budgetToMinorUnits(in.Budget, offset)
 	if err != nil {
 		return nil, err
+	}
+	// The campaign spend cap (#835), encoded against the same offset, still before any write.
+	var spendCapMinor int64
+	if in.SpendCap != nil {
+		if spendCapMinor, err = spendCapMinorUnits(*in.SpendCap, offset, acct.Currency); err != nil {
+			return nil, err
+		}
 	}
 	// The manual bid cap, encoded against the same offset and refused — never rounded — when it is
 	// not a whole number of minor units. Still before any mutating call.
@@ -3657,15 +3688,28 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if existingCampaignID != "" {
 		campaignID = existingCampaignID
 		steps = append(steps, fmt.Sprintf("Campaign already exists by name: %s (not re-created)", campaignID))
+		// A reused campaign keeps the spend_cap it was created with, so a requested cap must
+		// already be that cap (a reconcile resumes the same dispatch, whose first POST sent it).
+		// Anything else is refused here, before the first write of this call (#835, PR #848).
+		if spendCapMinor > 0 {
+			if err := c.checkReusedSpendCap(ctx, existingCampaignID, spendCapMinor); err != nil {
+				return nil, err
+			}
+			steps = append(steps, "Spend cap matches the existing campaign's spend_cap")
+		}
 	} else {
 		var campaignResp createResponse
-		err = c.doCreate(ctx, "/"+accountID+"/campaigns", map[string]any{
+		campaignBody := map[string]any{
 			"name":                            campaignName,
 			"objective":                       objParams.CampaignObjective,
 			"status":                          "PAUSED",
 			"special_ad_categories":           []string{},
 			"is_adset_budget_sharing_enabled": false,
-		}, &campaignResp)
+		}
+		if spendCapMinor > 0 {
+			campaignBody["spend_cap"] = spendCapMinor
+		}
+		err = c.doCreate(ctx, "/"+accountID+"/campaigns", campaignBody, &campaignResp)
 		if err != nil {
 			// An AMBIGUOUS failure (transport/timeout or a 5xx) can occur AFTER Meta
 			// committed the create: the possibly-created PAUSED campaign has the
@@ -3781,6 +3825,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		targeting[k] = v
 	}
 	audience.apply(targeting)
+	for k, v := range brandSafety {
+		targeting[k] = v
+	}
 
 	adSetBody := map[string]any{
 		"name":              adSetName,
@@ -4741,6 +4788,8 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 	if in.InstagramUserID != "" {
 		creativeBody["instagram_user_id"] = in.InstagramUserID
 	}
+	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
+	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID != "")
 
 	var creativeResp createResponse
 	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody, &creativeResp); err != nil {

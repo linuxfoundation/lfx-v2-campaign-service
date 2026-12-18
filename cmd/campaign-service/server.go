@@ -157,6 +157,21 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.ListGoogleAdsAudiences = refuseEmptyQueryParam("q", connServer.ListGoogleAdsAudiences)
 	// The same for the Meta custom-audience picker (#550).
 	connServer.ListMetaCustomAudiences = refuseEmptyQueryParam("q", connServer.ListMetaCustomAudiences)
+	// And for the Reddit targeting search (#870): `?query=`, `?country=` and `?limit=` would
+	// otherwise decode as omitted (an unfiltered listing, a country-less search, the default limit).
+	// Its 400s go out as the route's typed BadRequestError through its generated error encoder, so
+	// the generated client decodes them as that error.
+	encodeRedditTargetingErr := connsvcsvr.EncodeSearchRedditAdsTargetingError(nonEchoingResponseEncoder, nil)
+	connServer.SearchRedditAdsTargeting = refuseEmptyQueryParamsTyped([]string{"query", "country", "limit"},
+		func(name string) error {
+			return &connsvc.BadRequestError{Code: "400", Message: emptyQueryParamMessage(name)}
+		},
+		encodeRedditTargetingErr, connServer.SearchRedditAdsTargeting)
+	// Outermost, so a query string with an invalid escape (`query=%zz`), which r.URL.Query() would
+	// silently drop into an unfiltered or default-limit search, is a 400 before anything parses it.
+	connServer.SearchRedditAdsTargeting = refuseMalformedQuery(
+		&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage},
+		encodeRedditTargetingErr, connServer.SearchRedditAdsTargeting)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

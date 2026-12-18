@@ -367,6 +367,56 @@ before its POST so a partial names it; `AdGroupID`/`AdGroupName` are the first, 
 of a split create, and `VariantAds` the first ad group's variant outcomes. Readers: see the status
 toggle below and the keyword and bid levers in `internal/dispatch`.
 
+## Single-entity paths and the account check (cs#800)
+
+Reddit Ads API v3 serves ONE campaign, ad group or ad only at the top level —
+`GET`/`PATCH /campaigns/{id}`, `/ad_groups/{id}`, `/ads/{id}` (Reddit's reference:
+`ads-api.reddit.com/docs/v3/api/get-campaign`, `/update-campaign`, `/update-ad-group`). Only
+collection create and list are account-scoped (`POST`/`GET /ad_accounts/{account}/campaigns`,
+`/ad_groups`, `/ads`, and `/reports`). Every single-entity call here used to address
+`/ad_accounts/{account}/{entity}/{id}`, which answered 404 in prod on 15 Dec 2026 (the settings
+read of an LFX-created campaign, cs#800) — so the settings readback, budget and bid edits,
+keyword targeting, adoption, and pause/resume (which since cs#806 walks every ad group) could not
+work.
+
+`entity_account.go` holds the replacement. `entityPath` builds `/{entity}/{id}` behind the same
+letters/digits/underscores guard (the connection's account id is still validated: it is what the
+answer is checked against). With no account segment in the path, ownership is CHECKED instead of
+implied, and fails closed:
+
+- **Reads** (`GetCampaignSettings`, `GetCampaignBudget`, `GetCampaign`, `GetAdGroupBid`,
+  `GetAdGroupTargeting`) refuse an entity whose `ad_account_id` is not exactly the connection's
+  account — another account, or none reported — with an `EntityAccountError`
+  (`errors.Is(err, ErrEntityAccountMismatch)`; `Reported` is `""` when none was). The Reddit
+  dispatchers map a REPORTED foreign account to the same domain errors their old "compared when
+  reported" checks returned (`ErrCampaignAccountMismatch` for budget, bid and adoption,
+  `ErrCampaignUpstreamIdentityMismatch` for the settings readback); an unreported one is an
+  ordinary read failure. A toggle whose ownership read finds a foreign account is `ErrCampaignAccountMismatch` (409,
+  definite). An ad group under another account is the targeting levers'
+  `ErrKeywordTargetingUnaddressable` and the bid lever's `ErrBidUnwritable` (409). Every read
+  that authorizes on `ad_account_id` runs `identityjson.Check` over the raw body first, so a
+  duplicated `ad_account_id` or `data` key cannot resolve last-wins.
+- **Writes** (`UpdateCampaignBudget`, `UpdateAdGroupBid`, and `updateEntityStatus`, which every
+  status toggle goes through) first make an ownership read (`verifyEntityAccount`:
+  `GET /{entity}/{id}`, raw body through `identityjson.Check`, id echoed, `ad_account_id` the
+  connection's) and send nothing unless it
+  passes. A failed ownership read — even a 5xx or transport failure — is a `preWriteReadError`,
+  which `IsOutcomeUnconfirmed` reports as DEFINITE: no write was sent. An ACTIVATE cascade
+  confirms EVERY node (ads, ad groups, campaign) before its first PATCH, so a foreign node is
+  refused with nothing activated. On the pause cascade a
+  child's failed ownership read after the campaign was paused is still a `partialCascadeError`
+  (unconfirmed), as any child failure there is. The budget and bid 2xx echoes are also checked for
+  a foreign `ad_account_id` (UNCONFIRMED). The keyword-targeting writes
+  (`RemoveAdGroupKeywords`, `AddAdGroupExcludedKeywords`) make no read of their own: the `base`
+  `GetAdGroupTargeting` returns records the account it confirmed, and a write refuses a base for
+  another ad group or another account before any request; their 2xx echo is checked for a
+  foreign `ad_account_id` too (UNCONFIRMED).
+
+Cost: every write is one extra GET; a pause of a campaign with N ad groups and M ads makes
+2·(1+N+M) requests. **Not yet run against the live API**: that a top-level single-entity read
+reports `ad_account_id` (Reddit's v3 Campaign, AdGroup and Ad objects carry it); if one does not,
+the read and the write are refused rather than trusted.
+
 ## Campaign status toggle
 
 `UpdateCampaignAndChildrenStatus(ctx, campaignID, adGroupID, adID, status)` pauses/resumes a
@@ -427,14 +477,15 @@ carries no budget.
   (`toMicrodollars`), refusing an amount that rounds to zero. Refusals wrap
   `ErrBudgetAmountInvalid` and carry a client-safe sentence via `BudgetAmountReason`, the same
   split the Meta and LinkedIn clients make.
-- `GetCampaignBudget(ctx, campaignID)` — `GET /ad_accounts/{accountID}/campaigns/{campaignID}`,
-  a pure read. Returns `goal_type`, `goal_value` (a present-but-unreadable value sets
+- `GetCampaignBudget(ctx, campaignID)` — `GET /campaigns/{campaignID}` (top-level, cs#800),
+  a pure read that refuses a campaign not reported under the connection's account. Returns `goal_type`, `goal_value` (a present-but-unreadable value sets
   `GoalValueUnparseable` rather than reading as absent; a fractional value is never truncated),
   `is_campaign_budget_optimization` (nil when unreported — never assumed on) and
   `ad_account_id`. A 404 is `(nil, nil)`; a 2xx naming another campaign id is an error.
-- `UpdateCampaignBudget(ctx, campaignID, micros)` — `PATCH
-  /ad_accounts/{accountID}/campaigns/{campaignID}` with exactly `{"data":{"goal_value":
-  <micros>}}`, the same resource and envelope as the status toggle. Never sends `goal_type` or a
+- `UpdateCampaignBudget(ctx, campaignID, micros)` — `PATCH /campaigns/{campaignID}`
+  (top-level, cs#800) with exactly `{"data":{"goal_value": <micros>}}`, the same resource and
+  envelope as the status toggle, after the `verifyEntityAccount` ownership read; a 2xx echo naming
+  another `ad_account_id` is UNCONFIRMED. Never sends `goal_type` or a
   schedule field. Through `request()`, so a 429 is retried (setting the same amount converges)
   and an exhausted throttle is UNCONFIRMED. The 2xx echo is checked: another campaign id, another
   or unreadable `goal_value`, or a non-object `data` is an UNCONFIRMED `transportError`.
@@ -443,7 +494,7 @@ Both ids are checked with the letters/digits/underscores guard before interpolat
 (`ErrInvalidAccountID` / `ErrInvalidCampaignID`), so no request is built for an unsafe id.
 
 **Confidence.** Verified in this repo: the budget's location and units (the create body), the
-`/ad_accounts/{id}/campaigns/{id}` PATCH resource (the toggle), and `goal_value` in micros (the
+`/campaigns/{id}` PATCH resource (the toggle; top-level since cs#800), and `goal_value` in micros (the
 create body and the monitor read's `goal_value/1e6`). **Not verified against a live account or
 the published spec** (Reddit's OpenAPI document could not be fetched from this environment): the
 single-campaign GET on that path, whether it reports `is_campaign_budget_optimization` and
@@ -465,8 +516,9 @@ recognize.
 - `BidMicros(amount)` — positive, finite, at most `redditMaxBid` (1,000,000), rounded like
   `BudgetMicros`, refused if it rounds to zero; refusals are `ErrBidAmountInvalid` with a sentence
   (`BidAmountReason`).
-- `GetAdGroupBid(ctx, adGroupID)` — `GET /ad_accounts/{account}/ad_groups/{id}`; a pure read; 404
-  → `(nil, nil)`; an answer for another ad group is an error; an id that cannot address a path is
+- `GetAdGroupBid(ctx, adGroupID)` — `GET /ad_groups/{id}` (top-level, cs#800); a pure read; 404
+  → `(nil, nil)`; an answer for another ad group, or for an ad group not reported under the
+  connection's account, is an error; an id that cannot address a path is
   `ErrInvalidAdGroupID` before any request.
 - `UpdateAdGroupBid(ctx, adGroupID, micros)` — PATCH of the same path naming ONLY `bid_value`
   (never `bid_strategy`/`bid_type`), with `UpdateCampaignBudget`'s 429-retry and echo checks
@@ -578,6 +630,52 @@ report's scope.
 The `model.MetricsWindow`/`model.CampaignMetrics` types and the `service.MetricsReader`
 interface this depends on come from the platform-agnostic metrics foundation
 (LFXV2-2997, merged to `main`), not from a per-branch copy.
+
+### Conversions on the metrics read (#857)
+
+`GetCampaignMetricsWithConversions(ctx, id, window, event)` is the same report read plus one
+field, `CONVERSION_<EVENT>_CLICKS` (Reddit's report field enum carries `_CLICKS` and `_VIEWS`
+for each pixel event; rows return it lower case, typed integer-or-null). The sum is reported as
+`conversions` with `conversions_status` `reported`. An empty report is a measured zero. A row
+without the key, or with `null`, means Reddit did not measure it for that row, so the whole read
+leaves conversions unreported rather than summing a partial total; a negative or non-integer value
+fails the read, and so does a body that repeats a key, exact or case-folded (`identityjson.Check`,
+as `readBreakdownReport` does), since a last-wins decode could hide a bad value behind a zero. An
+event outside the pixel list is refused before any request.
+
+`internal/dispatch` asks for it only behind `REDDIT_CONVERSIONS_METRICS_ENABLED` (exact `"true"`),
+and only for a campaign whose `Result` records the event it was created toward: `CreateCampaign`
+sets `CampaignResult.ConversionEvent` to `CountedConversionEvent(objective, event)`, the create's
+`conversionEvent` or the objective's default `PURCHASE` goal, and `""` for every other objective.
+It is not read from `ConfigSnapshot`, which a later config edit replaces without a create. A row
+with no recorded event (another objective, or created before #857) keeps the plain read. Click-through only: view-through conversions are
+not counted, whatever attribution window the campaign was created with.
+
+### Reach, frequency, engaged clicks and video counters (#868)
+
+`ReadCampaignMetrics(ctx, id, window, MetricsReadOptions{ConversionEvent, Extended})` is the one
+entry point behind `GetCampaignMetrics` (zero options, the request byte-identical to before) and
+`GetCampaignMetricsWithConversions`. `Extended` appends, after the base and any conversion field,
+`ENGAGED_CLICK`, `VIDEO_STARTED`, `VIDEO_WATCHED_3_SECONDS`, `VIDEO_WATCHED_25/50/75/100_PERCENT`,
+`REACH` and `FREQUENCY` (`components_enums_report_field`; each row returns the lower-case key,
+the counters and reach typed int64-or-null, frequency float-or-null). The model fields are new,
+Reddit-only `CampaignMetrics` pointers (`Reach`, `Frequency`, `EngagedClicks`, `VideoStarted`,
+`VideoWatched3Seconds`, `VideoWatched25/50/75/100Percent`); no existing attribute carried these
+meanings.
+
+- **Additive counters** are summed by `sumRowCounter`, the helper `sumConversionClicks` now uses:
+  a null or missing value on any row leaves that counter nil (never 0), a negative or non-integer
+  value or an overflowing total fails the read, and an empty report is a measured zero.
+- **Reach and frequency** are not additive, so `applyExtendedMetrics` reads them only when the
+  report is exactly one row (what the `CAMPAIGN_ID` breakdown returns for the window); with none
+  or several rows both stay nil. A bad reach fails the read like any counter; a frequency that is
+  not a non-negative finite number is left nil rather than failing it. Frequency is never derived.
+- Any extended or conversions read runs `identityjson.Check` on the raw body before decoding.
+- The read takes one page. When Reddit says the report continues (a non-empty `pagination.next_url`, or a pagination value it cannot read), conversions and every extended value stay absent rather than being published as a partial total.
+
+`internal/dispatch` sets `Extended` only while `REDDIT_EXTENDED_METRICS_ENABLED` is exactly
+`"true"` (chart default `"false"`; it also needs `REDDIT_METRICS_ENABLED`). The fields come from
+Reddit's public OpenAPI document and have not been read against a live account.
 
 ## Dispatch adapter (internal/dispatch)
 
@@ -694,6 +792,28 @@ defect; five other defects were fixed:
   campaign-list operation is not.
 
 See [internal/platform/reddit](../../../internal/platform/reddit).
+
+### Ad review status (`ad_review.go`, #858)
+
+`ReadAdReview` lists the account's ads with `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`
+(`walkPages`, so every page under `monitorMaxPages`) and groups them by `campaign_id`. Reddit's ad
+schema (`components_schema_ad`) has `effective_status` (`PENDING_APPROVAL`, `REJECTED` among
+others) and `rejection_reason` (an enum, e.g. `BROKEN_URL`). A campaign absent from the map has none,
+so only a complete listing is returned: a page with a repeated JSON key (`identityjson.Check` on the
+raw body, before decoding), a missing, null or non-array `data`, an ad without an id, a valid
+campaign id or an `effective_status`, or an ad listed twice fails the read. An ad in another status (a filter Reddit did not
+apply) is skipped. Reasons are deduplicated, sorted and capped at `MaxAdRejectionReasons`; one that
+is not an upper-case enum token is reported as `OTHER`, since it reaches the monitor view.
+
+The dispatcher (`reddit_ad_review.go`) runs it only behind `REDDIT_MONITOR_AD_REVIEW_ENABLED`, after
+the campaign list, and sets `AdsRejected`, `AdsPendingReview` and `AdRejectionReasons` on every row
+that is not fetch-failed. It shares the monitor call's 20 s deadline with the account-wide totals
+and currency reads after it, so it gets at most `redditAdReviewTimeout` (5 s) and is skipped when less
+than that plus `redditAdReviewReserve` (8 s) is left. A failed or skipped read is logged with a fixed
+reason token (`read_failed`, `timed_out`, `request_canceled`, `deadline_reserved`) and leaves them
+nil (unknown). The rule engine (`rules/monitor_reddit.go`) raises a HIGH item for an ACTIVE campaign with
+rejected ads. It does not replace the zero-delivery item: the read counts rejected ads, not all of
+the campaign's, so some may be approved and not delivering for another reason.
 
 ## Ad-account discovery (`accounts.go`, LFXV2-2665)
 
@@ -838,7 +958,7 @@ ads-api.reddit.com refuses automated fetches); it has not been exercised against
   `FingerprintExceptExcluded()` fingerprints every other member, for the dispatcher's post-write
   comparison.
 - **Request shape.** `AddAdGroupExcludedKeywords(ctx, adGroupID, base, add)` sends one
-  `PATCH /ad_accounts/{account}/ad_groups/{id}` with `{"data":{"targeting":{...}}}`: every member of
+  `PATCH /ad_groups/{id}` with `{"data":{"targeting":{...}}}`: every member of
   `base` byte for byte, and `excluded_keywords` as the elements already read (a `null` kept) with
   the new strings appended. The body is encoded with HTML escaping off and sent pre-encoded, as the
   keyword removal's is.
@@ -869,7 +989,7 @@ the read sent).
 ## Adoption read (`campaign_lookup.go`, LFXV2-2665)
 
 `GetCampaign` is the read `RedditDispatcher.LookupCampaign` makes to adopt an existing campaign:
-one `GET /ad_accounts/{account}/campaigns/{id}` — the resource the budget read and the toggle
+one `GET /campaigns/{id}` (top-level, cs#800) — the resource the budget read and the toggle
 address — through `request()`, so a 429 is retried and an exhausted one is an error.
 `ValidateCampaignID` (letters/digits/underscore, ≤64, no padding) runs first and returns
 `ErrInvalidCampaignID` with no request. A `configured_status` of `DELETED` or `ARCHIVED` is
@@ -879,13 +999,15 @@ an inaccessible or revoked account 404s the campaign path the same way, so any o
 confirming read (404, 401/403, 5xx, throttle, a body naming another account) is an error. The
 confirming read is made only after a campaign 404; `ACTIVE`/`PAUSED` is a ref; any other status, a missing name, an id echo that
 differs, an empty `data`, a 401/403, and a body `identityjson.Check` refuses or that does not decode
-are errors. The read is path-scoped; `ad_account_id` is returned when present for the dispatcher to
-compare, and an unreported one is left to the path scoping.
+are errors. The path no longer scopes the read (cs#800), so `ad_account_id` must be reported and
+be the connection's account: a foreign or unreported one is an `EntityAccountError`, and the
+dispatcher maps a foreign one to `ErrCampaignAccountMismatch`.
 
 ## Settings readback read (LFXV2-2665)
 
-`GetCampaignSettings` (`campaign_settings.go`) reads the campaign at the same account-scoped
-path the budget read, adoption read and toggle use — name, `configured_status`, `goal_type`,
+`GetCampaignSettings` (`campaign_settings.go`) reads the campaign at the same top-level
+path (`GET /campaigns/{id}`, cs#800) the budget read, adoption read and toggle use, and refuses a
+campaign not reported under the connection's account — name, `configured_status`, `goal_type`,
 `goal_value`, `is_campaign_budget_optimization`, `start_time`, `end_time`, `bid_strategy`,
 `ad_account_id` — with `identityjson.Check` over the RAW body and a strict id echo. No ad group
 is read: the create path puts everything the readback compares on the campaign. A 404 is
@@ -1008,6 +1130,42 @@ matching rule.
 `CampaignResult.BidApplied` is always true on success: this client never reuses a campaign or ad
 group by name.
 
+## Campaign bid strategies (`bid_strategy.go`, #880)
+
+`CampaignInput.BidStrategy` is `TARGET_CPX` (a target cost) or `MAXIMIZE_VOLUME` (a cost cap), and
+`BidValue` its amount in the account currency. Reddit's published Ads API v3 OpenAPI document puts
+bidding on the campaign under campaign budget optimization, which every campaign here uses:
+`components_schema_campaign_create_manual.bid_strategy` is "Required when
+`is_campaign_budget_optimization` is `true`" with enum `BIDLESS`, `MAXIMIZE_VOLUME`, `TARGET_CPX`;
+its `bid_value` is "Used when `is_campaign_budget_optimization` is `true`. Optional when
+`bid_strategy` is `MAXIMIZE_VOLUME`. If set at campaign level, it **can't be set** at ad group
+level"; and the ad group's `bid_strategy` and `bid_type` (`components_schema_ad_group_manual`) must
+match the campaign's for CBO. So `CreateCampaign` sends the strategy and the objective's `bid_type`
+on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
+only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`awareness`,
+`traffic`, `conversions`; `video_views` is refused because the spec requires `bid_type` `CPV15` for
+`VIDEO_VIEW_15S` and this service sends `CPM`) and the amount (finite, above zero, at most
+1,000,000, whole micro-units), all before the first mutating call; `ManualCPCBid` with a strategy is
+refused too. Omitted, the request is byte-for-byte as before
+(`TestCreateCampaign_DefaultBidPayloadUnchanged`).
+
+The dispatcher exposes them as `redditConfig.bidding.strategy` `"targetCost"` and `"costCap"` with
+`bidAmount` (`internal/dispatch/reddit_bid_strategy.go`), behind `REDDIT_BID_STRATEGIES_ENABLED`
+(default off): `redditBidPlan` resolves them before `resolveBidding`, so the refusal is the
+synchronous 400 from `PreflightCreate` and is re-checked in `Dispatch` before any Reddit call. The
+row records `automatic` with no `max_cpc_bid`, so the bid lever refuses the campaign. The config
+snapshot keeps `bidding` verbatim and replays through the same plan. No new top-level redditConfig
+key, so the marketing-ops field classification is unchanged.
+
+Not verified: no live create has sent either strategy. The spec states no objective or
+optimization-goal table for `TARGET_CPX` or `MAXIMIZE_VOLUME` (only that `bid_type` "must fit the
+`optimization_goal` and campaign `objective`"), no minimum or maximum for a campaign-level
+`bid_value` (the "$3.50 and $100 USD when `bid_type` is `CPM`" range is stated on the ad group's
+`bid_value` only, so it is not applied), and nothing on whether a cost target can change after
+publish. A manual CPM bid is not offered: `MANUAL_BIDDING` is absent from the campaign enum, so it
+has no documented CBO shape. The existing manual CPC create sends `MANUAL_BIDDING` on the campaign
+anyway; that predates this page's spec reading and is unchanged here.
+
 ## Conversion event (`CampaignInput.ConversionEvent`, #549)
 
 A conversions campaign optimizes toward `PURCHASE` unless the caller names another pixel event.
@@ -1059,7 +1217,8 @@ only the first id and a count of the rest (`redditGeoLabel`, `US-CA+2 more`), so
 still fits the 200-rune name limit that only `CreateCampaign` checks. `NormalizeTargetingExclusions` reads the same
 effective targeting, so excluding the US beside sub-country ids alone is not an overlap.
 
-`ValidateSubCountryGeoTargets` confirms the ids with one `POST /targeting/geolocations_validations`.
+`ValidateGeolocations` confirms the ids with one `POST /targeting/geolocations_validations`
+(together with any excluded ones, #865).
 An id Reddit answers with an `error_message` is a `domain.PreflightRefusal` naming the entry, and
 Reddit's text is not quoted. Anything else that leaves an id unconfirmed is a plain error: a failed
 read, a body identityjson rejects, a row with no id, an id answered twice, an id the answer omits, an unattributed error,
@@ -1069,6 +1228,24 @@ or a country other than the id's. The dispatcher (`reddit_subcountry_geo.go`) ga
 
 Not verified live. Before the flag is turned on, a probe should confirm that the validations answer
 echoes each id as sent, and that an ad group accepts region, city and DMA ids beside countries.
+
+## Sub-country exclusions (`subcountry_exclusions.go`, #865)
+
+`CampaignInput.ExcludedSubCountryGeoTargets` are region, city and DMA ids excluded inside a country
+the create targets as a whole. `NormalizeExcludedSubCountryGeoTargets` applies the same id shapes,
+trimming, de-duplication and cap (50) as `NormalizeSubCountryGeoTargets`; a bare country is refused
+with "put it in excludedGeoTargets". It also refuses an id also in `subCountryGeoTargets`, an id
+inside a country `excludedGeoTargets` excludes, and an id whose country is not in the effective
+whole-country targeting (`effectiveGeoSet`: `geoTargets`, or the `US` default when neither
+`geoTargets` nor `subCountryGeoTargets` is given), with its own message when that country is reached
+only through `subCountryGeoTargets`. Refusals are `*ExclusionError` on
+`excludedSubCountryGeoTargets`. `CreateCampaign` appends the ids to `targeting.excluded_geolocations`
+after the country exclusions. `ValidateGeolocations` confirms the targeted and excluded ids in ONE
+`geolocations_validations` read, and a refusal names the list the id came from;
+`ValidateSubCountryGeoTargets` is that read with no exclusions. The dispatcher
+(`reddit_subcountry_exclusions.go`) gates the field on `REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` and
+checks the raw key (`redditConfigField`: a case variant, null, `[]` or a non-array is the 400). Its
+`validateRedditSubCountryGeo` sends both lists, each only when its own flag is on. Not verified live.
 
 ## Gender, language and dayparting (`demographic_targeting.go`, #549 gap 13)
 
@@ -1148,6 +1325,65 @@ expansion back on would serve beyond what the operator limited the ad group to. 
 (default off): no live create has sent a non-default value. The config snapshot omits an absent
 choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as the request did.
 
+## Attribution window (#854)
+
+`CampaignInput.AttributionWindow` is a conversions campaign's `view_through_conversion_type`, which
+`redditObjectiveParams` fixes at `SEVEN_DAY_CLICKS_ONE_DAY_VIEW`. Reddit documents two values for a
+campaign, `SEVEN_DAY_CLICKS` and `SEVEN_DAY_CLICKS_ONE_DAY_VIEW` (`AttributionWindows`). It needs
+campaign budget optimization, which every campaign here uses, and cannot change after publish.
+Under CBO an ad group's value must match the campaign's, so the ad groups send none and inherit it.
+`ResolveAttributionWindow` canonicalises the value (case-insensitive) and refuses it on any
+objective but conversions before the first upstream call. The dispatcher reads
+`redditConfig.attributionWindow` (`omitempty`) and keeps it behind
+`REDDIT_ATTRIBUTION_WINDOW_ENABLED` (`reddit_attribution_window.go`): set while the flag is off
+(either value), a case variant of the key, null, blank, not a string or not a documented value, it
+is the synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
+Omitted keeps the default.
+
+## Display URL of the authored post (#856)
+
+`CampaignInput.DisplayURL` is the `display_url` that `createPromotedPost` sets on every content
+item of the post it authors (image, video or carousel), next to that item's `destination_url`.
+Reddit's post schema (`components_schema_post`, `content[].display_url`) says it "shows instead of
+the destination URL" and "must match the destination URL domain". `ValidateDisplayURL`
+(`display_url.go`) requires an absolute http(s) URL with no credentials whose host equals every
+destination's host (the registration URL, or each carousel card's destination), a leading `www.`
+ignored; `CreateCampaign` runs it, and refuses the field beside `PostURL`, before the first
+upstream call. The dispatcher reads `redditConfig.displayUrl` (`omitempty`) behind
+`REDDIT_DISPLAY_URL_ENABLED` (`reddit_display_url.go`): the type, gate, `postUrl` and URL-shape
+rules are the synchronous 400 from `PreflightCreate`; the domain match needs the brief's
+registration URL, so `Dispatch` checks it before any Reddit call. Omitted sends none. Both
+checks take their destinations from `DisplayURLDestinations`; the value is capped at
+`MaxDisplayURLRunes`, and the stored `config_snapshot` keeps only its scheme and host
+(`redditSnapshotConfig`), while the full URL reaches Reddit.
+
+## Comments on the authored post (#852)
+
+`CampaignInput.AllowComments` is the `allow_comments` of the post `createPromotedPost` authors
+(image, video or carousel), which the create used to fix at `false`. Reddit documents the field
+only as whether comments are allowed on the post; it does not make the post promoted-only (see the
+comment above Step 1.5 in `client.go`). The dispatcher reads `redditConfig.allowComments`
+(`*bool`, `omitempty`) and keeps it behind `REDDIT_ALLOW_COMMENTS_ENABLED`
+(`reddit_allow_comments.go`): set while the flag is off (`false` included), beside `postUrl` (the
+existing post is not changed), or not a boolean, it is the synchronous 400 from
+`PreflightCreate` and is re-checked at dispatch before any Reddit call. Omitted keeps `false`.
+
+## Third-party event trackers (`event_trackers.go`, #861)
+
+`CampaignInput.EventTrackers` are sent as `event_trackers` on every ad the create makes, the one-ad
+path and one ad per variant alike. Reddit's ad schema (`event_trackers`) takes `[{type: CLICK|VIEW,
+url}]` from approved measurement providers only, and `GET /third_party_trackers` lists the accepted
+`click_tracker_domains` and `impression_tracker_domains`. `ValidateEventTrackers` checks the shape (at
+most `MaxEventTrackers`, CLICK or VIEW, absolute https, no credentials, at most 2048 characters);
+`CreateCampaign` runs it, then reads the domains and refuses a tracker whose host is not one of them,
+or a subdomain of one, for its type. Both refusals come before the first write. A list the read
+leaves out counts as empty; a domains read that fails or whose `data` is not an object fails the
+create, as an upstream error rather than a caller refusal, before any write. Errors never quote a
+URL. Repeats are not refused, because the config snapshot keeps only each URL's scheme and host and must replay.
+The dispatcher reads `redditConfig.eventTrackers` behind `REDDIT_EVENT_TRACKERS_ENABLED`
+(`reddit_event_trackers.go`): presence, type, gate and shape are the synchronous 400 from
+`PreflightCreate`, re-checked at dispatch.
+
 ## Campaign name (multi-campaign cs-3)
 
 `buildRedditCampaignName` composes the data pipeline's 8-segment name, `Events | <event> |
@@ -1193,6 +1429,32 @@ repeated id, or more than 5000 items is `ErrPixelsMalformed` with nothing partia
 ignoring case, then id, and serves it as `GET /projects/{project_id}/reddit-ads/pixels`, which the
 gateway admits only to `global_marketing_ops` (the shared account lists every foundation's
 pixels). Not yet exercised against a live account.
+
+## Targeting search (`targeting_search.go`, #870)
+
+`ListGeolocations` reads `GET /targeting/geolocations` (`list_geolocations`) with `country` and,
+when given, `cities_search`; `postal_code` is never sent. `ListInterests` reads
+`GET /targeting/interests` (`list_interests`). Both decode the documented `{"data":[...]}` body,
+refuse a body `identityjson` rejects, and follow `pagination.next_url` for at most 10 pages
+(the spec documents none); a geolocation next page must keep the same `country` and
+`cities_search` and carry no `postal_code` (`walkPagesChecked`, which checks the continuation's filters and
+that it repeats no earlier page (comparing paths with the query re-encoded, so a reordered
+repeat is caught) before applying the page cap, so a bad or cyclic one on the last
+page fails the read). At the cap a geolocation read
+returns what it read with `truncated` set, while an interest read fails. A geolocation with `postal_code` set or a postal-shaped id is dropped;
+every other entry must have a country, region (`US-VA`), DMA (`662`) or city (`CA:6167865`) id
+of the country asked for (the kind is read from that shape, reusing `subcountry_geo.go`'s
+patterns), a name with at least one visible character (not a space, format character or variation selector), a DMA row whose `dma` field equals its id, a name and region of at most 200 characters with no
+control character (checked raw, before trimming), a DMA of 1-999 and no repeated id. An
+interest needs a 1-64 character id of letters, digits and underscores, unique ignoring case, and
+a name with at least one visible character and no control character. Anything else is `ErrTargetingListMalformed` with nothing partial and no Reddit
+text. `NormalizeTargetingSearch` is the one parameter rule set, shared by the service (400) and
+the dispatcher. The dispatcher (`internal/dispatch/reddit_targeting_search.go`) merges the
+location reads, caches the interest list and each country's geolocation listing for 10 minutes
+(#884; concurrent misses of one key share one walk, and a listing cut at the page cap is not
+cached) and is off unless
+`REDDIT_TARGETING_LOOKUP_ENABLED` is `"true"`; see
+[Reddit Targeting Search](../architecture/reddit-targeting-search.md).
 
 ## Community validation and interest resolution (`targeting_resolution.go`, #549 gaps 4 and 8)
 

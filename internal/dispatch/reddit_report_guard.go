@@ -18,8 +18,10 @@ import (
 // redditReportGuard de-duplicates the Reddit project-scoped report reads, which each spend up to
 // 24 attempts of an ad account's reporting budget (reddit/report_budget.go). A dashboard refreshing,
 // or two operators on one project's panel, would otherwise spend it once per request. Keyed by
-// account + window + the UTC day + the sorted, de-duplicated campaign scope — so a result is only
-// ever reused for exactly the same campaigns on the same account, never a wider scope:
+// account + window + the UTC day + the sorted, de-duplicated campaign scope + the read's variant
+// (the audience read's ordered dimension list; "" for the keyword read) — so a result is only ever
+// reused for exactly the same campaigns and dimensions on the same account, never a wider scope or
+// another dimension set:
 //
 //   - identical concurrent reads share ONE upstream read (single flight). A joiner whose own
 //     context ends first gets its own context error; a joiner whose LEADER's context ended re-leads
@@ -70,8 +72,10 @@ func newRedditReportGuard[T any]() *redditReportGuard[T] {
 	return &redditReportGuard[T]{now: time.Now, cache: map[string]redditReportCached[T]{}, inflight: map[string]*redditReportCall[T]{}}
 }
 
-// redditReportKey is the guard key: account, window, UTC day and the sorted distinct scope.
-func redditReportKey(accountID string, window model.MetricsWindow, day time.Time, campaignIDs []string) string {
+// redditReportKey is the guard key: account, window, UTC day, the sorted distinct scope and the
+// variant. The variant is kept in request ORDER, not sorted: the audience read returns its buckets
+// grouped in that order, so two orders are two different answers.
+func redditReportKey(accountID string, window model.MetricsWindow, day time.Time, campaignIDs []string, variant string) string {
 	ids := append([]string(nil), campaignIDs...)
 	sort.Strings(ids)
 	uniq := ids[:0]
@@ -80,14 +84,14 @@ func redditReportKey(accountID string, window model.MetricsWindow, day time.Time
 			uniq = append(uniq, id)
 		}
 	}
-	return accountID + "\x00" + string(window) + "\x00" + day.UTC().Format("2006-01-02") + "\x00" + strings.Join(uniq, ",")
+	return accountID + "\x00" + string(window) + "\x00" + day.UTC().Format("2006-01-02") + "\x00" + strings.Join(uniq, ",") + "\x00" + variant
 }
 
 // read serves the key from the cache, joins an identical in-flight read, or runs fetch. The result
 // is shared and must be treated as read-only.
-func (g *redditReportGuard[T]) read(ctx context.Context, accountID string, window model.MetricsWindow, campaignIDs []string, fetch func(context.Context) (*T, error)) (*T, error) {
+func (g *redditReportGuard[T]) read(ctx context.Context, accountID string, window model.MetricsWindow, campaignIDs []string, variant string, fetch func(context.Context) (*T, error)) (*T, error) {
 	for reLeads := 0; ; reLeads++ {
-		key := redditReportKey(accountID, window, g.now(), campaignIDs)
+		key := redditReportKey(accountID, window, g.now(), campaignIDs, variant)
 		v, joined, err := g.readOnce(ctx, key, fetch)
 		var lce *redditLeaderContextError
 		if joined && ctx.Err() == nil && reLeads < redditReportMaxReLeads && errors.As(err, &lce) {

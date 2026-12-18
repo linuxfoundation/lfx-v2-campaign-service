@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/assetsign"
@@ -18,6 +19,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+	"golang.org/x/sync/singleflight"
 )
 
 // redditCreds is the credential shape stored (encrypted) for a Reddit connection —
@@ -56,10 +58,15 @@ type redditConfig struct {
 	// ExcludedSubreddits and ExcludedGeoTargets are the ad group's excluded_communities and
 	// excluded_geolocations (#549), behind REDDIT_TARGETING_EXCLUSIONS_ENABLED
 	// (reddit_targeting_exclusions.go).
-	ExcludedSubreddits []string           `json:"excludedSubreddits"`
-	ExcludedGeoTargets []string           `json:"excludedGeoTargets"`
-	Variants           []reddit.AdVariant `json:"variants"`
-	PostURL            string             `json:"postUrl"`
+	ExcludedSubreddits []string `json:"excludedSubreddits"`
+	ExcludedGeoTargets []string `json:"excludedGeoTargets"`
+	// ExcludedSubCountryGeoTargets are Reddit region, city and DMA ids excluded inside a country
+	// targeted as a whole (#865), behind REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED
+	// (reddit_subcountry_exclusions.go). omitempty keeps an omitted list ABSENT in the persisted
+	// ConfigSnapshot, so a snapshot replays through the gate.
+	ExcludedSubCountryGeoTargets []string           `json:"excludedSubCountryGeoTargets,omitempty"`
+	Variants                     []reddit.AdVariant `json:"variants"`
+	PostURL                      string             `json:"postUrl"`
 	// ImageURL, when set and PostURL is empty, makes the client AUTHOR a promoted
 	// image post itself (brief->servable ad without a hand-made post). CallToAction
 	// is that post's button label (defaults to "Learn More"). Both are ignored when
@@ -89,9 +96,16 @@ type redditConfig struct {
 	// omitempty: an omitted event must stay ABSENT in the persisted ConfigSnapshot, because the
 	// validator refuses an explicit "" and a stored snapshot must replay as a valid config.
 	ConversionEvent string `json:"conversionEvent,omitempty"`
-	VideoGoal       string `json:"videoGoal"`
+	// AttributionWindow is a conversions campaign's view_through_conversion_type (#854); empty
+	// keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Gated by REDDIT_ATTRIBUTION_WINDOW_ENABLED and validated,
+	// synchronously, by checkRedditAttributionWindow (reddit_attribution_window.go). omitempty, like
+	// ConversionEvent, so a persisted ConfigSnapshot replays through the validator.
+	AttributionWindow string `json:"attributionWindow,omitempty"`
+	VideoGoal         string `json:"videoGoal"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
-	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign — see redditBidPlan.
+	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign; "targetCost" and
+	// "costCap" (#880, behind REDDIT_BID_STRATEGIES_ENABLED) create a TARGET_CPX or MAXIMIZE_VOLUME
+	// campaign — see redditBidPlan.
 	Bidding *biddingConfig `json:"bidding,omitempty"`
 	// CustomAudienceIDs / ExcludedCustomAudienceIDs are custom audiences on the ad account to
 	// target and to exclude (#549, reddit_custom_audiences.go). Admitted only behind
@@ -107,6 +121,18 @@ type redditConfig struct {
 	Placements      []string `json:"placements,omitempty"`
 	Platforms       []string `json:"platforms,omitempty"`
 	ExpandTargeting *bool    `json:"expandTargeting,omitempty"`
+	// AllowComments is the authored post's allow_comments (#852), behind
+	// REDDIT_ALLOW_COMMENTS_ENABLED (reddit_allow_comments.go). omitempty keeps an omitted choice
+	// ABSENT in the persisted ConfigSnapshot, so a snapshot replays through the gate.
+	AllowComments *bool `json:"allowComments,omitempty"`
+	// DisplayURL is the authored post's display_url (#856), behind REDDIT_DISPLAY_URL_ENABLED
+	// (reddit_display_url.go). omitempty keeps an omitted choice ABSENT in the persisted
+	// ConfigSnapshot, so a snapshot replays through the gate.
+	DisplayURL string `json:"displayUrl,omitempty"`
+	// EventTrackers are the ads' third-party trackers (#861), behind REDDIT_EVENT_TRACKERS_ENABLED
+	// and checked by checkRedditEventTrackers (reddit_event_trackers.go). omitempty keeps an
+	// omitted list ABSENT in the persisted ConfigSnapshot, so a snapshot replays through the gate.
+	EventTrackers []reddit.EventTracker `json:"eventTrackers,omitempty"`
 	// Gender, Languages and Schedule are gender, language and dayparting targeting (#549 gap 13),
 	// gated by REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED and validated by
 	// checkRedditDemographicTargeting (reddit_demographic_targeting.go). omitempty keeps an
@@ -127,8 +153,24 @@ type redditConfig struct {
 // (reddit.ManualCPCBidSupported; the default objective, conversions, bids CPM). Reddit sets bids in
 // micro-units, so the generic whole-micro rule is its precision rule too. Reddit publishes no
 // fixed minimum or maximum bid this service could check ahead of it; its refusal fails the job.
+//
+// "targetCost" and "costCap" (#880) are resolved by redditCampaignBidPlan before resolveBidding,
+// which knows only automatic and manual.
 func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 	const key = "redditConfig"
+	if cfg.Bidding != nil {
+		if strategy, ok := redditCampaignBidStrategies[cfg.Bidding.Strategy]; ok {
+			return redditCampaignBidPlan(key, cfg, strategy)
+		}
+		// With the flag on, an unknown strategy names all four; off, the message is unchanged.
+		switch cfg.Bidding.Strategy {
+		case "", biddingStrategyAutomatic, biddingStrategyManual:
+		default:
+			if redditBidStrategiesEnabled() {
+				return bidPlan{}, biddingInvalid(key, "strategy must be \"automatic\", \"manual\", \"targetCost\" or \"costCap\" (exact spelling)")
+			}
+		}
+	}
 	plan, err := resolveBidding(key, cfg.Bidding)
 	if err != nil || !plan.manual() {
 		return plan, err
@@ -207,6 +249,26 @@ type RedditDispatcher struct {
 	// (releaseRedditTargeting): domain.KeywordTargetingUnconfirmedCooldown; a field only so tests
 	// can shorten it.
 	targetingCooldown time.Duration
+	// interests caches GET /targeting/interests for the targeting search (#870,
+	// reddit_targeting_search.go); built on first use by interestCache.
+	interests     *redditTaxonomyCache[[]reddit.Interest]
+	interestsOnce sync.Once
+	// interestsFlight coalesces concurrent interest-cache misses into one GET
+	// /targeting/interests walk (redditInterests).
+	interestsFlight singleflight.Group
+	// interestsFlightJoined, when set, is called once a caller's interest walk is registered with
+	// interestsFlight (started or joined). A test hook only: nil in production.
+	interestsFlightJoined func()
+	// geoListings caches each country's GET /targeting/geolocations listing for the targeting
+	// search (#884); built on first use by geolocationListingCache.
+	geoListings    *redditTaxonomyCache[redditGeolocationListing]
+	geoListingOnce sync.Once
+	// geoListingFlight coalesces concurrent misses of one country's listing into one walk
+	// (redditGeolocationListing).
+	geoListingFlight singleflight.Group
+	// geoListingFlightJoined is geoListingFlight's interestsFlightJoined. A test hook only: nil in
+	// production.
+	geoListingFlightJoined func()
 }
 
 // newRedditReportBudgets builds each dispatcher's reporting budget: the shared ledger. A var only
@@ -284,6 +346,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditPlacementShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a mistyped allowComments (#852).
+	if err := checkRedditAllowCommentsShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	// And a mistyped gender, languages or schedule (#549 gap 13).
 	if err := checkRedditDemographicShape(config); err != nil {
 		return nil, notCreated(err)
@@ -300,6 +366,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditSubCountryGeoShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a mistyped, null, empty or case-variant excludedSubCountryGeoTargets (#865).
+	if err := checkRedditExcludedSubCountryGeoShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	var cfg redditConfig
 	if err := unmarshalPlatformConfig(config, "redditConfig", &cfg); err != nil {
 		// A wrong-typed conversionEvent also fails this decode; report it by its own field-specific
@@ -307,6 +377,18 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		// failure, exactly as PreflightCreate would have.
 		if cerr := checkRedditConversionEvent(config, cfg); cerr != nil {
 			return nil, notCreated(cerr)
+		}
+		// Likewise a wrong-typed attributionWindow (#854).
+		if aerr := checkRedditAttributionWindow(config, cfg); aerr != nil {
+			return nil, notCreated(aerr)
+		}
+		// Likewise a wrong-typed displayUrl (#856).
+		if derr := checkRedditDisplayURL(config, cfg); derr != nil {
+			return nil, notCreated(derr)
+		}
+		// Likewise wrong-typed eventTrackers (#861).
+		if terr := checkRedditEventTrackers(config); terr != nil {
+			return nil, notCreated(terr)
 		}
 		// Likewise a wrong-typed budgetType (#549 gap 9).
 		if berr := checkRedditBudgetType(config); berr != nil {
@@ -339,9 +421,17 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditSubCountryGeo(cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// Sub-country exclusions (#865): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditExcludedSubCountryGeo(cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	// Placements, platforms and expansion (#549 gap 7): the same, for any path that skipped
 	// PreflightCreate.
 	if err := checkRedditPlacementTargeting(cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// Comments on the authored post (#852): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditAllowComments(cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The budget's pacing (#549 gap 9): the same, for any path that skipped PreflightCreate.
@@ -374,8 +464,24 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditConversionEvent(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// The attribution window (#854): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditAttributionWindow(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The display URL (#856): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditDisplayURL(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The trackers (#861): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditEventTrackers(config); err != nil {
+		return nil, notCreated(err)
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
+		return nil, notCreated(err)
+	}
+	// And its domain, which needs the brief's registration URL, before any Reddit call.
+	if err := checkRedditDisplayURLDomain(cfg, bf.RegistrationURL); err != nil {
 		return nil, notCreated(err)
 	}
 
@@ -459,8 +565,8 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 			return nil, notCreated(fmt.Errorf("reddit targeting could not be confirmed (nothing was created): %w", err))
 		}
 	}
-	// Sub-country locations (#549 gap 11), confirmed the same way: fail-closed, before anything is
-	// created.
+	// Sub-country locations (#549 gap 11) and sub-country exclusions (#865), confirmed the same
+	// way in one read: fail-closed, before anything is created.
 	if needsRedditSubCountryGeoValidation(cfg) {
 		if err := validateRedditSubCountryGeo(ctx, client, cfg); err != nil {
 			var refusal *domain.PreflightRefusal
@@ -503,8 +609,12 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		CallToAction:       cfg.CallToAction,
 		ConversionPixelID:  cfg.ConversionPixelID,
 		ConversionEvent:    cfg.ConversionEvent,
+		AttributionWindow:  cfg.AttributionWindow,
+		EventTrackers:      cfg.EventTrackers,
 		VideoGoal:          cfg.VideoGoal,
 		ManualCPCBid:       plan.amount,
+		BidStrategy:        plan.redditBidStrategy,
+		BidValue:           plan.redditBidValue,
 
 		CustomAudienceIDs:         cfg.CustomAudienceIDs,
 		ExcludedCustomAudienceIDs: cfg.ExcludedCustomAudienceIDs,
@@ -512,6 +622,9 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		Placements:      cfg.Placements,
 		Platforms:       cfg.Platforms,
 		ExpandTargeting: cfg.ExpandTargeting,
+
+		AllowComments: cfg.AllowComments != nil && *cfg.AllowComments,
+		DisplayURL:    cfg.DisplayURL,
 
 		AdPerVariant: adPerVariant,
 
@@ -521,6 +634,8 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 
 		// Gated and confirmed above (checkRedditSubCountryGeo, validateRedditSubCountryGeo).
 		SubCountryGeoTargets: cfg.SubCountryGeoTargets,
+		// Gated and confirmed above (checkRedditExcludedSubCountryGeo, validateRedditSubCountryGeo).
+		ExcludedSubCountryGeoTargets: cfg.ExcludedSubCountryGeoTargets,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-3): its stored funnel stage and
 		// tactic (model.DispatchLabels) and its slot version, never the request's. A retry of
@@ -840,6 +955,13 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 		if reddit.IsOutcomeUnconfirmed(uerr) {
 			return &unconfirmedToggleError{err: uerr}
 		}
+		// cs#800: the toggle's ownership read found an entity Reddit reports under ANOTHER
+		// account. Nothing was sent (a definite refusal), and the remedy is the same as for a
+		// re-pointed connection, so it is the provenance check's 409.
+		if mismatch := redditForeignAccount(uerr); mismatch != nil {
+			return fmt.Errorf("toggle reddit campaign status: %s %s is reported under ad account %s, not the connection's account %s: %w",
+				mismatch.Entity, mismatch.ID, mismatch.Reported, mismatch.Expected, domain.ErrCampaignAccountMismatch)
+		}
 		return uerr
 	}
 	return nil
@@ -898,7 +1020,16 @@ func (d *RedditDispatcher) ReadMetrics(ctx context.Context, projectID string, pl
 	if err := verifyRedditAccountMatch("read reddit campaign metrics", campaign, client); err != nil {
 		return nil, err
 	}
-	metrics, err := client.GetCampaignMetrics(ctx, campaign.PlatformCampaignID, window)
+	// Conversions (#857): only for a campaign created with the conversions objective, counted
+	// for its own pixel event, and only while REDDIT_CONVERSIONS_METRICS_ENABLED is "true".
+	// Every other campaign reports conversions as unavailable, as before. Never a guessed event:
+	// a wrong one would publish a false zero, which the no_conversions rule would flag.
+	// Reach, frequency, engaged clicks and the video counters (#868) only while
+	// REDDIT_EXTENDED_METRICS_ENABLED is "true"; off, the request is the plain one.
+	metrics, err := client.ReadCampaignMetrics(ctx, campaign.PlatformCampaignID, window, reddit.MetricsReadOptions{
+		ConversionEvent: redditMetricsConversionEvent(campaign),
+		Extended:        os.Getenv(constants.EnvRedditExtendedMetricsEnabled) == "true",
+	})
 	if err != nil {
 		if errors.Is(err, reddit.ErrUnsupportedWindow) {
 			return nil, fmt.Errorf("get campaign metrics from reddit: %w: %w", domain.ErrMetricsWindowUnsupported, err)
@@ -977,6 +1108,11 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 		}
 		return nil, lerr
 	}
+	// The ad review read (#858) runs only when there is a row to report it on.
+	var review map[string]reddit.AdReview
+	if len(rows) > 0 {
+		review = readRedditAdReview(ctx, client, projectID, accountID)
+	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {
 		// Conversions is left nil: this read never asks Reddit for conversions, so it has
@@ -1009,6 +1145,7 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 			FetchFailed:  r.FetchFailed,
 			FailureClass: r.FailureClass,
 		})
+		applyRedditAdReview(&out[len(out)-1], review)
 	}
 	return &model.AccountMonitorRead{Rows: out, Currency: currency, Window: &window}, nil
 }
@@ -1333,7 +1470,7 @@ func redditRunStatus(status string) (string, error) {
 // reduces any link-shaped run to scheme+host and drops one carrying userinfo. The fields that
 // matter are Variants[].Headline and Body: operator-authored ad copy where a link gets pasted,
 // and a password-reset URL keeps its secret in the PATH as readily as in the query. Keywords
-// (caller-typed targeting terms, exactly as Microsoft's are), GeoTargets, SubCountryGeoTargets, Subreddits,
+// (caller-typed targeting terms, exactly as Microsoft's are), GeoTargets, SubCountryGeoTargets, ExcludedSubCountryGeoTargets, Subreddits,
 // Interests, ConversionPixelID, and CallToAction and VideoGoal (each validated only when it is
 // USED — CallToAction is ignored once PostURL is set, VideoGoal unless the objective is
 // video_views — so an unused one reaches the snapshot as typed) get the same treatment; an
@@ -1343,9 +1480,12 @@ func redditRunStatus(status string) (string, error) {
 // ImageAssetID, VideoAssetID, ThumbnailAssetID and each CarouselCards[].ImageAssetID (stored
 // asset keys, validated as UUIDs before the create), numbers and dates. A carousel card's
 // Headline is ad copy (sanitizeSnapshotText) and its DestinationURL a caller URL
-// (sanitizeSnapshotURL), like a variant's headline and the post URL.
-// Bidding is kept verbatim too: resolveBidding refuses a strategy other than automatic or
-// manual before anything is sent, and bidAmount is a number
+// (sanitizeSnapshotURL), like a variant's headline and the post URL. The display URL (#856) is a
+// caller URL too, kept as scheme and host only; that still replays through checkRedditDisplayURL
+// and its domain check.
+// Bidding is kept verbatim too: redditBidPlan refuses a strategy other than automatic, manual,
+// targetCost or costCap (the last two only behind REDDIT_BID_STRATEGIES_ENABLED, #880) before
+// anything is sent, and bidAmount is a number
 // (TestConfigSnapshot_BiddingRoundTripsThroughTheValidator replays the stored copy).
 //
 // cfg is passed by value but its slices share backing arrays with the config Dispatch sends,
@@ -1355,14 +1495,24 @@ func redditSnapshotConfig(cfg redditConfig) redditConfig {
 	snapshot := cfg
 	snapshot.PostURL = sanitizeSnapshotURL(cfg.PostURL)
 	snapshot.ImageURL = sanitizeSnapshotURL(cfg.ImageURL)
+	snapshot.DisplayURL = sanitizeSnapshotURL(cfg.DisplayURL)
 	snapshot.GeoTargets = sanitizeSnapshotTexts(cfg.GeoTargets)
 	snapshot.SubCountryGeoTargets = sanitizeSnapshotTexts(cfg.SubCountryGeoTargets)
+	snapshot.ExcludedSubCountryGeoTargets = sanitizeSnapshotTexts(cfg.ExcludedSubCountryGeoTargets)
 	snapshot.Subreddits = sanitizeSnapshotTexts(cfg.Subreddits)
 	snapshot.Interests = sanitizeSnapshotTexts(cfg.Interests)
 	snapshot.Keywords = sanitizeSnapshotTexts(cfg.Keywords)
 	snapshot.CallToAction = sanitizeSnapshotText(cfg.CallToAction)
 	snapshot.ConversionPixelID = sanitizeSnapshotText(cfg.ConversionPixelID)
 	snapshot.VideoGoal = sanitizeSnapshotText(cfg.VideoGoal)
+	// Tracker URLs carry a measurement provider's account parameters: the snapshot keeps each
+	// type and only its URL's scheme and host (path, query and fragment dropped, #861).
+	if cfg.EventTrackers != nil {
+		snapshot.EventTrackers = make([]reddit.EventTracker, len(cfg.EventTrackers))
+		for i, t := range cfg.EventTrackers {
+			snapshot.EventTrackers[i] = reddit.EventTracker{Type: t.Type, URL: sanitizeSnapshotURL(t.URL)}
+		}
+	}
 	if cfg.CarouselCards != nil {
 		snapshot.CarouselCards = make([]redditCarouselCard, len(cfg.CarouselCards))
 		for i, c := range cfg.CarouselCards {
@@ -1466,4 +1616,26 @@ func decodeBriefFields(brief *model.CampaignBrief) (briefFields, error) {
 		return bf, fmt.Errorf("brief %s has no eventName in its details", brief.ID)
 	}
 	return bf, nil
+}
+
+// redditMetricsConversionEvent returns the pixel event whose conversions the metrics read counts
+// for campaign (#857), or "" when conversions are not read: the gate is off, the stored result
+// cannot be read or records no event (a campaign not created with the conversions objective, or
+// one created before the event was recorded). It reads the service-written Result, never the
+// ConfigSnapshot: a later config edit replaces the snapshot without a create, so the event it
+// names need not be the one the campaign optimises toward.
+func redditMetricsConversionEvent(campaign *model.Campaign) string {
+	if os.Getenv(constants.EnvRedditConversionsMetricsEnabled) != "true" || campaign == nil || len(campaign.Result) == 0 {
+		return ""
+	}
+	var result reddit.CampaignResult
+	if err := json.Unmarshal(campaign.Result, &result); err != nil {
+		return ""
+	}
+	// Re-checked so a stored value outside the pixel list keeps the plain read rather than
+	// failing it: CountedConversionEvent of the conversions objective returns "" for one.
+	if result.ConversionEvent == "" {
+		return ""
+	}
+	return reddit.CountedConversionEvent("conversions", result.ConversionEvent)
 }

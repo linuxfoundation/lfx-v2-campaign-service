@@ -139,6 +139,15 @@ type UpdateCampaignTargetingRequestBody struct {
 	GeoTargets []string `form:"geo_targets" json:"geo_targets" xml:"geo_targets"`
 }
 
+// UpdateCampaignScheduleRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP request body.
+type UpdateCampaignScheduleRequestBody struct {
+	// The new end date, YYYY-MM-DD; the campaign runs through the end of that day,
+	// UTC
+	EndDate string `form:"end_date" json:"end_date" xml:"end_date"`
+}
+
 // ApplyKeywordActionsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "apply-keyword-actions" endpoint
 // HTTP request body.
@@ -992,6 +1001,41 @@ type GetCampaignMetricsResponseBody struct {
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// unique users who saw the ad over the window (report field REACH). Unique
+	// users do not add up across report rows, so it is present only when Reddit's
+	// report was a single row for the campaign over the window. ABSENT otherwise,
+	// when Reddit sent null, and on every other channel — never a measured 0.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
+	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Reddit reports it — never derived from impressions and reach. ABSENT
+	// whenever reach would be, and when Reddit's value is not a non-negative
+	// number.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK),
+	// summed over the report rows. ABSENT when any row omitted the value or sent
+	// null, and on every other channel — never a measured 0.
+	EngagedClicks *int64 `form:"engaged_clicks,omitempty" json:"engaged_clicks,omitempty" xml:"engaged_clicks,omitempty"`
+	// Reddit Ads only (#868): times the ad was served and the video began playing
+	// (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.
+	VideoStarted *int64 `form:"video_started,omitempty" json:"video_started,omitempty" xml:"video_started,omitempty"`
+	// Reddit Ads only (#868): times at least 3 seconds of the video were played
+	// (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.
+	VideoWatched3Seconds *int64 `form:"video_watched_3_seconds,omitempty" json:"video_watched_3_seconds,omitempty" xml:"video_watched_3_seconds,omitempty"`
+	// Reddit Ads only (#868): times at least 25% of the video was played
+	// (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched25Percent *int64 `form:"video_watched_25_percent,omitempty" json:"video_watched_25_percent,omitempty" xml:"video_watched_25_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 50% of the video was played
+	// (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched50Percent *int64 `form:"video_watched_50_percent,omitempty" json:"video_watched_50_percent,omitempty" xml:"video_watched_50_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 75% of the video was played
+	// (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched75Percent *int64 `form:"video_watched_75_percent,omitempty" json:"video_watched_75_percent,omitempty" xml:"video_watched_75_percent,omitempty"`
+	// Reddit Ads only (#868): times the whole video was watched
+	// (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched100Percent *int64 `form:"video_watched_100_percent,omitempty" json:"video_watched_100_percent,omitempty" xml:"video_watched_100_percent,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -1408,6 +1452,91 @@ type UpdateCampaignBidResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "update-campaign-targeting"
 // endpoint HTTP response body.
 type UpdateCampaignTargetingResponseBody struct {
+	// Campaign UUID
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Owning project
+	ProjectID *string `form:"project_id,omitempty" json:"project_id,omitempty" xml:"project_id,omitempty"`
+	// Parent brief
+	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
+	// Channel
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// ID returned by the ad platform
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Campaign name
+	CampaignName *string `form:"campaign_name,omitempty" json:"campaign_name,omitempty" xml:"campaign_name,omitempty"`
+	// Campaign status
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Which campaign this is among the brief's campaigns on the same platform and
+	// channel: 1 for the first, 2 for one created on top of it with new_version,
+	// and so on. Unrelated to version.
+	SlotVersion *int `form:"slot_version,omitempty" json:"slot_version,omitempty" xml:"slot_version,omitempty"`
+	// The platform's campaign type this campaign is: the Google channel (search,
+	// demand-gen, performance-max, video, display), `default` on every other
+	// platform. With platform and slot_version it identifies the campaign among
+	// the brief's campaigns.
+	Variant *string `form:"variant,omitempty" json:"variant,omitempty" xml:"variant,omitempty"`
+	// The funnel stage the campaign was created to serve (top, mid or lower), set
+	// when it was created and never changed. ABSENT on a campaign created without
+	// one, created before the field existed, or adopted.
+	FunnelStage *string `form:"funnel_stage,omitempty" json:"funnel_stage,omitempty" xml:"funnel_stage,omitempty"`
+	// The tactic the campaign was created with, set when it was created and never
+	// changed. ABSENT on a campaign created without one, created before the field
+	// existed, or adopted.
+	Tactic *string `form:"tactic,omitempty" json:"tactic,omitempty" xml:"tactic,omitempty"`
+	// When this service recorded the campaign (its claim), RFC 3339.
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
+	// How the campaign was CREATED to bid, as its dispatch config asked
+	// (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft
+	// Advertising create carrying the legacy `microsoftConfig.cpcBid` with no
+	// `bidding` object is recorded as `manual` (that bid is a manual starting
+	// bid), so this does not always echo an explicit `bidding.strategy`:
+	// `automatic` (the default — the platform sets every bid) or `manual` (a
+	// manual max cost-per-click bid the update-campaign-bid endpoint can change).
+	// A record of the request, not an observation: an operator may switch the
+	// strategy in the ad platform afterwards. ABSENT when not recorded — a
+	// campaign created before this field existed, an adopted campaign, or a Google
+	// Ads or email campaign — never read as `automatic`.
+	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
+	// The manual max cost-per-click bid this service most recently set, in the
+	// currency the provider expects: the ad account's own currency for Microsoft
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
+	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
+	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
+	// existing campaign on the ad platform by adopt-campaign) rather than created
+	// by this service. An adopted campaign records none of its serving children,
+	// so toggle-campaign-status refuses to resume it (409 with
+	// reason=campaign_adopted) and it is resumed in the ad platform's own UI;
+	// pausing it is supported. ABSENT on every other campaign — and also on a
+	// campaign adopted before this flag existed on any platform but LinkedIn, so
+	// absent means "not recorded as adopted", not a guarantee that resume will
+	// succeed.
+	Adopted *bool `form:"adopted,omitempty" json:"adopted,omitempty" xml:"adopted,omitempty"`
+	// Optimistic-concurrency version
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignScheduleResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body.
+type UpdateCampaignScheduleResponseBody struct {
 	// Campaign UUID
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// Owning project
@@ -4262,6 +4391,129 @@ type UpdateCampaignTargetingUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// UpdateCampaignScheduleBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "BadRequest" error.
+type UpdateCampaignScheduleBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateCampaignScheduleConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "Conflict" error.
+type UpdateCampaignScheduleConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateCampaignScheduleServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type UpdateCampaignScheduleServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateCampaignScheduleIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "IndexPending" error.
+type UpdateCampaignScheduleIndexPendingResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignScheduleIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "IndexRejected" error.
+type UpdateCampaignScheduleIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignScheduleInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "InternalServerError" error.
+type UpdateCampaignScheduleInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateCampaignScheduleNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "NotFound" error.
+type UpdateCampaignScheduleNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateCampaignSchedulePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type UpdateCampaignSchedulePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateCampaignSchedulePreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "PreconditionFailed" error.
+type UpdateCampaignSchedulePreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateCampaignSchedulePreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "PreconditionRequired" error.
+type UpdateCampaignSchedulePreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateCampaignScheduleUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "Unauthorized" error.
+type UpdateCampaignScheduleUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ApplyKeywordActionsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "apply-keyword-actions" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -6479,8 +6731,9 @@ type CampaignSettingsFieldResponseBody struct {
 	// currency is not reported, never a bare number) are upstream-only, and
 	// `objective_type` is compared against the objective the recorded bidding
 	// strategy implies (automatic WEBSITE_VISIT, or the WEBSITE_CONVERSION,
-	// LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create) the create
-	// recorded; manual WEBSITE_CONVERSION; `unknown` when none is recorded);
+	// LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create; #836, an
+	// image, video or carousel create) the create recorded; manual
+	// WEBSITE_CONVERSION; `unknown` when none is recorded);
 	// `audience_expansion_enabled` and `offsite_delivery_enabled` (#667:
 	// LinkedIn's audienceExpansionEnabled and offsiteDeliveryEnabled, `true` or
 	// `false`, absent when not reported) are upstream-only; a campaign reporting
@@ -6627,6 +6880,41 @@ type CampaignMetricsResponseBody struct {
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// unique users who saw the ad over the window (report field REACH). Unique
+	// users do not add up across report rows, so it is present only when Reddit's
+	// report was a single row for the campaign over the window. ABSENT otherwise,
+	// when Reddit sent null, and on every other channel — never a measured 0.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
+	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Reddit reports it — never derived from impressions and reach. ABSENT
+	// whenever reach would be, and when Reddit's value is not a non-negative
+	// number.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK),
+	// summed over the report rows. ABSENT when any row omitted the value or sent
+	// null, and on every other channel — never a measured 0.
+	EngagedClicks *int64 `form:"engaged_clicks,omitempty" json:"engaged_clicks,omitempty" xml:"engaged_clicks,omitempty"`
+	// Reddit Ads only (#868): times the ad was served and the video began playing
+	// (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.
+	VideoStarted *int64 `form:"video_started,omitempty" json:"video_started,omitempty" xml:"video_started,omitempty"`
+	// Reddit Ads only (#868): times at least 3 seconds of the video were played
+	// (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.
+	VideoWatched3Seconds *int64 `form:"video_watched_3_seconds,omitempty" json:"video_watched_3_seconds,omitempty" xml:"video_watched_3_seconds,omitempty"`
+	// Reddit Ads only (#868): times at least 25% of the video was played
+	// (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched25Percent *int64 `form:"video_watched_25_percent,omitempty" json:"video_watched_25_percent,omitempty" xml:"video_watched_25_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 50% of the video was played
+	// (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched50Percent *int64 `form:"video_watched_50_percent,omitempty" json:"video_watched_50_percent,omitempty" xml:"video_watched_50_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 75% of the video was played
+	// (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched75Percent *int64 `form:"video_watched_75_percent,omitempty" json:"video_watched_75_percent,omitempty" xml:"video_watched_75_percent,omitempty"`
+	// Reddit Ads only (#868): times the whole video was watched
+	// (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched100Percent *int64 `form:"video_watched_100_percent,omitempty" json:"video_watched_100_percent,omitempty" xml:"video_watched_100_percent,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -7276,28 +7564,28 @@ type CampaignCreateInputRequestBody struct {
 	// `bidding` still means a manual bid at that amount; with `bidding` it must be
 	// omitted or equal bidAmount); Meta at most two decimals, a whole minor unit
 	// of the account currency (checked against the currency at dispatch), and only
-	// for the traffic or leads objective; Reddit only for the traffic objective;
-	// LinkedIn whole cents; X at most the campaign's daily budget (X does not
-	// accept a line item bid above it). REDDIT CUSTOM AUDIENCES (#549):
-	// redditConfig takes `customAudienceIds` and `excludedCustomAudienceIds`,
-	// arrays of Reddit custom audience ids (list-reddit-ads-custom-audiences
-	// offers them) to target and to exclude, sent as the ad group's
-	// targeting.custom_audience_ids and targeting.excluded_custom_audience_ids on
-	// every ad-group attempt, including the retry that drops communities and
-	// interests. Each id is 1-64 letters, digits, underscores or single dots
-	// between them, sent exactly as given; at most 100 per list; no id twice and
-	// none in both lists. Off unless REDDIT_CUSTOM_AUDIENCES_ENABLED is "true"
-	// (built from Reddit's public OpenAPI document, not yet exercised live), and
-	// only for global_marketing_ops (see create-campaigns). Keys are exact:
-	// `bidding`, `strategy` and `bidAmount`; a case variant (`Bidding`,
-	// `Strategy`) or an unknown key inside `bidding` is refused. `automatic` with
-	// a `bidAmount`, an unknown strategy, a wrong JSON type, an explicit null or
-	// empty value (only an ABSENT field defaults: `"strategy": null` or `""`,
-	// `"bidAmount": null` and `"bidding": null` are refused), or a bid breaking
-	// these rules is refused synchronously with 400 "invalid campaign config:
-	// <configKey>.bidding: ..." before any job exists. googleAdsConfig.bidding is
-	// refused with 400: Google Ads takes its strategy from
-	// googleAdsConfig.biddingStrategy and a manual bid from
+	// for the traffic or leads objective; Reddit only for the traffic objective (a
+	// target cost or cost cap: see REDDIT BID STRATEGIES); LinkedIn whole cents; X
+	// at most the campaign's daily budget (X does not accept a line item bid above
+	// it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds`
+	// and `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
+	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
+	// sent as the ad group's targeting.custom_audience_ids and
+	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
+	// the retry that drops communities and interests. Each id is 1-64 letters,
+	// digits, underscores or single dots between them, sent exactly as given; at
+	// most 100 per list; no id twice and none in both lists. Off unless
+	// REDDIT_CUSTOM_AUDIENCES_ENABLED is "true" (built from Reddit's public
+	// OpenAPI document, not yet exercised live), and only for global_marketing_ops
+	// (see create-campaigns). Keys are exact: `bidding`, `strategy` and
+	// `bidAmount`; a case variant (`Bidding`, `Strategy`) or an unknown key inside
+	// `bidding` is refused. `automatic` with a `bidAmount`, an unknown strategy, a
+	// wrong JSON type, an explicit null or empty value (only an ABSENT field
+	// defaults: `"strategy": null` or `""`, `"bidAmount": null` and `"bidding":
+	// null` are refused), or a bid breaking these rules is refused synchronously
+	// with 400 "invalid campaign config: <configKey>.bidding: ..." before any job
+	// exists. googleAdsConfig.bidding is refused with 400: Google Ads takes its
+	// strategy from googleAdsConfig.biddingStrategy and a manual bid from
 	// googleAdsConfig.cpcBid. GOOGLE ADS CPC BID: googleAdsConfig.cpcBid is the ad
 	// group's manual max cost-per-click bid, sent as cpcBidMicros, in whole units
 	// of the ad account's own currency (no FX conversion, like the budget). Search
@@ -7305,49 +7593,61 @@ type CampaignCreateInputRequestBody struct {
 	// other channel or strategy. Accepted range 0.01 to 100,000 inclusive; NaN,
 	// Inf or a value outside it fails the job before any Google Ads request.
 	// Omitted or 0 keeps the previous behaviour: no bid is sent, and the ad group
-	// inherits whatever Google derives. FLIGHT DATES: metaConfig (required) and
-	// microsoftConfig (optional) take `startDate` and `endDate` as YYYY-MM-DD
-	// strings that must be real calendar dates, with the start not before today
-	// and the end after the start. For metaConfig today is the UTC calendar day.
-	// For microsoftConfig it is the calendar day at UTC-12, with or without
-	// timeZone, so only a date already past in every time zone is refused up
-	// front; Microsoft reads the dates in the campaign's time zone and remains the
-	// final judge. Microsoft Advertising sets them on the campaign's AD GROUP
-	// (AdGroup.StartDate/EndDate), each independently optional: an omitted
-	// startDate leaves Microsoft's default (eligible from today, so an endDate
-	// alone must be after today) and an omitted endDate runs until stopped;
-	// omitting both creates the campaign exactly as before. An invalid Microsoft
-	// date fails the platform job before anything is created, as an invalid Meta
-	// date does. Microsoft dates are recorded on the campaign row only when this
-	// run created the ad group that carries them; a retry that reuses an existing
-	// ad group leaves its schedule unchanged and records no dates. META LAUNCH
-	// READINESS: metaConfig takes `instagramUserId` (the numeric Instagram account
-	// id, IGSID, bound to each ad creative as `instagram_user_id` when an
-	// Instagram placement is enabled — the default placements include Instagram
-	// Feed) and `dsaBeneficiary` / `dsaPayor` (the EU Digital Services Act
-	// advertiser and payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`).
-	// Supply both disclosures or neither; when geoTargets include any EU or EEA
-	// country (the 27 member states, Åland, France's outermost regions, Iceland,
-	// Liechtenstein and Norway) both are required, because Meta will not publish
-	// an EU-targeted ad set without them. A missing or one-sided pair, a
-	// disclosure over 256 characters or with a control, line-separator or bidi
-	// character, a non-numeric instagramUserId, and any of the three with a
-	// non-string JSON type (null counts as absent) are refused here with a 400,
-	// before any job exists. An absent instagramUserId is not refused, but Meta
-	// will not publish an Instagram placement without it. LINKEDIN VARIANT NAME,
-	// CALL TO ACTION AND DESCRIPTION (#588, #589): each linkedInConfig.variants
-	// entry takes optional strings `name`, `callToAction` and `description`.
-	// `name` names the variant's creative (whitespace collapsed, trimmed, cut to
-	// LinkedIn's 255 characters, dashes kept); omitted or empty keeps `<event> |
-	// variant-N`. `callToAction` is the dark post's button, exactly one of APPLY,
-	// DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN,
-	// ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611),
-	// opening the variant's registration URL; omitted sends none. `description` is
-	// the article description, normalized like introText and cut to 300
-	// characters; omitted sends an empty one. Refused with a 400 before any job
-	// exists: a value that is not a JSON string (null included), an unknown
-	// callToAction, two variants whose names match once normalized, and any
-	// callToAction while the deployment has not set
+	// inherits whatever Google derives. GOOGLE ADS CHANNEL SETTINGS (#830):
+	// googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is true
+	// sends optimizedTargetingEnabled true on every Display ad group, letting
+	// Google widen reach beyond the named audiences; omitted or false sends
+	// nothing, as before (optimized targeting off).
+	// googleAdsConfig.performanceMaxFinalUrlExpansion (boolean, Performance Max
+	// only) opts the campaign in to final-URL expansion; omitted or false keeps
+	// the opt-out every Performance Max create sends. Either set true on another
+	// channel fails the job before anything is created. GOOGLE ADS DISPLAY
+	// DEMOGRAPHIC EXCLUSIONS (#829): on Display, googleAdsConfig.excludedAgeRanges
+	// and excludedGenders are attached as negative criteria on every ad group,
+	// beside excludedIncomeRanges and excludedParentalStatuses, not on the
+	// campaign; Search and Video keep them on the campaign. FLIGHT DATES:
+	// metaConfig (required) and microsoftConfig (optional) take `startDate` and
+	// `endDate` as YYYY-MM-DD strings that must be real calendar dates, with the
+	// start not before today and the end after the start. For metaConfig today is
+	// the UTC calendar day. For microsoftConfig it is the calendar day at UTC-12,
+	// with or without timeZone, so only a date already past in every time zone is
+	// refused up front; Microsoft reads the dates in the campaign's time zone and
+	// remains the final judge. Microsoft Advertising sets them on the campaign's
+	// AD GROUP (AdGroup.StartDate/EndDate), each independently optional: an
+	// omitted startDate leaves Microsoft's default (eligible from today, so an
+	// endDate alone must be after today) and an omitted endDate runs until
+	// stopped; omitting both creates the campaign exactly as before. An invalid
+	// Microsoft date fails the platform job before anything is created, as an
+	// invalid Meta date does. Microsoft dates are recorded on the campaign row
+	// only when this run created the ad group that carries them; a retry that
+	// reuses an existing ad group leaves its schedule unchanged and records no
+	// dates. META LAUNCH READINESS: metaConfig takes `instagramUserId` (the
+	// numeric Instagram account id, IGSID, bound to each ad creative as
+	// `instagram_user_id` when an Instagram placement is enabled — the default
+	// placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU
+	// Digital Services Act advertiser and payer, set on the ad set as
+	// `dsa_beneficiary` / `dsa_payor`). Supply both disclosures or neither; when
+	// geoTargets include any EU or EEA country (the 27 member states, Åland,
+	// France's outermost regions, Iceland, Liechtenstein and Norway) both are
+	// required, because Meta will not publish an EU-targeted ad set without them.
+	// A missing or one-sided pair, a disclosure over 256 characters or with a
+	// control, line-separator or bidi character, a non-numeric instagramUserId,
+	// and any of the three with a non-string JSON type (null counts as absent) are
+	// refused here with a 400, before any job exists. An absent instagramUserId is
+	// not refused, but Meta will not publish an Instagram placement without it.
+	// LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
+	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
+	// and `description`. `name` names the variant's creative (whitespace
+	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
+	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
+	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
+	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
+	// sends none. `description` is the article description, normalized like
+	// introText and cut to 300 characters; omitted sends an empty one. Refused
+	// with a 400 before any job exists: a value that is not a JSON string (null
+	// included), an unknown callToAction, two variants whose names match once
+	// normalized, and any callToAction while the deployment has not set
 	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
@@ -7395,11 +7695,12 @@ type CampaignCreateInputRequestBody struct {
 	// so conversions also require global_marketing_ops on the project (403; 503
 	// when the check cannot be made). LINKEDIN OBJECTIVE (#582): linkedInConfig
 	// takes an optional `objective`, "traffic" or "conversions" (exact,
-	// lowercase), or "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS).
-	// Omitted, the bidding strategy decides as before (automatic: objectiveType
-	// WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION
-	// with a manual CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM
-	// and is offered with automatic bidding only. "conversions" is objectiveType
+	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS), or
+	// "engagement" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy
+	// decides as before (automatic: objectiveType WEBSITE_VISIT,
+	// optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a manual
+	// CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered
+	// with automatic bidding only. "conversions" is objectiveType
 	// WEBSITE_CONVERSION: with manual bidding it is the manual create unchanged
 	// (optimizationTargetType NONE, costType CPC, unitCost = bidAmount); with
 	// automatic bidding (LinkedIn's Maximum delivery) it is optimizationTargetType
@@ -7415,9 +7716,9 @@ type CampaignCreateInputRequestBody struct {
 	// ENHANCED_CONVERSION versus automated) is never reused. update-campaign-bid
 	// answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has
 	// no manual bid. Refused with a 400 before any job exists: an objective that
-	// is not one of the two strings (an explicit null, "", a number, another word
-	// or casing), "traffic" with manual bidding, and "conversions" with automatic
-	// bidding and no conversions. LINKEDIN TARGET COST (#674):
+	// is not one of the four strings above (an explicit null, "", a number,
+	// another word or casing), "traffic" with manual bidding, and "conversions"
+	// with automatic bidding and no conversions. LINKEDIN TARGET COST (#674):
 	// linkedInConfig.bidding alone also takes an optional `targetAmount` (USD,
 	// whole cents, greater than zero, at most 1,000,000), automatic bidding's
 	// target: it is sent as the campaign's unitCost beside the automated
@@ -7435,23 +7736,46 @@ type CampaignCreateInputRequestBody struct {
 	// ending at the campaign's end is refused). Refused with a 400 before any job
 	// exists when it is set without lifetimeBudget, is not a number (null
 	// included), is not above zero, is under LinkedIn's $10 daily minimum, or is
-	// more than the lifetime budget. LINKEDIN LEAD GEN FORMS (#664):
-	// linkedInConfig.objective "lead_generation" creates a LEAD_GENERATION
-	// campaign with automatic bidding (MAX_LEAD; a manual bid is refused) whose
-	// creatives open the Lead Gen Form `leadGenForm` names (required: the form's
-	// numeric id or urn:li:adForm:<id>, built in Campaign Manager on the create's
-	// ad account; list-linkedin-ads-lead-forms lists them), sent as each
-	// creative's leadgenCallToAction with the button label `leadGenCallToAction`
-	// (optional, default REGISTER; one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE,
-	// SIGN_UP, SUBSCRIBE, REGISTER, REQUEST_DEMO, JOIN, ATTEND,
-	// UNLOCK_FULL_DOCUMENT, SHOP_NOW, BUY_NOW, SEE_MORE). leadGenForm names a
-	// resource of the ad account, so it requires global_marketing_ops of the
-	// project. Refused with a 400 before any job exists: any of the three while
-	// the deployment has not set LINKEDIN_ADS_LEAD_GEN_ENABLED to "true";
-	// lead_generation without leadGenForm, or leadGenForm or leadGenCallToAction
-	// without lead_generation; a leadGenForm that is not a string of a positive
-	// integer id; an unknown label; format "text"; offsiteDeliveryEnabled true;
-	// and a variants[].callToAction (the form's button is the call to action). The
+	// more than the lifetime budget. LINKEDIN ENGAGEMENT (#836):
+	// linkedInConfig.objective "engagement" creates an image, video or carousel
+	// campaign under LinkedIn's Engagement objective: objectiveType ENGAGEMENT,
+	// optimizationTargetType MAX_CLICK (the "Engagement clicks" goal), costType
+	// CPM, no unitCost, name segment Engagement; the settings readback compares
+	// objective_type against the recorded ENGAGEMENT. Refused with a 400 before
+	// any job exists: a manual bid, bidding.targetAmount, and format "text" or
+	// "boost". A document create is unchanged: its objective is omitted
+	// (ENGAGEMENT, optimising for reach, MAX_REACH) or "lead_generation", and
+	// "engagement" is refused for it. LINKEDIN LOCATION FACET (#837):
+	// linkedInConfig takes an optional `locationFacet`, the facet geoTargets are
+	// sent under: "locations" (the default: a member's recent or permanent
+	// location, what every create has always sent) or "profileLocations"
+	// (permanent location only). Exactly one facet is sent, never both, with the
+	// same geoTargets URN rules, for the profile and the custom targeting alike; a
+	// targeting clause naming locations or profileLocations is refused (locations
+	// come from geoTargets). A permanent-only create records the choice in the
+	// row's result, so update-campaign-targeting keeps it. A campaign found by
+	// name is not given an explicit choice, either value (the name does not tell
+	// the facets apart; an omitted facet keeps the earlier reuse): the create
+	// stops before the creatives for reconciliation, as with targeting. Refused
+	// with a 400 before any job exists: a value that is not one of the two strings
+	// (null, "", another word or casing, an array), or two case-variant
+	// locationFacet keys. LINKEDIN LEAD GEN FORMS (#664): linkedInConfig.objective
+	// "lead_generation" creates a LEAD_GENERATION campaign with automatic bidding
+	// (MAX_LEAD; a manual bid is refused) whose creatives open the Lead Gen Form
+	// `leadGenForm` names (required: the form's numeric id or urn:li:adForm:<id>,
+	// built in Campaign Manager on the create's ad account;
+	// list-linkedin-ads-lead-forms lists them), sent as each creative's
+	// leadgenCallToAction with the button label `leadGenCallToAction` (optional,
+	// default REGISTER; one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, REQUEST_DEMO, JOIN, ATTEND, UNLOCK_FULL_DOCUMENT,
+	// SHOP_NOW, BUY_NOW, SEE_MORE). leadGenForm names a resource of the ad
+	// account, so it requires global_marketing_ops of the project. Refused with a
+	// 400 before any job exists: any of the three while the deployment has not set
+	// LINKEDIN_ADS_LEAD_GEN_ENABLED to "true"; lead_generation without
+	// leadGenForm, or leadGenForm or leadGenCallToAction without lead_generation;
+	// a leadGenForm that is not a string of a positive integer id; an unknown
+	// label; format "text"; offsiteDeliveryEnabled true; and a
+	// variants[].callToAction (the form's button is the call to action). The
 	// create reads the form before anything is created and fails the job, with
 	// nothing created, when it is not the ad account's own or is archived.
 	// LINKEDIN AUDIENCE EXPANSION AND AUDIENCE NETWORK (#667): linkedInConfig
@@ -7490,57 +7814,126 @@ type CampaignCreateInputRequestBody struct {
 	// blank or invalid entry, an overlap, a list over its cap, a value that is not
 	// an array of strings (null reads as absent), or either list while the flag is
 	// off, is refused with 400 "invalid campaign config: redditConfig.<field>:
-	// ..." before any job exists. REDDIT PLACEMENTS (#549): redditConfig takes
-	// `placements` (FEED, COMMENTS_PAGE), `platforms` (DESKTOP, MOBILE_NATIVE,
-	// MOBILE_WEB) and `expandTargeting` (boolean), sent as the ad group's
-	// targeting.locations, targeting.platforms and targeting.expand_targeting on
-	// every ad-group attempt. Values are case-insensitive, de-duplicated and sent
-	// upper-case in that fixed order. Omitted (or an empty list) keeps the
-	// long-standing default: both placements, platforms ALL, expansion true; ALL
-	// is not an accepted entry. All three are OFF unless
-	// REDDIT_PLACEMENT_TARGETING_ENABLED is exactly "true". A blank or unknown
-	// entry, a list that is not an array of strings or an expandTargeting that is
-	// not a boolean (null reads as absent), or any of the three set while the flag
-	// is off (expandTargeting: true included), is refused with 400 "invalid
+	// ..." before any job exists. REDDIT SUB-COUNTRY EXCLUSIONS (#865):
+	// redditConfig.excludedSubCountryGeoTargets (at most 50) are Reddit region
+	// ("US-CA"), city ("CA:6167865") or DMA ("662") geolocation ids to exclude
+	// inside a country the create targets as a whole (geoTargets, or the US
+	// default when geoTargets and subCountryGeoTargets are empty), trimmed,
+	// uppercased and de-duplicated, sent in targeting.excluded_geolocations after
+	// the excludedGeoTargets countries. It is OFF unless
+	// REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is exactly "true". A blank entry, a
+	// bare country (put it in excludedGeoTargets), a postal code or other shape,
+	// an id also in subCountryGeoTargets, an id inside a country
+	// excludedGeoTargets excludes or one the create does not target as a whole
+	// (including a country reached only through subCountryGeoTargets), null, [],
+	// not an array of strings, a case variant of the key, or the field while the
+	// flag is off is refused with 400 "invalid campaign config:
+	// redditConfig.excludedSubCountryGeoTargets: ..." before any job exists.
+	// Before any write each id is confirmed with POST
+	// /targeting/geolocations_validations, in the same read as
+	// subCountryGeoTargets; an id Reddit marks untargetable fails the create with
+	// nothing created. REDDIT PLACEMENTS (#549): redditConfig takes `placements`
+	// (FEED, COMMENTS_PAGE), `platforms` (DESKTOP, MOBILE_NATIVE, MOBILE_WEB) and
+	// `expandTargeting` (boolean), sent as the ad group's targeting.locations,
+	// targeting.platforms and targeting.expand_targeting on every ad-group
+	// attempt. Values are case-insensitive, de-duplicated and sent upper-case in
+	// that fixed order. Omitted (or an empty list) keeps the long-standing
+	// default: both placements, platforms ALL, expansion true; ALL is not an
+	// accepted entry. All three are OFF unless REDDIT_PLACEMENT_TARGETING_ENABLED
+	// is exactly "true". A blank or unknown entry, a list that is not an array of
+	// strings or an expandTargeting that is not a boolean (null reads as absent),
+	// or any of the three set while the flag is off (expandTargeting: true
+	// included), is refused with 400 "invalid campaign config:
+	// redditConfig.<field>: ..." before any job exists. REDDIT COMMENTS (#852):
+	// redditConfig.allowComments (boolean) is the allow_comments of the post the
+	// service authors for the ad (imageUrl, imageAssetId, a video or a carousel);
+	// omitted keeps false. It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is
+	// exactly "true". A value that is not a boolean (null reads as absent), the
+	// field set while the flag is off (false included), or the field beside
+	// postUrl is refused with 400 "invalid campaign config:
+	// redditConfig.allowComments: ..." before any job exists. REDDIT BID
+	// STRATEGIES (#880): redditConfig.bidding.strategy also takes "targetCost"
+	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
+	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad
+	// account's currency (> 0, at most 1,000,000, whole micro-units). Under
+	// campaign budget optimization, which every Reddit campaign here uses, Reddit
+	// takes bidding on the campaign: the strategy and the objective's bid_type
+	// (CPC for traffic, CPM otherwise) go on the campaign and every ad group,
+	// split ones included, and bidAmount only as the campaign's bid_value.
+	// Objectives awareness, traffic and conversions only. Recorded as automatic,
+	// so update-campaign-bid answers 409. It is OFF unless
+	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
+	// flag is off, without bidAmount, with objective video_views, or an amount
+	// breaking the rules above is refused with 400 "invalid campaign config:
+	// redditConfig.bidding: ..." before any job exists. REDDIT ATTRIBUTION WINDOW
+	// (#854): redditConfig.attributionWindow (string, objective "conversions"
+	// only) is "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW",
+	// case-insensitive, sent as the campaign's view_through_conversion_type;
+	// omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change
+	// after publish. It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly
+	// "true". A value that is not one of the two (null and blank included), any
+	// other objective, a case variant of the key, or the field set while the flag
+	// is off (either value) is refused with 400 "invalid campaign config:
+	// redditConfig.attributionWindow: ..." before any job exists. REDDIT DISPLAY
+	// URL (#856): redditConfig.displayUrl (string) is the display_url of every
+	// content item of the post the service authors for the ad (imageUrl,
+	// imageAssetId, a video or a carousel), which Reddit shows in place of the
+	// destination URL; omitted sends none. It is OFF unless
+	// REDDIT_DISPLAY_URL_ENABLED is exactly "true". A value that is not a
+	// non-blank string, not an absolute http(s) URL, carries credentials, sits
+	// beside postUrl, uses a case variant of the key, or is set while the flag is
+	// off is refused with 400 "invalid campaign config: redditConfig.displayUrl:
+	// ..." before any job exists. A display URL off the domain of the registration
+	// URL (or of any carousel card's destination) fails the job before anything is
+	// created. REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type,
+	// url}], at most 10) are sent as the event_trackers of every ad the create
+	// makes: type CLICK or VIEW (case-insensitive), url an absolute https URL with
+	// no credentials, at most 2048 characters. It is OFF unless
+	// REDDIT_EVENT_TRACKERS_ENABLED is exactly "true". null, [], not an array, a
+	// bad type or URL, a case variant of the key, or the field set while the flag
+	// is off is refused with 400 "invalid campaign config:
+	// redditConfig.eventTrackers: ..." before any job exists. Before any write the
+	// job reads Reddit's accepted tracker domains (GET /third_party_trackers) and
+	// fails, creating nothing, when a tracker's host is not one of them for its
+	// type. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of
+	// budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or
+	// "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
+	// case-insensitive; the campaign row records the same budget_type. It is
+	// accepted only while the deployment sets REDDIT_DAILY_BUDGET_ENABLED to
+	// "true". An unknown value, an explicit null, an empty or non-string value, a
+	// case variant of the key, or the field (either value) while the flag is off
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.budgetType: ..." before any job exists. REDDIT GENDER, LANGUAGE
+	// AND DAYPARTING (#549): redditConfig.gender ("female" or "male", sent as the
+	// ad group's targeting.gender), redditConfig.languages (ISO 639-1 codes from
+	// Reddit's enum, sent as targeting.languages) and redditConfig.schedule
+	// ([{startDay, startHour, endDay, endHour}], days 0-6 from Sunday and hours
+	// 0-23, at most 50 windows, sent as the campaign's schedule, which replaces
+	// every ad group's under campaign budget optimization) are accepted only while
+	// the deployment sets REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A
+	// wrong JSON type, an unknown or blank value, a schedule window that is
+	// incomplete, out of range, starts where it ends or repeats another, or any of
+	// the three while the flag is off is refused synchronously with 400 "invalid
 	// campaign config: redditConfig.<field>: ..." before any job exists. REDDIT
-	// DAILY BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd:
-	// "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or "daily"
-	// (goal_type DAILY_SPEND, so budgetUsd is a per-day cap), case-insensitive;
-	// the campaign row records the same budget_type. It is accepted only while the
-	// deployment sets REDDIT_DAILY_BUDGET_ENABLED to "true". An unknown value, an
-	// explicit null, an empty or non-string value, a case variant of the key, or
-	// the field (either value) while the flag is off is refused synchronously with
-	// 400 "invalid campaign config: redditConfig.budgetType: ..." before any job
-	// exists. REDDIT GENDER, LANGUAGE AND DAYPARTING (#549): redditConfig.gender
-	// ("female" or "male", sent as the ad group's targeting.gender),
-	// redditConfig.languages (ISO 639-1 codes from Reddit's enum, sent as
-	// targeting.languages) and redditConfig.schedule ([{startDay, startHour,
-	// endDay, endHour}], days 0-6 from Sunday and hours 0-23, at most 50 windows,
-	// sent as the campaign's schedule, which replaces every ad group's under
-	// campaign budget optimization) are accepted only while the deployment sets
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED to "true". A wrong JSON type, an
-	// unknown or blank value, a schedule window that is incomplete, out of range,
-	// starts where it ends or repeats another, or any of the three while the flag
-	// is off is refused synchronously with 400 "invalid campaign config:
-	// redditConfig.<field>: ..." before any job exists. REDDIT ONE AD PER VARIANT
-	// (#549): while the deployment sets REDDIT_AD_PER_VARIANT_ENABLED to "true", a
-	// create that authors its post (redditConfig.imageUrl or imageAssetId, no
-	// postUrl) with 2 to 5 redditConfig.variants authors one promoted post (that
-	// variant's headline, utm_content=variant-N) and one ad per variant; the
-	// campaign result records every ad id as adIds (adId stays the first) and
-	// variantAds, a failed variant leaves the others in place and marks the
-	// campaign created_degraded with a step naming the failed variants, and the
-	// status toggle cascades over every ad. More than 5 variants, or a blank or
-	// over-300-character variant headline, is refused synchronously with 400
-	// "invalid campaign config: redditConfig.variants...: ..." before any job
-	// exists. REDDIT CAROUSEL (#661): redditConfig.carouselCards is 2 to 6 cards,
-	// each {imageAssetId (a stored PNG or JPEG of this brief), headline (at most
-	// 180 characters, the card's caption), destinationUrl (an absolute http or
-	// https URL, sent with the post's UTM parameters and utm_content=card-<k>, the
-	// card's 1-based position)}, authored as one CAROUSEL post and one ad whose
-	// images Reddit fetches from short-lived signed URLs. Never with postUrl,
-	// imageUrl, imageAssetId, videoAssetId or thumbnailAssetId, nor with two or
-	// more variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
+	// ONE AD PER VARIANT (#549): while the deployment sets
+	// REDDIT_AD_PER_VARIANT_ENABLED to "true", a create that authors its post
+	// (redditConfig.imageUrl or imageAssetId, no postUrl) with 2 to 5
+	// redditConfig.variants authors one promoted post (that variant's headline,
+	// utm_content=variant-N) and one ad per variant; the campaign result records
+	// every ad id as adIds (adId stays the first) and variantAds, a failed variant
+	// leaves the others in place and marks the campaign created_degraded with a
+	// step naming the failed variants, and the status toggle cascades over every
+	// ad. More than 5 variants, or a blank or over-300-character variant headline,
+	// is refused synchronously with 400 "invalid campaign config:
+	// redditConfig.variants...: ..." before any job exists. REDDIT CAROUSEL
+	// (#661): redditConfig.carouselCards is 2 to 6 cards, each {imageAssetId (a
+	// stored PNG or JPEG of this brief), headline (at most 180 characters, the
+	// card's caption), destinationUrl (an absolute http or https URL, sent with
+	// the post's UTM parameters and utm_content=card-<k>, the card's 1-based
+	// position)}, authored as one CAROUSEL post and one ad whose images Reddit
+	// fetches from short-lived signed URLs. Never with postUrl, imageUrl,
+	// imageAssetId, videoAssetId or thumbnailAssetId, nor with two or more
+	// variants while REDDIT_AD_PER_VARIANT_ENABLED is on. OFF unless
 	// REDDIT_CAROUSEL_ENABLED is exactly "true": the post shape is from Reddit's
 	// public schema and has not been sent live. The flag off, a wrong JSON type, a
 	// card count or field outside those limits, a non-UUID id or signed asset URLs
@@ -8265,6 +8658,16 @@ func NewUpdateCampaignTargetingRequestBody(p *lfxv2campaignservicebriefs.UpdateC
 		}
 	} else {
 		body.GeoTargets = []string{}
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleRequestBody builds the HTTP request body from the
+// payload of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleRequestBody(p *lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload) *UpdateCampaignScheduleRequestBody {
+	body := &UpdateCampaignScheduleRequestBody{
+		EndDate: p.EndDate,
 	}
 	return body
 }
@@ -10384,20 +10787,29 @@ func NewGetCampaignUnauthorized(body *GetCampaignUnauthorizedResponseBody, wwwAu
 // result from a HTTP "OK" response.
 func NewGetCampaignMetricsCampaignMetricsOK(body *GetCampaignMetricsResponseBody) *lfxv2campaignservicebriefs.CampaignMetrics {
 	v := &lfxv2campaignservicebriefs.CampaignMetrics{
-		CampaignID:         *body.CampaignID,
-		PlatformCampaignID: *body.PlatformCampaignID,
-		Window:             *body.Window,
-		Impressions:        *body.Impressions,
-		Clicks:             *body.Clicks,
-		CostMicros:         *body.CostMicros,
-		Ctr:                *body.Ctr,
-		Conversions:        body.Conversions,
-		ConversionsStatus:  *body.ConversionsStatus,
-		ConversionValue:    body.ConversionValue,
-		Roas:               body.Roas,
-		Currency:           body.Currency,
-		Leads:              body.Leads,
-		LeadFormOpens:      body.LeadFormOpens,
+		CampaignID:             *body.CampaignID,
+		PlatformCampaignID:     *body.PlatformCampaignID,
+		Window:                 *body.Window,
+		Impressions:            *body.Impressions,
+		Clicks:                 *body.Clicks,
+		CostMicros:             *body.CostMicros,
+		Ctr:                    *body.Ctr,
+		Conversions:            body.Conversions,
+		ConversionsStatus:      *body.ConversionsStatus,
+		ConversionValue:        body.ConversionValue,
+		Roas:                   body.Roas,
+		Currency:               body.Currency,
+		Leads:                  body.Leads,
+		LeadFormOpens:          body.LeadFormOpens,
+		Reach:                  body.Reach,
+		Frequency:              body.Frequency,
+		EngagedClicks:          body.EngagedClicks,
+		VideoStarted:           body.VideoStarted,
+		VideoWatched3Seconds:   body.VideoWatched3Seconds,
+		VideoWatched25Percent:  body.VideoWatched25Percent,
+		VideoWatched50Percent:  body.VideoWatched50Percent,
+		VideoWatched75Percent:  body.VideoWatched75Percent,
+		VideoWatched100Percent: body.VideoWatched100Percent,
 	}
 	if body.Email != nil {
 		v.Email = unmarshalEmailMetricsResponseBodyToLfxv2campaignservicebriefsEmailMetrics(body.Email)
@@ -11602,6 +12014,170 @@ func NewUpdateCampaignTargetingPreconditionRequired(body *UpdateCampaignTargetin
 // lfx-v2-campaign-service-briefs service update-campaign-targeting endpoint
 // Unauthorized error.
 func NewUpdateCampaignTargetingUnauthorized(body *UpdateCampaignTargetingUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewUpdateCampaignScheduleCampaignOK builds a
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// result from a HTTP "OK" response.
+func NewUpdateCampaignScheduleCampaignOK(body *UpdateCampaignScheduleResponseBody, etag *string) *lfxv2campaignservicebriefs.Campaign {
+	v := &lfxv2campaignservicebriefs.Campaign{
+		ID:                 *body.ID,
+		ProjectID:          *body.ProjectID,
+		BriefID:            *body.BriefID,
+		Platform:           *body.Platform,
+		PlatformCampaignID: body.PlatformCampaignID,
+		CampaignName:       *body.CampaignName,
+		Status:             *body.Status,
+		SlotVersion:        *body.SlotVersion,
+		Variant:            body.Variant,
+		FunnelStage:        body.FunnelStage,
+		Tactic:             body.Tactic,
+		CreatedAt:          body.CreatedAt,
+		BiddingStrategy:    body.BiddingStrategy,
+		MaxCpcBid:          body.MaxCpcBid,
+		BudgetAmount:       body.BudgetAmount,
+		BudgetType:         body.BudgetType,
+		Adopted:            body.Adopted,
+		Version:            *body.Version,
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewUpdateCampaignScheduleBadRequest builds a lfx-v2-campaign-service-briefs
+// service update-campaign-schedule endpoint BadRequest error.
+func NewUpdateCampaignScheduleBadRequest(body *UpdateCampaignScheduleBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignScheduleConflict builds a lfx-v2-campaign-service-briefs
+// service update-campaign-schedule endpoint Conflict error.
+func NewUpdateCampaignScheduleConflict(body *UpdateCampaignScheduleConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignScheduleServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// ServiceUnavailable error.
+func NewUpdateCampaignScheduleServiceUnavailable(body *UpdateCampaignScheduleServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignScheduleIndexPending builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// IndexPending error.
+func NewUpdateCampaignScheduleIndexPending(body *UpdateCampaignScheduleIndexPendingResponseBody) *lfxv2campaignservicebriefs.IndexPendingError {
+	v := &lfxv2campaignservicebriefs.IndexPendingError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		ID:      *body.ID,
+		Version: body.Version,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignScheduleIndexRejected builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// IndexRejected error.
+func NewUpdateCampaignScheduleIndexRejected(body *UpdateCampaignScheduleIndexRejectedResponseBody) *lfxv2campaignservicebriefs.IndexRejectedError {
+	v := &lfxv2campaignservicebriefs.IndexRejectedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		ID:      *body.ID,
+		Version: body.Version,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignScheduleInternalServerError builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// InternalServerError error.
+func NewUpdateCampaignScheduleInternalServerError(body *UpdateCampaignScheduleInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignScheduleNotFound builds a lfx-v2-campaign-service-briefs
+// service update-campaign-schedule endpoint NotFound error.
+func NewUpdateCampaignScheduleNotFound(body *UpdateCampaignScheduleNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignSchedulePayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// PayloadTooLarge error.
+func NewUpdateCampaignSchedulePayloadTooLarge(body *UpdateCampaignSchedulePayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignSchedulePreconditionFailed builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// PreconditionFailed error.
+func NewUpdateCampaignSchedulePreconditionFailed(body *UpdateCampaignSchedulePreconditionFailedResponseBody) *lfxv2campaignservicebriefs.PreconditionFailedError {
+	v := &lfxv2campaignservicebriefs.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignSchedulePreconditionRequired builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// PreconditionRequired error.
+func NewUpdateCampaignSchedulePreconditionRequired(body *UpdateCampaignSchedulePreconditionRequiredResponseBody) *lfxv2campaignservicebriefs.PreconditionRequiredError {
+	v := &lfxv2campaignservicebriefs.PreconditionRequiredError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateCampaignScheduleUnauthorized builds a
+// lfx-v2-campaign-service-briefs service update-campaign-schedule endpoint
+// Unauthorized error.
+func NewUpdateCampaignScheduleUnauthorized(body *UpdateCampaignScheduleUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
 	v := &lfxv2campaignservicebriefs.UnauthorizedError{
 		Code:    *body.Code,
 		Message: *body.Message,
@@ -15123,6 +15699,51 @@ func ValidateGetCampaignMetricsResponseBody(body *GetCampaignMetricsResponseBody
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
 		}
 	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.frequency", *body.Frequency, 0, true))
+		}
+	}
+	if body.EngagedClicks != nil {
+		if *body.EngagedClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.engaged_clicks", *body.EngagedClicks, 0, true))
+		}
+	}
+	if body.VideoStarted != nil {
+		if *body.VideoStarted < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_started", *body.VideoStarted, 0, true))
+		}
+	}
+	if body.VideoWatched3Seconds != nil {
+		if *body.VideoWatched3Seconds < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_3_seconds", *body.VideoWatched3Seconds, 0, true))
+		}
+	}
+	if body.VideoWatched25Percent != nil {
+		if *body.VideoWatched25Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_25_percent", *body.VideoWatched25Percent, 0, true))
+		}
+	}
+	if body.VideoWatched50Percent != nil {
+		if *body.VideoWatched50Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_50_percent", *body.VideoWatched50Percent, 0, true))
+		}
+	}
+	if body.VideoWatched75Percent != nil {
+		if *body.VideoWatched75Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_75_percent", *body.VideoWatched75Percent, 0, true))
+		}
+	}
+	if body.VideoWatched100Percent != nil {
+		if *body.VideoWatched100Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_100_percent", *body.VideoWatched100Percent, 0, true))
+		}
+	}
 	if body.Email != nil {
 		if err2 := validateEmailMetricsResponseBody(body.Email, "body.email"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -15475,6 +16096,64 @@ func ValidateUpdateCampaignBidResponseBody(body *UpdateCampaignBidResponseBody) 
 // ValidateUpdateCampaignTargetingResponseBody runs the validations defined on
 // UpdateCampaignTargetingResponseBody
 func ValidateUpdateCampaignTargetingResponseBody(body *UpdateCampaignTargetingResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.ProjectID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("project_id", "body"))
+	}
+	if body.BriefID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.CampaignName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_name", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.SlotVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("slot_version", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.SlotVersion != nil {
+		if *body.SlotVersion < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.slot_version", *body.SlotVersion, 1, true))
+		}
+	}
+	if body.FunnelStage != nil {
+		if !(*body.FunnelStage == "top" || *body.FunnelStage == "mid" || *body.FunnelStage == "lower") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.funnel_stage", *body.FunnelStage, []any{"top", "mid", "lower"}))
+		}
+	}
+	if body.Tactic != nil {
+		if !(*body.Tactic == "prospecting" || *body.Tactic == "retargeting" || *body.Tactic == "lookalike" || *body.Tactic == "keyword" || *body.Tactic == "competitor" || *body.Tactic == "content-promotion") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.tactic", *body.Tactic, []any{"prospecting", "retargeting", "lookalike", "keyword", "competitor", "content-promotion"}))
+		}
+	}
+	if body.CreatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.created_at", *body.CreatedAt, goa.FormatDateTime))
+	}
+	if body.BiddingStrategy != nil {
+		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
+	}
+	if body.BudgetType != nil {
+		if !(*body.BudgetType == "daily" || *body.BudgetType == "lifetime") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleResponseBody runs the validations defined on
+// UpdateCampaignScheduleResponseBody
+func ValidateUpdateCampaignScheduleResponseBody(body *UpdateCampaignScheduleResponseBody) (err error) {
 	if body.ID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
 	}
@@ -19034,6 +19713,149 @@ func ValidateUpdateCampaignTargetingUnauthorizedResponseBody(body *UpdateCampaig
 	return
 }
 
+// ValidateUpdateCampaignScheduleBadRequestResponseBody runs the validations
+// defined on UpdateCampaignScheduleBadRequestResponseBody
+func ValidateUpdateCampaignScheduleBadRequestResponseBody(body *UpdateCampaignScheduleBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleConflictResponseBody runs the validations
+// defined on UpdateCampaignScheduleConflictResponseBody
+func ValidateUpdateCampaignScheduleConflictResponseBody(body *UpdateCampaignScheduleConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleServiceUnavailableResponseBody runs the
+// validations defined on UpdateCampaignScheduleServiceUnavailableResponseBody
+func ValidateUpdateCampaignScheduleServiceUnavailableResponseBody(body *UpdateCampaignScheduleServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleIndexPendingResponseBody runs the validations
+// defined on UpdateCampaignScheduleIndexPendingResponseBody
+func ValidateUpdateCampaignScheduleIndexPendingResponseBody(body *UpdateCampaignScheduleIndexPendingResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleIndexRejectedResponseBody runs the validations
+// defined on UpdateCampaignScheduleIndexRejectedResponseBody
+func ValidateUpdateCampaignScheduleIndexRejectedResponseBody(body *UpdateCampaignScheduleIndexRejectedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleInternalServerErrorResponseBody runs the
+// validations defined on UpdateCampaignScheduleInternalServerErrorResponseBody
+func ValidateUpdateCampaignScheduleInternalServerErrorResponseBody(body *UpdateCampaignScheduleInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleNotFoundResponseBody runs the validations
+// defined on UpdateCampaignScheduleNotFoundResponseBody
+func ValidateUpdateCampaignScheduleNotFoundResponseBody(body *UpdateCampaignScheduleNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignSchedulePayloadTooLargeResponseBody runs the
+// validations defined on UpdateCampaignSchedulePayloadTooLargeResponseBody
+func ValidateUpdateCampaignSchedulePayloadTooLargeResponseBody(body *UpdateCampaignSchedulePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignSchedulePreconditionFailedResponseBody runs the
+// validations defined on UpdateCampaignSchedulePreconditionFailedResponseBody
+func ValidateUpdateCampaignSchedulePreconditionFailedResponseBody(body *UpdateCampaignSchedulePreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignSchedulePreconditionRequiredResponseBody runs the
+// validations defined on UpdateCampaignSchedulePreconditionRequiredResponseBody
+func ValidateUpdateCampaignSchedulePreconditionRequiredResponseBody(body *UpdateCampaignSchedulePreconditionRequiredResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleUnauthorizedResponseBody runs the validations
+// defined on UpdateCampaignScheduleUnauthorizedResponseBody
+func ValidateUpdateCampaignScheduleUnauthorizedResponseBody(body *UpdateCampaignScheduleUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateApplyKeywordActionsBadRequestResponseBody runs the validations
 // defined on ApplyKeywordActionsBadRequestResponseBody
 func ValidateApplyKeywordActionsBadRequestResponseBody(body *ApplyKeywordActionsBadRequestResponseBody) (err error) {
@@ -21930,6 +22752,51 @@ func ValidateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
 		}
 	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.frequency", *body.Frequency, 0, true))
+		}
+	}
+	if body.EngagedClicks != nil {
+		if *body.EngagedClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.engaged_clicks", *body.EngagedClicks, 0, true))
+		}
+	}
+	if body.VideoStarted != nil {
+		if *body.VideoStarted < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_started", *body.VideoStarted, 0, true))
+		}
+	}
+	if body.VideoWatched3Seconds != nil {
+		if *body.VideoWatched3Seconds < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_3_seconds", *body.VideoWatched3Seconds, 0, true))
+		}
+	}
+	if body.VideoWatched25Percent != nil {
+		if *body.VideoWatched25Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_25_percent", *body.VideoWatched25Percent, 0, true))
+		}
+	}
+	if body.VideoWatched50Percent != nil {
+		if *body.VideoWatched50Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_50_percent", *body.VideoWatched50Percent, 0, true))
+		}
+	}
+	if body.VideoWatched75Percent != nil {
+		if *body.VideoWatched75Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_75_percent", *body.VideoWatched75Percent, 0, true))
+		}
+	}
+	if body.VideoWatched100Percent != nil {
+		if *body.VideoWatched100Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_100_percent", *body.VideoWatched100Percent, 0, true))
+		}
+	}
 	if body.Email != nil {
 		if err2 := validateEmailMetricsResponseBody(body.Email, "body.email"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -21986,6 +22853,51 @@ func validateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody, path
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".frequency", *body.Frequency, 0, true))
+		}
+	}
+	if body.EngagedClicks != nil {
+		if *body.EngagedClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".engaged_clicks", *body.EngagedClicks, 0, true))
+		}
+	}
+	if body.VideoStarted != nil {
+		if *body.VideoStarted < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_started", *body.VideoStarted, 0, true))
+		}
+	}
+	if body.VideoWatched3Seconds != nil {
+		if *body.VideoWatched3Seconds < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_3_seconds", *body.VideoWatched3Seconds, 0, true))
+		}
+	}
+	if body.VideoWatched25Percent != nil {
+		if *body.VideoWatched25Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_25_percent", *body.VideoWatched25Percent, 0, true))
+		}
+	}
+	if body.VideoWatched50Percent != nil {
+		if *body.VideoWatched50Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_50_percent", *body.VideoWatched50Percent, 0, true))
+		}
+	}
+	if body.VideoWatched75Percent != nil {
+		if *body.VideoWatched75Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_75_percent", *body.VideoWatched75Percent, 0, true))
+		}
+	}
+	if body.VideoWatched100Percent != nil {
+		if *body.VideoWatched100Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_100_percent", *body.VideoWatched100Percent, 0, true))
 		}
 	}
 	if body.Email != nil {

@@ -215,7 +215,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
 		"at dispatch), and only for the traffic or leads objective; "+
-		"Reddit only for the traffic objective; "+
+		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES); "+
 		"LinkedIn whole cents; "+
 		"X at most the campaign's daily budget (X does not accept a line item bid above it). "+
 		"REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and "+
@@ -243,6 +243,15 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"NaN, Inf or a value outside it fails the job before any Google Ads request. "+
 		"Omitted or 0 keeps the previous behaviour: no bid is sent, and the ad group inherits whatever Google "+
 		"derives. "+
+		"GOOGLE ADS CHANNEL SETTINGS (#830): googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is "+
+		"true sends optimizedTargetingEnabled true on every Display ad group, letting Google widen reach "+
+		"beyond the named audiences; omitted or false sends nothing, as before (optimized targeting off). googleAdsConfig.performanceMaxFinalUrlExpansion "+
+		"(boolean, Performance Max only) opts the campaign in to final-URL expansion; omitted or false keeps "+
+		"the opt-out every Performance Max create sends. Either set true on another channel fails the job "+
+		"before anything is created. "+
+		"GOOGLE ADS DISPLAY DEMOGRAPHIC EXCLUSIONS (#829): on Display, googleAdsConfig.excludedAgeRanges and "+
+		"excludedGenders are attached as negative criteria on every ad group, beside excludedIncomeRanges and "+
+		"excludedParentalStatuses, not on the campaign; Search and Video keep them on the campaign. "+
 		"FLIGHT DATES: metaConfig (required) and microsoftConfig (optional) take `startDate` and `endDate` as "+
 		"YYYY-MM-DD strings that must be real calendar dates, with the start not before today and the end "+
 		"after the start. "+
@@ -321,7 +330,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"project (403; "+
 		"503 when the check cannot be made). "+
 		"LINKEDIN OBJECTIVE (#582): linkedInConfig takes an optional `objective`, \"traffic\" or "+
-		"\"conversions\" (exact, lowercase), or \"lead_generation\" (#664, see LINKEDIN LEAD GEN FORMS). Omitted, the bidding strategy decides as before (automatic: "+
+		"\"conversions\" (exact, lowercase), \"lead_generation\" (#664, see LINKEDIN LEAD GEN FORMS), or \"engagement\" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy decides as before (automatic: "+
 		"objectiveType WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a "+
 		"manual CPC). \"traffic\" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered with automatic "+
 		"bidding only. \"conversions\" is objectiveType WEBSITE_CONVERSION: with manual bidding it is the "+
@@ -335,8 +344,8 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"activating. Both conversions shapes have the Conversions name segment; a same-name campaign of the "+
 		"other bidding mode (manual NONE / ENHANCED_CONVERSION versus automated) is never reused. "+
 		"update-campaign-bid answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has no "+
-		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the two "+
-		"strings (an explicit null, \"\", a number, another word or casing), \"traffic\" with manual "+
+		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the four "+
+		"strings above (an explicit null, \"\", a number, another word or casing), \"traffic\" with manual "+
 		"bidding, and \"conversions\" with automatic bidding and no conversions. "+
 		"LINKEDIN TARGET COST (#674): linkedInConfig.bidding alone also takes an optional `targetAmount` "+
 		"(USD, whole cents, greater than zero, at most 1,000,000), automatic bidding's target: it is sent "+
@@ -353,6 +362,23 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"group ending at the campaign's end is refused). Refused with a 400 before any job exists when it is "+
 		"set without lifetimeBudget, is not a number (null included), is not above zero, is under LinkedIn's "+
 		"$10 daily minimum, or is more than the lifetime budget. "+
+		"LINKEDIN ENGAGEMENT (#836): linkedInConfig.objective \"engagement\" creates an image, video or carousel "+
+		"campaign under LinkedIn's Engagement objective: objectiveType ENGAGEMENT, optimizationTargetType MAX_CLICK "+
+		"(the \"Engagement clicks\" goal), costType CPM, no unitCost, name segment Engagement; the settings readback "+
+		"compares objective_type against the recorded ENGAGEMENT. Refused with a 400 before any job exists: a manual "+
+		"bid, bidding.targetAmount, and format \"text\" or \"boost\". A document create is unchanged: its objective "+
+		"is omitted (ENGAGEMENT, optimising for reach, MAX_REACH) or \"lead_generation\", and \"engagement\" is "+
+		"refused for it. "+
+		"LINKEDIN LOCATION FACET (#837): linkedInConfig takes an optional `locationFacet`, the facet geoTargets "+
+		"are sent under: \"locations\" (the default: a member's recent or permanent location, what every create "+
+		"has always sent) or \"profileLocations\" (permanent location only). Exactly one facet is sent, never "+
+		"both, with the same geoTargets URN rules, for the profile and the custom targeting alike; a targeting "+
+		"clause naming locations or profileLocations is refused (locations come from geoTargets). A permanent-only "+
+		"create records the choice in the row's result, so update-campaign-targeting keeps it. A campaign found by "+
+		"name is not given an explicit choice, either value (the name does not tell the facets apart; an omitted "+
+		"facet keeps the earlier reuse): the create stops before the creatives for reconciliation, as with "+
+		"targeting. Refused with a 400 before any job exists: a value that is not one of the two strings "+
+		"(null, \"\", another word or casing, an array), or two case-variant locationFacet keys. "+
 		"LINKEDIN LEAD GEN FORMS (#664): linkedInConfig.objective \"lead_generation\" creates a LEAD_GENERATION "+
 		"campaign with automatic bidding (MAX_LEAD; a manual bid is refused) whose creatives open the Lead Gen Form "+
 		"`leadGenForm` names (required: the form's numeric id or urn:li:adForm:<id>, built in Campaign Manager on the "+
@@ -397,6 +423,18 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"A blank or invalid entry, an overlap, a list over its cap, a value that is not an array of strings "+
 		"(null reads as absent), or either list while the flag is off, is refused with 400 \"invalid campaign "+
 		"config: redditConfig.<field>: ...\" before any job exists. "+
+		"REDDIT SUB-COUNTRY EXCLUSIONS (#865): redditConfig.excludedSubCountryGeoTargets (at most 50) are Reddit "+
+		"region (\"US-CA\"), city (\"CA:6167865\") or DMA (\"662\") geolocation ids to exclude inside a country the "+
+		"create targets as a whole (geoTargets, or the US default when geoTargets and subCountryGeoTargets are "+
+		"empty), trimmed, uppercased and de-duplicated, sent in targeting.excluded_geolocations after the "+
+		"excludedGeoTargets countries. It is OFF unless REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is exactly \"true\". "+
+		"A blank entry, a bare country (put it in excludedGeoTargets), a postal code or other shape, an id also in "+
+		"subCountryGeoTargets, an id inside a country excludedGeoTargets excludes or one the create does not "+
+		"target as a whole (including a country reached only through subCountryGeoTargets), null, [], not an "+
+		"array of strings, a case variant of the key, or the field while the flag is off is refused with 400 "+
+		"\"invalid campaign config: redditConfig.excludedSubCountryGeoTargets: ...\" before any job exists. "+
+		"Before any write each id is confirmed with POST /targeting/geolocations_validations, in the same read "+
+		"as subCountryGeoTargets; an id Reddit marks untargetable fails the create with nothing created. "+
 		"REDDIT PLACEMENTS (#549): redditConfig takes `placements` (FEED, COMMENTS_PAGE), `platforms` "+
 		"(DESKTOP, MOBILE_NATIVE, MOBILE_WEB) and `expandTargeting` (boolean), sent as the ad group's "+
 		"targeting.locations, targeting.platforms and targeting.expand_targeting on every ad-group attempt. "+
@@ -409,6 +447,44 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"boolean (null reads as absent), or any of the three set while the flag is off (expandTargeting: true "+
 		"included), is refused with 400 \"invalid campaign config: redditConfig.<field>: ...\" before any job "+
 		"exists. "+
+		"REDDIT COMMENTS (#852): redditConfig.allowComments (boolean) is the allow_comments of the post the "+
+		"service authors for the ad (imageUrl, imageAssetId, a video or a carousel); omitted keeps false. "+
+		"It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is exactly \"true\". A value that is not a boolean "+
+		"(null reads as absent), the field set while the flag is off (false included), or the field beside "+
+		"postUrl is refused with 400 \"invalid campaign config: redditConfig.allowComments: ...\" before any "+
+		"job exists. "+
+		"REDDIT BID STRATEGIES (#880): redditConfig.bidding.strategy also takes \"targetCost\" (Reddit "+
+		"TARGET_CPX) and \"costCap\" (MAXIMIZE_VOLUME), exact spelling, each REQUIRING bidAmount: the target "+
+		"cost or the cost cap per result in the ad account's currency (> 0, at most 1,000,000, whole micro-units). "+
+		"Under campaign budget optimization, which every Reddit campaign here uses, Reddit takes bidding on the "+
+		"campaign: the strategy and the objective's bid_type (CPC for traffic, CPM otherwise) go on the campaign "+
+		"and every ad group, split ones included, and bidAmount only as the campaign's bid_value. Objectives "+
+		"awareness, traffic and conversions only. Recorded as automatic, so update-campaign-bid answers 409. It "+
+		"is OFF unless REDDIT_BID_STRATEGIES_ENABLED is exactly \"true\". Either strategy while the flag is off, "+
+		"without bidAmount, with objective video_views, or an amount breaking the rules above is refused with "+
+		"400 \"invalid campaign config: redditConfig.bidding: ...\" before any job exists. "+
+		"REDDIT ATTRIBUTION WINDOW (#854): redditConfig.attributionWindow (string, objective \"conversions\" "+
+		"only) is \"SEVEN_DAY_CLICKS\" or \"SEVEN_DAY_CLICKS_ONE_DAY_VIEW\", case-insensitive, sent as the "+
+		"campaign's view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not "+
+		"let it change after publish. It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly \"true\". "+
+		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
+		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
+		"config: redditConfig.attributionWindow: ...\" before any job exists. "+
+		"REDDIT DISPLAY URL (#856): redditConfig.displayUrl (string) is the display_url of every content item "+
+		"of the post the service authors for the ad (imageUrl, imageAssetId, a video or a carousel), which "+
+		"Reddit shows in place of the destination URL; omitted sends none. It is OFF unless "+
+		"REDDIT_DISPLAY_URL_ENABLED is exactly \"true\". A value that is not a non-blank string, not an "+
+		"absolute http(s) URL, carries credentials, sits beside postUrl, uses a case variant of the key, or is "+
+		"set while the flag is off is refused with 400 \"invalid campaign config: redditConfig.displayUrl: ...\" "+
+		"before any job exists. A display URL off the domain of the registration URL (or of any carousel "+
+		"card's destination) fails the job before anything is created. "+
+		"REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type, url}], at most 10) are sent as the "+
+		"event_trackers of every ad the create makes: type CLICK or VIEW (case-insensitive), url an absolute "+
+		"https URL with no credentials, at most 2048 characters. It is OFF unless REDDIT_EVENT_TRACKERS_ENABLED is exactly \"true\". "+
+		"null, [], not an array, a bad type or URL, a case variant of the key, or the field set while the flag "+
+		"is off is refused with 400 \"invalid campaign config: redditConfig.eventTrackers: ...\" before any job "+
+		"exists. Before any write the job reads Reddit's accepted tracker domains (GET /third_party_trackers) and "+
+		"fails, creating nothing, when a tracker's host is not one of them for its type. "+
 		"REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd: "+
 		"\"lifetime\" (the default, goal_type LIFETIME_SPEND, as before) or \"daily\" (goal_type DAILY_SPEND, "+
 		"so budgetUsd is a per-day cap), case-insensitive; the campaign row records the same budget_type. "+
@@ -1086,6 +1162,44 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 		Minimum(0)
 		Example(52)
 	})
+	// Reddit only (#868), behind REDDIT_EXTENDED_METRICS_ENABLED. All OPTIONAL and omitted from
+	// the pinned EMAIL-shaped object example below, which no Reddit response resembles.
+	Attribute("reach", Int64, "Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is \"true\"): unique users who saw the ad over the window (report field REACH). Unique users do not add up across report rows, so it is present only when Reddit's report was a single row for the campaign over the window. ABSENT otherwise, when Reddit sent null, and on every other channel — never a measured 0.", func() {
+		Minimum(0)
+		Example(41000)
+	})
+	Attribute("frequency", Float64, "Reddit Ads only (#868), on the same terms as reach: Reddit's average number of times each user saw the ad over the window (report field FREQUENCY), as Reddit reports it — never derived from impressions and reach. ABSENT whenever reach would be, and when Reddit's value is not a non-negative number.", func() {
+		Minimum(0)
+		Example(2.5)
+	})
+	Attribute("engaged_clicks", Int64, "Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is \"true\"): engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK), summed over the report rows. ABSENT when any row omitted the value or sent null, and on every other channel — never a measured 0.", func() {
+		Minimum(0)
+		Example(120)
+	})
+	Attribute("video_started", Int64, "Reddit Ads only (#868): times the ad was served and the video began playing (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(4000)
+	})
+	Attribute("video_watched_3_seconds", Int64, "Reddit Ads only (#868): times at least 3 seconds of the video were played (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(3100)
+	})
+	Attribute("video_watched_25_percent", Int64, "Reddit Ads only (#868): times at least 25% of the video was played (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(2500)
+	})
+	Attribute("video_watched_50_percent", Int64, "Reddit Ads only (#868): times at least 50% of the video was played (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(2200)
+	})
+	Attribute("video_watched_75_percent", Int64, "Reddit Ads only (#868): times at least 75% of the video was played (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(1500)
+	})
+	Attribute("video_watched_100_percent", Int64, "Reddit Ads only (#868): times the whole video was watched (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(500)
+	})
 	Attribute("email", EmailMetrics, "Email-channel counters. Present only for the email channel (HubSpot); absent for every ad platform.")
 	Required("campaign_id", "platform_campaign_id", "window", "impressions", "clicks", "cost_micros", "ctr", "conversions_status")
 	// An EXPLICIT object example, because the attribute-level examples above cannot produce a
@@ -1207,7 +1321,7 @@ var CampaignActionItem = Type("campaign-action-item", func() {
 // indistinguishable from a campaign that really has none, and the two mean opposite things
 // to an operator deciding whether to intervene.
 var CampaignSettingsField = Type("campaign-settings-field", func() {
-	Attribute("field", String, "The setting's name in this service's own stable vocabulary rather than the platform's field names. Several names do coincide with a campaign-row column, but the vocabulary is NOT a column list and must not be read as one: `advertising_channel_type` has no column and is recovered from the campaign's config snapshot, and the upstream-only names below have no recorded side at all. On Google Ads the COMPARED settings are `budget_amount`, `budget_type`, `campaign_name`, `advertising_channel_type`, `start_date` and `end_date`. `budget_delivery_method`, `budget_explicitly_shared` and `bidding_strategy_type` are reported UPSTREAM-ONLY, with no `recorded` counterpart and therefore always an `unknown` verdict. For the two budget fields that is because nothing this service records expresses them. `bidding_strategy_type` IS recorded, and is left uncompared deliberately: the comparison would require mapping this service's caller vocabulary onto Google's OUTPUT_ONLY bidding-strategy enum, which is unverified exactly where it is ambiguous, and on an adopted campaign the recorded strategy was never pushed upstream, so a guessed mapping would report a false divergence on a campaign set exactly as asked. `status` is also reported with no `recorded` counterpart, but for a DIFFERENT reason: the campaign row DOES record a `status`, and it is deliberately never compared because the two are different axes. The column carries this service's own lifecycle vocabulary — mostly provisioning state (`pending`, `created`, `created_degraded`, soft-deleted) and only sometimes a run state — while Google's `ENABLED`/`PAUSED`/`REMOVED` is purely delivery state, so comparing them would report a permanent, meaningless divergence on nearly every campaign. The upstream value is still reported so an operator can see that a campaign is paused upstream. `advertising_channel_type` is compared rather than upstream-only because the dispatch config's channel IS persisted in the campaign's config snapshot; it still reads `unknown` on a legacy row that carries no snapshot, but for the ordinary reason that nothing was recorded there — not because the field has no recorded side. On Microsoft Advertising, Meta, Reddit and X the COMPARED settings are `budget_amount`, `budget_type` and `campaign_name`, plus `start_date` and `end_date` on Meta, Reddit and X (Microsoft keeps flight dates on the ad group, not the campaign, and this read does not read the ad group, so they are not reported there); `status` and `bidding_strategy_type` are upstream-only on all four (since LFXV2-2665 their create paths record an `automatic` or `manual` choice — the campaign's `bidding_strategy` — but that vocabulary is deliberately not mapped onto each platform's strategy enum, for the reason given for Google above); Microsoft also reports `budget_explicitly_shared` upstream-only, Reddit `is_campaign_budget_optimization` and X `budget_optimization` — the last two say where the budget lives, and explain a budget that reads `unknown` because the campaign-level amount is not the one the row recorded (Reddit with campaign budget optimization off, X under anything but `CAMPAIGN`). A Meta or Reddit start that the create path itself nudged forward past UTC midnight (because the requested day had already begun at dispatch) is shown with both sides and an `unknown` verdict rather than a false `diverged`. On LinkedIn the COMPARED settings are `budget_amount`, `budget_type`, `campaign_name`, `start_date` and `end_date` (the start, like Meta's and Reddit's, may be nudged by the create path); `status`, `bidding_strategy_type` (LinkedIn's optimizationTargetType), `cost_type`, `unit_cost` (the bid amount), `unit_cost_currency` (its ISO currency, from LinkedIn's `unitCost.currencyCode` — `unit_cost` is ABSENT whenever the currency is not reported, never a bare number) are upstream-only, and `objective_type` is compared against the objective the recorded bidding strategy implies (automatic WEBSITE_VISIT, or the WEBSITE_CONVERSION, LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create) the create recorded; manual WEBSITE_CONVERSION; `unknown` when none is recorded); `audience_expansion_enabled` and `offsite_delivery_enabled` (#667: LinkedIn's audienceExpansionEnabled and offsiteDeliveryEnabled, `true` or `false`, absent when not reported) are upstream-only; a campaign reporting both a daily and a total budget, neither (as under a campaign group's shared budget), or a non-USD amount reads both budget fields `unknown`. The vocabulary is per-platform and may grow, so a consumer must render an unrecognised field name rather than dropping it.", func() { Example("budget_amount") })
+	Attribute("field", String, "The setting's name in this service's own stable vocabulary rather than the platform's field names. Several names do coincide with a campaign-row column, but the vocabulary is NOT a column list and must not be read as one: `advertising_channel_type` has no column and is recovered from the campaign's config snapshot, and the upstream-only names below have no recorded side at all. On Google Ads the COMPARED settings are `budget_amount`, `budget_type`, `campaign_name`, `advertising_channel_type`, `start_date` and `end_date`. `budget_delivery_method`, `budget_explicitly_shared` and `bidding_strategy_type` are reported UPSTREAM-ONLY, with no `recorded` counterpart and therefore always an `unknown` verdict. For the two budget fields that is because nothing this service records expresses them. `bidding_strategy_type` IS recorded, and is left uncompared deliberately: the comparison would require mapping this service's caller vocabulary onto Google's OUTPUT_ONLY bidding-strategy enum, which is unverified exactly where it is ambiguous, and on an adopted campaign the recorded strategy was never pushed upstream, so a guessed mapping would report a false divergence on a campaign set exactly as asked. `status` is also reported with no `recorded` counterpart, but for a DIFFERENT reason: the campaign row DOES record a `status`, and it is deliberately never compared because the two are different axes. The column carries this service's own lifecycle vocabulary — mostly provisioning state (`pending`, `created`, `created_degraded`, soft-deleted) and only sometimes a run state — while Google's `ENABLED`/`PAUSED`/`REMOVED` is purely delivery state, so comparing them would report a permanent, meaningless divergence on nearly every campaign. The upstream value is still reported so an operator can see that a campaign is paused upstream. `advertising_channel_type` is compared rather than upstream-only because the dispatch config's channel IS persisted in the campaign's config snapshot; it still reads `unknown` on a legacy row that carries no snapshot, but for the ordinary reason that nothing was recorded there — not because the field has no recorded side. On Microsoft Advertising, Meta, Reddit and X the COMPARED settings are `budget_amount`, `budget_type` and `campaign_name`, plus `start_date` and `end_date` on Meta, Reddit and X (Microsoft keeps flight dates on the ad group, not the campaign, and this read does not read the ad group, so they are not reported there); `status` and `bidding_strategy_type` are upstream-only on all four (since LFXV2-2665 their create paths record an `automatic` or `manual` choice — the campaign's `bidding_strategy` — but that vocabulary is deliberately not mapped onto each platform's strategy enum, for the reason given for Google above); Microsoft also reports `budget_explicitly_shared` upstream-only, Reddit `is_campaign_budget_optimization` and X `budget_optimization` — the last two say where the budget lives, and explain a budget that reads `unknown` because the campaign-level amount is not the one the row recorded (Reddit with campaign budget optimization off, X under anything but `CAMPAIGN`). A Meta or Reddit start that the create path itself nudged forward past UTC midnight (because the requested day had already begun at dispatch) is shown with both sides and an `unknown` verdict rather than a false `diverged`. On LinkedIn the COMPARED settings are `budget_amount`, `budget_type`, `campaign_name`, `start_date` and `end_date` (the start, like Meta's and Reddit's, may be nudged by the create path); `status`, `bidding_strategy_type` (LinkedIn's optimizationTargetType), `cost_type`, `unit_cost` (the bid amount), `unit_cost_currency` (its ISO currency, from LinkedIn's `unitCost.currencyCode` — `unit_cost` is ABSENT whenever the currency is not reported, never a bare number) are upstream-only, and `objective_type` is compared against the objective the recorded bidding strategy implies (automatic WEBSITE_VISIT, or the WEBSITE_CONVERSION, LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create; #836, an image, video or carousel create) the create recorded; manual WEBSITE_CONVERSION; `unknown` when none is recorded); `audience_expansion_enabled` and `offsite_delivery_enabled` (#667: LinkedIn's audienceExpansionEnabled and offsiteDeliveryEnabled, `true` or `false`, absent when not reported) are upstream-only; a campaign reporting both a daily and a total budget, neither (as under a campaign group's shared budget), or a non-USD amount reads both budget fields `unknown`. The vocabulary is per-platform and may grow, so a consumer must render an unrecognised field name rather than dropping it.", func() { Example("budget_amount") })
 	Attribute("recorded", String, "What the campaign row records — what this dispatch ASKED FOR. Absent when the row records nothing for this field.", func() { Example("500.00") })
 	Attribute("upstream", String, "What the platform currently holds, read live. Absent when the platform did not return the field — never a zero standing in for one.", func() { Example("750.00") })
 	Attribute("comparison", String, "The verdict. `match` and `diverged` both require BOTH sides to have been read; `unknown` means the comparison could not be made and is deliberately NOT folded into `match`.", settingsComparisonEnum)
@@ -1569,7 +1683,7 @@ var TwitterAdsAudience = Type("twitter-ads-audience", func() {
 	Attribute("buckets", ArrayOf(TwitterAdsAudienceBucket), "Every bucket across the three segmentations, discriminated by `dimension`. Ordered by dimension (age, gender, platform), then impressions descending, then value.", func() {
 		Example([]map[string]any{twitterAudienceAgeExample, twitterAudienceGenderExample, twitterAudiencePlatformExample})
 	})
-	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all three dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions triple-counts it — total within one dimension only.", func() { Example(3) })
+	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all the requested dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions counts it once per dimension — total within one dimension only.", func() { Example(3) })
 	Attribute("account_currency", String, "ISO 4217 currency of the ad account that cost_micros is denominated in, as X reports it on the account. ABSENT when X was not contacted (the project has no X campaigns of its own) or the account carries no currency.", func() {
 		Pattern("^[A-Z]{3}$")
 		Example("USD")
@@ -1598,16 +1712,25 @@ func redditAudienceWindowEnum() {
 // project's own campaigns.
 //
 // A Reddit-named type: its dimensions are the Reddit Ads API v3 report `breakdowns` GENDER,
-// COUNTRY and COMMUNITY (Reddit offers no AGE breakdown, so there is no age dimension), and a
+// COUNTRY and COMMUNITY, and on request PLACEMENT, REGION, DMA and INTEREST (#863) and DATE (#878, a
+// daily trend: one bucket per UTC day of the window that Reddit reported delivery for, oldest
+// first; days with no rows are absent, not zero; the day also in `date`) — Reddit offers
+// no AGE breakdown, so there is no age dimension, and OS_TYPE is no report field — and a
 // breakdown value may be an explicit null on Reddit's side — returned here as a bucket with no
 // `value` rather than dropped, so a dimension's buckets still total its traffic. One value per
 // dimension, so a single `value` fits, as on X.
 var RedditAdsAudienceBucket = Type("reddit-ads-audience-bucket", func() {
-	Attribute("dimension", String, "Which Reddit report breakdown this bucket belongs to: gender (GENDER), country (COUNTRY) or community (COMMUNITY, the subreddit)", func() { Enum("gender", "country", "community") })
-	Attribute("value", String, "Reddit's breakdown value, verbatim (a gender, a country code or a subreddit name). ABSENT when Reddit reported an explicit null for this dimension: traffic Reddit did not attribute to any value, kept so the dimension's buckets still total its traffic. A value outside a conservative charset fails the read rather than being returned.", func() {
+	Attribute("dimension", String, "Which Reddit report breakdown this bucket belongs to: gender (GENDER), country (COUNTRY), community (COMMUNITY, the subreddit), placement (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE, one bucket per UTC day of the window that Reddit reported delivery for, oldest first; days with no rows are absent, not zero)", func() {
+		Enum("gender", "country", "community", "placement", "region", "dma", "interest", "date")
+	})
+	Attribute("value", String, "Reddit's breakdown value, verbatim (a gender, a country code, a subreddit name, a placement such as FEED, a region such as CA, a DMA code such as 641, an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT when Reddit reported an explicit null for this dimension: traffic Reddit did not attribute to any value, kept so the dimension's buckets still total its traffic (never for date: a row with no day fails the read). A value outside a conservative charset fails the read rather than being returned.", func() {
 		Pattern(`^[A-Za-z0-9][A-Za-z0-9_&\-]*( [A-Za-z0-9_&\-]+)*$`)
 		MaxLength(64)
 		Example("US")
+	})
+	Attribute("date", String, "The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the row's `date`), on date buckets only — the same day as `value`, typed as a date. Always a real calendar day inside the window: a row whose day is missing, null, not YYYY-MM-DD or outside the window fails the read (503). ABSENT on every other dimension.", func() {
+		Format(FormatDate)
+		Example("2026-12-01")
 	})
 	Attribute("impressions", Int64, "Impressions over the window", func() { Example(12840) })
 	Attribute("clicks", Int64, "Clicks over the window", func() { Example(742) })
@@ -1642,10 +1765,10 @@ var (
 // Reddit's CURRENCY field) and no conversions (the Reddit metrics reads request none).
 var RedditAdsAudience = Type("reddit-ads-audience", func() {
 	Attribute("window", String, "The reporting window these counters cover, as UTC days (the Reddit campaign metrics read's range for the same window)", redditAudienceWindowEnum)
-	Attribute("buckets", ArrayOf(RedditAdsAudienceBucket), "Every bucket across the three breakdowns, discriminated by `dimension`. Ordered by dimension (gender, country, community), then impressions descending, then value (a value-less bucket last among equals).", func() {
+	Attribute("buckets", ArrayOf(RedditAdsAudienceBucket), "Every bucket across the requested breakdowns, discriminated by `dimension`. Ordered by dimension in the order the request named them (gender, country, community when `dimensions` is omitted), then impressions descending, then value (a value-less bucket last among equals); date buckets are a trend instead: one bucket per UTC day of the window that Reddit reported delivery for, oldest first; days with no rows are absent, not zero.", func() {
 		Example([]map[string]any{redditAudienceGenderExample, redditAudienceCountryExample, redditAudienceCommunityExample})
 	})
-	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all three dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions triple-counts it — total within one dimension only.", func() { Example(3) })
+	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all the requested dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions counts it once per dimension — total within one dimension only.", func() { Example(3) })
 	Required("window", "buckets", "bucket_count")
 	// Type-level so bucket_count equals len(buckets) and the dimensions appear in order.
 	Example(map[string]any{
@@ -2954,8 +3077,21 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"400 with that message. " +
 			"A redditConfig.excludedSubreddits or excludedGeoTargets that breaks its rules, or is sent while " +
 			"REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see the config attribute). " +
+			"So is a redditConfig.excludedSubCountryGeoTargets that breaks its rules, or is sent while " +
+			"REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is off (#865). " +
 			"So is a redditConfig.placements, platforms or expandTargeting that breaks its rules, or is sent " +
 			"while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). " +
+			"So is a redditConfig.allowComments that is not a boolean, is sent with postUrl, or is sent while " +
+			"REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). " +
+			"So is a redditConfig.bidding with strategy targetCost or costCap that has no bidAmount, has objective " +
+			"video_views, or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). " +
+			"So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, " +
+			"is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED " +
+			"is off (#854). " +
+			"So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent " +
+			"while REDDIT_DISPLAY_URL_ENABLED is off (#856). " +
+			"So is a redditConfig.eventTrackers that is not a non-empty array of CLICK or VIEW trackers with https " +
+			"URLs, or is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). " +
 			"So is a redditConfig.budgetType that is not lifetime or daily, or is sent while " +
 			"REDDIT_DAILY_BUDGET_ENABLED is off (#549). " +
 			"So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while " +
@@ -3019,6 +3155,20 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account's " +
 			"time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, " +
 			"or while META_AD_SCHEDULE_ENABLED is not \"true\". " +
+			"So is a metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the ad account's " +
+			"currency like budget) that is not a positive number, or sent while META_SPEND_CAP_ENABLED is not " +
+			"\"true\"; on a USD account one under Meta's 100 USD minimum, or one finer than the currency's minor " +
+			"unit, or one at or above Meta's remove-the-cap value 922337203685478 minor units, fails the job before " +
+			"anything is created. " +
+			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
+			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
+			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
+			"META_BRAND_SAFETY_ENABLED is not \"true\"; an excluded list id that is not a block list of the ad " +
+			"account fails the job before anything is created. " +
+			"So is a metaConfig.advantageCreative that is not a boolean, or true while " +
+			"META_ADVANTAGE_CREATIVE_ENABLED is not \"true\" (#831); while the flag is on every Meta creative " +
+			"sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) " +
+			"and multi-advertiser ads OPT_OUT, at create only. " +
 			"So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, " +
 			"that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while " +
 			"META_LEAD_FORMS_ENABLED is not \"true\"; with leads it makes an OUTCOME_LEADS lead ad, and the form " +
@@ -3072,7 +3222,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or " +
 			"excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every " +
 			"foundation shares, and a metaConfig.leadFormId (any value but null or \"\") names an Instant Form of " +
-			"the connection's Page, the shared LF Page for every project without its own connection; either " +
+			"the connection's Page, the shared LF Page for every project without its own connection, and a " +
+			"non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared " +
+			"ad account (#835); each " +
 			"requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); " +
 			"age, gender and advantageAudience are not gated. " +
 			"An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not " +
@@ -3661,7 +3813,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"**409** when refused BEFORE LinkedIn is written: the campaign is unprovisioned or still provisioning, " +
 			"was adopted, does not record its ad account or the employer exclusions it was created with (rows created " +
 			"before #666, or whose create reused a same-name campaign), belongs to another ad account than " +
-			"the connection now resolves to, or LinkedIn reports it terminal or omits its account or status. " +
+			"the connection now resolves to, LinkedIn reports it terminal or omits its account or status, or (#837) " +
+			"the row's result records a locationFacet key that is neither \"locations\" nor \"profileLocations\" " +
+			"(null, \"\", another word or type), with its own message. The update keeps the recorded location " +
+			"facet; an absent key means the default \"locations\". " +
 			"**400** for a request fault: the gate off, a targeting or geo_targets the rules refuse, a platform " +
 			"without the capability, or LinkedIn's definite refusal of the targeting — the response names which. " +
 			"**404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no " +
@@ -3705,6 +3860,72 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			briefErrorResponses()
 			indexWaitResponses()
 			Response("Forbidden", StatusForbidden)
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("update-campaign-schedule", func() {
+		Description("Change a campaign's END DATE on its ad platform after create (#873, LinkedIn brief row L20), then " +
+			"record it on the row (end_date and the config snapshot's endDate). LinkedIn only: a campaign on any other " +
+			"platform is refused with 400. A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY " +
+			"invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with " +
+			"LinkedIn holding the new end, and re-sending the same request reconciles it (a campaign already ending " +
+			"there is recorded without a write). " +
+			"`end_date` is a YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as at create. " +
+			"Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's own start, which LinkedIn makes " +
+			"immutable, and the new end; status, budget, bidding and targeting are never sent. When the new end is " +
+			"later than the campaign group's end, the group's end is widened to it first (the create path's widening: " +
+			"it never moves a group's end earlier). A shorter end leaves the group alone. " +
+			"Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). " +
+			"**400** for a request fault: the gate off, an end_date that is not a calendar date, already past, or not " +
+			"after the campaign's start, a lifetime budget the longer flight would put under LinkedIn's $10-a-day " +
+			"fixed-schedule floor, a platform without the capability, or LinkedIn's definite refusal — the response " +
+			"names which. " +
+			"**409** when refused BEFORE LinkedIn is written: the project's own LinkedIn connection has no ad account " +
+			"selected or is not usable (inactive or otherwise; an LF system connection fault is a 500 instead), " +
+			"the campaign is unprovisioned or still provisioning, was " +
+			"adopted, does not record its ad account, belongs to another ad account than the connection now resolves " +
+			"to, has ended, is ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime campaign " +
+			"(LinkedIn runs a total plus a daily budget only on a continuous schedule, so its group's end bounds it), " +
+			"LinkedIn omits its account, status, start, group or a readable budget (or reports no budget), its lifetime budget is " +
+			"not in USD (the floor checked for a longer flight is USD-only), the group would need widening but the campaign has " +
+			"no end of its own (the group's end is what stops it) or LinkedIn reports the group without a name, or its campaign group ends earlier " +
+			"and holds another campaign that can still serve with no end of its own or one later than the group's (any " +
+			"budgets, a daily-only one included), whose flight widening the group would lengthen, or the campaign's own " +
+			"end is later than its group's end. An end the campaign already has is recorded " +
+			"without a write and without these campaign checks, so a retry after a confirmed change reconciles. " +
+			"**404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no " +
+			"connection for the channel. **500** when the LF system connection is missing or unusable or stored " +
+			"credentials cannot be decrypted. " +
+			"**503** when LinkedIn could not be reached, the campaign group could not be confirmed to cover the new " +
+			"end (the campaign was not modified), or the campaign write was not confirmed (sent once; a 429 is never " +
+			"retried in-call): verify the end date in Campaign Manager before retrying.")
+		Payload(func() {
+			bearerToken()
+			xSyncAttr()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			ifMatchAttr()
+			Attribute("end_date", String, "The new end date, YYYY-MM-DD; the campaign runs through the end of that day, UTC", func() {
+				Pattern(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+				Example("2027-03-31")
+			})
+			Required("project_id", "brief_id", "campaign_id", "end_date")
+		})
+		Result(Campaign)
+		commonBriefErrors()
+		indexWaitErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			PATCH("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			indexWaitResponses()
 			Response("PreconditionFailed", StatusPreconditionFailed)
 			Response("PreconditionRequired", StatusPreconditionRequired)
 		})

@@ -467,6 +467,20 @@ func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, mo
 	return &model.MetaLeadForms{Forms: []model.MetaLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListMetaPublisherBlockLists(context.Context, string, model.Provider) (*model.MetaPublisherBlockLists, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaPublisherBlockLists{BlockLists: []model.MetaPublisherBlockList{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) ListMetaPixels(context.Context, string, model.Provider) (*model.MetaPixels, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaPixels{Pixels: []model.MetaPixel{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, string, model.Provider) (*model.RedditCustomAudiences, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -500,6 +514,13 @@ func (d upstreamCapableDispatcher) ListRedditPixels(context.Context, string, mod
 		return nil, true, d.err
 	}
 	return &model.RedditPixels{Pixels: []model.RedditPixel{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) SearchRedditTargeting(context.Context, string, model.Provider, model.RedditTargetingQuery) (*model.RedditTargetingOptions, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditTargetingOptions{Options: []model.RedditTargetingOption{}}, true, nil
 }
 
 func (d upstreamCapableDispatcher) SearchTargetingEntities(context.Context, string, model.Provider, model.TargetingEntityQuery) ([]model.TargetingEntity, bool, error) {
@@ -667,6 +688,10 @@ func (d upstreamCapableDispatcher) WriteBid(context.Context, string, model.Provi
 }
 
 func (d upstreamCapableDispatcher) WriteTargeting(context.Context, string, model.Provider, *model.Campaign, model.TargetingChange) error {
+	return d.err
+}
+
+func (d upstreamCapableDispatcher) WriteSchedule(context.Context, string, model.Provider, *model.Campaign, model.ScheduleChange) error {
 	return d.err
 }
 
@@ -841,6 +866,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "list meta publisher block lists",
+			op:   opListMetaPublisherBlockLists,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaPublisherBlockLists(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta pixels",
+			op:   opListMetaPixels,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaPixels(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
 			name: "list linkedin lead forms",
 			op:   opListLinkedInLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -885,6 +926,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListRedditPixels,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadRedditPixels(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "search reddit targeting",
+			op:   opSearchRedditTargeting,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadRedditTargeting(ctx, "p1", platform, model.RedditTargetingQuery{Kind: "interest"})
 				return err
 			},
 		},
@@ -1170,6 +1219,13 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteTargeting,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				return o.WriteCampaignTargeting(ctx, "p1", platform, campaign, model.TargetingChange{GeoTargets: []string{"urn:li:geo:1"}})
+			},
+		},
+		{
+			name: "write schedule",
+			op:   opWriteSchedule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				return o.WriteCampaignSchedule(ctx, "p1", platform, campaign, model.ScheduleChange{EndDate: "2026-08-31"})
 			},
 		},
 		{

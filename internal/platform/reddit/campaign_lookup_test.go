@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-func TestRedditGetCampaign_ReadsTheAccountScopedCampaign(t *testing.T) {
+func TestRedditGetCampaign_ReadsTheTopLevelCampaign(t *testing.T) {
 	c, seen := budgetTestClient(t, http.StatusOK,
 		`{"data":{"id":"t3_camp","name":"KubeCon EU — Traffic","configured_status":"PAUSED","effective_status":"PAUSED","ad_account_id":"t2_test"}}`)
 	ref, err := c.GetCampaign(context.Background(), "t3_camp")
@@ -26,8 +26,8 @@ func TestRedditGetCampaign_ReadsTheAccountScopedCampaign(t *testing.T) {
 	if ref == nil || ref.ID != "t3_camp" || ref.Name != "KubeCon EU — Traffic" || ref.Status != StatusPaused || ref.AdAccountID != "t2_test" {
 		t.Fatalf("ref = %+v", ref)
 	}
-	if got := seen(); len(got) != 1 || got[0] != "GET /api/v3/ad_accounts/t2_test/campaigns/t3_camp " {
-		t.Errorf("requests = %q, want exactly one GET of the account-scoped campaign", got)
+	if got := seen(); len(got) != 1 || got[0] != "GET /api/v3/campaigns/t3_camp " {
+		t.Errorf("requests = %q, want exactly one GET of the top-level campaign (cs#800)", got)
 	}
 }
 
@@ -41,17 +41,17 @@ func TestRedditGetCampaign_Outcomes(t *testing.T) {
 		account string
 	}{
 		{name: "active", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"ACTIVE","ad_account_id":"t2_test"}}`, account: "t2_test"},
-		{name: "an unreported account is left to the path scope", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"ACTIVE"}}`},
+		{name: "an unreported account is unverifiable (cs#800)", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"ACTIVE"}}`, wantErr: true},
 		// Reported faithfully; the dispatcher refuses it.
-		{name: "another account is reported, not hidden", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"ACTIVE","ad_account_id":"t2_other"}}`, account: "t2_other"},
+		{name: "another account is refused (cs#800)", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"ACTIVE","ad_account_id":"t2_other"}}`, wantErr: true},
 		// Every request here gets the same answer, so the confirming account read 404s too: the
 		// absence is unproven. The proven case is TestRedditGetCampaign_404IsAbsentOnlyOnceTheAccountIsConfirmed.
 		{name: "404 with an unconfirmed account is unverifiable", status: 404, body: `{}`, wantErr: true},
-		{name: "deleted is absent", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"DELETED"}}`, absent: true},
-		{name: "archived is absent", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"ARCHIVED"}}`, absent: true},
-		{name: "unknown status is unverifiable", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"PENDING"}}`, wantErr: true},
-		{name: "missing status is unverifiable", status: 200, body: `{"data":{"id":"t3_camp","name":"n"}}`, wantErr: true},
-		{name: "missing name is unverifiable", status: 200, body: `{"data":{"id":"t3_camp","configured_status":"ACTIVE"}}`, wantErr: true},
+		{name: "deleted is absent", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"DELETED","ad_account_id":"t2_test"}}`, absent: true},
+		{name: "archived is absent", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"ARCHIVED","ad_account_id":"t2_test"}}`, absent: true},
+		{name: "unknown status is unverifiable", status: 200, body: `{"data":{"id":"t3_camp","name":"n","configured_status":"PENDING","ad_account_id":"t2_test"}}`, wantErr: true},
+		{name: "missing status is unverifiable", status: 200, body: `{"data":{"id":"t3_camp","name":"n","ad_account_id":"t2_test"}}`, wantErr: true},
+		{name: "missing name is unverifiable", status: 200, body: `{"data":{"id":"t3_camp","configured_status":"ACTIVE","ad_account_id":"t2_test"}}`, wantErr: true},
 		{name: "another campaign is unverifiable", status: 200, body: `{"data":{"id":"t3_other","name":"n","configured_status":"ACTIVE"}}`, wantErr: true},
 		{name: "a duplicated id is unverifiable", status: 200, body: `{"data":{"id":"t3_other","id":"t3_camp","name":"n","configured_status":"ACTIVE"}}`, wantErr: true},
 		// The ENVELOPE is guarded, not only the decoded data: a duplicated "data" is resolved
@@ -180,7 +180,7 @@ func TestRedditGetCampaign_404IsAbsentOnlyOnceTheAccountIsConfirmed(t *testing.T
 				t.Fatalf("want an unverifiable error, got %+v, %v", ref, err)
 			}
 			got := seen()
-			if len(got) < 2 || got[0] != "GET /api/v3/ad_accounts/t2_test/campaigns/t3_camp" || got[1] != "GET /api/v3/ad_accounts/t2_test" {
+			if len(got) < 2 || got[0] != "GET /api/v3/campaigns/t3_camp" || got[1] != "GET /api/v3/ad_accounts/t2_test" {
 				t.Errorf("requests = %q, want the campaign read and then the account read", got)
 			}
 		})
@@ -194,7 +194,7 @@ func TestRedditGetCampaign_NoAccountReadUnlessTheCampaign404s(t *testing.T) {
 		body   string
 	}{
 		{http.StatusOK, `{"data":{"id":"t3_camp","name":"n","configured_status":"ACTIVE"}}`},
-		{http.StatusOK, `{"data":{"id":"t3_camp","name":"n","configured_status":"DELETED"}}`},
+		{http.StatusOK, `{"data":{"id":"t3_camp","name":"n","configured_status":"DELETED","ad_account_id":"t2_test"}}`},
 		{http.StatusForbidden, `{}`},
 		{http.StatusInternalServerError, `{}`},
 	} {

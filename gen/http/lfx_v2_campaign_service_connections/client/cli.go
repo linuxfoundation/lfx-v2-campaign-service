@@ -2095,6 +2095,53 @@ func BuildListMetaLeadFormsPayload(lfxV2CampaignServiceConnectionsListMetaLeadFo
 	return v, nil
 }
 
+// BuildListMetaPublisherBlockListsPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-meta-publisher-block-lists endpoint
+// from CLI flags.
+func BuildListMetaPublisherBlockListsPayload(lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsProjectID *string, lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsBearerToken *string) (*lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildListMetaPixelsPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-meta-pixels endpoint from CLI flags.
+func BuildListMetaPixelsPayload(lfxV2CampaignServiceConnectionsListMetaPixelsProjectID *string, lfxV2CampaignServiceConnectionsListMetaPixelsBearerToken *string) (*lfxv2campaignserviceconnections.ListMetaPixelsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPixelsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListMetaPixelsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPixelsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListMetaPixelsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListMetaPixelsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListRedditAdsCustomAudiencesPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-reddit-ads-custom-audiences
 // endpoint from CLI flags.
@@ -2138,6 +2185,89 @@ func BuildListRedditAdsPixelsPayload(lfxV2CampaignServiceConnectionsListRedditAd
 	}
 	v := &lfxv2campaignserviceconnections.ListRedditAdsPixelsPayload{}
 	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildSearchRedditAdsTargetingPayload builds the payload for the
+// lfx-v2-campaign-service-connections search-reddit-ads-targeting endpoint
+// from CLI flags.
+func BuildSearchRedditAdsTargetingPayload(lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken *string) (*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID
+	}
+	var type_ string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType == nil {
+			return nil, fmt.Errorf("missing required flag --type")
+		}
+		type_ = *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType
+		if !(type_ == "location" || type_ == "interest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("type", type_, []any{"location", "interest"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var country *string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry != nil {
+			country = lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry
+			err = goa.MergeErrors(err, goa.ValidatePattern("country", *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry, "^[A-Za-z]{2}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var query *string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery != nil {
+			query = lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery
+			err = goa.MergeErrors(err, goa.ValidatePattern("query", *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var limit *int
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit, 10, strconv.IntSize)
+			val := int(v)
+			limit = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for limit, must be INT")
+			}
+			if val < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", val, 1, true))
+			}
+			if val > 100 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", val, 100, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload{}
+	v.ProjectID = projectID
+	v.Type = type_
+	v.Country = country
+	v.Query = query
+	v.Limit = limit
 	v.BearerToken = bearerToken
 
 	return v, nil
@@ -2646,7 +2776,7 @@ func BuildGetMicrosoftAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMicro
 // BuildGetRedditAdsAudiencePayload builds the payload for the
 // lfx-v2-campaign-service-connections get-reddit-ads-audience endpoint from
 // CLI flags.
-func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload, error) {
+func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceDimensions *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -2667,6 +2797,26 @@ func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAd
 			}
 		}
 	}
+	var dimensions []string
+	{
+		if lfxV2CampaignServiceConnectionsGetRedditAdsAudienceDimensions != nil {
+			err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsGetRedditAdsAudienceDimensions), &dimensions)
+			if err != nil {
+				return nil, fmt.Errorf("invalid JSON for dimensions, \nerror: %s, \nexample of valid JSON:\n%s", err, "'[\n      \"gender\",\n      \"country\",\n      \"community\"\n   ]'")
+			}
+			if len(dimensions) > 3 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
+			}
+			for _, e := range dimensions {
+				if !(e == "gender" || e == "country" || e == "community" || e == "placement" || e == "region" || e == "dma" || e == "interest" || e == "date") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date"}))
+				}
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceConnectionsGetRedditAdsAudienceBearerToken != nil {
@@ -2676,6 +2826,7 @@ func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAd
 	v := &lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v, nil

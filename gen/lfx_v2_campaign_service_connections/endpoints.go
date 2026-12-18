@@ -69,8 +69,11 @@ type Endpoints struct {
 	ListMetaCustomAudiences                 goa.Endpoint
 	SearchMetaTargetingOptions              goa.Endpoint
 	ListMetaLeadForms                       goa.Endpoint
+	ListMetaPublisherBlockLists             goa.Endpoint
+	ListMetaPixels                          goa.Endpoint
 	ListRedditAdsCustomAudiences            goa.Endpoint
 	ListRedditAdsPixels                     goa.Endpoint
+	SearchRedditAdsTargeting                goa.Endpoint
 	ListTwitterAdsCustomAudiences           goa.Endpoint
 	ListMicrosoftAdsRemarketingLists        goa.Endpoint
 	ListMicrosoftAdsConversionGoals         goa.Endpoint
@@ -170,8 +173,11 @@ func NewEndpoints(s Service) *Endpoints {
 		ListMetaCustomAudiences:                 NewListMetaCustomAudiencesEndpoint(s, a.JWTAuth),
 		SearchMetaTargetingOptions:              NewSearchMetaTargetingOptionsEndpoint(s, a.JWTAuth),
 		ListMetaLeadForms:                       NewListMetaLeadFormsEndpoint(s, a.JWTAuth),
+		ListMetaPublisherBlockLists:             NewListMetaPublisherBlockListsEndpoint(s, a.JWTAuth),
+		ListMetaPixels:                          NewListMetaPixelsEndpoint(s, a.JWTAuth),
 		ListRedditAdsCustomAudiences:            NewListRedditAdsCustomAudiencesEndpoint(s, a.JWTAuth),
 		ListRedditAdsPixels:                     NewListRedditAdsPixelsEndpoint(s, a.JWTAuth),
+		SearchRedditAdsTargeting:                NewSearchRedditAdsTargetingEndpoint(s, a.JWTAuth),
 		ListTwitterAdsCustomAudiences:           NewListTwitterAdsCustomAudiencesEndpoint(s, a.JWTAuth),
 		ListMicrosoftAdsRemarketingLists:        NewListMicrosoftAdsRemarketingListsEndpoint(s, a.JWTAuth),
 		ListMicrosoftAdsConversionGoals:         NewListMicrosoftAdsConversionGoalsEndpoint(s, a.JWTAuth),
@@ -269,8 +275,11 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListMetaCustomAudiences = m(e.ListMetaCustomAudiences)
 	e.SearchMetaTargetingOptions = m(e.SearchMetaTargetingOptions)
 	e.ListMetaLeadForms = m(e.ListMetaLeadForms)
+	e.ListMetaPublisherBlockLists = m(e.ListMetaPublisherBlockLists)
+	e.ListMetaPixels = m(e.ListMetaPixels)
 	e.ListRedditAdsCustomAudiences = m(e.ListRedditAdsCustomAudiences)
 	e.ListRedditAdsPixels = m(e.ListRedditAdsPixels)
+	e.SearchRedditAdsTargeting = m(e.SearchRedditAdsTargeting)
 	e.ListTwitterAdsCustomAudiences = m(e.ListTwitterAdsCustomAudiences)
 	e.ListMicrosoftAdsRemarketingLists = m(e.ListMicrosoftAdsRemarketingLists)
 	e.ListMicrosoftAdsConversionGoals = m(e.ListMicrosoftAdsConversionGoals)
@@ -1555,6 +1564,53 @@ func NewListMetaLeadFormsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa
 	}
 }
 
+// NewListMetaPublisherBlockListsEndpoint returns an endpoint function that
+// calls the method "list-meta-publisher-block-lists" of service
+// "lfx-v2-campaign-service-connections".
+func NewListMetaPublisherBlockListsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaPublisherBlockListsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaPublisherBlockLists(ctx, p)
+	}
+}
+
+// NewListMetaPixelsEndpoint returns an endpoint function that calls the method
+// "list-meta-pixels" of service "lfx-v2-campaign-service-connections".
+func NewListMetaPixelsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaPixelsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaPixels(ctx, p)
+	}
+}
+
 // NewListRedditAdsCustomAudiencesEndpoint returns an endpoint function that
 // calls the method "list-reddit-ads-custom-audiences" of service
 // "lfx-v2-campaign-service-connections".
@@ -1600,6 +1656,30 @@ func NewListRedditAdsPixelsEndpoint(s Service, authJWTFn security.AuthJWTFunc) g
 			return nil, err
 		}
 		return s.ListRedditAdsPixels(ctx, p)
+	}
+}
+
+// NewSearchRedditAdsTargetingEndpoint returns an endpoint function that calls
+// the method "search-reddit-ads-targeting" of service
+// "lfx-v2-campaign-service-connections".
+func NewSearchRedditAdsTargetingEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SearchRedditAdsTargetingPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.SearchRedditAdsTargeting(ctx, p)
 	}
 }
 

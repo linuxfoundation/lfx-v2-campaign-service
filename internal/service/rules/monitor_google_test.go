@@ -110,10 +110,11 @@ func TestGoogleActionItems(t *testing.T) {
 		{
 			// campaign.status is only ever ENABLED, PAUSED or REMOVED; LIMITED is primary_status's
 			// (#815). The old fixture's Status "LIMITED" is a value Google never returns.
-			name:         "limited primary status is HIGH",
+			// MED, not HIGH (#826): LIMITED is common and the campaign still serves.
+			name:         "limited primary status is MED",
 			row:          model.AccountCampaignMetrics{Status: "ENABLED", PrimaryStatus: "LIMITED", BudgetDay: 50, Impressions: 10, Clicks: 1},
 			wantIssue:    "Campaign limited by Google",
-			wantPriority: model.MonitorPriorityHigh,
+			wantPriority: model.MonitorPriorityMed,
 		},
 		{
 			name:         "budgetDay<=1 and enabled is HIGH placeholder budget",
@@ -338,8 +339,8 @@ func TestGoogleActionItems_LimitedReadsPrimaryStatus(t *testing.T) {
 		PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED", "SEARCH_VOLUME_LIMITED"},
 		BudgetDay: 50, Impressions: 10, Clicks: 1, IsSearchChannel: true}
 	it := limited(googleActionItems(row, 0, model.MonitorPacingNormal, 1, "USD"))
-	if it == nil || it.Priority != model.MonitorPriorityHigh {
-		t.Fatalf("limited item = %+v, want a HIGH item for primary_status LIMITED", it)
+	if it == nil || it.Priority != model.MonitorPriorityMed {
+		t.Fatalf("limited item = %+v, want a MED item for primary_status LIMITED (#826)", it)
 	}
 	if !strings.Contains(it.Issue, "(BUDGET_CONSTRAINED, SEARCH_VOLUME_LIMITED)") {
 		t.Errorf("issue %q, want Google's reasons listed", it.Issue)
@@ -400,8 +401,8 @@ func TestGoogleActionItems_LimitedByBudget(t *testing.T) {
 		return out
 	}
 	got := limitedItems(model.MonitorPacingNormal)
-	if len(got) != 1 || !strings.Contains(got[0].Action, "Raise the daily budget") || strings.Contains(got[0].Issue, "only") {
-		t.Errorf("limited items = %+v, want one item advising a budget raise without \"only N impressions\"", got)
+	if len(got) != 1 || got[0].Priority != model.MonitorPriorityMed || !strings.Contains(got[0].Action, "Raise the daily budget") || strings.Contains(got[0].Issue, "only") {
+		t.Errorf("limited items = %+v, want one MED item advising a budget raise without \"only N impressions\"", got)
 	}
 	if got := limitedItems(model.MonitorPacingConstrained); len(got) != 0 {
 		t.Errorf("limited items with constrained pacing = %+v, want none: the pacing item says it", got)

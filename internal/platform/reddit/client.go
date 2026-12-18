@@ -475,10 +475,16 @@ type CampaignInput struct {
 	// never drops a brand-safety exclusion.
 	ExcludedSubreddits []string
 	ExcludedGeoTargets []string
-	Variants           []AdVariant
-	Project            string
-	Objective          string // one of: awareness, traffic, conversions, video_views
-	PostURL            string
+	// ExcludedSubCountryGeoTargets are Reddit region, city and DMA geolocation ids to exclude
+	// inside a country targeted as a whole (#865), sent in excluded_geolocations after the
+	// country exclusions. Normalized and refused by NormalizeExcludedSubCountryGeoTargets before
+	// any upstream call; the dispatcher admits them only behind
+	// REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED, after confirming each id with ValidateGeolocations.
+	ExcludedSubCountryGeoTargets []string
+	Variants                     []AdVariant
+	Project                      string
+	Objective                    string // one of: awareness, traffic, conversions, video_views
+	PostURL                      string
 	// ImageURL, when set and PostURL is empty, makes CreateCampaign AUTHOR a
 	// promoted ("dark") image post from this URL before creating the campaign and
 	// attach it as the ad's creative — so a caller can go brief->servable ad
@@ -539,6 +545,13 @@ type CampaignInput struct {
 	// value, or any value on an objective other than conversions, is refused before the first
 	// upstream call (ResolveConversionEvent).
 	ConversionEvent string
+	// AttributionWindow is a CONVERSIONS campaign's view_through_conversion_type (#854): one of
+	// AttributionWindows, case-insensitive. Empty keeps the default, SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
+	// Sent on the campaign only: under campaign budget optimization, which every campaign here
+	// uses, an ad group's value must match the campaign's, and the ad groups send none. Any other
+	// value, or any value on an objective other than conversions, is refused before the first
+	// upstream call (ResolveAttributionWindow). Reddit does not let it change after publish.
+	AttributionWindow string
 	// VideoGoal is the concrete video optimization goal, REQUIRED when the resolved
 	// objective is "video_views". Accepted values: VIDEO_VIEW_6S, VIDEO_VIEW_15S.
 	// Reddit has no bare "VIDEO_VIEWS" optimization goal, so a concrete goal must
@@ -553,6 +566,16 @@ type CampaignInput struct {
 	// (ManualCPCBidSupported); the amount must be a whole number of micro-units, refused rather
 	// than rounded. Both are checked before the first mutating call.
 	ManualCPCBid float64
+	// BidStrategy is the campaign bid strategy (#880): empty keeps BIDLESS (or MANUAL_BIDDING with
+	// ManualCPCBid), else one of CampaignBidStrategies — TARGET_CPX (a target cost) or
+	// MAXIMIZE_VOLUME (a cost cap). It is sent as the campaign's and every ad group's bid_strategy,
+	// with the objective's bid_type; BidValue is sent as the CAMPAIGN's bid_value only (under
+	// campaign budget optimization Reddit takes it there and refuses it on the ad group). Validated
+	// with ResolveCampaignBidStrategy before the first mutating call; never with ManualCPCBid.
+	BidStrategy string
+	// BidValue is BidStrategy's target cost or cost cap, in the ad account's currency (major
+	// units, like BudgetUSD). Zero when BidStrategy is empty.
+	BidValue float64
 	// StageToken, Tactic and SlotToken name a LABELLED or later-slot campaign (multi-campaign
 	// cs-3). The dispatcher reads all three from the CLAIMED campaign row (its stored labels and
 	// slot version), never from a request, so a retry composes the same name. All empty — every
@@ -584,6 +607,23 @@ type CampaignInput struct {
 	Placements      []string
 	Platforms       []string
 	ExpandTargeting *bool
+	// AllowComments is the allow_comments of the post this client authors (ImageURL,
+	// ImageURLSource, a video or a carousel; never an existing PostURL), #852. false, the default,
+	// keeps comments off as before. Reddit documents the field only as whether comments are allowed
+	// on the post (see createPromotedPost). The dispatcher sets it only behind
+	// REDDIT_ALLOW_COMMENTS_ENABLED.
+	AllowComments bool
+	// DisplayURL is the display_url of every content item of the post this client authors
+	// (#856): Reddit shows it in place of the destination URL. Empty sends none, as before. It
+	// must be on the destination's domain (ValidateDisplayURL), and is refused with PostURL,
+	// whose existing post is not changed; both checks run before the first upstream call.
+	DisplayURL string
+	// EventTrackers are the third-party trackers sent as event_trackers on every ad the create
+	// makes (#861): at most MaxEventTrackers, each a CLICK or VIEW with an absolute https URL.
+	// CreateCampaign validates their shape and then, before any mutating call, reads GET
+	// /third_party_trackers and refuses one whose host is not a domain Reddit accepts for its
+	// type. The dispatcher sets them only behind REDDIT_EVENT_TRACKERS_ENABLED.
+	EventTrackers []EventTracker
 	// AdPerVariant switches a create that AUTHORS its post (ImageURL or ImageURLSource, no
 	// PostURL) and carries two or more Variants to one post and one ad per variant (#549 gap 6,
 	// ad_variants.go): at most MaxAdVariants, each with a non-blank headline, checked with
@@ -617,12 +657,20 @@ func ManualCPCBidSupported(objective string) bool {
 // manualBidMicros encodes a create-time manual bid in micro-units, refusing (never rounding) an
 // amount that is not a whole number of them.
 func manualBidMicros(amount float64) (int64, error) {
+	return bidAmountMicros("the manual bid", amount)
+}
+
+// bidAmountMicros applies the one amount rule every Reddit bid shares — the manual CPC bid and
+// the #880 target cost or cost cap alike — and returns the amount in micro-units: finite, above
+// zero, at most redditMaxBid, and a whole number of micro-units (refused, never rounded). label
+// names the amount in the service-authored error, e.g. "the manual bid".
+func bidAmountMicros(label string, amount float64) (int64, error) {
 	if math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount > redditMaxBid {
-		return 0, &bidAmountError{msg: "the manual bid must be a finite number greater than zero and at most " + formatBudgetAmount(redditMaxBid)}
+		return 0, &bidAmountError{msg: label + " must be a finite number greater than zero and at most " + formatBudgetAmount(redditMaxBid)}
 	}
 	micros := toMicrodollars(amount)
 	if float64(micros)/1_000_000 != amount || micros < 1 {
-		return 0, &bidAmountError{msg: "the manual bid " + formatBudgetAmount(amount) + " is not a whole number of micro-units; it is refused rather than rounded"}
+		return 0, &bidAmountError{msg: label + " " + formatBudgetAmount(amount) + " is not a whole number of micro-units; it is refused rather than rounded"}
 	}
 	return micros, nil
 }
@@ -745,6 +793,11 @@ type CampaignResult struct {
 	// ad, which is then AdID. The status toggle cascades over all of them (the dispatcher's
 	// redditChildIDs reads adIds, falling back to adId).
 	AdIDs []string `json:"adIds,omitempty"`
+	// ConversionEvent is the pixel event the campaign was created toward (#857), the one the
+	// metrics read counts: CountedConversionEvent of the create's objective and event, so PURCHASE
+	// for a conversions campaign that named none, and empty for every other objective. Omitted on a
+	// row written before it existed, whose conversions the read leaves unavailable.
+	ConversionEvent string `json:"conversionEvent,omitempty"`
 	// VariantAds records each variant's post, ad and outcome class on a one-ad-per-variant
 	// create; omitted otherwise.
 	VariantAds []VariantAd `json:"variantAds,omitempty"`
@@ -779,7 +832,8 @@ type objectiveParams struct {
 }
 
 // Note: campaigns and ad groups use the BIDLESS bid strategy unless the caller asks
-// for manual bidding (CampaignInput.ManualCPCBid, LFXV2-2665), so by default no
+// for manual bidding (CampaignInput.ManualCPCBid, LFXV2-2665) or a campaign bid strategy
+// (CampaignInput.BidStrategy, #880), so by default no
 // explicit bid value is sent to Reddit. The upstream TS constants carry a bidValue
 // field but the reddit-ads.service.ts client never writes it into any request
 // body, so it is intentionally omitted here; a manual bid is the caller's amount.
@@ -837,6 +891,62 @@ func ResolveConversionEvent(objective, event string) (string, error) {
 		return "", fmt.Errorf("conversionEvent is the event a conversions campaign optimizes toward; objective %s takes its own goal, so omit conversionEvent or use objective \"conversions\"", domain.CallerValue(objective))
 	}
 	return canonical, nil
+}
+
+// attributionWindows are the view_through_conversion_type values Reddit documents for a campaign
+// (create-campaign, Ads API v3). The first is the conversions objective's default.
+var attributionWindows = []string{"SEVEN_DAY_CLICKS_ONE_DAY_VIEW", "SEVEN_DAY_CLICKS"}
+
+// AttributionWindows returns the accepted CampaignInput.AttributionWindow values, in a fixed order.
+func AttributionWindows() []string { return slices.Clone(attributionWindows) }
+
+// ResolveAttributionWindow validates an attribution window against the objective it would be
+// created with (resolved like CreateCampaign: empty is the default, conversions) and returns the
+// value to send. An empty window returns "" and no error: the objective's default stands. Its
+// errors are service-authored sentences; a caller value appears only through domain.CallerValue.
+func ResolveAttributionWindow(objective, window string) (string, error) {
+	window = strings.TrimSpace(window)
+	if window == "" {
+		return "", nil
+	}
+	if objective == "" {
+		objective = defaultRedditObjective
+	}
+	canonical := strings.ToUpper(window)
+	if !slices.Contains(attributionWindows, canonical) {
+		return "", fmt.Errorf("attributionWindow %s is not one of %s", domain.CallerValue(window), strings.Join(attributionWindows, ", "))
+	}
+	// Matched exactly, as ResolveConversionEvent does, so an unknown objective is refused in the
+	// objective check's own words.
+	if _, known := redditObjectiveParams[objective]; !known {
+		return "", fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
+	}
+	if objective != "conversions" {
+		return "", fmt.Errorf("attributionWindow is the conversion attribution window of a conversions campaign; objective %s counts no conversions, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
+	}
+	return canonical, nil
+}
+
+// CountedConversionEvent is the pixel event a campaign created with objective and event optimises
+// toward, the one whose conversions the metrics read counts (#857), resolved exactly as
+// CreateCampaign resolves it: an empty objective is the default (conversions), and an omitted
+// event is that objective's own goal (PURCHASE). "" when the campaign has no conversion event: any
+// other objective, or a value CreateCampaign would have refused.
+func CountedConversionEvent(objective, event string) string {
+	if objective == "" {
+		objective = defaultRedditObjective
+	}
+	if objective != "conversions" {
+		return ""
+	}
+	resolved, err := ResolveConversionEvent(objective, event)
+	if err != nil {
+		return ""
+	}
+	if resolved == "" {
+		return redditObjectiveParams[objective].optimizationGoal
+	}
+	return resolved
 }
 
 // validVideoGoals is the set of concrete Reddit video optimization goals accepted
@@ -1507,6 +1617,12 @@ func IsOutcomeUnconfirmed(err error) bool {
 	if errors.As(err, &u) && u.Unconfirmed() {
 		return true
 	}
+	// A write that failed its ownership read (verifyEntityAccount) sent nothing, so the outcome
+	// is definite even when the read itself failed with a transport error or a 5xx.
+	var pre *preWriteReadError
+	if errors.As(err, &pre) {
+		return false
+	}
 	return createOutcomeAmbiguous(err)
 }
 
@@ -1956,6 +2072,18 @@ func stripSubredditPrefix(s string) string {
 // the ad POST is the exception — it is fatal and follows the partial-result rule
 // above.
 func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
+	result, err := c.createCampaign(ctx, in)
+	if result != nil {
+		// Recorded on every result, partial ones included, from the input the create ran with,
+		// so the metrics read counts the event the campaign was created toward (#857) and not
+		// whatever a later config edit says.
+		result.ConversionEvent = CountedConversionEvent(in.Objective, in.ConversionEvent)
+	}
+	return result, err
+}
+
+// createCampaign is CreateCampaign's body.
+func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
 	var steps []string
 
 	// Validation.
@@ -2036,6 +2164,20 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := validateRegistrationURL(in.RegistrationURL); err != nil {
 		return nil, err
 	}
+	// The display URL (#856), checked against every destination the authored post links to,
+	// before any mutating call. An existing post (PostURL) is not changed, so it is refused there.
+	if strings.TrimSpace(in.DisplayURL) != "" {
+		if strings.TrimSpace(in.PostURL) != "" {
+			return nil, domain.PreflightRefusalf("%s applies only to a post this service authors; omit it with postUrl, whose post is not changed", FieldDisplayURL)
+		}
+		var cards []string
+		for _, card := range in.CarouselCards {
+			cards = append(cards, card.DestinationURL)
+		}
+		if err := ValidateDisplayURL(in.DisplayURL, DisplayURLDestinations(in.RegistrationURL, cards)); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+	}
 
 	// Validate the objective before any network round-trip, so an unsupported
 	// objective fails fast rather than after the Step 1 account-verify call.
@@ -2070,6 +2212,15 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		optimizationGoal = event
 	}
 
+	// The attribution window replaces the conversions objective's default on the campaign.
+	// Validated before any mutating call, so a wrong window orphans nothing.
+	viewThroughConversionType := objParams.viewThroughConversionType
+	if window, err := ResolveAttributionWindow(objective, in.AttributionWindow); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	} else if window != "" {
+		viewThroughConversionType = window
+	}
+
 	// The manual bid, validated before any mutating call: only a CPC objective can carry it,
 	// and the amount must be whole micro-units.
 	bidStrategy := "BIDLESS"
@@ -2085,6 +2236,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 		bidStrategy, bidMicros = BidStrategyManual, micros
+	}
+	// A target cost or cost cap (#880), validated before any mutating call. Under campaign budget
+	// optimization its bid_value goes on the campaign only; the ad groups repeat the strategy.
+	var campaignBidMicros int64
+	if in.BidStrategy != "" || in.BidValue != 0 {
+		if in.ManualCPCBid != 0 {
+			return nil, domain.WrapPreflightRefusal(errors.New("a manual cost-per-click bid and a campaign bid strategy cannot both be set; choose one"))
+		}
+		strategy, micros, err := ResolveCampaignBidStrategy(objective, in.BidStrategy, in.BidValue)
+		if err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		bidStrategy, campaignBidMicros = strategy, micros
 	}
 
 	// Validate/resolve the conversion pixel before any mutating call. A missing pixel would
@@ -2120,6 +2284,23 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if msg := ValidateCustomAudienceIDs(in.CustomAudienceIDs, in.ExcludedCustomAudienceIDs); msg != "" {
 		return nil, domain.PreflightRefusalf("%s", msg)
 	}
+
+	// Third-party trackers (#861), before any mutating call: their shape, then the domains
+	// Reddit accepts (a read), so a tracker Reddit would refuse orphans nothing.
+	eventTrackers, err := ValidateEventTrackers(in.EventTrackers)
+	if err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
+	if len(eventTrackers) > 0 {
+		domains, derr := c.readTrackerDomains(ctx)
+		if derr != nil {
+			return nil, fmt.Errorf("read third-party tracker domains: %w", derr)
+		}
+		if derr := checkEventTrackerDomains(eventTrackers, domains); derr != nil {
+			return nil, domain.WrapPreflightRefusal(derr)
+		}
+	}
+	in.EventTrackers = eventTrackers
 
 	var validatedPostID string
 	if in.PostURL != "" {
@@ -2277,6 +2458,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, domain.PreflightRefusalf("%s", err.Error())
 	}
+	// Sub-country exclusions (#865), the same way; their ids follow the countries in
+	// excluded_geolocations.
+	excludedSubCountry, err := NormalizeExcludedSubCountryGeoTargets(in.GeoTargets, in.SubCountryGeoTargets, in.ExcludedGeoTargets, in.ExcludedSubCountryGeoTargets)
+	if err != nil {
+		return nil, domain.PreflightRefusalf("%s", err.Error())
+	}
+	excludedGeolocations := append(append([]string(nil), exclusions.Geolocations...), subCountryGeoIDs(excludedSubCountry)...)
 	// Placements, platforms and expansion (#549 gap 7), refused before any mutating call with the
 	// rule set the dispatcher's PreflightCreate applies.
 	placement, err := NormalizePlacementTargeting(in.Placements, in.Platforms, in.ExpandTargeting)
@@ -2565,8 +2753,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"start_time":                      effectiveStart,
 		"end_time":                        campaignEndTime,
 	}
-	if objParams.viewThroughConversionType != "" {
-		campaignData["view_through_conversion_type"] = objParams.viewThroughConversionType
+	if viewThroughConversionType != "" {
+		campaignData["view_through_conversion_type"] = viewThroughConversionType
+	}
+	// A target cost or cost cap (#880) is the campaign's bid_value: Reddit's spec reads it there
+	// under campaign budget optimization and refuses it on an ad group once the campaign has one.
+	if campaignBidMicros > 0 {
+		campaignData["bid_value"] = campaignBidMicros
 	}
 	// A conversion campaign carries the conversion pixel it optimizes toward.
 	if conversionPixelID != "" {
@@ -2752,8 +2945,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(exclusions.Communities) > 0 {
 		baseTargeting["excluded_communities"] = exclusions.Communities
 	}
-	if len(exclusions.Geolocations) > 0 {
-		baseTargeting["excluded_geolocations"] = exclusions.Geolocations
+	if len(excludedGeolocations) > 0 {
+		baseTargeting["excluded_geolocations"] = excludedGeolocations
 	}
 	// in.Interests is deliberately NOT set here: baseTargeting is the RETRY payload, and the
 	// retry exists to drop the dimensions Reddit rejected. Interests are added to
@@ -2991,7 +3184,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if n := len(exclusions.Communities); n > 0 {
 		surviving = append(surviving, fmt.Sprintf("%d excluded communities", n))
 	}
-	if n := len(exclusions.Geolocations); n > 0 {
+	if n := len(excludedGeolocations); n > 0 {
 		surviving = append(surviving, fmt.Sprintf("%d excluded geos", n))
 	}
 	if !placement.IsDefault() {
@@ -3162,6 +3355,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 					"click_url":         utmURL,
 				},
 			}
+			if trackers := eventTrackersBody(in.EventTrackers); trackers != nil {
+				adBody["data"].(map[string]any)["event_trackers"] = trackers
+			}
 
 			adResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ads", adBody)
 			if err != nil {
@@ -3292,10 +3488,11 @@ func (c *Client) ConversionPixelID() string { return c.account.ConversionPixelID
 // (t2_...). Reddit marks this endpoint legacy ("create a structured post instead"),
 // which is worth knowing before extending it. The body:
 //
-//		{"data":{"type":"IMAGE","headline":..,"allow_comments":false,
+//		{"data":{"type":"IMAGE","headline":..,"allow_comments":<in.AllowComments>,
 //		         "content":[{"media_url":..,"call_to_action":..,"destination_url":..}]}}
 //
-//	  - allow_comments:false disables comments on the post, which is ALL Reddit
+//	  - allow_comments is in.AllowComments (#852), false unless the caller chose otherwise.
+//	    false disables comments on the post, which is ALL Reddit
 //	    documents it to do — a separate PATCH exists purely to flip it on an existing
 //	    post, so it cannot be what marks a post promoted-only. Whether a post created
 //	    here is distributed to feeds or shown on the ad account's profile is
@@ -3319,7 +3516,7 @@ func (c *Client) ConversionPixelID() string { return c.account.ConversionPixelID
 // video's URL as content[0].media_url, and the top-level thumbnail_url the schema requires for
 // video posts:
 //
-//	{"data":{"type":"VIDEO","headline":..,"allow_comments":false,"thumbnail_url":..,
+//	{"data":{"type":"VIDEO","headline":..,"allow_comments":<in.AllowComments>,"thumbnail_url":..,
 //	         "content":[{"media_url":<video>,"call_to_action":..,"destination_url":..}]}}
 //
 // destination_url and call_to_action are sent on a video post too (the schema requires the
@@ -3347,10 +3544,16 @@ func (c *Client) createPromotedPost(ctx context.Context, accountID string, in Ca
 			}
 		}
 	}
+	// The display URL (#856) goes on every content item, next to its destination_url.
+	if displayURL := strings.TrimSpace(in.DisplayURL); displayURL != "" {
+		for i := range content {
+			content[i]["display_url"] = displayURL
+		}
+	}
 	data := map[string]any{
 		"type":           media.Type,
 		"headline":       headline,
-		"allow_comments": false,
+		"allow_comments": in.AllowComments,
 		"content":        content,
 	}
 	if media.Type == postTypeVideo {
@@ -3415,7 +3618,7 @@ const (
 )
 
 // UpdateCampaignStatus sets an existing campaign's configured_status to ACTIVE or PAUSED
-// via PATCH /ad_accounts/{accountID}/campaigns/{campaignID} (the same envelope shape the
+// via PATCH /campaigns/{campaignID} (the same envelope shape the
 // create path uses: {"data": {"configured_status": ...}}).
 //
 // NOTE: this toggles the CAMPAIGN alone. Because CreateCampaign sets configured_status to
@@ -3478,20 +3681,38 @@ func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID string
 		// end, so a child failure here (before the gate opens) is a plain error — the tree is
 		// still non-servable, safe to report as "not modified" and retry. The activate guard
 		// above guarantees the ad group id and at least one ad id are present.
+		//
+		// EVERY node's ownership is confirmed BEFORE the first PATCH (cs#800): otherwise a
+		// foreign ad group or campaign would be refused after earlier ads were already
+		// activated, and the definite account-mismatch refusal would claim nothing changed.
+		targets := make([]statusTarget, 0, len(ads)+len(adGroups)+1)
 		for _, ad := range ads {
-			if err := c.updateEntityStatus(ctx, "ads", ad, status); err != nil {
-				return err
-			}
+			targets = append(targets, statusTarget{entityAds, ad})
 		}
 		for _, adGroup := range adGroups {
-			if err := c.updateEntityStatus(ctx, "ad_groups", adGroup, status); err != nil {
+			targets = append(targets, statusTarget{entityAdGroups, adGroup})
+		}
+		// The gate: the campaign is flipped ACTIVE last. A failure there leaves the children
+		// ACTIVE but the campaign PAUSED (gating them) — still nothing serving — so it is a plain
+		// error, not a partial that could be serving.
+		targets = append(targets, statusTarget{entityCampaigns, campaignID})
+		paths := make([]string, len(targets))
+		for i, tg := range targets {
+			path, id, err := c.entityStatusPath(tg.entity, tg.id, status)
+			if err != nil {
+				return err
+			}
+			if err := c.verifyEntityAccount(ctx, path, tg.entity, id); err != nil {
+				return fmt.Errorf("reddit: update %s %s status to %s: %w", tg.entity, id, status, err)
+			}
+			paths[i], targets[i].id = path, id
+		}
+		for i, tg := range targets {
+			if err := c.patchEntityStatus(ctx, paths[i], tg.entity, tg.id, status); err != nil {
 				return err
 			}
 		}
-		// The gate: flip the campaign ACTIVE last. A failure here leaves the children ACTIVE but
-		// the campaign PAUSED (gating them) — still nothing serving — so it is a plain error, not
-		// a partial that could be serving.
-		return c.updateEntityStatus(ctx, "campaigns", campaignID, status)
+		return nil
 	}
 
 	// PAUSE: campaign (gate) FIRST so delivery stops immediately, then the children.
@@ -3545,38 +3766,48 @@ func (e *partialCascadeError) Unwrap() error { return e.err }
 // Unconfirmed marks the outcome as ambiguous-applied for IsOutcomeUnconfirmed.
 func (e *partialCascadeError) Unconfirmed() bool { return true }
 
-// updateEntityStatus PATCHes one entity's configured_status via
-// PATCH /ad_accounts/{accountID}/{entity}/{id} with the create path's envelope
-// ({"data": {"configured_status": ...}}). A PATCH is idempotent (setting PAUSED on an
-// already-paused entity is a no-op), so a 429 IS retried by request(). Both ids are
-// interpolated into the path, so the account id is validated with the same accountIDRe guard
-// the create path uses and the entity id is validated with the letters/digits/underscores
-// guard (rejecting '/', '?', '#' and any other path/query-altering character). status must
-// be one of the two constants above.
+// updateEntityStatus PATCHes one entity's configured_status via PATCH /{entity}/{id} — the
+// top-level path, Reddit's only single-entity form (cs#800) — with the create path's envelope
+// ({"data": {"configured_status": ...}}), after verifyEntityAccount has confirmed the entity is
+// in the connection's ad account. A PATCH is idempotent (setting PAUSED on an
+// already-paused entity is a no-op), so a 429 IS retried by request(). Only the entity id is
+// interpolated into the path, validated with the letters/digits/underscores guard (rejecting
+// '/', '?', '#' and any other path/query-altering character); the account id is validated with
+// the same guard because verifyEntityAccount compares the entity's ad_account_id against it.
+// status must be one of the two constants above.
 func (c *Client) updateEntityStatus(ctx context.Context, entity, id, status string) error {
-	accountID := strings.TrimSpace(c.account.AccountID)
-	id = strings.TrimSpace(id)
-	if accountID == "" {
-		return fmt.Errorf("reddit: account id is required")
+	path, id, err := c.entityStatusPath(entity, id, status)
+	if err != nil {
+		return err
 	}
-	if !accountIDRe.MatchString(accountID) {
-		return fmt.Errorf("invalid reddit account ID %q: must contain only letters, digits, and underscores", accountID)
+	// Top-level path (cs#800): Reddit serves a single entity only at /{entity}/{id}. The
+	// account is no longer in the path, so the entity's ownership is read and checked first,
+	// and nothing is sent unless it is the connection's account.
+	if err := c.verifyEntityAccount(ctx, path, entity, id); err != nil {
+		return fmt.Errorf("reddit: update %s %s status to %s: %w", entity, id, status, err)
 	}
-	if id == "" {
-		return fmt.Errorf("reddit: %s id is required", entity)
-	}
-	// Validate with the SAME letters/digits/underscores guard as the account id (Reddit ids
-	// look like "t3_xxxx"). This categorically rejects any path-altering character — '/', but
-	// also '?' and '#', which request() would otherwise treat as a query/fragment separator
-	// and use to truncate or rewrite the path rather than escape.
-	if !accountIDRe.MatchString(id) {
-		return fmt.Errorf("invalid reddit %s ID %q: must contain only letters, digits, and underscores", entity, id)
-	}
+	return c.patchEntityStatus(ctx, path, entity, id, status)
+}
+
+// statusTarget is one node of a status cascade.
+type statusTarget struct{ entity, id string }
+
+// entityStatusPath validates status and both ids and returns the entity's top-level path.
+// entityPath applies the letters/digits/underscores guard to the account id and the entity id
+// (Reddit ids look like "t3_xxxx"), rejecting '/', '?', '#' and any other character request()
+// would treat as a path, query or fragment separator.
+func (c *Client) entityStatusPath(entity, id, status string) (string, string, error) {
 	if status != StatusActive && status != StatusPaused {
-		return fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
+		return "", "", fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
 	}
+	return c.entityPath("update "+singularEntity(entity)+" status", entity, id, errInvalidEntityID)
+}
+
+// patchEntityStatus sends the configured_status PATCH to a path whose entity's ownership the
+// caller has already confirmed with verifyEntityAccount.
+func (c *Client) patchEntityStatus(ctx context.Context, path, entity, id, status string) error {
 	body := map[string]any{"data": map[string]any{"configured_status": status}}
-	if _, err := c.request(ctx, http.MethodPatch, "/ad_accounts/"+accountID+"/"+entity+"/"+id, body); err != nil {
+	if _, err := c.request(ctx, http.MethodPatch, path, body); err != nil {
 		return fmt.Errorf("reddit: update %s %s status to %s: %w", entity, id, status, err)
 	}
 	return nil

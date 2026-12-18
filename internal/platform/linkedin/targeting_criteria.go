@@ -135,6 +135,11 @@ func quoteValue(v string) string { return domain.CallerValue(v) }
 // cleanFacet validates and de-duplicates one facet list. where names the list in a refusal.
 func cleanFacet(key string, values []string, where string, exclude bool) ([]string, error) {
 	f, ok := targetingFacets[key]
+	if !ok && (key == FacetLocations || key == FacetProfileLocations) {
+		// Locations come from geoTargets, sent under the one facet locationFacet names (#837), so
+		// a clause naming either facet would send locations twice, or under both facets.
+		return nil, targetingInvalid("%s: %s is not a targeting facet here; locations come from geoTargets, and locationFacet chooses %s or %s", where, key, FacetLocations, FacetProfileLocations)
+	}
 	if !ok {
 		accepted := TargetingFacetKeys()
 		if exclude {
@@ -386,26 +391,67 @@ func sortedKeys(m map[string][]string) []string {
 
 func facetURN(key string) string { return "urn:li:adTargetingFacet:" + key }
 
+// Location facets (#837). Every create sends its geoTargets as one include.and clause under exactly
+// one of them; LinkedIn's "Targeting Criteria Facet URNs"
+// (https://learn.microsoft.com/en-us/linkedin/shared/references/v2/ads/targeting-criteria-facet-urns):
+//
+//   - locations: "Targeting by location implies that either a member's current IP location or
+//     his/her profile location can be used for matching" — Campaign Manager's "Recent or
+//     permanent location", and the default, what every create sent before #837.
+//   - profileLocations: "The values are the same as 'locations' facet. Targeting by
+//     profileLocation implies that only the member's profile location should be used for
+//     matching" — Campaign Manager's "Permanent location".
+//
+// The values are the same, so the same geoTargets URN rules apply to both. FacetLocations is
+// declared with the typeahead (targeting_entities.go), which serves both.
+const FacetProfileLocations = "profileLocations"
+
+// ErrLocationFacetInvalid marks a locationFacet that is neither location facet.
+var ErrLocationFacetInvalid = errors.New("linkedin: location facet not acceptable")
+
+// ValidateLocationFacet returns the location facet a create sends: FacetLocations for "" (the
+// default) or FacetLocations, FacetProfileLocations as asked, and a refusal for anything else.
+// One value, so a create never sends both.
+func ValidateLocationFacet(facet string) (string, error) {
+	switch facet {
+	case "", FacetLocations:
+		return FacetLocations, nil
+	case FacetProfileLocations:
+		return FacetProfileLocations, nil
+	}
+	return "", fmt.Errorf("%w: locationFacet must be %q (recent or permanent location, the default) or %q (permanent location only)", ErrLocationFacetInvalid, FacetLocations, FacetProfileLocations)
+}
+
+// locationClause is the include.and clause that carries the geo URNs under facet ("" is
+// FacetLocations). The caller has validated facet.
+func locationClause(geoURNs []string, facet string) map[string]any {
+	if facet == "" {
+		facet = FacetLocations
+	}
+	if geoURNs == nil {
+		geoURNs = []string{}
+	}
+	return map[string]any{"or": map[string]any{facetURN(facet): geoURNs}}
+}
+
 // buildCustomTargetingCriteria renders a validated Targeting as the campaign's
-// targetingCriteria: the geo clause first, then one include.and clause per Include entry, and
-// exclude.or from Exclude plus the runtime config's employer exclusions. The caller has already
-// run ValidateTargeting with the same employer exclusions.
-func (c *Client) buildCustomTargetingCriteria(t *Targeting, geoURNs []string) (map[string]any, error) {
-	return customTargetingCriteria(t, geoURNs, c.cfg.EmployerExclusions)
+// targetingCriteria: the geo clause first (under locationFacet, #837; "" is FacetLocations), then
+// one include.and clause per Include entry, and exclude.or from Exclude plus the runtime config's
+// employer exclusions. The caller has already run ValidateTargeting with the same employer
+// exclusions, and ValidateLocationFacet on locationFacet.
+func (c *Client) buildCustomTargetingCriteria(t *Targeting, geoURNs []string, locationFacet string) (map[string]any, error) {
+	return customTargetingCriteria(t, geoURNs, c.cfg.EmployerExclusions, locationFacet)
 }
 
 // customTargetingCriteria is buildCustomTargetingCriteria with the employer exclusions passed in
 // rather than read from the client's runtime config, so the targeting update (#666), whose cached
 // client carries none, merges the row's own list through the same code.
-func customTargetingCriteria(t *Targeting, geoURNs, rawEmployerExclusions []string) (map[string]any, error) {
+func customTargetingCriteria(t *Targeting, geoURNs, rawEmployerExclusions []string, locationFacet string) (map[string]any, error) {
 	employerExclusions, err := targetingEmployerExclusions(rawEmployerExclusions)
 	if err != nil {
 		return nil, err
 	}
-	if geoURNs == nil {
-		geoURNs = []string{}
-	}
-	and := []any{map[string]any{"or": map[string]any{facetURN("locations"): geoURNs}}}
+	and := []any{locationClause(geoURNs, locationFacet)}
 	for _, clause := range t.Include {
 		or := make(map[string]any, len(clause))
 		for _, key := range sortedKeys(clause) {

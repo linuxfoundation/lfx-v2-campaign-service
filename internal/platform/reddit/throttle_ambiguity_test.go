@@ -13,21 +13,28 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-// redditThrottleClient wires a client whose API server always 429s, optionally with a
-// Retry-After header.
-func redditThrottleClient(t *testing.T, retryAfter string) *Client {
+// redditThrottleClient wires a client whose API server 429s every mutation, optionally with a
+// Retry-After header. The status toggle's ownership read (verifyEntityAccount, cs#800) is
+// answered by withOwnershipRead, so the throttle lands on the PATCH itself; the returned
+// counter is the number of PATCH attempts that reached the server.
+func redditThrottleClient(t *testing.T, retryAfter string) (*Client, *atomic.Int32) {
 	t.Helper()
-	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var patches atomic.Int32
+	apiSrv := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPatch {
+			patches.Add(1)
+		}
 		if retryAfter != "" {
 			w.Header().Set("Retry-After", retryAfter)
 		}
 		w.WriteHeader(http.StatusTooManyRequests)
 		_, _ = w.Write([]byte(`{"error":"rate limited"}`))
-	}))
+	})))
 	t.Cleanup(apiSrv.Close)
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -37,7 +44,20 @@ func redditThrottleClient(t *testing.T, retryAfter string) *Client {
 	// exhausted-retry case sleep 1s + 2s + 4s of real time on every suite run.
 	return NewClient(testCreds, testAccount,
 		WithBaseURL(apiSrv.URL+"/api/v3"), WithTokenURL(tokenSrv.URL), WithNowFunc(fixedRedditClock()),
-		withRetryBaseDelay(tinyBackoff))
+		withRetryBaseDelay(tinyBackoff)), &patches
+}
+
+// assertThrottledPatchUnconfirmed checks what the caller sees: the PATCH reached Reddit and the
+// outcome is UNCONFIRMED through the public classifier, not only createOutcomeAmbiguous — a
+// failure before the PATCH (the ownership read) would be definite.
+func assertThrottledPatchUnconfirmed(t *testing.T, err error, patches int32) {
+	t.Helper()
+	if patches < 1 {
+		t.Fatalf("no PATCH reached the server, so the throttle never hit the mutation: %v", err)
+	}
+	if !IsOutcomeUnconfirmed(err) {
+		t.Errorf("IsOutcomeUnconfirmed = false for a throttled PATCH; the caller would retry a possibly-applied mutation. err = %v", err)
+	}
 }
 
 // A 429 PROVES Reddit received the request. If the context then expires while we wait to retry,
@@ -74,13 +94,19 @@ func TestThrottleBackoffCancellation_IsAmbiguousNotFailed(t *testing.T) {
 			// before this fix, so the test passed with the fix reverted. The long Retry-After
 			// (and tinyBackoff on the other arm) keeps the sleep long enough to be the only
 			// place the cancel can land.
-			apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			// withOwnershipRead answers the toggle's ownership GET (cs#800), so the 429 and the
+			// cancelled backoff land on the PATCH.
+			var patches atomic.Int32
+			apiSrv := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPatch {
+					patches.Add(1)
+				}
 				if tc.retryAfter != "" {
 					w.Header().Set("Retry-After", tc.retryAfter)
 				}
 				w.WriteHeader(http.StatusTooManyRequests)
 				_, _ = w.Write([]byte(`{"error":"rate limited"}`))
-			}))
+			})))
 			defer apiSrv.Close()
 			tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -106,6 +132,7 @@ func TestThrottleBackoffCancellation_IsAmbiguousNotFailed(t *testing.T) {
 			if !createOutcomeAmbiguous(err) {
 				t.Errorf("createOutcomeAmbiguous = false for a cancelled 429 backoff; the caller would retry a possibly-applied mutation. err = %v", err)
 			}
+			assertThrottledPatchUnconfirmed(t, err, patches.Load())
 		})
 	}
 }
@@ -115,7 +142,7 @@ func TestThrottleBackoffCancellation_IsAmbiguousNotFailed(t *testing.T) {
 // mutation committed. Reddit's classifier had NO 429 branch, so this classified as definitely
 // not applied. It needs no cancellation, so it cannot be satisfied by the in-flight Do path.
 func TestThrottleExhausted_IsAmbiguousNotFailed(t *testing.T) {
-	c := redditThrottleClient(t, "")
+	c, patches := redditThrottleClient(t, "")
 
 	err := c.UpdateCampaignStatus(context.Background(), "t5_abc123", "PAUSED")
 	if err == nil {
@@ -124,6 +151,7 @@ func TestThrottleExhausted_IsAmbiguousNotFailed(t *testing.T) {
 	if !createOutcomeAmbiguous(err) {
 		t.Errorf("createOutcomeAmbiguous = false for an exhausted 429: %v", err)
 	}
+	assertThrottledPatchUnconfirmed(t, err, patches.Load())
 }
 
 // The over-cap abort is REACHABLE, not defensive: it fires whenever Reddit declares a
@@ -132,7 +160,7 @@ func TestThrottleExhausted_IsAmbiguousNotFailed(t *testing.T) {
 // createOutcomeAmbiguous keys on.
 func TestThrottleOverCapAbort_IsAmbiguousNotFailed(t *testing.T) {
 	// 3600s: far beyond maxRetryWait, so the abort fires rather than a sleep.
-	c := redditThrottleClient(t, "3600")
+	c, patches := redditThrottleClient(t, "3600")
 
 	err := c.UpdateCampaignStatus(context.Background(), "t5_abc123", "PAUSED")
 	if err == nil {
@@ -141,6 +169,7 @@ func TestThrottleOverCapAbort_IsAmbiguousNotFailed(t *testing.T) {
 	if !createOutcomeAmbiguous(err) {
 		t.Errorf("createOutcomeAmbiguous = false for an over-cap 429 abort; a possibly-applied mutation reads as definitely failed. err = %v", err)
 	}
+	assertThrottledPatchUnconfirmed(t, err, patches.Load())
 }
 
 // TestCreateIsNotRetriedOnAThrottle pins the half of the 429 contract that classification alone

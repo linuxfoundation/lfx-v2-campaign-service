@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // GetCampaignMetrics reads live campaign performance metrics (impressions, clicks,
@@ -42,6 +44,58 @@ import (
 // whether the account's configured attribution window shifts the numbers, and whether
 // ends_at's last hour is inclusive.
 func (c *Client) GetCampaignMetrics(ctx context.Context, campaignID string, window model.MetricsWindow) (*model.CampaignMetrics, error) {
+	return c.getCampaignMetrics(ctx, campaignID, window, MetricsReadOptions{})
+}
+
+// GetCampaignMetricsWithConversions is GetCampaignMetrics that also requests the click-through
+// conversions of one pixel event (#857): CONVERSION_<EVENT>_CLICKS, returned on each row as
+// conversion_<event>_clicks (components_enums_report_field and components_schema_report_metric
+// in Reddit's v3 OpenAPI document). event must be one of ConversionEvents, case-insensitive;
+// anything else is refused before any request. The sum is set in Conversions only when EVERY
+// row carries the field as a number: a null or missing value on any row leaves Conversions nil,
+// because the spec types it ["integer","null"] and documents no omit-on-zero rule, so an absent
+// value is not a measurement of zero. Impressions, clicks and spend are read and checked exactly
+// as GetCampaignMetrics reads them.
+func (c *Client) GetCampaignMetricsWithConversions(ctx context.Context, campaignID string, window model.MetricsWindow, event string) (*model.CampaignMetrics, error) {
+	if strings.TrimSpace(event) == "" {
+		return nil, errNotAConversionEvent
+	}
+	return c.ReadCampaignMetrics(ctx, campaignID, window, MetricsReadOptions{ConversionEvent: event})
+}
+
+var errNotAConversionEvent = errors.New("get campaign metrics: not a conversion event this read can count")
+
+// MetricsReadOptions selects what ReadCampaignMetrics requests beyond impressions, clicks and
+// spend. The zero value is GetCampaignMetrics' read, byte for byte.
+type MetricsReadOptions struct {
+	// ConversionEvent, when set, also requests that pixel event's click-through conversions; see
+	// GetCampaignMetricsWithConversions (#857). It must be one of ConversionEvents.
+	ConversionEvent string
+	// Extended also requests reach, frequency, engaged clicks and the video counters (#868); see
+	// extendedReportFields.
+	Extended bool
+}
+
+// ReadCampaignMetrics is GetCampaignMetrics with the optional fields opts selects. A
+// ConversionEvent outside ConversionEvents is refused before any request.
+func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, window model.MetricsWindow, opts MetricsReadOptions) (*model.CampaignMetrics, error) {
+	if opts.ConversionEvent != "" {
+		canonical := strings.ToUpper(strings.TrimSpace(opts.ConversionEvent))
+		if !slices.Contains(conversionEvents, canonical) {
+			return nil, errNotAConversionEvent
+		}
+		opts.ConversionEvent = canonical
+	}
+	return c.getCampaignMetrics(ctx, campaignID, window, opts)
+}
+
+// conversionClicksField is the report field, and conversionClicksKey the row key, of one pixel
+// event's click-through conversions (#857).
+func conversionClicksField(event string) string { return "CONVERSION_" + event + "_CLICKS" }
+func conversionClicksKey(event string) string   { return strings.ToLower(conversionClicksField(event)) }
+
+func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, window model.MetricsWindow, opts MetricsReadOptions) (*model.CampaignMetrics, error) {
+	event := opts.ConversionEvent
 	id := strings.TrimSpace(campaignID)
 	if id == "" {
 		return nil, fmt.Errorf("get campaign metrics: %w", ErrInvalidCampaignID)
@@ -76,6 +130,19 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, campaignID string, wind
 	// The request body is corrected against the spec (LFXV2-3282) and the live API (#167);
 	// see campaignReportBody.
 	reqBody := campaignReportBody(id, startsAt, endsAt)
+	if event != "" || opts.Extended {
+		data := reqBody["data"].(map[string]any)
+		fields := slices.Clone(data["fields"].([]string))
+		if event != "" {
+			fields = append(fields, conversionClicksField(event))
+		}
+		if opts.Extended {
+			for _, f := range extendedReportFields {
+				fields = append(fields, f.field)
+			}
+		}
+		data["fields"] = fields
+	}
 
 	resp, err := c.request(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/reports", reqBody)
 	if err != nil {
@@ -87,25 +154,51 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, campaignID string, wind
 		return nil, fmt.Errorf("get campaign metrics: %w", redactReportPath(err, accountID))
 	}
 
+	// A conversions or extended read publishes counts read from a decoded map, so a body that
+	// repeats a key (exact or case-folded, at any level) is refused before decoding:
+	// encoding/json keeps the last value, which could hide a negative or unreadable one behind a
+	// readable zero (#857, #868). The same guard as readBreakdownReport. The plain read keeps its
+	// existing decode.
+	if event != "" || opts.Extended {
+		if err := identityjson.Check(resp.raw); err != nil {
+			return nil, reportDecodeError(err)
+		}
+	}
 	rows, err := decodeReportRows(resp.Data)
 	if err != nil {
 		return nil, reportDecodeError(err)
 	}
-	if len(rows) == 0 {
+	// This read takes one page. A report Reddit says continues (a next_url, or a pagination
+	// object it cannot read) has rows this read never sees, so nothing that claims to cover the
+	// window — conversions, the extended counters, reach and frequency — is published from it:
+	// they stay nil ("Reddit did not tell us"), never a partial total (#868).
+	continued := (event != "" || opts.Extended) && reportContinued(resp.Pagination)
+	if len(rows) == 0 && !continued {
 		// An empty metrics array is real zero-activity, not an error — mirrors every
 		// sibling platform's "campaign exists but had no activity" handling. Reachable
 		// only for an explicit array: decodeReportRows rejects a null or missing metrics
 		// field, so "no rows" here always means Reddit said so.
-		return &model.CampaignMetrics{CampaignID: id, Window: window}, nil
+		empty := &model.CampaignMetrics{CampaignID: id, Window: window}
+		if event != "" {
+			// No delivery in the window: zero conversions is a measurement here (#857).
+			var zero float64
+			empty.Conversions = &zero
+			empty.ConversionsStatus = model.ConversionsReported
+		}
+		if opts.Extended {
+			// The additive counters are measured zeros, as conversions are; reach and frequency
+			// are not read from fewer or more than one row (see applyExtendedMetrics).
+			if err := applyExtendedMetrics(empty, nil); err != nil {
+				return nil, reportDecodeError(err)
+			}
+		}
+		return empty, nil
 	}
 
-	// metrics.Conversions is never set by this reader, and that is a consequence of the
-	// UNVERIFIED-CONTRACT banner above rather than an omission. The three fields this
-	// request names are already inferences from this package's other endpoints; a
-	// conversions field name would be a further guess, and a guessed field that decodes to
-	// zero is indistinguishable from a campaign that converted nothing. Leaving it nil says
-	// "Reddit did not tell us", which is the only claim this adapter can support until the
-	// real reporting contract is available.
+	// The plain read (event == "") never sets metrics.Conversions: nothing in it names a
+	// conversion field, so nil says "Reddit did not tell us". The #857 read (event set) sets it
+	// only from sumConversionClicks over the one CONVERSION_<EVENT>_CLICKS field it asked for, and
+	// leaves it nil when any row lacks that value.
 	var metrics model.CampaignMetrics
 	impressions, clicks, spendMicros, err := sumReportRows(rows, id)
 	if err != nil {
@@ -123,7 +216,172 @@ func (c *Client) GetCampaignMetrics(ctx context.Context, campaignID string, wind
 	}
 	metrics.CampaignID = id
 	metrics.Window = window
+	if continued {
+		return &metrics, nil
+	}
+	if event != "" {
+		conversions, ok, err := sumConversionClicks(resp.Data, conversionClicksKey(event))
+		if err != nil {
+			return nil, reportDecodeError(err)
+		}
+		if ok {
+			metrics.Conversions = &conversions
+			metrics.ConversionsStatus = model.ConversionsReported
+		}
+	}
+	if opts.Extended {
+		var env struct {
+			Metrics []map[string]json.RawMessage `json:"metrics"`
+		}
+		if err := json.Unmarshal(resp.Data, &env); err != nil {
+			return nil, reportDecodeError(fmt.Errorf("\"data\" is not a report object (%d bytes)", len(resp.Data)))
+		}
+		if err := applyExtendedMetrics(&metrics, env.Metrics); err != nil {
+			return nil, reportDecodeError(err)
+		}
+	}
 	return &metrics, nil
+}
+
+// reportContinued reports whether a report response says more rows follow: a non-empty
+// pagination.next_url. A pagination value that is present but cannot be read counts as continued,
+// so an unreadable envelope never lets a one-page total pass as the whole window.
+func reportContinued(pagination json.RawMessage) bool {
+	if len(pagination) == 0 || string(pagination) == "null" {
+		return false
+	}
+	var p struct {
+		NextURL *string `json:"next_url"`
+	}
+	if err := json.Unmarshal(pagination, &p); err != nil {
+		return true
+	}
+	return p.NextURL != nil && strings.TrimSpace(*p.NextURL) != ""
+}
+
+// extendedReportField is one report field of the extended read (#868): field is the
+// components_enums_report_field member sent in `fields`, key the components_schema_report_metric
+// property it comes back as, and set where the summed value lands on the model.
+type extendedReportField struct {
+	field, key string
+	set        func(m *model.CampaignMetrics, v *int64)
+}
+
+// extendedReportFields are the fields of the extended read (#868), in the order they are
+// requested. The ones with a setter are ADDITIVE counters, each typed ["integer","null"] int64 in
+// Reddit's v3 OpenAPI document. Reach and frequency come last with no setter: they are not summed
+// (see applyExtendedMetrics).
+var extendedReportFields = []extendedReportField{
+	{"ENGAGED_CLICK", "engaged_click", func(m *model.CampaignMetrics, v *int64) { m.EngagedClicks = v }},
+	{"VIDEO_STARTED", "video_started", func(m *model.CampaignMetrics, v *int64) { m.VideoStarted = v }},
+	{"VIDEO_WATCHED_3_SECONDS", "video_watched_3_seconds", func(m *model.CampaignMetrics, v *int64) { m.VideoWatched3Seconds = v }},
+	{"VIDEO_WATCHED_25_PERCENT", "video_watched_25_percent", func(m *model.CampaignMetrics, v *int64) { m.VideoWatched25Percent = v }},
+	{"VIDEO_WATCHED_50_PERCENT", "video_watched_50_percent", func(m *model.CampaignMetrics, v *int64) { m.VideoWatched50Percent = v }},
+	{"VIDEO_WATCHED_75_PERCENT", "video_watched_75_percent", func(m *model.CampaignMetrics, v *int64) { m.VideoWatched75Percent = v }},
+	{"VIDEO_WATCHED_100_PERCENT", "video_watched_100_percent", func(m *model.CampaignMetrics, v *int64) { m.VideoWatched100Percent = v }},
+	{"REACH", "reach", nil},
+	{"FREQUENCY", "frequency", nil},
+}
+
+// applyExtendedMetrics sets the extended read's values (#868) on m from the report rows, which
+// sumReportRows has already attributed to the campaign.
+//
+// Each additive counter is the sum over the rows, with the guards sumConversionClicks applies:
+// a null or missing value on ANY row leaves that counter nil (absent is not a measured zero),
+// and a value that is not a non-negative integer, or a total that would overflow, fails the read.
+// No rows is a measured zero, as it is for conversions.
+//
+// Reach (unique users) and frequency (Reddit's average impressions per user) do not add across
+// rows, so they are read only when the report is exactly ONE row: the campaign over the whole
+// window, which is what the CAMPAIGN_ID breakdown returns. With none or several (a per-day
+// split, a second page) both stay nil, and frequency is never derived here. A reach that is not
+// a non-negative integer fails the read like any counter; a frequency that is null, missing, not
+// a number or negative is left nil instead, since it is a ratio and not a count.
+func applyExtendedMetrics(m *model.CampaignMetrics, rows []map[string]json.RawMessage) error {
+	for _, f := range extendedReportFields {
+		if f.set == nil {
+			continue
+		}
+		total, ok, err := sumRowCounter(rows, f.key)
+		if err != nil {
+			return err
+		}
+		if ok {
+			f.set(m, &total)
+		}
+	}
+	if len(rows) != 1 {
+		return nil
+	}
+	if raw, has := rows[0]["reach"]; has && !isNullJSON(raw) {
+		var n int64
+		if err := json.Unmarshal(raw, &n); err != nil || n < 0 {
+			return errors.New("row 0: reach is not a non-negative integer")
+		}
+		m.Reach = &n
+	}
+	if raw, has := rows[0]["frequency"]; has && !isNullJSON(raw) {
+		var f float64
+		// encoding/json refuses a number outside float64 range, so f is finite when err is nil.
+		if err := json.Unmarshal(raw, &f); err == nil && f >= 0 && !math.IsInf(f, 0) && !math.IsNaN(f) {
+			m.Frequency = &f
+		}
+	}
+	return nil
+}
+
+// sumConversionClicks sums one conversion counter across the report rows (#857). ok is false when
+// any row lacks the key or carries null: the total is then not a measurement and is not reported.
+// A value that is not a non-negative integer fails the read, like a bad impressions count. No
+// upstream value is quoted in an error.
+func sumConversionClicks(data json.RawMessage, key string) (float64, bool, error) {
+	var env struct {
+		Metrics []map[string]json.RawMessage `json:"metrics"`
+	}
+	if err := json.Unmarshal(data, &env); err != nil {
+		return 0, false, fmt.Errorf("\"data\" is not a report object (%d bytes)", len(data))
+	}
+	total, ok, err := sumRowCounter(env.Metrics, key)
+	if err != nil {
+		// key is this package's own field name, so naming the counter quotes no upstream value.
+		return 0, false, fmt.Errorf("conversions: %w", err)
+	}
+	return float64(total), ok, nil
+}
+
+// sumRowCounter sums one integer counter across the report rows. ok is false when any row lacks
+// key or carries null: the total is then not a measurement. A value that is not a non-negative
+// integer, or a total that would overflow int64, is an error naming the row and key but no
+// upstream value. Every row is checked whatever its position, so an absent value never hides a
+// malformed one on a later row: the outcome does not depend on row order. No rows is a measured
+// zero.
+func sumRowCounter(rows []map[string]json.RawMessage, key string) (int64, bool, error) {
+	var total int64
+	complete := true
+	for i, row := range rows {
+		raw, has := row[key]
+		if !has || isNullJSON(raw) {
+			complete = false
+			continue
+		}
+		var n int64
+		if err := json.Unmarshal(raw, &n); err != nil || n < 0 {
+			return 0, false, fmt.Errorf("row %d: %s is not a non-negative integer", i, key)
+		}
+		if n > math.MaxInt64-total {
+			return 0, false, fmt.Errorf("row %d: %s total would overflow", i, key)
+		}
+		total += n
+	}
+	if !complete {
+		return 0, false, nil
+	}
+	return total, true, nil
+}
+
+// isNullJSON reports whether raw is the JSON literal null (surrounding space allowed).
+func isNullJSON(raw json.RawMessage) bool {
+	return strings.TrimSpace(string(raw)) == "null"
 }
 
 // campaignReportBody is the one single-campaign report request this repository has verified

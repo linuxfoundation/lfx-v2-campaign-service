@@ -293,6 +293,29 @@ type Service interface {
 	// META_LEAD_FORMS_ENABLED to "true", the flag that gates
 	// metaConfig.leadFormId. A pure read: nothing is persisted.
 	ListMetaLeadForms(context.Context, *ListMetaLeadFormsPayload) (res *MetaLeadForms, err error)
+	// List the Publisher Block Lists of the Meta ad account a Meta create for this
+	// project uses, live from the ad account's publisher_block_lists edge (id,
+	// name), for picking metaConfig.brandSafety.excludedPublisherListIds (#835).
+	// Credentials resolve as for a create. Sorted by name ignoring case, then id.
+	// The read walks at most 500 lists; more fails it with 503 rather than
+	// truncating. The Meta ad account is shared by every foundation, so the
+	// response lists EVERY foundation's block lists; like
+	// list-meta-custom-audiences it is gated on global_marketing_ops of
+	// {project_id}, not campaign_manager. Off (400) unless the deployment sets
+	// META_BRAND_SAFETY_ENABLED to "true", the flag that gates
+	// metaConfig.brandSafety. A pure read: nothing is persisted.
+	ListMetaPublisherBlockLists(context.Context, *ListMetaPublisherBlockListsPayload) (res *MetaPublisherBlockLists, err error)
+	// List the pixels of the Meta ad account a Meta create for this project uses,
+	// live from the ad account's adspixels edge (id, name, last_fired_time), for
+	// picking metaConfig.pixelId (#834). Credentials resolve as for a create, so
+	// every id is a pixel of the account the create runs on. Sorted by name
+	// ignoring case, then id. The read walks at most 500 pixels; more fails it
+	// with 503 rather than truncating, and that 503 does not clear on retry. The
+	// Meta ad account is shared by every foundation, so the response lists EVERY
+	// foundation's pixels; like list-meta-custom-audiences it is gated on
+	// global_marketing_ops of {project_id}, not campaign_manager. A pure read:
+	// nothing is persisted.
+	ListMetaPixels(context.Context, *ListMetaPixelsPayload) (res *MetaPixels, err error)
 	// List the custom audiences on the Reddit ad account a Reddit create for this
 	// project uses, live from Reddit Ads API v3 GET
 	// /ad_accounts/{ad_account_id}/custom_audiences, for picking
@@ -327,6 +350,34 @@ type Service interface {
 	// answer this service cannot believe (no data list, an unusable or repeated
 	// id) is 503 with nothing partial. A pure read: nothing is persisted.
 	ListRedditAdsPixels(context.Context, *ListRedditAdsPixelsPayload) (res *RedditAdsPixels, err error)
+	// Search Reddit's targeting taxonomy for the Reddit create form (#870), so a
+	// picker offers Reddit locations and interests by name instead of making an
+	// operator type Reddit ids. type=location reads Reddit Ads API v3 GET
+	// /targeting/geolocations (list_geolocations) for `country`: with a query,
+	// once with cities_search=<query> for the cities Reddit matches and once with
+	// only country, whose regions, DMAs and country entry are kept when their name
+	// contains the query, ignoring case (Reddit has no region-name search), merged
+	// and de-duplicated by id; with no query, the country's listing. postal_code
+	// is never sent and postal-code entries are never returned. Each read follows
+	// Reddit's pagination (a next page must keep the same country and
+	// cities_search) for at most 10 pages; a location read still paging there
+	// returns what it read with `truncated` set. type=interest reads GET
+	// /targeting/interests (list_interests), the same for every ad account, once
+	// per 10 minutes per replica, and keeps the interests whose name contains the
+	// query, ignoring case; an interest list still paging at the 10-page cap fails
+	// the read (503), because a cut list would be cached. The answer is Reddit's
+	// own taxonomy and names nothing any ad account holds, so like
+	// search-meta-targeting-options it is gated on campaign_manager of
+	// {project_id}, and credentials resolve as for a create (the project's own
+	// Reddit connection, or the LF system account). An answer this service cannot
+	// believe (a duplicated key, no data list, an unusable or repeated id, a name
+	// with control characters, a location outside the country asked for, a next
+	// page that changes the filters) is 503 with nothing partial. Off (400 not
+	// supported) unless REDDIT_TARGETING_LOOKUP_ENABLED is "true": the read is
+	// built from Reddit's public OpenAPI document and has not been exercised
+	// against a live ad account. The query is never logged or echoed. A pure read:
+	// nothing is persisted.
+	SearchRedditAdsTargeting(context.Context, *SearchRedditAdsTargetingPayload) (res *RedditAdsTargetingOptions, err error)
 	// List the custom audiences on the X ad account an X create for this project
 	// uses, live from X Ads API v12 GET accounts/:account_id/custom_audiences
 	// (count=1000), for picking twitterConfig.customAudienceIds and
@@ -591,35 +642,49 @@ type Service interface {
 	// account's own currency; no FX conversion is performed. Off (400, not
 	// supported) unless MICROSOFT_METRICS_ENABLED is true.
 	GetMicrosoftAdsAudience(context.Context, *GetMicrosoftAdsAudiencePayload) (res *MicrosoftAdsAudience, err error)
-	// Read Reddit Ads audience insights — gender, country and community
+	// Read Reddit Ads audience insights — by default gender, country and community
 	// (subreddit), the Reddit Ads API v3 report breakdowns GENDER, COUNTRY and
 	// COMMUNITY — for this project's own campaigns, live from POST
-	// /ad_accounts/{id}/reports on the connected ad account. Reddit offers no AGE
-	// breakdown, so there is no age dimension. The credential follows the account
-	// monitor's rule (#705), keyed on the ad account the project's campaigns
-	// record they were created under: the project's own connection when it is
-	// configured for that account, else the LF system connection when THAT is,
-	// else the project's own connection again (its campaigns are then 409 as
-	// created under another account); with no connection of its own and the LF
-	// system connection on another account, 404 before Reddit is contacted.
-	// Campaigns that record two or more ad accounts are 409 before any credential
-	// is looked up, whatever their order. The read uses that connection's bound ad
-	// account only, scoped to the campaigns this service holds for the project:
-	// one report per campaign per breakdown, each filtered to that campaign
-	// (campaign:id==<id>) with every returned row checked against it. A campaign
-	// that does not record which ad account it was created under is 409
-	// (re-dispatch it). At most 8 campaigns (more is 409). Every report request —
-	// each page and each 429 retry — first takes a slot in the ad account's
-	// per-process reporting budget (45 per 60 seconds of Reddit's documented 60,
-	// at most 24 of them for this read, shared with the Reddit metrics read and
-	// account monitor); a read that cannot get its slots before its deadline is
-	// 503 with nothing partial. Identical concurrent reads share one upstream
-	// read, and a successful read is reused for 60 seconds within the same UTC
-	// day. A pure read-through; nothing is persisted. A project with no Reddit
-	// campaigns of its own receives an empty `buckets` array and Reddit is not
-	// contacted. All three breakdowns must load or the request fails (503): each
-	// covers the same traffic independently, and one presented without the others
-	// is a partial picture. Spend is in the account's own currency; no FX
+	// /ad_accounts/{id}/reports on the connected ad account. `dimensions` (repeat
+	// the parameter, 1 to 3 distinct values) picks the breakdowns instead: gender,
+	// country, community, placement (PLACEMENT: FEED or COMMENTS_PAGE), region
+	// (REGION: a US state or UK country), dma (DMA: a designated market area
+	// code), interest (INTEREST) or date (DATE: a daily trend, one bucket per UTC
+	// day of the window that Reddit reported delivery for, oldest first; days with
+	// no rows are absent, not zero; the day also in the bucket's `date`); omitted
+	// means gender, country, community. A repeated, unknown or empty value, or
+	// more than 3, is 400 before any credential is looked up; placement, region,
+	// dma and interest are 400 (not supported) unless
+	// REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true", and date unless
+	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true". A date row whose day is
+	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
+	// Reddit offers no AGE breakdown, so there is no age dimension, and OS_TYPE is
+	// a breakdown Reddit does not echo as a report field, so there is no OS
+	// dimension. The credential follows the account monitor's rule (#705), keyed
+	// on the ad account the project's campaigns record they were created under:
+	// the project's own connection when it is configured for that account, else
+	// the LF system connection when THAT is, else the project's own connection
+	// again (its campaigns are then 409 as created under another account); with no
+	// connection of its own and the LF system connection on another account, 404
+	// before Reddit is contacted. Campaigns that record two or more ad accounts
+	// are 409 before any credential is looked up, whatever their order. The read
+	// uses that connection's bound ad account only, scoped to the campaigns this
+	// service holds for the project: one report per campaign per breakdown, each
+	// filtered to that campaign (campaign:id==<id>) with every returned row
+	// checked against it. A campaign that does not record which ad account it was
+	// created under is 409 (re-dispatch it). At most 8 campaigns (more is 409).
+	// Every report request — each page and each 429 retry — first takes a slot in
+	// the ad account's per-process reporting budget (45 per 60 seconds of Reddit's
+	// documented 60, at most 24 of them for this read, shared with the Reddit
+	// metrics read and account monitor); a read that cannot get its slots before
+	// its deadline is 503 with nothing partial. Identical concurrent reads share
+	// one upstream read, and a successful read is reused for 60 seconds within the
+	// same UTC day. A pure read-through; nothing is persisted. A project with no
+	// Reddit campaigns of its own receives an empty `buckets` array and Reddit is
+	// not contacted. Every requested breakdown must load or the request fails
+	// (503): each covers the same traffic independently, and one presented without
+	// the others is a partial picture. A cached read is reused only for the same
+	// dimensions in the same order. Spend is in the account's own currency; no FX
 	// conversion is performed. There is no conversions counter. Disabled (400 not
 	// supported) unless REDDIT_METRICS_ENABLED is "true", like the Reddit metrics
 	// reads that share the reporting contract.
@@ -1117,7 +1182,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [93]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [96]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1295,6 +1360,16 @@ type AccountMonitorCampaign struct {
 	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
 	// raises the HIGH "No ad creatives" action item.
 	CreativeCount *int
+	// LinkedIn Ads only (#874): whether the campaign's creatives are serving, and
+	// why not — LinkedIn's review status, rejection reasons and serving holds,
+	// read from the same creatives finder response as creative_count. Present
+	// exactly when creative_count is present and above 0; ABSENT otherwise (not
+	// read, never "serving"). An ACTIVE campaign whose serving_state is
+	// all_rejected or ads_held raises a HIGH action item (MED when every ad is
+	// only in review), ads_paused a MED one (naming any rejected, held or
+	// in-review ads beside the paused ones), and any other campaign with rejected
+	// ads a MED one.
+	CreativeReview *LinkedinCreativeReview
 	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
 	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
 	// campaign, including a campaign with no activity in the window — not a
@@ -1303,6 +1378,20 @@ type AccountMonitorCampaign struct {
 	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
 	LeadFormOpens *int64
+	// Reddit Ads only: how many of the campaign's ads Reddit's review rejected (ad
+	// effective_status REJECTED, #858). Read only where the deployment enables the
+	// ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not
+	// read or the read failed, never a measured 0.
+	AdsRejected *int
+	// Reddit Ads only: how many of the campaign's ads Reddit's review still holds
+	// (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as
+	// ads_rejected.
+	AdsPendingReview *int
+	// Reddit Ads only: the distinct rejection_reason values of the campaign's
+	// rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is
+	// not an upper-case enum token is reported as OTHER. ABSENT when there are
+	// none or the read did not run.
+	AdRejectionReasons []string
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a
@@ -1743,6 +1832,13 @@ type GetRedditAdsAudiencePayload struct {
 	// Reporting window; defaults to last_30_days when omitted. yesterday and
 	// last_14_days are not available on Reddit.
 	Window *string
+	// The breakdowns to read, 1 to 3 distinct values; repeat the parameter for
+	// several. The buckets come back grouped by dimension in this order. Omitted
+	// means gender, country, community. placement, region, dma and interest are
+	// refused (400 not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED
+	// is "true"; date (a daily trend) unless
+	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true".
+	Dimensions []string
 }
 
 // GetRedditAdsKeywordsPayload is the payload type of the
@@ -2668,6 +2764,81 @@ type LinkedinAdsTargetingEntity struct {
 	Name string
 }
 
+type LinkedinCreativeReview struct {
+	// What keeps the campaign's ads off LinkedIn, if anything, over its creatives
+	// that are not archived, first that applies: serving (at least one ad is
+	// serving), unknown (some ad's state could not be read), all_rejected
+	// (LinkedIn's review rejected every ad), ads_held (every ad is rejected, in
+	// review or held by LinkedIn), campaign_hold (an ad is held only by its
+	// campaign, group or account: a budget reached, a date, an audience too
+	// small), ads_paused (otherwise: the advertiser paused, left in draft or
+	// archived every ad LinkedIn would serve). all_rejected and ads_held tell a
+	// campaign LinkedIn will not serve apart from one whose ads are merely paused
+	// (ads_paused).
+	ServingState string
+	// How many of the campaign's creatives are serving.
+	Serving int
+	// How many are rejected by LinkedIn's review.
+	Rejected int
+	// How many are still in LinkedIn's review or processing.
+	InReview int
+	// How many LinkedIn holds for a reason of its own (a lead form, failed
+	// processing, content quality, a job posting).
+	Held int
+	// How many the advertiser paused or left in draft.
+	Paused int
+	// How many are held only by their campaign, campaign group or account.
+	CampaignHold int
+	// How many are archived, canceled or deleted; they do not decide serving_state.
+	Archived int
+	// How many could not be classified.
+	Unknown int
+	// The creatives that are neither serving nor archived, rejected first, then
+	// held, in review, unknown, campaign_hold and paused, by id within each; at
+	// most 20.
+	Creatives []*LinkedinCreativeStatus
+	// True when more creatives than creatives lists were not serving. The counts
+	// still cover every one.
+	CreativesTruncated bool
+}
+
+type LinkedinCreativeStatus struct {
+	// The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
+	CreativeID string
+	// Why the creative is not serving, first that applies: rejected (LinkedIn's
+	// review rejected it), paused (the advertiser stopped it: the STOPPED hold, or
+	// intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW,
+	// or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD,
+	// PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD,
+	// JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or
+	// account holds it), unknown (isServing absent, or false with no reason this
+	// service can read).
+	State string
+	// review.status mapped to lower case; other for a value this service does not
+	// know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a
+	// response that omits it).
+	ReviewStatus *string
+	// review.status as LinkedIn sent it. ABSENT when there was none, or it was not
+	// an enum token (upper-case letters, digits, underscores).
+	ReviewStatusRaw *string
+	// review.rejectionReasons as LinkedIn sent them (e.g. MISLEADING_CLAIMS), in
+	// LinkedIn's order, at most 25; a value that is not an enum token is dropped.
+	// ABSENT when there are none.
+	RejectionReasons []string
+	// isServing as LinkedIn sent it. ABSENT when LinkedIn did not send it.
+	IsServing *bool
+	// servingHoldReasons mapped to lower case (UNDER_REVIEW -> under_review), or
+	// other for a value this service does not know, index for index with
+	// serving_hold_reasons_raw. At most 25.
+	ServingHoldReasons []string
+	// servingHoldReasons as LinkedIn sent them, index for index with
+	// serving_hold_reasons; an empty string where the value was not an enum token.
+	ServingHoldReasonsRaw []string
+	// intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when
+	// LinkedIn did not send it or it was not an enum token.
+	IntendedStatus *string
+}
+
 // ListGoogleAdsAccountsPayload is the payload type of the
 // lfx-v2-campaign-service-connections service list-google-ads-accounts method.
 type ListGoogleAdsAccountsPayload struct {
@@ -2863,6 +3034,25 @@ type ListMetaCustomAudiencesPayload struct {
 // ListMetaLeadFormsPayload is the payload type of the
 // lfx-v2-campaign-service-connections service list-meta-lead-forms method.
 type ListMetaLeadFormsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListMetaPixelsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service list-meta-pixels method.
+type ListMetaPixelsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListMetaPublisherBlockListsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// method.
+type ListMetaPublisherBlockListsPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
@@ -3127,6 +3317,50 @@ type MetaLeadForms struct {
 	Forms []*MetaLeadForm
 	// How many forms are in `forms`
 	FormCount int
+}
+
+type MetaPixel struct {
+	// The pixel id, exactly what metaConfig.pixelId takes
+	ID string
+	// The pixel's name in Events Manager. Not an identifier; empty when Meta sent
+	// none.
+	Name string
+	// When the pixel last fired, in UTC. Absent when Meta reported none (a pixel
+	// that never fired).
+	LastFiredTime *string
+}
+
+// MetaPixels is the result type of the lfx-v2-campaign-service-connections
+// service list-meta-pixels method.
+type MetaPixels struct {
+	// The Meta ad account the pixels were read from: the account a Meta create for
+	// this project uses
+	AccountID string
+	// Every pixel of the account, sorted by name (ignoring case), then id
+	Pixels []*MetaPixel
+	// How many pixels are in `pixels`
+	PixelCount int
+}
+
+type MetaPublisherBlockList struct {
+	// The block list id, exactly what
+	// metaConfig.brandSafety.excludedPublisherListIds takes
+	ID string
+	// The block list's name. Not an identifier; empty when Meta sent none.
+	Name string
+}
+
+// MetaPublisherBlockLists is the result type of the
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// method.
+type MetaPublisherBlockLists struct {
+	// The Meta ad account the block lists were read from: the account a Meta
+	// create for this project uses
+	AccountID string
+	// Every block list of the account, sorted by name (ignoring case), then id
+	BlockLists []*MetaPublisherBlockList
+	// How many block lists are in `block_lists`
+	BlockListCount int
 }
 
 type MetaTargetingOption struct {
@@ -3595,26 +3829,41 @@ type RedditAdsAudience struct {
 	// The reporting window these counters cover, as UTC days (the Reddit campaign
 	// metrics read's range for the same window)
 	Window string
-	// Every bucket across the three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension (gender, country, community), then impressions
-	// descending, then value (a value-less bucket last among equals).
+	// Every bucket across the requested breakdowns, discriminated by `dimension`.
+	// Ordered by dimension in the order the request named them (gender, country,
+	// community when `dimensions` is omitted), then impressions descending, then
+	// value (a value-less bucket last among equals); date buckets are a trend
+	// instead: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero.
 	Buckets []*RedditAdsAudienceBucket
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount int
 }
 
 type RedditAdsAudienceBucket struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
-	// country (COUNTRY) or community (COMMUNITY, the subreddit)
+	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
+	// one bucket per UTC day of the window that Reddit reported delivery for,
+	// oldest first; days with no rows are absent, not zero)
 	Dimension string
-	// Reddit's breakdown value, verbatim (a gender, a country code or a subreddit
-	// name). ABSENT when Reddit reported an explicit null for this dimension:
-	// traffic Reddit did not attribute to any value, kept so the dimension's
-	// buckets still total its traffic. A value outside a conservative charset
-	// fails the read rather than being returned.
+	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
+	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
+	// an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT
+	// when Reddit reported an explicit null for this dimension: traffic Reddit did
+	// not attribute to any value, kept so the dimension's buckets still total its
+	// traffic (never for date: a row with no day fails the read). A value outside
+	// a conservative charset fails the read rather than being returned.
 	Value *string
+	// The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the
+	// row's `date`), on date buckets only — the same day as `value`, typed as a
+	// date. Always a real calendar day inside the window: a row whose day is
+	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
+	// ABSENT on every other dimension.
+	Date *string
 	// Impressions over the window
 	Impressions int64
 	// Clicks over the window
@@ -3777,6 +4026,48 @@ type RedditAdsPixels struct {
 	Truncated bool
 }
 
+type RedditAdsTargetingOption struct {
+	// The option id, exactly what the create takes: for location, a geolocation id
+	// for redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a
+	// region US-CA, a city CA:6167865, a DMA 662), or, for a whole country, the
+	// ISO code geoTargets takes; for interest, an interest id for
+	// redditConfig.interests. Send it as-is.
+	ID string
+	// Reddit's display name for the option. Not an identifier.
+	Name string
+	// Location answers only: what the id is, read from its shape
+	Kind *string
+	// Location answers only: the ISO 3166-1 alpha-2 country the location is in
+	Country *string
+	// Location answers only: Reddit's region code for the location (for the US,
+	// the state). Absent when Reddit sent none.
+	Region *string
+	// Location answers only: the Nielsen DMA code Reddit gives the location.
+	// Absent when Reddit sent none.
+	Dma *int64
+}
+
+// RedditAdsTargetingOptions is the result type of the
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// method.
+type RedditAdsTargetingOptions struct {
+	// The type searched, as requested
+	Type string
+	// The matches, de-duplicated by id, at most `limit`. Locations: regions, DMAs
+	// and the country whose name matched, in Reddit's order, then the cities
+	// Reddit matched; with no query, the country's listing in Reddit's order.
+	// Postal codes are never listed. Interests: sorted by name ignoring case, then
+	// id. Empty when nothing matches.
+	Options []*RedditAdsTargetingOption
+	// How many options are in `options`
+	OptionCount int
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
+	Truncated bool
+}
+
 // ResolveGoogleAdsCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-connections service resolve-google-ads-campaign
 // method.
@@ -3928,6 +4219,27 @@ type SearchMetaTargetingOptionsPayload struct {
 	// a shared rate limit (only a repeated identical search is served from cache),
 	// so callers should debounce keystrokes rather than search on each one.
 	Query string
+}
+
+// SearchRedditAdsTargetingPayload is the payload type of the
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// method.
+type SearchRedditAdsTargetingPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// What to search: location (geolocations in `country`) or interest.
+	Type string
+	// The ISO 3166-1 alpha-2 country to search, any case. Required for location;
+	// refused for interest.
+	Country *string
+	// Optional text to match against option names, ignoring case: 1 to 100
+	// characters after trimming, no control characters. A location query is two
+	// Reddit calls on a shared rate limit, so callers should debounce keystrokes.
+	Query *string
+	// Most options to return (1-100). Defaults to 25 when omitted.
+	Limit *int
 }
 
 // SetCredentialGoogleAdsPayload is the payload type of the
@@ -4096,9 +4408,10 @@ type TwitterAdsAudience struct {
 	// Ordered by dimension (age, gender, platform), then impressions descending,
 	// then value.
 	Buckets []*TwitterAdsAudienceBucket
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount int
 	// ISO 4217 currency of the ad account that cost_micros is denominated in, as X
 	// reports it on the account. ABSENT when X was not contacted (the project has

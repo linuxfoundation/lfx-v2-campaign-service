@@ -307,6 +307,9 @@ func precomputeAdGroupAdInputs(in CampaignInput, medium string) (finalURL string
 	if err != nil {
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request (invalid ad copy): %w", err)
 	}
+	if err = applyAdPins(&ad, in.HeadlinePins, in.DescriptionPins); err != nil {
+		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request (invalid pins): %w", err)
+	}
 	ad.path1, ad.path2, err = validateSearchAdPaths(in.Path1, in.Path2)
 	if err != nil {
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request: %w", err)
@@ -464,8 +467,8 @@ func (c *Client) createAdGroupAndAd(ctx context.Context, campaignResource, campa
 			Ad: adCreate{
 				FinalUrls: []string{finalURL},
 				ResponsiveSearchAd: &responsiveSearchAd{
-					Headlines:    textAssets(ad.headlines),
-					Descriptions: textAssets(ad.descriptions),
+					Headlines:    pinnedTextAssets(ad.headlines, ad.headlinePins),
+					Descriptions: pinnedTextAssets(ad.descriptions, ad.descriptionPins),
 					Path1:        ad.path1,
 					Path2:        ad.path2,
 				},

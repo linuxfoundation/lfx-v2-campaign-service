@@ -6,11 +6,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	connclient "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_connections/client"
 	exploresvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_audience_builder"
 	audiencesvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_audiences"
 	briefsvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
@@ -18,6 +20,7 @@ import (
 	svc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_svc"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/config"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
+	goahttp "goa.design/goa/v3/http"
 )
 
 // An explicitly empty q on the audience list (#496) is refused by the REAL mux with the
@@ -89,6 +92,69 @@ func TestMetaCustomAudiencesEmptyQIsRefusedByTheRealMux(t *testing.T) {
 		}
 	}
 	for _, raw := range []string{"", "q=kube"} {
+		if rec := do(raw); rec.Code == http.StatusBadRequest {
+			t.Errorf("?%s: status 400, want the request past the decoder; body %s", raw, rec.Body.String())
+		}
+	}
+}
+
+// The Reddit targeting search (#870) refuses an explicitly empty query, country or limit: the real
+// mux answers the route's typed 400 naming the parameter, while omitting each one still gets past
+// the decoder.
+func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	do := func(rawQuery string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/projects/cncf/reddit-ads/targeting-search?"+rawQuery, nil)
+		req.Header.Set("Authorization", "Bearer test-token")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	for raw, name := range map[string]string{
+		"type=interest&query=":                "query",
+		"type=interest&query":                 "query",
+		"type=interest&query=&query=go":       "query",
+		"type=location&country=":              "country",
+		"type=location&country=&query=boston": "country",
+		"type=interest&limit=":                "limit",
+		"type=location&country=US&limit=":     "limit",
+	} {
+		rec := do(raw)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), name) {
+			t.Errorf("?%s: status = %d, want a 400 naming %s; body %s", raw, rec.Code, name, rec.Body.String())
+		}
+		// The generated client reads it as the endpoint's typed BadRequestError, code included,
+		// not as Goa's untyped validation body.
+		_, err := connclient.DecodeSearchRedditAdsTargetingResponse(goahttp.ResponseDecoder, false)(rec.Result())
+		var bad *connsvc.BadRequestError
+		if !errors.As(err, &bad) || bad.Code != "400" || bad.Message != emptyQueryParamMessage(name) {
+			t.Errorf("?%s: generated client decoded %T %v, want BadRequestError{400, %q}", raw, err, err, emptyQueryParamMessage(name))
+		}
+	}
+	// An invalid escape is a 400 with fixed text, not a parameter silently dropped into an
+	// unfiltered or default-limit search; the raw value is never echoed.
+	for _, raw := range []string{"type=interest&query=%zz", "type=interest&query=go%zzlang", "type=interest&limit=%zz", "type=location&country=%zzUS"} {
+		rec := do(raw)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), malformedQueryMessage) || strings.Contains(rec.Body.String(), "zz") {
+			t.Errorf("?%s: status = %d, want a 400 with the fixed malformed-query text and no echo; body %s", raw, rec.Code, rec.Body.String())
+		}
+		// The generated client reads it as the endpoint's typed BadRequestError, code included.
+		_, err := connclient.DecodeSearchRedditAdsTargetingResponse(goahttp.ResponseDecoder, false)(rec.Result())
+		var bad *connsvc.BadRequestError
+		if !errors.As(err, &bad) || bad.Code != "400" || bad.Message != malformedQueryMessage {
+			t.Errorf("?%s: generated client decoded %T %v, want BadRequestError{400, %q}", raw, err, err, malformedQueryMessage)
+		}
+	}
+	for _, raw := range []string{"type=interest", "type=interest&query=go&limit=5", "type=location&country=US", "type=location&country=us&query=boston", "type=interest&query=go%20lang"} {
 		if rec := do(raw); rec.Code == http.StatusBadRequest {
 			t.Errorf("?%s: status 400, want the request past the decoder; body %s", raw, rec.Body.String())
 		}

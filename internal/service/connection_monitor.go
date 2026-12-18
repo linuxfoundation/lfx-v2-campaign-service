@@ -178,6 +178,7 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 		n := *m.CreativeCount
 		c.CreativeCount = &n
 	}
+	c.CreativeReview = toConnLinkedInCreativeReview(m.CreativeReview)
 	if m.Leads != nil {
 		n := *m.Leads
 		c.Leads = &n
@@ -185,6 +186,18 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 	if m.LeadFormOpens != nil {
 		n := *m.LeadFormOpens
 		c.LeadFormOpens = &n
+	}
+	// Reddit only, absent rather than 0 when not read (#858).
+	if m.AdsRejected != nil {
+		n := *m.AdsRejected
+		c.AdsRejected = &n
+	}
+	if m.AdsPendingReview != nil {
+		n := *m.AdsPendingReview
+		c.AdsPendingReview = &n
+	}
+	if len(m.AdRejectionReasons) > 0 {
+		c.AdRejectionReasons = append([]string(nil), m.AdRejectionReasons...)
 	}
 	// #814/#817/#818: Google Ads only, each absent when not read.
 	c.ConversionValue = copyFloatPtr(m.ConversionValue)
@@ -697,4 +710,54 @@ func (s *ConnectionService) MonitorRedditAdsAccount(ctx context.Context, p *conn
 		func(read *model.AccountMonitorRead) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
 			return rules.EvaluateRedditMonitor(read.Rows, p.Days, now)
 		})
+}
+
+// toConnLinkedInCreativeReview converts a LinkedIn campaign's creative review (#874) to the
+// generated type, nil when it was not read. Each optional string is left absent when empty, so a
+// renderer never reads "" as a value LinkedIn sent.
+func toConnLinkedInCreativeReview(rv *model.LinkedInCreativeReview) *conn.LinkedinCreativeReview {
+	if rv == nil {
+		return nil
+	}
+	out := &conn.LinkedinCreativeReview{
+		ServingState:       rv.ServingState,
+		Serving:            rv.Serving,
+		Rejected:           rv.Rejected,
+		InReview:           rv.InReview,
+		Held:               rv.Held,
+		Paused:             rv.Paused,
+		CampaignHold:       rv.CampaignHold,
+		Archived:           rv.Archived,
+		Unknown:            rv.Unknown,
+		CreativesTruncated: rv.CreativesTruncated,
+		Creatives:          make([]*conn.LinkedinCreativeStatus, 0, len(rv.Creatives)),
+	}
+	optional := func(s string) *string {
+		if s == "" {
+			return nil
+		}
+		return &s
+	}
+	for _, c := range rv.Creatives {
+		st := &conn.LinkedinCreativeStatus{
+			CreativeID:      c.CreativeID,
+			State:           c.State,
+			ReviewStatus:    optional(c.ReviewStatus),
+			ReviewStatusRaw: optional(c.ReviewStatusRaw),
+			IntendedStatus:  optional(c.IntendedStatus),
+		}
+		if c.IsServing != nil {
+			v := *c.IsServing
+			st.IsServing = &v
+		}
+		if len(c.RejectionReasons) > 0 {
+			st.RejectionReasons = append([]string(nil), c.RejectionReasons...)
+		}
+		if len(c.ServingHoldReasons) > 0 {
+			st.ServingHoldReasons = append([]string(nil), c.ServingHoldReasons...)
+			st.ServingHoldReasonsRaw = append([]string(nil), c.ServingHoldReasonsRaw...)
+		}
+		out.Creatives = append(out.Creatives, st)
+	}
+	return out
 }

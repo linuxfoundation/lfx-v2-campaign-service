@@ -11,8 +11,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -413,7 +415,7 @@ func toggleCampaign(campaignID, adGroupID, adID string) *model.Campaign {
 func TestReddit_ToggleStatus_PatchesPlatform(t *testing.T) {
 	type patch struct{ method, path, status string }
 	var got []patch
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := httptest.NewServer(withRedditOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Data struct {
 				ConfiguredStatus string `json:"configured_status"`
@@ -423,7 +425,7 @@ func TestReddit_ToggleStatus_PatchesPlatform(t *testing.T) {
 		got = append(got, patch{r.Method, r.URL.Path, body.Data.ConfiguredStatus})
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"x"}}`))
-	}))
+	})))
 	defer api.Close()
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -442,9 +444,9 @@ func TestReddit_ToggleStatus_PatchesPlatform(t *testing.T) {
 	// On PAUSE the cascade flips the campaign gate FIRST, then the ad group, then the ad — all
 	// to PAUSED (ACTIVATE uses the reverse, children-first order; see the client-level tests).
 	want := []patch{
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_acct/campaigns/t3_c", "PAUSED"},
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_acct/ad_groups/t5_ag", "PAUSED"},
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_acct/ads/t6_ad", "PAUSED"},
+		{http.MethodPatch, "/api/v3/campaigns/t3_c", "PAUSED"},
+		{http.MethodPatch, "/api/v3/ad_groups/t5_ag", "PAUSED"},
+		{http.MethodPatch, "/api/v3/ads/t6_ad", "PAUSED"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("issued %d PATCHes, want %d: %+v", len(got), len(want), got)
@@ -465,11 +467,11 @@ func TestReddit_ToggleStatus_PatchesPlatform(t *testing.T) {
 // pausing the parent already halts delivery, so no child id is needed.
 func TestReddit_ToggleStatus_NoChildIDsPausesCampaignOnly(t *testing.T) {
 	var count int
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	api := httptest.NewServer(withRedditOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		count++
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"t3_c"}}`))
-	}))
+	})))
 	defer api.Close()
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -568,7 +570,7 @@ func TestReddit_ToggleStatus_ActivateWithAdGroupButNoAdRejected(t *testing.T) {
 // delivery. The ACTIVATE path is children-first, so a child failure there never opens the gate —
 // covered by TestReddit_ToggleStatus_ActivateChildFailureIsCleanNotServing.)
 func TestReddit_ToggleStatus_PartialCascadeIsUnconfirmed(t *testing.T) {
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := httptest.NewServer(withRedditOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// On PAUSE the campaign PATCH is first (succeeds); the ad-group PATCH then fails 400.
 		if strings.Contains(r.URL.Path, "/ad_groups/") {
 			w.WriteHeader(http.StatusBadRequest)
@@ -576,7 +578,7 @@ func TestReddit_ToggleStatus_PartialCascadeIsUnconfirmed(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"x"}}`))
-	}))
+	})))
 	defer api.Close()
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -635,9 +637,9 @@ func TestReddit_ToggleStatus_ActivateChildFailureIsCleanNotServing(t *testing.T)
 // TestReddit_ToggleStatus_5xxIsUnconfirmed verifies a 5xx on the PATCH surfaces as an
 // error whose Unconfirmed() is true (the change may have applied upstream).
 func TestReddit_ToggleStatus_5xxIsUnconfirmed(t *testing.T) {
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := httptest.NewServer(withRedditOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadGateway) // ambiguous 5xx on the PATCH
-	}))
+	})))
 	defer api.Close()
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -655,6 +657,41 @@ func TestReddit_ToggleStatus_5xxIsUnconfirmed(t *testing.T) {
 	var unconf interface{ Unconfirmed() bool }
 	if !errors.As(err, &unconf) || !unconf.Unconfirmed() {
 		t.Errorf("a 5xx toggle must be Unconfirmed(), got %T: %v", err, err)
+	}
+}
+
+// cs#800: the toggle's ownership read finds the campaign under ANOTHER account. Nothing is
+// PATCHed, and the refusal is the definite provenance 409, not an unconfirmed outcome.
+func TestReddit_ToggleStatus_ForeignAccountIsADefiniteMismatch(t *testing.T) {
+	var patches atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, `{"data":{"id":"t3_c","ad_account_id":"t2_other"}}`)
+			return
+		}
+		patches.Add(1)
+		_, _ = io.WriteString(w, `{"data":{"id":"t3_c"}}`)
+	}))
+	defer api.Close()
+	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+	}))
+	defer tok.Close()
+	d := NewRedditDispatcher(
+		fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, identityEncryptor{},
+		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
+		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }),
+	)
+	err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, toggleCampaign("t3_c", "t5_ag", "t6_ad"), model.CampaignRunPaused)
+	if !errors.Is(err, domain.ErrCampaignAccountMismatch) {
+		t.Fatalf("want ErrCampaignAccountMismatch, got %v", err)
+	}
+	var unconf interface{ Unconfirmed() bool }
+	if errors.As(err, &unconf) && unconf.Unconfirmed() {
+		t.Errorf("nothing was sent, so the refusal must be definite: %v", err)
+	}
+	if n := patches.Load(); n != 0 {
+		t.Errorf("a foreign campaign was PATCHed %d time(s)", n)
 	}
 }
 
@@ -925,7 +962,7 @@ func TestReddit_ToggleStatus_MatchingOrUnknownAccountStillToggles(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			var mu sync.Mutex
 			var patches int
-			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			api := httptest.NewServer(withRedditOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPatch {
 					mu.Lock()
 					patches++
@@ -933,7 +970,7 @@ func TestReddit_ToggleStatus_MatchingOrUnknownAccountStillToggles(t *testing.T) 
 				}
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = io.WriteString(w, `{"data":{}}`)
-			}))
+			})))
 			defer api.Close()
 			tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -1349,4 +1386,20 @@ func TestReddit_ListAccountCampaignMetrics_DailyBudgetMapsToBudgetDay(t *testing
 	if rows[0].BudgetDay != 40 || rows[0].TotalBudget != 0 {
 		t.Errorf("BudgetDay, TotalBudget = %v, %v; want 40, 0 for a DAILY_SPEND campaign", rows[0].BudgetDay, rows[0].TotalBudget)
 	}
+}
+
+// redditSingleEntityPathRE matches Reddit's top-level single-entity paths (cs#800).
+var redditSingleEntityPathRE = regexp.MustCompile(`^/api/v3/(campaigns|ad_groups|ads)/([A-Za-z0-9_]+)$`)
+
+// withRedditOwnershipRead answers the ownership read every Reddit single-entity write makes first
+// (GET /{entity}/{id}, cs#800) with the entity in the connection's account (t2_acct), and passes
+// every other request to next — for toggle tests whose subject is the PATCHes.
+func withRedditOwnershipRead(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if m := redditSingleEntityPathRE.FindStringSubmatch(r.URL.Path); r.Method == http.MethodGet && m != nil {
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": m[2], "ad_account_id": "t2_acct"}})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

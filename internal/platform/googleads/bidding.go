@@ -545,6 +545,11 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups)) {
 		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is ignored by the %q bidding strategy (Google keeps the ad-group bid but never bids it while the campaign bids automatically); omit the CPC bid, or use %q", strategy, biddingManualCPC)
 	}
+	// A KEYWORD's own bid (G8, #869) is refused for the same reason: Google stores a
+	// criterion's cpc_bid_micros under any strategy and bids it only under manual CPC.
+	if strategy != biddingManualCPC && (keywordsCarryCPCBid(in.Keywords) || adGroupKeywordsCarryCPCBid(in.AdGroups)) {
+		return biddingPlan{}, fmt.Errorf("google-ads: a keyword CPC bid is ignored by the %q bidding strategy (Google keeps the keyword's bid but never bids it while the campaign bids automatically); omit each keyword's cpcBid, or use %q", strategy, biddingManualCPC)
+	}
 
 	// A device BID ADJUSTMENT under an automated strategy is refused for the same
 	// reason, and keyed on the STRATEGY rather than the channel because that is where
@@ -595,6 +600,16 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 func adGroupsCarryCPCBid(groups []AdGroupSpec) bool {
 	for _, g := range groups {
 		if g.CPCBid != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// adGroupKeywordsCarryCPCBid is adGroupsCarryCPCBid for the keyword bids inside each group.
+func adGroupKeywordsCarryCPCBid(groups []AdGroupSpec) bool {
+	for _, g := range groups {
+		if keywordsCarryCPCBid(g.Keywords) {
 			return true
 		}
 	}
