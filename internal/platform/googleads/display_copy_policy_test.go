@@ -53,6 +53,16 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		{"emoji description", d, "See you there ✅", "emoji"},
 		{"emoji business name", bn, "Linux Foundation 🐧", "emoji"},
 		{"emoji variation selector", d, "Love open source ❤️", "emoji"},
+		{"text-presentation check mark", d, "✓ Hands-on labs included.", ""},
+		{"text-presentation star", d, "Rated ★ by attendees.", ""},
+		{"trademark with a stray selector", bn, "Kubernetes®\uFE0F", ""},
+		{"acronym beside a caseless script", h, "CNCFカンファレンス", ""},
+		{"sharp sign is not an emoji", bn, "C♯ workshop", ""},
+		{"registered sign with selector", d, "Linux®️ training", ""},
+		{"line of listed names", h, "AGNTCY CAMARA CHAOSS", ""},
+		{"line of short acronyms", h, "CNCF LFX OSPO SPDX", ""},
+		{"line with a listed five-letter acronym", h, "FINOS ONAP CNCF SPDX", ""},
+		{"line with an unlisted five-letter word", h, "CNCF LFX OSPO EVENT", "capital"},
 		{"half-width katakana", d, "ｵｰﾌﾟﾝｿｰｽ", "katakana"},
 
 		// 2. Exclamation mark — a HEADLINE rule.
@@ -65,7 +75,8 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		// 3. Bullets and asterisk-wrapped emphasis.
 		{"bullet", d, "Talks • Workshops • Parties", "bullet"},
 		{"triangle bullet", d, "► Register today", "bullet"},
-		{"dingbat arrow is an emoji", d, "➤ Register today", "emoji"},
+		{"dingbat arrow bullet", d, "➤ Register today", "bullet"},
+		{"star between digits is not emphasis", d, "Countdown 3*2*1 to launch.", ""},
 		{"asterisk emphasis", d, "Get your *free* ticket", "asterisks"},
 
 		// 4. The same mark repeated consecutively.
@@ -83,6 +94,7 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		{"all-caps example", d, "Buy FLOWERS here", "capital"},
 		{"alternating case", d, "Buy FlOwErS here", "capital"},
 		{"all-caps line of short words", lh, "JOIN US AT THE BIG EVENT", "capital"},
+		{"all-caps line with a single letter", lh, "JOIN US AT A BIG EVENT", "capital"},
 		{"all-caps brand name allowed", bn, "LINUX FOUNDATION", ""},
 	}
 	for _, tc := range cases {

@@ -3758,13 +3758,16 @@ Display cascade, so a policy refusal there left a campaign with an ad group and 
 `refuseIfCampaignExists` blocked the retry. `validateDisplayCreative` now runs every text
 field through `DisplayCopyPolicyViolation` (`display_copy_policy.go`), an exported pure
 function self-serve mirrors row for row against its table test. It refuses only what Google's
-policy pages document: emoji and half-width katakana (every field); an exclamation mark in a
+policy pages document: emoji — Unicode's default-emoji-presentation symbols, the pictograph
+planes, and a dingbat-block symbol followed by U+FE0F, but not a text symbol such as ✓, ★ or
+♯ — and half-width katakana (every field); an exclamation mark in a
 headline or the long headline (descriptions may carry one); bullet glyphs and
 asterisk-wrapped words; the same punctuation or symbol twice in a row, or two or four-plus
 periods (`...` is an ellipsis); letters separated by periods (`F.L.O.W.E.R.S`); and gimmicky
 capitals — an all-capitals word of six letters or more that is not a listed name (AGNTCY,
-CAMARA, CHAOSS, NVIDIA, SPIFFE; a missing name is a false refusal, so add it with a pass row), a whole
-line in capitals, or alternating case. The business name gets only the character rule,
+CAMARA, CHAOSS, ELISA, FINOS, NVIDIA, OPNFV, SPIFFE, SPIRE; a missing name is a false refusal, so add it with a pass row), a whole
+line in capitals (three or more words, 15+ capitals, at least one word of five letters;
+listed names and caseless scripts are not counted), or alternating case. The business name gets only the character rule,
 because Google lets brand names keep their own punctuation and capitals. Each rule cites its
 Google page in the file comment; the headline exclamation rule is the one the current
 consolidated pages do not restate, so it is the first a validateOnly probe should confirm.
@@ -3778,7 +3781,9 @@ consolidated pages do not restate, so it is the first a validateOnly probe shoul
 `trigger` / `violatingText` echo of the copy never is. `apiError.UpstreamReason` renders them
 ("Google Ads policy refused headline 2 [TOPIC]"), `createDisplayAd`'s error carries the same
 phrase, and `service.DispatchFailureMessage` appends the reason to the
-`campaign_created_setup_incomplete` sentence. `UpstreamReason` is client-wide, so a policy
+`campaign_created_setup_incomplete` sentence. With several `displayAdGroups` the refused
+group is named by position (`adGroupPolicyError`: "ad group 2 of 3: ..."), never by its
+caller-written name. `UpstreamReason` is client-wide, so a policy
 refusal on any Google Ads channel is named the same way; `policyReason` stops before
 `domain.UpstreamReason`'s 600-character shape and counts the rest ("; and N more"). A retry that adds the ad to the existing ad
 group instead of leaving the slot stuck is a follow-up, #839.

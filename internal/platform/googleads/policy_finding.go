@@ -23,6 +23,7 @@ package googleads
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -215,23 +216,63 @@ func policyReason(findings []policyFinding) string {
 	if len(findings) == 0 {
 		return ""
 	}
-	const prefix = "Google Ads policy refused "
-	out := prefix
+	out := "Google Ads policy refused "
 	for i, f := range findings {
-		p := f.Field
-		if len(f.Topics) > 0 {
-			p += " [" + strings.Join(f.Topics, ", ") + "]"
-		}
+		head := f.Field
 		if i > 0 {
-			p = "; " + p
+			head = "; " + head
 		}
 		// domain.UpstreamReason drops a reason over its 600-character shape WHOLE, so a
 		// refusal of every asset would otherwise name none of them. Stop early and count the
-		// rest instead.
-		if len(out)+len(p) > maxPolicyReasonChars {
+		// rest instead. The first field always fits: a label is at most ~70 characters.
+		if i > 0 && len(out)+len(head) > maxPolicyReasonChars {
 			return out + fmt.Sprintf("; and %d more", len(findings)-i)
 		}
-		out += p
+		out += head
+		// Topics fill what room is left, one at a time, so one finding with many topics
+		// still keeps its field name and as many topics as fit.
+		var topics []string
+		used := len(out) + len(" []")
+		for _, t := range f.Topics {
+			add := len(t)
+			if len(topics) > 0 {
+				add += len(", ")
+			}
+			if used+add > maxPolicyReasonChars {
+				break
+			}
+			topics = append(topics, t)
+			used += add
+		}
+		if len(topics) > 0 {
+			out += " [" + strings.Join(topics, ", ") + "]"
+		}
 	}
 	return out
+}
+
+// adGroupPolicyError carries a multi-group Display ad failure with the position of the ad
+// group whose ad was refused, so its UpstreamReason reads "ad group 2 of 3: Google Ads policy
+// refused headline 2 [TOPIC]". Error() and Unwrap() are the wrapped error's, so no log line
+// and no errors.Is/As changes; only the operator reason gains the group.
+type adGroupPolicyError struct {
+	err           error
+	group, groups int
+}
+
+func (e *adGroupPolicyError) Error() string { return e.err.Error() }
+func (e *adGroupPolicyError) Unwrap() error { return e.err }
+
+// UpstreamReason prefixes the inner reason with the group, and is empty when the inner error
+// named no policy — so a non-policy failure stays exactly as it was.
+func (e *adGroupPolicyError) UpstreamReason() string {
+	var ae *apiError
+	if !errors.As(e.err, &ae) {
+		return ""
+	}
+	r := ae.UpstreamReason()
+	if r == "" {
+		return ""
+	}
+	return fmt.Sprintf("ad group %d of %d: %s", e.group, e.groups, r)
 }

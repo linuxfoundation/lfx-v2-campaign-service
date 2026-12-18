@@ -129,3 +129,19 @@ func TestPolicyReason_StaysInsideTheDomainShape(t *testing.T) {
 		t.Errorf("domain.UpstreamReason = %q, %v; an over-long reason is dropped whole", r, ok)
 	}
 }
+
+// One finding with more topics than fit keeps its field name and the topics that do fit,
+// rather than collapsing to "refused ; and 1 more".
+func TestPolicyReason_OneHugeFindingKeepsItsField(t *testing.T) {
+	topics := make([]string, 40)
+	for i := range topics {
+		topics[i] = fmt.Sprintf("POLICY_TOPIC_NUMBER_%02d", i)
+	}
+	got := policyReason([]policyFinding{{Field: "headline 1", Topics: topics}})
+	if !strings.HasPrefix(got, "Google Ads policy refused headline 1 [POLICY_TOPIC_NUMBER_00") || !strings.HasSuffix(got, "]") {
+		t.Errorf("reason = %q, want the field kept with the topics that fit", got)
+	}
+	if _, ok := domain.UpstreamReason(&apiError{StatusCode: 400, PolicyFindings: []policyFinding{{Field: "headline 1", Topics: topics}}}); !ok {
+		t.Errorf("reason of %d characters fails domain's shape", len(got))
+	}
+}
