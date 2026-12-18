@@ -51,7 +51,7 @@ func (a *variantAPI) client(t *testing.T) *Client {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
 	}))
 	t.Cleanup(tok.Close)
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.requests = append(a.requests, r.Method+" "+r.URL.Path)
@@ -112,7 +112,7 @@ func (a *variantAPI) client(t *testing.T) *Client {
 		default:
 			http.Error(w, "unexpected", http.StatusNotFound)
 		}
-	}))
+	})))
 	t.Cleanup(api.Close)
 	return NewClient(testCreds, testAccount, WithBaseURL(api.URL+"/api/v3"), WithTokenURL(tok.URL), WithNowFunc(fixedRedditClock()))
 }
@@ -343,10 +343,10 @@ func TestUpdateCampaignTreeStatus_EveryAd(t *testing.T) {
 		t.Fatalf("activate: %v", err)
 	}
 	want := []string{
-		"PATCH /api/v3/ad_accounts/t2_test/ads/ad_1",
-		"PATCH /api/v3/ad_accounts/t2_test/ads/ad_3",
-		"PATCH /api/v3/ad_accounts/t2_test/ad_groups/ag_1",
-		"PATCH /api/v3/ad_accounts/t2_test/campaigns/camp_1",
+		"PATCH /api/v3/ads/ad_1",
+		"PATCH /api/v3/ads/ad_3",
+		"PATCH /api/v3/ad_groups/ag_1",
+		"PATCH /api/v3/campaigns/camp_1",
 	}
 	if got := a.takeRequests(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("activate order = %v, want %v", got, want)
@@ -372,11 +372,11 @@ func TestUpdateCampaignTreeStatus_EveryAdGroup(t *testing.T) {
 		t.Fatalf("activate: %v", err)
 	}
 	want := []string{
-		"PATCH /api/v3/ad_accounts/t2_test/ads/ad_1",
-		"PATCH /api/v3/ad_accounts/t2_test/ads/ad_2",
-		"PATCH /api/v3/ad_accounts/t2_test/ad_groups/ag_c",
-		"PATCH /api/v3/ad_accounts/t2_test/ad_groups/ag_k",
-		"PATCH /api/v3/ad_accounts/t2_test/campaigns/camp_1",
+		"PATCH /api/v3/ads/ad_1",
+		"PATCH /api/v3/ads/ad_2",
+		"PATCH /api/v3/ad_groups/ag_c",
+		"PATCH /api/v3/ad_groups/ag_k",
+		"PATCH /api/v3/campaigns/camp_1",
 	}
 	if got := a.takeRequests(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("activate order = %v, want %v", got, want)

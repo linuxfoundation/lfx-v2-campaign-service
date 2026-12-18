@@ -266,7 +266,14 @@ func TestAdopters_FoundCampaignIsBoundWithProvenanceOnly(t *testing.T) {
 			if perr := d.ToggleStatus(context.Background(), "cncf", tc.provider, row, model.CampaignRunPaused); perr != nil {
 				t.Fatalf("PAUSE on an adopted row: %v", perr)
 			}
-			mutations := stub.apiRequests()[before:]
+			// GETs are not mutations: Reddit's toggle reads the campaign first to confirm it is in the
+			// connection's account (cs#800).
+			var mutations []string
+			for _, r := range stub.apiRequests()[before:] {
+				if !strings.HasPrefix(r, "GET ") {
+					mutations = append(mutations, r)
+				}
+			}
 			if len(mutations) != 1 {
 				t.Errorf("PAUSE sent %q, want exactly one campaign-level mutation", mutations)
 			}
@@ -444,6 +451,26 @@ func TestAdopters_UnverifiableAnswersAreErrors(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// cs#800: Reddit's single-campaign read is top-level, so a campaign that reports no ad_account_id
+// cannot be confirmed to be the connection's. That is unverifiable (503), never a 409 mismatch
+// with a named account and never a binding.
+func TestAdopters_RedditUnreportedAccountIsUnverifiable(t *testing.T) {
+	for _, tc := range adopterCases() {
+		if tc.provider != model.ProviderRedditAds {
+			continue
+		}
+		d, stub, _ := newAdopter(t, tc)
+		stub.set(http.StatusOK, `{"data":{"id":"t3_camp","name":"KubeCon — Traffic","configured_status":"ACTIVE"}}`)
+		ref, err := d.LookupCampaign(context.Background(), "cncf", tc.provider, tc.validID)
+		if err == nil || ref != nil {
+			t.Fatalf("want an error, got %+v, %v", ref, err)
+		}
+		if errors.Is(err, domain.ErrCampaignAccountMismatch) || !errors.Is(err, reddit.ErrEntityAccountMismatch) {
+			t.Errorf("want an unverifiable EntityAccountError, not ErrCampaignAccountMismatch: %v", err)
+		}
 	}
 }
 

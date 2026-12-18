@@ -18,11 +18,11 @@ import (
 // platformCampaignID names a live campaign in the PROJECT'S OWN connected ad account. See
 // adopt.go for the order every adopter follows and why.
 //
-// The read is GET /ad_accounts/{account}/campaigns/{id} (reddit.Client.GetCampaign), scoped by
-// its path to the connection's account. The campaign's ad_account_id, when Reddit reports one,
-// is compared as well — the same check-don't-assume rule the Reddit budget writer applies — and a
-// different account is refused with domain.ErrCampaignAccountMismatch. An unreported account is
-// left to the path scoping, which is what makes it the primary guard.
+// The read is GET /campaigns/{id} (reddit.Client.GetCampaign) — top-level, Reddit's only
+// single-campaign path (cs#800) — so the path does not scope it to the connection's account. The
+// client refuses a campaign whose ad_account_id is not the connection's account; one reported
+// under a different account is refused here with domain.ErrCampaignAccountMismatch, and one
+// with no ad_account_id is unverifiable.
 func (d *RedditDispatcher) LookupCampaign(ctx context.Context, projectID string, platform model.Provider, platformCampaignID string) (*model.PlatformCampaignRef, error) {
 	if err := reddit.ValidateCampaignID(platformCampaignID); err != nil {
 		return nil, fmt.Errorf("%w: %w", domain.ErrInvalidPlatformCampaignID, err)
@@ -41,15 +41,15 @@ func (d *RedditDispatcher) LookupCampaign(ctx context.Context, projectID string,
 		case errors.Is(err, reddit.ErrInvalidCampaignID):
 			return nil, fmt.Errorf("%w: %w", domain.ErrInvalidPlatformCampaignID, err)
 		}
+		if mismatch := redditForeignAccount(err); mismatch != nil {
+			return nil, adoptionAccountMismatch(platform, mismatch.ID, mismatch.Reported, strings.TrimSpace(client.AccountID()))
+		}
 		return nil, fmt.Errorf("look up reddit campaign: %w", err)
 	}
 	if ref == nil {
 		return nil, nil
 	}
 	own := strings.TrimSpace(client.AccountID())
-	if ref.AdAccountID != "" && ref.AdAccountID != own {
-		return nil, adoptionAccountMismatch(platform, ref.ID, ref.AdAccountID, own)
-	}
 	// Provenance only — no ad group or ad id — so ToggleStatus refuses ACTIVATE (redditChildIDs
 	// is empty) and PAUSE addresses the campaign alone. AccountID is what redditCreationAccountID
 	// reads back.
@@ -60,4 +60,16 @@ func (d *RedditDispatcher) LookupCampaign(ctx context.Context, projectID string,
 		AccountID:    own,
 		Steps:        []string{adoptionStep(ref.ID)},
 	})
+}
+
+// redditForeignAccount reports a Reddit single-entity read refused because Reddit reports the
+// entity under ANOTHER ad account (reddit.EntityAccountError with a reported account). An entity
+// reported with no ad_account_id is not a mismatch with a named account — it is unverifiable —
+// so it returns nil and the caller wraps the error as it wraps any other read failure.
+func redditForeignAccount(err error) *reddit.EntityAccountError {
+	var ea *reddit.EntityAccountError
+	if errors.As(err, &ea) && ea.Reported != "" {
+		return ea
+	}
+	return nil
 }

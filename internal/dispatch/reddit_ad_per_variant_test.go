@@ -174,12 +174,12 @@ func TestRedditAdPerVariant_DispatchRecordsEveryAdAndDegradesOnAFailedVariant(t 
 func TestRedditAdPerVariant_ToggleCascadesOverEveryAd(t *testing.T) {
 	var mu sync.Mutex
 	var paths []string
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	api := httptest.NewServer(withRedditOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		paths = append(paths, r.URL.Path)
 		mu.Unlock()
 		_, _ = w.Write([]byte(`{"data":{"id":"x"}}`))
-	}))
+	})))
 	defer api.Close()
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -195,10 +195,10 @@ func TestRedditAdPerVariant_ToggleCascadesOverEveryAd(t *testing.T) {
 		t.Fatalf("ToggleStatus: %v", err)
 	}
 	want := []string{
-		"/api/v3/ad_accounts/t2_acct/ads/t6_a1",
-		"/api/v3/ad_accounts/t2_acct/ads/t6_a2",
-		"/api/v3/ad_accounts/t2_acct/ad_groups/t5_ag",
-		"/api/v3/ad_accounts/t2_acct/campaigns/t3_c",
+		"/api/v3/ads/t6_a1",
+		"/api/v3/ads/t6_a2",
+		"/api/v3/ad_groups/t5_ag",
+		"/api/v3/campaigns/t3_c",
 	}
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("activate PATCHes = %v, want %v", paths, want)
@@ -209,16 +209,16 @@ func TestRedditAdPerVariant_ToggleCascadesOverEveryAd(t *testing.T) {
 	// The top-level adIds name only the first ad group's ad, so the keyword ad group's ad is
 	// toggled only if its own adIds are read.
 	split.Result = []byte(`{"adGroupId":"t5_c","adIds":["t6_a1"],"adGroups":[` +
-		`{"id":"t5_c","targeting":"communities","adIds":["t6_a1"]},{"id":"t5_k","targeting":"keywords","adIds":["t6_a2"]}]}`)
+		`{"id":"t5_c","ad_account_id":"t2_acct","targeting":"communities","adIds":["t6_a1"]},{"id":"t5_k","ad_account_id":"t2_acct","targeting":"keywords","adIds":["t6_a2"]}]}`)
 	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, split, model.CampaignRunActive); err != nil {
 		t.Fatalf("ToggleStatus (split): %v", err)
 	}
 	want = []string{
-		"/api/v3/ad_accounts/t2_acct/ads/t6_a1",
-		"/api/v3/ad_accounts/t2_acct/ads/t6_a2",
-		"/api/v3/ad_accounts/t2_acct/ad_groups/t5_c",
-		"/api/v3/ad_accounts/t2_acct/ad_groups/t5_k",
-		"/api/v3/ad_accounts/t2_acct/campaigns/t3_c",
+		"/api/v3/ads/t6_a1",
+		"/api/v3/ads/t6_a2",
+		"/api/v3/ad_groups/t5_c",
+		"/api/v3/ad_groups/t5_k",
+		"/api/v3/campaigns/t3_c",
 	}
 	if !reflect.DeepEqual(paths, want) {
 		t.Fatalf("split activate PATCHes = %v, want %v", paths, want)

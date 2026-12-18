@@ -67,7 +67,7 @@ func (t *AdGroupTargeting) FingerprintExceptExcluded() (string, error) {
 }
 
 // AddAdGroupExcludedKeywords writes base's targeting back with add appended to
-// `excluded_keywords`, via PATCH /ad_accounts/{account}/ad_groups/{id} with
+// `excluded_keywords`, via PATCH /ad_groups/{id} with
 // {"data":{"targeting":{...}}}, and returns the excluded keywords the write leaves. Every other
 // targeting member, and every excluded element already there (a null one included), is sent
 // exactly as base read it. base MUST be the read of this same ad group the caller validated, and
@@ -85,7 +85,7 @@ func (c *Client) AddAdGroupExcludedKeywords(ctx context.Context, adGroupID strin
 	if err != nil {
 		return nil, err
 	}
-	if base == nil || base.members == nil || base.AdGroupID != adGroupID {
+	if base == nil || base.members == nil || base.AdGroupID != adGroupID || base.accountID != strings.TrimSpace(c.account.AccountID) {
 		return nil, fmt.Errorf("reddit: add ad group %s excluded keywords: no targeting read of this ad group to write back: %w", adGroupID, ErrTargetingUnreadable)
 	}
 	existing, elems, err := decodeStringArray(base.members[excludedKeywordsMember])
@@ -148,6 +148,9 @@ func (c *Client) AddAdGroupExcludedKeywords(ctx context.Context, adGroupID strin
 	}
 	if got := strings.TrimSpace(echo.ID); got != "" && got != adGroupID {
 		return nil, &transportError{Method: http.MethodPatch, Path: "ad group targeting", Err: fmt.Errorf("targeting update for ad group %s was acknowledged for ad group %s", adGroupID, got)}
+	}
+	if got := strings.TrimSpace(echo.AdAccountID); got != "" && got != strings.TrimSpace(c.account.AccountID) {
+		return nil, &transportError{Method: http.MethodPatch, Path: "ad group targeting", Err: fmt.Errorf("targeting update for ad group %s was acknowledged under another ad account", adGroupID)}
 	}
 	if t := bytes.TrimSpace(echo.Targeting); len(t) > 0 && string(t) != "null" {
 		members, _, _, derr := decodeTargeting(t)

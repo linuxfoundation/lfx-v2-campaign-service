@@ -73,6 +73,12 @@ func readOwnedRedditTargeting(ctx context.Context, op string, client *reddit.Cli
 		case errors.Is(err, reddit.ErrInvalidAdGroupID), errors.Is(err, reddit.ErrTargetingUnreadable):
 			return nil, fmt.Errorf("%s: %w: %w", op, err, domain.ErrKeywordTargetingUnaddressable)
 		}
+		// cs#800: an ad group Reddit reports under ANOTHER account is a permanent refusal, like an
+		// ad group of another campaign; an unreported account stays an unverifiable read failure.
+		if mismatch := redditForeignAccount(err); mismatch != nil {
+			return nil, fmt.Errorf("%s: ad group %s is reported under ad account %s, not the connection's account %s: %w",
+				op, adGroupID, mismatch.Reported, mismatch.Expected, domain.ErrKeywordTargetingUnaddressable)
+		}
 		return nil, fmt.Errorf("%s: read ad group targeting: %w", op, err)
 	}
 	if t == nil {

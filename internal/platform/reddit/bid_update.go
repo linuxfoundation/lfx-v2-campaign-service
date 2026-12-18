@@ -11,6 +11,8 @@ import (
 	"math"
 	"net/http"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // ---------------------------------------------------------------------------
@@ -33,8 +35,10 @@ import (
 // to the same document; the guards fail CLOSED on anything they do not recognize, which is what
 // keeps an unverified detail from becoming a wrong write.
 //
-// The read is GET /ad_accounts/{account}/ad_groups/{id}; the write is a PATCH of the same path
-// naming bid_value ONLY — the path updateEntityStatus PATCHes for the status toggle.
+// The read is GET /ad_groups/{id}; the write is a PATCH of the same path naming bid_value ONLY —
+// the path updateEntityStatus PATCHes for the status toggle. Reddit serves single entities only
+// at the top level (cs#800), so the ad group's ad_account_id is checked against the connection's
+// account on the read and before the write.
 // ---------------------------------------------------------------------------
 
 // The bid strategies and the bid type this path recognizes.
@@ -107,6 +111,7 @@ type AdGroupBid struct {
 // every field is a string or json.RawMessage so a decode error can never echo an upstream value.
 type adGroupBidWire struct {
 	ID          string          `json:"id"`
+	AdAccountID string          `json:"ad_account_id"`
 	CampaignID  string          `json:"campaign_id"`
 	BidStrategy string          `json:"bid_strategy"`
 	BidType     string          `json:"bid_type"`
@@ -123,22 +128,17 @@ func CheckAdGroupID(adGroupID string) error {
 	return nil
 }
 
-// adGroupBidPath validates both interpolated ids and returns the ad group's resource path.
+// adGroupBidPath validates the connection's account id and the ad group id and returns the ad
+// group's top-level path, /ad_groups/{id} (cs#800). The account is not in the path; every caller
+// checks the ad group's ad_account_id instead (checkEntityAccount / verifyEntityAccount).
 func (c *Client) adGroupBidPath(adGroupID string) (string, string, error) {
-	accountID := strings.TrimSpace(c.account.AccountID)
-	adGroupID = strings.TrimSpace(adGroupID)
-	if accountID == "" || !accountIDRe.MatchString(accountID) {
-		return "", "", fmt.Errorf("reddit: ad group bid: %w", ErrInvalidAccountID)
-	}
-	if adGroupID == "" || !accountIDRe.MatchString(adGroupID) {
-		return "", "", fmt.Errorf("reddit: ad group bid: %w", ErrInvalidAdGroupID)
-	}
-	return "/ad_accounts/" + accountID + "/ad_groups/" + adGroupID, adGroupID, nil
+	return c.entityPath("ad group bid", entityAdGroups, adGroupID, ErrInvalidAdGroupID)
 }
 
-// GetAdGroupBid reads one ad group's bid state via GET /ad_accounts/{account}/ad_groups/{id}. A
-// PURE READ: its failure is always definite. A 404 is (nil, nil) — Reddit holds no such ad group.
-// A 2xx describing a DIFFERENT ad group id is an error.
+// GetAdGroupBid reads one ad group's bid state via GET /ad_groups/{id}. A PURE READ: its failure
+// is always definite. A 404 is (nil, nil) — Reddit holds no such ad group. A 2xx describing a
+// DIFFERENT ad group id, or an ad group not reported under the connection's ad account
+// (EntityAccountError), is an error.
 func (c *Client) GetAdGroupBid(ctx context.Context, adGroupID string) (*AdGroupBid, error) {
 	path, adGroupID, err := c.adGroupBidPath(adGroupID)
 	if err != nil {
@@ -155,6 +155,11 @@ func (c *Client) GetAdGroupBid(ctx context.Context, adGroupID string) (*AdGroupB
 	if resp == nil || len(resp.Data) == 0 || string(resp.Data) == "null" {
 		return nil, fmt.Errorf("reddit: read ad group %s bid: the response carried no ad group", adGroupID)
 	}
+	// The RAW body (cs#800): the account check below authorizes on ad_account_id, so a
+	// duplicated key or "data" envelope must not resolve last-wins.
+	if err := identityjson.Check(resp.raw); err != nil {
+		return nil, fmt.Errorf("reddit: read ad group %s bid: %w", adGroupID, err)
+	}
 	var wire adGroupBidWire
 	if err := json.Unmarshal(resp.Data, &wire); err != nil {
 		return nil, fmt.Errorf("reddit: read ad group %s bid: the response is not an ad group object", adGroupID)
@@ -164,6 +169,9 @@ func (c *Client) GetAdGroupBid(ctx context.Context, adGroupID string) (*AdGroupB
 			got = "no ad group id"
 		}
 		return nil, fmt.Errorf("reddit: read ad group %s bid returned %s instead", adGroupID, got)
+	}
+	if err := c.checkEntityAccount(entityAdGroups, adGroupID, wire.AdAccountID); err != nil {
+		return nil, fmt.Errorf("reddit: read ad group %s bid: %w", adGroupID, err)
 	}
 	out := &AdGroupBid{
 		AdGroupID:   adGroupID,
@@ -176,7 +184,9 @@ func (c *Client) GetAdGroupBid(ctx context.Context, adGroupID string) (*AdGroupB
 }
 
 // UpdateAdGroupBid sets an existing ad group's bid_value via
-// PATCH /ad_accounts/{account}/ad_groups/{id} with {"data":{"bid_value": micros}}. It writes the
+// PATCH /ad_groups/{id} with {"data":{"bid_value": micros}}, after verifyEntityAccount has
+// confirmed the ad group is in the connection's ad account (a failed check sends nothing and is
+// definite). It writes the
 // AMOUNT only: bid_strategy and bid_type are never sent, so the strategy cannot be switched by
 // this call. The caller is responsible for having established that the ad group bids manually in
 // CPC — this function writes what it is told.
@@ -198,6 +208,9 @@ func (c *Client) UpdateAdGroupBid(ctx context.Context, adGroupID string, micros 
 	}
 	if micros < 1 {
 		return &bidAmountError{msg: fmt.Sprintf("bid %d micro-units is not a valid amount; it must be a positive number of micro-units", micros)}
+	}
+	if err := c.verifyEntityAccount(ctx, path, entityAdGroups, adGroupID); err != nil {
+		return fmt.Errorf("reddit: update ad group %s bid_value to %d: %w", adGroupID, micros, err)
 	}
 	body := map[string]any{"data": map[string]any{"bid_value": micros}}
 	resp, retries, err := c.requestCounted(ctx, http.MethodPatch, path, body)
@@ -223,6 +236,9 @@ func (c *Client) UpdateAdGroupBid(ctx context.Context, adGroupID string, micros 
 	}
 	if got := strings.TrimSpace(echo.ID); got != "" && got != adGroupID {
 		return &transportError{Method: http.MethodPatch, Path: "ad group bid", Err: fmt.Errorf("bid update for ad group %s was acknowledged for ad group %s", adGroupID, got)}
+	}
+	if got := strings.TrimSpace(echo.AdAccountID); got != "" && got != strings.TrimSpace(c.account.AccountID) {
+		return &transportError{Method: http.MethodPatch, Path: "ad group bid", Err: fmt.Errorf("bid update for ad group %s was acknowledged under another ad account", adGroupID)}
 	}
 	if got, unparseable := parseGoalValue(echo.BidValue); unparseable || (got != nil && *got != micros) {
 		return &transportError{Method: http.MethodPatch, Path: "ad group bid", Err: fmt.Errorf("bid update for ad group %s was acknowledged with a bid_value other than the %d micro-units sent", adGroupID, micros)}

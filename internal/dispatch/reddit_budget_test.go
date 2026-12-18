@@ -28,7 +28,7 @@ import (
 var _ service.BudgetWriter = (*RedditDispatcher)(nil)
 
 const (
-	redditBudgetCampaignPath = "/api/v3/ad_accounts/t2_acct/campaigns/t3_c"
+	redditBudgetCampaignPath = "/api/v3/campaigns/t3_c"
 	// redditLifetimeCampaign is the shape CreateCampaign produces: CBO on, LIFETIME_SPEND, the
 	// amount in micro-units on the campaign.
 	redditLifetimeCampaign = `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":100000000}}`
@@ -113,16 +113,19 @@ func writeRedditBudget(s *redditBudgetStub, c *model.Campaign, amount float64, t
 
 func TestReddit_WriteBudget_LifetimePatchesGoalValueOnTheCampaign(t *testing.T) {
 	s := newRedditBudgetStub(t, http.StatusOK, redditLifetimeCampaign, http.StatusOK,
-		`{"data":{"id":"t3_c","goal_type":"LIFETIME_SPEND","goal_value":250000000}}`)
+		`{"data":{"id":"t3_c","ad_account_id":"t2_acct","goal_type":"LIFETIME_SPEND","goal_value":250000000}}`)
 
 	if err := writeRedditBudget(s, redditBudgetCampaign(), 250, model.BudgetLifetime); err != nil {
 		t.Fatalf("WriteBudget: %v", err)
 	}
 	reqs := s.requests()
-	if len(reqs) != 2 || reqs[0].Method != http.MethodGet || reqs[0].Path != redditBudgetCampaignPath {
-		t.Fatalf("want a GET of %s then one PATCH, got %+v", redditBudgetCampaignPath, reqs)
+	// Two GETs: the dispatcher's budget read, then the write's own ownership read (cs#800) — the
+	// path is top-level, so the client confirms the campaign is in the connection's account.
+	if len(reqs) != 3 || reqs[0].Method != http.MethodGet || reqs[0].Path != redditBudgetCampaignPath ||
+		reqs[1].Method != http.MethodGet || reqs[1].Path != redditBudgetCampaignPath {
+		t.Fatalf("want two GETs of %s then one PATCH, got %+v", redditBudgetCampaignPath, reqs)
 	}
-	p := reqs[1]
+	p := reqs[2]
 	// The CAMPAIGN, not an ad group: the create path puts the budget on the campaign (CBO on).
 	if p.Method != http.MethodPatch || p.Path != redditBudgetCampaignPath {
 		t.Errorf("wrote %s %s, want PATCH %s", p.Method, p.Path, redditBudgetCampaignPath)
@@ -146,8 +149,8 @@ func TestReddit_WriteBudget_RoundsToTheNearestMicro(t *testing.T) {
 }
 
 func TestReddit_WriteBudget_DailyCampaignTakesADailyAmount(t *testing.T) {
-	daily := `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_type":"DAILY_SPEND","goal_value":5000000}}`
-	s := newRedditBudgetStub(t, http.StatusOK, daily, http.StatusOK, `{"data":{"id":"t3_c","goal_value":20000000}}`)
+	daily := `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":true,"goal_type":"DAILY_SPEND","goal_value":5000000}}`
+	s := newRedditBudgetStub(t, http.StatusOK, daily, http.StatusOK, `{"data":{"id":"t3_c","ad_account_id":"t2_acct","goal_value":20000000}}`)
 
 	if err := writeRedditBudget(s, redditBudgetCampaign(), 20, model.BudgetDaily); err != nil {
 		t.Fatalf("WriteBudget: %v", err)
@@ -160,7 +163,7 @@ func TestReddit_WriteBudget_DailyCampaignTakesADailyAmount(t *testing.T) {
 // The requested pacing must already be the campaign's: a mismatch is refused (409), never
 // translated by rewriting goal_type, and before any PATCH.
 func TestReddit_WriteBudget_PacingMismatchRefusedWithoutMutate(t *testing.T) {
-	daily := `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_type":"DAILY_SPEND","goal_value":5000000}}`
+	daily := `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":true,"goal_type":"DAILY_SPEND","goal_value":5000000}}`
 	for _, tc := range []struct {
 		name, get string
 		typ       model.BudgetType
@@ -186,12 +189,12 @@ func TestReddit_WriteBudget_PacingMismatchRefusedWithoutMutate(t *testing.T) {
 // shape this service cannot read is refused rather than guessed.
 func TestReddit_WriteBudget_UnaddressableBudgetShapesRefusedWithoutMutate(t *testing.T) {
 	for _, tc := range []struct{ name, get string }{
-		{"CBO off: budget lives on the ad groups", `{"data":{"id":"t3_c","is_campaign_budget_optimization":false,"goal_type":"LIFETIME_SPEND","goal_value":1}}`},
-		{"CBO not reported", `{"data":{"id":"t3_c","goal_type":"LIFETIME_SPEND","goal_value":1}}`},
-		{"goal_type not reported", `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_value":1}}`},
-		{"unmapped goal_type", `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_type":"WEEKLY_SPEND","goal_value":1}}`},
-		{"fractional goal_value", `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":1.5}}`},
-		{"non-numeric goal_value", `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":"lots"}}`},
+		{"CBO off: budget lives on the ad groups", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":false,"goal_type":"LIFETIME_SPEND","goal_value":1}}`},
+		{"CBO not reported", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","goal_type":"LIFETIME_SPEND","goal_value":1}}`},
+		{"goal_type not reported", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":true,"goal_value":1}}`},
+		{"unmapped goal_type", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":true,"goal_type":"WEEKLY_SPEND","goal_value":1}}`},
+		{"fractional goal_value", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":1.5}}`},
+		{"non-numeric goal_value", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":"lots"}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newRedditBudgetStub(t, http.StatusOK, tc.get, http.StatusOK, `{"data":{}}`)
@@ -243,6 +246,18 @@ func TestReddit_WriteBudget_ReportedForeignAccountRefusedWithoutMutate(t *testin
 	err := writeRedditBudget(s, redditBudgetCampaign(), 50, model.BudgetLifetime)
 	if !errors.Is(err, domain.ErrCampaignAccountMismatch) {
 		t.Fatalf("want ErrCampaignAccountMismatch, got %v", err)
+	}
+	s.assertNoPatch(t)
+}
+
+// cs#800: with no ad_account_id the campaign cannot be confirmed to be the connection's, so
+// nothing is written — and the refusal is unverifiable, not a mismatch with a named account.
+func TestReddit_WriteBudget_UnreportedAccountRefusedWithoutMutate(t *testing.T) {
+	unreported := `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":1}}`
+	s := newRedditBudgetStub(t, http.StatusOK, unreported, http.StatusOK, `{"data":{}}`)
+	err := writeRedditBudget(s, redditBudgetCampaign(), 50, model.BudgetLifetime)
+	if err == nil || errors.Is(err, domain.ErrCampaignAccountMismatch) || !errors.Is(err, reddit.ErrEntityAccountMismatch) {
+		t.Fatalf("want an unverifiable refusal (EntityAccountError, not ErrCampaignAccountMismatch), got %v", err)
 	}
 	s.assertNoPatch(t)
 }
@@ -315,7 +330,7 @@ func TestReddit_WriteBudget_MutateOutcomeClassification(t *testing.T) {
 		{"definite 403 rejection", http.StatusForbidden, `{}`, false},
 		{"5xx is ambiguous", http.StatusBadGateway, `{}`, true},
 		{"2xx echoing another campaign", http.StatusOK, `{"data":{"id":"t3_other","goal_value":50000000}}`, true},
-		{"2xx echoing another amount", http.StatusOK, `{"data":{"id":"t3_c","goal_value":1}}`, true},
+		{"2xx echoing another amount", http.StatusOK, `{"data":{"id":"t3_c","ad_account_id":"t2_acct","goal_value":1}}`, true},
 		{"2xx whose data is not an object", http.StatusOK, `{"data":[1,2]}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

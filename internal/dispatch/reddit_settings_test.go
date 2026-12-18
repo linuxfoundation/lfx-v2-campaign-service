@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	redditSettingsPath = "/api/v3/ad_accounts/t2_acct/campaigns/t3_c"
+	redditSettingsPath = "/api/v3/campaigns/t3_c"
 	redditSettingsBody = `{"data":{"id":"t3_c","ad_account_id":"t2_acct","name":"KubeCon — Traffic","configured_status":"PAUSED","goal_type":"LIFETIME_SPEND","goal_value":2500000000,"is_campaign_budget_optimization":true,"start_time":"2026-08-01T00:00:00+00:00","end_time":"2026-08-31T00:00:00+00:00","bid_strategy":"BIDLESS"}}`
 )
 
@@ -231,6 +231,15 @@ func TestReddit_ReadSettings_AccountMismatches(t *testing.T) {
 		_, err := d.ReadSettings(context.Background(), "proj", model.ProviderRedditAds, redditSettingsRow())
 		assertUpstreamIdentityMismatch(t, err)
 	})
+	// cs#800: the path no longer scopes the read, so an unreported account is unverifiable —
+	// an error, but not a mismatch with a named account.
+	t.Run("Reddit reports no account", func(t *testing.T) {
+		d, _ := redditSettingsDispatcher(t, 200, `{"data":{"id":"t3_c","name":"n"}}`)
+		_, err := d.ReadSettings(context.Background(), "proj", model.ProviderRedditAds, redditSettingsRow())
+		if err == nil || errors.Is(err, domain.ErrCampaignUpstreamIdentityMismatch) || !errors.Is(err, reddit.ErrEntityAccountMismatch) {
+			t.Fatalf("want an unverifiable read (EntityAccountError, not the identity-mismatch 409), got %v", err)
+		}
+	})
 }
 
 func TestReddit_ReadSettings_NoSuchCampaignIs404(t *testing.T) {
@@ -252,8 +261,8 @@ func TestReddit_ReadSettings_UnreachableOrUntrustworthyIs503(t *testing.T) {
 		{"403", 403, `{}`},
 		{"malformed body", 200, `{"data":{"id":`},
 		{"another campaign echoed", 200, `{"data":{"id":"t3_other"}}`},
-		{"duplicated keys", 200, `{"data":{"id":"t3_c","goal_value":1,"goal_value":2}}`},
-		{"a fractional goal_value", 200, `{"data":{"id":"t3_c","goal_value":1.5}}`},
+		{"duplicated keys", 200, `{"data":{"id":"t3_c","ad_account_id":"t2_acct","goal_value":1,"goal_value":2}}`},
+		{"a fractional goal_value", 200, `{"data":{"id":"t3_c","ad_account_id":"t2_acct","goal_value":1.5}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, api := redditSettingsDispatcher(t, tc.status, tc.body)
