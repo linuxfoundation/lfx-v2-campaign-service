@@ -758,16 +758,19 @@ type Service interface {
 	// terminal on LinkedIn, is a daily-capped lifetime campaign (LinkedIn runs a
 	// total plus a daily budget only on a continuous schedule, so its group's end
 	// bounds it), LinkedIn omits its account, status, start, group or a readable
-	// budget, its lifetime budget is not in USD (the floor checked for a longer
-	// flight is USD-only), or its campaign group ends earlier and holds a
-	// daily-capped lifetime campaign that widening the group would extend. **404**
-	// when LinkedIn holds no campaign with the stored id (deleted upstream), or
-	// the project has no connection for the channel. **500** when the LF system
-	// connection is missing or unusable or stored credentials cannot be decrypted.
-	// **503** when LinkedIn could not be reached, the campaign group could not be
-	// confirmed to cover the new end (the campaign was not modified), or the
-	// campaign write was not confirmed (sent once; a 429 is never retried
-	// in-call): verify the end date in Campaign Manager before retrying.
+	// budget (or reports no budget), its lifetime budget is not in USD (the floor
+	// checked for a longer flight is USD-only), the group would need widening but
+	// the campaign has no end of its own (the group's end is what stops it) or
+	// LinkedIn reports the group without a name, or its campaign group ends
+	// earlier and holds a daily-capped lifetime campaign that widening the group
+	// would extend. **404** when LinkedIn holds no campaign with the stored id
+	// (deleted upstream), or the project has no connection for the channel.
+	// **500** when the LF system connection is missing or unusable or stored
+	// credentials cannot be decrypted. **503** when LinkedIn could not be reached,
+	// the campaign group could not be confirmed to cover the new end (the campaign
+	// was not modified), or the campaign write was not confirmed (sent once; a 429
+	// is never retried in-call): verify the end date in Campaign Manager before
+	// retrying.
 	UpdateCampaignSchedule(context.Context, *UpdateCampaignSchedulePayload) (res *Campaign, err error)
 	// Pause or remove Google Ads or Microsoft Advertising keywords on one
 	// campaign. A MUTATION on a live paid campaign: pausing or removing a keyword

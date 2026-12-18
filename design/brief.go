@@ -3830,8 +3830,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"adopted, does not record its ad account, belongs to another ad account than the connection now resolves " +
 			"to, has ended, is ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime campaign " +
 			"(LinkedIn runs a total plus a daily budget only on a continuous schedule, so its group's end bounds it), " +
-			"LinkedIn omits its account, status, start, group or a readable budget, its lifetime budget is not in USD (the floor " +
-			"checked for a longer flight is USD-only), or its campaign group ends earlier " +
+			"LinkedIn omits its account, status, start, group or a readable budget (or reports no budget), its lifetime budget is " +
+			"not in USD (the floor checked for a longer flight is USD-only), the group would need widening but the campaign has " +
+			"no end of its own (the group's end is what stops it) or LinkedIn reports the group without a name, or its campaign group ends earlier " +
 			"and holds a daily-capped lifetime campaign that widening the group would extend. " +
 			"**404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no " +
 			"connection for the channel. **500** when the LF system connection is missing or unusable or stored " +

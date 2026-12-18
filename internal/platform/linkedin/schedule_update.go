@@ -181,6 +181,11 @@ func PrepareScheduleUpdate(current *CampaignSettings, endDate string, now time.T
 		return nil, scheduleUnwritable("LinkedIn reported a budget amount this service could not read, so the budget rules for the new end cannot be checked; change the end date in LinkedIn Campaign Manager")
 	}
 	hasDaily, hasTotal := current.DailyBudgetMicros != nil, current.TotalBudgetMicros != nil
+	if !hasDaily && !hasTotal {
+		// Neither reported (absent, or null): the pacing model, and so the capped refusal and the
+		// lifetime floor, cannot be established. Refused as the budget lever refuses it.
+		return nil, scheduleUnwritable("LinkedIn reported no budget for the campaign, so the budget rules for the new end cannot be checked; change the end date in LinkedIn Campaign Manager")
+	}
 	if hasDaily && hasTotal {
 		return nil, scheduleUnwritable("the campaign has a lifetime budget with a daily cap, which LinkedIn runs only on a continuous schedule (no end of its own): its campaign group's end is what stops it, and every campaign of the brief shares that group; change the group's end in LinkedIn Campaign Manager")
 	}
@@ -193,7 +198,11 @@ func PrepareScheduleUpdate(current *CampaignSettings, endDate string, now time.T
 	if endMs <= startMs {
 		return nil, scheduleInvalid("end_date %s is not after the campaign's start %s (UTC); the start cannot be changed", domain.CallerValue(endDate), current.RunStart.UTC().Format(time.RFC3339))
 	}
-	if hasTotal {
+	// The floor binds only a LONGER flight: adding an end to a continuous schedule, or moving the
+	// end later. Shortening or keeping the end never needs more budget, even on a flight the total
+	// was already under (a campaign created before #633).
+	extends := current.RunEnd == nil || endMs > current.RunEnd.UnixMilli()
+	if hasTotal && extends {
 		// The floor is USD-specific, like every minimum in this package; a total in another
 		// currency, or in one LinkedIn did not report, cannot be checked against it (#636).
 		if !strings.EqualFold(current.BudgetCurrency, "USD") {
@@ -268,7 +277,7 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 		return out, nil
 	}
 
-	extended, err := c.widenGroupForEnd(ctx, accountID, current.CampaignGroupID, u.EndMs)
+	extended, err := c.widenGroupForEnd(ctx, accountID, current.CampaignGroupID, u.EndMs, current.RunEnd != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +304,15 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 // by the group's name as a create does, so a same-event create in this process cannot be between
 // its group check and its campaign POST while the group moves. A capped sibling in the group is
 // ErrScheduleUnwritable; every other failure is ErrScheduleGroupNotCovered.
-func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID string, endMs int64) (bool, error) {
+//
+// Two more refusals, before any write (ErrScheduleUnwritable):
+//   - ownEnd false (the campaign runs on a continuous schedule, so the group's end is what stops
+//     it): widening would extend its flight before its own end is written, and a campaign write
+//     refused or failed after that would leave it serving past the group's old end. The caller
+//     chooses an end within the group's, or moves the group in Campaign Manager.
+//   - a group LinkedIn reports with no name: the event's lock cannot be taken, and widening
+//     unlocked could land between a same-event capped create's group check and its campaign POST.
+func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID string, endMs int64, ownEnd bool) (bool, error) {
 	path := fmt.Sprintf("adAccounts/%s/adCampaignGroups/%s", accountID, groupID)
 	name, end, err := c.readCampaignGroupSchedule(ctx, path, groupID)
 	if err != nil {
@@ -304,13 +321,17 @@ func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID string
 	if end == nil || *end >= endMs {
 		return false, nil
 	}
-	if name != "" {
-		release, err := eventGroupLocks.acquire(ctx, c.baseURL+"\x00"+accountID+"\x00"+name)
-		if err != nil {
-			return false, fmt.Errorf("%w: waiting for a create of this event was aborted before any write: %w", ErrScheduleGroupNotCovered, err)
-		}
-		defer release()
+	if !ownEnd {
+		return false, scheduleUnwritable("the campaign has no end date of its own, so its campaign group's end (%s) is what stops it; widening the group first would extend its flight before the new end is set. Choose an end on or before the group's end, or move the group's end in LinkedIn Campaign Manager", time.UnixMilli(*end).UTC().Format(time.RFC3339))
 	}
+	if name == "" {
+		return false, scheduleUnwritable("LinkedIn did not report the campaign group %s's name, so the group cannot be widened safely beside a create of the same event; choose an end on or before the group's end, or change it in LinkedIn Campaign Manager", groupID)
+	}
+	release, err := eventGroupLocks.acquire(ctx, c.baseURL+"\x00"+accountID+"\x00"+name)
+	if err != nil {
+		return false, fmt.Errorf("%w: waiting for a create of this event was aborted before any write: %w", ErrScheduleGroupNotCovered, err)
+	}
+	defer release()
 	extended, err := c.ensureCampaignGroupCoversEnd(ctx, accountID, groupID, endMs, false)
 	if err != nil {
 		if errors.Is(err, ErrCampaignGroupScheduleConflict) && !extended {

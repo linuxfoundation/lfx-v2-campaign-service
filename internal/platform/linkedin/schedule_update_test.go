@@ -80,6 +80,11 @@ func TestPrepareScheduleUpdate(t *testing.T) {
 		// The floor is USD-only: a total in another currency, or none reported, is not checked against it.
 		{"a lifetime budget in EUR", liveCampaign(lifetime(1000), func(c *CampaignSettings) { c.BudgetCurrency = "EUR" }), "2026-08-31", ErrScheduleUnwritable, "USD only", false},
 		{"a lifetime budget with no currency", liveCampaign(lifetime(1000), func(c *CampaignSettings) { c.BudgetCurrency = "" }), "2026-08-31", ErrScheduleUnwritable, "did not report", false},
+		// The floor binds only a longer flight: a campaign already under it (created before #633) may
+		// still be shortened, or keep its end.
+		{"shortens a lifetime campaign already under the floor", liveCampaign(lifetime(100)), "2026-08-12", nil, "", false},
+		{"keeps the end of a lifetime campaign already under the floor", liveCampaign(lifetime(100)), "2026-08-16", nil, "", true},
+		{"adds an end to a continuous lifetime campaign under the floor", liveCampaign(lifetime(100), func(c *CampaignSettings) { c.RunEnd = nil }), "2026-08-31", ErrScheduleInvalid, "below LinkedIn's minimum", false},
 		{"a longer flight under the $10/day floor", liveCampaign(lifetime(500)), "2026-09-30", ErrScheduleInvalid, "below LinkedIn's minimum of $610 for a 61-day flight", false},
 
 		{"not a date", liveCampaign(), "31/08/2026", ErrScheduleInvalid, "is not a YYYY-MM-DD date", false},
@@ -98,6 +103,7 @@ func TestPrepareScheduleUpdate(t *testing.T) {
 		{"status unreported", liveCampaign(func(c *CampaignSettings) { c.Status = nil }), "2026-08-31", ErrScheduleUnwritable, "did not report the campaign's status", false},
 		{"start unreported", liveCampaign(func(c *CampaignSettings) { c.RunStart = nil }), "2026-08-31", ErrScheduleUnwritable, "did not report the campaign's start", false},
 		{"group unreported", liveCampaign(func(c *CampaignSettings) { c.CampaignGroupID = "" }), "2026-08-31", ErrScheduleUnwritable, "did not report the campaign's group", false},
+		{"no budget reported", liveCampaign(func(c *CampaignSettings) { c.DailyBudgetMicros = nil }), "2026-08-31", ErrScheduleUnwritable, "reported no budget", false},
 		{"budget unreadable", liveCampaign(func(c *CampaignSettings) { c.BudgetUnparseable = true }), "2026-08-31", ErrScheduleUnwritable, "could not read", false},
 		// A total plus a daily budget runs only on a continuous schedule (LinkedIn, Lifetime Pacing).
 		{"daily-capped lifetime", liveCampaign(lifetime(1000), func(c *CampaignSettings) {
@@ -141,6 +147,7 @@ type scheduleAPI struct {
 	groupStatus    int
 	campaignStatus int
 	campaigns      string
+	noName         bool
 	seen           []scheduleRequest
 }
 
@@ -169,7 +176,11 @@ func (a *scheduleAPI) start(t *testing.T) string {
 				if a.groupEnd != nil {
 					end = fmt.Sprintf(`,"end":%d`, *a.groupEnd)
 				}
-				_, _ = fmt.Fprintf(w, `{"id":555,"name":"Events | KubeCon 2026 | cncf | b-1","runSchedule":{"start":1785542400000%s}}`, end)
+				name := `"name":"Events | KubeCon 2026 | cncf | b-1",`
+				if a.noName {
+					name = ""
+				}
+				_, _ = fmt.Fprintf(w, `{"id":555,%s"runSchedule":{"start":1785542400000%s}}`, name, end)
 				return
 			}
 			if a.groupStatus != 0 {
@@ -415,5 +426,41 @@ func TestUpdateCampaignEndDate_RefusesBeforeAnyRequest(t *testing.T) {
 				t.Fatalf("%d request(s) sent", n)
 			}
 		})
+	}
+}
+
+// Group widening is refused, before any write, for a campaign with no end of its own (its group's
+// end is what stops it, so widening first would extend its flight before its end is set) and for a
+// group LinkedIn reports without a name (the event's lock cannot be taken).
+func TestUpdateCampaignEndDate_RefusesUnsafeWidening(t *testing.T) {
+	continuous := liveCampaign(func(c *CampaignSettings) { c.RunEnd = nil })
+	for name, tc := range map[string]struct {
+		api      *scheduleAPI
+		c        *CampaignSettings
+		wantText string
+	}{
+		"continuous campaign, group ends earlier": {&scheduleAPI{groupEnd: ptrI64(eod(2026, 8, 16))}, continuous, "no end date of its own"},
+		"group reported without a name":           {&scheduleAPI{groupEnd: ptrI64(eod(2026, 8, 16)), noName: true}, liveCampaign(), "did not report the campaign group 555's name"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := tc.api.client(t).UpdateCampaignEndDate(context.Background(), tc.c, "2026-08-31")
+			if !errors.Is(err, ErrScheduleUnwritable) {
+				t.Fatalf("err = %v, want ErrScheduleUnwritable", err)
+			}
+			if reason, _ := ScheduleUpdateReason(err); !strings.Contains(reason, tc.wantText) {
+				t.Errorf("reason = %q, want %q", reason, tc.wantText)
+			}
+			if w := append(tc.api.writes(groupWrite), tc.api.writes(campaignWrite)...); len(w) != 0 {
+				t.Fatalf("a refusal wrote: %+v", w)
+			}
+		})
+	}
+	// Within the group's end, a continuous campaign may be given one: nothing is widened.
+	api := &scheduleAPI{groupEnd: ptrI64(eod(2026, 8, 31))}
+	if _, err := api.client(t).UpdateCampaignEndDate(context.Background(), continuous, "2026-08-20"); err != nil {
+		t.Fatalf("an end within the group was refused: %v", err)
+	}
+	if len(api.writes(groupWrite)) != 0 || len(api.writes(campaignWrite)) != 1 {
+		t.Fatalf("writes = %+v", api.requests())
 	}
 }
