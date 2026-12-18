@@ -12,7 +12,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
 
-const redditAudienceDimensionsWant = "dimensions must be 1 to 3 distinct values from: community, country, dma, gender, interest, placement, region"
+const redditAudienceDimensionsWant = "dimensions must be 1 to 3 distinct values from: community, country, gender (and dma, interest, placement, region where this deployment enables them)"
 
 // A malformed `dimensions` list is one fixed 400, before the dimension gate, any credential lookup
 // or any read.

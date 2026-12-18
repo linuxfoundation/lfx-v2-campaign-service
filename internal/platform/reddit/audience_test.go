@@ -388,7 +388,7 @@ func TestGetAudienceInsights_BoundsConcurrency(t *testing.T) {
 	if got := s.maxIn.Load(); got > reportBreakdownConcurrency || got < 2 {
 		t.Errorf("max in flight = %d, want 2..%d", got, reportBreakdownConcurrency)
 	}
-	if n := len(s.requests()); n != MaxReportCampaigns*len(DefaultAudienceDimensions) {
+	if n := len(s.requests()); n != MaxReportCampaigns*len(defaultAudienceDimensions) {
 		t.Errorf("requests = %d", n)
 	}
 }

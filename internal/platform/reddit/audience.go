@@ -43,9 +43,10 @@ const MaxAudienceDimensions = 3
 // at the cap could never get all its slots and would always fail (503) after waiting.
 var _ = [reportBudgetInsights - MaxAudienceDimensions*MaxReportCampaigns]struct{}{}
 
-// DefaultAudienceDimensions is the read's dimension set when the caller names none: gender,
+// defaultAudienceDimensions is the read's dimension set when the caller names none: gender,
 // country, community, in that order — the read's original, and still its default, response.
-var DefaultAudienceDimensions = []string{AudienceDimensionGender, AudienceDimensionCountry, AudienceDimensionCommunity}
+// Unexported, so no importer can change the default for every later read.
+var defaultAudienceDimensions = []string{AudienceDimensionGender, AudienceDimensionCountry, AudienceDimensionCommunity}
 
 // ErrAudienceDimensionsInvalid marks an audience read refused locally because its dimension list
 // is empty, too long, repeats a dimension or names one this client does not map. The service
@@ -107,12 +108,12 @@ var audienceBreakdowns = map[string]reportBreakdown{
 }
 
 // audienceBreakdownsFor maps the requested dimension tokens onto their breakdowns, in request
-// order. No dimensions means DefaultAudienceDimensions. An empty-but-present list cannot be told
+// order. No dimensions means defaultAudienceDimensions. An empty-but-present list cannot be told
 // apart from none here, so the service refuses it first; a repeated or unknown token, or more than
 // MaxAudienceDimensions, is ErrAudienceDimensionsInvalid.
 func audienceBreakdownsFor(dimensions []string) ([]reportBreakdown, error) {
 	if len(dimensions) == 0 {
-		dimensions = DefaultAudienceDimensions
+		dimensions = defaultAudienceDimensions
 	}
 	if len(dimensions) > MaxAudienceDimensions {
 		return nil, fmt.Errorf("%d dimensions (at most %d): %w", len(dimensions), MaxAudienceDimensions, ErrAudienceDimensionsInvalid)
@@ -155,7 +156,7 @@ type AudienceInsights struct {
 // GetAudienceInsights reads the requested report breakdowns over window, across the campaigns
 // named by campaignIDs on this client's bound ad account — NOT the whole account. dimensions are
 // the breakdowns' tokens (AudienceDimension*), 1 to MaxAudienceDimensions distinct, and the
-// buckets come back grouped by dimension in that order; none means DefaultAudienceDimensions
+// buckets come back grouped by dimension in that order; none means defaultAudienceDimensions
 // (GENDER, COUNTRY, COMMUNITY).
 //
 // Every request, refusal and guard is the shared broken-down read's (report_breakdown.go: one

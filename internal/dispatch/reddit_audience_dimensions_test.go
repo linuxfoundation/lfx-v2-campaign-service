@@ -11,6 +11,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
@@ -111,6 +112,36 @@ func TestRedditReportKey_VariantAndOrderMatter(t *testing.T) {
 	} {
 		if other == base {
 			t.Errorf("%s: key equals the default audience key", name)
+		}
+	}
+}
+
+// The dispatcher hands the model's dimension tokens to the Reddit client unchanged, so the two
+// vocabularies must be the same strings, and the model's default must be the client's default
+// order (gender, country, community).
+func TestRedditAudienceDimensionVocabulariesMatch(t *testing.T) {
+	pairs := map[string]string{
+		model.RedditAudienceDimensionGender:    reddit.AudienceDimensionGender,
+		model.RedditAudienceDimensionCountry:   reddit.AudienceDimensionCountry,
+		model.RedditAudienceDimensionCommunity: reddit.AudienceDimensionCommunity,
+		model.RedditAudienceDimensionPlacement: reddit.AudienceDimensionPlacement,
+		model.RedditAudienceDimensionRegion:    reddit.AudienceDimensionRegion,
+		model.RedditAudienceDimensionDMA:       reddit.AudienceDimensionDMA,
+		model.RedditAudienceDimensionInterest:  reddit.AudienceDimensionInterest,
+	}
+	for m, r := range pairs {
+		if m != r {
+			t.Errorf("model dimension %q != reddit dimension %q", m, r)
+		}
+	}
+	want := []string{reddit.AudienceDimensionGender, reddit.AudienceDimensionCountry, reddit.AudienceDimensionCommunity}
+	got := model.RedditAudienceDefaultDimensions()
+	if len(got) != len(want) {
+		t.Fatalf("default = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("default = %v, want %v", got, want)
 		}
 	}
 }

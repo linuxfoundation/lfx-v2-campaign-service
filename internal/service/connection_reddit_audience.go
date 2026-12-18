@@ -5,11 +5,13 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 )
 
 // redditAdsAudienceInsights is the Reddit audience read's descriptor for the shared
@@ -73,19 +75,28 @@ var redditAudienceDimensions = map[string]bool{
 	model.RedditAudienceDimensionInterest:  true,
 }
 
-// maxRedditAudienceDimensions caps the dimensions one read names: with the read's 8-campaign cap,
-// 3 × 8 = 24 reports, the Reddit reporting budget's insight allowance (reddit.MaxAudienceDimensions).
-const maxRedditAudienceDimensions = 3
+// maxRedditAudienceDimensions caps the dimensions one read names. It IS the Reddit client's cap,
+// which a compile-time check holds to the reporting budget's insight allowance (3 × 8 = 24).
+const maxRedditAudienceDimensions = reddit.MaxAudienceDimensions
 
 // redditAudienceDimensionsMessage is the fixed 400 text for any malformed dimension list, derived
-// from the map so it can never advertise a dimension the map does not hold.
+// from the map and the cap so it can never advertise a dimension the map does not hold or a count
+// the client refuses. The four flag-gated dimensions (model.IsRedditAudienceExtraDimension, the
+// rule the dispatcher's gate applies) are named apart, as available only where the deployment
+// enables them, so a caller is never pointed at a value the next check refuses by default.
 var redditAudienceDimensionsMessage = func() string {
-	names := make([]string, 0, len(redditAudienceDimensions))
+	var core, extra []string
 	for d := range redditAudienceDimensions {
-		names = append(names, d)
+		if model.IsRedditAudienceExtraDimension(d) {
+			extra = append(extra, d)
+		} else {
+			core = append(core, d)
+		}
 	}
-	sort.Strings(names)
-	return "dimensions must be 1 to 3 distinct values from: " + strings.Join(names, ", ")
+	sort.Strings(core)
+	sort.Strings(extra)
+	return fmt.Sprintf("dimensions must be 1 to %d distinct values from: %s (and %s where this deployment enables them)",
+		maxRedditAudienceDimensions, strings.Join(core, ", "), strings.Join(extra, ", "))
 }()
 
 // resolveRedditAudienceDimensions validates the optional dimension list. nil (the parameter
