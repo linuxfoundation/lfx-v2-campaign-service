@@ -917,6 +917,10 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// audience. It inherits the briefs match and the campaign_manager rule (its segment facets
 		// are ops-gated in the service); this row fails if a narrowing drops it.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/targeting", true},
+		// The LinkedIn end-date update (#873, update-campaign-schedule) moves a live campaign's end,
+		// and with it how long it spends. It inherits the briefs match and the campaign_manager rule;
+		// this row fails if a narrowing drops it.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/schedule", true},
 		// add-negative-keywords (LFXV2-2665) is the fourth spend-affecting campaign mutation in
 		// this set, and the same shape again: it inherits the briefs match and the campaign_manager
 		// rule rather than adding its own, and this row is what fails if a narrowing drops it.

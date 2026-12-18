@@ -6290,6 +6290,19 @@ sentence), resolves the connection, checks the account and status LinkedIn repor
 labels kept; `targetingProfile`, `targetingProfiles` and `jobFunctions` dropped since a custom
 targeting leaves them unread; other keys untouched), which the service persists.
 
+**LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes
+`LinkedInDispatcher` a `service.ScheduleWriter`. `WriteSchedule` refuses (400, `scheduleRefusalError`
+wrapping `domain.ErrScheduleRejected`) while `LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED` is not exactly
+`"true"`, then applies the bid lever's row guards (provenance; adopted or an unaddressable stored id →
+`ErrScheduleUnwritable`, 409), checks the end date's shape (`linkedin.ValidateScheduleEndDate`, 400),
+resolves the connection, reads the campaign (`GetCampaignSettings`) and its account, and calls
+`UpdateCampaignEndDate`. Errors are classified in order: `ErrScheduleGroupNotCovered` (the campaign was
+not written, so never unconfirmed: the generic 503 "not modified"), unconfirmed →
+`unconfirmedScheduleWriteError`, `linkedin.ErrScheduleUnwritable` → 409 and `ErrScheduleInvalid` or
+LinkedIn's definite 400/422 → 400, each with the platform package's sentence. On success
+`campaign.EndDate` and the snapshot's `endDate` (other keys untouched; a non-object snapshot left
+alone) record the new end, which the service persists.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has

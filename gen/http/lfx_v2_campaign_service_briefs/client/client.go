@@ -118,6 +118,10 @@ type Client struct {
 	// update-campaign-targeting endpoint.
 	UpdateCampaignTargetingDoer goahttp.Doer
 
+	// UpdateCampaignSchedule Doer is the HTTP client used to make requests to the
+	// update-campaign-schedule endpoint.
+	UpdateCampaignScheduleDoer goahttp.Doer
+
 	// ApplyKeywordActions Doer is the HTTP client used to make requests to the
 	// apply-keyword-actions endpoint.
 	ApplyKeywordActionsDoer goahttp.Doer
@@ -267,6 +271,7 @@ func NewClient(
 		UpdateCampaignBudgetDoer:       doer,
 		UpdateCampaignBidDoer:          doer,
 		UpdateCampaignTargetingDoer:    doer,
+		UpdateCampaignScheduleDoer:     doer,
 		ApplyKeywordActionsDoer:        doer,
 		AddNegativeKeywordsDoer:        doer,
 		GetKeywordTargetingDoer:        doer,
@@ -896,6 +901,30 @@ func (c *Client) UpdateCampaignTargeting() goa.Endpoint {
 		resp, err := c.UpdateCampaignTargetingDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateCampaignSchedule returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-campaign-schedule server.
+func (c *Client) UpdateCampaignSchedule() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateCampaignScheduleRequest(c.encoder)
+		decodeResponse = DecodeUpdateCampaignScheduleResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateCampaignScheduleRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateCampaignScheduleDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-campaign-schedule", err)
 		}
 		return decodeResponse(resp)
 	}

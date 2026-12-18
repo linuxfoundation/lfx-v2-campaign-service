@@ -422,6 +422,20 @@ type TargetingWriter interface {
 	WriteTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.TargetingChange) error
 }
 
+// ScheduleWriter is an OPTIONAL dispatcher capability (#873): change an existing campaign's END DATE
+// ON THE AD PLATFORM. Type-asserted like TargetingWriter, so a dispatcher without it yields
+// ErrScheduleUnsupported -> 400. LinkedIn alone implements it.
+//
+// BidWriter's rules apply: confirm before persisting, never report an unconfirmed write as
+// success, and enforce the account-identity invariant before the write.
+type ScheduleWriter interface {
+	// WriteSchedule changes the campaign's end date on the platform. Returns nil ONLY when the
+	// platform confirmed it (or already ended there). The adapter MAY update campaign.EndDate and
+	// campaign.ConfigSnapshot to record it; the caller persists them on nil, and drops them on any
+	// error.
+	WriteSchedule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.ScheduleChange) error
+}
+
 // AccountLister is an OPTIONAL dispatcher capability: enumerate accessible ad accounts for a
 // project's stored, encrypted connection. Not every platform's dispatcher implements it, so —
 // like StatusToggler and MetricsReader — the orchestrator type-asserts for it rather than
@@ -947,6 +961,15 @@ var (
 	// change. A permanent request fault, answered 400.
 	ErrTargetingRejected = domain.ErrTargetingRejected
 
+	// ErrScheduleUnsupported: the campaign's platform has no schedule-write capability wired.
+	ErrScheduleUnsupported = domain.ErrScheduleUnsupported
+	// ErrScheduleUnwritable: the end date cannot be changed through this service; the platform
+	// confirmed NO change.
+	ErrScheduleUnwritable = domain.ErrScheduleUnwritable
+	// ErrScheduleRejected: the requested end date was refused and the platform confirmed NO
+	// change. A permanent request fault, answered 400.
+	ErrScheduleRejected = domain.ErrScheduleRejected
+
 	// ErrAccountsUnsupported: the platform has no account-listing capability wired.
 	ErrAccountsUnsupported = domain.ErrAccountsUnsupported
 
@@ -1132,6 +1155,7 @@ const (
 	opWriteBudget                = "write_budget"
 	opWriteBid                   = "write_bid"
 	opWriteTargeting             = "write_targeting"
+	opWriteSchedule              = "write_schedule"
 	opListAccounts               = "list_accounts"
 	opListAccountCampaignMetrics = "list_account_campaign_metrics"
 	opSearchEmails               = "search_emails"
@@ -3518,6 +3542,29 @@ func (o *Orchestrator) WriteCampaignTargeting(ctx context.Context, projectID str
 	start := time.Now()
 	werr := writer.WriteTargeting(callCtx, projectID, platform, campaign, change)
 	o.recordUpstream(ctx, platform, opWriteTargeting, start, werr)
+	return werr
+}
+
+// WriteCampaignSchedule changes an already-created campaign's end date on its ad platform (#873).
+// WriteCampaignTargeting's twin: the same pre-platform guard, call timeout and confirm-then-persist
+// split, with the schedule sentinels.
+func (o *Orchestrator) WriteCampaignSchedule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.ScheduleChange) error {
+	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
+		return ErrCampaignNotProvisioned
+	}
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return fmt.Errorf("%w: no dispatcher registered for platform %s", ErrScheduleUnsupported, platform)
+	}
+	writer, ok := d.(ScheduleWriter)
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrScheduleUnsupported, platform)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, bidWriteCallTimeout)
+	defer cancel()
+	start := time.Now()
+	werr := writer.WriteSchedule(callCtx, projectID, platform, campaign, change)
+	o.recordUpstream(ctx, platform, opWriteSchedule, start, werr)
 	return werr
 }
 

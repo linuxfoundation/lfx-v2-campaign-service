@@ -139,6 +139,15 @@ type UpdateCampaignTargetingRequestBody struct {
 	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
 }
 
+// UpdateCampaignScheduleRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP request body.
+type UpdateCampaignScheduleRequestBody struct {
+	// The new end date, YYYY-MM-DD; the campaign runs through the end of that day,
+	// UTC
+	EndDate *string `form:"end_date,omitempty" json:"end_date,omitempty" xml:"end_date,omitempty"`
+}
+
 // ApplyKeywordActionsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "apply-keyword-actions" endpoint
 // HTTP request body.
@@ -1443,6 +1452,91 @@ type UpdateCampaignBidResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "update-campaign-targeting"
 // endpoint HTTP response body.
 type UpdateCampaignTargetingResponseBody struct {
+	// Campaign UUID
+	ID string `form:"id" json:"id" xml:"id"`
+	// Owning project
+	ProjectID string `form:"project_id" json:"project_id" xml:"project_id"`
+	// Parent brief
+	BriefID string `form:"brief_id" json:"brief_id" xml:"brief_id"`
+	// Channel
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// ID returned by the ad platform
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Campaign name
+	CampaignName string `form:"campaign_name" json:"campaign_name" xml:"campaign_name"`
+	// Campaign status
+	Status string `form:"status" json:"status" xml:"status"`
+	// Which campaign this is among the brief's campaigns on the same platform and
+	// channel: 1 for the first, 2 for one created on top of it with new_version,
+	// and so on. Unrelated to version.
+	SlotVersion int `form:"slot_version" json:"slot_version" xml:"slot_version"`
+	// The platform's campaign type this campaign is: the Google channel (search,
+	// demand-gen, performance-max, video, display), `default` on every other
+	// platform. With platform and slot_version it identifies the campaign among
+	// the brief's campaigns.
+	Variant *string `form:"variant,omitempty" json:"variant,omitempty" xml:"variant,omitempty"`
+	// The funnel stage the campaign was created to serve (top, mid or lower), set
+	// when it was created and never changed. ABSENT on a campaign created without
+	// one, created before the field existed, or adopted.
+	FunnelStage *string `form:"funnel_stage,omitempty" json:"funnel_stage,omitempty" xml:"funnel_stage,omitempty"`
+	// The tactic the campaign was created with, set when it was created and never
+	// changed. ABSENT on a campaign created without one, created before the field
+	// existed, or adopted.
+	Tactic *string `form:"tactic,omitempty" json:"tactic,omitempty" xml:"tactic,omitempty"`
+	// When this service recorded the campaign (its claim), RFC 3339.
+	CreatedAt *string `form:"created_at,omitempty" json:"created_at,omitempty" xml:"created_at,omitempty"`
+	// How the campaign was CREATED to bid, as its dispatch config asked
+	// (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft
+	// Advertising create carrying the legacy `microsoftConfig.cpcBid` with no
+	// `bidding` object is recorded as `manual` (that bid is a manual starting
+	// bid), so this does not always echo an explicit `bidding.strategy`:
+	// `automatic` (the default — the platform sets every bid) or `manual` (a
+	// manual max cost-per-click bid the update-campaign-bid endpoint can change).
+	// A record of the request, not an observation: an operator may switch the
+	// strategy in the ad platform afterwards. ABSENT when not recorded — a
+	// campaign created before this field existed, an adopted campaign, or a Google
+	// Ads or email campaign — never read as `automatic`.
+	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
+	// The manual max cost-per-click bid this service most recently set, in the
+	// currency the provider expects: the ad account's own currency for Microsoft
+	// Advertising, Meta, Reddit and X (NOT USD), and for LinkedIn USD on a bid set
+	// at create and the campaign's own (ad account's) currency on one set by
+	// update-campaign-bid (#821): the starting bid of a campaign created with
+	// manual bidding, then whatever update-campaign-bid set. A request the
+	// platform confirmed, never an observation — a bid changed in the platform's
+	// own UI is not reflected. ABSENT when this service never set one.
+	MaxCpcBid *float64 `form:"max_cpc_bid,omitempty" json:"max_cpc_bid,omitempty" xml:"max_cpc_bid,omitempty"`
+	// The budget this service most recently set on the campaign, in WHOLE units of
+	// the currency the platform budgets in: the ad account's own currency for
+	// Google Ads, Meta, Microsoft Advertising and X (NOT USD), and USD for
+	// LinkedIn and Reddit. It is the budget the create sent, then whatever
+	// update-campaign-budget set. A request, never an observation: a budget
+	// changed in the platform's own UI is not reflected (read the campaign's
+	// settings for that). ABSENT when none is recorded — an email campaign, an
+	// adopted campaign whose budget this service has not set since, a create that
+	// sent no budget, or one too large for the column. Its pacing is `budget_type`.
+	BudgetAmount *float64 `form:"budget_amount,omitempty" json:"budget_amount,omitempty" xml:"budget_amount,omitempty"`
+	// How `budget_amount` is paced: `daily` is per day, `lifetime` is for the
+	// whole flight. Present exactly when `budget_amount` is.
+	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
+	// Read-only. true when the campaign was ADOPTED (bound to this brief from an
+	// existing campaign on the ad platform by adopt-campaign) rather than created
+	// by this service. An adopted campaign records none of its serving children,
+	// so toggle-campaign-status refuses to resume it (409 with
+	// reason=campaign_adopted) and it is resumed in the ad platform's own UI;
+	// pausing it is supported. ABSENT on every other campaign — and also on a
+	// campaign adopted before this flag existed on any platform but LinkedIn, so
+	// absent means "not recorded as adopted", not a guarantee that resume will
+	// succeed.
+	Adopted *bool `form:"adopted,omitempty" json:"adopted,omitempty" xml:"adopted,omitempty"`
+	// Optimistic-concurrency version
+	Version int64 `form:"version" json:"version" xml:"version"`
+}
+
+// UpdateCampaignScheduleResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body.
+type UpdateCampaignScheduleResponseBody struct {
 	// Campaign UUID
 	ID string `form:"id" json:"id" xml:"id"`
 	// Owning project
@@ -4291,6 +4385,129 @@ type UpdateCampaignTargetingPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "update-campaign-targeting"
 // endpoint HTTP response body for the "Unauthorized" error.
 type UpdateCampaignTargetingUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignScheduleBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "BadRequest" error.
+type UpdateCampaignScheduleBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignScheduleConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "Conflict" error.
+type UpdateCampaignScheduleConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateCampaignScheduleServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type UpdateCampaignScheduleServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignScheduleIndexPendingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "IndexPending" error.
+type UpdateCampaignScheduleIndexPendingResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignScheduleIndexRejectedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "IndexRejected" error.
+type UpdateCampaignScheduleIndexRejectedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// The brief or campaign the write addressed; for a create, the new id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The resource's version after the write, the value a success ETag would
+	// carry. Absent for a delete.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+}
+
+// UpdateCampaignScheduleInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "InternalServerError" error.
+type UpdateCampaignScheduleInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignScheduleNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "NotFound" error.
+type UpdateCampaignScheduleNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignSchedulePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type UpdateCampaignSchedulePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignSchedulePreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "PreconditionFailed" error.
+type UpdateCampaignSchedulePreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignSchedulePreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "PreconditionRequired" error.
+type UpdateCampaignSchedulePreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateCampaignScheduleUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
+// HTTP response body for the "Unauthorized" error.
+type UpdateCampaignScheduleUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -8944,6 +9161,33 @@ func NewUpdateCampaignTargetingResponseBody(res *lfxv2campaignservicebriefs.Camp
 	return body
 }
 
+// NewUpdateCampaignScheduleResponseBody builds the HTTP response body from the
+// result of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleResponseBody(res *lfxv2campaignservicebriefs.Campaign) *UpdateCampaignScheduleResponseBody {
+	body := &UpdateCampaignScheduleResponseBody{
+		ID:                 res.ID,
+		ProjectID:          res.ProjectID,
+		BriefID:            res.BriefID,
+		Platform:           res.Platform,
+		PlatformCampaignID: res.PlatformCampaignID,
+		CampaignName:       res.CampaignName,
+		Status:             res.Status,
+		SlotVersion:        res.SlotVersion,
+		Variant:            res.Variant,
+		FunnelStage:        res.FunnelStage,
+		Tactic:             res.Tactic,
+		CreatedAt:          res.CreatedAt,
+		BiddingStrategy:    res.BiddingStrategy,
+		MaxCpcBid:          res.MaxCpcBid,
+		BudgetAmount:       res.BudgetAmount,
+		BudgetType:         res.BudgetType,
+		Adopted:            res.Adopted,
+		Version:            res.Version,
+	}
+	return body
+}
+
 // NewApplyKeywordActionsResponseBody builds the HTTP response body from the
 // result of the "apply-keyword-actions" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -11941,6 +12185,132 @@ func NewUpdateCampaignTargetingUnauthorizedResponseBody(res *lfxv2campaignservic
 	return body
 }
 
+// NewUpdateCampaignScheduleBadRequestResponseBody builds the HTTP response
+// body from the result of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *UpdateCampaignScheduleBadRequestResponseBody {
+	body := &UpdateCampaignScheduleBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleConflictResponseBody builds the HTTP response body
+// from the result of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *UpdateCampaignScheduleConflictResponseBody {
+	body := &UpdateCampaignScheduleConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "update-campaign-schedule" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *UpdateCampaignScheduleServiceUnavailableResponseBody {
+	body := &UpdateCampaignScheduleServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleIndexPendingResponseBody builds the HTTP response
+// body from the result of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleIndexPendingResponseBody(res *lfxv2campaignservicebriefs.IndexPendingError) *UpdateCampaignScheduleIndexPendingResponseBody {
+	body := &UpdateCampaignScheduleIndexPendingResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleIndexRejectedResponseBody builds the HTTP response
+// body from the result of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleIndexRejectedResponseBody(res *lfxv2campaignservicebriefs.IndexRejectedError) *UpdateCampaignScheduleIndexRejectedResponseBody {
+	body := &UpdateCampaignScheduleIndexRejectedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		ID:      res.ID,
+		Version: res.Version,
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "update-campaign-schedule" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *UpdateCampaignScheduleInternalServerErrorResponseBody {
+	body := &UpdateCampaignScheduleInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleNotFoundResponseBody builds the HTTP response body
+// from the result of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *UpdateCampaignScheduleNotFoundResponseBody {
+	body := &UpdateCampaignScheduleNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignSchedulePayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "update-campaign-schedule" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignSchedulePayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *UpdateCampaignSchedulePayloadTooLargeResponseBody {
+	body := &UpdateCampaignSchedulePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignSchedulePreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "update-campaign-schedule" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignSchedulePreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *UpdateCampaignSchedulePreconditionFailedResponseBody {
+	body := &UpdateCampaignSchedulePreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignSchedulePreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "update-campaign-schedule" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignSchedulePreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *UpdateCampaignSchedulePreconditionRequiredResponseBody {
+	body := &UpdateCampaignSchedulePreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateCampaignScheduleUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "update-campaign-schedule" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateCampaignScheduleUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *UpdateCampaignScheduleUnauthorizedResponseBody {
+	body := &UpdateCampaignScheduleUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewApplyKeywordActionsBadRequestResponseBody builds the HTTP response body
 // from the result of the "apply-keyword-actions" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -14453,6 +14823,22 @@ func NewUpdateCampaignTargetingPayload(body *UpdateCampaignTargetingRequestBody,
 	return v
 }
 
+// NewUpdateCampaignSchedulePayload builds a lfx-v2-campaign-service-briefs
+// service update-campaign-schedule endpoint payload.
+func NewUpdateCampaignSchedulePayload(body *UpdateCampaignScheduleRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload {
+	v := &lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload{
+		EndDate: *body.EndDate,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+	v.XSync = xSync
+
+	return v
+}
+
 // NewApplyKeywordActionsPayload builds a lfx-v2-campaign-service-briefs
 // service apply-keyword-actions endpoint payload.
 func NewApplyKeywordActionsPayload(body *ApplyKeywordActionsRequestBody, projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ApplyKeywordActionsPayload {
@@ -15097,6 +15483,18 @@ func ValidateUpdateCampaignTargetingRequestBody(body *UpdateCampaignTargetingReq
 	}
 	for _, e := range body.GeoTargets {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.geo_targets[*]", e, "^urn:li:geo:[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// ValidateUpdateCampaignScheduleRequestBody runs the validations defined on
+// UpdateCampaignScheduleRequestBody
+func ValidateUpdateCampaignScheduleRequestBody(body *UpdateCampaignScheduleRequestBody) (err error) {
+	if body.EndDate == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("end_date", "body"))
+	}
+	if body.EndDate != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.end_date", *body.EndDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
 	}
 	return
 }
