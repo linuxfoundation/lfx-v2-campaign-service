@@ -199,7 +199,9 @@ func SlotNameSuffix(base string, slotVersion int) string {
 // finds-or-reuses a campaign by name; HubSpot clones an email under the same name. Microsoft and
 // Google fold the slot version into their name suffix (SlotNameSuffix) — on Google into the
 // budget and campaign names (and the Search ad group's), so its DUPLICATE_NAME budget reuse and
-// its adoptExisting lookup key on the slot's own names. Reddit and Meta (cs-3) put a "#<n>" slot
+// its adoptExisting lookup key on the slot's own names. A convention-named Google campaign (#786)
+// carries no suffix; the slot is in its identity label instead, and slot 2 composing slot 1's name
+// is refused before any write rather than bound to slot 1. Reddit and Meta (cs-3) put a "#<n>" slot
 // token in their name's Targeting segment from slot 2 on (SlotNameToken); neither binds a
 // campaign by name on the dispatch path (Reddit never looks one up, and Meta's by-name lookup is
 // gated off). LinkedIn and X (cs-4) carry the same token, and their by-name reuse lookups

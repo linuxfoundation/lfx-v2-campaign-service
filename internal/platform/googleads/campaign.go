@@ -127,6 +127,14 @@ type CampaignInput struct {
 	// place of the `LFX | <kind> | <project> | <event>` head. Each `|`-separated segment is cleaned by
 	// sanitizeNamePart, so the delimiter stays the convention's own and cannot be injected.
 	NameBase string
+	// IdentityLabel is the Google Ads label that names which brief, channel and slot a
+	// convention-named campaign belongs to (#786), `lfx:<brief-id>:<channel>:<slot>`, composed by
+	// the dispatcher. With it and a NameBase the campaign's own name is the caller's convention
+	// name UNCHANGED (8 segments, no suffix), and identity moves to the label: the create
+	// attaches it right after the campaign, and the pre-write check reads it to tell this brief
+	// and slot's earlier attempt from any other campaign holding the name (see
+	// campaign_identity.go). Without it every name keeps its suffix, exactly as before #786.
+	IdentityLabel string
 	// StageToken and Tactic, when non-empty, are a LABELLED campaign's funnel-stage token
 	// (ToFU, MoFU or BoFU — model.FunnelStage.NameToken) and tactic token (the model.Tactic
 	// slug, with content-promotion shortened to content-promo by the dispatcher).
@@ -1382,9 +1390,12 @@ func resourceID(resourceName string) string {
 // mutate. It exists as a type so the checks can have a second caller without being written
 // twice — see ValidateCampaignInput.
 type campaignPreflight struct {
-	amountMicros     int64
-	budgetName       string
-	campaignName     string
+	amountMicros int64
+	budgetName   string
+	campaignName string
+	// identity is how this create recognises its own earlier attempt (#786): the identity
+	// label and the pre-#786 campaign name, both empty on a create that has no label.
+	identity         campaignIdentity
 	finalURL         string
 	adGroupName      string
 	headlines        []string
@@ -1788,6 +1799,10 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 
 	budgetName := ComposeName(budgetKindFor(kind), in)
 	campaignName := ComposeName(kind, in)
+	identity, err := identityFor(kind, in)
+	if err != nil {
+		return nil, err
+	}
 	// utm_term on every final URL (#736) is this campaign's own name, as LinkedIn's is. Set
 	// before the ad and asset URLs below are built, which both read it from in.
 	in.utmTerm = utm.CampaignNameTerm(campaignName)
@@ -2128,6 +2143,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		amountMicros:              amountMicros,
 		budgetName:                budgetName,
 		campaignName:              campaignName,
+		identity:                  identity,
 		finalURL:                  finalURL,
 		adGroupName:               adGroupName,
 		headlines:                 ad.headlines,
@@ -2259,7 +2275,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// Before the first write: a campaign of this name already in the account means a retry
 	// of a create that got past the campaign step, and the budget create below would succeed
 	// and orphan a second budget (#540). See refuseIfCampaignExists.
-	if r, err := c.refuseIfCampaignExists(ctx, "search", campaignName, campaignNamePartial); err != nil {
+	r, err := c.refuseIfCampaignExists(ctx, "search", campaignName, pf.identity, campaignNamePartial)
+	if err != nil {
 		return r, err
 	}
 
@@ -2371,7 +2388,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		switch {
 		case isDuplicateCampaignNameErr(err):
-			return budgetPartial(), fmt.Errorf("google-ads campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — a prior attempt likely created it; verify in Google Ads before retrying: %w", campaignName, budgetID, err)
+			return budgetPartial(), fmt.Errorf("google-ads campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — %s: %w", campaignName, budgetID, duplicateCampaignNameHint(pf.identity), err)
 		case createOutcomeAmbiguous(err):
 			return budgetPartial(), fmt.Errorf("google-ads campaign creation UNCONFIRMED (budget %s in place; campaign %q may exist — verify in Google Ads before retrying): %w", budgetID, campaignName, err)
 		default:
@@ -2397,6 +2414,16 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	res := budgetPartial()
 	res.CampaignID = campaignID
 	res.Steps = steps
+
+	// The identity label (#786), first after the campaign: the step that makes a convention-named
+	// campaign recognisably this brief and slot's own. A failure returns the campaign as a partial
+	// with nothing else built on it. See labelCreatedCampaign.
+	if labelStep, labelErr := c.labelCreatedCampaign(ctx, "search", campaignResource, campaignID, pf.identity); labelErr != nil {
+		return res, labelErr
+	} else if labelStep != "" {
+		steps = append(steps, labelStep)
+		res.Steps = steps
+	}
 
 	// The campaign-level conversion goal (#436), first of the post-create steps so a failure
 	// leaves as little built on the campaign as possible. Same partial-result contract as geo.
@@ -2628,7 +2655,16 @@ func (c *Client) validateResourceKind(kind, resourceName string, requireNumericI
 // <suffix>` for a Search budget. The stage and tactic segments are left out, since the convention's
 // own funnel and targeting segments carry them. Keeping two channels of one brief apart is the
 // suffix's job (the dispatcher folds the channel into it), not the caller's text.
+//
+// With a NameBase AND an IdentityLabel (#786) the campaign's own name is the convention name alone:
+// LF Ads asked for exactly 8 segments, and identity no longer needs the name because the label
+// carries it. The budget and ad group names keep the suffix, so the budget-step retry key
+// (DUPLICATE_NAME and its reuse) is unchanged. legacyCampaignName is the name the same input
+// composed before #786, which the pre-write check still recognises.
 func ComposeName(kind string, in CampaignInput) string {
+	if isCampaignKind(kind) && in.IdentityLabel != "" && HasNameBase(in.NameBase) {
+		return strings.Join(nameBaseParts(in.NameBase), " | ")
+	}
 	parts := nameBaseParts(in.NameBase)
 	if len(parts) > 0 {
 		if !isCampaignKind(kind) {

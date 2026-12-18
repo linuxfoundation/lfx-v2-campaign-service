@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
 
 // ---------------------------------------------------------------------------
@@ -71,7 +73,7 @@ func isCampaignExistsBeforeCreateErr(err error) bool {
 //     released, so a later retry asks again. Proceeding instead would rebuild the orphan
 //     this check exists to prevent.
 //
-// Both reads are read-only GAQL searches. FindCampaignByName already fail-closes on every
+// The reads are read-only GAQL searches. FindCampaignByName already fail-closes on every
 // response it cannot verify, and it is the same lookup the dispatcher's adopt-on-create uses.
 // The dispatcher acts on a found campaign only when the caller opted into adoption. This
 // check never adopts: binding a brief to a campaign it did not ask for is the dispatcher's
@@ -79,9 +81,18 @@ func isCampaignExistsBeforeCreateErr(err error) bool {
 //
 // partial is the channel's own name-only partial. The result is built from it so the account,
 // names and steps match every other partial that channel returns.
-func (c *Client) refuseIfCampaignExists(ctx context.Context, channel, campaignName string, partial func() *CampaignResult) (*CampaignResult, error) {
-	campaignID, err := c.FindCampaignByName(ctx, campaignName)
+//
+// With an identity label (#786) the campaign of the name must also be this brief and slot's own
+// (findOwnCampaign): the pre-#786 suffixed name is looked up first, and a clean name held by
+// any other campaign is refused before any write, with a message naming it. The label itself is
+// created only after this create's campaign exists (labelCreatedCampaign).
+func (c *Client) refuseIfCampaignExists(ctx context.Context, channel, campaignName string, identity campaignIdentity, partial func() *CampaignResult) (*CampaignResult, error) {
+	campaignID, foundName, err := c.findOwnCampaign(ctx, channel, campaignName, identity)
 	if err != nil {
+		var refusal *domain.PreflightRefusal
+		if errors.As(err, &refusal) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("google-ads %s campaign creation not attempted: could not establish whether a campaign named %q already exists, and creating a budget without knowing would orphan it on a retry: %w", channel, campaignName, err)
 	}
 	if campaignID == "" {
@@ -94,6 +105,7 @@ func (c *Client) refuseIfCampaignExists(ctx context.Context, channel, campaignNa
 		}
 		return nil, nil
 	}
+	campaignName = foundName
 
 	settings, err := c.GetCampaignSettings(ctx, campaignID)
 	if err != nil {
@@ -114,6 +126,9 @@ func (c *Client) refuseIfCampaignExists(ctx context.Context, channel, campaignNa
 	}
 
 	r := partial()
+	// The name the existing campaign actually holds: the pre-#786 suffixed one when that is what
+	// was found.
+	r.CampaignName = campaignName
 	r.CampaignBudgetID = budgetID
 	r.Steps = append(r.Steps, fmt.Sprintf("Campaign already exists: %s on budget %s; no budget or campaign was created", campaignID, budgetID))
 	return r, &campaignExistsBeforeCreateError{channel: channel, campaignName: campaignName, campaignID: campaignID, budgetID: budgetID}

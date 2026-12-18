@@ -176,7 +176,8 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	// Before the first write: a campaign of this name already in the account means a retry
 	// of a create that got past the campaign step, and the budget create below would succeed
 	// and orphan a second budget (#540). See refuseIfCampaignExists.
-	if r, err := c.refuseIfCampaignExists(ctx, "display", campaignName, namePartial); err != nil {
+	r, err := c.refuseIfCampaignExists(ctx, "display", campaignName, pf.identity, namePartial)
+	if err != nil {
 		return r, err
 	}
 
@@ -255,7 +256,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	if err != nil {
 		switch {
 		case isDuplicateCampaignNameErr(err):
-			return budgetPartial(), fmt.Errorf("google-ads display campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — a prior attempt likely created it; verify in Google Ads before retrying: %w", campaignName, budgetID, err)
+			return budgetPartial(), fmt.Errorf("google-ads display campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — %s: %w", campaignName, budgetID, duplicateCampaignNameHint(pf.identity), err)
 		case createOutcomeAmbiguous(err):
 			return budgetPartial(), fmt.Errorf("google-ads display campaign creation UNCONFIRMED (budget %s in place; campaign %q may exist — verify in Google Ads before retrying): %w", budgetID, campaignName, err)
 		default:
@@ -275,6 +276,16 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	res.CampaignID = campaignID
 	res.GoogleAdsURL = "https://ads.google.com/aw/campaigns?ocid=" + c.account.CustomerID
 	res.Steps = steps
+
+	// The identity label (#786), first after the campaign: the step that makes a convention-named
+	// campaign recognisably this brief and slot's own. A failure returns the campaign as a partial
+	// with nothing else built on it. See labelCreatedCampaign.
+	if labelStep, labelErr := c.labelCreatedCampaign(ctx, "display", campaignResource, campaignID, pf.identity); labelErr != nil {
+		return res, labelErr
+	} else if labelStep != "" {
+		steps = append(steps, labelStep)
+		res.Steps = steps
+	}
 
 	// The campaign-level conversion goal (#436), first of the post-create steps so a failure
 	// leaves as little built on the campaign as possible. Same partial-result contract as geo.

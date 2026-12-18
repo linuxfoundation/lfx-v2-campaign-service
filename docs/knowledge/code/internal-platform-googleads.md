@@ -256,7 +256,8 @@ fail-closed logic mirrors the other clients' lookups (meta's `findCampaignByName
 result. It is the first one **exported** — the others are called only from inside their own
 create path; this one is exported because `GoogleAdsDispatcher.Dispatch` calls it before
 creating, to adopt a campaign that already carries the composed name rather than create a
-second paid one (LFXV2-3042).
+second paid one (LFXV2-3042). Since #786 a convention-named create adopts through
+`FindOwnCampaign` instead, which adds the identity-label check (below).
 
 Adoption is **opt-in** — `googleAdsConfig.adoptExisting`, default `false` — and the default
 is a correctness property, not a convenience. `ComposeName` is deterministic in
@@ -493,7 +494,34 @@ their kind (`<base> | <kind> | NameSuffix`) so the three stay distinct; the stag
 are left out, since the convention carries funnel and targeting. The dispatcher then passes the brief
 id's first 12 hex characters, `-<channel>` on every channel but Search, and `-<n>` on slot ≥2 as the
 suffix (`googleAdsNameSuffix`); `HasNameBase` is the one test both sides use for "a name was sent".
-Length refusals name `campaignName` as the field to shorten. NOTE: a non-shared
+Length refusals name `campaignName` as the field to shorten. Since #786 a convention-named
+campaign's OWN name is the base alone (8 segments, no suffix, so utm_term carries no tail either):
+the dispatcher also sends `IdentityLabel` = `lfx:<brief-id>:<channel>:<slot>` (only while
+`GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED` is `"true"`; without it the client composes the
+suffixed name and looks it up by name alone, as before #786, then refuses, by name alone and with
+no label call, a create whose bare `campaignName` is held by a live campaign: `cleanNameHeldError`,
+so turning the flag off never runs a second campaign beside a clean-named one), and identity moves to
+that Google Ads label (`campaign_identity.go`). The budget and ad group names keep the suffix. Before
+the first write `refuseIfCampaignExists` runs `findOwnCampaign`, which only reads: the pre-#786
+`<base> | <suffix>` name first (an older row's retry; ours when it carries no LFX label or this
+slot's), then the clean name, which is this attempt's own only when it carries this slot's label.
+Any other holder (no LFX label, or another brief's or slot's) is refused with an operator-safe
+`PreflightRefusal` naming the campaign id and the label an operator can attach if it is this brief's.
+A label row with no name fails the read rather than counting as "no label". The label is found or
+created (`labels:mutate`) and attached (`campaignLabels:mutate`, confirmed only by the exact
+`<campaign>~<label>` resource name) as the first step after the campaign; a failure there returns
+the campaign as a partial (`campaign_created_setup_incomplete`), whose row keeps the id for
+reconciliation, which needs no label. Nothing claims an unlabelled campaign of the clean name. The
+pre-#786 name still matches an unlabelled campaign, as before #786, and a `campaignName` whose last
+segment has a suffix shape (`legacySuffixShape`, or the full brief id `briefIDSuffixShape`) is refused so no clean name can equal another
+brief's legacy name. Ownership rests on the label name, so anyone with write access to the account
+could forge it; account users are trusted operators.
+adoptExisting uses the same lookup (`FindOwnCampaign`). REMOVED campaigns never match; whether
+Google counts them toward DUPLICATE_CAMPAIGN_NAME is unprobed, so that refusal on a labelled create
+says a removed campaign (or a concurrent same-name create) may hold the name and that the
+unattached budget accrues no spend (`duplicateCampaignNameHint`).
+A second slot or channel sent the same convention name is refused, not given a marker (#786; LF Ads'
+answer pending). Microsoft's `composeName` keeps its suffix for now. NOTE: a non-shared
 budget's name syncs to the campaign name once attached; Google does NOT document
 that the original budget name is then freed for reuse, so for at-most-once retries
 callers should pass a stable-per-logical-campaign `NameSuffix` (which makes the

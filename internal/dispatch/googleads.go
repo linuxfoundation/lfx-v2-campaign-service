@@ -251,9 +251,11 @@ const googleAdsShortIDLen = 12
 // googleAdsNameSuffix is the unique, deterministic tail of a Google campaign's names. With the
 // caller's convention name (googleads.HasNameBase, the same test ComposeName applies) it is the brief
 // id's first twelve hex characters, plus the channel for any channel but Search, so two channels of
-// one brief never share a campaign name whatever text the caller sent; without it, the full brief id,
+// one brief never share a budget name whatever text the caller sent; without it, the full brief id,
 // so every campaign named before #697 keeps its exact names. The slot version is folded in either way
-// (model.SlotNameSuffix).
+// (model.SlotNameSuffix). Since #786 a convention-named campaign's OWN name drops it (identity is the
+// label, googleAdsIdentityLabel), while its budget and ad groups keep it, and the client still looks
+// up the pre-#786 `<name> | <suffix>` so a retry of an older row finds its campaign.
 func googleAdsNameSuffix(campaignName, briefID, channel string, slotVersion int) string {
 	if !googleads.HasNameBase(campaignName) {
 		return model.SlotNameSuffix(briefID, slotVersion)
@@ -268,6 +270,24 @@ func googleAdsNameSuffix(campaignName, briefID, channel string, slotVersion int)
 		short += "-" + c
 	}
 	return model.SlotNameSuffix(short, slotVersion)
+}
+
+// googleAdsIdentityLabel is the Google Ads label naming a convention-named campaign's brief,
+// channel and slot (#786): `lfx:<brief-id>:<channel>:<slot>`, with the channel normalised as
+// Dispatch normalises it (absent means search) and the slot as model.NormalizeSlotVersion does.
+// "" without a convention name: legacy-named campaigns keep the brief id in their name and carry
+// no label. "" too while GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED is not "true": with no label the
+// client composes the suffixed `<campaignName> | <suffix>` name and looks it up by name alone,
+// exactly as before #786.
+func googleAdsIdentityLabel(campaignName, briefID, channel string, slotVersion int) string {
+	if !googleads.HasNameBase(campaignName) || !googleAdsCleanCampaignNamesEnabled() {
+		return ""
+	}
+	c := strings.ToLower(strings.TrimSpace(channel))
+	if c == "" {
+		c = googleAdsChannelSearch
+	}
+	return fmt.Sprintf("lfx:%s:%s:%d", briefID, c, model.NormalizeSlotVersion(slotVersion))
 }
 
 // googleAdsConfig is the per-platform campaign config the caller passes for Google Ads
@@ -301,9 +321,11 @@ type googleAdsConfig struct {
 	// CampaignName is the caller's name for the campaign in the marketing convention (#697),
 	// `Events | <event> | <region> | <objective> | <targeting> | <ad format> | <foundation> |
 	// <funnel>`, which self-serve composes and shows before Create. Optional: absent or blank keeps
-	// the `LFX | <kind> | <project> | <event>` names. The brief id is appended either way, so the
-	// names stay unique per account: the full id without a name, and with one its first 12 hex
-	// characters plus the channel off Search (see googleAdsNameSuffix).
+	// the `LFX | <kind> | <project> | <event>` names, which carry the full brief id. With one, the
+	// campaign is named exactly this (#786: 8 segments, no suffix) and carries the identity label
+	// googleAdsIdentityLabel instead; its budget and ad group names keep the short-id suffix
+	// (googleAdsNameSuffix). A name already held by a campaign that is not this brief and slot's
+	// own is refused before any write, so two campaigns of one event need names that differ.
 	CampaignName string `json:"campaignName"`
 	// Headlines/Descriptions are optional Responsive Search Ad copy overrides (GA-3b).
 	// Left nil/empty, the client composes deterministic placeholder copy from the
@@ -866,6 +888,13 @@ func googleAdsDisplayAudiencesEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayAudiencesEnabled) == "true"
 }
 
+// googleAdsCleanCampaignNamesEnabled reports whether this deployment opted in to #786's clean
+// campaign names with label identity (constants.EnvGoogleAdsCleanCampaignNamesEnabled). Only
+// the exact value "true" enables it; anything else keeps the suffixed names.
+func googleAdsCleanCampaignNamesEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled) == "true"
+}
+
 // googleAdsPMaxAudienceSignalEnabled reports whether this deployment opted in to
 // googleAdsConfig.performanceMaxAudienceSignal (#461). Read per call, like
 // googleAdsDemandGenAudienceEnabled, and a per-deployment opt-in like it; the client checks the
@@ -1282,6 +1311,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// never re-sent (isReusableCampaign), so a base edited between two attempts can only follow
 		// a create that failed cleanly, and at worst leaves that attempt's unused budget behind.
 		NameBase: cfg.CampaignName,
+		// The campaign's identity once its name is the convention name alone (#786): which brief,
+		// channel and slot it belongs to, as a Google Ads label. Composed from the brief and the
+		// claimed row's slot, never the request's text, so a retry composes the same label.
+		IdentityLabel: googleAdsIdentityLabel(cfg.CampaignName, brief.ID, cfg.Channel, model.DispatchSlotVersion(ctx)),
 		// The funnel-stage token and tactic of a LABELLED campaign, read from the claimed
 		// row's stored labels (model.DispatchLabels), never from the request: a retry of that
 		// row composes the same names, and an unlabelled (legacy) row composes the names it
@@ -1357,7 +1390,6 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	if err := client.ValidateCampaignInputKind(campaignKind, in); err != nil {
 		return nil, notCreated(err)
 	}
-	campaignName := googleads.ComposeName(campaignKind, in)
 	// Adoption is OPT-IN (see googleAdsConfig.AdoptExisting for why the default must be
 	// off). When asked for: ComposeName is deterministic in the brief (and in the request's
 	// campaignName, #697), so the caller is
@@ -1368,14 +1400,17 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	// customer), so the lookup never reduces an unverifiable response to a clean
 	// "not found".
 	if cfg.AdoptExisting {
-		adoptID, adoptErr := client.FindCampaignByName(ctx, campaignName)
+		// FindOwnCampaign is FindCampaignByName for a legacy name. For a convention name (#786) it
+		// finds this brief and slot's own campaign by its identity label (or its pre-#786
+		// suffixed name), and refuses a name held by any other campaign rather than adopt it.
+		adoptID, adoptName, adoptErr := client.FindOwnCampaign(ctx, campaignKind, in)
 		if adoptErr != nil {
 			// notCreated: nothing was created upstream, so the orchestrator releases the
-			// claim. FindCampaignByName already wraps with its own context.
+			// claim. FindOwnCampaign already wraps with its own context.
 			return nil, notCreated(adoptErr)
 		}
 		if adoptID != "" {
-			return campaignFromGoogleAdsAdoption(ctx, adoptID, campaignName, accountID, res.label, cfg), nil
+			return campaignFromGoogleAdsAdoption(ctx, adoptID, adoptName, accountID, res.label, cfg), nil
 		}
 	}
 	// The GA client's contract (mirrors reddit/meta/twitter): (nil, err) ONLY when

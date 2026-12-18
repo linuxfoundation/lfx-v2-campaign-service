@@ -6,6 +6,8 @@ package dispatch
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,8 +17,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // cs-2 of the multi-campaign-per-event plan: a second Google campaign on one slot, labelled by
@@ -43,6 +48,12 @@ type googleWire struct {
 	// budget and campaign, when set, answer those mutates instead of the default success.
 	budget   http.HandlerFunc
 	campaign http.HandlerFunc
+
+	// labelNames are the identity labels created (labels:mutate) and labelAttaches the campaigns
+	// they were attached to (campaignLabels:mutate), #786. attach, when set, answers the attach.
+	labelNames    []string
+	labelAttaches []string
+	attach        http.HandlerFunc
 }
 
 func createNameFrom(body []byte) string {
@@ -121,6 +132,35 @@ func (g *googleWire) dispatcher(t *testing.T) *GoogleAdsDispatcher {
 				return
 			}
 			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/campaigns/`+strconv.Itoa(id)+`"}]}`)
+		case strings.HasSuffix(r.URL.Path, "/campaignLabels:mutate"):
+			var req struct {
+				Operations []struct {
+					Create struct {
+						Campaign string `json:"campaign"`
+					} `json:"create"`
+				} `json:"operations"`
+			}
+			_ = json.Unmarshal(body, &req)
+			g.mu.Lock()
+			for _, op := range req.Operations {
+				g.labelAttaches = append(g.labelAttaches, op.Create.Campaign)
+			}
+			h := g.attach
+			g.mu.Unlock()
+			if h != nil {
+				h(w, r)
+				return
+			}
+			campaign := ""
+			if len(req.Operations) > 0 {
+				campaign = req.Operations[0].Create.Campaign[strings.LastIndex(req.Operations[0].Create.Campaign, "/")+1:]
+			}
+			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/campaignLabels/`+campaign+`~77"}]}`)
+		case strings.HasSuffix(r.URL.Path, "/labels:mutate"):
+			g.mu.Lock()
+			g.labelNames = append(g.labelNames, createNameFrom(body))
+			g.mu.Unlock()
+			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/labels/77"}]}`)
 		case strings.HasSuffix(r.URL.Path, "adGroups:mutate"):
 			g.mu.Lock()
 			g.adGroupNames = append(g.adGroupNames, createNameFrom(body))
@@ -457,20 +497,26 @@ func TestGoogleAds_UTMCampaignDoesNotMoveWithTheSlot(t *testing.T) {
 	}
 }
 
-// #697: a caller's convention name reaches Google as the campaign's name, with the short brief id
-// and slot version; the budget and the ad group keep their kind, so the three names stay distinct.
+// #697/#786: a caller's convention name reaches Google as the campaign's name UNCHANGED (8 segments,
+// no suffix), and so does utm_term; the budget and the ad group keep the short brief id and slot
+// version, and the campaign's identity is the label `lfx:<brief>:<channel>:<slot>`, created and
+// attached right after the campaign.
 func TestGoogleAds_ConventionNameReachesGoogle(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
 	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
 	wire := &googleWire{}
 	d := wire.dispatcher(t)
-	_, err := d.Dispatch(googleSlotCtx(2, nil), testBrief(), model.ProviderGoogleAds,
+	c, err := d.Dispatch(googleSlotCtx(2, nil), testBrief(), model.ProviderGoogleAds,
 		json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"search","campaignName":"`+base+`"}}`))
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
 	budgets, camps, adGroups := wire.names()
-	if len(camps) != 1 || camps[0] != base+" | brief1-2" {
-		t.Errorf("campaign names = %q", camps)
+	if len(camps) != 1 || camps[0] != base {
+		t.Errorf("campaign names = %q, want exactly %q", camps, base)
+	}
+	if c.CampaignName != base {
+		t.Errorf("row campaign name = %q, want %q", c.CampaignName, base)
 	}
 	if len(budgets) != 1 || budgets[0] != base+" | Budget | brief1-2" {
 		t.Errorf("budget names = %q", budgets)
@@ -478,24 +524,285 @@ func TestGoogleAds_ConventionNameReachesGoogle(t *testing.T) {
 	if len(adGroups) != 1 || adGroups[0] != base+" | Ad Group | brief1-2" {
 		t.Errorf("ad group names = %q", adGroups)
 	}
-}
-
-// #697: one convention name sent for two channels of the same brief still gives two campaign names,
-// because the suffix carries the channel; Search's stays the bare short id.
-func TestGoogleAds_ConventionNameKeepsChannelsApart(t *testing.T) {
-	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
-	wire := &googleWire{}
-	d := wire.dispatcher(t)
-	for _, channel := range []string{"search", "demand-gen"} {
-		_, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
-			json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"`+channel+`","campaignName":"`+base+`"}}`))
+	wire.mu.Lock()
+	defer wire.mu.Unlock()
+	if len(wire.labelNames) != 1 || wire.labelNames[0] != "lfx:brief-1:search:2" {
+		t.Errorf("labels created = %q, want [lfx:brief-1:search:2]", wire.labelNames)
+	}
+	if len(wire.labelAttaches) != 1 || wire.labelAttaches[0] != "customers/1234567890/campaigns/"+c.PlatformCampaignID {
+		t.Errorf("label attached to %q, want campaign %s", wire.labelAttaches, c.PlatformCampaignID)
+	}
+	for _, raw := range wire.finalURLs {
+		u, err := url.Parse(raw)
 		if err != nil {
-			t.Fatalf("Dispatch %s: %v", channel, err)
+			t.Fatalf("final URL %q: %v", raw, err)
+		}
+		if got, want := u.Query().Get("utm_term"), utm.CampaignNameTerm(base); got != want {
+			t.Errorf("utm_term = %q, want %q (no brief-id tail)", got, want)
 		}
 	}
-	_, camps, _ := wire.names()
-	want := []string{base + " | brief1", base + " | brief1-demand-gen"}
-	if len(camps) != 2 || camps[0] != want[0] || camps[1] != want[1] {
-		t.Errorf("campaign names = %q, want %q", camps, want)
+}
+
+// #786 behind GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED: with the flag unset or anything but exactly
+// "true", a convention-named create is exactly as before #786. Every name keeps the suffix, so does
+// utm_term, no label is created or attached, and two channels sent one name still get two campaigns.
+func TestGoogleAds_CleanNamesFlagOffKeepsSuffixedNames(t *testing.T) {
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	for _, env := range []string{"", "false", "TRUE", "1"} {
+		t.Run("env="+env, func(t *testing.T) {
+			t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, env)
+			wire := &googleWire{}
+			d := wire.dispatcher(t)
+			for _, channel := range []string{"search", "demand-gen"} {
+				if _, err := d.Dispatch(googleSlotCtx(2, nil), testBrief(), model.ProviderGoogleAds,
+					json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"`+channel+`","campaignName":"`+base+`"}}`)); err != nil {
+					t.Fatalf("Dispatch %s: %v", channel, err)
+				}
+			}
+			budgets, camps, adGroups := wire.names()
+			if want := []string{base + " | brief1-2", base + " | brief1-demand-gen-2"}; strings.Join(camps, ",") != strings.Join(want, ",") {
+				t.Errorf("campaign names = %q, want %q", camps, want)
+			}
+			if len(budgets) != 2 || budgets[0] != base+" | Budget | brief1-2" {
+				t.Errorf("budget names = %q", budgets)
+			}
+			if len(adGroups) == 0 || adGroups[0] != base+" | Ad Group | brief1-2" {
+				t.Errorf("ad group names = %q", adGroups)
+			}
+			wire.mu.Lock()
+			defer wire.mu.Unlock()
+			if len(wire.labelNames) != 0 || len(wire.labelAttaches) != 0 {
+				t.Errorf("labels created %q, attached %q, want none with the flag off", wire.labelNames, wire.labelAttaches)
+			}
+			terms := map[string]bool{}
+			for _, raw := range wire.finalURLs {
+				u, err := url.Parse(raw)
+				if err != nil {
+					t.Fatalf("final URL %q: %v", raw, err)
+				}
+				terms[u.Query().Get("utm_term")] = true
+			}
+			if want := utm.CampaignNameTerm(base + " | brief1-2"); !terms[want] || terms[utm.CampaignNameTerm(base)] {
+				t.Errorf("utm_terms = %v, want the suffixed name's %q and never the clean name's", terms, want)
+			}
+		})
+	}
+}
+
+// #786, flag off after it was on: a live campaign holding the bare campaignName may be this slot's
+// clean-named campaign. With no label call (they are unprobed), a create or an adoptExisting
+// meeting it is refused before any write, so turning the flag off never runs a second campaign.
+func TestGoogleAds_CleanNamesFlagOffRefusesAHeldCleanName(t *testing.T) {
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	for _, adopt := range []bool{false, true} {
+		t.Run(fmt.Sprintf("adoptExisting=%v", adopt), func(t *testing.T) {
+			t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "")
+			var mu sync.Mutex
+			var labelQueries []string
+			wire := &googleWire{search: func(q string) string {
+				if strings.Contains(q, "label") {
+					mu.Lock()
+					labelQueries = append(labelQueries, q)
+					mu.Unlock()
+				}
+				if strings.Contains(q, "FROM campaign WHERE campaign.name = '"+base+"'") {
+					return `{"results":[{"campaign":{"resourceName":"customers/1234567890/campaigns/4242","id":"4242","name":` + string(mustJSON(base)) + `,"status":"PAUSED"}}]}`
+				}
+				return `{"results":[]}`
+			}}
+			d := wire.dispatcher(t)
+			c, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+				json.RawMessage(fmt.Sprintf(`{"googleAdsConfig":{"budget":50,"channel":"search","adoptExisting":%v,"campaignName":"%s"}}`, adopt, base)))
+			var refusal *domain.PreflightRefusal
+			if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "campaign 4242 already carries this campaignName") {
+				t.Fatalf("err = %v, want a refusal naming campaign 4242", err)
+			}
+			if c != nil && c.PlatformCampaignID != "" {
+				t.Errorf("bound to campaign %q, want none", c.PlatformCampaignID)
+			}
+			if budgets, camps, _ := wire.names(); len(budgets) != 0 || len(camps) != 0 {
+				t.Errorf("budgets %q, campaigns %q: the refused create must write nothing", budgets, camps)
+			}
+			wire.mu.Lock()
+			defer wire.mu.Unlock()
+			mu.Lock()
+			defer mu.Unlock()
+			if len(wire.labelNames) != 0 || len(wire.labelAttaches) != 0 || len(labelQueries) != 0 {
+				t.Errorf("label creates %q, attaches %q, queries %q: flag off makes no label call", wire.labelNames, wire.labelAttaches, labelQueries)
+			}
+		})
+	}
+}
+
+// #786: two channels of one brief sent the same convention name compose the same campaign name, so
+// the second meets the first's campaign carrying the first channel's label and is refused before
+// any write; two channels with different names each get their own label.
+func TestGoogleAds_ConventionNameChannelsNeedDistinctNames(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	wire := &googleWire{}
+	// The account remembers what this wire created: a campaign named by the first create, carrying
+	// the label that create attached.
+	wire.search = func(q string) string {
+		wire.mu.Lock()
+		defer wire.mu.Unlock()
+		switch {
+		case strings.Contains(q, "FROM campaign WHERE campaign.name"):
+			for i, name := range wire.campaignNames {
+				if strings.Contains(q, "campaign.name = '"+name+"'") {
+					id := strconv.Itoa(2001 + i)
+					return `{"results":[{"campaign":{"resourceName":"customers/1234567890/campaigns/` + id + `","id":"` + id + `","name":` + string(mustJSON(name)) + `,"status":"PAUSED"}}]}`
+				}
+			}
+		case strings.Contains(q, "FROM campaign_label WHERE campaign.id = 2001") && len(wire.labelNames) > 0:
+			return `{"results":[{"campaign":{"id":"2001"},"label":{"resourceName":"customers/1234567890/labels/77","name":` + string(mustJSON(wire.labelNames[0])) + `}}]}`
+		}
+		return `{"results":[]}`
+	}
+	d := wire.dispatcher(t)
+	send := func(channel, name string) error {
+		_, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+			json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"`+channel+`","campaignName":"`+name+`"}}`))
+		return err
+	}
+	if err := send("search", base); err != nil {
+		t.Fatalf("Dispatch search: %v", err)
+	}
+	err := send("demand-gen", base)
+	var refusal *domain.PreflightRefusal
+	if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "already used by campaign 2001") {
+		t.Fatalf("second channel, same name: err = %v, want a refusal naming campaign 2001", err)
+	}
+	if budgets, camps, _ := wire.names(); len(budgets) != 1 || len(camps) != 1 {
+		t.Errorf("budgets %q, campaigns %q: the refused create must write nothing", budgets, camps)
+	}
+	if err := send("demand-gen", strings.Replace(base, "| Search |", "| DG Display |", 1)); err != nil {
+		t.Fatalf("Dispatch demand-gen, distinct name: %v", err)
+	}
+	wire.mu.Lock()
+	defer wire.mu.Unlock()
+	want := []string{"lfx:brief-1:search:1", "lfx:brief-1:demand-gen:1"}
+	if strings.Join(wire.labelNames, ",") != strings.Join(want, ",") {
+		t.Errorf("labels = %q, want %q", wire.labelNames, want)
+	}
+}
+
+// #786: a label step that fails after the campaign exists returns the campaign as a partial, so
+// the claim is retained with its id and the operator is told the setup is incomplete.
+func TestGoogleAds_LabelAttachFailureKeepsTheCampaign(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	for _, channel := range []string{"search", "demand-gen", "performance-max", "display"} { // video: the dispatcher refuses Video creates before any write
+		t.Run(channel, func(t *testing.T) {
+			wire := &googleWire{attach: func(w http.ResponseWriter, _ *http.Request) {
+				http.Error(w, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`, http.StatusBadRequest)
+			}}
+			d := wire.dispatcher(t)
+			c, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+				json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"`+channel+`","campaignName":"`+base+`"}}`))
+			if err == nil || c == nil || c.PlatformCampaignID == "" {
+				t.Fatalf("Dispatch = (%+v, %v), want the created campaign with an error", c, err)
+			}
+			if outcome, ok := domain.UpstreamCreateOutcome(err); !ok || outcome != domain.CreateOutcomeCampaignCreatedSetupIncomplete {
+				t.Errorf("outcome = %q, %v, want %q", outcome, ok, domain.CreateOutcomeCampaignCreatedSetupIncomplete)
+			}
+			if !strings.Contains(err.Error(), "identity label") {
+				t.Errorf("err = %v, want it to name the label step", err)
+			}
+			if _, _, adGroups := wire.names(); len(adGroups) != 0 {
+				t.Errorf("ad groups = %q, want none built on an unlabelled campaign", adGroups)
+			}
+		})
+	}
+}
+
+// #786: adoptExisting on a row created before #786 finds its campaign under the old suffixed name.
+func TestGoogleAds_AdoptExistingFindsThePreLabelName(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	legacy := base + " | brief1"
+	wire := &googleWire{search: func(q string) string {
+		if strings.Contains(q, "FROM campaign WHERE campaign.name = '"+legacy+"'") {
+			return `{"results":[{"campaign":{"resourceName":"customers/1234567890/campaigns/4242","id":"4242","name":` + string(mustJSON(legacy)) + `,"status":"PAUSED"}}]}`
+		}
+		return `{"results":[]}`
+	}}
+	d := wire.dispatcher(t)
+	c, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+		json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"search","adoptExisting":true,"campaignName":"`+base+`"}}`))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if c.PlatformCampaignID != "4242" || c.CampaignName != legacy {
+		t.Errorf("adopted (%q, %q), want (4242, %q)", c.PlatformCampaignID, c.CampaignName, legacy)
+	}
+	if _, camps, _ := wire.names(); len(camps) != 0 {
+		t.Errorf("campaigns created = %q, want none", camps)
+	}
+}
+
+// #786: adoptExisting binds a brief only to a campaign carrying its slot's label. A clean-name
+// holder without it (hand-built, or another brief's or slot's) is refused, not adopted.
+func TestGoogleAds_AdoptExistingRefusesACampaignNotLabelledOurs(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	for name, labelRows := range map[string]string{
+		"unlabelled":         ``,
+		"another brief's":    `{"campaign":{"id":"4242"},"label":{"resourceName":"customers/1234567890/labels/5","name":"lfx:brief-2:search:1"}}`,
+		"another slot's":     `{"campaign":{"id":"4242"},"label":{"resourceName":"customers/1234567890/labels/6","name":"lfx:brief-1:search:2"}}`,
+		"a hand-added label": `{"campaign":{"id":"4242"},"label":{"resourceName":"customers/1234567890/labels/7","name":"Q1"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			wire := &googleWire{search: func(q string) string {
+				switch {
+				case strings.Contains(q, "FROM campaign WHERE campaign.name = '"+base+"'"):
+					return `{"results":[{"campaign":{"resourceName":"customers/1234567890/campaigns/4242","id":"4242","name":` + string(mustJSON(base)) + `,"status":"PAUSED"}}]}`
+				case strings.Contains(q, "FROM campaign_label WHERE campaign.id = 4242"):
+					return `{"results":[` + labelRows + `]}`
+				}
+				return `{"results":[]}`
+			}}
+			d := wire.dispatcher(t)
+			c, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+				json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"search","adoptExisting":true,"campaignName":"`+base+`"}}`))
+			var refusal *domain.PreflightRefusal
+			if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "already used by campaign 4242") {
+				t.Fatalf("err = %v, want a refusal naming campaign 4242", err)
+			}
+			if c != nil && c.PlatformCampaignID != "" {
+				t.Errorf("bound to campaign %q, want none", c.PlatformCampaignID)
+			}
+			if budgets, camps, _ := wire.names(); len(budgets) != 0 || len(camps) != 0 {
+				t.Errorf("budgets %q, campaigns %q: a refused adopt must write nothing", budgets, camps)
+			}
+		})
+	}
+}
+
+func mustJSON(s string) []byte {
+	b, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// #786: the identity label is created only once the campaign exists, so an attempt that fails
+// before the campaign leaves no label behind for a later create to read as "we created one".
+func TestGoogleAds_NoLabelWithoutACampaign(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	wire := &googleWire{budget: func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`, http.StatusBadRequest)
+	}}
+	d := wire.dispatcher(t)
+	if _, err := d.Dispatch(googleSlotCtx(1, nil), testBrief(), model.ProviderGoogleAds,
+		json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"search","campaignName":"`+base+`"}}`)); err == nil {
+		t.Fatal("a refused budget must fail the dispatch")
+	}
+	wire.mu.Lock()
+	defer wire.mu.Unlock()
+	if len(wire.labelNames) != 0 || len(wire.labelAttaches) != 0 {
+		t.Errorf("labels created %q, attached %q, want none before a campaign exists", wire.labelNames, wire.labelAttaches)
 	}
 }
