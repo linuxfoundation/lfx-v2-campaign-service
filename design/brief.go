@@ -243,13 +243,6 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"NaN, Inf or a value outside it fails the job before any Google Ads request. "+
 		"Omitted or 0 keeps the previous behaviour: no bid is sent, and the ad group inherits whatever Google "+
 		"derives. "+
-		"GOOGLE ADS KEYWORD BIDS AND PINS (#869): each googleAdsConfig.keywords entry (and adGroups[].keywords) "+
-		"takes an optional cpcBid, the keyword's own manual max CPC sent as the criterion's cpcBidMicros under "+
-		"the cpcBid range above; it is refused under any strategy but manual-cpc and on negative keywords. "+
-		"googleAdsConfig.headlinePins and descriptionPins (and the same on adGroups[].ads[]) are "+
-		"[{text, pinnedField}] pinning a responsive search ad line, named by its exact text, to HEADLINE_1-3 or "+
-		"DESCRIPTION_1-2; pins that name no line or leave a position nothing can fill are refused before "+
-		"anything is created. Search only; omitted, nothing changes. "+
 		"GOOGLE ADS CHANNEL SETTINGS (#830): googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is "+
 		"true sends optimizedTargetingEnabled true on every Display ad group, letting Google widen reach "+
 		"beyond the named audiences; omitted or false sends nothing, as before (optimized targeting off). googleAdsConfig.performanceMaxFinalUrlExpansion "+
