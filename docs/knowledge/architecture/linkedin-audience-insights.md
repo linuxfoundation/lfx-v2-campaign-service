@@ -74,7 +74,7 @@ Sources: [Reporting](https://learn.microsoft.com/en-us/linkedin/marketing/integr
   default locale en_US), 50 URNs per request, each sent once (a 429 is not retried), under its own
   3 s cap. Only an element whose `urn` was asked for and whose trimmed `name` is non-empty UTF-8 of
   at most 200 characters with no control character is kept. Names are cached per URN for 6 hours
-  (`targetingNameCache`, 4096 entries); a URN LinkedIn answers without a name is cached as unnamed,
+  (`targetingNameCache`, 4096 entries); a URN LinkedIn answers without a name is cached as unnamed for 30 minutes,
   and a failed lookup is not cached. The name goes out as the bucket's optional `value_name`;
   absent when the flag is off, on other dimensions, when LinkedIn does not name the URN, or when the
   lookup fails, which is logged and never fails the read. Verified only against LinkedIn's

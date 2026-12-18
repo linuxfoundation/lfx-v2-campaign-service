@@ -5870,7 +5870,7 @@ and scope faults beat an inactive connection, 401 → expired, 5xx unclassified 
 (`LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED`, exactly `"true"`; default off) holds, the read's
 industry and country buckets are named after the read has succeeded:
 `nameLinkedInAudienceValues` serves what it can from `d.entityNames` (`targetingNameCache`, per
-URN, 6 h TTL, 4096 entries, `""` cached for a URN LinkedIn answered without a name) and sends the
+URN, 6 h TTL, 4096 entries, `""` cached for 30 minutes for a URN LinkedIn answered without a name) and sends the
 rest to `linkedin.Client.ResolveTargetingEntityNames` under `linkedInAudienceNamesTimeout` (3 s).
 A failure is logged with the URN count only, not cached, and leaves `ValueName` empty; it never
 fails the read. Tests: `linkedin_audience_names_test.go` (names on industry and country only from

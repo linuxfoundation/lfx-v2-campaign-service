@@ -218,6 +218,14 @@ func TestTargetingNameCache_ExpiresAndBounds(t *testing.T) {
 	if name, ok := c.get("urn:li:industry:4"); !ok || name != "Software Development" {
 		t.Fatalf("get = %q, %v", name, ok)
 	}
+	c.put("urn:li:geo:7", "")
+	now = now.Add(targetingUnnamedTTL)
+	if _, ok := c.get("urn:li:geo:7"); ok {
+		t.Error("an unnamed entry is still served at targetingUnnamedTTL")
+	}
+	if _, ok := c.get("urn:li:industry:4"); !ok {
+		t.Error("a name expired at targetingUnnamedTTL; it lives for targetingNameTTL")
+	}
 	now = now.Add(targetingNameTTL)
 	if _, ok := c.get("urn:li:industry:4"); ok {
 		t.Error("an entry at its TTL is still served")

@@ -81,11 +81,14 @@ func linkedInAudienceNameable(b *model.LinkedInAudienceBucket) bool {
 	return false
 }
 
-// targetingNameTTL and targetingNameMaxEntries bound the name cache. LinkedIn's industry and geo
-// names change rarely, so the typeahead cache's six hours apply here too; the cap bounds memory
-// however many distinct values the audience reads return.
+// targetingNameTTL, targetingUnnamedTTL and targetingNameMaxEntries bound the name cache.
+// LinkedIn's industry and geo names change rarely, so the typeahead cache's six hours apply to a
+// name. A URN a successful answer left unnamed is kept for less, so an answer that dropped it for
+// a passing reason does not leave it unnamed for hours. The cap bounds memory however many
+// distinct values the audience reads return.
 const (
 	targetingNameTTL        = 6 * time.Hour
+	targetingUnnamedTTL     = 30 * time.Minute
 	targetingNameMaxEntries = 4096
 )
 
@@ -96,7 +99,7 @@ type targetingNameEntry struct {
 
 // targetingNameCache is a bounded TTL cache of URN → name, keyed only by URN because the name is
 // LinkedIn's taxonomy, the same for every caller. An entry may hold "" (LinkedIn did not name the
-// URN). A nil cache caches nothing.
+// URN, kept for targetingUnnamedTTL). A nil cache caches nothing.
 type targetingNameCache struct {
 	mu      sync.Mutex
 	now     func() time.Time
@@ -145,5 +148,9 @@ func (c *targetingNameCache) put(urn, name string) {
 			delete(c.entries, k)
 		}
 	}
-	c.entries[urn] = targetingNameEntry{name: name, expires: now.Add(targetingNameTTL)}
+	ttl := targetingNameTTL
+	if name == "" {
+		ttl = targetingUnnamedTTL
+	}
+	c.entries[urn] = targetingNameEntry{name: name, expires: now.Add(ttl)}
 }

@@ -107,8 +107,11 @@ func TestResolveTargetingEntityNames_BatchesPerRequestLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ResolveTargetingEntityNames: %v", err)
 	}
-	if len(sizes) != 2 || sizes[0] != MaxTargetingNameURNsPerRequest || sizes[1] != 1 {
-		t.Errorf("batch sizes = %v, want [%d 1]", sizes, MaxTargetingNameURNsPerRequest)
+	mu.Lock()
+	gotSizes := append([]int(nil), sizes...)
+	mu.Unlock()
+	if len(gotSizes) != 2 || gotSizes[0] != MaxTargetingNameURNsPerRequest || gotSizes[1] != 1 {
+		t.Errorf("batch sizes = %v, want [%d 1]", gotSizes, MaxTargetingNameURNsPerRequest)
 	}
 	if len(got) != len(urns) || got["urn:li:geo:51"] != "n-urn:li:geo:51" {
 		t.Errorf("got %d names (geo:51 = %q), want %d", len(got), got["urn:li:geo:51"], len(urns))
