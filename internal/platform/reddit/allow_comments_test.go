@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -26,6 +27,7 @@ func TestCreatePromotedPost_AllowComments(t *testing.T) {
 		{"video, allowed", true, promotedPostMedia{Type: postTypeVideo, MediaURL: "https://example.com/v.mp4", ThumbnailURL: "https://example.com/t.jpg"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
 			var post map[string]any
 			tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -40,7 +42,9 @@ func TestCreatePromotedPost_AllowComments(t *testing.T) {
 					Data map[string]any `json:"data"`
 				}
 				_ = json.NewDecoder(r.Body).Decode(&env)
+				mu.Lock()
 				post = env.Data
+				mu.Unlock()
 				_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "t3_new"}})
 			}))
 			defer apiSrv.Close()
@@ -50,6 +54,8 @@ func TestCreatePromotedPost_AllowComments(t *testing.T) {
 			if _, err := c.createPromotedPost(context.Background(), "t2_test", in, 0, "Headline", "Learn More", tc.media); err != nil {
 				t.Fatalf("createPromotedPost: %v", err)
 			}
+			mu.Lock()
+			defer mu.Unlock()
 			if got, ok := post["allow_comments"].(bool); !ok || got != tc.allow {
 				t.Fatalf("allow_comments = %v, want %v", post["allow_comments"], tc.allow)
 			}

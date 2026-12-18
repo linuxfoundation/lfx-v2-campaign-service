@@ -414,7 +414,8 @@ app:
     # or carousel) instead of the fixed false. Not role-gated: it names no
     # account resource. While off, a create naming it (either value) is refused
     # with a 400 before any job exists. Any value other than "true" is treated
-    # as off.
+    # as off. Comments left on a sponsored post are public: turn it on only
+    # where someone moderates them.
     REDDIT_ALLOW_COMMENTS_ENABLED:
       value: "false"
 

@@ -319,8 +319,9 @@ openssl rand -base64 32
   or carousel) in place of the fixed `false`. Only the exact value `true`
   enables it; anything else fails closed, and a create naming the field
   (either value) is refused with a 400 before any job exists. It is refused
-  with `postUrl` too, whose existing post is not changed. Not role-gated. The
-  chart sets it to `"false"`.
+  with `postUrl` too, whose existing post is not changed. Not role-gated.
+  Comments on a sponsored post are public, so enable it only where someone
+  moderates them. The chart sets it to `"false"`.
 - `REDDIT_DAILY_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.budgetType` (#549 gap 9): `"daily"` creates the campaign
   with `goal_type` `DAILY_SPEND`, so `budgetUsd` is a per-day cap, and
