@@ -63,6 +63,10 @@ type reportBreakdown struct {
 	rowKey    string
 	// valueErr reports why a present value is untrustworthy; the message must not quote it.
 	valueErr func(v string) error
+	// dayInWindow marks a day breakdown (DATE, #878): an explicit null is refused rather than read
+	// as the unattributed value, and a day outside the read's window [firstDay, lastDay] fails the
+	// read — a report answering days it was not asked for is not a report of the window.
+	dayInWindow bool
 }
 
 // breakdownTotals is one breakdown value's counters within one campaign's report.
@@ -79,7 +83,10 @@ type breakdownRead struct {
 	op               string
 	accountID        string
 	startsAt, endsAt string
-	campaignIDs      []string
+	// firstDay and lastDay are the window's first and last UTC days, inclusive, as YYYY-MM-DD —
+	// the days startsAt and endsAt fall on.
+	firstDay, lastDay string
+	campaignIDs       []string
 }
 
 // prepareBreakdownRead runs every refusal a broken-down read makes BEFORE contacting Reddit: an
@@ -99,7 +106,9 @@ func (c *Client) prepareBreakdownRead(op string, window model.MetricsWindow, cam
 	if err != nil {
 		return nil, err
 	}
-	return &breakdownRead{op: op, accountID: accountID, startsAt: startsAt, endsAt: endsAt, campaignIDs: ids}, nil
+	// reportRange renders both bounds as YYYY-MM-DDTHH:00:00Z on their own UTC day.
+	return &breakdownRead{op: op, accountID: accountID, startsAt: startsAt, endsAt: endsAt,
+		firstDay: startsAt[:len(reportDayLayout)], lastDay: endsAt[:len(reportDayLayout)], campaignIDs: ids}, nil
 }
 
 // breakdownScope validates the campaign ids, collapsing duplicates. An empty, invalid or oversized
@@ -217,6 +226,9 @@ func (c *Client) readBreakdownReport(ctx context.Context, r *breakdownRead, camp
 				return breakdownDecodeError(fmt.Errorf("page %d row %d: %w", page, i, err))
 			}
 			value, verr := breakdownValue(rowKeyFold(keys, b.rowKey), b)
+			if verr == nil && b.dayInWindow {
+				verr = dayInReadWindow(value, r, b)
+			}
 			if verr != nil {
 				return breakdownDecodeError(fmt.Errorf("page %d row %d: %w", page, i, verr))
 			}
@@ -288,6 +300,20 @@ func breakdownValue(raw json.RawMessage, b reportBreakdown) (string, error) {
 		return "", fmt.Errorf("breakdown %q: %w", b.rowKey, err)
 	}
 	return v, nil
+}
+
+// dayInReadWindow refuses a day breakdown's value that is null ("" here: a row Reddit did not
+// attribute to a day cannot sit on a daily trend) or outside [r.firstDay, r.lastDay]. value has
+// already passed dateValueErr, so it is a canonical YYYY-MM-DD and string order is day order. No
+// value is echoed in an error.
+func dayInReadWindow(value string, r *breakdownRead, b reportBreakdown) error {
+	if value == "" {
+		return fmt.Errorf("breakdown %q is null", b.rowKey)
+	}
+	if value < r.firstDay || value > r.lastDay {
+		return fmt.Errorf("breakdown %q is a day outside the requested window", b.rowKey)
+	}
+	return nil
 }
 
 // breakdownDecodeError is reportDecodeError for the broken-down reads: a 2xx whose body could not

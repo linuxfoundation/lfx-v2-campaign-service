@@ -73,6 +73,7 @@ var redditAudienceDimensions = map[string]bool{
 	model.RedditAudienceDimensionRegion:    true,
 	model.RedditAudienceDimensionDMA:       true,
 	model.RedditAudienceDimensionInterest:  true,
+	model.RedditAudienceDimensionDate:      true,
 }
 
 // maxRedditAudienceDimensions caps the dimensions one read names. It IS the Reddit client's cap,
@@ -81,13 +82,13 @@ const maxRedditAudienceDimensions = reddit.MaxAudienceDimensions
 
 // redditAudienceDimensionsMessage is the fixed 400 text for any malformed dimension list, derived
 // from the map and the cap so it can never advertise a dimension the map does not hold or a count
-// the client refuses. The four flag-gated dimensions (model.IsRedditAudienceExtraDimension, the
-// rule the dispatcher's gate applies) are named apart, as available only where the deployment
+// the client refuses. The flag-gated dimensions (model.IsRedditAudienceGatedDimension: the four
+// extra ones and date, the rule the dispatcher's gate applies) are named apart, as available only where the deployment
 // enables them, so a caller is never pointed at a value the next check refuses by default.
 var redditAudienceDimensionsMessage = func() string {
 	var core, extra []string
 	for d := range redditAudienceDimensions {
-		if model.IsRedditAudienceExtraDimension(d) {
+		if model.IsRedditAudienceGatedDimension(d) {
 			extra = append(extra, d)
 		} else {
 			core = append(core, d)
@@ -122,6 +123,15 @@ func resolveRedditAudienceDimensions(dimensions []string) ([]string, error) {
 	return append([]string(nil), dimensions...), nil
 }
 
+// redditAudienceBucketDate is a date bucket's day (YYYY-MM-DD, its value), nil for every other
+// dimension.
+func redditAudienceBucketDate(b model.RedditAudienceBucket) *string {
+	if b.Dimension != model.RedditAudienceDimensionDate {
+		return nil
+	}
+	return optionalString(b.Value)
+}
+
 // GetRedditAdsAudience reads Reddit audience breakdowns (gender, country, community by default;
 // the requested `dimensions` otherwise, in request order) across the
 // project's OWN campaigns — the Reddit sibling of GetTwitterAdsAudience, with the same guards in the
@@ -153,7 +163,10 @@ func (s *ConnectionService) GetRedditAdsAudience(ctx context.Context, p *conn.Ge
 		buckets = append(buckets, &conn.RedditAdsAudienceBucket{
 			Dimension: b.Dimension,
 			// "" is Reddit's explicit null — unattributed traffic — published with no `value`.
-			Value:       optionalString(b.Value),
+			Value: optionalString(b.Value),
+			// A date bucket's day (#878), also typed as a date; the client refused a null or
+			// malformed day, so it is never "" here.
+			Date:        redditAudienceBucketDate(b),
 			Impressions: b.Impressions,
 			Clicks:      b.Clicks,
 			CostMicros:  b.CostMicros,

@@ -648,13 +648,18 @@ type Service interface {
 	// /ad_accounts/{id}/reports on the connected ad account. `dimensions` (repeat
 	// the parameter, 1 to 3 distinct values) picks the breakdowns instead: gender,
 	// country, community, placement (PLACEMENT: FEED or COMMENTS_PAGE), region
-	// (REGION: a US state or UK country), dma (DMA: a designated market area code)
-	// or interest (INTEREST); omitted means gender, country, community. A
-	// repeated, unknown or empty value, or more than 3, is 400 before any
-	// credential is looked up; placement, region, dma and interest are 400 (not
-	// supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true". Reddit
-	// offers no AGE breakdown, so there is no age dimension, and OS_TYPE is a
-	// breakdown Reddit does not echo as a report field, so there is no OS
+	// (REGION: a US state or UK country), dma (DMA: a designated market area
+	// code), interest (INTEREST) or date (DATE: a daily trend, one bucket per UTC
+	// day of the window that Reddit reported delivery for, oldest first; days with
+	// no rows are absent, not zero; the day also in the bucket's `date`); omitted
+	// means gender, country, community. A repeated, unknown or empty value, or
+	// more than 3, is 400 before any credential is looked up; placement, region,
+	// dma and interest are 400 (not supported) unless
+	// REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true", and date unless
+	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true". A date row whose day is
+	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
+	// Reddit offers no AGE breakdown, so there is no age dimension, and OS_TYPE is
+	// a breakdown Reddit does not echo as a report field, so there is no OS
 	// dimension. The credential follows the account monitor's rule (#705), keyed
 	// on the ad account the project's campaigns record they were created under:
 	// the project's own connection when it is configured for that account, else
@@ -1831,7 +1836,8 @@ type GetRedditAdsAudiencePayload struct {
 	// several. The buckets come back grouped by dimension in this order. Omitted
 	// means gender, country, community. placement, region, dma and interest are
 	// refused (400 not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED
-	// is "true".
+	// is "true"; date (a daily trend) unless
+	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true".
 	Dimensions []string
 }
 
@@ -3826,7 +3832,9 @@ type RedditAdsAudience struct {
 	// Every bucket across the requested breakdowns, discriminated by `dimension`.
 	// Ordered by dimension in the order the request named them (gender, country,
 	// community when `dimensions` is omitted), then impressions descending, then
-	// value (a value-less bucket last among equals).
+	// value (a value-less bucket last among equals); date buckets are a trend
+	// instead: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero.
 	Buckets []*RedditAdsAudienceBucket
 	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
@@ -3838,15 +3846,24 @@ type RedditAdsAudience struct {
 type RedditAdsAudienceBucket struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
 	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
-	// (PLACEMENT), region (REGION), dma (DMA) or interest (INTEREST)
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
+	// one bucket per UTC day of the window that Reddit reported delivery for,
+	// oldest first; days with no rows are absent, not zero)
 	Dimension string
 	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
-	// name, a placement such as FEED, a region such as CA, a DMA code such as 641
-	// or an interest such as gaming_v2). ABSENT when Reddit reported an explicit
-	// null for this dimension: traffic Reddit did not attribute to any value, kept
-	// so the dimension's buckets still total its traffic. A value outside a
-	// conservative charset fails the read rather than being returned.
+	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
+	// an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT
+	// when Reddit reported an explicit null for this dimension: traffic Reddit did
+	// not attribute to any value, kept so the dimension's buckets still total its
+	// traffic (never for date: a row with no day fails the read). A value outside
+	// a conservative charset fails the read rather than being returned.
 	Value *string
+	// The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the
+	// row's `date`), on date buckets only — the same day as `value`, typed as a
+	// date. Always a real calendar day inside the window: a row whose day is
+	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
+	// ABSENT on every other dimension.
+	Date *string
 	// Impressions over the window
 	Impressions int64
 	// Clicks over the window

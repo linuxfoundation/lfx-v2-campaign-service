@@ -10,9 +10,10 @@ import (
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-const redditAudienceDimensionsWant = "dimensions must be 1 to 3 distinct values from: community, country, gender (and dma, interest, placement, region where this deployment enables them)"
+const redditAudienceDimensionsWant = "dimensions must be 1 to 3 distinct values from: community, country, gender (and date, dma, interest, placement, region where this deployment enables them)"
 
 // A malformed `dimensions` list is one fixed 400, before the dimension gate, any credential lookup
 // or any read.
@@ -28,6 +29,9 @@ func TestGetRedditAdsAudience_InvalidDimensionsAre400BeforeAnything(t *testing.T
 		{"os type is not offered", []string{"os_type"}},
 		{"wrong case", []string{"Gender"}},
 		{"more than three", []string{"gender", "country", "community", "placement"}},
+		{"more than three with date", []string{"date", "gender", "country", "community"}},
+		{"date repeated", []string{"date", "date"}},
+		{"upper-case date", []string{"DATE"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &redditAudienceDispatcher{}
@@ -55,6 +59,7 @@ func TestGetRedditAdsAudience_DimensionsReachTheReadInOrder(t *testing.T) {
 		{"omitted", nil, "gender,country,community"},
 		{"one", []string{"placement"}, "placement"},
 		{"request order kept", []string{"interest", "gender", "dma"}, "interest,gender,dma"},
+		{"date kept in order", []string{"country", "date"}, "country,date"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &redditAudienceDispatcher{}
@@ -89,5 +94,24 @@ func TestGetRedditAdsAudience_DimensionGateIs400EvenWithEmptyScope(t *testing.T)
 				t.Errorf("the read ran %d time(s) while the dimension was disabled", d.calls)
 			}
 		})
+	}
+}
+
+// A date bucket carries its day in `date` as well as `value`; every other bucket has no `date`.
+func TestGetRedditAdsAudience_DateBucketCarriesItsDay(t *testing.T) {
+	d := &redditAudienceDispatcher{result: &model.RedditAudienceInsights{Window: model.MetricsWindowLast7Days, Buckets: []model.RedditAudienceBucket{
+		{Dimension: model.RedditAudienceDimensionDate, Value: "2026-12-12", Impressions: 4, Clicks: 1, CostMicros: 5, Ctr: 0.25},
+		{Dimension: model.RedditAudienceDimensionGender, Value: "female", Impressions: 4, Clicks: 1, CostMicros: 5, Ctr: 0.25},
+	}}}
+	res, err := redditAudienceService(t, d, "t3_c").GetRedditAdsAudience(context.Background(),
+		&conn.GetRedditAdsAudiencePayload{ProjectID: "cncf", Dimensions: []string{"date", "gender"}})
+	if err != nil {
+		t.Fatalf("GetRedditAdsAudience: %v", err)
+	}
+	if b := res.Buckets[0]; b.Date == nil || *b.Date != "2026-12-12" || b.Value == nil || *b.Value != "2026-12-12" {
+		t.Errorf("date bucket = %+v, want date and value 2026-12-12", b)
+	}
+	if b := res.Buckets[1]; b.Date != nil {
+		t.Errorf("gender bucket carries date %q", *b.Date)
 	}
 }

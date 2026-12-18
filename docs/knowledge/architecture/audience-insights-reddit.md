@@ -1,14 +1,14 @@
 ---
 type: "Architecture Doc"
 title: "Reddit Audience Insights"
-description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets by default, or 1 to 3 requested dimensions (placement, region, DMA and interest behind REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED), from Reddit Ads API v3 report breakdowns (no age, no OS type), scoped to the project's own campaigns on the connection configured for the account they record (its own, else the LF system row) and that bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
+description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets by default, or 1 to 3 requested dimensions (placement, region, DMA and interest behind REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED, a daily date trend behind REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED), from Reddit Ads API v3 report breakdowns (no age, no OS type), scoped to the project's own campaigns on the connection configured for the account they record (its own, else the LF system row) and that bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
 resource: "internal/platform/reddit/audience.go"
 ---
 
 # Reddit Audience Insights
 
 `GET /projects/{project_id}/reddit-ads/audience?window=&dimensions=` (`get-reddit-ads-audience`,
-LFXV2-2665; `dimensions` #863), a `campaign_manager` read. The full contract (statuses, bounds, field meanings) is
+LFXV2-2665; `dimensions` #863, `date` #878), a `campaign_manager` read. The full contract (statuses, bounds, field meanings) is
 the `/reddit-ads/audience` row of [the API catalog](../../api-catalog.md); this concept records
 what the read is built on and why it is shaped the way it is.
 
@@ -32,6 +32,8 @@ blocks are Reddit's own.
 - The response rows (`Metric`) carry `gender`, `country`, `community`, `placement`, `region`,
   `dma`, `interest` typed `["string","null"]`,
   and `impressions`, `clicks`, `spend` typed `["integer","null"]` (`spend` in microcurrency).
+  `date` is typed `["string","null"]` with `format: date` (a full-date, example `2021-01-01`,
+  "The date for this metric."); `DATE` is in both the `breakdowns` and `fields` enums.
 - The reporting rate-limit policy (`ads-reporting`) is **60 requests per 60 seconds**.
 
 ## Choices
@@ -67,6 +69,24 @@ blocks are Reddit's own.
 - **No OS_TYPE.** It is in the `breakdowns` enum but NOT in the `fields` enum — AGE's mirror image —
   so a report could be grouped by it but its value would never be echoed onto a row, and the
   read could not say which bucket a row belongs to. It is not offered.
+- **On request: DATE, a daily trend (#878).** `dimensions=date` requests `[CAMPAIGN_ID, DATE]`
+  with `DATE` in `fields`, and reads each row's day from the `Metric` property `date`. Unlike a
+  category, a day is checked as a day: the value must be a real calendar date written exactly
+  `YYYY-MM-DD` (`dateValueErr`: `time.Parse` plus a round trip, so `2026-06-31`, `2026-6-2` or a
+  timestamp suffix are refused) and must fall inside the window's own UTC days, first and last
+  inclusive (`dayInReadWindow`, against the days `starts_at` and `ends_at` fall on). A missing,
+  `null`, unreadable or out-of-window day fails the whole read — 503 with fixed text, no upstream
+  text — rather than becoming an unattributed bucket: a trend point with no day cannot be placed.
+  The report's `time_zone_id` is left at Reddit's default, UTC, so the days are the window's UTC
+  days. Each day is summed across campaigns, and the date buckets are ordered by day, oldest
+  first, not by impressions: one bucket per UTC day of the window that Reddit reported delivery
+  for. Days with no rows are absent, not zero — the read does not zero-fill; a missing day means
+  Reddit reported no row for it, and the Self Serve chart fills the window client-side. The bucket carries the day twice: as `value`, like every dimension,
+  and as `date` (`format: date`), absent on every other dimension. Behind its own flag,
+  `REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED` (exact `"true"`, chart default `"false"`), separate
+  from the extra-dimensions flag so either can be turned on without the other; refused, it is the
+  same 400 "not supported", before the scope lookup. It counts toward the 3-dimension cap like any
+  other, so the report plan below is unchanged.
 - **Why at most 3 dimensions.** Each dimension costs one report per campaign, so the read plans at
   most `reddit.MaxAudienceDimensions` (3) × `reddit.MaxReportCampaigns` (8) = 24 reports — exactly
   the insight sub-budget below. A fourth dimension at 8 campaigns would plan 32 reports, which the
@@ -148,7 +168,7 @@ blocks are Reddit's own.
   matched to the published schema, and its request shape confirmed by one live read (#167, see
   Verified live). Checked before the scope lookup, so a disabled read is 400 even for a project
   with no Reddit campaigns. `AudienceDimensionsEnabled` is the second gate, for the four added
-  dimensions, asked at the same point.
+  dimensions and for date (each on its own flag), asked at the same point.
 
 ## Layers
 
@@ -157,7 +177,7 @@ blocks are Reddit's own.
 | Design | `design/connection.go` `get-reddit-ads-audience`; `design/brief.go` `RedditAdsAudience`, `RedditAdsAudienceBucket`, `redditAudienceWindowEnum` |
 | Service | `internal/service/connection_reddit_audience.go` (`GetRedditAdsAudience`, window subset, `resolveRedditAudienceDimensions`, `classifyInsightsErrorFor`); `Orchestrator.ReadRedditAudienceInsights` + `RedditAudienceReader` in `orchestrator.go` |
 | Dispatch | `internal/dispatch/reddit_audience.go` (`AudienceEnabled`, `AudienceDimensionsEnabled`, `ReadRedditAudienceInsights`, `redditScopeForAccount`) |
-| Platform | `internal/platform/reddit/audience.go` (`GetAudienceInsights`, `audienceBreakdownsFor`) on the shared broken-down reader `report_breakdown.go`, which the [keyword performance read](keyword-performance-reddit.md) also uses |
+| Platform | `internal/platform/reddit/audience.go` (`GetAudienceInsights`, `audienceBreakdownsFor`, `dateValueErr`) on the shared broken-down reader `report_breakdown.go`, which the [keyword performance read](keyword-performance-reddit.md) also uses |
 | Chart | `httproute.yaml` `(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience` (the whole routed audience family; this read is the `reddit-ads` member); `ruleset.yaml` entry; `parity_test.go` rows |
 
 ## Verified live
@@ -177,6 +197,8 @@ One live read (#167, 23 Nov 2026), done in the dev cluster against the LF system
 ## Not verified
 
 Still unknown: whether Reddit accepts PLACEMENT, REGION, DMA and INTEREST beside `CAMPAIGN_ID`
-and which values it returns for them (hence `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED`); whether a breakdown value is ever actually `null` (none was seen), whether a
+and which values it returns for them (hence `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED`); whether
+it accepts DATE beside `CAMPAIGN_ID` and returns `date` exactly as `YYYY-MM-DD` (hence
+`REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED`; a timestamp form would fail every date read closed); whether a breakdown value is ever actually `null` (none was seen), whether a
 campaign with no delivery yields an empty `metrics` array or zero rows per value for a broken-down
 report, and whether `ends_at` includes its final hour (the metrics read records the same caveat).

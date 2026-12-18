@@ -20807,6 +20807,7 @@ func unmarshalRedditAdsAudienceBucketResponseBodyToLfxv2campaignserviceconnectio
 	res := &lfxv2campaignserviceconnections.RedditAdsAudienceBucket{
 		Dimension:   *v.Dimension,
 		Value:       v.Value,
+		Date:        v.Date,
 		Impressions: *v.Impressions,
 		Clicks:      *v.Clicks,
 		CostMicros:  *v.CostMicros,
