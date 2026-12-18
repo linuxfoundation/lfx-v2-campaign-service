@@ -64,6 +64,8 @@ var redditUngatedFields = map[string]bool{
 	"attributionWindow": true,
 	// displayUrl (#856) is a setting of the post this service authors for the ad.
 	"displayUrl": true,
+	// eventTrackers (#861) are measurement URLs on the ads this service creates.
+	"eventTrackers": true,
 }
 
 // TestEveryRedditConfigFieldIsClassifiedForTheMarketingOpsGate fails when a redditConfig field is

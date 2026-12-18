@@ -154,13 +154,16 @@ type Service interface {
 	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
 	// (#854). So is a redditConfig.displayUrl that is not an absolute http(s) URL,
 	// is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off
-	// (#856). So is a redditConfig.budgetType that is not lifetime or daily, or is
-	// sent while REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a
-	// redditConfig.gender, languages or schedule that breaks its rules or is sent
-	// while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while
-	// REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with
-	// more than 5 variants or a blank or over-long variant headline (#549). So,
-	// while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
+	// (#856). So is a redditConfig.eventTrackers that is not a non-empty array of
+	// CLICK or VIEW trackers with https URLs, or is sent while
+	// REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType
+	// that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED
+	// is off (#549). So is a redditConfig.gender, languages or schedule that
+	// breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED
+	// is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an
+	// authored-post Reddit create with more than 5 variants or a blank or
+	// over-long variant headline (#549). So, while
+	// REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
 	// redditConfig.subreddits entry Reddit's GET /targeting/communities does not
 	// list, or an interests entry that is neither a GET /targeting/interests id
 	// nor exactly one interest name: that check reads Reddit, fails open when the
@@ -1932,9 +1935,19 @@ type CampaignCreateInput struct {
 	// off is refused with 400 "invalid campaign config: redditConfig.displayUrl:
 	// ..." before any job exists. A display URL off the domain of the registration
 	// URL (or of any carousel card's destination) fails the job before anything is
-	// created. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing
-	// of budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before)
-	// or "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
+	// created. REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type,
+	// url}], at most 10) are sent as the event_trackers of every ad the create
+	// makes: type CLICK or VIEW (case-insensitive), url an absolute https URL with
+	// no credentials, at most 2048 characters. It is OFF unless
+	// REDDIT_EVENT_TRACKERS_ENABLED is exactly "true". null, [], not an array, a
+	// bad type or URL, a case variant of the key, or the field set while the flag
+	// is off is refused with 400 "invalid campaign config:
+	// redditConfig.eventTrackers: ..." before any job exists. Before any write the
+	// job reads Reddit's accepted tracker domains (GET /third_party_trackers) and
+	// fails, creating nothing, when a tracker's host is not one of them for its
+	// type. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of
+	// budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or
+	// "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
 	// case-insensitive; the campaign row records the same budget_type. It is
 	// accepted only while the deployment sets REDDIT_DAILY_BUDGET_ENABLED to
 	// "true". An unknown value, an explicit null, an empty or non-string value, a

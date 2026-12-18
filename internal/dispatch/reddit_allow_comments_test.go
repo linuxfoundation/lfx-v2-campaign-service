@@ -73,6 +73,7 @@ type commentsAPI struct {
 	mu       sync.Mutex
 	requests int
 	post     map[string]any
+	ad       map[string]any
 }
 
 func (a *commentsAPI) dispatcher(t *testing.T) *RedditDispatcher {
@@ -96,7 +97,10 @@ func (a *commentsAPI) dispatcher(t *testing.T) *RedditDispatcher {
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "cmp_1"}})
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/ad_groups"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "ag_1"}})
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/third_party_trackers"):
+			_, _ = w.Write([]byte(`{"data":{"click_tracker_domains":["doubleclick.net"],"impression_tracker_domains":["pixel.example"]}}`))
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/ads"):
+			a.ad = body.Data
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": "ad_1"}})
 		default:
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{}})

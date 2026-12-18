@@ -279,6 +279,15 @@ const (
 	// not role-gated. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditDisplayURLEnabled = "REDDIT_DISPLAY_URL_ENABLED"
 
+	// EnvRedditEventTrackersEnabled opts a deployment IN to redditConfig.eventTrackers (#861): the
+	// third-party trackers sent as event_trackers on every ad the create makes, each a CLICK or
+	// VIEW with an https URL on a domain Reddit accepts (GET /third_party_trackers, read before any
+	// write). Only the exact value "true" enables it; unset or any other value fails closed, and a
+	// create that sets the field is refused with a 400 before any job exists (and again at
+	// dispatch). It names no account resource, so it is not role-gated. Turn it on per
+	// environment, in lfx-v2-argocd.
+	EnvRedditEventTrackersEnabled = "REDDIT_EVENT_TRACKERS_ENABLED"
+
 	// EnvRedditDailyBudgetEnabled opts a deployment IN to redditConfig.budgetType (#549 gap 9):
 	// "daily" creates the campaign with goal_type DAILY_SPEND, so budgetUsd is a per-day cap, and
 	// "lifetime" keeps LIFETIME_SPEND. Only the exact value "true" enables it; unset or any other
