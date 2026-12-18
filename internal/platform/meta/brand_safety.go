@@ -132,18 +132,52 @@ func spendCapMinorUnits(spendCap float64, offset int64, currency string) (int64,
 	if err != nil {
 		return 0, creativeOptionInvalid("spendCap", "%s", budgetAmountText(err))
 	}
+	if minor >= spendCapRemoveSentinel {
+		return 0, creativeOptionInvalid("spendCap", "%s is at or above the value Meta reads as \"no spend cap\" (%d minor units); send no spendCap instead", strconv.FormatFloat(spendCap, 'f', -1, 64), spendCapRemoveSentinel)
+	}
 	if strings.EqualFold(strings.TrimSpace(currency), "USD") && minor < MinSpendCapUSDMinor {
 		return 0, creativeOptionInvalid("spendCap", "%s is under Meta's minimum of 100 USD", strconv.FormatFloat(spendCap, 'f', -1, 64))
 	}
 	return minor, nil
 }
 
-// budgetAmountText is the encoder's own sentence for a budget-amount refusal, else a generic one.
+// spendCapRemoveSentinel is the spend_cap Meta reads as "remove the spend cap" (campaign
+// reference: "Set the value to 922337203685478 to remove the spend cap"). A cap that encodes to it
+// or above would silently mean no cap, so it is refused.
+const spendCapRemoveSentinel int64 = 922337203685478
+
+// budgetAmountText is the encoder's own sentence for an amount refusal, with its leading "budget "
+// dropped (the field name in front already says which amount), else a generic one.
 func budgetAmountText(err error) string {
 	if msg, ok := BudgetAmountReason(err); ok {
-		return msg
+		return strings.TrimPrefix(msg, "budget ")
 	}
 	return "is not a valid amount in the ad account's currency"
+}
+
+// checkPublisherBlockLists proves, before the first mutating call, that every block list id a
+// create excludes is a Publisher Block List of the connected ad account: it lists the account's
+// block lists once (ListPublisherBlockLists) and refuses an id not among them. A deleted, mistyped
+// or foreign id would otherwise be refused at the AD SET create, after the campaign exists. A read
+// that fails stops the create the same way, with nothing created.
+func (c *Client) checkPublisherBlockLists(ctx context.Context, accountID string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	lists, err := c.ListPublisherBlockLists(ctx, accountID)
+	if err != nil {
+		return fmt.Errorf("meta brand safety: the ad account's publisher block lists could not be read, so nothing was created: %w", err)
+	}
+	owned := make(map[string]struct{}, len(lists))
+	for _, l := range lists {
+		owned[l.ID] = struct{}{}
+	}
+	for _, id := range ids {
+		if _, ok := owned[id]; !ok {
+			return domain.PreflightRefusalf("meta brand safety: excludedPublisherListIds %s is not a Publisher Block List of the connected ad account %s; nothing was created", domain.CallerValue(id), accountID)
+		}
+	}
+	return nil
 }
 
 // Bounds of the Publisher Block List walk: 100 per page, at most 5 pages. A business owns at most

@@ -25,6 +25,8 @@ func spendCapServer(t *testing.T, currency string, campaignCap, adsetCap *bodyCa
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/act_777/publisher_block_lists":
+			_, _ = io.WriteString(w, `{"data":[{"id":"111","name":"Gambling sites"},{"id":"222","name":"Unrelated news"}]}`)
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/act_777"):
 			_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"`+currency+`"}`)
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/campaigns"):
@@ -92,7 +94,9 @@ func TestCreateCampaign_SpendCapRefusalsCreateNothing(t *testing.T) {
 		{"zero", "USD", 0, "metaConfig.spendCap: must be a positive amount"},
 		{"negative", "USD", -5, "metaConfig.spendCap: must be a positive amount"},
 		{"under the USD minimum", "USD", 99.99, "metaConfig.spendCap: 99.99 is under Meta's minimum of 100 USD"},
-		{"finer than a yen", "JPY", 20000.5, "metaConfig.spendCap: budget 20000.5 is finer than the ad account currency's smallest unit"},
+		{"Meta's remove-the-cap value", "USD", 9223372036854.78, "is at or above the value Meta reads as \"no spend cap\""},
+		{"above Meta's remove-the-cap value", "JPY", 922337203685479, "is at or above the value Meta reads as \"no spend cap\""},
+		{"finer than a yen", "JPY", 20000.5, "metaConfig.spendCap: 20000.5 is finer than the ad account currency's smallest unit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var mu sync.Mutex
@@ -271,5 +275,53 @@ func TestListPublisherBlockLists_RefusesMalformedAnswers(t *testing.T) {
 	srv, _ := blockListPages(t, pages...)
 	if _, err := biddingClient(srv.URL, 100).ListPublisherBlockLists(context.Background(), "act_777"); !errors.Is(err, ErrPublisherBlockListTooLarge) {
 		t.Fatalf("err = %v, want ErrPublisherBlockListTooLarge", err)
+	}
+}
+
+// An excluded block list id that is not a Publisher Block List of the connected ad account is
+// refused after the account's lists are read and before any write, so no campaign is orphaned;
+// a failed read stops the create the same way.
+func TestCreateCampaign_ForeignBlockListCreatesNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name, lists, want string
+		refusal           bool
+	}{
+		{"not on the account", `{"data":[{"id":"111","name":"Gambling sites"}]}`, `excludedPublisherListIds "999" is not a Publisher Block List of the connected ad account act_777`, true},
+		{"read fails", `{"error":{"message":"denied","code":200}}`, "publisher block lists could not be read, so nothing was created", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
+			var writes []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.Method != http.MethodGet:
+					mu.Lock()
+					writes = append(writes, r.URL.Path)
+					mu.Unlock()
+					w.WriteHeader(http.StatusInternalServerError)
+				case r.URL.Path == "/act_777/publisher_block_lists":
+					if !tc.refusal {
+						w.WriteHeader(http.StatusForbidden)
+					}
+					_, _ = io.WriteString(w, tc.lists)
+				default:
+					_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"USD"}`)
+				}
+			}))
+			defer srv.Close()
+			in := metaFieldInput()
+			in.BrandSafety = &BrandSafety{ExcludedPublisherListIDs: []string{"111", "999"}}
+			res, err := biddingClient(srv.URL, 0).CreateCampaign(context.Background(), in)
+			var refusal *domain.PreflightRefusal
+			if res != nil || err == nil || !strings.Contains(err.Error(), tc.want) || errors.As(err, &refusal) != tc.refusal {
+				t.Fatalf("CreateCampaign = %+v, %v; want an error containing %q (refusal %v)", res, err, tc.want, tc.refusal)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(writes) != 0 {
+				t.Fatalf("writes = %v, want none", writes)
+			}
+		})
 	}
 }

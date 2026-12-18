@@ -3502,6 +3502,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := c.checkLeadForm(ctx, in.LeadFormID); err != nil {
 		return nil, err
 	}
+	// Every excluded Publisher Block List is checked the same way (#835): it must be a block list
+	// of this ad account, or the ad set create would refuse it after the campaign exists.
+	blockListIDs, _ := brandSafety["excluded_publisher_list_ids"].([]string)
+	if err := c.checkPublisherBlockLists(ctx, accountID, blockListIDs); err != nil {
+		return nil, err
+	}
 	// Every region and city is looked up the same way (#550, gap 13), and its parent country must
 	// pass the country rules. A region- or city-only create names its campaign after those countries.
 	geoParents, err := c.checkGeoLocations(ctx, audience, geoCountries, in.DSABeneficiary != "" && in.DSAPayor != "")

@@ -626,7 +626,11 @@ openssl rand -base64 32
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
   and the `GET /projects/{p}/meta-ads/publisher-block-lists` picker (400
-  while off). Only the exact value `true` enables it. The chart sets it to
+  while off). Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying the field is refused with a 400 before any
+  job exists. A non-empty `excludedPublisherListIds` needs
+  `global_marketing_ops` (403), and each id must be a block list of the ad
+  account, read before anything is created. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_AD_PAUSE_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `toggle-meta-ad-status` (#550), the per-ad pause/resume lever

@@ -19,3 +19,8 @@ until a paused probe:
 Docs: Ad Account campaigns edge (`spend_cap`), adsets edge (no `spend_cap`), Placement Targeting
 reference (both targeting fields), Ad Account `publisher_block_lists` edge and the Publisher Block
 Lists API.
+
+Pre-PR review follow-up: excluded block list ids are now read against the ad account's lists before
+the first write (an unknown id orphaned a campaign at the ad set POST), a spend cap at or above
+Meta's remove-the-cap value 922337203685478 is refused, and the spend-cap error no longer calls the
+amount a "budget".

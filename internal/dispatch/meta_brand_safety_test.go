@@ -96,6 +96,8 @@ func TestMeta_DispatchCarriesSpendCapAndBrandSafety(t *testing.T) {
 			}
 		}
 		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/publisher_block_lists"):
+			_, _ = io.WriteString(w, `{"data":[{"id":"111","name":"Gambling sites"}]}`)
 		case r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"USD"}`)
 		case strings.HasSuffix(r.URL.Path, "/campaigns"):

@@ -3022,11 +3022,13 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the ad account's " +
 			"currency like budget) that is not a positive number, or sent while META_SPEND_CAP_ENABLED is not " +
 			"\"true\"; on a USD account one under Meta's 100 USD minimum, or one finer than the currency's minor " +
-			"unit, fails the job before anything is created. " +
+			"unit, or one at or above Meta's remove-the-cap value 922337203685478 minor units, fails the job before " +
+			"anything is created. " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
 			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
 			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
-			"META_BRAND_SAFETY_ENABLED is not \"true\". " +
+			"META_BRAND_SAFETY_ENABLED is not \"true\"; an excluded list id that is not a block list of the ad " +
+			"account fails the job before anything is created. " +
 			"So is a metaConfig.advantageCreative that is not a boolean, or true while " +
 			"META_ADVANTAGE_CREATIVE_ENABLED is not \"true\" (#831); while the flag is on every Meta creative " +
 			"sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) " +
