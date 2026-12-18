@@ -3,68 +3,35 @@
 
 package googleads
 
-import (
-	"fmt"
-	"net/url"
-)
-
 // ---------------------------------------------------------------------------
-// Click tracking (#476): the campaign's utmcampaign custom parameter and the
-// per-channel utm_medium on every final URL this client tags.
+// Click tracking: the per-channel utm_medium on every final URL this client tags (#476),
+// and why no campaign sets the account tracking template's utmcampaign parameter (#828).
 // ---------------------------------------------------------------------------
 
 // The Google Ads account carries an ACCOUNT-level tracking template that every campaign
-// inherits. Among HubSpot's hsa_* parameters it sets `utm_campaign={_utmcampaign}`, a
-// reference to a custom parameter named `utmcampaign` (Google prefixes the reference with
-// an underscore; the parameter itself is defined without one). The campaigns the team
-// builds by hand override that template with a literal utm_campaign carrying the
-// campaign's name; an LFX campaign defined no `utmcampaign`, so the template's
-// utm_campaign came out empty on every click.
+// inherits and that this client cannot change:
 //
-// Setting the parameter on the campaign fills it. Its value must be the campaign name
-// QUERY-ESCAPED, because Google substitutes it into the URL as is. These rules were
-// verified by validateOnly probes on 2026-11-03 (v23):
-//   - a url.QueryEscape'd campaign name was ACCEPTED on Search, Demand Gen, Display and
-//     Performance Max campaign creates; Video was not probed — its creation is refused
-//     before any request (CreateVideoCampaign);
-//   - the RAW name (spaces, pipes) was REFUSED with stringFormatError ILLEGAL_CHARS on
-//     Search, Demand Gen and Display;
-//   - the key `_utmcampaign` was REFUSED (ILLEGAL_CHARS) — the key is `utmcampaign`;
-//   - a value of 251 characters was REFUSED (TOO_LONG).
-const (
-	utmCampaignParamKey = "utmcampaign"
-	// maxCustomParamValueChars is the longest value this client sends: the probe above saw
-	// 251 characters refused. The escaped value is pure ASCII, so its byte length is its
-	// character count.
-	maxCustomParamValueChars = 250
-)
-
-// urlCustomParameter is one Campaign.url_custom_parameters entry, sent on the campaign
-// create of every channel. The key is sent without Google's leading underscore.
-type urlCustomParameter struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
-}
-
-// utmCampaignCustomParameters returns the urlCustomParameters a campaign named
-// campaignName is created with, and the step line to record when there are none.
+//	{lpurl}?campaignid=…&utm_term={keyword}&utm_campaign={_utmcampaign}&utm_source=google&utm_medium=ppc&utm_id={campaignid}&hsa_…
 //
-// The value is url.QueryEscape(campaignName), which spells a space as `+`, `|` as `%7C`
-// and `+` as `%2B` — the encoding the hand-built campaigns already use in their literal
-// utm_campaign, so the two kinds of campaign report the same way.
+// Google appends the template's parameters after the final URL's own query, so on a click
+// every utm_* key the final URL carries comes FIRST. buildTaggedFinalURL puts utm_source,
+// utm_medium, utm_campaign, utm_term and utm_content on every final URL, and HubSpot reads
+// the first value of a repeated key, so those are what attribute.
 //
-// A value over maxCustomParamValueChars is OMITTED rather than refused or cut. Refusing
-// would fail a create over reporting metadata, and cutting would hand the pipeline a
-// name that matches no campaign. Decided here, from the composed name alone, so the length
-// decision is made in the preflight before the budget mutate, and it can never be what
-// fails a create after its budget exists.
-func utmCampaignCustomParameters(campaignName string) (params []urlCustomParameter, omittedStep string) {
-	value := url.QueryEscape(campaignName)
-	if n := len(value); n > maxCustomParamValueChars {
-		return nil, fmt.Sprintf("tracking template's utm_campaign left empty: the query-escaped campaign name is %d characters, over Google's %d-character limit for a URL custom parameter, so no %s custom parameter was set", n, maxCustomParamValueChars, utmCampaignParamKey)
-	}
-	return []urlCustomParameter{{Key: utmCampaignParamKey, Value: value}}, ""
-}
+// utm_campaign: #476 set a campaign custom parameter `utmcampaign` (the campaign name) so the
+// template's `utm_campaign={_utmcampaign}` was not empty. Since #736 every final URL carries
+// its own utm_campaign — the HubSpot token, else the event slug or name, and the preflight
+// refuses a create whose event name is blank — so the parameter only made each click carry a
+// second, different utm_campaign. No campaign create sends it any more (#828). The template's
+// key still appears, empty, after the final URL's value: the key is the account's, not ours.
+//
+// utm_source and utm_medium: the final URL owns them. utm_source is `google` on both sides.
+// utm_medium is the channel's (below) on the final URL and `ppc` in the template; the final
+// URL's comes first, so HubSpot keeps the channel's. Dropping them from the final URL is the
+// only way this client could make each appear once, and it would hand attribution to the
+// template's generic `ppc` and lose source and medium entirely on any click the template does
+// not reach (a campaign-level template, or a change to the account's). Removing them from the
+// account template is an account change, not a code one.
 
 // The utm_medium each channel's final URLs carry, matching what the team's own
 // campaigns use: `paid-search` on Search, `display` on Demand Gen, Display and Video.

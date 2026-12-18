@@ -136,6 +136,11 @@ func TestGoogleAds_DisplayAdGroupFieldsRefusedOnSearch(t *testing.T) {
 		// #810: the single Display group's name is mapped, and refused off Display and beside the list.
 		"displayAdGroupName": {`{"googleAdsConfig":{"budget":50,"displayAdGroupName":"Prospecting"}}`,
 			"DisplayAdGroupName is not supported on Search Campaign"},
+		// #830: each channel setting is mapped, and true is refused off its channel.
+		"displayOptimizedTargeting": {`{"googleAdsConfig":{"budget":50,"displayOptimizedTargeting":true}}`,
+			"DisplayOptimizedTargeting is not supported on Search Campaign"},
+		"performanceMaxFinalUrlExpansion": {`{"googleAdsConfig":{"budget":50,"channel":"display","performanceMaxFinalUrlExpansion":true}}`,
+			"PerformanceMaxFinalURLExpansion is not supported on Display Campaign"},
 		"displayAdGroupName beside the list": {`{"googleAdsConfig":{"budget":50,"channel":"display","displayAdGroupName":"Prospecting","displayAdGroups":[{"name":"A"}]}}`,
 			"which DisplayAdGroups replaces"},
 	} {

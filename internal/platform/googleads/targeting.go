@@ -123,8 +123,8 @@ type adGroupCriterionCreate struct {
 
 // adGroupCriteriaSet is everything one ad group's adGroupCriteria:mutate carries, in the
 // order the operations are sent: keywords, audience segments, negative keywords, the
-// income and parental-status exclusions, the observed demographics (#497, Search), then the
-// Display demographic targeting (#499).
+// demographic exclusions (income and parental status; on Display age and gender too, #829),
+// the observed demographics (#497, Search), then the Display demographic targeting (#499).
 type adGroupCriteriaSet struct {
 	keywords         []Keyword
 	audienceSegments []string
@@ -429,8 +429,9 @@ func validateAudienceSegments(segments []string) ([]string, error) {
 // targetingSetting to observation-only for the AUDIENCE dimension (see
 // targetingSetting's doc comment in campaign.go, and its use in
 // adgroup_ad.go) — this function does not re-check that here. The Display cascade
-// is the one other caller, and it sends only the income/parental exclusions and its
-// demographic targeting (#499), positives and the complement negatives; see
+// is the one other caller, and it sends only the demographic exclusions (income, parental
+// status, and on Display age and gender, #829) and its demographic targeting (#499),
+// positives and the complement negatives; see
 // adGroupDemographicTargetingPlan.
 //
 // This is the highest-risk unverified assumption in this slice, mirroring the
@@ -498,6 +499,22 @@ func (c *Client) createAdGroupTargeting(ctx context.Context, adGroupResource, ad
 			AdGroup:        adGroupResource,
 			Negative:       true,
 			ParentalStatus: &set.demographics.parentalStatuses[i],
+		}})
+	}
+	// Display's age-range and gender exclusions (#829), set on Display only; see
+	// adGroupDemographicPlan.
+	for i := range set.demographics.ageRanges {
+		ops = append(ops, mutateOperation{Create: adGroupCriterionCreate{
+			AdGroup:  adGroupResource,
+			Negative: true,
+			AgeRange: &set.demographics.ageRanges[i],
+		}})
+	}
+	for i := range set.demographics.genders {
+		ops = append(ops, mutateOperation{Create: adGroupCriterionCreate{
+			AdGroup:  adGroupResource,
+			Negative: true,
+			Gender:   &set.demographics.genders[i],
 		}})
 	}
 	// The observed demographics (#497) are POSITIVE and ENABLED: the ad group's

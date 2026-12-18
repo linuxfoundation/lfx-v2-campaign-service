@@ -761,6 +761,29 @@ app:
     META_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.spendCap (#835): the campaign's
+    # cap, in whole units of the ad account's currency like budget; the service
+    # sends it as Meta's spend_cap in minor units (Meta's minimum is 100 USD or
+    # the local equivalent). Off by default until the payload is
+    # verified against a live ad account; set exactly "true" in lfx-v2-argocd.
+    # While off, a create carrying the field is refused with a 400 before any
+    # job exists. It names no account resource. Any value other than "true" is
+    # treated as off.
+    META_SPEND_CAP_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's
+    # targeting brand_safety_content_filter_levels and
+    # excluded_publisher_list_ids, and the meta-ads/publisher-block-lists
+    # picker read. Off by default until the payload is verified against a live
+    # ad account; set exactly "true" in lfx-v2-argocd. While off, a create
+    # carrying the field is refused with a 400 before any job exists and the
+    # picker answers 400. The block list ids name resources of the shared ad
+    # account, so they need global_marketing_ops. Any value other than "true"
+    # is treated as off.
+    META_BRAND_SAFETY_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.adSchedule (#550): days and whole
     # hours, in the ad account's time zone, sent as the ad set's adset_schedule
     # with pacing_type day_parting. Meta schedules only lifetime-budget ad sets,
@@ -769,6 +792,18 @@ app:
     # lfx-v2-argocd. It names no account resource. Any value other than "true"
     # is treated as off.
     META_AD_SCHEDULE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to Advantage+ creative and multi-advertiser ads
+    # settings on every Meta creative (#831): each creative sends
+    # degrees_of_freedom_spec.creative_features_spec with every listed feature
+    # OPT_OUT (OPT_IN when metaConfig.advantageCreative is true) and
+    # contextual_multi_ads OPT_OUT. Off, creatives send neither, so the ad
+    # account's defaults apply as before, and advantageCreative true is refused
+    # with a 400. Off by default until the payload is verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. It names no account
+    # resource. Any value other than "true" is treated as off.
+    META_ADVANTAGE_CREATIVE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to toggle-meta-ad-status (#550): the per-ad

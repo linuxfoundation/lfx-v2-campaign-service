@@ -151,3 +151,37 @@ func TestDispatchFailureMessage_OutcomeDoesNotReachThePreCreateBranch(t *testing
 		t.Errorf("pre-create message %q rendered a post-request outcome arm", got)
 	}
 }
+
+// reasonOutcomeErr is a setup-incomplete partial whose platform error named WHY a step was
+// refused — the shape a Google Display ad refused on policy has (#833).
+type reasonOutcomeErr struct {
+	outcomeErr
+	reason string
+}
+
+func (e *reasonOutcomeErr) UpstreamReason() string { return e.reason }
+
+// A campaign whose ad Google refused on policy must tell the operator which copy to change:
+// the reason follows the setup-incomplete sentence. A reason that fails the domain shape
+// check is dropped whole, and the sentence is unchanged when there is none.
+func TestDispatchFailureMessage_SetupIncompleteCarriesThePlatformReason(t *testing.T) {
+	setup := outcomeErr{outcome: domain.CreateOutcomeCampaignCreatedSetupIncomplete}
+
+	got := DispatchFailureMessage(model.ProviderGoogleAds, &reasonOutcomeErr{outcomeErr: setup, reason: "Google Ads policy refused headline 2 [EXCLAMATION_MARK]"}, false)
+	if !strings.HasSuffix(got, "; Google Ads policy refused headline 2 [EXCLAMATION_MARK]") {
+		t.Errorf("message %q does not name the refused field and topic", got)
+	}
+	if !strings.Contains(got, "created the campaign but") {
+		t.Errorf("message %q lost the setup-incomplete claim", got)
+	}
+
+	hostile := DispatchFailureMessage(model.ProviderGoogleAds, &reasonOutcomeErr{outcomeErr: setup, reason: "see https://evil.example/?q=SECRET"}, false)
+	if strings.Contains(hostile, "SECRET") || strings.Contains(hostile, "evil") {
+		t.Errorf("message %q carries a reason the domain shape check must drop", hostile)
+	}
+
+	plain := DispatchFailureMessage(model.ProviderGoogleAds, &setup, false)
+	if !strings.HasSuffix(plain, "verify on the platform before retrying") {
+		t.Errorf("message %q changed for a failure with no reason", plain)
+	}
+}

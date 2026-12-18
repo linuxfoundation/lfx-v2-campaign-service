@@ -756,6 +756,15 @@ func TestCreateDisplayCampaign_AdGroupsPartialResults(t *testing.T) {
 					}
 				}},
 		},
+		// Each group has its own creative, so the operator reason must say WHICH group's
+		// "headline 2" Google refused — by position, since the name is caller text (#842).
+		"second ad refused on policy": {
+			map[string]func(int, []byte, http.ResponseWriter){"adGroupAds:mutate": onCall(1, func(_ int, _ []byte, w http.ResponseWriter) {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, policyFindingBody)
+			}, reply("customers/1234567890/adGroupAds/333~555"))},
+			want{"Google Ads policy refused headline 2 [EXCLAMATION_MARK]", false, 2, "adGroupAds:mutate", nil},
+		},
 		"second ad unconfirmed": {
 			map[string]func(int, []byte, http.ResponseWriter){"adGroupAds:mutate": onCall(1, status(http.StatusServiceUnavailable), reply("customers/1234567890/adGroupAds/333~555"))},
 			want{"display ad creation UNCONFIRMED (ad group 334 and 2 image asset(s) created", true, 2, "adGroupAds:mutate", func(t *testing.T, res *CampaignResult) {
@@ -796,6 +805,10 @@ func TestCreateDisplayCampaign_AdGroupsPartialResults(t *testing.T) {
 			}
 			if tc.want.check != nil {
 				tc.want.check(t, res)
+			}
+			if r, ok := domain.UpstreamReason(err); strings.Contains(tc.want.sub, "policy refused") &&
+				(!ok || r != "ad group 2 of 2: Google Ads policy refused headline 2 [EXCLAMATION_MARK]") {
+				t.Errorf("domain.UpstreamReason = %q, %v; want the group named by position", r, ok)
 			}
 		})
 	}

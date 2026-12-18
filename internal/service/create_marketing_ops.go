@@ -372,7 +372,8 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // MetaMarketingOpsInputs names, in config order, the metaConfig inputs this config sets that name
 // an EXISTING resource of the shared LF Meta connection (#550): leadFormId (an Instant Form of the
 // connection's Page, which for a project without its own connection is the shared LF Page holding
-// every foundation's forms), targeting.customAudiences and targeting.excludedCustomAudiences. That
+// every foundation's forms), targeting.customAudiences, targeting.excludedCustomAudiences and
+// brandSafety.excludedPublisherListIds (Publisher Block Lists of the ad account, #835). That
 // ad account and Page are shared by every foundation, as the Google Ads account is, so only
 // global_marketing_ops may send them; list-meta-lead-forms, the form picker, is gated the same way.
 // Age, gender and advantageAudience name no account resource and are not gated.
@@ -402,6 +403,9 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 			CustomAudiences         []string `json:"customAudiences"`
 			ExcludedCustomAudiences []string `json:"excludedCustomAudiences"`
 		} `json:"targeting"`
+		BrandSafety *struct {
+			ExcludedPublisherListIDs []string `json:"excludedPublisherListIds"`
+		} `json:"brandSafety"`
 	}
 	_ = json.Unmarshal(raw, &cfg) // a partial decode is still inspected, as for Google
 	// The dispatcher decodes leadFormId into a string, where a later `null` under a case variant
@@ -415,14 +419,16 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 	if v := strings.TrimSpace(string(cfg.LeadFormID)); (v != "" && v != "null" && v != `""`) || strings.TrimSpace(asDispatched.LeadFormID) != "" {
 		set = append(set, "leadFormId")
 	}
-	if cfg.Targeting == nil {
-		return set
+	if cfg.Targeting != nil {
+		if len(cfg.Targeting.CustomAudiences) > 0 {
+			set = append(set, "targeting.customAudiences")
+		}
+		if len(cfg.Targeting.ExcludedCustomAudiences) > 0 {
+			set = append(set, "targeting.excludedCustomAudiences")
+		}
 	}
-	if len(cfg.Targeting.CustomAudiences) > 0 {
-		set = append(set, "targeting.customAudiences")
-	}
-	if len(cfg.Targeting.ExcludedCustomAudiences) > 0 {
-		set = append(set, "targeting.excludedCustomAudiences")
+	if cfg.BrandSafety != nil && len(cfg.BrandSafety.ExcludedPublisherListIDs) > 0 {
+		set = append(set, "brandSafety.excludedPublisherListIds")
 	}
 	return set
 }

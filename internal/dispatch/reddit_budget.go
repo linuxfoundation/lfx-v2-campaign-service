@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -105,20 +104,20 @@ func (d *RedditDispatcher) WriteBudget(ctx context.Context, projectID string, pl
 		if errors.Is(err, reddit.ErrInvalidCampaignID) {
 			return fmt.Errorf("write reddit campaign budget: the campaign row's platform campaign id cannot address a reddit request: %w: %w", err, domain.ErrBudgetUnwritable)
 		}
+		if mismatch := redditForeignAccount(err); mismatch != nil {
+			return fmt.Errorf("write reddit campaign budget: campaign %s is reported under ad account %s, not the connection's account %s: %w",
+				campaign.PlatformCampaignID, mismatch.Reported, client.AccountID(), domain.ErrCampaignAccountMismatch)
+		}
 		return fmt.Errorf("write reddit campaign budget: read current budget: %w", err)
 	}
 	if current == nil {
 		return fmt.Errorf("%w: reddit campaign %s", domain.ErrPlatformCampaignAbsent, campaign.PlatformCampaignID)
 	}
 
-	// GUARD 0 — THE CAMPAIGN MUST BE IN THE ACCOUNT THE CLIENT IS SCOPED TO. The path is already
-	// account-scoped, so this only matters if Reddit resolves a campaign id regardless of the
-	// path's account; when the answer names its account, it is checked rather than assumed.
-	// An unreported account is accepted — the path scoping is the primary guard.
-	if current.AdAccountID != "" && current.AdAccountID != strings.TrimSpace(client.AccountID()) {
-		return fmt.Errorf("write reddit campaign budget: campaign %s is reported under ad account %s, not the connection's account %s: %w",
-			campaign.PlatformCampaignID, current.AdAccountID, client.AccountID(), domain.ErrCampaignAccountMismatch)
-	}
+	// GUARD 0 — THE CAMPAIGN MUST BE IN THE ACCOUNT THE CLIENT IS SCOPED TO. Reddit serves a
+	// single campaign only at the top level (/campaigns/{id}, cs#800), so the path no longer
+	// scopes it; GetCampaignBudget refuses any campaign not reported under the connection's
+	// account (mapped above), and UpdateCampaignBudget re-checks before it writes.
 
 	// GUARD 1 — THE BUDGET MUST BE ON THE CAMPAIGN.
 	if current.CampaignBudgetOptimization == nil {

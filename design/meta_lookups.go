@@ -8,7 +8,7 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// Lookups for the Meta create form (#550). metaConfig.targeting.customAudiences and
+// Lookups for the Meta create form (#550, #834, #835). metaConfig.targeting.customAudiences and
 // excludedCustomAudiences take raw Meta custom-audience ids; this read lets a picker offer them.
 // It persists nothing.
 
@@ -101,6 +101,74 @@ var MetaLeadForms = Type("meta-lead-forms", func() {
 	Attribute("forms", ArrayOf(MetaLeadForm), "Every form of the Page, sorted by name (ignoring case), then id")
 	Attribute("form_count", Int, "How many forms are in `forms`", func() { Example(1) })
 	Required("page_id", "forms", "form_count")
+})
+
+// MetaPublisherBlockList is one Publisher Block List of the Meta ad account.
+var MetaPublisherBlockList = Type("meta-publisher-block-list", func() {
+	Attribute("id", String, "The block list id, exactly what metaConfig.brandSafety.excludedPublisherListIds takes", func() {
+		Example("1234567890123456")
+	})
+	Attribute("name", String, "The block list's name. Not an identifier; empty when Meta sent none.", func() { Example("Gambling sites") })
+	Required("id", "name")
+})
+
+// MetaPublisherBlockLists is the Publisher Block List read.
+var MetaPublisherBlockLists = Type("meta-publisher-block-lists", func() {
+	Attribute("account_id", String, "The Meta ad account the block lists were read from: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("block_lists", ArrayOf(MetaPublisherBlockList), "Every block list of the account, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "1234567890123456", "name": "Gambling sites"},
+			{"id": "2345678901234567", "name": "Unrelated news"},
+		})
+	})
+	Attribute("block_list_count", Int, "How many block lists are in `block_lists`", func() { Example(2) })
+	Required("account_id", "block_lists", "block_list_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"block_lists": []map[string]any{
+			{"id": "1234567890123456", "name": "Gambling sites"},
+			{"id": "2345678901234567", "name": "Unrelated news"},
+		},
+		"block_list_count": 2,
+	})
+})
+
+// MetaPixel is one pixel (AdsPixel) of the Meta ad account.
+var MetaPixel = Type("meta-pixel", func() {
+	Attribute("id", String, "The pixel id, exactly what metaConfig.pixelId takes", func() { Example("1234567890123456") })
+	Attribute("name", String, "The pixel's name in Events Manager. Not an identifier; empty when Meta sent none.", func() {
+		Example("LF events site")
+	})
+	Attribute("last_fired_time", String, "When the pixel last fired, in UTC. Absent when Meta reported none (a pixel that never fired).", func() {
+		Format(FormatDateTime)
+		Example("2026-12-01T17:30:00Z")
+	})
+	Required("id", "name")
+})
+
+// MetaPixels is the pixel read.
+var MetaPixels = Type("meta-pixels", func() {
+	Attribute("account_id", String, "The Meta ad account the pixels were read from: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("pixels", ArrayOf(MetaPixel), "Every pixel of the account, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "1234567890123456", "name": "LF events site", "last_fired_time": "2026-12-01T17:30:00Z"},
+			{"id": "2345678901234567", "name": "Training site"},
+		})
+	})
+	Attribute("pixel_count", Int, "How many pixels are in `pixels`", func() { Example(2) })
+	Required("account_id", "pixels", "pixel_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"pixels": []map[string]any{
+			{"id": "1234567890123456", "name": "LF events site", "last_fired_time": "2026-12-01T17:30:00Z"},
+			{"id": "2345678901234567", "name": "Training site"},
+		},
+		"pixel_count": 2,
+	})
 })
 
 // metaAdsLookupMethods declares the Meta create-form reads inside the connections service, beside
@@ -222,6 +290,65 @@ func metaAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/meta-ads/lead-forms")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-meta-publisher-block-lists", func() {
+		Description("List the Publisher Block Lists of the Meta ad account a Meta create for this project uses, live " +
+			"from the ad account's publisher_block_lists edge (id, name), for picking " +
+			"metaConfig.brandSafety.excludedPublisherListIds (#835). Credentials resolve as for a create. Sorted by " +
+			"name ignoring case, then id. The read walks at most 500 lists; more fails it with 503 rather than " +
+			"truncating. The Meta ad account is shared by every foundation, so the response lists EVERY " +
+			"foundation's block lists; like list-meta-custom-audiences it is gated on global_marketing_ops of " +
+			"{project_id}, not campaign_manager. Off (400) unless the deployment sets META_BRAND_SAFETY_ENABLED to " +
+			"\"true\", the flag that gates metaConfig.brandSafety. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaPublisherBlockLists)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/publisher-block-lists")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-meta-pixels", func() {
+		Description("List the pixels of the Meta ad account a Meta create for this project uses, live from the ad " +
+			"account's adspixels edge (id, name, last_fired_time), for picking metaConfig.pixelId (#834). " +
+			"Credentials resolve as for a create, so every id is a pixel of the account the create runs on. Sorted " +
+			"by name ignoring case, then id. The read walks at most 500 pixels; more fails it with 503 rather than " +
+			"truncating, and that 503 does not clear on retry. The Meta ad account is shared by every foundation, " +
+			"so the response lists EVERY foundation's pixels; like list-meta-custom-audiences it is gated on " +
+			"global_marketing_ops of {project_id}, not campaign_manager. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaPixels)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/pixels")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)

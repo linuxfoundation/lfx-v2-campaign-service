@@ -426,6 +426,9 @@ type apiError struct {
 	// This is what hasErrorCode matches on, so duplicate/field-error detection works
 	// even for error payloads longer than maxErrorBodyChars.
 	ErrorCodes []string
+	// PolicyFindings are the policy refusals in the FULL body (policy_finding.go): which
+	// asset Google refused and under which policy topic, never the refused text itself.
+	PolicyFindings []policyFinding
 }
 
 func (e *apiError) Error() string {
@@ -445,6 +448,13 @@ func (e *apiError) Error() string {
 // service REPORTS stays where it already was: Error(), and the fixed sentences in
 // service.DispatchFailureMessage (#208).
 func (e *apiError) UpstreamStatus() int { return e.StatusCode }
+
+// UpstreamReason implements domain.UpstreamReasonCarrier with the policy refusal, when the
+// body carried one (#833): "Google Ads policy refused headline 2 [TOPIC]". Built only from
+// field names, indexes and identifier-shaped topic names (parsePolicyFindings), so it carries
+// no caller copy and no free message; domain.UpstreamReason re-checks its shape. Empty for
+// every other refusal, which keeps every other google-ads failure message exactly as it was.
+func (e *apiError) UpstreamReason() string { return policyReason(e.PolicyFindings) }
 
 // transportError wraps a round-trip failure that happened AFTER the request was
 // plausibly sent (mid-flight timeout, EOF, reset), OR a failure to read/decode a
@@ -1246,7 +1256,7 @@ func (c *Client) doRequestValidatedCounted(ctx context.Context, method, path str
 			slog.WarnContext(ctx, "google-ads request refused",
 				"method", method, "path", path, "status", resp.StatusCode,
 				"google_errors", parseErrorSummaries(raw))
-			return nil, rateLimited, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: text, ErrorCodes: codes}
+			return nil, rateLimited, &apiError{StatusCode: resp.StatusCode, Method: method, Path: path, Body: text, ErrorCodes: codes, PolicyFindings: parsePolicyFindings(raw)}
 		}
 
 		return buf.Bytes(), rateLimited, nil
