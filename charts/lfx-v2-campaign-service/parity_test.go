@@ -230,6 +230,11 @@ const metaCustomAudiencesPath = "/projects/:projectId/meta-ads/custom-audiences"
 // ruled by marketing-ops-api only, and TestMetaLeadFormsIsAMarketingOpsRead pins that.
 const metaLeadFormsPath = "/projects/:projectId/meta-ads/lead-forms"
 
+// metaPixelsPath is the Meta pixel list (#834). It lists every foundation's pixels on the shared
+// Meta ad account, so it is ruled by marketing-ops-api only, and TestMetaPixelsIsAMarketingOpsRead
+// pins that.
+const metaPixelsPath = "/projects/:projectId/meta-ads/pixels"
+
 // redditCustomAudiencesPath is the Reddit custom-audience list (#549). It lists every
 // foundation's audiences on the shared LF Reddit ad account, so it is ruled by marketing-ops-api
 // only, and TestRedditCustomAudiencesIsAMarketingOpsRead pins that.
@@ -269,7 +274,7 @@ const (
 )
 
 // marketingOpsPaths is every path the marketing-ops-api rule must hold, in order, and nothing else.
-var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath}
+var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath, metaPixelsPath}
 
 // ruleBlock isolates one rendered Heimdall rule (from its `- id: "<id>"` line up to
 // the next `- id:` or EOF) so path/authorizer extraction is scoped to a SINGLE rule.
@@ -364,6 +369,13 @@ func TestMetaCustomAudiencesIsAMarketingOpsRead(t *testing.T) {
 // campaign_manager (executive_director included) must not reach it.
 func TestMetaLeadFormsIsAMarketingOpsRead(t *testing.T) {
 	assertMarketingOpsRead(t, metaLeadFormsPath, "/projects/p1/meta-ads/lead-forms")
+}
+
+// TestMetaPixelsIsAMarketingOpsRead pins the same for the Meta pixel list (#834): the shared LF
+// Meta ad account lists every foundation's pixels, so a campaign_manager (executive_director
+// included) must not reach it.
+func TestMetaPixelsIsAMarketingOpsRead(t *testing.T) {
+	assertMarketingOpsRead(t, metaPixelsPath, "/projects/p1/meta-ads/pixels")
 }
 
 // TestGoogleAudiencesIsAMarketingOpsRead pins the same for the Google audience list (#496): it
@@ -953,6 +965,9 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// The Meta Instant Form list (#550): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/lead-forms", true},
 		{"/projects/p1/meta-ads/lead-forms/x", false},
+		// The Meta pixel list (#834): a marketing-ops read at the base path only.
+		{"/projects/p1/meta-ads/pixels", true},
+		{"/projects/p1/meta-ads/pixels/x", false},
 		{"/projects/p1/reddit-ads/lead-forms", false},
 		{"/projects/p1/twitter-ads/custom-audiences", true},
 		{"/projects/p1/twitter-ads/custom-audiences/x", false},
