@@ -3931,6 +3931,31 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
                                   before any write. Over-long copy is REFUSED, not
                                   truncated.
 
+                                  Google's EDITORIAL rules are refused before the budget mutate too
+                                  (#833), because Google enforces them only at the ad, the last
+                                  mutate: no emoji (a plain ✓, ★, ♯ or ↗ is fine; ↗️ with its emoji
+                                  selector is not) or half-width katakana
+                                  in any field; no `!` in a
+                                  headline or the long headline (a description may carry one); no
+                                  bullets or `*word*` emphasis; no punctuation or symbol repeated
+                                  back to back (`!!`, `??`, `$$`), and no `..` or `....` (`...` is
+                                  fine); no letters separated by periods (`F.L.O.W.E.R.S`); no
+                                  all-caps word of six letters or more (AGNTCY, CAMARA, CHAOSS,
+                                  NVIDIA and SPIFFE excepted; ELISA, FINOS, OPNFV and SPIRE are
+                                  listed names too),
+                                  no line written entirely in capitals — three or more words, 15 or
+                                  more capitals and at least one word of five letters or more, the
+                                  listed names and any word carrying a digit, such as a coupon
+                                  code ("SUMMER26"), not counted (so "CNCF LFX OSPO SPDX" and "FINOS ONAP
+                                  CNCF SPDX" pass, "CNCF LFX OSPO EVENT" does not) — and no
+                                  alternating case
+                                  (`FlOwErS`). `businessName` gets only the character rule. The
+                                  refusal names the field, e.g. "headline 2". If Google still
+                                  refuses the ad on policy, the job result names the field and
+                                  Google's policy topic: "Google Ads policy refused headline 2
+                                  [TOPIC]", prefixed "ad group 2 of 3: " when
+                                  `displayAdGroups` is set.
+
                                   The ad group (every `displayAdGroups[]` entry included) is type
                                   `DISPLAY_STANDARD` and is created PAUSED, as every channel's ad group
                                   is (#535); the AD is created PAUSED, as is the campaign, and the

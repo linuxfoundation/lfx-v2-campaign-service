@@ -524,6 +524,13 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			res.AdGroups[k].CreativeAssetIDs = assetIDs
 		}
 		if adErr != nil {
+			// Each named group carries its own creative, so "headline 2" alone does not say
+			// whose headline Google refused: the operator reason names the group by position
+			// (#842 review). By position, not by name: the name is caller text, and
+			// domain.UpstreamReason drops a reason whose shape it cannot vouch for.
+			if multi {
+				adErr = &adGroupPolicyError{err: adErr, group: k + 1, groups: len(pf.displayGroups)}
+			}
 			// Every ad group exists before this pass starts, so a stop on group k leaves
 			// groups k+1..n created with NO ad. adGroups lists them with their ids and no
 			// adIds; the error names them too, so the caller need not infer it.

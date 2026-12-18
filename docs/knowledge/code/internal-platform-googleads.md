@@ -3763,6 +3763,43 @@ and format characters through unchanged. Widening it to `unicode.IsControl` or t
 other: ANY `DISPLAY` campaign fills the `display` slot. One slot per channel TYPE is the
 model, not a Display-specific gap.
 
+**Editorial policy is checked before the budget mutate (#833).** Google reads responsive
+display ad copy against its editorial policy at `adGroupAds:mutate`, the LAST mutate of the
+Display cascade, so a policy refusal there left a campaign with an ad group and no ad, and
+`refuseIfCampaignExists` blocked the retry. `validateDisplayCreative` now runs every text
+field through `DisplayCopyPolicyViolation` (`display_copy_policy.go`), an exported pure
+function self-serve mirrors row for row against its table test. It refuses only what Google's
+policy pages document: emoji — Unicode's default-emoji-presentation symbols, the pictograph
+planes, and a symbol-block or other Emoji=Yes base (↗, ℹ, ‼ …) followed by U+FE0F, but not a
+text symbol such as ✓, ★ or ♯ on its own, nor ©/®/™ with a stray selector — and half-width katakana (every field); an exclamation mark in a
+headline or the long headline (descriptions may carry one); bullet glyphs and
+asterisk-wrapped words; the same punctuation or symbol twice in a row, or two or four-plus
+periods (`...` is an ellipsis); letters separated by periods (`F.L.O.W.E.R.S`); and gimmicky
+capitals — an all-capitals word of six letters or more that is not a listed name (AGNTCY,
+CAMARA, CHAOSS, ELISA, FINOS, NVIDIA, OPNFV, SPIFFE, SPIRE; a missing name is a false refusal, so add it with a pass row), a whole
+line in capitals (three or more words, 15+ capitals, at least one word of five letters;
+listed names, caseless scripts and any token carrying a digit — a coupon code such as
+"SUMMER26" — are not counted), or alternating case. The business name gets only the character rule,
+because Google lets brand names keep their own punctuation and capitals. Each rule cites its
+Google page in the file comment; the headline exclamation rule is the one the current
+consolidated pages do not restate, so it is the first a validateOnly probe should confirm.
+
+**A policy refusal at the ad mutate names the field and topic (#833).** `doRequest` parses
+`policyFindingError` POLICY_FINDING (`policyFindingDetails.policyTopicEntries[].topic`) and
+`policyViolationError` POLICY_ERROR (`policyViolationDetails.key.policyName`,
+`externalPolicyName`) out of the full error body into `apiError.PolicyFindings`
+(`policy_finding.go`), labelling the asset from its field path — `headlines[1]` is
+"headline 2". Only field names, indexes and identifier-shaped topics are kept; Google's
+`trigger` / `violatingText` echo of the copy never is. `apiError.UpstreamReason` renders them
+("Google Ads policy refused headline 2 [TOPIC]"), `createDisplayAd`'s error carries the same
+phrase, and `service.DispatchFailureMessage` appends the reason to the
+`campaign_created_setup_incomplete` sentence. With several `displayAdGroups` the refused
+group is named by position (`adGroupPolicyError`: "ad group 2 of 3: ..."), never by its
+caller-written name. `UpstreamReason` is client-wide, so a policy
+refusal on any Google Ads channel is named the same way; `policyReason` stops before
+`domain.UpstreamReason`'s 600-character shape and counts the rest ("; and N more"). A retry that adds the ad to the existing ad
+group instead of leaving the slot stuck is a follow-up, #839.
+
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
 
