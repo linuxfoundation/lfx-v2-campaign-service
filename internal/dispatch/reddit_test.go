@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -656,6 +657,41 @@ func TestReddit_ToggleStatus_5xxIsUnconfirmed(t *testing.T) {
 	var unconf interface{ Unconfirmed() bool }
 	if !errors.As(err, &unconf) || !unconf.Unconfirmed() {
 		t.Errorf("a 5xx toggle must be Unconfirmed(), got %T: %v", err, err)
+	}
+}
+
+// cs#800: the toggle's ownership read finds the campaign under ANOTHER account. Nothing is
+// PATCHed, and the refusal is the definite provenance 409, not an unconfirmed outcome.
+func TestReddit_ToggleStatus_ForeignAccountIsADefiniteMismatch(t *testing.T) {
+	var patches atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, `{"data":{"id":"t3_c","ad_account_id":"t2_other"}}`)
+			return
+		}
+		patches.Add(1)
+		_, _ = io.WriteString(w, `{"data":{"id":"t3_c"}}`)
+	}))
+	defer api.Close()
+	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+	}))
+	defer tok.Close()
+	d := NewRedditDispatcher(
+		fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, identityEncryptor{},
+		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
+		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }),
+	)
+	err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, toggleCampaign("t3_c", "t5_ag", "t6_ad"), model.CampaignRunPaused)
+	if !errors.Is(err, domain.ErrCampaignAccountMismatch) {
+		t.Fatalf("want ErrCampaignAccountMismatch, got %v", err)
+	}
+	var unconf interface{ Unconfirmed() bool }
+	if errors.As(err, &unconf) && unconf.Unconfirmed() {
+		t.Errorf("nothing was sent, so the refusal must be definite: %v", err)
+	}
+	if n := patches.Load(); n != 0 {
+		t.Errorf("a foreign campaign was PATCHed %d time(s)", n)
 	}
 }
 

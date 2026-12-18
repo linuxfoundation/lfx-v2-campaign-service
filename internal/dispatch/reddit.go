@@ -840,6 +840,13 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 		if reddit.IsOutcomeUnconfirmed(uerr) {
 			return &unconfirmedToggleError{err: uerr}
 		}
+		// cs#800: the toggle's ownership read found an entity Reddit reports under ANOTHER
+		// account. Nothing was sent (a definite refusal), and the remedy is the same as for a
+		// re-pointed connection, so it is the provenance check's 409.
+		if mismatch := redditForeignAccount(uerr); mismatch != nil {
+			return fmt.Errorf("toggle reddit campaign status: %s %s is reported under ad account %s, not the connection's account %s: %w",
+				mismatch.Entity, mismatch.ID, mismatch.Reported, mismatch.Expected, domain.ErrCampaignAccountMismatch)
+		}
 		return uerr
 	}
 	return nil

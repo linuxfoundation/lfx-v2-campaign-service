@@ -31,6 +31,10 @@ import (
 // another account.
 // ---------------------------------------------------------------------------
 
+// errInvalidEntityID marks a campaign, ad group or ad id the status toggle refuses before any
+// request: it could not address a Reddit resource path.
+var errInvalidEntityID = errors.New("entity id must be non-empty and contain only letters, digits, and underscores")
+
 // Entity collections a single-entity path can name.
 const (
 	entityCampaigns = "campaigns"

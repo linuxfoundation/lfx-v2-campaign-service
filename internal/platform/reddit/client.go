@@ -3561,31 +3561,19 @@ func (e *partialCascadeError) Unconfirmed() bool { return true }
 // guard (rejecting '/', '?', '#' and any other path/query-altering character). status must
 // be one of the two constants above.
 func (c *Client) updateEntityStatus(ctx context.Context, entity, id, status string) error {
-	accountID := strings.TrimSpace(c.account.AccountID)
-	id = strings.TrimSpace(id)
-	if accountID == "" {
-		return fmt.Errorf("reddit: account id is required")
-	}
-	if !accountIDRe.MatchString(accountID) {
-		return fmt.Errorf("invalid reddit account ID %q: must contain only letters, digits, and underscores", accountID)
-	}
-	if id == "" {
-		return fmt.Errorf("reddit: %s id is required", entity)
-	}
-	// Validate with the SAME letters/digits/underscores guard as the account id (Reddit ids
-	// look like "t3_xxxx"). This categorically rejects any path-altering character — '/', but
-	// also '?' and '#', which request() would otherwise treat as a query/fragment separator
-	// and use to truncate or rewrite the path rather than escape.
-	if !accountIDRe.MatchString(id) {
-		return fmt.Errorf("invalid reddit %s ID %q: must contain only letters, digits, and underscores", entity, id)
-	}
 	if status != StatusActive && status != StatusPaused {
 		return fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
+	}
+	// entityPath applies the letters/digits/underscores guard to the account id and the entity
+	// id (Reddit ids look like "t3_xxxx"), rejecting '/', '?', '#' and any other character that
+	// request() would treat as a path, query or fragment separator.
+	path, id, err := c.entityPath("update "+singularEntity(entity)+" status", entity, id, errInvalidEntityID)
+	if err != nil {
+		return err
 	}
 	// Top-level path (cs#800): Reddit serves a single entity only at /{entity}/{id}. The
 	// account is no longer in the path, so the entity's ownership is read and checked first,
 	// and nothing is sent unless it is the connection's account.
-	path := "/" + entity + "/" + id
 	if err := c.verifyEntityAccount(ctx, path, entity, id); err != nil {
 		return fmt.Errorf("reddit: update %s %s status to %s: %w", entity, id, status, err)
 	}
