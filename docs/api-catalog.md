@@ -2351,14 +2351,12 @@ BEFORE the first budget mutate, so a refused value cannot strand a paid campaign
 same validation runs on the `adoptExisting` path, so a config is refused identically whether
 it creates or adopts.
 
-**Click tracking (#476), on every channel and with no config field.** Every campaign create
-sets the campaign custom parameter `utmcampaign` to the composed campaign name, query-escaped
-(`LFX | Search Campaign | cncf | …` → `LFX+%7C+Search+Campaign+%7C+cncf+%7C+…`), which the
-account-level tracking template reads as `utm_campaign={_utmcampaign}`. Without it that
-`utm_campaign` came out empty on every LFX campaign. When the escaped name is over Google's
-250-character limit the parameter is left out, the create still goes ahead, and the campaign
-result's steps record `tracking template's utm_campaign left empty: …`. An adopted campaign is
-not changed. The final URLs this service tags — the ad's, on Search each sitelink,
+**Click tracking (#476, #828), on every channel and with no config field.** No campaign create
+sets the campaign custom parameter `utmcampaign` that the account-level tracking template reads
+as `utm_campaign={_utmcampaign}` (#476 set it; #828 removed it): every final URL already carries
+its own `utm_campaign`, which comes first on a click, so the parameter only gave each click a
+second, different `utm_campaign`. The template's key still appears, empty, after the final
+URL's. An adopted campaign is not changed. The final URLs this service tags — the ad's, on Search each sitelink,
 promotion and price-offering destination, and on Performance Max each sitelink destination
 (#461) — carry `utm_source=google` and a per-channel
 `utm_medium`: `paid-search` on Search, `display` on Demand Gen, Display and Video, and `cpc` on
@@ -2366,7 +2364,8 @@ Performance Max (it was `cpc` on every channel before). Both are set uncondition
 replacing any `utm_source` or `utm_medium` the caller's URL carried. Since #736 they also
 carry the request's top-level `hsToken` (else the brief's) as `utm_campaign`, written as sent
 (encoded once) and replacing any `utm_campaign` the caller's URL carried; with no token
-`utm_campaign` is the event slug, as before, and keeps a value the caller's URL already has.
+`utm_campaign` is the event slug, as before, and keeps a non-empty value the caller's URL
+already has (an empty one is replaced, #828).
 `utm_term` is the composed campaign name with each ` | ` as `_` and other whitespace as `-`,
 lower-cased (LinkedIn's rule), and `utm_content` is `events-<event slug>-conv` on the ad and
 `sitelink-`, `promotion-` or `price-<event slug>` on an extension; both keep a value the
@@ -3718,8 +3717,8 @@ demandGenAdGroups?:             — OPTIONAL several Demand Gen ad groups (#460)
                                   the FIRST group's. Launch flips every group's ads, and logs a
                                   group with fewer `adIds` than `plannedAds` as incomplete.
                                   Every ad in every group carries the same tagged final URL
-                                  (`utm_medium=display`), and the campaign's `utmcampaign` custom
-                                  parameter covers every group (#476).
+                                  (`utm_medium=display`) and its own `utm_campaign`; the campaign
+                                  sets no `utmcampaign` custom parameter (#476, #828).
 performanceMaxCreative?:        — OPTIONAL Performance Max ASSET GROUP (LFXV2-2665). PERFORMANCE MAX
   {marketingImages?: ImageRef[],  ONLY, and REFUSED on every other `channel`. Performance Max has no ad
    squareMarketingImages?:        groups and no ads: this field IS its creative. Omitted, the campaign
@@ -4337,10 +4336,13 @@ dsaPayor?: string               — EU DSA "payer" (who pays for the ads), set o
                                   set Meta will not publish. Blank/whitespace = absent.
 callToAction?: string           — OPTIONAL button on every ad (#550), case-insensitive: LEARN_MORE
                                   (default — the only button before #550), SIGN_UP, BUY_TICKETS,
-                                  APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US
+                                  APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US,
+                                  GET_OFFER, GET_DETAILS, FIND_OUT_MORE (#832)
                                   → `link_data.call_to_action.type`. Anything else (REGISTER_NOW
-                                  is not a Meta button) is a synchronous 400. Refused with a 400
-                                  unless META_CALL_TO_ACTION_ENABLED is exactly "true".
+                                  and INTERESTED are not Meta buttons) is a synchronous 400.
+                                  Refused with a 400 unless META_CALL_TO_ACTION_ENABLED is
+                                  exactly "true". Not verified per objective: whether every
+                                  objective accepts every button.
 conversionEvent?: string        — OPTIONAL `promoted_object.custom_event_type` for the
                                   `conversions` objective (#550), case-insensitive: PURCHASE
                                   (default — the only event before #550), COMPLETE_REGISTRATION,
@@ -4377,6 +4379,17 @@ adSchedule?:                    — OPTIONAL ad scheduling (#550): the ad set ru
                                   non-object is a synchronous 400. Refused with a 400 unless
                                   META_AD_SCHEDULE_ENABLED is exactly "true". null/absent → runs
                                   all day.
+advantageCreative?: boolean     — OPTIONAL Advantage+ creative opt-in (#831). While
+                                  META_ADVANTAGE_CREATIVE_ENABLED is exactly "true", every
+                                  creative sends `degrees_of_freedom_spec.creative_features_spec`
+                                  with adapt_to_placement, enhance_cta, text_optimizations and
+                                  (image/carousel) image_animation, image_touchups or (video)
+                                  video_auto_crop, video_filtering each `enroll_status` OPT_IN
+                                  when true, OPT_OUT when false/absent, plus
+                                  `contextual_multi_ads: {"enroll_status": "OPT_OUT"}` always.
+                                  Flag off: neither is sent (the ad account's defaults apply) and
+                                  true is a synchronous 400. A non-boolean is a synchronous 400.
+                                  Create only; existing creatives are never changed.
 leadFormId?: string             — OPTIONAL existing Meta Instant Form id (#550), for the `leads`
                                   objective only. The form is created in Meta Ads Manager on the
                                   connection's Page, with the Page's lead terms already accepted;
@@ -5338,11 +5351,15 @@ pacingLabel: string             — underspending | normal | constrained | overs
   assets, then the asset group with its asset-group links in ONE atomic `googleAds:mutate` —
   Google refuses a non-retail asset group created on its own
 - Duplicate campaign names cause creation failure; retry adds timestamp suffix
-- The account's tracking template reads `utm_campaign` from the campaign custom parameter
-  `utmcampaign` (#476). Its value must be URL-encoded (a raw space or `|` is refused with
-  `ILLEGAL_CHARS`) and at most 250 characters (251 is `TOO_LONG`), and the key is
-  `utmcampaign`, not `_utmcampaign` — the underscore belongs only to the `{_utmcampaign}`
-  reference in the template. Checked with validateOnly on 2026-11-03.
+- The account's tracking template (`{lpurl}?campaignid=…&utm_term={keyword}&utm_campaign={_utmcampaign}&utm_source=google&utm_medium=ppc&utm_id={campaignid}&hsa_…`)
+  appends its parameters after the final URL's query, so every `utm_*` the final URL carries
+  comes first and is what HubSpot reads. The service cannot change the account template. It
+  sets no `utmcampaign` custom parameter (#828), so the template's `utm_campaign` is empty;
+  `utm_source` (`google` on both sides) and `utm_medium` (the channel's, then `ppc`) still
+  appear twice, the final URL's first. If the parameter is ever set again: its value must be
+  URL-encoded (a raw space or `|` is refused with `ILLEGAL_CHARS`) and at most 250 characters
+  (251 is `TOO_LONG`), and the key is `utmcampaign`, not `_utmcampaign`. Checked with
+  validateOnly on 2026-11-03.
 - RSA ads pin top 3 headlines for consistency
 
 ### LinkedIn Ads

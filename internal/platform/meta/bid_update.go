@@ -47,12 +47,13 @@ import (
 // the two units differ. COST_CAP is a target average, not a maximum; MIN_ROAS is a return
 // floor; LOWEST_COST_WITHOUT_CAP is automatic bidding and has no amount to set.
 //
-// WHAT THE CREATE PATH SENDS MAKES THIS LEG NARROW, and that is stated rather than hidden:
-// CreateCampaign creates the ad set with billing_event IMPRESSIONS and bid_strategy
-// LOWEST_COST_WITHOUT_CAP, so EVERY Meta campaign this service creates is refused by the
-// dispatcher (409) until an operator moves its ad set to a link-click bid cap in Ads Manager.
-// Writing bid_amount under LOWEST_COST_WITHOUT_CAP would either be refused by Meta or be read
-// as half of a strategy switch; this path never sends bid_strategy or billing_event.
+// WHAT THE CREATE PATH SENDS DECIDES WHICH CAMPAIGNS THIS LEG ACCEPTS: a create with manual
+// bidding (CampaignInput.BidCap) makes the ad set a link-click bid cap — bid_strategy
+// LOWEST_COST_WITH_BID_CAP, billing_event and optimization_goal LINK_CLICKS — which this lever
+// reads as a max CPC. An automatic create (billing_event IMPRESSIONS, LOWEST_COST_WITHOUT_CAP) is
+// refused by the dispatcher (409) until an operator moves its ad set to a link-click bid cap in
+// Ads Manager. Writing bid_amount under LOWEST_COST_WITHOUT_CAP would either be refused by Meta or
+// be read as half of a strategy switch; this path never sends bid_strategy or billing_event.
 // ---------------------------------------------------------------------------
 
 // The bid strategy, billing event and optimization goal under which bid_amount is a max CPC.

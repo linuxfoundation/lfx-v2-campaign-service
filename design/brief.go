@@ -3019,6 +3019,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account's " +
 			"time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, " +
 			"or while META_AD_SCHEDULE_ENABLED is not \"true\". " +
+			"So is a metaConfig.advantageCreative that is not a boolean, or true while " +
+			"META_ADVANTAGE_CREATIVE_ENABLED is not \"true\" (#831); while the flag is on every Meta creative " +
+			"sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) " +
+			"and multi-advertiser ads OPT_OUT, at create only. " +
 			"So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, " +
 			"that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while " +
 			"META_LEAD_FORMS_ENABLED is not \"true\"; with leads it makes an OUTCOME_LEADS lead ad, and the form " +
