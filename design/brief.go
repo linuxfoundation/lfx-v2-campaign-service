@@ -448,6 +448,14 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
 		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
 		"config: redditConfig.attributionWindow: ...\" before any job exists. "+
+		"REDDIT DISPLAY URL (#856): redditConfig.displayUrl (string) is the display_url of every content item "+
+		"of the post the service authors for the ad (imageUrl, imageAssetId, a video or a carousel), which "+
+		"Reddit shows in place of the destination URL; omitted sends none. It is OFF unless "+
+		"REDDIT_DISPLAY_URL_ENABLED is exactly \"true\". A value that is not a non-blank string, not an "+
+		"absolute http(s) URL, carries credentials, sits beside postUrl, uses a case variant of the key, or is "+
+		"set while the flag is off is refused with 400 \"invalid campaign config: redditConfig.displayUrl: ...\" "+
+		"before any job exists. A display URL off the domain of the registration URL (or of any carousel "+
+		"card's destination) fails the job before anything is created. "+
 		"REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd: "+
 		"\"lifetime\" (the default, goal_type LIFETIME_SPEND, as before) or \"daily\" (goal_type DAILY_SPEND, "+
 		"so budgetUsd is a per-day cap), case-insensitive; the campaign row records the same budget_type. "+
@@ -3000,6 +3008,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, " +
 			"is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED " +
 			"is off (#854). " +
+			"So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent " +
+			"while REDDIT_DISPLAY_URL_ENABLED is off (#856). " +
 			"So is a redditConfig.budgetType that is not lifetime or daily, or is sent while " +
 			"REDDIT_DAILY_BUDGET_ENABLED is off (#549). " +
 			"So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while " +

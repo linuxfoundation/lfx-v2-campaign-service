@@ -62,6 +62,8 @@ var redditUngatedFields = map[string]bool{
 	"allowComments": true,
 	// attributionWindow (#854) is the conversion attribution setting of the campaign itself.
 	"attributionWindow": true,
+	// displayUrl (#856) is a setting of the post this service authors for the ad.
+	"displayUrl": true,
 }
 
 // TestEveryRedditConfigFieldIsClassifiedForTheMarketingOpsGate fails when a redditConfig field is

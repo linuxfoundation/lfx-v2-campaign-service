@@ -116,6 +116,10 @@ type redditConfig struct {
 	// REDDIT_ALLOW_COMMENTS_ENABLED (reddit_allow_comments.go). omitempty keeps an omitted choice
 	// ABSENT in the persisted ConfigSnapshot, so a snapshot replays through the gate.
 	AllowComments *bool `json:"allowComments,omitempty"`
+	// DisplayURL is the authored post's display_url (#856), behind REDDIT_DISPLAY_URL_ENABLED
+	// (reddit_display_url.go). omitempty keeps an omitted choice ABSENT in the persisted
+	// ConfigSnapshot, so a snapshot replays through the gate.
+	DisplayURL string `json:"displayUrl,omitempty"`
 	// Gender, Languages and Schedule are gender, language and dayparting targeting (#549 gap 13),
 	// gated by REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED and validated by
 	// checkRedditDemographicTargeting (reddit_demographic_targeting.go). omitempty keeps an
@@ -325,6 +329,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if aerr := checkRedditAttributionWindow(config, cfg); aerr != nil {
 			return nil, notCreated(aerr)
 		}
+		// Likewise a wrong-typed displayUrl (#856).
+		if derr := checkRedditDisplayURL(config, cfg); derr != nil {
+			return nil, notCreated(derr)
+		}
 		// Likewise a wrong-typed budgetType (#549 gap 9).
 		if berr := checkRedditBudgetType(config); berr != nil {
 			return nil, notCreated(berr)
@@ -399,8 +407,16 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditAttributionWindow(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// The display URL (#856): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditDisplayURL(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
+		return nil, notCreated(err)
+	}
+	// And its domain, which needs the brief's registration URL, before any Reddit call.
+	if err := checkRedditDisplayURLDomain(cfg, bf.RegistrationURL); err != nil {
 		return nil, notCreated(err)
 	}
 
@@ -540,6 +556,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		ExpandTargeting: cfg.ExpandTargeting,
 
 		AllowComments: cfg.AllowComments != nil && *cfg.AllowComments,
+		DisplayURL:    cfg.DisplayURL,
 
 		AdPerVariant: adPerVariant,
 

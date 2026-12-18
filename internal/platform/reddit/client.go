@@ -597,6 +597,11 @@ type CampaignInput struct {
 	// on the post (see createPromotedPost). The dispatcher sets it only behind
 	// REDDIT_ALLOW_COMMENTS_ENABLED.
 	AllowComments bool
+	// DisplayURL is the display_url of every content item of the post this client authors
+	// (#856): Reddit shows it in place of the destination URL. Empty sends none, as before. It
+	// must be on the destination's domain (ValidateDisplayURL), and is refused with PostURL,
+	// whose existing post is not changed; both checks run before the first upstream call.
+	DisplayURL string
 	// AdPerVariant switches a create that AUTHORS its post (ImageURL or ImageURLSource, no
 	// PostURL) and carries two or more Variants to one post and one ad per variant (#549 gap 6,
 	// ad_variants.go): at most MaxAdVariants, each with a non-blank headline, checked with
@@ -2089,6 +2094,23 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := validateRegistrationURL(in.RegistrationURL); err != nil {
 		return nil, err
 	}
+	// The display URL (#856), checked against every destination the authored post links to,
+	// before any mutating call. An existing post (PostURL) is not changed, so it is refused there.
+	if strings.TrimSpace(in.DisplayURL) != "" {
+		if strings.TrimSpace(in.PostURL) != "" {
+			return nil, domain.PreflightRefusalf("%s applies only to a post this service authors; omit it with postUrl, whose post is not changed", FieldDisplayURL)
+		}
+		destinations := []string{in.RegistrationURL}
+		if len(in.CarouselCards) > 0 {
+			destinations = destinations[:0]
+			for _, card := range in.CarouselCards {
+				destinations = append(destinations, card.DestinationURL)
+			}
+		}
+		if err := ValidateDisplayURL(in.DisplayURL, destinations); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+	}
 
 	// Validate the objective before any network round-trip, so an unsupported
 	// objective fails fast rather than after the Step 1 account-verify call.
@@ -3408,6 +3430,12 @@ func (c *Client) createPromotedPost(ctx context.Context, accountID string, in Ca
 				"call_to_action":  cta,
 				"destination_url": card.DestinationURL,
 			}
+		}
+	}
+	// The display URL (#856) goes on every content item, next to its destination_url.
+	if displayURL := strings.TrimSpace(in.DisplayURL); displayURL != "" {
+		for i := range content {
+			content[i]["display_url"] = displayURL
 		}
 	}
 	data := map[string]any{

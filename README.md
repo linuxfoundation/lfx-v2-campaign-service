@@ -330,6 +330,13 @@ openssl rand -base64 32
   naming the field (either value) is refused with a 400 before any job
   exists. It is refused with any other objective too. Not role-gated. The
   chart sets it to `"false"`.
+- `REDDIT_DISPLAY_URL_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.displayUrl` (#856), sent as the `display_url` of the
+  post the service authors for the ad (image, video or carousel), which
+  Reddit shows in place of the destination URL. It must be on the
+  destination's domain. Only the exact value `true` enables it; anything
+  else fails closed, and a create naming the field is refused with a 400
+  before any job exists. Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_DAILY_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.budgetType` (#549 gap 9): `"daily"` creates the campaign
   with `goal_type` `DAILY_SPEND`, so `budgetUsd` is a per-day cap, and
