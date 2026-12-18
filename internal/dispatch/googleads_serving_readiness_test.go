@@ -27,6 +27,9 @@ type servingCapture struct {
 	// and the googleAds:mutate that points the campaign's config at it.
 	customGoal []byte
 	goalConfig []byte
+	// adGroupAd and adGroupCriteria are the ad and criteria creates (G8/G11, #869).
+	adGroupAd       []byte
+	adGroupCriteria []byte
 }
 
 // servingServers is geoServers' sibling for the three serving-readiness fields:
@@ -59,6 +62,10 @@ func servingServers(t *testing.T) ([]googleads.Option, *servingCapture) {
 			cap.mu.Unlock()
 			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/adGroups/333"}]}`)
 		case strings.HasSuffix(r.URL.Path, "adGroupAds:mutate"):
+			body, _ := io.ReadAll(r.Body)
+			cap.mu.Lock()
+			cap.adGroupAd = body
+			cap.mu.Unlock()
 			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/adGroupAds/333~444"}]}`)
 		case strings.HasSuffix(r.URL.Path, "campaignCriteria:mutate"):
 			body, _ := io.ReadAll(r.Body)
@@ -68,6 +75,9 @@ func servingServers(t *testing.T) ([]googleads.Option, *servingCapture) {
 			writeCriteria(t, w, body, "campaignCriteria", "222")
 		case strings.HasSuffix(r.URL.Path, "adGroupCriteria:mutate"):
 			body, _ := io.ReadAll(r.Body)
+			cap.mu.Lock()
+			cap.adGroupCriteria = body
+			cap.mu.Unlock()
 			writeCriteria(t, w, body, "adGroupCriteria", "333")
 		case strings.HasSuffix(r.URL.Path, "customConversionGoals:mutate"):
 			body, _ := io.ReadAll(r.Body)

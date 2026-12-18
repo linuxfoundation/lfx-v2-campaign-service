@@ -8745,6 +8745,16 @@ type AccountMonitorCampaignResponseBody struct {
 	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
 	// raises the HIGH "No ad creatives" action item.
 	CreativeCount *int `form:"creative_count,omitempty" json:"creative_count,omitempty" xml:"creative_count,omitempty"`
+	// LinkedIn Ads only (#874): whether the campaign's creatives are serving, and
+	// why not — LinkedIn's review status, rejection reasons and serving holds,
+	// read from the same creatives finder response as creative_count. Present
+	// exactly when creative_count is present and above 0; ABSENT otherwise (not
+	// read, never "serving"). An ACTIVE campaign whose serving_state is
+	// all_rejected or ads_held raises a HIGH action item (MED when every ad is
+	// only in review), ads_paused a MED one (naming any rejected, held or
+	// in-review ads beside the paused ones), and any other campaign with rejected
+	// ads a MED one.
+	CreativeReview *LinkedinCreativeReviewResponseBody `form:"creative_review,omitempty" json:"creative_review,omitempty" xml:"creative_review,omitempty"`
 	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
 	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
 	// campaign, including a campaign with no activity in the window — not a
@@ -8798,6 +8808,85 @@ type AccountMonitorCampaignResponseBody struct {
 	// metrics.search_rank_lost_impression_share, the share of eligible impressions
 	// lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.
 	SearchRankLostImpressionShare *float64 `form:"search_rank_lost_impression_share,omitempty" json:"search_rank_lost_impression_share,omitempty" xml:"search_rank_lost_impression_share,omitempty"`
+}
+
+// LinkedinCreativeReviewResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeReviewResponseBody struct {
+	// What keeps the campaign's ads off LinkedIn, if anything, over its creatives
+	// that are not archived, first that applies: serving (at least one ad is
+	// serving), unknown (some ad's state could not be read), all_rejected
+	// (LinkedIn's review rejected every ad), ads_held (every ad is rejected, in
+	// review or held by LinkedIn), campaign_hold (an ad is held only by its
+	// campaign, group or account: a budget reached, a date, an audience too
+	// small), ads_paused (otherwise: the advertiser paused, left in draft or
+	// archived every ad LinkedIn would serve). all_rejected and ads_held tell a
+	// campaign LinkedIn will not serve apart from one whose ads are merely paused
+	// (ads_paused).
+	ServingState string `form:"serving_state" json:"serving_state" xml:"serving_state"`
+	// How many of the campaign's creatives are serving.
+	Serving int `form:"serving" json:"serving" xml:"serving"`
+	// How many are rejected by LinkedIn's review.
+	Rejected int `form:"rejected" json:"rejected" xml:"rejected"`
+	// How many are still in LinkedIn's review or processing.
+	InReview int `form:"in_review" json:"in_review" xml:"in_review"`
+	// How many LinkedIn holds for a reason of its own (a lead form, failed
+	// processing, content quality, a job posting).
+	Held int `form:"held" json:"held" xml:"held"`
+	// How many the advertiser paused or left in draft.
+	Paused int `form:"paused" json:"paused" xml:"paused"`
+	// How many are held only by their campaign, campaign group or account.
+	CampaignHold int `form:"campaign_hold" json:"campaign_hold" xml:"campaign_hold"`
+	// How many are archived, canceled or deleted; they do not decide serving_state.
+	Archived int `form:"archived" json:"archived" xml:"archived"`
+	// How many could not be classified.
+	Unknown int `form:"unknown" json:"unknown" xml:"unknown"`
+	// The creatives that are neither serving nor archived, rejected first, then
+	// held, in review, unknown, campaign_hold and paused, by id within each; at
+	// most 20.
+	Creatives []*LinkedinCreativeStatusResponseBody `form:"creatives,omitempty" json:"creatives,omitempty" xml:"creatives,omitempty"`
+	// True when more creatives than creatives lists were not serving. The counts
+	// still cover every one.
+	CreativesTruncated bool `form:"creatives_truncated" json:"creatives_truncated" xml:"creatives_truncated"`
+}
+
+// LinkedinCreativeStatusResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeStatusResponseBody struct {
+	// The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
+	CreativeID string `form:"creative_id" json:"creative_id" xml:"creative_id"`
+	// Why the creative is not serving, first that applies: rejected (LinkedIn's
+	// review rejected it), paused (the advertiser stopped it: the STOPPED hold, or
+	// intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW,
+	// or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD,
+	// PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD,
+	// JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or
+	// account holds it), unknown (isServing absent, or false with no reason this
+	// service can read).
+	State string `form:"state" json:"state" xml:"state"`
+	// review.status mapped to lower case; other for a value this service does not
+	// know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a
+	// response that omits it).
+	ReviewStatus *string `form:"review_status,omitempty" json:"review_status,omitempty" xml:"review_status,omitempty"`
+	// review.status as LinkedIn sent it. ABSENT when there was none, or it was not
+	// an enum token (upper-case letters, digits, underscores).
+	ReviewStatusRaw *string `form:"review_status_raw,omitempty" json:"review_status_raw,omitempty" xml:"review_status_raw,omitempty"`
+	// review.rejectionReasons as LinkedIn sent them (e.g. MISLEADING_CLAIMS), in
+	// LinkedIn's order, at most 25; a value that is not an enum token is dropped.
+	// ABSENT when there are none.
+	RejectionReasons []string `form:"rejection_reasons,omitempty" json:"rejection_reasons,omitempty" xml:"rejection_reasons,omitempty"`
+	// isServing as LinkedIn sent it. ABSENT when LinkedIn did not send it.
+	IsServing *bool `form:"is_serving,omitempty" json:"is_serving,omitempty" xml:"is_serving,omitempty"`
+	// servingHoldReasons mapped to lower case (UNDER_REVIEW -> under_review), or
+	// other for a value this service does not know, index for index with
+	// serving_hold_reasons_raw. At most 25.
+	ServingHoldReasons []string `form:"serving_hold_reasons,omitempty" json:"serving_hold_reasons,omitempty" xml:"serving_hold_reasons,omitempty"`
+	// servingHoldReasons as LinkedIn sent them, index for index with
+	// serving_hold_reasons; an empty string where the value was not an enum token.
+	ServingHoldReasonsRaw []string `form:"serving_hold_reasons_raw,omitempty" json:"serving_hold_reasons_raw,omitempty" xml:"serving_hold_reasons_raw,omitempty"`
+	// intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when
+	// LinkedIn did not send it or it was not an enum token.
+	IntendedStatus *string `form:"intended_status,omitempty" json:"intended_status,omitempty" xml:"intended_status,omitempty"`
 }
 
 // AccountMonitorActionItemResponseBody is used to define fields on response

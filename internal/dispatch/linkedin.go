@@ -1859,6 +1859,7 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 			EndDate:            r.EndDate,
 			SpendBeforeWindow:  r.SpendBeforeWindow,
 			CreativeCount:      r.CreativeCount,
+			CreativeReview:     r.CreativeReview,
 			Leads:              r.Leads,
 			LeadFormOpens:      r.LeadFormOpens,
 			FetchFailed:        r.FetchFailed,

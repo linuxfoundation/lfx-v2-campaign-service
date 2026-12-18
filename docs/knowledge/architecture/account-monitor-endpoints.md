@@ -303,6 +303,25 @@ when measured), so the UI's Creatives column can show it; #820 adds `leads` and
 `lead_form_opens` (oneClickLeads / oneClickLeadFormOpens) to LinkedIn rows on the same
 absent-means-not-read terms.
 
+**LinkedIn ad review (#874).** The finder elements `FillCreativeCounts` already reads also carry
+each creative's `review` (`status` PENDING / APPROVED / REJECTED / NEEDS_REVIEW, `rejectionReasons`),
+`isServing`, `servingHoldReasons` and `intendedStatus` ([Creatives API, li-lms-2026-11](https://learn.microsoft.com/en-us/linkedin/marketing/integrations/ads/account-structure/create-and-manage-creatives?view=li-lms-2026-11)),
+so at no extra call each row with a non-zero `creative_count` also carries `creative_review`. Each
+creative gets a state, first that applies: serving, archived, unknown (no `isServing`), rejected,
+paused (STOPPED, or intended PAUSED / DRAFT: it would not serve once a review cleared either),
+in_review, held (a LinkedIn-side hold such as FORM_HOLD or PROCESSING_FAILED), campaign_hold (only
+campaign, group or account holds). The campaign's
+`serving_state` over its non-archived creatives is serving, unknown, all_rejected, ads_held (every
+ad rejected, in review or held), campaign_hold or ads_paused, so a campaign LinkedIn will not serve
+reads apart from one whose ads are merely paused. Up to 20 not-serving creatives are listed with
+stable fields (lower-case enums, `other` for an unknown value) beside the raw LinkedIn values; a raw
+value that is not an enum token is never passed on. The documented finder sample omits `review`, so
+a missing review is read as none, and the REJECTED and UNDER_REVIEW holds carry the same verdict.
+On an ACTIVE campaign, all_rejected and ads_held raise a HIGH item (MED when every ad is only in
+review), ads_paused a MED one (naming any rejected, held or in-review ads beside the paused ones),
+and any other state with rejected ads a MED one naming up to five reasons;
+the not-serving items replace Underspending, as "No ad creatives" does.
+
 Three further defects were found in this code rather than carried across it, so
 none has a BFF-side ticket: a campaign with no budget at all presented as
 though its pacing were known, which turned out to affect all four platforms in
