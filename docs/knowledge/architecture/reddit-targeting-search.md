@@ -24,7 +24,9 @@ sibling of `search-meta-targeting-options` and LinkedIn's targeting typeahead.
 
 An explicitly empty `query=`, `country=` or `limit=` is a 400 like a blank value
 (`refuseEmptyQueryParam` in `cmd/campaign-service/server.go`); the generated decoder alone reads it
-as omitted. A bad parameter is a 400 before any credential is resolved or Reddit is called. The
+as omitted. A query string with an invalid percent escape (`query=%zz`) is a 400 with fixed text
+(`refuseMalformedQuery`, applied outermost on this route only): `r.URL.Query()` would drop the bad
+parameter silently and run an unfiltered or default-limit search. A bad parameter is a 400 before any credential is resolved or Reddit is called. The
 rules live once, in `reddit.NormalizeTargetingSearch`, which the service and the dispatcher both
 apply; the query's 1-100 characters are counted after trimming, and an explicit limit of 0 is
 refused, never read as the default.
@@ -45,12 +47,17 @@ is one cache entry for every caller, kept for 10 minutes after a successful read
 not cached), and filtered and sorted (name ignoring case, then id) locally. The cache sits after
 credential resolution, so a project with no usable connection is still refused. Concurrent misses
 share one walk (`singleflight`, rechecking the cache first); the walk runs detached from the
-starting caller's cancellation with its own 10-second bound, a caller whose deadline passes stops
-waiting, and only the caller that performed the walk counts as an upstream call.
+starting caller's cancellation with its own 10-second bound, and a caller whose deadline passes
+stops waiting. Only success is shared: a caller whose joined walk failed (the starting project's
+credential may be revoked) reads the list itself with its own client and caches it. Each walk
+records its upstream outcome and duration once, when it returns, through a recorder the
+orchestrator puts on the context (`service.UpstreamCallRecorderFrom`), so a walk that succeeds
+after its starting caller gave up is recorded as a success.
 
 Each read follows `pagination.next_url` for at most 10 pages. A geolocation next page must keep the
 first request's `country` and `cities_search` exactly and carry no `postal_code`, or the read fails
-(`ErrTargetingListMalformed`, fixed text). A geolocation read still paging at the cap returns what
+(`ErrTargetingListMalformed`, fixed text); that check also runs on the continuation the cap stops
+short of, so a bad one on page 10 is a failure, not a truncation. A geolocation read still paging at the cap returns what
 it read with `truncated` set; an interest list still paging there fails the read (503), because a
 cut list would be cached for 10 minutes.
 

@@ -24,13 +24,35 @@ import (
 // without it yields ErrTargetingLookupUnsupported (400) and Reddit is never contacted.
 //
 // A successful call MUST return a non-nil result with a NON-NIL Options slice. called reports
-// whether Reddit was actually contacted: false for the deployment gate, a local refusal before any
-// request and a cache hit.
+// whether Reddit was contacted by a call the orchestrator should record: false for the deployment
+// gate, a local refusal before any request and a cache hit, and false for a call the searcher
+// already recorded itself through UpstreamCallRecorderFrom(ctx) (the shared interest walk, whose
+// outcome must not depend on whichever caller started it).
 type RedditTargetingSearcher interface {
 	SearchRedditTargeting(ctx context.Context, projectID string, platform model.Provider, q model.RedditTargetingQuery) (res *model.RedditTargetingOptions, called bool, err error)
 }
 
 const opSearchRedditTargeting = "search_reddit_targeting"
+
+// UpstreamCallRecorder records one upstream call's outcome and duration. It is safe to call after
+// the request that carried it has ended: it records on a context detached from that request's
+// cancellation.
+type UpstreamCallRecorder func(err error, elapsed time.Duration)
+
+type upstreamCallRecorderKey struct{}
+
+// WithUpstreamCallRecorder returns ctx carrying rec, for a searcher to record a call itself.
+func WithUpstreamCallRecorder(ctx context.Context, rec UpstreamCallRecorder) context.Context {
+	return context.WithValue(ctx, upstreamCallRecorderKey{}, rec)
+}
+
+// UpstreamCallRecorderFrom returns the recorder ctx carries, or one that records nothing. Never nil.
+func UpstreamCallRecorderFrom(ctx context.Context) UpstreamCallRecorder {
+	if rec, ok := ctx.Value(upstreamCallRecorderKey{}).(UpstreamCallRecorder); ok && rec != nil {
+		return rec
+	}
+	return func(error, time.Duration) {}
+}
 
 // redditTargetingCallTimeout is the total budget of one search: a single deadline covering
 // credential resolution and every Reddit read (each paginated walk, every page and any 429 wait
@@ -60,6 +82,12 @@ func (o *Orchestrator) ReadRedditTargeting(ctx context.Context, projectID string
 	}
 	callCtx, cancel := context.WithTimeout(ctx, redditTargetingTimeout(q))
 	defer cancel()
+	// A call the searcher records itself (the shared interest walk) may finish after this request
+	// has returned or been cancelled, so it records on a context detached from that cancellation.
+	recordCtx := context.WithoutCancel(ctx)
+	callCtx = WithUpstreamCallRecorder(callCtx, func(err error, elapsed time.Duration) {
+		o.recordUpstream(recordCtx, platform, opSearchRedditTargeting, time.Now().Add(-elapsed), err)
+	})
 	start := time.Now()
 	res, called, err := s.SearchRedditTargeting(callCtx, projectID, platform, q)
 	if called {

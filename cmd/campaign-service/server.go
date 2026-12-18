@@ -162,6 +162,9 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	for _, name := range []string{"query", "country", "limit"} {
 		connServer.SearchRedditAdsTargeting = refuseEmptyQueryParam(name, connServer.SearchRedditAdsTargeting)
 	}
+	// Outermost, so a query string with an invalid escape (`query=%zz`), which r.URL.Query() would
+	// silently drop into an unfiltered or default-limit search, is a 400 before anything parses it.
+	connServer.SearchRedditAdsTargeting = refuseMalformedQuery(connServer.SearchRedditAdsTargeting)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

@@ -22,3 +22,10 @@ characters, checked before trimming; a geolocation next page must keep `country`
 padded query is accepted and an explicit `limit=0` is still refused; concurrent interest-cache
 misses share one Reddit walk; the flag is checked before any backend is resolved; and the 10/20
 second deadline is documented as the whole search's budget.
+
+**Fix** — second review round: a query string with an invalid percent escape is a 400 on this
+route instead of a silently dropped parameter; a failed shared interest walk is no longer handed
+to concurrent callers, who read with their own credential; each interest walk records its upstream
+outcome once, when it returns, whichever caller started it; a bad geolocation continuation on the
+10th page fails the read instead of reading as truncated; and the concurrency test can no longer
+hang its stub server on a failed assertion.

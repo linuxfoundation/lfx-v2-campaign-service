@@ -23,17 +23,24 @@ type mockRedditTargetingDispatcher struct {
 	res       *model.RedditTargetingOptions
 	err       error
 	notCalled bool
-	calls     int
-	got       model.RedditTargetingQuery
+	// selfRecord makes the mock record its call through the context recorder, as the shared
+	// interest walk does, and report called=false.
+	selfRecord bool
+	calls      int
+	got        model.RedditTargetingQuery
 }
 
 func (m *mockRedditTargetingDispatcher) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
 	return nil, nil
 }
 
-func (m *mockRedditTargetingDispatcher) SearchRedditTargeting(_ context.Context, _ string, _ model.Provider, q model.RedditTargetingQuery) (*model.RedditTargetingOptions, bool, error) {
+func (m *mockRedditTargetingDispatcher) SearchRedditTargeting(ctx context.Context, _ string, _ model.Provider, q model.RedditTargetingQuery) (*model.RedditTargetingOptions, bool, error) {
 	m.calls++
 	m.got = q
+	if m.selfRecord {
+		UpstreamCallRecorderFrom(ctx)(m.err, 0)
+		return m.res, false, m.err
+	}
 	return m.res, !m.notCalled, m.err
 }
 
@@ -187,6 +194,8 @@ func TestReadRedditTargeting_RecordsOnlyCallsThatReachedReddit(t *testing.T) {
 		{"cache hit", &mockRedditTargetingDispatcher{res: empty, notCalled: true}, 0},
 		{"success", &mockRedditTargetingDispatcher{res: empty}, 1},
 		{"upstream failure", &mockRedditTargetingDispatcher{err: errors.New("reddit 500")}, 1},
+		// A call the searcher records itself is recorded once, not again for called.
+		{"self-recorded walk", &mockRedditTargetingDispatcher{res: empty, selfRecord: true}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := &recordingMetrics{}

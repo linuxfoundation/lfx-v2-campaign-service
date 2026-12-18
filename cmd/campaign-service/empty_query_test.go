@@ -129,7 +129,15 @@ func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 			t.Errorf("?%s: status = %d, want a 400 naming %s; body %s", raw, rec.Code, name, rec.Body.String())
 		}
 	}
-	for _, raw := range []string{"type=interest", "type=interest&query=go&limit=5", "type=location&country=US", "type=location&country=us&query=boston"} {
+	// An invalid escape is a 400 with fixed text, not a parameter silently dropped into an
+	// unfiltered or default-limit search; the raw value is never echoed.
+	for _, raw := range []string{"type=interest&query=%zz", "type=interest&query=go%zzlang", "type=interest&limit=%zz", "type=location&country=%zzUS"} {
+		rec := do(raw)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), malformedQueryMessage) || strings.Contains(rec.Body.String(), "zz") {
+			t.Errorf("?%s: status = %d, want a 400 with the fixed malformed-query text and no echo; body %s", raw, rec.Code, rec.Body.String())
+		}
+	}
+	for _, raw := range []string{"type=interest", "type=interest&query=go&limit=5", "type=location&country=US", "type=location&country=us&query=boston", "type=interest&query=go%20lang"} {
 		if rec := do(raw); rec.Code == http.StatusBadRequest {
 			t.Errorf("?%s: status 400, want the request past the decoder; body %s", raw, rec.Body.String())
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
@@ -180,8 +181,29 @@ func TestReddit_SearchTargeting_UntrustedAnswerFails(t *testing.T) {
 	}
 }
 
+// upstreamRecords counts the calls a searcher records itself through the context recorder.
+type upstreamRecords struct {
+	mu   sync.Mutex
+	errs []error
+}
+
+func (r *upstreamRecords) ctx(parent context.Context) context.Context {
+	return service.WithUpstreamCallRecorder(parent, func(err error, _ time.Duration) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.errs = append(r.errs, err)
+	})
+}
+
+func (r *upstreamRecords) get() []error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]error(nil), r.errs...)
+}
+
 // The interest list is read once per TTL; a search within it makes no request; it is filtered by
-// name and sorted; past the TTL it is read again.
+// name and sorted; past the TTL it is read again. Each walk records itself once, so called stays
+// false.
 func TestReddit_SearchTargeting_InterestListIsCached(t *testing.T) {
 	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
 	f := newRedditTargetingFixture(t, func(string) string {
@@ -189,64 +211,76 @@ func TestReddit_SearchTargeting_InterestListIsCached(t *testing.T) {
 	})
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	f.d.interestCache().now = func() time.Time { return now }
+	rec := &upstreamRecords{}
 
-	search := func(q *string, limit *int) (*model.RedditTargetingOptions, bool) {
+	search := func(q *string, limit *int) *model.RedditTargetingOptions {
 		t.Helper()
-		res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
+		res, called, err := f.d.SearchRedditTargeting(rec.ctx(context.Background()), "cncf", model.ProviderRedditAds,
 			model.RedditTargetingQuery{Kind: "interest", Query: q, Limit: limit})
-		if err != nil {
-			t.Fatalf("search: %v", err)
+		if err != nil || called {
+			t.Fatalf("search: called=%v err=%v, want no error and called=false", called, err)
 		}
-		return res, called
+		return res
 	}
-	res, called := search(sp("TECH"), nil)
-	if !called || optionIDs(res) != "[biotech_v1 technology_v3]" || res.Truncated || res.Options[0].Kind != "" {
-		t.Fatalf("first search: called=%v %+v", called, res)
+	res := search(sp("TECH"), nil)
+	if optionIDs(res) != "[biotech_v1 technology_v3]" || res.Truncated || res.Options[0].Kind != "" || len(rec.get()) != 1 {
+		t.Fatalf("first search: %+v, %d recorded", res, len(rec.get()))
 	}
-	res, called = search(nil, ip(2))
-	if called || optionIDs(res) != "[animals_v2 biotech_v1]" || !res.Truncated {
-		t.Fatalf("cached search: called=%v %+v", called, res)
+	res = search(nil, ip(2))
+	if optionIDs(res) != "[animals_v2 biotech_v1]" || !res.Truncated {
+		t.Fatalf("cached search: %+v", res)
 	}
-	if n := len(f.seen()); n != 1 {
-		t.Fatalf("requests = %d within the TTL, want 1", n)
+	if n, r := len(f.seen()), len(rec.get()); n != 1 || r != 1 {
+		t.Fatalf("within the TTL: %d requests, %d recorded, want 1 and 1", n, r)
 	}
 	now = now.Add(redditInterestTTL)
-	if _, called = search(sp("anim"), nil); !called || len(f.seen()) != 2 {
-		t.Fatalf("after the TTL: called=%v requests=%d, want a fresh read", called, len(f.seen()))
+	if search(sp("anim"), nil); len(f.seen()) != 2 || len(rec.get()) != 2 {
+		t.Fatalf("after the TTL: %d requests, %d recorded, want a fresh, recorded read", len(f.seen()), len(rec.get()))
 	}
 }
 
-// A failed interest read is not cached: the next search tries again.
+// A failed interest read is not cached, and is recorded as the failure it was: the next search
+// tries again.
 func TestReddit_SearchTargeting_FailedInterestReadIsNotCached(t *testing.T) {
 	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
 	var body atomic.Value
 	body.Store(`{"data":[{"id":"bad id","name":"Animals"}]}`)
 	f := newRedditTargetingFixture(t, func(string) string { return body.Load().(string) })
+	rec := &upstreamRecords{}
 	q := model.RedditTargetingQuery{Kind: "interest"}
-	if _, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q); !called || !errors.Is(err, reddit.ErrTargetingListMalformed) {
-		t.Fatalf("called=%v err=%v", called, err)
+	if _, _, err := f.d.SearchRedditTargeting(rec.ctx(context.Background()), "cncf", model.ProviderRedditAds, q); !errors.Is(err, reddit.ErrTargetingListMalformed) {
+		t.Fatalf("err=%v", err)
 	}
 	body.Store(`{"data":[{"id":"animals_v2","name":"Animals"}]}`)
-	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q)
-	if err != nil || !called || optionIDs(res) != "[animals_v2]" {
-		t.Fatalf("(%v, %v, %v)", res, called, err)
+	res, _, err := f.d.SearchRedditTargeting(rec.ctx(context.Background()), "cncf", model.ProviderRedditAds, q)
+	if err != nil || optionIDs(res) != "[animals_v2]" {
+		t.Fatalf("(%v, %v)", res, err)
+	}
+	if errs := rec.get(); len(errs) != 2 || errs[0] == nil || errs[1] != nil {
+		t.Fatalf("recorded %v, want a failure then a success", errs)
 	}
 }
 
-// Concurrent cache misses share one GET /targeting/interests walk: every caller gets the list, and
-// only the caller that performed the walk reports called. A caller whose ctx ends stops waiting
-// without failing the shared walk for the others.
+// Concurrent cache misses share one GET /targeting/interests walk: every caller gets the list. A
+// caller whose ctx ends stops waiting without failing the shared walk for the others, and the walk
+// is recorded once, as the success it was, though the caller that started it gave up.
 func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.T) {
 	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
 	release := make(chan struct{})
+	var releaseOnce sync.Once
 	f := newRedditTargetingFixture(t, func(string) string {
 		<-release
 		return `{"data":[{"id":"animals_v2","name":"Animals"}]}`
 	})
+	// Registered after the fixture, so it runs before the fixture's api.Close even if an
+	// assertion below fails first: a handler still blocked on release would hang Close.
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
 	q := model.RedditTargetingQuery{Kind: "interest"}
 
 	// The first caller starts the walk, then gives up while it is still in flight.
-	firstCtx, cancelFirst := context.WithCancel(context.Background())
+	leaderRec, waiterRec := &upstreamRecords{}, &upstreamRecords{}
+	firstCtx, cancelFirst := context.WithCancel(leaderRec.ctx(context.Background()))
+	defer cancelFirst()
 	firstDone := make(chan error, 1)
 	go func() {
 		_, _, err := f.d.SearchRedditTargeting(firstCtx, "cncf", model.ProviderRedditAds, q)
@@ -266,7 +300,7 @@ func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q)
+			res, called, err := f.d.SearchRedditTargeting(waiterRec.ctx(context.Background()), "cncf", model.ProviderRedditAds, q)
 			if called {
 				calledCount.Add(1)
 			}
@@ -281,7 +315,7 @@ func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.
 	if err := <-firstDone; !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled caller: err = %v, want context.Canceled", err)
 	}
-	close(release)
+	releaseOnce.Do(func() { close(release) })
 	wg.Wait()
 	close(errs)
 	for err := range errs {
@@ -293,7 +327,82 @@ func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.
 		t.Fatalf("requests = %v, want one shared walk", hits)
 	}
 	if n := calledCount.Load(); n != 0 {
-		t.Errorf("%d waiter(s) reported called; only the caller that performed the walk may", n)
+		t.Errorf("%d waiter(s) reported called; the walk records itself", n)
+	}
+	if errs := leaderRec.get(); len(errs) != 1 || errs[0] != nil {
+		t.Errorf("starting caller's recorder got %v, want one success though it gave up", errs)
+	}
+	if errs := waiterRec.get(); len(errs) != 0 {
+		t.Errorf("waiters recorded %v, want nothing: they shared the walk", errs)
+	}
+}
+
+// Only success is shared: when the walk a caller joined fails (here, the starting project's Reddit
+// answers 401), the waiter reads the list itself with its own client and caches it.
+func TestRedditInterests_WaiterFallsBackWhenTheSharedWalkFails(t *testing.T) {
+	newClient := func(t *testing.T, h http.HandlerFunc) *reddit.Client {
+		t.Helper()
+		api := httptest.NewServer(h)
+		t.Cleanup(api.Close)
+		tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+		}))
+		t.Cleanup(tok.Close)
+		return reddit.NewClient(reddit.Credentials{ClientID: "cid", ClientSecret: "sec", RefreshToken: "rt"}, reddit.AccountConfig{},
+			reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL))
+	}
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	var leaderHits, waiterHits atomic.Int32
+	leader := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		leaderHits.Add(1)
+		<-release
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{}`)
+	})
+	waiter := newClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		waiterHits.Add(1)
+		_, _ = io.WriteString(w, `{"data":[{"id":"animals_v2","name":"Animals"}]}`)
+	})
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) }) // before the servers' Close
+	d := &RedditDispatcher{}
+	leaderRec, waiterRec := &upstreamRecords{}, &upstreamRecords{}
+
+	leaderDone := make(chan error, 1)
+	go func() {
+		_, err := d.redditInterests(leaderRec.ctx(context.Background()), leader)
+		leaderDone <- err
+	}()
+	for deadline := time.Now().Add(5 * time.Second); leaderHits.Load() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the leader's walk never started")
+		}
+	}
+	waiterDone := make(chan []reddit.Interest, 1)
+	waiterErr := make(chan error, 1)
+	go func() {
+		rows, err := d.redditInterests(waiterRec.ctx(context.Background()), waiter)
+		waiterDone <- rows
+		waiterErr <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // let the waiter join the in-flight walk
+	releaseOnce.Do(func() { close(release) })
+
+	if err := <-leaderDone; err == nil {
+		t.Fatal("leader: want its own walk's error")
+	}
+	rows, err := <-waiterDone, <-waiterErr
+	if err != nil || len(rows) != 1 || rows[0].ID != "animals_v2" {
+		t.Fatalf("waiter: (%v, %v), want the list from its own client", rows, err)
+	}
+	if n := waiterHits.Load(); n != 1 {
+		t.Errorf("waiter's client read %d times, want 1", n)
+	}
+	if cached, ok := d.interestCache().get(); !ok || len(cached) != 1 {
+		t.Errorf("cache = (%v, %v), want the waiter's list", cached, ok)
+	}
+	if l, w := leaderRec.get(), waiterRec.get(); len(l) != 1 || l[0] == nil || len(w) != 1 || w[0] != nil {
+		t.Errorf("recorded leader %v, waiter %v; want one failure and one success", l, w)
 	}
 }
 

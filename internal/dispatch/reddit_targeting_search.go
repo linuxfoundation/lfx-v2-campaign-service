@@ -43,8 +43,9 @@ func redditTargetingLookupEnabled() bool {
 // matched from the listing here). An interest search reads GET /targeting/interests once per
 // redditInterestTTL and filters locally; the cache sits AFTER resolution, so a project that can
 // reach no credential still gets its refusal, and concurrent misses share one walk
-// (redditInterests). called is false for the deployment gate, a local refusal, a cache hit and a
-// caller that only waited on another caller's walk. The query is the operator's free text and is never logged.
+// (redditInterests). called is false for the deployment gate, a local refusal and every interest
+// search: an interest walk records itself through service.UpstreamCallRecorderFrom(ctx), once,
+// whichever caller started it. The query is the operator's free text and is never logged.
 func (d *RedditDispatcher) SearchRedditTargeting(ctx context.Context, projectID string, platform model.Provider, q model.RedditTargetingQuery) (_ *model.RedditTargetingOptions, called bool, _ error) {
 	if !redditTargetingLookupEnabled() {
 		return nil, false, fmt.Errorf("the reddit targeting search is disabled (%s is not \"true\") until the shape is exercised against a live ad account: %w",
@@ -59,12 +60,13 @@ func (d *RedditDispatcher) SearchRedditTargeting(ctx context.Context, projectID 
 		return nil, false, err
 	}
 	if search.Kind == reddit.TargetingSearchInterest {
-		rows, fetched, err := d.redditInterests(ctx, client)
+		// The interest walk records itself (redditInterests), so called stays false here.
+		rows, err := d.redditInterests(ctx, client)
 		if err != nil {
-			return nil, fetched, err
+			return nil, false, err
 		}
 		out, truncated := filterRedditInterests(rows, search.Query, search.Limit)
-		return &model.RedditTargetingOptions{Options: out, Truncated: truncated}, fetched, nil
+		return &model.RedditTargetingOptions{Options: out, Truncated: truncated}, false, nil
 	}
 
 	listing, listingCut, dropped, err := client.ListGeolocations(ctx, search.Country, "")
@@ -205,13 +207,20 @@ const redditInterestsFlightKey = "interests"
 // The walk runs on a context detached from the starting caller's cancellation
 // (context.WithoutCancel) and bounded by redditInterestFetchTimeout, so one caller giving up does
 // not fail the walk for the others; any caller whose own ctx ends stops waiting and returns its
-// ctx error. fetched is true only for the caller whose call performed the walk, so the upstream
-// metric counts each walk once.
-func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.Client) (rows []reddit.Interest, fetched bool, err error) {
+// ctx error. Only success is shared: a caller that did not perform the walk and receives its
+// error (the starting project's credential may be revoked while its own works) reads the list
+// itself with its own client, bounded by its own ctx, and caches it on success.
+//
+// Every walk records its outcome and duration itself, once, through the recorder of the caller
+// whose call performed it (service.UpstreamCallRecorderFrom), when ListInterests returns; so a
+// walk that succeeds after its starting caller gave up is recorded as the success it was. The
+// caller then reports called=false, so the orchestrator does not record it again.
+func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.Client) ([]reddit.Interest, error) {
 	cache := d.interestCache()
 	if rows, ok := cache.get(); ok {
-		return rows, false, nil
+		return rows, nil
 	}
+	record := service.UpstreamCallRecorderFrom(ctx)
 	var performed atomic.Bool
 	ch := d.interestsFlight.DoChan(redditInterestsFlightKey, func() (any, error) {
 		if rows, ok := cache.get(); ok {
@@ -220,27 +229,42 @@ func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.C
 		performed.Store(true)
 		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), redditInterestFetchTimeout)
 		defer cancel()
-		rows, err := client.ListInterests(fetchCtx)
-		if err != nil {
-			return nil, err
-		}
-		cache.put(rows)
-		return rows, nil
+		return d.readInterests(fetchCtx, client, record)
 	})
 	select {
 	case <-ctx.Done():
-		return nil, performed.Load(), ctx.Err()
+		return nil, ctx.Err()
 	case res := <-ch:
 		if res.Err != nil {
-			return nil, performed.Load(), res.Err
+			if performed.Load() {
+				return nil, res.Err
+			}
+			// Another caller's walk failed; that failure may be its credential, not ours.
+			if rows, ok := cache.get(); ok {
+				return rows, nil
+			}
+			return d.readInterests(ctx, client, record)
 		}
 		shared, ok := res.Val.([]reddit.Interest)
 		if !ok {
-			return nil, performed.Load(), fmt.Errorf("reddit interest walk returned %T", res.Val)
+			return nil, fmt.Errorf("reddit interest walk returned %T", res.Val)
 		}
 		// Every waiter gets the same slice: hand each its own copy, as the cache does.
-		return slices.Clone(shared), performed.Load(), nil
+		return slices.Clone(shared), nil
 	}
+}
+
+// readInterests is one GET /targeting/interests walk: recorded through record when it returns,
+// and cached on success.
+func (d *RedditDispatcher) readInterests(ctx context.Context, client *reddit.Client, record service.UpstreamCallRecorder) ([]reddit.Interest, error) {
+	start := time.Now()
+	rows, err := client.ListInterests(ctx)
+	record(err, time.Since(start))
+	if err != nil {
+		return nil, err
+	}
+	d.interestCache().put(rows)
+	return rows, nil
 }
 
 // interestCache returns the dispatcher's interest cache, building it on first use so a dispatcher

@@ -276,6 +276,21 @@ func TestListGeolocations_NextPageMustKeepTheFilters(t *testing.T) {
 			}
 		})
 	}
+	// A bad continuation on the last page the cap allows fails the read, not a truncated 200.
+	atCap := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
+		next := geolocationsPath + "?country=US&page.token=p" + strconv.Itoa(n+1)
+		if n == targetingLookupMaxPages {
+			next = geolocationsPath + "?country=US&postal_code=22201&page.token=p" + strconv.Itoa(n+1)
+		}
+		return 200, `{"data":[{"id":"US:` + strconv.Itoa(1000+n) + `","name":"Item"}],"pagination":` + s.next(next) + `}`
+	}}
+	if got, truncated, _, err := newDiscoveryClient(t, atCap).ListGeolocations(context.Background(), "US", ""); got != nil || truncated || !errors.Is(err, ErrTargetingListMalformed) {
+		t.Errorf("bad continuation at the cap: (%d rows, truncated=%v, %v), want nil and ErrTargetingListMalformed", len(got), truncated, err)
+	}
+	if n := len(atCap.seen()); n != targetingLookupMaxPages {
+		t.Errorf("pages read = %d, want %d", n, targetingLookupMaxPages)
+	}
+
 	// Without a query, a next page must not add cities_search either.
 	stub := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
 		return 200, `{"data":[{"id":"US-VA","name":"Virginia"}],"pagination":` + s.next(geolocationsPath+"?cities_search=x&country=US") + `}`
