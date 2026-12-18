@@ -46,7 +46,7 @@ func TestBidMicros_BoundsAndRounding(t *testing.T) {
 }
 
 func TestGetAdGroupBid_ReadsTheAdGroup(t *testing.T) {
-	c, seen := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","campaign_id":"t3_c","bid_strategy":"MANUAL_BIDDING","bid_type":"CPC","bid_value":1500000}}`)
+	c, seen := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","bid_strategy":"MANUAL_BIDDING","bid_type":"CPC","bid_value":1500000}}`)
 	got, err := c.GetAdGroupBid(context.Background(), "t5_ag")
 	if err != nil {
 		t.Fatalf("GetAdGroupBid: %v", err)
@@ -55,7 +55,7 @@ func TestGetAdGroupBid_ReadsTheAdGroup(t *testing.T) {
 		got.BidValueMicros == nil || *got.BidValueMicros != 1_500_000 || got.BidValueUnparseable {
 		t.Errorf("unexpected shape: %+v", got)
 	}
-	if reqs := seen(); len(reqs) != 1 || !strings.HasPrefix(reqs[0], "GET /api/v3/ad_accounts/t2_test/ad_groups/t5_ag") {
+	if reqs := seen(); len(reqs) != 1 || !strings.HasPrefix(reqs[0], "GET /api/v3/ad_groups/t5_ag") {
 		t.Errorf("want one GET of the ad group, got %v", reqs)
 	}
 }
@@ -87,12 +87,12 @@ func TestGetAdGroupBid_Shapes(t *testing.T) {
 }
 
 func TestUpdateAdGroupBid_PatchesBidValueOnly(t *testing.T) {
-	c, seen := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","bid_value":2350000}}`)
+	c, seen := budgetWriteTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","bid_value":2350000}}`)
 	if err := c.UpdateAdGroupBid(context.Background(), "t5_ag", 2_350_000); err != nil {
 		t.Fatalf("UpdateAdGroupBid: %v", err)
 	}
 	reqs := seen()
-	if len(reqs) != 1 || reqs[0] != `PATCH /api/v3/ad_accounts/t2_test/ad_groups/t5_ag {"data":{"bid_value":2350000}}` {
+	if len(reqs) != 1 || reqs[0] != `PATCH /api/v3/ad_groups/t5_ag {"data":{"bid_value":2350000}}` {
 		t.Errorf("want one PATCH naming bid_value only, got %v", reqs)
 	}
 }
@@ -114,7 +114,7 @@ func TestUpdateAdGroupBid_OutcomeClassification(t *testing.T) {
 		{name: "echo of another ad group", status: 200, body: `{"data":{"id":"t5_x"}}`, unconfirmed: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c, _ := budgetTestClient(t, tc.status, tc.body)
+			c, _ := budgetWriteTestClient(t, tc.status, tc.body)
 			err := c.UpdateAdGroupBid(context.Background(), "t5_ag", 2_000_000)
 			if err == nil {
 				t.Fatal("want an error")
@@ -147,7 +147,7 @@ func TestUpdateAdGroupBid_RefusesANonPositiveMicroAmount(t *testing.T) {
 
 // The campaign read also reports the campaign-level bid_strategy the bid write needs under CBO.
 func TestGetCampaignBudget_ReportsTheCampaignBidStrategy(t *testing.T) {
-	c, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"bid_strategy":"BIDLESS"}}`)
+	c, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t3_c","ad_account_id":"t2_test","is_campaign_budget_optimization":true,"bid_strategy":"BIDLESS"}}`)
 	got, err := c.GetCampaignBudget(context.Background(), "t3_c")
 	if err != nil {
 		t.Fatalf("GetCampaignBudget: %v", err)
@@ -162,14 +162,14 @@ func TestGetCampaignBudget_ReportsTheCampaignBidStrategy(t *testing.T) {
 func throttledThenClient(t *testing.T, status int, body string) (*Client, *atomic.Int32) {
 	t.Helper()
 	var calls atomic.Int32
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	api := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if calls.Add(1) == 1 {
 			w.WriteHeader(http.StatusTooManyRequests)
 			return
 		}
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
-	}))
+	})))
 	t.Cleanup(api.Close)
 	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})

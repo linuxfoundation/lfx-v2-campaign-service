@@ -603,6 +603,21 @@ const (
 	// until the payload is verified against a live ad account. It names no account resource.
 	EnvMetaFrequencyCapEnabled = "META_FREQUENCY_CAP_ENABLED"
 
+	// EnvMetaSpendCapEnabled opts a deployment IN to metaConfig.spendCap (#835): the campaign's
+	// cap, in whole units of the ad account's currency like budget; the service sends it as Meta's
+	// spend_cap in minor units. Same rules as EnvMetaFrequencyCapEnabled:
+	// only the exact value "true" enables it, a create carrying the field while it is off is a 400
+	// before any job exists, and it is off by default until the payload is verified against a live
+	// ad account. It names no account resource.
+	EnvMetaSpendCapEnabled = "META_SPEND_CAP_ENABLED"
+
+	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
+	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
+	// list-meta-publisher-block-lists picker read. Same rules as EnvMetaFrequencyCapEnabled. The
+	// block list ids name resources of the shared ad account, so they also need
+	// global_marketing_ops, as the picker does.
+	EnvMetaBrandSafetyEnabled = "META_BRAND_SAFETY_ENABLED"
+
 	// EnvMetaVideoEnabled opts a deployment IN to Meta video ads (#550 gap 9):
 	// metaConfig.variants[].videoAssetId, a stored MP4 uploaded to /act_<id>/advideos and run as a
 	// video_data creative. Only the exact value "true" enables it; unset or any other value fails
@@ -705,6 +720,15 @@ const (
 	// day_parting; lifetime budgets only. Only the exact value "true" enables it; anything else
 	// refuses the field with a 400 before any job exists. It names no account resource.
 	EnvMetaAdScheduleEnabled = "META_AD_SCHEDULE_ENABLED"
+
+	// EnvMetaAdvantageCreativeEnabled opts a deployment IN to setting Advantage+ creative and
+	// multi-advertiser ads on every Meta creative (#831): on, each creative sends
+	// degrees_of_freedom_spec.creative_features_spec with every listed feature OPT_OUT (OPT_IN when
+	// metaConfig.advantageCreative is true) and contextual_multi_ads OPT_OUT. Off, creatives send
+	// neither (the ad account's defaults apply) and a metaConfig.advantageCreative of true is
+	// refused with a 400 before any job exists. Only the exact value "true" enables it. It names
+	// no account resource.
+	EnvMetaAdvantageCreativeEnabled = "META_ADVANTAGE_CREATIVE_ENABLED"
 
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the

@@ -17,9 +17,9 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 )
 
-// Adoption binds a campaign that already exists and creates nothing (#476): the
-// utmcampaign custom parameter rides only on a campaign CREATE, so an adopted campaign is
-// never sent one — not as a create, and not as an update of the campaign it found. Every
+// Adoption binds a campaign that already exists and creates nothing (#476). No create sends
+// the utmcampaign custom parameter any more (#828), and an adopted campaign must not get it
+// either — not as a create, and not as an update of the campaign it found. Every
 // request is recorded, so a later change that pushed the parameter onto an adopted
 // campaign through any endpoint would show here.
 func TestGoogleAds_Adoption_SendsNoUTMCampaignParameter(t *testing.T) {

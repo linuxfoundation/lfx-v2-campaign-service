@@ -102,6 +102,13 @@ a 400 before any job exists. It names no account resource, so it is not behind
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.
 
+`META_SPEND_CAP_ENABLED` and `META_BRAND_SAFETY_ENABLED` are the same kind of gate, defaulting to
+`"false"` (#835), for `metaConfig.spendCap` (the campaign's `spend_cap`) and `metaConfig.brandSafety`
+(the ad set's content filter levels and excluded Publisher Block Lists). The brand-safety flag also
+gates `GET /projects/{p}/meta-ads/publisher-block-lists`, the block list picker, which answers 400
+while it is off. Block list ids name resources of the shared ad account, so they also need
+`global_marketing_ops`; the spend cap names none.
+
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
 resume honours a per-ad deliberate-pause record whatever the flag says.
@@ -110,6 +117,10 @@ resume honours a per-ad deliberate-pause record whatever the flag says.
 `metaConfig.adSchedule` (days and whole hours in the ad account's time zone, lifetime budgets
 only). Only exactly `"true"` enables it; off, a create carrying the field is refused with a 400
 before any job exists.
+
+`META_ADVANTAGE_CREATIVE_ENABLED` defaults to `"false"` (#831). On, every Meta creative sets each
+Advantage+ creative feature OPT_OUT (OPT_IN with `metaConfig.advantageCreative: true`) and
+multi-advertiser ads OPT_OUT; off, creatives send neither and `advantageCreative: true` is a 400.
 
 `META_LEAD_FORMS_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.leadFormId` (an existing Instant Form that makes the `leads` objective an

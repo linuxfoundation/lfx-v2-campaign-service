@@ -4035,10 +4035,10 @@ func TestCreateOutcomeAmbiguous3xxByMethod(t *testing.T) {
 }
 
 // TestUpdateCampaignStatus_PatchesConfiguredStatus verifies the toggle sends
-// PATCH /ad_accounts/{account}/campaigns/{id} with {"data":{"configured_status": ...}}.
+// PATCH /campaigns/{id} (top-level, cs#800) with {"data":{"configured_status": ...}}.
 func TestUpdateCampaignStatus_PatchesConfiguredStatus(t *testing.T) {
 	var gotMethod, gotPath, gotStatus string
-	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	apiSrv := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotMethod, gotPath = r.Method, r.URL.Path
 		var body struct {
 			Data struct {
@@ -4049,7 +4049,7 @@ func TestUpdateCampaignStatus_PatchesConfiguredStatus(t *testing.T) {
 		gotStatus = body.Data.ConfiguredStatus
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"t3_camp"}}`))
-	}))
+	})))
 	defer apiSrv.Close()
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -4063,8 +4063,8 @@ func TestUpdateCampaignStatus_PatchesConfiguredStatus(t *testing.T) {
 	if gotMethod != http.MethodPatch {
 		t.Errorf("method = %s, want PATCH", gotMethod)
 	}
-	if gotPath != "/api/v3/ad_accounts/t2_test/campaigns/t3_camp" {
-		t.Errorf("path = %s, want /api/v3/ad_accounts/t2_test/campaigns/t3_camp", gotPath)
+	if gotPath != "/api/v3/campaigns/t3_camp" {
+		t.Errorf("path = %s, want /api/v3/campaigns/t3_camp", gotPath)
 	}
 	if gotStatus != StatusPaused {
 		t.Errorf("configured_status = %q, want %q", gotStatus, StatusPaused)
@@ -4075,7 +4075,7 @@ func TestUpdateCampaignStatus_PatchesConfiguredStatus(t *testing.T) {
 // (method, path, status) in call order, plus a token server, plus a client wired to both.
 func redditPatchRecorder(t *testing.T, got *[]struct{ method, path, status string }) *Client {
 	t.Helper()
-	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	apiSrv := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Data struct {
 				ConfiguredStatus string `json:"configured_status"`
@@ -4085,7 +4085,7 @@ func redditPatchRecorder(t *testing.T, got *[]struct{ method, path, status strin
 		*got = append(*got, struct{ method, path, status string }{r.Method, r.URL.Path, body.Data.ConfiguredStatus})
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"x"}}`))
-	}))
+	})))
 	t.Cleanup(apiSrv.Close)
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -4107,9 +4107,9 @@ func TestUpdateCampaignAndChildrenStatus_ActivateIsChildrenFirst(t *testing.T) {
 		t.Fatalf("UpdateCampaignAndChildrenStatus: %v", err)
 	}
 	want := []patch{
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_test/ads/t6_ad", StatusActive},
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_test/ad_groups/t5_ag", StatusActive},
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_test/campaigns/t3_camp", StatusActive},
+		{http.MethodPatch, "/api/v3/ads/t6_ad", StatusActive},
+		{http.MethodPatch, "/api/v3/ad_groups/t5_ag", StatusActive},
+		{http.MethodPatch, "/api/v3/campaigns/t3_camp", StatusActive},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("issued %d PATCHes, want %d: %+v", len(got), len(want), got)
@@ -4132,9 +4132,9 @@ func TestUpdateCampaignAndChildrenStatus_PauseIsCampaignFirst(t *testing.T) {
 		t.Fatalf("UpdateCampaignAndChildrenStatus: %v", err)
 	}
 	want := []patch{
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_test/campaigns/t3_camp", StatusPaused},
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_test/ad_groups/t5_ag", StatusPaused},
-		{http.MethodPatch, "/api/v3/ad_accounts/t2_test/ads/t6_ad", StatusPaused},
+		{http.MethodPatch, "/api/v3/campaigns/t3_camp", StatusPaused},
+		{http.MethodPatch, "/api/v3/ad_groups/t5_ag", StatusPaused},
+		{http.MethodPatch, "/api/v3/ads/t6_ad", StatusPaused},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("issued %d PATCHes, want %d: %+v", len(got), len(want), got)
@@ -4152,14 +4152,14 @@ func TestUpdateCampaignAndChildrenStatus_PauseIsCampaignFirst(t *testing.T) {
 // Unconfirmed() is true (verify-before-retry), mirroring the ad-group branch. Delivery is already
 // stopped by the campaign gate, so this is a state-consistency concern only.
 func TestUpdateCampaignAndChildrenStatus_PauseAdFailureIsPartialError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/ads/") { // the ad PATCH fails; campaign + ad group succeed
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"x"}}`))
-	}))
+	})))
 	defer srv.Close()
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -4186,7 +4186,7 @@ func TestUpdateCampaignAndChildrenStatus_PauseAdFailureIsPartialError(t *testing
 // the failure is a plain (not partial/unconfirmed-serving) error and the campaign stays paused.
 func TestUpdateCampaignAndChildrenStatus_ActivateChildFailureDoesNotOpenGate(t *testing.T) {
 	var campaignPatched bool
-	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	apiSrv := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "/campaigns/") {
 			campaignPatched = true
 		}
@@ -4196,7 +4196,7 @@ func TestUpdateCampaignAndChildrenStatus_ActivateChildFailureDoesNotOpenGate(t *
 		}
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"x"}}`))
-	}))
+	})))
 	defer apiSrv.Close()
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
@@ -4245,10 +4245,10 @@ func TestUpdateCampaignAndChildrenStatus_ActivateRequiresBothChildIDs(t *testing
 	}
 	// PAUSE with missing child ids is fine (pausing the parent stops delivery). Use a permissive
 	// server so the campaign PATCH can proceed — the guard applies to ACTIVATE only.
-	okSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	okSrv := httptest.NewServer(withOwnershipRead(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"data":{"id":"x"}}`))
-	}))
+	})))
 	defer okSrv.Close()
 	pc := NewClient(testCreds, testAccount, WithBaseURL(okSrv.URL+"/api/v3"), WithTokenURL(tokenSrv.URL), WithNowFunc(fixedRedditClock()))
 	if err := pc.UpdateCampaignAndChildrenStatus(context.Background(), "t3_camp", "", "", StatusPaused); err != nil {

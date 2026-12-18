@@ -21,6 +21,8 @@ import (
 func TestCreateCampaign_CallToActionReachesEveryCreative(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"", "LEARN_MORE"}, {"  ", "LEARN_MORE"}, {"sign_up", "SIGN_UP"}, {" Buy_Tickets ", "BUY_TICKETS"}, {"LEARN_MORE", "LEARN_MORE"},
+		// #832: three link buttons of the v25.0 enum.
+		{"get_offer", "GET_OFFER"}, {"GET_DETAILS", "GET_DETAILS"}, {" Find_Out_More", "FIND_OUT_MORE"},
 	} {
 		t.Run(tc.in, func(t *testing.T) {
 			creativeCap := newBodyCapture()
@@ -86,6 +88,8 @@ func TestCreateCampaign_CreativeOptionRefusalsSendNothing(t *testing.T) {
 	}{
 		{"REGISTER_NOW is not a Meta button", "traffic", "REGISTER_NOW", "", "metaConfig.callToAction: \"REGISTER_NOW\" is not one of LEARN_MORE"},
 		{"an app-install button", "traffic", "INSTALL_APP", "", "is not one of"},
+		{"INTERESTED is not a Meta button", "traffic", "INTERESTED", "", "\"INTERESTED\" is not one of"},
+		{"EVENT_RSVP is a Facebook Events button", "traffic", "EVENT_RSVP", "", "\"EVENT_RSVP\" is not one of"},
 		{"unknown event", "conversions", "", "ADD_TO_CART", "metaConfig.conversionEvent: \"ADD_TO_CART\" is not one of PURCHASE"},
 		{"event on traffic", "traffic", "", "LEAD", "applies only to the conversions objective (objective is \"traffic\")"},
 		{"event on the default objective", "", "", "LEAD", "objective is \"traffic\""},

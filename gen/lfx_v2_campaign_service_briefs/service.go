@@ -219,6 +219,22 @@ type Service interface {
 	// (days 0-6 and whole-hour startMinute/endMinute in the ad account's time
 	// zone) on a daily budget (Meta schedules only lifetime budgets), with invalid
 	// days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a
+	// metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the
+	// ad account's currency like budget) that is not a positive number, or sent
+	// while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under
+	// Meta's 100 USD minimum, or one finer than the currency's minor unit, or one
+	// at or above Meta's remove-the-cap value 922337203685478 minor units, fails
+	// the job before anything is created. So is a metaConfig.brandSafety (#835:
+	// contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or
+	// STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher
+	// Block List ids, at most 200), sent in the ad set's targeting, that breaks
+	// those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an
+	// excluded list id that is not a block list of the ad account fails the job
+	// before anything is created. So is a metaConfig.advantageCreative that is not
+	// a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true"
+	// (#831); while the flag is on every Meta creative sets each Advantage+
+	// creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or
+	// absent) and multi-advertiser ads OPT_OUT, at create only. So is a
 	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
 	// than leads, that is not a numeric id, with manual bidding, with a
 	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
@@ -279,9 +295,11 @@ type Service interface {
 	// names custom audiences of the Meta ad account every foundation shares, and a
 	// metaConfig.leadFormId (any value but null or "") names an Instant Form of
 	// the connection's Page, the shared LF Page for every project without its own
-	// connection; either requires global_marketing_ops on this project (403 naming
-	// them, 503 when the check cannot be made); age, gender and advantageAudience
-	// are not gated. An invalid metaConfig.targeting, or any targeting block while
+	// connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds
+	// names Publisher Block Lists of the shared ad account (#835); each requires
+	// global_marketing_ops on this project (403 naming them, 503 when the check
+	// cannot be made); age, gender and advantageAudience are not gated. An invalid
+	// metaConfig.targeting, or any targeting block while
 	// META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
 	// synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block
 	// that sets only targeting.locales, targeting.devicePlatforms,
@@ -1644,49 +1662,61 @@ type CampaignCreateInput struct {
 	// other channel or strategy. Accepted range 0.01 to 100,000 inclusive; NaN,
 	// Inf or a value outside it fails the job before any Google Ads request.
 	// Omitted or 0 keeps the previous behaviour: no bid is sent, and the ad group
-	// inherits whatever Google derives. FLIGHT DATES: metaConfig (required) and
-	// microsoftConfig (optional) take `startDate` and `endDate` as YYYY-MM-DD
-	// strings that must be real calendar dates, with the start not before today
-	// and the end after the start. For metaConfig today is the UTC calendar day.
-	// For microsoftConfig it is the calendar day at UTC-12, with or without
-	// timeZone, so only a date already past in every time zone is refused up
-	// front; Microsoft reads the dates in the campaign's time zone and remains the
-	// final judge. Microsoft Advertising sets them on the campaign's AD GROUP
-	// (AdGroup.StartDate/EndDate), each independently optional: an omitted
-	// startDate leaves Microsoft's default (eligible from today, so an endDate
-	// alone must be after today) and an omitted endDate runs until stopped;
-	// omitting both creates the campaign exactly as before. An invalid Microsoft
-	// date fails the platform job before anything is created, as an invalid Meta
-	// date does. Microsoft dates are recorded on the campaign row only when this
-	// run created the ad group that carries them; a retry that reuses an existing
-	// ad group leaves its schedule unchanged and records no dates. META LAUNCH
-	// READINESS: metaConfig takes `instagramUserId` (the numeric Instagram account
-	// id, IGSID, bound to each ad creative as `instagram_user_id` when an
-	// Instagram placement is enabled — the default placements include Instagram
-	// Feed) and `dsaBeneficiary` / `dsaPayor` (the EU Digital Services Act
-	// advertiser and payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`).
-	// Supply both disclosures or neither; when geoTargets include any EU or EEA
-	// country (the 27 member states, Åland, France's outermost regions, Iceland,
-	// Liechtenstein and Norway) both are required, because Meta will not publish
-	// an EU-targeted ad set without them. A missing or one-sided pair, a
-	// disclosure over 256 characters or with a control, line-separator or bidi
-	// character, a non-numeric instagramUserId, and any of the three with a
-	// non-string JSON type (null counts as absent) are refused here with a 400,
-	// before any job exists. An absent instagramUserId is not refused, but Meta
-	// will not publish an Instagram placement without it. LINKEDIN VARIANT NAME,
-	// CALL TO ACTION AND DESCRIPTION (#588, #589): each linkedInConfig.variants
-	// entry takes optional strings `name`, `callToAction` and `description`.
-	// `name` names the variant's creative (whitespace collapsed, trimmed, cut to
-	// LinkedIn's 255 characters, dashes kept); omitted or empty keeps `<event> |
-	// variant-N`. `callToAction` is the dark post's button, exactly one of APPLY,
-	// DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN,
-	// ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611),
-	// opening the variant's registration URL; omitted sends none. `description` is
-	// the article description, normalized like introText and cut to 300
-	// characters; omitted sends an empty one. Refused with a 400 before any job
-	// exists: a value that is not a JSON string (null included), an unknown
-	// callToAction, two variants whose names match once normalized, and any
-	// callToAction while the deployment has not set
+	// inherits whatever Google derives. GOOGLE ADS CHANNEL SETTINGS (#830):
+	// googleAdsConfig.displayOptimizedTargeting (boolean, Display only) is true
+	// sends optimizedTargetingEnabled true on every Display ad group, letting
+	// Google widen reach beyond the named audiences; omitted or false sends
+	// nothing, as before (optimized targeting off).
+	// googleAdsConfig.performanceMaxFinalUrlExpansion (boolean, Performance Max
+	// only) opts the campaign in to final-URL expansion; omitted or false keeps
+	// the opt-out every Performance Max create sends. Either set true on another
+	// channel fails the job before anything is created. GOOGLE ADS DISPLAY
+	// DEMOGRAPHIC EXCLUSIONS (#829): on Display, googleAdsConfig.excludedAgeRanges
+	// and excludedGenders are attached as negative criteria on every ad group,
+	// beside excludedIncomeRanges and excludedParentalStatuses, not on the
+	// campaign; Search and Video keep them on the campaign. FLIGHT DATES:
+	// metaConfig (required) and microsoftConfig (optional) take `startDate` and
+	// `endDate` as YYYY-MM-DD strings that must be real calendar dates, with the
+	// start not before today and the end after the start. For metaConfig today is
+	// the UTC calendar day. For microsoftConfig it is the calendar day at UTC-12,
+	// with or without timeZone, so only a date already past in every time zone is
+	// refused up front; Microsoft reads the dates in the campaign's time zone and
+	// remains the final judge. Microsoft Advertising sets them on the campaign's
+	// AD GROUP (AdGroup.StartDate/EndDate), each independently optional: an
+	// omitted startDate leaves Microsoft's default (eligible from today, so an
+	// endDate alone must be after today) and an omitted endDate runs until
+	// stopped; omitting both creates the campaign exactly as before. An invalid
+	// Microsoft date fails the platform job before anything is created, as an
+	// invalid Meta date does. Microsoft dates are recorded on the campaign row
+	// only when this run created the ad group that carries them; a retry that
+	// reuses an existing ad group leaves its schedule unchanged and records no
+	// dates. META LAUNCH READINESS: metaConfig takes `instagramUserId` (the
+	// numeric Instagram account id, IGSID, bound to each ad creative as
+	// `instagram_user_id` when an Instagram placement is enabled — the default
+	// placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU
+	// Digital Services Act advertiser and payer, set on the ad set as
+	// `dsa_beneficiary` / `dsa_payor`). Supply both disclosures or neither; when
+	// geoTargets include any EU or EEA country (the 27 member states, Åland,
+	// France's outermost regions, Iceland, Liechtenstein and Norway) both are
+	// required, because Meta will not publish an EU-targeted ad set without them.
+	// A missing or one-sided pair, a disclosure over 256 characters or with a
+	// control, line-separator or bidi character, a non-numeric instagramUserId,
+	// and any of the three with a non-string JSON type (null counts as absent) are
+	// refused here with a 400, before any job exists. An absent instagramUserId is
+	// not refused, but Meta will not publish an Instagram placement without it.
+	// LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
+	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
+	// and `description`. `name` names the variant's creative (whitespace
+	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
+	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
+	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
+	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
+	// sends none. `description` is the article description, normalized like
+	// introText and cut to 300 characters; omitted sends an empty one. Refused
+	// with a 400 before any job exists: a value that is not a JSON string (null
+	// included), an unknown callToAction, two variants whose names match once
+	// normalized, and any callToAction while the deployment has not set
 	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the

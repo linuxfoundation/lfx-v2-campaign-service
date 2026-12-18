@@ -6,6 +6,7 @@ package googleads
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -595,61 +596,76 @@ func TestCreatePerformanceMaxCampaign_ExpansionStepPerCampaignCreateArm(t *testi
 			wantErr:  "campaign creation failed (budget",
 		},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			images := pmaxImages(t)
-			srv := demandGenTLSServer(t, func(w http.ResponseWriter, r *http.Request) {
-				if body, ok := images[r.URL.Path]; ok {
-					_, _ = w.Write(body)
-					return
+	// Each arm runs twice: as the default opt-out, and opted IN (#830), where the
+	// informational step becomes expansionOptedInStep and the hedge — which tells the
+	// operator to turn expansion OFF — must not appear at all.
+	for _, optIn := range []bool{false, true} {
+		for _, tc := range cases {
+			want := tc.want
+			if optIn {
+				switch want {
+				case expansionOptedOutStep:
+					want = expansionOptedInStep
+				case expansionActionRequiredIfExists:
+					want = ""
 				}
-				switch {
-				case strings.HasSuffix(r.URL.Path, "campaignBudgets:mutate"):
-					okBudget(w, r)
-				case strings.HasSuffix(r.URL.Path, "campaigns:mutate"):
-					tc.campaign(w, r)
-				default:
-					t.Errorf("nothing may be mutated once the campaign create is unconfirmed: %s", r.URL.Path)
-					w.WriteHeader(http.StatusNotFound)
+			}
+			t.Run(fmt.Sprintf("%s/optIn=%v", tc.name, optIn), func(t *testing.T) {
+				images := pmaxImages(t)
+				srv := demandGenTLSServer(t, func(w http.ResponseWriter, r *http.Request) {
+					if body, ok := images[r.URL.Path]; ok {
+						_, _ = w.Write(body)
+						return
+					}
+					switch {
+					case strings.HasSuffix(r.URL.Path, "campaignBudgets:mutate"):
+						okBudget(w, r)
+					case strings.HasSuffix(r.URL.Path, "campaigns:mutate"):
+						tc.campaign(w, r)
+					default:
+						t.Errorf("nothing may be mutated once the campaign create is unconfirmed: %s", r.URL.Path)
+						w.WriteHeader(http.StatusNotFound)
+					}
+				})
+				c := demandGenClient(t, srv)
+				in := demandGenInput()
+				in.PerformanceMaxCreative = pmaxCreativeAt(srv.URL)
+				in.PerformanceMaxFinalURLExpansion = optIn
+
+				res, err := c.CreatePerformanceMaxCampaign(context.Background(), in)
+				if err == nil {
+					t.Fatal("an unconfirmed campaign create must be reported")
+				}
+				if res == nil {
+					t.Fatal("the budget was created; the partial result must carry it")
+				}
+				if !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("error = %v, want one naming %q — this case must land on that arm", err, tc.wantErr)
+				}
+				if res.CampaignID != "" {
+					t.Errorf("CampaignID = %q, want empty — no usable resource name came back", res.CampaignID)
+				}
+				// Both directions, because the two sentences differ by whether the operator
+				// has to go and change something: printing the wrong one either sends them
+				// to fix a campaign this request already opted out, or stays quiet about one
+				// that an earlier attempt may have left expanding. On the silent arm `want`
+				// is empty, so BOTH are forbidden and none is required.
+				var saw bool
+				for _, s := range res.Steps {
+					switch s {
+					case expansionOptedOutStep, expansionOptedInStep, expansionActionRequiredIfExists:
+						if s == want {
+							saw = true
+							continue
+						}
+						t.Errorf("Steps carry the wrong final-URL-expansion sentence (want %q): %v", want, res.Steps)
+					}
+				}
+				if want != "" && !saw {
+					t.Errorf("a campaign may already be billing and its Steps never say %q: %v", want, res.Steps)
 				}
 			})
-			c := demandGenClient(t, srv)
-			in := demandGenInput()
-			in.PerformanceMaxCreative = pmaxCreativeAt(srv.URL)
-
-			res, err := c.CreatePerformanceMaxCampaign(context.Background(), in)
-			if err == nil {
-				t.Fatal("an unconfirmed campaign create must be reported")
-			}
-			if res == nil {
-				t.Fatal("the budget was created; the partial result must carry it")
-			}
-			if !strings.Contains(err.Error(), tc.wantErr) {
-				t.Fatalf("error = %v, want one naming %q — this case must land on that arm", err, tc.wantErr)
-			}
-			if res.CampaignID != "" {
-				t.Errorf("CampaignID = %q, want empty — no usable resource name came back", res.CampaignID)
-			}
-			// Both directions, because the two sentences differ by whether the operator
-			// has to go and change something: printing the wrong one either sends them
-			// to fix a campaign this request already opted out, or stays quiet about one
-			// that an earlier attempt may have left expanding. On the silent arm `want`
-			// is empty, so BOTH are forbidden and none is required.
-			var saw bool
-			for _, s := range res.Steps {
-				switch s {
-				case expansionOptedOutStep, expansionActionRequiredIfExists:
-					if s == tc.want {
-						saw = true
-						continue
-					}
-					t.Errorf("Steps carry the wrong final-URL-expansion sentence (want %q): %v", tc.want, res.Steps)
-				}
-			}
-			if tc.want != "" && !saw {
-				t.Errorf("a campaign may already be billing and its Steps never say %q: %v", tc.want, res.Steps)
-			}
-		})
+		}
 	}
 }
 

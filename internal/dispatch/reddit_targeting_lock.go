@@ -25,9 +25,9 @@ func (d *RedditDispatcher) SetKeywordTargetingWriteLock(l domain.KeywordTargetin
 }
 
 // redditTargetingLockScope is the lock scope of one ad group's targeting. The ad account is part
-// of it because every ad group request is addressed under it (/ad_accounts/{account}/ad_groups/
-// {id}); Reddit does not document ad group ids as unique across accounts, and a narrower scope
-// costs nothing.
+// of it because every ad group read is checked against it (the ad group's ad_account_id must be
+// the connection's account, cs#800); Reddit does not document ad group ids as unique across
+// accounts, and a narrower scope costs nothing.
 func redditTargetingLockScope(accountID, adGroupID string) string {
 	return "reddit/" + accountID + "/ad_groups/" + adGroupID
 }

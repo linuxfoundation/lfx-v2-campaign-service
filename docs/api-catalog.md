@@ -8,10 +8,10 @@ These rules apply to every endpoint below and reflect platform idioms ([entity-d
 
 1. **Everything is nested under a project.** No new top-level FGA types were introduced for this service — only new *relations against `project`*. Per [entity-design.md](https://github.com/linuxfoundation/lfx-v2-helm/blob/main/docs/entity-design.md), a resource may only be a root API path if it is a top-level FGA type. Consequently **every** campaign resource is nested under `/projects/{projectId}/…`. Briefs and campaigns are subordinate to a project (campaigns are further subordinate to a brief).
 2. **Every endpoint declares its gating FGA relation.** The service defines no new object types; it relies on the marketing relations on `project` (defined in [`lfx-v2-helm/.../files/model.fga`](https://github.com/linuxfoundation/lfx-v2-helm/blob/main/charts/lfx-platform/files/model.fga#L36-L43)):
-   - **`global_marketing_ops`** — the LF marketing team, written on every project. Gates the Google conversion-action, audience, user and shared negative keyword lists, the Reddit, Meta and X custom-audience lists, the Microsoft remarketing lists and conversion goals, the Meta Instant Form list and the LinkedIn ad-segment and conversion-rule pickers on its own.
+   - **`global_marketing_ops`** — the LF marketing team, written on every project. Gates the Google conversion-action, audience, user and shared negative keyword lists, the Reddit, Meta and X custom-audience lists, the Microsoft remarketing lists and conversion goals, the Meta Instant Form list, the Meta pixel list (#834), the Meta Publisher Block List list (#835) and the LinkedIn ad-segment and conversion-rule pickers on its own.
    - **`campaign_manager`** = `executive_director or global_marketing_ops` — manages campaigns/briefs/connections for a project. Does *not* cascade from parent; scoped to the project it is granted on.
 
-   **Every endpoint in this service is gated on `campaign_manager`** — both reads and writes — **except fifteen**: `GET /projects/{projectId}/google-ads/conversion-actions`, `GET /projects/{projectId}/google-ads/audiences`, `GET /projects/{projectId}/google-ads/user-lists` and `GET /projects/{projectId}/google-ads/shared-negative-keyword-lists` (#714) list every foundation's conversion actions, audiences, user lists and shared negative keyword lists on the shared Google Ads customer, `GET /projects/{projectId}/reddit-ads/custom-audiences` lists every foundation's custom audiences on the shared Reddit ad account (#549), `GET /projects/{projectId}/reddit-ads/pixels` lists every foundation's conversion pixels on the same account (#549 gap 10), `GET /projects/{projectId}/linkedin-ads/adoptable-campaigns` lists every foundation's campaigns in an ad account the LF system LinkedIn connection addresses (#581), `GET /projects/{projectId}/twitter-ads/custom-audiences` lists every foundation's custom audiences on the shared X ad account (#564), `GET /projects/{projectId}/microsoft-ads/remarketing-lists` and `GET /projects/{projectId}/microsoft-ads/conversion-goals` list every foundation's remarketing lists and conversion goals on the shared Microsoft Advertising account (#563), `GET /projects/{projectId}/linkedin-ads/audiences` and `GET /projects/{projectId}/linkedin-ads/conversions` list the ad segments and conversion rules on the LinkedIn ad account a create uses, which is the LF system account for every project without its own connection (#552), `GET /projects/{projectId}/linkedin-ads/lead-forms` lists the Lead Gen Forms on that same account (#664), `GET /projects/{projectId}/meta-ads/custom-audiences` lists every foundation's custom audiences on the shared Meta ad account (#550), `GET /projects/{projectId}/meta-ads/lead-forms` lists the Instant Forms of the Page on the Meta connection a create uses, the shared LF connection for every project without its own (#550), and `campaign_manager` also includes the project's `executive_director`, a foundation-scoped role. Those reads are gated on `global_marketing_ops` of the project instead: the LF marketing team, granted on every project (#486). There is no read-only view of campaigns: the Campaigns page is only ever accessed by campaign managers, who both read and write. The `marketing_auditor` relation applies to the separate **Marketing Insights** analytics dashboard (Snowflake-backed), which is not served by this service, so it does **not** appear in any ruleset here.
+   **Every endpoint in this service is gated on `campaign_manager`** — both reads and writes — **except seventeen**: `GET /projects/{projectId}/google-ads/conversion-actions`, `GET /projects/{projectId}/google-ads/audiences`, `GET /projects/{projectId}/google-ads/user-lists` and `GET /projects/{projectId}/google-ads/shared-negative-keyword-lists` (#714) list every foundation's conversion actions, audiences, user lists and shared negative keyword lists on the shared Google Ads customer, `GET /projects/{projectId}/reddit-ads/custom-audiences` lists every foundation's custom audiences on the shared Reddit ad account (#549), `GET /projects/{projectId}/reddit-ads/pixels` lists every foundation's conversion pixels on the same account (#549 gap 10), `GET /projects/{projectId}/linkedin-ads/adoptable-campaigns` lists every foundation's campaigns in an ad account the LF system LinkedIn connection addresses (#581), `GET /projects/{projectId}/twitter-ads/custom-audiences` lists every foundation's custom audiences on the shared X ad account (#564), `GET /projects/{projectId}/microsoft-ads/remarketing-lists` and `GET /projects/{projectId}/microsoft-ads/conversion-goals` list every foundation's remarketing lists and conversion goals on the shared Microsoft Advertising account (#563), `GET /projects/{projectId}/linkedin-ads/audiences` and `GET /projects/{projectId}/linkedin-ads/conversions` list the ad segments and conversion rules on the LinkedIn ad account a create uses, which is the LF system account for every project without its own connection (#552), `GET /projects/{projectId}/linkedin-ads/lead-forms` lists the Lead Gen Forms on that same account (#664), `GET /projects/{projectId}/meta-ads/custom-audiences` lists every foundation's custom audiences on the shared Meta ad account (#550), `GET /projects/{projectId}/meta-ads/lead-forms` lists the Instant Forms of the Page on the Meta connection a create uses, the shared LF connection for every project without its own (#550), `GET /projects/{projectId}/meta-ads/pixels` lists every foundation's pixels on the shared Meta ad account (#834), `GET /projects/{projectId}/meta-ads/publisher-block-lists` lists every foundation's Publisher Block Lists on the shared Meta ad account (#835), and `campaign_manager` also includes the project's `executive_director`, a foundation-scoped role. Those reads are gated on `global_marketing_ops` of the project instead: the LF marketing team, granted on every project (#486). There is no read-only view of campaigns: the Campaigns page is only ever accessed by campaign managers, who both read and write. The `marketing_auditor` relation applies to the separate **Marketing Insights** analytics dashboard (Snowflake-backed), which is not served by this service, so it does **not** appear in any ruleset here.
 3. **Reads/lists/history come from the Query Service (briefs and campaigns).** Briefs and campaigns are indexed into the Query Service; consumers (UI, MCP) fetch their **lists** and **revision/audit history** from it, which maintains revision history on each (re)index. This service therefore exposes **no dedicated list endpoints and no bespoke audit endpoints** for them — only the canonical item CRUD needed to mutate state. `GET` on a single item is retained for ETag retrieval prior to a conditional update. **Connections are the exception: they are not indexed** (singleton per project, no listing/inventory consumer — see rule note below and [architecture.md](architecture.md) D5), so a connection is read directly via `GET /projects/{projectId}/connection-{provider}`.
 
    *Note on `GET /briefs?event_slug=`:* this is a **keyed item read, not a list**, so it does not breach the no-list-endpoint rule. `uq_campaign_briefs_project_event_delivery_stage` is a UNIQUE index on `(project_id, event_slug, delivery_type, stage) WHERE status <> 'archived'`, and the endpoint takes all four parts of that key (`delivery_type` and `stage` default to `paid-marketing` and `""`, the pre-000030 identity), so the lookup can match **at most one** brief — the same one-item-plus-ETag shape as `GET /briefs/{id}`, which this rule explicitly retains for conditional updates. It exists because the event slug, not the brief id, is what a caller holds when re-visiting an event page: the UI derives the slug from the pasted URL and must answer "have I already generated a brief for this event, on this surface, for this send?" before generating a new one. Since 000030 an event carries a paid brief AND an email series at once, so the slug alone no longer names one brief — which is why the delivery type and stage are part of the query rather than filters over a result set. It returns no collection, no pagination, and no filtering.
@@ -107,7 +107,7 @@ A campaign is subordinate to a brief. This is a **collection** under the brief (
 > | `google-ads` | GAQL `campaign.id = …` | canonical positive int64 | no row, or `REMOVED` | `ENABLED`, `PAUSED` | query scoped to the customer |
 > | `microsoft-ads` | `GetCampaignsByIds` (every documented campaign type, the eight-value space-delimited v13 set incl. `ObjectiveBased`; only a **Search** campaign is adopted — any other live type is a `409` "adoption supports Microsoft Search campaigns only", never a `404`) | canonical positive int64 | `CampaignServiceInvalidCampaignId`, or `Deleted` | `Active`, `Paused`, `BudgetPaused`, `BudgetAndManualPaused`, `Suspended` | request scoped to the account (body + `CustomerAccountId`) |
 > | `meta-ads` | `GET /{id}?fields=id,name,status,effective_status,account_id,objective,daily_budget,lifetime_budget,bid_strategy` | decimal node id, no leading zero, ≤32 digits | only `DELETED`/`ARCHIVED` — Graph code 100/subcode 33 is "does not exist OR cannot be loaded due to missing permissions", so it is `503`, never `404` | `ACTIVE`, `PAUSED` | answer's `account_id` must equal the connection's (`act_` normalised); absent `account_id` is unverifiable |
-> | `reddit-ads` | `GET /ad_accounts/{account}/campaigns/{id}` | letters/digits/underscore, ≤64 | `404` **confirmed by a readable ad account** (`GET /ad_accounts/{account}`), or `DELETED`/`ARCHIVED` | `ACTIVE`, `PAUSED` | path-scoped; `ad_account_id` compared when reported |
+> | `reddit-ads` | `GET /campaigns/{id}` (top-level: Reddit serves one campaign only there, cs#800) | letters/digits/underscore, ≤64 | `404` **confirmed by a readable ad account** (`GET /ad_accounts/{account}`), or `DELETED`/`ARCHIVED` | `ACTIVE`, `PAUSED` | answer's `ad_account_id` must be reported and equal the connection's (a foreign one is `409`, an unreported one unverifiable `503`) |
 > | `twitter-ads` | `GET accounts/:account_id/campaigns/:id` | alphanumeric, ≤64 | `404` **confirmed by a readable account** (`GET accounts/:account_id`), or `deleted: true` | `ACTIVE`, `PAUSED`, `DRAFT` | path-scoped; `account_id` compared when reported |
 > | `linkedin-ads` | `GET adAccounts/{account}/adCampaigns/{id}` | positive int64, no leading zero (≤ 9223372036854775807) | `404` **confirmed by a readable ad account** (`GET adAccounts/{account}`), or `CANCELED`/`PENDING_DELETION`/`REMOVED` | `ACTIVE`, `PAUSED`, `DRAFT`, `ARCHIVED`, `COMPLETED` | path-scoped; the `account` URN must be reported and be the connection's (an unreported one is `409` like a foreign one) |
 >
@@ -256,6 +256,8 @@ The reads below are scoped by project, with the provider as a path segment under
 | GET | `/projects/{projectId}/linkedin-ads/targeting-entities` | `campaign_manager` | JSON | `search-linkedin-ads-targeting-entities` (#585): **typeahead over LinkedIn's targeting taxonomy**, for picking `linkedInConfig.targeting` values and `linkedInConfig.geoTargets` by name instead of pasting URNs. Live from `GET /rest/adTargetingEntities?q=typeahead&facet=urn:li:adTargetingFacet:<facet>&query=<text>&queryVersion=QUERY_USES_URNS` (LinkedIn-Version 202611; LinkedIn's default locale, en_US). `facet` (required) is one of `skills`, `groups`, `titles`, `interests`, `industries`, `employers` (the `linkedInConfig.targeting` keys LinkedIn's typeahead finder serves) or `locations` (for `geoTargets`); `seniorities`, `jobFunctions`, `staffCountRanges` and `interfaceLocales` are short fixed lists LinkedIn serves only by its `adTargetingFacet` finder, and the segment facets come from `/linkedin-ads/audiences`. `query` (required) is 2-100 characters with no control characters; the limits apply to the value as sent (the decoder's `minLength`/`maxLength`/`pattern`), and the value trimmed of surrounding space must still be at least 2 characters (checked by the service, which also refuses invalid UTF-8); it is never logged or echoed. Callers should debounce: every distinct query is an `adTargetingEntities` call on the shared LF token's rate limit, and the cache serves only a repeated identical search, not each new prefix. Returns `{"facet":"skills","entities":[{"urn":"urn:li:skill:17","name":"Kubernetes"}],"entity_count":1}`: matches in LinkedIn's relevance order, de-duplicated by `urn`, only URNs of the shape a create accepts for the facet (`ValidateTargeting`'s patterns; `urn:li:geo:<n>` for `locations`, whose `name` is the `label` of the `geoTargets` entry). Empty `entities` when nothing matches. Gated on `campaign_manager`, unlike the two account pickers above: the answer is LinkedIn's own taxonomy, the same for every token, and names nothing any ad account holds. Credentials resolve as for a create (the project's own connection, else the LF system account, or the LF account when forced); no ad account need be selected. Answers are cached per facet and case-folded query for 6 hours (2048 entries) after resolution; the upstream call is bounded at 10 s and sent once (a 429 is not retried in-call). 400 for an unknown facet or bad query, 404 with no connection and no LF fallback, 400/500 for an unusable project/LF connection, 503 for any LinkedIn failure (429 included). A pure read. |
 | GET | `/projects/{projectId}/reddit-ads/keywords` | `campaign_manager` | JSON | `get-reddit-ads-keywords` (LFXV2-2665): Reddit Ads keyword performance **across the campaigns THIS PROJECT owns**, from the Reddit Ads API v3 report breakdown `KEYWORD` — one row per (`campaign_id`, `text`) with `impressions`, `clicks`, `cost_micros` (Reddit `SPEND`, already microcurrency, account currency, no FX) and `ctr` (a fraction): the Microsoft/Google keyword row's counters, ranked by impressions (then `campaign_id`, then `text`) and **capped at 50** (`truncated`). `campaign_id` is Reddit's id (map it with `/reddit-ads/campaign-ref`). `text` is Reddit's `keyword` value verbatim ("The keyword for the ad." in the spec; phrases, punctuation and non-ASCII kept; at most 200 characters, counted as Unicode code points like the removal's `MaxLength(200)`, not bytes); **absent** when Reddit reported an explicit `null` (delivery attributed to no keyword, e.g. community or interest targeting). **Read-only**: Reddit's report carries no keyword id, match type or status, so a row addresses no action — Reddit keywords are acted on through `get-keyword-targeting` / `remove-keyword-targeting` (by exact text, on one campaign's ad group), and the report text has not been verified to equal the targeting entry byte for byte. **No conversions.** **Window**, **trust boundary**, **bounds** and **failures** are the `/reddit-ads/audience` row's, through the same shared report reader: one `POST /ad_accounts/{id}/reports` per owned campaign (`filter: campaign:id==<id>`, `breakdowns: [KEYWORD]`, `fields: [CAMPAIGN_ID, IMPRESSIONS, CLICKS, SPEND, KEYWORD]`), at most 8 campaigns (**409** `this project has more campaigns on the platform than one keyword report can be scoped to`), the audience read's credential rule (#705: the connection configured for the account the scope records, the project's own first, else the LF system connection, else the project's own again (**409**, campaigns under another account), **404** with no connection of its own; campaigns recording two or more ad accounts **409** before any credential is looked up), bound account only, campaign under another account, campaign that does not record its creating account (re-dispatch) or invalid stored id **409** before Reddit is contacted, every request attempt (each page, each 429 retry) taking a slot in the ad account's reporting budget (shared by every replica; fail closed) — this read shares the audience read's 24-of-45 insight allowance — or failing whole with **503**, identical concurrent reads sharing one upstream read and a success reused for 60 s within the UTC day, fail-closed decode (duplicate keys, missing **or `null`** counter, foreign row, missing `keyword` key, blank / over-long (more than 200 characters) / control-character / invisible-formatting (Unicode Cf, e.g. zero-width or bidi controls) / line- or paragraph-separator / `<` `>` keyword, repeated keyword per campaign, page cap, upstream failure) → **503** with no partial rows and no upstream text. No Reddit campaigns of its own → **200 with empty `rows`**, Reddit not contacted. **400 not supported** unless `REDDIT_METRICS_ENABLED` is `"true"`. Not a list endpoint under rule 3. See [keyword-performance-reddit](knowledge/architecture/keyword-performance-reddit.md). |
 | GET | `/projects/{projectId}/meta-ads/lead-forms` | `global_marketing_ops` | JSON | `list-meta-lead-forms` (#550): the Instant Forms of the Facebook Page on the Meta connection a create for this project uses, live from `GET /{page_id}/leadgen_forms?fields=id,name,status&limit=100` following the opaque `after` cursor, for picking `metaConfig.leadFormId`. Response: `page_id`, `forms` (`id` — what `leadFormId` takes, `name`, `status` verbatim: ACTIVE, ARCHIVED, DELETED, DRAFT, …; only ACTIVE passes a create), sorted by name ignoring case then id, and `form_count`. All or nothing: a row without a numeric id or a status token, a repeated form, a next page without a cursor or a repeated cursor fails the read, and more than 1000 forms fails it with `503` rather than truncating. Credentials and the Page resolve as for a create. The forms belong to the Page of the shared LF connection for every project without its own, so the route is in the gateway's `marketing-ops-api` rule (`global_marketing_ops`). **400** unless `META_LEAD_FORMS_ENABLED` is `"true"` (the flag that gates `leadFormId`); `404` no Meta connection anywhere; `400` the project's own connection unusable or without a `page_id`; `500` the LF system row unusable or the credentials undecryptable; `503` Meta unreachable, a refusal (the reference documents only POST on this edge; reading it may need a Page token with `pages_manage_ads` and `leads_retrieval`), or an answer it cannot believe. Nothing persisted; 30-second budget. |
+| GET | `/projects/{projectId}/meta-ads/publisher-block-lists` | `global_marketing_ops` | JSON | `list-meta-publisher-block-lists` (#835): the Publisher Block Lists of the Meta ad account a Meta create for this project uses, live from `GET /act_{id}/publisher_block_lists?fields=id,name&limit=100` following the opaque `after` cursor, for picking `metaConfig.brandSafety.excludedPublisherListIds`. Credentials resolve as for a create. Response: `account_id`, `block_lists` (`id` — what `excludedPublisherListIds` takes; `name`, empty when Meta sent none), `block_list_count`; sorted by name ignoring case, then id. All or nothing: a row without a numeric id, a repeated list, a next page without a cursor or a repeated cursor fails the read, and more than 500 lists fails it with `503` rather than truncating. Gated on `global_marketing_ops` because the shared LF Meta ad account lists every foundation's block lists. **400** unless `META_BRAND_SAFETY_ENABLED` is exactly `"true"`; `404` no Meta connection anywhere; `400` the project's own connection unusable or without an ad account; `500` the LF system row unusable or the credentials undecryptable; `503` Meta unreachable, a refusal, or an answer it cannot believe. Nothing persisted; 30-second budget. |
+| GET | `/projects/{projectId}/meta-ads/pixels` | `global_marketing_ops` | JSON | `list-meta-pixels` (#834): the pixels of the Meta ad account a Meta create for this project uses, live from `GET /act_{id}/adspixels?fields=id,name,last_fired_time&limit=100` following the opaque `after` cursor, for picking `metaConfig.pixelId`. Credentials resolve as for a create (the project's own connection, else the LF system one). Response: `account_id`, `pixels` (`id` — what `metaConfig.pixelId` takes; `name`, empty when Meta sent none; `last_fired_time`, RFC 3339 UTC, absent for a pixel that never fired), `pixel_count`; sorted by name ignoring case, then id. All or nothing: more than 500 pixels, a malformed row or broken paging is a 503 rather than a partial list. Gated on `global_marketing_ops` because the shared LF Meta ad account lists every foundation's pixels. No flag; a pure read. |
 | GET | `/projects/{projectId}/meta-ads/targeting-search` | `campaign_manager` | JSON | `search-meta-targeting-options` (#550): Meta's targeting taxonomy by name, for picking `metaConfig.targeting.interests` / `behaviors` / `workPositions` / `locales` / `regions` / `cities`. Required `type` (`interest` → `GET /search?type=adinterest&q=&limit=50`; `behavior` → `GET /search?type=adTargetingCategory&class=behaviors`, which Meta serves as one browse of the whole class, so the options whose name contains the query, ignoring case, are kept; `work_position` → `GET /search?type=adworkposition&q=&limit=50`; `locale` → `GET /search?type=adlocale&q=&limit=50`; `location` → `GET /search?type=adgeolocation&q=&location_types=["region","city"]&limit=50`, regions and cities only) and `query` (2–100 characters as sent, at least 2 after trimming, no control characters; callers should debounce). Response: `type`, `options` (`id` — what the matching targeting list takes, `name`, optional `path`, `description` (a work position's subtext), `audience_size_lower_bound` / `audience_size_upper_bound` (interests, behaviors; Meta's negative "not computed" reads as absent), `coverage` (work positions), and for `location` only `location_type` (`region` → `regions`, `city` → `cities`), `country_code` and `region` (a city's region name)), de-duplicated by id (for `location`, by `location_type` and id: a region and a city may share a key, so a picker must key on both), at most 50, and `option_count`. A `locale` or `location` row is read by Meta's `key`: a locale's key comes back as a decimal string, which `locales` takes as an integer. Rows without a numeric id or a name are dropped, and so are a locale or location key that is not a positive whole number without a leading zero (what create takes) and a location that is not a region or a city (counted in a log line that never carries the query). Meta's taxonomy names no ad account resource, so it is a `campaign_manager` read (gateway `project-api` rule), and credentials resolve as for a create, the LF system account included; no ad account need be selected. Cached up to an hour by type and query (behaviors by type). The request is sent once: a throttle answers `503` without a retry. **400** unless `META_TARGETING_SEARCH_ENABLED` is `"true"`, and for a bad `type` or `query`; `404` no Meta connection anywhere; `400`/`500` connection defects as for the other Meta reads; `503` Meta unreachable, throttling or an answer without `data`. The query is never logged or echoed. Nothing persisted; 10-second budget. |
 | GET | `/projects/{projectId}/reddit-ads/custom-audiences` | `global_marketing_ops` | JSON | `list-reddit-ads-custom-audiences` (#549): the custom audiences on the Reddit ad account a Reddit create for this project uses, for the `redditConfig.customAudienceIds` / `excludedCustomAudienceIds` picker. Live from Reddit Ads API v3 `GET /ad_accounts/{ad_account_id}/custom_audiences`, following `pagination.next_url` (same origin and resource only) for at most 10 pages, with `truncated` set when more remained. Credentials resolve as for a create (the project's own connection, or the LF system account when the deployment forces it). Response: `account_id`, `audiences` (`id`, `name`, `type`, `status` verbatim, optional `size_lower` / `size_upper`), sorted by name ignoring case then id, `audience_count`, `truncated`. Every status is listed, so a picker can show why an audience is not usable yet. The Reddit ad account is shared by every foundation, so the route is in the gateway's `marketing-ops-api` rule (`global_marketing_ops`), not `campaign_manager`. **400** "not supported" unless `REDDIT_CUSTOM_AUDIENCES_ENABLED` is `"true"` (the shape is from Reddit's public OpenAPI document and has not been exercised live); **503** on any answer it cannot believe (no data list, an unusable or repeated id) with nothing partial; connection defects map as for account discovery. Nothing persisted. |
 | GET | `/projects/{projectId}/reddit-ads/pixels` | `global_marketing_ops` | JSON | `list-reddit-ads-pixels` (#549 gap 10): the conversion pixels on the Reddit ad account a Reddit create for this project uses, for the `redditConfig.conversionPixelId` picker. Live from Reddit Ads API v3 `GET /ad_accounts/{ad_account_id}/pixels` (`list_pixels_by_ad_account`), following `pagination.next_url` (same origin and resource only) for at most 10 pages, with `truncated` set when more remained. Credentials resolve as for a create. Response: `account_id`, `pixels` (`id`, `name`, optional `business_id`), sorted by name ignoring case then id, `pixel_count`, `truncated`. Shape from Reddit's public OpenAPI (`components_schema_pixel`); only those three fields are decoded. The shared Reddit ad account lists every foundation's pixels, so the route is in the gateway's `marketing-ops-api` rule (`global_marketing_ops`). **400** "not supported" unless `REDDIT_PIXEL_LIST_ENABLED` is `"true"` (not yet exercised live); **503** on any answer it cannot believe (no data list, an unusable or repeated id) with nothing partial; connection defects map as for account discovery. Nothing persisted. |
@@ -2382,14 +2384,12 @@ BEFORE the first budget mutate, so a refused value cannot strand a paid campaign
 same validation runs on the `adoptExisting` path, so a config is refused identically whether
 it creates or adopts.
 
-**Click tracking (#476), on every channel and with no config field.** Every campaign create
-sets the campaign custom parameter `utmcampaign` to the composed campaign name, query-escaped
-(`LFX | Search Campaign | cncf | …` → `LFX+%7C+Search+Campaign+%7C+cncf+%7C+…`), which the
-account-level tracking template reads as `utm_campaign={_utmcampaign}`. Without it that
-`utm_campaign` came out empty on every LFX campaign. When the escaped name is over Google's
-250-character limit the parameter is left out, the create still goes ahead, and the campaign
-result's steps record `tracking template's utm_campaign left empty: …`. An adopted campaign is
-not changed. The final URLs this service tags — the ad's, on Search each sitelink,
+**Click tracking (#476, #828), on every channel and with no config field.** No campaign create
+sets the campaign custom parameter `utmcampaign` that the account-level tracking template reads
+as `utm_campaign={_utmcampaign}` (#476 set it; #828 removed it): every final URL already carries
+its own `utm_campaign`, which comes first on a click, so the parameter only gave each click a
+second, different `utm_campaign`. The template's key still appears, empty, after the final
+URL's. An adopted campaign is not changed. The final URLs this service tags — the ad's, on Search each sitelink,
 promotion and price-offering destination, and on Performance Max each sitelink destination
 (#461) — carry `utm_source=google` and a per-channel
 `utm_medium`: `paid-search` on Search, `display` on Demand Gen, Display and Video, and `cpc` on
@@ -2397,7 +2397,8 @@ Performance Max (it was `cpc` on every channel before). Both are set uncondition
 replacing any `utm_source` or `utm_medium` the caller's URL carried. Since #736 they also
 carry the request's top-level `hsToken` (else the brief's) as `utm_campaign`, written as sent
 (encoded once) and replacing any `utm_campaign` the caller's URL carried; with no token
-`utm_campaign` is the event slug, as before, and keeps a value the caller's URL already has.
+`utm_campaign` is the event slug, as before, and keeps a non-empty value the caller's URL
+already has (an empty one is replaced, #828).
 `utm_term` is the composed campaign name with each ` | ` as `_` and other whitespace as `-`,
 lower-cased (LinkedIn's rule), and `utm_content` is `events-<event slug>-conv` on the ad and
 `sitelink-`, `promotion-` or `price-<event slug>` on an extension; both keep a value the
@@ -2512,9 +2513,9 @@ audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTI
                                   (Google's default for those, restated unchanged; never false, which
                                   Google refuses, whatever `displayDemographics` holds) then AUDIENCE
                                   bidOnly false, accepted with these criteria by a validateOnly
-                                  probe. Optimized targeting is left at Google's
-                                  default and may widen reach beyond the named segments (not
-                                  checked). Each entry must be a user list on the campaign's OWN
+                                  probe. Optimized targeting stays off (the read-back state of
+                                  LFX Display ad groups) unless `displayOptimizedTargeting` is
+                                  true (#830). Each entry must be a user list on the campaign's OWN
                                   account: a malformed name, another customer's list, or a
                                   well-formed name of another kind is refused before anything is
                                   created, the last with the field it belongs in. The connected
@@ -3306,7 +3307,14 @@ deviceBidModifiers?:            — OPTIONAL per-device bid adjustments (LFXV2-2
                                   Example: `"deviceBidModifiers": [{"device": "CONNECTED_TV",
                                   "bidModifier": 0}]` on `channel: "performance-max"`.
 excludedAgeRanges?: string[]    — OPTIONAL demographic EXCLUSIONS (LFXV2-2665), attached as negative
-excludedGenders?: string[]        campaign criteria. Age ranges are 18-24, 25-34, 35-44, 45-54, 55-64,
+excludedGenders?: string[]        campaign criteria on `search` and `video`, and as negative AD GROUP
+                                  criteria on every `display` ad group (#829), beside
+                                  `excludedIncomeRanges` and `excludedParentalStatuses` in the same
+                                  mutate: the ad-group shape is the one Google documents and probes
+                                  accepted for Display, the campaign-level one was never probed
+                                  there. On `display` their ids are in
+                                  `adGroupDemographicCriteriaIds` (and `adGroups[].demographicCriteriaIds`),
+                                  not `targetingCriterionIds`. Age ranges are 18-24, 25-34, 35-44, 45-54, 55-64,
                                   65+ or UNDETERMINED (Google's own AGE_RANGE_* enum names are accepted
                                   too); genders are MALE, FEMALE or UNDETERMINED. At most 20 entries
                                   each, bounded independently.
@@ -3327,7 +3335,7 @@ excludedGenders?: string[]        campaign criteria. Age ranges are 18-24, 25-34
                                   `performance-max`; ACCEPTED on `video` and `display`.
 excludedIncomeRanges?:          — OPTIONAL demographic EXCLUSIONS (#473), attached as negative AD
   string[]                        GROUP criteria on every ad group the campaign gets — not campaign
-excludedParentalStatuses?:        criteria like the two above, because the ad group is the level the
+excludedParentalStatuses?:        criteria like the two above off Display, because the ad group is the level the
   string[]                        2026-11-03 validateOnly probes verified. Income ranges are Google's
                                   `IncomeRangeType` enum: INCOME_RANGE_0_50, INCOME_RANGE_50_60,
                                   INCOME_RANGE_60_70, INCOME_RANGE_70_80, INCOME_RANGE_80_90,
@@ -3749,8 +3757,8 @@ demandGenAdGroups?:             — OPTIONAL several Demand Gen ad groups (#460)
                                   the FIRST group's. Launch flips every group's ads, and logs a
                                   group with fewer `adIds` than `plannedAds` as incomplete.
                                   Every ad in every group carries the same tagged final URL
-                                  (`utm_medium=display`), and the campaign's `utmcampaign` custom
-                                  parameter covers every group (#476).
+                                  (`utm_medium=display`) and its own `utm_campaign`; the campaign
+                                  sets no `utmcampaign` custom parameter (#476, #828).
 performanceMaxCreative?:        — OPTIONAL Performance Max ASSET GROUP (LFXV2-2665). PERFORMANCE MAX
   {marketingImages?: ImageRef[],  ONLY, and REFUSED on every other `channel`. Performance Max has no ad
    squareMarketingImages?:        groups and no ads: this field IS its creative. Omitted, the campaign
@@ -3847,6 +3855,16 @@ performanceMaxAudienceSignal?:  — OPTIONAL ONE audience signal for the asset g
                                   UNCONFIRMED. Either way the campaign, the asset group and its links
                                   are already in place and the result carries them. The result's
                                   `assetGroupSignalIds` are the created signals' criterion ids.
+performanceMaxFinalUrlExpansion?: — OPTIONAL, PERFORMANCE MAX ONLY (#830). true opts the campaign IN
+  boolean                         to final-URL expansion: `campaign.assetAutomationSettings` carries
+                                  FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION as OPTED_IN, and a step
+                                  says so (Google may then send traffic to other pages of the site,
+                                  whose URLs need not carry the final URL's UTM parameters). Omitted
+                                  or false keeps the OPTED_OUT every Performance Max create has sent.
+                                  true on any other `channel` is REFUSED before anything is created;
+                                  false is accepted anywhere. A value that is not a JSON boolean
+                                  fails the config decode, before anything is created. No
+                                  deployment flag.
 videoCreative?:                 — OPTIONAL Video RESPONSIVE VIDEO AD (LFXV2-2665). VIDEO ONLY, and
   {youtubeVideoIds?: string[],    REFUSED on every other `channel`.
    headlines?: string[],
@@ -3944,6 +3962,31 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
                                   spacing and sent in that spelling; anything else (e.g. Register) is refused
                                   before any write. Over-long copy is REFUSED, not
                                   truncated.
+
+                                  Google's EDITORIAL rules are refused before the budget mutate too
+                                  (#833), because Google enforces them only at the ad, the last
+                                  mutate: no emoji (a plain ✓, ★, ♯ or ↗ is fine; ↗️ with its emoji
+                                  selector is not) or half-width katakana
+                                  in any field; no `!` in a
+                                  headline or the long headline (a description may carry one); no
+                                  bullets or `*word*` emphasis; no punctuation or symbol repeated
+                                  back to back (`!!`, `??`, `$$`), and no `..` or `....` (`...` is
+                                  fine); no letters separated by periods (`F.L.O.W.E.R.S`); no
+                                  all-caps word of six letters or more (AGNTCY, CAMARA, CHAOSS,
+                                  NVIDIA and SPIFFE excepted; ELISA, FINOS, OPNFV and SPIRE are
+                                  listed names too),
+                                  no line written entirely in capitals — three or more words, 15 or
+                                  more capitals and at least one word of five letters or more, the
+                                  listed names and any word carrying a digit, such as a coupon
+                                  code ("SUMMER26"), not counted (so "CNCF LFX OSPO SPDX" and "FINOS ONAP
+                                  CNCF SPDX" pass, "CNCF LFX OSPO EVENT" does not) — and no
+                                  alternating case
+                                  (`FlOwErS`). `businessName` gets only the character rule. The
+                                  refusal names the field, e.g. "headline 2". If Google still
+                                  refuses the ad on policy, the job result names the field and
+                                  Google's policy topic: "Google Ads policy refused headline 2
+                                  [TOPIC]", prefixed "ad group 2 of 3: " when
+                                  `displayAdGroups` is set.
 
                                   The ad group (every `displayAdGroups[]` entry included) is type
                                   `DISPLAY_STANDARD` and is created PAUSED, as every channel's ad group
@@ -4058,6 +4101,16 @@ displayDemographics?:           — OPTIONAL, DISPLAY ONLY (#499). Positive demo
                                   REFUSED before any request unless the deployment sets
                                   GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED to exactly `"true"`.
 
+displayOptimizedTargeting?:     — OPTIONAL, DISPLAY ONLY (#830). true sends
+  boolean                         `optimizedTargetingEnabled: true` on every Display ad group,
+                                  letting Google widen reach beyond the named audiences, and a step
+                                  on each ad group says so. Omitted or false sends no field, as
+                                  before; a read-back of three LFX Display ad groups created that
+                                  way showed optimized targeting off, so the named audiences decide
+                                  reach. true on any other `channel` is REFUSED before
+                                  anything is created; false is accepted anywhere. A value that is
+                                  not a JSON boolean fails the config decode, before anything is
+                                  created. No deployment flag.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each
   {adImages?: ImageRef[],         linked to the CAMPAIGN. SEARCH ONLY, and REFUSED on every other
    landscapeAdImages?:            `channel` before any request (the other channels carry their own
@@ -4368,10 +4421,13 @@ dsaPayor?: string               — EU DSA "payer" (who pays for the ads), set o
                                   set Meta will not publish. Blank/whitespace = absent.
 callToAction?: string           — OPTIONAL button on every ad (#550), case-insensitive: LEARN_MORE
                                   (default — the only button before #550), SIGN_UP, BUY_TICKETS,
-                                  APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US
+                                  APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US,
+                                  GET_OFFER, GET_DETAILS, FIND_OUT_MORE (#832)
                                   → `link_data.call_to_action.type`. Anything else (REGISTER_NOW
-                                  is not a Meta button) is a synchronous 400. Refused with a 400
-                                  unless META_CALL_TO_ACTION_ENABLED is exactly "true".
+                                  and INTERESTED are not Meta buttons) is a synchronous 400.
+                                  Refused with a 400 unless META_CALL_TO_ACTION_ENABLED is
+                                  exactly "true". Not verified per objective: whether every
+                                  objective accepts every button.
 conversionEvent?: string        — OPTIONAL `promoted_object.custom_event_type` for the
                                   `conversions` objective (#550), case-insensitive: PURCHASE
                                   (default — the only event before #550), COMPLETE_REGISTRATION,
@@ -4408,6 +4464,49 @@ adSchedule?:                    — OPTIONAL ad scheduling (#550): the ad set ru
                                   non-object is a synchronous 400. Refused with a 400 unless
                                   META_AD_SCHEDULE_ENABLED is exactly "true". null/absent → runs
                                   all day.
+spendCap?: number               — OPTIONAL campaign spend limit (#835), in whole units of the AD
+                                  ACCOUNT's currency like `budget` → the CAMPAIGN's `spend_cap`
+                                  in minor units (Meta: "integer value of subunit in your
+                                  currency with a minimum value of $100 USD (or approximate local
+                                  equivalent)"; the ad set create has no spend_cap). Not a
+                                  positive number, or not a number, is a synchronous 400. On a
+                                  USD account under 100, or on any account finer than the
+                                  currency's minor unit, the job fails before anything is created;
+                                  for other currencies Meta judges the minimum at the campaign
+                                  POST, the first write. One that encodes to 922337203685478 minor
+                                  units or more (Meta's "remove the spend cap" value) fails the
+                                  same way. A campaign reused by name keeps its own
+                                  cap, so its spend_cap is read first and the job fails before
+                                  any write unless it is exactly the requested cap. Refused with a 400 unless META_SPEND_CAP_ENABLED is exactly
+                                  "true". null/absent → no cap.
+brandSafety?:                   — OPTIONAL ad set brand safety (#835), sent in the ad set's
+  {contentFilterLevels?:          `targeting`: `contentFilterLevels` →
+     string[],                    `brand_safety_content_filter_levels` (FACEBOOK_, AN_ or FEED_
+   excludedPublisherListIds?:     with RELAXED, STANDARD or STRICT; case-insensitive,
+     string[]}                    de-duplicated, at most one per tier) and
+                                  `excludedPublisherListIds` → `excluded_publisher_list_ids`
+                                  (numeric Publisher Block List ids from
+                                  `/meta-ads/publisher-block-lists`, de-duplicated, at most 200).
+                                  An unknown level, two levels in one tier, a non-numeric id or a
+                                  non-object is a synchronous 400. A non-empty
+                                  excludedPublisherListIds needs global_marketing_ops (403), and
+                                  the ad account's block lists are read before anything is
+                                  created: an id that is not one of them fails the job with
+                                  nothing created. Refused with a 400 unless
+                                  META_BRAND_SAFETY_ENABLED is exactly "true", even when empty.
+                                  null/absent → nothing sent; with the flag on, an empty block
+                                  sends nothing either.
+advantageCreative?: boolean     — OPTIONAL Advantage+ creative opt-in (#831). While
+                                  META_ADVANTAGE_CREATIVE_ENABLED is exactly "true", every
+                                  creative sends `degrees_of_freedom_spec.creative_features_spec`
+                                  with adapt_to_placement, enhance_cta, text_optimizations and
+                                  (image/carousel) image_animation, image_touchups or (video)
+                                  video_auto_crop, video_filtering each `enroll_status` OPT_IN
+                                  when true, OPT_OUT when false/absent, plus
+                                  `contextual_multi_ads: {"enroll_status": "OPT_OUT"}` always.
+                                  Flag off: neither is sent (the ad account's defaults apply) and
+                                  true is a synchronous 400. A non-boolean is a synchronous 400.
+                                  Create only; existing creatives are never changed.
 leadFormId?: string             — OPTIONAL existing Meta Instant Form id (#550), for the `leads`
                                   objective only. The form is created in Meta Ads Manager on the
                                   connection's Page, with the Page's lead terms already accepted;
@@ -5369,11 +5468,15 @@ pacingLabel: string             — underspending | normal | constrained | overs
   assets, then the asset group with its asset-group links in ONE atomic `googleAds:mutate` —
   Google refuses a non-retail asset group created on its own
 - Duplicate campaign names cause creation failure; retry adds timestamp suffix
-- The account's tracking template reads `utm_campaign` from the campaign custom parameter
-  `utmcampaign` (#476). Its value must be URL-encoded (a raw space or `|` is refused with
-  `ILLEGAL_CHARS`) and at most 250 characters (251 is `TOO_LONG`), and the key is
-  `utmcampaign`, not `_utmcampaign` — the underscore belongs only to the `{_utmcampaign}`
-  reference in the template. Checked with validateOnly on 2026-11-03.
+- The account's tracking template (`{lpurl}?campaignid=…&utm_term={keyword}&utm_campaign={_utmcampaign}&utm_source=google&utm_medium=ppc&utm_id={campaignid}&hsa_…`)
+  appends its parameters after the final URL's query, so every `utm_*` the final URL carries
+  comes first and is what HubSpot reads. The service cannot change the account template. It
+  sets no `utmcampaign` custom parameter (#828), so the template's `utm_campaign` is empty;
+  `utm_source` (`google` on both sides) and `utm_medium` (the channel's, then `ppc`) still
+  appear twice, the final URL's first. If the parameter is ever set again: its value must be
+  URL-encoded (a raw space or `|` is refused with `ILLEGAL_CHARS`) and at most 250 characters
+  (251 is `TOO_LONG`), and the key is `utmcampaign`, not `_utmcampaign`. Checked with
+  validateOnly on 2026-11-03.
 - RSA ads pin top 3 headlines for consistency
 
 ### LinkedIn Ads

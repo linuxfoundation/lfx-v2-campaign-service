@@ -257,8 +257,8 @@ type CampaignInput struct {
 	//   - on Display they are attached as TARGETING criteria — the ad group is created
 	//     with AUDIENCE bidOnly false, accepted by a validateOnly probe — and each must
 	//     be on this campaign's own account (#462): see validateDisplayAudienceList and
-	//     createDisplayAudienceCriteria. Optimized targeting is left at Google's default
-	//     and may widen reach beyond the named segments.
+	//     createDisplayAudienceCriteria. Optimized targeting stays off (the read-back
+	//     state of LFX Display ad groups) unless DisplayOptimizedTargeting is set (#830).
 	//
 	// Refused on every other channel; on Demand Gen, whose ad group is audience-grouped,
 	// the segments go inside the Audience named by DemandGenAudience instead.
@@ -400,9 +400,10 @@ type CampaignInput struct {
 	// the vocabulary, and are sent as updates of the device rows Google creates on the
 	// campaign; excluding all four devices is refused.
 	DeviceBidModifiers []DeviceBidModifier
-	// ExcludedAgeRanges and ExcludedGenders are campaign-level demographic
-	// EXCLUSIONS ("18-24", "MALE", …). Optional. Exclusion-only is Google's own
-	// shape at campaign level, not a narrowing — see campaign_criteria.go. Refused on
+	// ExcludedAgeRanges and ExcludedGenders are demographic EXCLUSIONS ("18-24", "MALE",
+	// …): campaign criteria on Search and Video, and on Display negative ad-group criteria
+	// on every ad group, beside the income and parental-status exclusions (#829). Optional.
+	// Exclusion-only is Google's own shape, not a narrowing — see campaign_criteria.go. Refused on
 	// Demand Gen: Google refuses demographics on its audience-grouped ad group, so they
 	// belong inside the Audience DemandGenAudience references.
 	ExcludedAgeRanges []string
@@ -544,6 +545,18 @@ type CampaignInput struct {
 	// and a value may not also be in its exclusion list above. See
 	// validateDisplayDemographics.
 	DisplayDemographics DisplayDemographics
+	// DisplayOptimizedTargeting, when true, sends optimizedTargetingEnabled true on every
+	// Display ad group (#830), letting Google widen reach beyond the named audiences. False,
+	// the default, sends nothing, exactly as before #830; a read-back of three LFX Display ad
+	// groups created that way showed optimized targeting off. DISPLAY ONLY: true on any other
+	// channel is refused at preflight.
+	DisplayOptimizedTargeting bool
+	// PerformanceMaxFinalURLExpansion opts a Performance Max campaign IN to final-URL
+	// expansion (#830). False, the default, keeps the opt-out every create has sent since
+	// v23 (assetAutomationOptedOut); see the constants at the top of pmax.go for why it is
+	// off by default. PERFORMANCE MAX ONLY: true on any other channel is refused at
+	// preflight.
+	PerformanceMaxFinalURLExpansion bool
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the CAMPAIGN. SEARCH ONLY, refused at preflight on every other channel.
 	// Like the image-bearing creatives above, its images are fetched (or taken from
@@ -763,9 +776,11 @@ type CampaignResult struct {
 	// campaign-level criteria are in CampaignTargetingCriterionIDs.
 	TargetingCriterionIDs []string `json:"targetingCriterionIds,omitempty"`
 	// AdGroupDemographicCriteriaIDs are the income-range and parental-status exclusions
-	// (#473). They are adGroupCriterion ids, not campaignCriterion ids like the age and
-	// gender exclusions above, because they attach to the ad group. On a Display campaign
-	// they belong to its one ad group; on a Search campaign they are the FIRST group's, as
+	// (#473), and on a Display campaign its age-range and gender exclusions too (#829).
+	// They are adGroupCriterion ids, not campaignCriterion ids like Search's and Video's age
+	// and gender exclusions in TargetingCriterionIDs, because they attach to the ad group.
+	// On a Display campaign they belong to its FIRST ad group, with each group's own in
+	// AdGroups; on a Search campaign they are the FIRST group's, as
 	// KeywordCriteriaIDs are, with each group's own in AdGroups. Empty is ambiguous in the
 	// three ways GeoCriterionIDs documents, and the returned ERROR tells them apart.
 	AdGroupDemographicCriteriaIDs []string `json:"adGroupDemographicCriteriaIds,omitempty"`
@@ -1007,11 +1022,6 @@ type campaignCreate struct {
 	// field, which is what omitempty gives us.
 	StartDateTime string `json:"startDateTime,omitempty"`
 	EndDateTime   string `json:"endDateTime,omitempty"`
-	// URLCustomParameters carries the utmcampaign custom parameter the account's tracking
-	// template reads (#476). omitempty: when the escaped name is over Google's limit the
-	// preflight leaves it nil and the key is not sent. Every channel's payload carries the
-	// same field from the same preflight — see utmCampaignCustomParameters.
-	URLCustomParameters []urlCustomParameter `json:"urlCustomParameters,omitempty"`
 	// TargetingSetting is set only when the campaign observes campaign-level user lists
 	// (CampaignAudienceSegments, #513): AUDIENCE bidOnly. omitempty, so every other Search
 	// create sends exactly the payload it sent before.
@@ -1407,10 +1417,11 @@ type campaignPreflight struct {
 	// out-of-range bid modifier must fail before anything is paid for. See
 	// validateCriteriaPlan.
 	criteria criteriaPlan
-	// adGroupDemographics are the income-range and parental-status exclusions, resolved
-	// here for the same reason and attached to every ad group the cascade creates — on
-	// Search through each adGroups entry, on Display directly. See
-	// validateAdGroupDemographicExclusions.
+	// adGroupDemographics are the income-range and parental-status exclusions, and on
+	// Display the age-range and gender exclusions too (#829), resolved here for the same
+	// reason and attached to every ad group the cascade creates — on Search through each
+	// adGroups entry, on Display directly. See validateAdGroupDemographicExclusions and
+	// displayAdGroupDemographicExclusions.
 	adGroupDemographics adGroupDemographicPlan
 	// displayDemographics is the Display demographic targeting (#499), attached to every
 	// Display ad group beside the exclusions above. See validateDisplayDemographics.
@@ -1462,6 +1473,13 @@ type campaignPreflight struct {
 	// its user-list exclusions and its creative — the single campaign-level group when
 	// DisplayAdGroups is empty, nil off Display. See validateDisplayAdGroups.
 	displayGroups []displayGroupPlan
+	// displayOptimizedTargeting is whether every Display ad group sends optimizedTargetingEnabled
+	// true, and
+	// pmaxFinalURLExpansion whether the Performance Max create opts IN to final-URL expansion
+	// (#830). Both false by default, and false off their channel. See
+	// validateGoogleChannelSettings.
+	displayOptimizedTargeting bool
+	pmaxFinalURLExpansion     bool
 	// searchAssets are the validated Search campaign assets (#477); their image bytes are
 	// fetched by the Search cascade before the budget mutate. sharedNegativeLists are the
 	// validated shared set resource names to attach. See search_assets.go and
@@ -1493,12 +1511,6 @@ type campaignPreflight struct {
 	// the corresponding field is omitted.
 	startDateTime string
 	endDateTime   string
-	// urlCustomParameters is the campaign's utmcampaign custom parameter (#476), sent on
-	// every channel's campaign create; nil when the escaped name is over Google's limit,
-	// in which case utmCampaignStep is the step line each cascade records after its
-	// campaign create. See utmCampaignCustomParameters.
-	urlCustomParameters []urlCustomParameter
-	utmCampaignStep     string
 }
 
 // campaignDateRE pins the flight-window format BEFORE time.Parse sees it.
@@ -1795,12 +1807,6 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if (strings.TrimSpace(in.Path1) != "" || strings.TrimSpace(in.Path2) != "") && kind != campaignKindSearch {
 		return nil, fmt.Errorf("google-ads: responsive search ad display paths are not supported on %s (only the Search cascade builds a responsive search ad; Performance Max takes its own in PerformanceMaxCreative.Path1/Path2); omit Path1 and Path2, or create a Search campaign", kind)
 	}
-	// The utmcampaign custom parameter (#476) is derived from the composed name alone, so
-	// whether it is sent is settled here, before the budget mutate: an over-long value is
-	// omitted with a step line rather than refused. The length decision is made before the
-	// budget mutate, so it can never be what fails a create after its budget exists. See
-	// utmCampaignCustomParameters.
-	urlCustomParameters, utmCampaignStep := utmCampaignCustomParameters(campaignName)
 	// Validate the ad-group/ad inputs (destination URL, ad copy, ad-group name,
 	// keywords/audience segments) BEFORE the first (budget) mutate: a failure
 	// here is purely local input validation, and surfacing it only after the
@@ -1854,6 +1860,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	// Display's age and gender exclusions go on its ad groups, not its campaign (#829).
+	// After validateDisplayDemographics, which reads them from the campaign plan.
+	criteria, adGroupDemographics = displayAdGroupDemographicExclusions(kind, criteria, adGroupDemographics)
 	assets, err := validateAssetPlan(kind, in)
 	if err != nil {
 		return nil, err
@@ -2099,6 +2108,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	if err := validateGoogleChannelSettings(kind, in); err != nil {
+		return nil, err
+	}
 	displayGroups, err := validateDisplayAdGroups(kind, c.account.CustomerID, in, displayGroupPlan{
 		name: displayGroupName,
 		targeting: displayTargetingPlan{
@@ -2113,42 +2125,41 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		return nil, err
 	}
 	return &campaignPreflight{
-		amountMicros:             amountMicros,
-		budgetName:               budgetName,
-		campaignName:             campaignName,
-		finalURL:                 finalURL,
-		adGroupName:              adGroupName,
-		headlines:                ad.headlines,
-		descriptions:             ad.descriptions,
-		keywords:                 keywords,
-		audienceSegments:         audienceSegments,
-		demandGenAudience:        demandGenAudience,
-		campaignAudienceSegments: campaignAudienceSegments,
-		searchExcludedUserLists:  searchExcludedUserLists,
-		demandGenGroups:          demandGenGroups,
-		geo:                      geo,
-		criteria:                 criteria,
-		adGroupDemographics:      adGroupDemographics,
-		displayDemographics:      displayDemographics,
-		assets:                   assets,
-		creative:                 creative,
-		pmax:                     pmax,
-		pmaxSignals:              pmaxSignals,
-		video:                    video,
-		display:                  display,
-		displayTargeting:         displayTargeting,
-		displayGroups:            displayGroups,
-		searchAssets:             searchAssets,
-		sharedNegativeLists:      sharedNegativeLists,
-		adGroups:                 adGroups,
-		negativeKeywords:         negativeKeywords,
-		cpcBidMicros:             cpcBidMicros,
-		bidding:                  bidding,
-		startDateTime:            startDateTime,
-		endDateTime:              endDateTime,
-
-		urlCustomParameters: urlCustomParameters,
-		utmCampaignStep:     utmCampaignStep,
+		amountMicros:              amountMicros,
+		budgetName:                budgetName,
+		campaignName:              campaignName,
+		finalURL:                  finalURL,
+		adGroupName:               adGroupName,
+		headlines:                 ad.headlines,
+		descriptions:              ad.descriptions,
+		keywords:                  keywords,
+		audienceSegments:          audienceSegments,
+		demandGenAudience:         demandGenAudience,
+		campaignAudienceSegments:  campaignAudienceSegments,
+		searchExcludedUserLists:   searchExcludedUserLists,
+		demandGenGroups:           demandGenGroups,
+		geo:                       geo,
+		criteria:                  criteria,
+		adGroupDemographics:       adGroupDemographics,
+		displayDemographics:       displayDemographics,
+		assets:                    assets,
+		creative:                  creative,
+		pmax:                      pmax,
+		pmaxSignals:               pmaxSignals,
+		video:                     video,
+		display:                   display,
+		displayTargeting:          displayTargeting,
+		displayGroups:             displayGroups,
+		displayOptimizedTargeting: in.DisplayOptimizedTargeting,
+		pmaxFinalURLExpansion:     in.PerformanceMaxFinalURLExpansion,
+		searchAssets:              searchAssets,
+		sharedNegativeLists:       sharedNegativeLists,
+		adGroups:                  adGroups,
+		negativeKeywords:          negativeKeywords,
+		cpcBidMicros:              cpcBidMicros,
+		bidding:                   bidding,
+		startDateTime:             startDateTime,
+		endDateTime:               endDateTime,
 
 		demandGenDemographics: demandGenDemographics,
 	}, nil
@@ -2348,9 +2359,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// field disappears rather than being sent empty — which Google rejects outright.
 		StartDateTime: startDateTime,
 		EndDateTime:   endDateTime,
-		// Resolved in the preflight; nil (and so not sent) only when the escaped name is
-		// over Google's limit.
-		URLCustomParameters: pf.urlCustomParameters,
 	}
 	// Campaign-level observed user lists (#513) need the campaign's own AUDIENCE bidOnly, or
 	// Google's restrictive default would narrow delivery to the lists alone.
@@ -2385,9 +2393,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// "manual CPC" on a campaign created with maximize-conversions would be the only
 	// record of the bid an operator ever reads, and it would be wrong.
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, SEARCH, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(startDateTime, endDateTime)))
-	if pf.utmCampaignStep != "" {
-		steps = append(steps, pf.utmCampaignStep)
-	}
 
 	res := budgetPartial()
 	res.CampaignID = campaignID

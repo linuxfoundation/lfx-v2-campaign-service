@@ -2095,6 +2095,53 @@ func BuildListMetaLeadFormsPayload(lfxV2CampaignServiceConnectionsListMetaLeadFo
 	return v, nil
 }
 
+// BuildListMetaPublisherBlockListsPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-meta-publisher-block-lists endpoint
+// from CLI flags.
+func BuildListMetaPublisherBlockListsPayload(lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsProjectID *string, lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsBearerToken *string) (*lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListMetaPublisherBlockListsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildListMetaPixelsPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-meta-pixels endpoint from CLI flags.
+func BuildListMetaPixelsPayload(lfxV2CampaignServiceConnectionsListMetaPixelsProjectID *string, lfxV2CampaignServiceConnectionsListMetaPixelsBearerToken *string) (*lfxv2campaignserviceconnections.ListMetaPixelsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPixelsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListMetaPixelsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPixelsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListMetaPixelsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListMetaPixelsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListRedditAdsCustomAudiencesPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-reddit-ads-custom-audiences
 // endpoint from CLI flags.
