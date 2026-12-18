@@ -342,6 +342,15 @@ const (
 	// (list_pixels_by_ad_account) and has not been exercised against a live ad account.
 	EnvRedditPixelListEnabled = "REDDIT_PIXEL_LIST_ENABLED"
 
+	// EnvRedditTargetingLookupEnabled opts a deployment IN to the Reddit targeting search (#870),
+	// GET /projects/{project_id}/reddit-ads/targeting-search, which lists Reddit locations
+	// (GET /targeting/geolocations) and interests (GET /targeting/interests) by name for the
+	// create form's pickers. Only the exact value "true" enables it; unset or any other value
+	// answers 400 "not supported" without contacting Reddit. The answer is Reddit's own taxonomy,
+	// so the gateway admits campaign_manager (project-api). Default off because the read is built
+	// from Reddit's public OpenAPI document and has not been exercised against a live account.
+	EnvRedditTargetingLookupEnabled = "REDDIT_TARGETING_LOOKUP_ENABLED"
+
 	// EnvRedditGenderLanguageDaypartingEnabled opts a deployment IN to redditConfig.gender,
 	// languages and schedule (#549 gap 13): the ad group's targeting.gender and
 	// targeting.languages, and the campaign's schedule (recurring weekly delivery windows). Only

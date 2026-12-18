@@ -63,6 +63,54 @@ var RedditAdsPixels = Type("reddit-ads-pixels", func() {
 	Required("account_id", "pixels", "pixel_count", "truncated")
 })
 
+// redditTargetingSearchKinds are the kinds search-reddit-ads-targeting serves. Mirrors
+// reddit.TargetingSearchKinds, which a service test pins.
+var redditTargetingSearchKinds = []any{"location", "interest"}
+
+// redditTargetingQueryMax and redditTargetingLimitMax mirror reddit.MaxTargetingQueryLen and
+// reddit.MaxTargetingSearchLimit; the service applies them again after trimming.
+const (
+	redditTargetingQueryMax     = 100
+	redditTargetingLimitDefault = 25
+	redditTargetingLimitMax     = 100
+)
+
+// redditTargetingQueryPattern requires a non-space character and refuses any control character,
+// like metaTargetingQueryPattern.
+const redditTargetingQueryPattern = `^\P{Cc}*[^\s\p{Cc}]\P{Cc}*$`
+
+// RedditAdsTargetingOption is one answer of the Reddit targeting search (#870).
+var RedditAdsTargetingOption = Type("reddit-ads-targeting-option", func() {
+	Attribute("id", String, "The option id, exactly what the create takes: for location, a geolocation id for "+
+		"redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a region US-CA, a city CA:6167865, a DMA "+
+		"662), or, for a whole country, the ISO code geoTargets takes; for interest, an interest id for "+
+		"redditConfig.interests. Send it as-is.", func() { Example("US-VA") })
+	Attribute("name", String, "Reddit's display name for the option. Not an identifier.", func() { Example("Virginia") })
+	Attribute("kind", String, "Location answers only: what the id is, read from its shape", func() {
+		Enum("country", "region", "dma", "city")
+		Example("region")
+	})
+	Attribute("country", String, "Location answers only: the ISO 3166-1 alpha-2 country the location is in", func() { Example("US") })
+	Attribute("region", String, "Location answers only: Reddit's region code for the location (for the US, the state). Absent when Reddit sent none.", func() { Example("VA") })
+	Attribute("dma", Int64, "Location answers only: the Nielsen DMA code Reddit gives the location. Absent when Reddit sent none.", func() { Example(511) })
+	Required("id", "name")
+})
+
+// RedditAdsTargetingOptions is the targeting search read.
+var RedditAdsTargetingOptions = Type("reddit-ads-targeting-options", func() {
+	Attribute("type", String, "The type searched, as requested", func() {
+		Enum(redditTargetingSearchKinds...)
+		Example("location")
+	})
+	Attribute("options", ArrayOf(RedditAdsTargetingOption), "The matches, de-duplicated by id, at most `limit`. Locations: "+
+		"regions, DMAs and the country whose name matched, in Reddit's order, then the cities Reddit matched; with no "+
+		"query, the country's listing in Reddit's order. Postal codes are never listed. Interests: sorted by name "+
+		"ignoring case, then id. Empty when nothing matches.")
+	Attribute("option_count", Int, "How many options are in `options`", func() { Example(1) })
+	Attribute("truncated", Boolean, "True when more options matched than `limit` (or Reddit still had more pages); narrow the query", func() { Example(false) })
+	Required("type", "options", "option_count", "truncated")
+})
+
 // redditAdsLookupMethods declares the Reddit create-form reads inside the connections service,
 // next to googleAdsLookupMethods, so they share its security scheme and error types.
 func redditAdsLookupMethods() {
@@ -126,6 +174,70 @@ func redditAdsLookupMethods() {
 			GET("/projects/{project_id}/reddit-ads/pixels")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("search-reddit-ads-targeting", func() {
+		Description("Search Reddit's targeting taxonomy for the Reddit create form (#870), so a picker offers Reddit " +
+			"locations and interests by name instead of making an operator type Reddit ids. type=location reads Reddit " +
+			"Ads API v3 GET /targeting/geolocations (list_geolocations) for `country`: with a query, once with " +
+			"cities_search=<query> for the cities Reddit matches and once with only country, whose regions, DMAs and " +
+			"country entry are kept when their name contains the query, ignoring case (Reddit has no region-name " +
+			"search), merged and de-duplicated by id; with no query, the country's listing. postal_code is never sent " +
+			"and postal-code entries are never returned. type=interest reads GET /targeting/interests (list_interests), " +
+			"the same for every ad account, once per 10 minutes per replica, and keeps the interests whose name " +
+			"contains the query, ignoring case. The answer is Reddit's own taxonomy and names nothing any ad account " +
+			"holds, so like search-meta-targeting-options it is gated on campaign_manager of {project_id}, and " +
+			"credentials resolve as for a create (the project's own Reddit connection, or the LF system account). An " +
+			"answer this service cannot believe (a duplicated key, no data list, an unusable or repeated id, a name " +
+			"with control characters, a location outside the country asked for) is 503 with nothing partial. Off " +
+			"(400 not supported) unless REDDIT_TARGETING_LOOKUP_ENABLED is \"true\": the read is built from Reddit's " +
+			"public OpenAPI document and has not been exercised against a live ad account. The query is never logged " +
+			"or echoed. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Attribute("type", String, "What to search: location (geolocations in `country`) or interest.", func() {
+				Enum(redditTargetingSearchKinds...)
+				Example("location")
+			})
+			Attribute("country", String, "The ISO 3166-1 alpha-2 country to search, any case. Required for location; refused for interest.", func() {
+				Pattern(`^[A-Za-z]{2}$`)
+				Example("US")
+			})
+			Attribute("query", String, "Optional text to match against option names, ignoring case: 1 to 100 characters "+
+				"after trimming, no control characters. A location query is two Reddit calls on a shared rate limit, so "+
+				"callers should debounce keystrokes.", func() {
+				MinLength(1)
+				MaxLength(redditTargetingQueryMax)
+				Pattern(redditTargetingQueryPattern)
+				Example("virginia")
+			})
+			Attribute("limit", Int, "Most options to return (1-100).", func() {
+				Minimum(1)
+				Maximum(redditTargetingLimitMax)
+				Default(redditTargetingLimitDefault)
+				Example(25)
+			})
+			Required("project_id", "type")
+		})
+		Result(RedditAdsTargetingOptions)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/reddit-ads/targeting-search")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Param("type")
+			Param("country")
+			Param("query")
+			Param("limit")
 			Response(StatusOK)
 			Response("NotFound", StatusNotFound)
 			Response("InternalServerError", StatusInternalServerError)

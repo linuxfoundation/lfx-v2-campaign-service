@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/assetsign"
@@ -229,6 +230,10 @@ type RedditDispatcher struct {
 	// (releaseRedditTargeting): domain.KeywordTargetingUnconfirmedCooldown; a field only so tests
 	// can shorten it.
 	targetingCooldown time.Duration
+	// interests caches GET /targeting/interests for the targeting search (#870,
+	// reddit_targeting_search.go); built on first use by interestCache.
+	interests     *redditInterestCache
+	interestsOnce sync.Once
 }
 
 // newRedditReportBudgets builds each dispatcher's reporting budget: the shared ledger. A var only

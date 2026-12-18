@@ -294,6 +294,11 @@ spec:
           # like the Google geo-targets search, NOT marketing-ops-api with the account pickers
           # linkedin-ads/audiences|conversions, which list resources on the shared LF account.
           - path: /projects/:projectId/linkedin-ads/targeting-entities
+          # Reddit targeting search (#870): Reddit's own taxonomy (geolocations, interests), the
+          # same for every token and naming nothing any ad account holds, so campaign_manager like
+          # the Meta targeting search, NOT marketing-ops-api with reddit-ads/custom-audiences|pixels,
+          # which list resources on the shared LF account.
+          - path: /projects/:projectId/reddit-ads/targeting-search
           # HubSpot UTM (portal-wide; projectId gates permission AND selects the
           # connection, hence which portal is visible). ** covers
           # /hubspot/utm and any deeper path; the bare /hubspot is kept explicitly.

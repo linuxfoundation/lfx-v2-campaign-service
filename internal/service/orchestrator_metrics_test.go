@@ -516,6 +516,13 @@ func (d upstreamCapableDispatcher) ListRedditPixels(context.Context, string, mod
 	return &model.RedditPixels{Pixels: []model.RedditPixel{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) SearchRedditTargeting(context.Context, string, model.Provider, model.RedditTargetingQuery) (*model.RedditTargetingOptions, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditTargetingOptions{Options: []model.RedditTargetingOption{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) SearchTargetingEntities(context.Context, string, model.Provider, model.TargetingEntityQuery) ([]model.TargetingEntity, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -915,6 +922,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListRedditPixels,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadRedditPixels(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "search reddit targeting",
+			op:   opSearchRedditTargeting,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadRedditTargeting(ctx, "p1", platform, model.RedditTargetingQuery{Kind: "interest"})
 				return err
 			},
 		},

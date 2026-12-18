@@ -11801,6 +11801,216 @@ func DecodeListRedditAdsPixelsResponse(decoder func(*http.Response) goahttp.Deco
 	}
 }
 
+// BuildSearchRedditAdsTargetingRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-connections"
+// service "search-reddit-ads-targeting" endpoint
+func (c *Client) BuildSearchRedditAdsTargetingRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", "*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SearchRedditAdsTargetingLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeSearchRedditAdsTargetingRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-connections search-reddit-ads-targeting
+// server.
+func EncodeSearchRedditAdsTargetingRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", "*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		values.Add("type", p.Type)
+		if p.Country != nil {
+			values.Add("country", *p.Country)
+		}
+		if p.Query != nil {
+			values.Add("query", *p.Query)
+		}
+		values.Add("limit", strconv.Itoa(p.Limit))
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeSearchRedditAdsTargetingResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// search-reddit-ads-targeting endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeSearchRedditAdsTargetingResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeSearchRedditAdsTargetingResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body SearchRedditAdsTargetingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			res := NewSearchRedditAdsTargetingRedditAdsTargetingOptionsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body SearchRedditAdsTargetingBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body SearchRedditAdsTargetingServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body SearchRedditAdsTargetingInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body SearchRedditAdsTargetingNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body SearchRedditAdsTargetingPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body SearchRedditAdsTargetingUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			err = ValidateSearchRedditAdsTargetingUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, NewSearchRedditAdsTargetingUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListTwitterAdsCustomAudiencesRequest instantiates a HTTP request object
 // with method and path set to call the "lfx-v2-campaign-service-connections"
 // service "list-twitter-ads-custom-audiences" endpoint
@@ -20350,6 +20560,23 @@ func unmarshalRedditAdsPixelResponseBodyToLfxv2campaignserviceconnectionsRedditA
 		ID:         *v.ID,
 		Name:       *v.Name,
 		BusinessID: v.BusinessID,
+	}
+
+	return res
+}
+
+// unmarshalRedditAdsTargetingOptionResponseBodyToLfxv2campaignserviceconnectionsRedditAdsTargetingOption
+// builds a value of type
+// *lfxv2campaignserviceconnections.RedditAdsTargetingOption from a value of
+// type *RedditAdsTargetingOptionResponseBody.
+func unmarshalRedditAdsTargetingOptionResponseBodyToLfxv2campaignserviceconnectionsRedditAdsTargetingOption(v *RedditAdsTargetingOptionResponseBody) *lfxv2campaignserviceconnections.RedditAdsTargetingOption {
+	res := &lfxv2campaignserviceconnections.RedditAdsTargetingOption{
+		ID:      *v.ID,
+		Name:    *v.Name,
+		Kind:    v.Kind,
+		Country: v.Country,
+		Region:  v.Region,
+		Dma:     v.Dma,
 	}
 
 	return res

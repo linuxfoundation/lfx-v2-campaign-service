@@ -1,0 +1,264 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package dispatch
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+)
+
+// redditTargetingFixture is a dispatcher on a stub Reddit API that answers each request with
+// respond(path+query) and records it.
+type redditTargetingFixture struct {
+	d    *RedditDispatcher
+	mu   sync.Mutex
+	hits []string
+}
+
+func newRedditTargetingFixture(t *testing.T, respond func(key string) string) *redditTargetingFixture {
+	t.Helper()
+	f := &redditTargetingFixture{}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := r.URL.Path
+		if r.URL.RawQuery != "" {
+			key += "?" + r.URL.RawQuery
+		}
+		f.mu.Lock()
+		f.hits = append(f.hits, key)
+		f.mu.Unlock()
+		_, _ = io.WriteString(w, respond(key))
+	}))
+	t.Cleanup(api.Close)
+	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+	}))
+	t.Cleanup(tok.Close)
+	f.d = NewRedditDispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, identityEncryptor{},
+		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL))
+	return f
+}
+
+func (f *redditTargetingFixture) seen() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.hits...)
+}
+
+func sp(s string) *string { return &s }
+
+func optionIDs(res *model.RedditTargetingOptions) string {
+	ids := make([]string, 0, len(res.Options))
+	for _, o := range res.Options {
+		ids = append(ids, o.ID)
+	}
+	return fmt.Sprint(ids)
+}
+
+// Off, and for a search the client refuses, nothing is resolved or sent.
+func TestReddit_SearchTargeting_RefusedBeforeAnyCall(t *testing.T) {
+	f := newRedditTargetingFixture(t, func(string) string { return `{"data":[]}` })
+	for _, tc := range []struct {
+		name string
+		flag string
+		q    model.RedditTargetingQuery
+		want error
+	}{
+		{"flag unset", "", model.RedditTargetingQuery{Kind: "interest"}, domain.ErrTargetingLookupUnsupported},
+		{"flag not exactly true", "TRUE", model.RedditTargetingQuery{Kind: "interest"}, domain.ErrTargetingLookupUnsupported},
+		{"location without country", "true", model.RedditTargetingQuery{Kind: "location"}, domain.ErrTargetingQueryInvalid},
+		{"interest with country", "true", model.RedditTargetingQuery{Kind: "interest", Country: sp("US")}, domain.ErrTargetingQueryInvalid},
+		{"blank query", "true", model.RedditTargetingQuery{Kind: "interest", Query: sp(" ")}, domain.ErrTargetingQueryInvalid},
+		{"limit over the cap", "true", model.RedditTargetingQuery{Kind: "interest", Limit: 101}, domain.ErrTargetingQueryInvalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(constants.EnvRedditTargetingLookupEnabled, tc.flag)
+			res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, tc.q)
+			if res != nil || called || !errors.Is(err, tc.want) {
+				t.Fatalf("(%v, %v, %v), want %v and no call", res, called, err, tc.want)
+			}
+		})
+	}
+	if hits := f.seen(); len(hits) != 0 {
+		t.Fatalf("a refused search contacted Reddit: %v", hits)
+	}
+}
+
+// A location query reads the country listing and the cities_search answer, keeps the listing's
+// regions and DMAs whose name matches, then Reddit's cities, de-duplicated, postal codes dropped.
+func TestReddit_SearchTargeting_LocationWithQueryMergesBothReads(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	const listing = `{"data":[
+		{"id":"US","name":"United States","country":"US"},
+		{"id":"US-VA","name":"Virginia","country":"US","region":"VA"},
+		{"id":"US-WV","name":"West Virginia","country":"US","region":"WV"},
+		{"id":"US-TX","name":"Texas","country":"US","region":"TX"},
+		{"id":"573","name":"Roanoke-Lynchburg, Virginia","country":"US","dma":573},
+		{"id":"US:4744709","name":"Arlington, Virginia, United States","country":"US","region":"VA"},
+		{"id":"US-22201","name":"Virginia 22201","country":"US","postal_code":"22201"}
+	]}`
+	const cities = `{"data":[
+		{"id":"US:4744709","name":"Arlington, Virginia, United States","country":"US","region":"VA"},
+		{"id":"US:4791259","name":"Virginia Beach, Virginia, United States","country":"US","region":"VA","dma":544}
+	]}`
+	f := newRedditTargetingFixture(t, func(key string) string {
+		if key == "/api/v3/targeting/geolocations?country=US" {
+			return listing
+		}
+		return cities
+	})
+	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
+		model.RedditTargetingQuery{Kind: "location", Country: sp("us"), Query: sp(" virginia ")})
+	if err != nil || !called {
+		t.Fatalf("called=%v err=%v", called, err)
+	}
+	// The listing's city is not name-matched (cities come from cities_search), so Arlington
+	// appears once, from the cities answer.
+	if got := optionIDs(res); got != "[US-VA US-WV 573 US:4744709 US:4791259]" || res.Truncated {
+		t.Fatalf("options = %s truncated=%v", got, res.Truncated)
+	}
+	kinds := map[string]string{}
+	for _, o := range res.Options {
+		kinds[o.ID] = o.Kind
+		if o.Country != "US" {
+			t.Errorf("%s: country %q", o.ID, o.Country)
+		}
+	}
+	if kinds["US-VA"] != "region" || kinds["573"] != "dma" || kinds["US:4791259"] != "city" {
+		t.Errorf("kinds = %v", kinds)
+	}
+	if o := res.Options[4]; o.DMA == nil || *o.DMA != 544 || o.Region != "VA" {
+		t.Errorf("Virginia Beach = %+v", o)
+	}
+	want := []string{"/api/v3/targeting/geolocations?country=US", "/api/v3/targeting/geolocations?cities_search=virginia&country=US"}
+	if hits := f.seen(); fmt.Sprint(hits) != fmt.Sprint(want) {
+		t.Errorf("requests = %v, want %v", hits, want)
+	}
+}
+
+// With no query a location search is one read: the country's listing, bounded by limit.
+func TestReddit_SearchTargeting_LocationWithoutQueryIsOneRead(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	f := newRedditTargetingFixture(t, func(string) string {
+		return `{"data":[{"id":"CA","name":"Canada"},{"id":"CA-ON","name":"Ontario"},{"id":"CA:6167865","name":"Toronto, Ontario, Canada"}]}`
+	})
+	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
+		model.RedditTargetingQuery{Kind: "location", Country: sp("CA"), Limit: 2})
+	if err != nil || !called || optionIDs(res) != "[CA CA-ON]" || !res.Truncated {
+		t.Fatalf("(%v, %v, %v)", res, called, err)
+	}
+	if hits := f.seen(); len(hits) != 1 || hits[0] != "/api/v3/targeting/geolocations?country=CA" {
+		t.Errorf("requests = %v", hits)
+	}
+}
+
+// An answer the client cannot believe fails the search with nothing partial, recorded as a call.
+func TestReddit_SearchTargeting_UntrustedAnswerFails(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	f := newRedditTargetingFixture(t, func(string) string {
+		return `{"data":[{"id":"US-VA","name":"Virginia"},{"id":"US-VA","name":"Virginia"}]}`
+	})
+	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
+		model.RedditTargetingQuery{Kind: "location", Country: sp("US")})
+	if res != nil || !called || !errors.Is(err, reddit.ErrTargetingListMalformed) {
+		t.Fatalf("(%v, %v, %v), want nil, called, ErrTargetingListMalformed", res, called, err)
+	}
+}
+
+// The interest list is read once per TTL; a search within it makes no request; it is filtered by
+// name and sorted; past the TTL it is read again.
+func TestReddit_SearchTargeting_InterestListIsCached(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	f := newRedditTargetingFixture(t, func(string) string {
+		return `{"data":[{"id":"technology_v3","name":"Technology"},{"id":"programming_v3","name":"programming"},{"id":"animals_v2","name":"Animals"},{"id":"biotech_v1","name":"Biotech"}]}`
+	})
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	f.d.interestCache().now = func() time.Time { return now }
+
+	search := func(q *string, limit int) (*model.RedditTargetingOptions, bool) {
+		t.Helper()
+		res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
+			model.RedditTargetingQuery{Kind: "interest", Query: q, Limit: limit})
+		if err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		return res, called
+	}
+	res, called := search(sp("TECH"), 0)
+	if !called || optionIDs(res) != "[biotech_v1 technology_v3]" || res.Truncated || res.Options[0].Kind != "" {
+		t.Fatalf("first search: called=%v %+v", called, res)
+	}
+	res, called = search(nil, 2)
+	if called || optionIDs(res) != "[animals_v2 biotech_v1]" || !res.Truncated {
+		t.Fatalf("cached search: called=%v %+v", called, res)
+	}
+	if n := len(f.seen()); n != 1 {
+		t.Fatalf("requests = %d within the TTL, want 1", n)
+	}
+	now = now.Add(redditInterestTTL)
+	if _, called = search(sp("anim"), 0); !called || len(f.seen()) != 2 {
+		t.Fatalf("after the TTL: called=%v requests=%d, want a fresh read", called, len(f.seen()))
+	}
+}
+
+// A failed interest read is not cached: the next search tries again.
+func TestReddit_SearchTargeting_FailedInterestReadIsNotCached(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	var body atomic.Value
+	body.Store(`{"data":[{"id":"bad id","name":"Animals"}]}`)
+	f := newRedditTargetingFixture(t, func(string) string { return body.Load().(string) })
+	q := model.RedditTargetingQuery{Kind: "interest"}
+	if _, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q); !called || !errors.Is(err, reddit.ErrTargetingListMalformed) {
+		t.Fatalf("called=%v err=%v", called, err)
+	}
+	body.Store(`{"data":[{"id":"animals_v2","name":"Animals"}]}`)
+	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q)
+	if err != nil || !called || optionIDs(res) != "[animals_v2]" {
+		t.Fatalf("(%v, %v, %v)", res, called, err)
+	}
+}
+
+func TestMergeRedditLocations(t *testing.T) {
+	g := func(id, name, kind string) reddit.Geolocation {
+		return reddit.Geolocation{ID: id, Name: name, Kind: kind, Country: "US"}
+	}
+	listing := []reddit.Geolocation{
+		g("US-VA", "Virginia", "region"), g("US-TX", "Texas", "region"), g("573", "Roanoke, Virginia", "dma"),
+		g("US:1", "Richmond, Virginia", "city"),
+	}
+	cities := []reddit.Geolocation{g("US:2", "Norfolk, Virginia", "city"), g("US-VA", "Virginia", "region"), g("US-TX", "Texas", "region")}
+	for _, tc := range []struct {
+		name          string
+		query         string
+		limit         int
+		want          string
+		wantTruncated bool
+	}{
+		{"no query is the listing", "", 25, "[US-VA US-TX 573 US:1]", false},
+		{"no query, cut at limit", "", 3, "[US-VA US-TX 573]", true},
+		{"query matches regions and dmas, then cities; non-city extras need a name match", "virginia", 25, "[US-VA 573 US:2]", false},
+		{"query, cut at limit", "virginia", 2, "[US-VA 573]", true},
+		{"query matching nothing", "ohio", 25, "[US:2]", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, truncated := mergeRedditLocations(listing, cities, tc.query, tc.limit)
+			if got == nil || optionIDs(&model.RedditTargetingOptions{Options: got}) != tc.want || truncated != tc.wantTruncated {
+				t.Fatalf("got %v truncated=%v, want %s truncated=%v", got, truncated, tc.want, tc.wantTruncated)
+			}
+		})
+	}
+}

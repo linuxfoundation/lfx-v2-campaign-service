@@ -388,6 +388,14 @@ openssl rand -base64 32
   on `global_marketing_ops`. Only the exact value `true` enables it;
   anything else answers 400 "not supported" without contacting Reddit. Not
   yet exercised live. The chart sets it to `"false"`.
+- `REDDIT_TARGETING_LOOKUP_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit targeting search
+  `GET /projects/{project_id}/reddit-ads/targeting-search` (#870; Reddit
+  `GET /targeting/geolocations` and `GET /targeting/interests`), the
+  campaign_manager picker read that finds Reddit locations and interests by
+  name. Only the exact value `true` enables it; anything else answers 400 "not
+  supported" without contacting Reddit. Not yet exercised live. The chart sets
+  it to `"false"`.
 - `REDDIT_AD_PER_VARIANT_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to one ad per variant (#549 gap 6): a Reddit create that
   authors its post (`imageUrl` or `imageAssetId`, no `postUrl`) and carries
