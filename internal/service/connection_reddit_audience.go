@@ -60,10 +60,62 @@ func resolveRedditAudienceWindow(window *string) (model.MetricsWindow, error) {
 	return w, nil
 }
 
-// GetRedditAdsAudience reads Reddit audience breakdowns (gender, country, community) across the
+// redditAudienceDimensions is the dimension vocabulary of the Reddit audience read, mirroring the
+// `dimensions` enum in design/connection.go. Enforced here as well as by the generated decoder, for
+// redditAudienceWindows' reason.
+var redditAudienceDimensions = map[string]bool{
+	model.RedditAudienceDimensionGender:    true,
+	model.RedditAudienceDimensionCountry:   true,
+	model.RedditAudienceDimensionCommunity: true,
+	model.RedditAudienceDimensionPlacement: true,
+	model.RedditAudienceDimensionRegion:    true,
+	model.RedditAudienceDimensionDMA:       true,
+	model.RedditAudienceDimensionInterest:  true,
+}
+
+// maxRedditAudienceDimensions caps the dimensions one read names: with the read's 8-campaign cap,
+// 3 × 8 = 24 reports, the Reddit reporting budget's insight allowance (reddit.MaxAudienceDimensions).
+const maxRedditAudienceDimensions = 3
+
+// redditAudienceDimensionsMessage is the fixed 400 text for any malformed dimension list, derived
+// from the map so it can never advertise a dimension the map does not hold.
+var redditAudienceDimensionsMessage = func() string {
+	names := make([]string, 0, len(redditAudienceDimensions))
+	for d := range redditAudienceDimensions {
+		names = append(names, d)
+	}
+	sort.Strings(names)
+	return "dimensions must be 1 to 3 distinct values from: " + strings.Join(names, ", ")
+}()
+
+// resolveRedditAudienceDimensions validates the optional dimension list. nil (the parameter
+// omitted) is the default set, gender, country, community, in that order. A present list must hold
+// 1 to 3 distinct known values, kept in request order; an empty one, a repeat, an unknown value or
+// more than 3 is a 400 — before any credential is looked up or Reddit is contacted. Whether the
+// extra four are enabled is the dispatcher's gate (AudienceDimensionsEnabled), not checked here.
+func resolveRedditAudienceDimensions(dimensions []string) ([]string, error) {
+	if dimensions == nil {
+		return model.RedditAudienceDefaultDimensions(), nil
+	}
+	bad := &conn.BadRequestError{Code: "400", Message: redditAudienceDimensionsMessage}
+	if len(dimensions) == 0 || len(dimensions) > maxRedditAudienceDimensions {
+		return nil, bad
+	}
+	seen := make(map[string]bool, len(dimensions))
+	for _, d := range dimensions {
+		if !redditAudienceDimensions[d] || seen[d] {
+			return nil, bad
+		}
+		seen[d] = true
+	}
+	return append([]string(nil), dimensions...), nil
+}
+
+// GetRedditAdsAudience reads Reddit audience breakdowns (gender, country, community by default;
+// the requested `dimensions` otherwise, in request order) across the
 // project's OWN campaigns — the Reddit sibling of GetTwitterAdsAudience, with the same guards in the
 // same order: the reserved system scope is refused (404), the window is validated locally against
-// the Reddit subset, and every failure is classified by classifyInsightsErrorFor, whose default arm
+// the Reddit subset, the dimension list is validated locally, and every failure is classified by classifyInsightsErrorFor, whose default arm
 // answers an upstream failure with a fixed 503 that carries no upstream text.
 func (s *ConnectionService) GetRedditAdsAudience(ctx context.Context, p *conn.GetRedditAdsAudiencePayload) (*conn.RedditAdsAudience, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
@@ -73,11 +125,15 @@ func (s *ConnectionService) GetRedditAdsAudience(ctx context.Context, p *conn.Ge
 	if err != nil {
 		return nil, err
 	}
+	dimensions, err := resolveRedditAudienceDimensions(p.Dimensions)
+	if err != nil {
+		return nil, err
+	}
 	_, _, orch, err := s.resolveBackendWithOrch("audience insights")
 	if err != nil {
 		return nil, err
 	}
-	ai, aerr := orch.ReadRedditAudienceInsights(ctx, p.ProjectID, model.ProviderRedditAds, window)
+	ai, aerr := orch.ReadRedditAudienceInsights(ctx, p.ProjectID, model.ProviderRedditAds, window, dimensions)
 	if aerr != nil {
 		return nil, s.classifyInsightsErrorFor(ctx, p.ProjectID, redditAdsAudienceInsights, aerr)
 	}

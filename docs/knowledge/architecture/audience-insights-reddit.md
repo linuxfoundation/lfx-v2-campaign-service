@@ -1,14 +1,14 @@
 ---
 type: "Architecture Doc"
 title: "Reddit Audience Insights"
-description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets from Reddit Ads API v3 report breakdowns (no age — Reddit has no AGE breakdown), scoped to the project's own campaigns on the connection configured for the account they record (its own, else the LF system row) and that bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
+description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets by default, or 1 to 3 requested dimensions (placement, region, DMA and interest behind REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED), from Reddit Ads API v3 report breakdowns (no age, no OS type), scoped to the project's own campaigns on the connection configured for the account they record (its own, else the LF system row) and that bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
 resource: "internal/platform/reddit/audience.go"
 ---
 
 # Reddit Audience Insights
 
-`GET /projects/{project_id}/reddit-ads/audience?window=` (`get-reddit-ads-audience`,
-LFXV2-2665), a `campaign_manager` read. The full contract (statuses, bounds, field meanings) is
+`GET /projects/{project_id}/reddit-ads/audience?window=&dimensions=` (`get-reddit-ads-audience`,
+LFXV2-2665; `dimensions` #863), a `campaign_manager` read. The full contract (statuses, bounds, field meanings) is
 the `/reddit-ads/audience` row of [the API catalog](../../api-catalog.md); this concept records
 what the read is built on and why it is shaped the way it is.
 
@@ -29,7 +29,8 @@ blocks are Reddit's own.
   and one of the spec's own examples lists `AGE` among `breakdowns` — but the enum, which is what
   the request schema validates against (`additionalProperties: false`), does not include it. An age
   dimension would rest on the example over the schema, so it is not built.
-- The response rows (`Metric`) carry `gender`, `country`, `community` typed `["string","null"]`,
+- The response rows (`Metric`) carry `gender`, `country`, `community`, `placement`, `region`,
+  `dma`, `interest` typed `["string","null"]`,
   and `impressions`, `clicks`, `spend` typed `["integer","null"]` (`spend` in microcurrency).
 - The reporting rate-limit policy (`ads-reporting`) is **60 requests per 60 seconds**.
 
@@ -44,9 +45,35 @@ blocks are Reddit's own.
   775,204 impressions against a campaign total of 505,751, because one impression can count
   toward several communities. Never present community buckets as a share of a total. GENDER
   and COUNTRY rows summed exactly to the campaign total. Community (the subreddit) is Reddit's own audience
-  dimension; gender is the one demographic Reddit breaks reports down by. PLACEMENT, OS_TYPE,
-  INTEREST, REGION, DMA are documented too and left for later: each extra dimension costs one more
-  report per campaign against the reporting budget below.
+  dimension; gender is the one demographic Reddit breaks reports down by. These three are the
+  default set, returned in that order when `dimensions` is omitted — the read's original response,
+  unchanged.
+- **On request: PLACEMENT, REGION, DMA, INTEREST (#863).** `dimensions` (a repeated query
+  parameter) names 1 to 3 distinct values from `gender`, `country`, `community`, `placement`,
+  `region`, `dma`, `interest`; the buckets come back grouped by dimension in the request's order.
+  Each of the four added breakdowns is, like the first three, in both the `breakdowns` and the
+  `fields` enums and a `Metric` property (`placement` — the spec's enum `FEED`, `COMMENTS_PAGE`;
+  `region` — e.g. `CA`, a US state or UK country; `dma` — e.g. `641`; `interest` — e.g.
+  `gaming_v2`), and is requested in the same `[CAMPAIGN_ID, <DIM>]` shape. Their values are held
+  to the strict `audienceValueRE`, like country and community: anything outside it fails the read.
+  An empty, repeated or unknown value, or more than 3, is a fixed 400 from the service before any
+  credential is looked up (the generated decoder already refuses an unknown value or more than 3;
+  the client re-checks with `ErrAudienceDimensionsInvalid`). The four are behind their own flag,
+  `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED` (exact `"true"`, chart default `"false"`), because
+  unlike the first three no live read has confirmed Reddit accepts them beside `CAMPAIGN_ID` or
+  what values it returns; asked for while it is off, the read is the same 400 "not supported" as
+  `REDDIT_METRICS_ENABLED` off, checked with that gate before the scope lookup. The default three
+  are not gated by it.
+- **No OS_TYPE.** It is in the `breakdowns` enum but NOT in the `fields` enum — AGE's mirror image —
+  so a report could be grouped by it but its value would never be echoed onto a row, and the
+  read could not say which bucket a row belongs to. It is not offered.
+- **Why at most 3 dimensions.** Each dimension costs one report per campaign, so the read plans at
+  most `reddit.MaxAudienceDimensions` (3) × `reddit.MaxReportCampaigns` (8) = 24 reports — exactly
+  the insight sub-budget below. A fourth dimension at 8 campaigns would plan 32 reports, which the
+  24 allowance could never hold in one window, so the read would always wait out its deadline and
+  fail. A compile-time check in `audience.go` and `TestAudienceReportPlan_WithinInsightBudget`
+  hold the product to the allowance. All requested breakdowns must load, as before, or the read is
+  503.
 - **One report per campaign per breakdown.** The only `filter` form this repository has verified
   is the single term `campaign:id==<id>` (the campaign metrics read and the account monitor). The
   spec says `filter` is "a comma-separated list" but not whether two terms on the same field are
@@ -80,8 +107,11 @@ blocks are Reddit's own.
   [Deployment](../kubernetes/deployment.md) for why the earlier render-time replica guard was
   wrong and must not return.
 - **Identical concurrent reads share one upstream read** (`internal/dispatch/reddit_report_guard.go`):
-  keyed by account, window, UTC day and the sorted campaign set, single-flight with leader-context
-  re-lead (as the X audience guard), and a successful result reused for 60 s. Failures are never
+  keyed by account, window, UTC day, the sorted campaign set and a variant — the audience read's
+  dimension list in request order, `""` for the keyword read — single-flight with leader-context
+  re-lead (as the X audience guard), and a successful result reused for 60 s. The variant keeps a
+  placement read from being served a cached gender/country/community result, and one order from
+  being served another's. Failures are never
   reused; the UTC day in the key means "today" is never served across midnight.
 - **The account monitor's credential rule, bound account only** (#705): `credsSource.monitorResolver`,
   keyed on the one account the scope's campaigns record (`redditScopeRecordedAccounts`) — the
@@ -117,16 +147,17 @@ blocks are Reddit's own.
 - **Gated by `REDDIT_METRICS_ENABLED`**, default off, like the metrics read on the same operation:
   matched to the published schema, and its request shape confirmed by one live read (#167, see
   Verified live). Checked before the scope lookup, so a disabled read is 400 even for a project
-  with no Reddit campaigns.
+  with no Reddit campaigns. `AudienceDimensionsEnabled` is the second gate, for the four added
+  dimensions, asked at the same point.
 
 ## Layers
 
 | Layer | Piece |
 | --- | --- |
 | Design | `design/connection.go` `get-reddit-ads-audience`; `design/brief.go` `RedditAdsAudience`, `RedditAdsAudienceBucket`, `redditAudienceWindowEnum` |
-| Service | `internal/service/connection_reddit_audience.go` (`GetRedditAdsAudience`, window subset, `classifyInsightsErrorFor`); `Orchestrator.ReadRedditAudienceInsights` + `RedditAudienceReader` in `orchestrator.go` |
-| Dispatch | `internal/dispatch/reddit_audience.go` (`AudienceEnabled`, `ReadRedditAudienceInsights`, `redditScopeForAccount`) |
-| Platform | `internal/platform/reddit/audience.go` (`GetAudienceInsights`) on the shared broken-down reader `report_breakdown.go`, which the [keyword performance read](keyword-performance-reddit.md) also uses |
+| Service | `internal/service/connection_reddit_audience.go` (`GetRedditAdsAudience`, window subset, `resolveRedditAudienceDimensions`, `classifyInsightsErrorFor`); `Orchestrator.ReadRedditAudienceInsights` + `RedditAudienceReader` in `orchestrator.go` |
+| Dispatch | `internal/dispatch/reddit_audience.go` (`AudienceEnabled`, `AudienceDimensionsEnabled`, `ReadRedditAudienceInsights`, `redditScopeForAccount`) |
+| Platform | `internal/platform/reddit/audience.go` (`GetAudienceInsights`, `audienceBreakdownsFor`) on the shared broken-down reader `report_breakdown.go`, which the [keyword performance read](keyword-performance-reddit.md) also uses |
 | Chart | `httproute.yaml` `(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience` (the whole routed audience family; this read is the `reddit-ads` member); `ruleset.yaml` entry; `parity_test.go` rows |
 
 ## Verified live
@@ -145,6 +176,7 @@ One live read (#167, 23 Nov 2026), done in the dev cluster against the LF system
 
 ## Not verified
 
-Still unknown: whether a breakdown value is ever actually `null` (none was seen), whether a
+Still unknown: whether Reddit accepts PLACEMENT, REGION, DMA and INTEREST beside `CAMPAIGN_ID`
+and which values it returns for them (hence `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED`); whether a breakdown value is ever actually `null` (none was seen), whether a
 campaign with no delivery yields an empty `metrics` array or zero rows per value for a broken-down
 report, and whether `ends_at` includes its final hour (the metrics read records the same caveat).

@@ -160,7 +160,7 @@ func TestReddit_ReadRedditKeywordPerformance_SharesTheInsightBudget(t *testing.T
 	d := s.dispatcherWithBudget(fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, reddit.NewReportBudgets(time.Minute, 100, 3))
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	if _, err := d.ReadRedditAudienceInsights(ctx, "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c")); err != nil {
+	if _, err := d.ReadRedditAudienceInsights(ctx, "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"), nil); err != nil {
 		t.Fatalf("audience read: %v", err)
 	}
 	kp, err := d.ReadRedditKeywordPerformance(ctx, "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"))
@@ -198,7 +198,7 @@ func TestReddit_ReadRedditKeywordPerformance_GuardKeyUsesTrimmedAccount(t *testi
 	if _, err := d.ReadRedditKeywordPerformance(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c")); err != nil {
 		t.Fatalf("ReadRedditKeywordPerformance: %v", err)
 	}
-	want := redditReportKey("t2_acct", model.MetricsWindowLast30Days, d.keywords.now(), []string{"t3_c"})
+	want := redditReportKey("t2_acct", model.MetricsWindowLast30Days, d.keywords.now(), []string{"t3_c"}, "")
 	d.keywords.mu.Lock()
 	_, ok := d.keywords.cache[want]
 	keys := make([]string, 0, len(d.keywords.cache))

@@ -2045,10 +2045,17 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	})
 
 	Method("get-reddit-ads-audience", func() {
-		Description("Read Reddit Ads audience insights — gender, country and community (subreddit), the " +
+		Description("Read Reddit Ads audience insights — by default gender, country and community (subreddit), the " +
 			"Reddit Ads API v3 report breakdowns GENDER, COUNTRY and COMMUNITY — for this project's own " +
-			"campaigns, live from POST /ad_accounts/{id}/reports on the connected ad account. Reddit offers " +
-			"no AGE breakdown, so there is no age dimension. The credential follows the account monitor's rule (#705), " +
+			"campaigns, live from POST /ad_accounts/{id}/reports on the connected ad account. `dimensions` " +
+			"(repeat the parameter, 1 to 3 distinct values) picks the breakdowns instead: gender, country, " +
+			"community, placement (PLACEMENT: FEED or COMMENTS_PAGE), region (REGION: a US state or UK country), " +
+			"dma (DMA: a designated market area code) or interest (INTEREST); omitted means gender, country, " +
+			"community. A repeated, unknown or empty value, or more than 3, is 400 before any credential is " +
+			"looked up; placement, region, dma and interest are 400 (not supported) unless " +
+			"REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\". Reddit offers no AGE breakdown, so there is " +
+			"no age dimension, and OS_TYPE is a breakdown Reddit does not echo as a report field, so there is " +
+			"no OS dimension. The credential follows the account monitor's rule (#705), " +
 			"keyed on the ad account the project's campaigns record they were created under: the project's own " +
 			"connection when it is configured for that account, else the LF system connection when THAT is, else the " +
 			"project's own connection again (its campaigns are then 409 as created under another account); with no " +
@@ -2064,9 +2071,9 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			"is 503 with nothing partial. Identical concurrent reads share one upstream read, and a successful read " +
 			"is reused for 60 seconds within the same UTC day. " +
 			"A pure read-through; nothing is persisted. A project with no Reddit campaigns of its own receives " +
-			"an empty `buckets` array and Reddit is not contacted. All three breakdowns must load or the " +
+			"an empty `buckets` array and Reddit is not contacted. Every requested breakdown must load or the " +
 			"request fails (503): each covers the same traffic independently, and one presented without the " +
-			"others is a partial picture. Spend is in the account's own currency; no FX conversion is " +
+			"others is a partial picture. A cached read is reused only for the same dimensions in the same order. Spend is in the account's own currency; no FX conversion is " +
 			"performed. There is no conversions counter. Disabled (400 not supported) unless " +
 			"REDDIT_METRICS_ENABLED is \"true\", like the Reddit metrics reads that share the reporting " +
 			"contract.")
@@ -2074,6 +2081,14 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			bearerToken()
 			projectIDAttr()
 			Attribute("window", String, "Reporting window; defaults to last_30_days when omitted. yesterday and last_14_days are not available on Reddit.", redditAudienceWindowEnum)
+			Attribute("dimensions", ArrayOf(String, func() {
+				Enum("gender", "country", "community", "placement", "region", "dma", "interest")
+			}), "The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means gender, country, community. placement, region, dma and interest are refused (400 not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\".", func() {
+				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
+				// refusing the default read. An empty list is refused by the service instead.
+				MaxLength(3)
+				Example([]string{"gender", "country", "community"})
+			})
 			Required("project_id")
 		})
 		Result(RedditAdsAudience)
@@ -2089,6 +2104,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Param("window")
+			Param("dimensions")
 			Response(StatusOK)
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)

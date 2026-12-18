@@ -2693,7 +2693,7 @@ func BuildGetMicrosoftAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMicro
 // BuildGetRedditAdsAudiencePayload builds the payload for the
 // lfx-v2-campaign-service-connections get-reddit-ads-audience endpoint from
 // CLI flags.
-func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload, error) {
+func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceDimensions *string, lfxV2CampaignServiceConnectionsGetRedditAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -2714,6 +2714,26 @@ func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAd
 			}
 		}
 	}
+	var dimensions []string
+	{
+		if lfxV2CampaignServiceConnectionsGetRedditAdsAudienceDimensions != nil {
+			err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsGetRedditAdsAudienceDimensions), &dimensions)
+			if err != nil {
+				return nil, fmt.Errorf("invalid JSON for dimensions, \nerror: %s, \nexample of valid JSON:\n%s", err, "'[\n      \"gender\",\n      \"country\",\n      \"community\"\n   ]'")
+			}
+			if len(dimensions) > 3 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
+			}
+			for _, e := range dimensions {
+				if !(e == "gender" || e == "country" || e == "community" || e == "placement" || e == "region" || e == "dma" || e == "interest") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"gender", "country", "community", "placement", "region", "dma", "interest"}))
+				}
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceConnectionsGetRedditAdsAudienceBearerToken != nil {
@@ -2723,6 +2743,7 @@ func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAd
 	v := &lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v, nil

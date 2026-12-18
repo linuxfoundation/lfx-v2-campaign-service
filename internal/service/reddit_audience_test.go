@@ -29,6 +29,12 @@ type redditAudienceDispatcher struct {
 	calls     int
 	gotWindow model.MetricsWindow
 	gotScope  []model.ProjectCampaignScope
+	// dimsDisabled is AudienceDimensionsEnabled's answer; gateDims and gotDims record what the
+	// gate and the read were given.
+	dimsDisabled error
+	gateCalls    int
+	gateDims     []string
+	gotDims      []string
 }
 
 func (d *redditAudienceDispatcher) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
@@ -37,10 +43,17 @@ func (d *redditAudienceDispatcher) Dispatch(context.Context, *model.CampaignBrie
 
 func (d *redditAudienceDispatcher) AudienceEnabled() error { return d.disabled }
 
-func (d *redditAudienceDispatcher) ReadRedditAudienceInsights(_ context.Context, _ string, _ model.Provider, w model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.RedditAudienceInsights, error) {
+func (d *redditAudienceDispatcher) AudienceDimensionsEnabled(dimensions []string) error {
+	d.gateCalls++
+	d.gateDims = dimensions
+	return d.dimsDisabled
+}
+
+func (d *redditAudienceDispatcher) ReadRedditAudienceInsights(_ context.Context, _ string, _ model.Provider, w model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.RedditAudienceInsights, error) {
 	d.calls++
 	d.gotWindow = w
 	d.gotScope = scope
+	d.gotDims = dimensions
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -240,12 +253,12 @@ func TestOrchestratorReadRedditAudience_UnsupportedPlatforms(t *testing.T) {
 	for _, p := range []model.Provider{model.ProviderMicrosoftAds, model.ProviderTwitterAds, model.ProviderMetaAds, model.ProviderGoogleAds, model.ProviderLinkedInAds} {
 		orch := NewOrchestrator(&fakeCampaignRepo{scopeIDs: []string{"c555"}}, newFakeJobRepo(),
 			map[model.Provider]PlatformDispatcher{p: upstreamCapableDispatcher{}})
-		if _, err := orch.ReadRedditAudienceInsights(ctx, "p1", p, model.MetricsWindowLast30Days); !errors.Is(err, domain.ErrKeywordInsightsUnsupported) {
+		if _, err := orch.ReadRedditAudienceInsights(ctx, "p1", p, model.MetricsWindowLast30Days, nil); !errors.Is(err, domain.ErrKeywordInsightsUnsupported) {
 			t.Errorf("%s: error = %v, want ErrKeywordInsightsUnsupported", p, err)
 		}
 	}
 	orch := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{})
-	if _, err := orch.ReadRedditAudienceInsights(ctx, "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days); !errors.Is(err, domain.ErrKeywordInsightsUnsupported) {
+	if _, err := orch.ReadRedditAudienceInsights(ctx, "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days, nil); !errors.Is(err, domain.ErrKeywordInsightsUnsupported) {
 		t.Errorf("unregistered: error = %v, want ErrKeywordInsightsUnsupported", err)
 	}
 	d := &redditAudienceDispatcher{}
@@ -266,7 +279,7 @@ func TestOrchestratorReadRedditAudience_ScopeLookupFailureDoesNotFallBack(t *tes
 	d := &redditAudienceDispatcher{}
 	orch := NewOrchestrator(&fakeCampaignRepo{scopeErr: errors.New("db down")}, newFakeJobRepo(),
 		map[model.Provider]PlatformDispatcher{model.ProviderRedditAds: d})
-	if _, err := orch.ReadRedditAudienceInsights(context.Background(), "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days); err == nil {
+	if _, err := orch.ReadRedditAudienceInsights(context.Background(), "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days, nil); err == nil {
 		t.Error("a scope lookup failure must fail the read, not proceed unscoped")
 	}
 	if d.calls != 0 {
@@ -280,11 +293,11 @@ func TestOrchestratorReadRedditAudience_NilResultAndNilSlice(t *testing.T) {
 		return NewOrchestrator(&fakeCampaignRepo{scopeIDs: []string{"t3_c"}}, newFakeJobRepo(),
 			map[model.Provider]PlatformDispatcher{model.ProviderRedditAds: d})
 	}
-	if _, err := orch(&redditAudienceDispatcher{nilOut: true}).ReadRedditAudienceInsights(ctx, "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days); err == nil {
+	if _, err := orch(&redditAudienceDispatcher{nilOut: true}).ReadRedditAudienceInsights(ctx, "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days, nil); err == nil {
 		t.Error("a nil result with no error must be rejected")
 	}
 	ai, err := orch(&redditAudienceDispatcher{result: &model.RedditAudienceInsights{Window: model.MetricsWindowLast30Days}}).
-		ReadRedditAudienceInsights(ctx, "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days)
+		ReadRedditAudienceInsights(ctx, "p1", model.ProviderRedditAds, model.MetricsWindowLast30Days, nil)
 	if err != nil {
 		t.Fatalf("ReadRedditAudienceInsights: %v", err)
 	}
