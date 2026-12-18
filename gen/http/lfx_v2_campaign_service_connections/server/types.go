@@ -976,6 +976,19 @@ type ListMetaPublisherBlockListsResponseBody struct {
 	BlockListCount int `form:"block_list_count" json:"block_list_count" xml:"block_list_count"`
 }
 
+// ListMetaPixelsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body.
+type ListMetaPixelsResponseBody struct {
+	// The Meta ad account the pixels were read from: the account a Meta create for
+	// this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// Every pixel of the account, sorted by name (ignoring case), then id
+	Pixels []*MetaPixelResponseBody `form:"pixels" json:"pixels" xml:"pixels"`
+	// How many pixels are in `pixels`
+	PixelCount int `form:"pixel_count" json:"pixel_count" xml:"pixel_count"`
+}
+
 // ListRedditAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body.
@@ -5072,6 +5085,66 @@ type ListMetaPublisherBlockListsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListMetaPixelsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "BadRequest" error.
+type ListMetaPixelsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ListMetaPixelsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ListMetaPixelsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "NotFound" error.
+type ListMetaPixelsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ListMetaPixelsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPixelsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ListMetaPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ListRedditAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body for the
@@ -8016,6 +8089,18 @@ type MetaPublisherBlockListResponseBody struct {
 	Name string `form:"name" json:"name" xml:"name"`
 }
 
+// MetaPixelResponseBody is used to define fields on response body types.
+type MetaPixelResponseBody struct {
+	// The pixel id, exactly what metaConfig.pixelId takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// The pixel's name in Events Manager. Not an identifier; empty when Meta sent
+	// none.
+	Name string `form:"name" json:"name" xml:"name"`
+	// When the pixel last fired, in UTC. Absent when Meta reported none (a pixel
+	// that never fired).
+	LastFiredTime *string `form:"last_fired_time,omitempty" json:"last_fired_time,omitempty" xml:"last_fired_time,omitempty"`
+}
+
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
@@ -10021,6 +10106,29 @@ func NewListMetaPublisherBlockListsResponseBody(res *lfxv2campaignserviceconnect
 		}
 	} else {
 		body.BlockLists = []*MetaPublisherBlockListResponseBody{}
+	}
+	return body
+}
+
+// NewListMetaPixelsResponseBody builds the HTTP response body from the result
+// of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsResponseBody(res *lfxv2campaignserviceconnections.MetaPixels) *ListMetaPixelsResponseBody {
+	body := &ListMetaPixelsResponseBody{
+		AccountID:  res.AccountID,
+		PixelCount: res.PixelCount,
+	}
+	if res.Pixels != nil {
+		body.Pixels = make([]*MetaPixelResponseBody, len(res.Pixels))
+		for i, val := range res.Pixels {
+			if val == nil {
+				body.Pixels[i] = nil
+				continue
+			}
+			body.Pixels[i] = marshalLfxv2campaignserviceconnectionsMetaPixelToMetaPixelResponseBody(val)
+		}
+	} else {
+		body.Pixels = []*MetaPixelResponseBody{}
 	}
 	return body
 }
@@ -14827,6 +14935,72 @@ func NewListMetaPublisherBlockListsUnauthorizedResponseBody(res *lfxv2campaignse
 	return body
 }
 
+// NewListMetaPixelsBadRequestResponseBody builds the HTTP response body from
+// the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListMetaPixelsBadRequestResponseBody {
+	body := &ListMetaPixelsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListMetaPixelsServiceUnavailableResponseBody {
+	body := &ListMetaPixelsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListMetaPixelsInternalServerErrorResponseBody {
+	body := &ListMetaPixelsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsNotFoundResponseBody builds the HTTP response body from the
+// result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListMetaPixelsNotFoundResponseBody {
+	body := &ListMetaPixelsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListMetaPixelsPayloadTooLargeResponseBody {
+	body := &ListMetaPixelsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPixelsUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "list-meta-pixels" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPixelsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListMetaPixelsUnauthorizedResponseBody {
+	body := &ListMetaPixelsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListRedditAdsCustomAudiencesBadRequestResponseBody builds the HTTP
 // response body from the result of the "list-reddit-ads-custom-audiences"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -18222,6 +18396,16 @@ func NewListMetaLeadFormsPayload(projectID string, bearerToken *string) *lfxv2ca
 // endpoint payload.
 func NewListMetaPublisherBlockListsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload {
 	v := &lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListMetaPixelsPayload builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint payload.
+func NewListMetaPixelsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPixelsPayload {
+	v := &lfxv2campaignserviceconnections.ListMetaPixelsPayload{}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 

@@ -74,6 +74,7 @@ type Server struct {
 	SearchMetaTargetingOptions              http.Handler
 	ListMetaLeadForms                       http.Handler
 	ListMetaPublisherBlockLists             http.Handler
+	ListMetaPixels                          http.Handler
 	ListRedditAdsCustomAudiences            http.Handler
 	ListRedditAdsPixels                     http.Handler
 	ListTwitterAdsCustomAudiences           http.Handler
@@ -198,6 +199,7 @@ func New(
 			{"SearchMetaTargetingOptions", "GET", "/projects/{project_id}/meta-ads/targeting-search"},
 			{"ListMetaLeadForms", "GET", "/projects/{project_id}/meta-ads/lead-forms"},
 			{"ListMetaPublisherBlockLists", "GET", "/projects/{project_id}/meta-ads/publisher-block-lists"},
+			{"ListMetaPixels", "GET", "/projects/{project_id}/meta-ads/pixels"},
 			{"ListRedditAdsCustomAudiences", "GET", "/projects/{project_id}/reddit-ads/custom-audiences"},
 			{"ListRedditAdsPixels", "GET", "/projects/{project_id}/reddit-ads/pixels"},
 			{"ListTwitterAdsCustomAudiences", "GET", "/projects/{project_id}/twitter-ads/custom-audiences"},
@@ -293,6 +295,7 @@ func New(
 		SearchMetaTargetingOptions:              NewSearchMetaTargetingOptionsHandler(e.SearchMetaTargetingOptions, mux, decoder, encoder, errhandler, formatter),
 		ListMetaLeadForms:                       NewListMetaLeadFormsHandler(e.ListMetaLeadForms, mux, decoder, encoder, errhandler, formatter),
 		ListMetaPublisherBlockLists:             NewListMetaPublisherBlockListsHandler(e.ListMetaPublisherBlockLists, mux, decoder, encoder, errhandler, formatter),
+		ListMetaPixels:                          NewListMetaPixelsHandler(e.ListMetaPixels, mux, decoder, encoder, errhandler, formatter),
 		ListRedditAdsCustomAudiences:            NewListRedditAdsCustomAudiencesHandler(e.ListRedditAdsCustomAudiences, mux, decoder, encoder, errhandler, formatter),
 		ListRedditAdsPixels:                     NewListRedditAdsPixelsHandler(e.ListRedditAdsPixels, mux, decoder, encoder, errhandler, formatter),
 		ListTwitterAdsCustomAudiences:           NewListTwitterAdsCustomAudiencesHandler(e.ListTwitterAdsCustomAudiences, mux, decoder, encoder, errhandler, formatter),
@@ -395,6 +398,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SearchMetaTargetingOptions = m(s.SearchMetaTargetingOptions)
 	s.ListMetaLeadForms = m(s.ListMetaLeadForms)
 	s.ListMetaPublisherBlockLists = m(s.ListMetaPublisherBlockLists)
+	s.ListMetaPixels = m(s.ListMetaPixels)
 	s.ListRedditAdsCustomAudiences = m(s.ListRedditAdsCustomAudiences)
 	s.ListRedditAdsPixels = m(s.ListRedditAdsPixels)
 	s.ListTwitterAdsCustomAudiences = m(s.ListTwitterAdsCustomAudiences)
@@ -497,6 +501,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSearchMetaTargetingOptionsHandler(mux, h.SearchMetaTargetingOptions)
 	MountListMetaLeadFormsHandler(mux, h.ListMetaLeadForms)
 	MountListMetaPublisherBlockListsHandler(mux, h.ListMetaPublisherBlockLists)
+	MountListMetaPixelsHandler(mux, h.ListMetaPixels)
 	MountListRedditAdsCustomAudiencesHandler(mux, h.ListRedditAdsCustomAudiences)
 	MountListRedditAdsPixelsHandler(mux, h.ListRedditAdsPixels)
 	MountListTwitterAdsCustomAudiencesHandler(mux, h.ListTwitterAdsCustomAudiences)
@@ -3461,6 +3466,60 @@ func NewListMetaPublisherBlockListsHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "list-meta-publisher-block-lists")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListMetaPixelsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint.
+func MountListMetaPixelsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/meta-ads/pixels", f)
+}
+
+// NewListMetaPixelsHandler creates a HTTP handler which loads the HTTP request
+// and calls the "lfx-v2-campaign-service-connections" service
+// "list-meta-pixels" endpoint.
+func NewListMetaPixelsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListMetaPixelsRequest(mux, decoder)
+		encodeResponse = EncodeListMetaPixelsResponse(encoder)
+		encodeError    = EncodeListMetaPixelsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list-meta-pixels")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
 		payload, err := decodeRequest(r)
 		if err != nil {

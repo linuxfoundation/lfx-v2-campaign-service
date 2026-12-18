@@ -86,7 +86,7 @@ spec:
     # google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists, microsoft-ads/conversion-goals, linkedin-ads/audiences,
     # linkedin-ads/conversions, linkedin-ads/lead-forms, meta-ads/custom-audiences,
-    # meta-ads/lead-forms and meta-ads/publisher-block-lists
+    # meta-ads/lead-forms, meta-ads/pixels and meta-ads/publisher-block-lists
     # (marketing-ops-api below). This is a
     # SINGLE rule covering every other routed family — connections, briefs, campaigns
     # (under a brief), jobs, the google-ads reads and create-form lookups,
@@ -443,6 +443,9 @@ spec:
           # belong to the Page of the connection a create uses, the shared LF connection for
           # every project without its own, so it can list other foundations' forms.
           - path: /projects/:projectId/meta-ads/lead-forms
+          # The Meta pixel list (#834), for the metaConfig.pixelId picker. The shared LF Meta ad
+          # account lists every foundation's pixels.
+          - path: /projects/:projectId/meta-ads/pixels
           # The Meta Publisher Block List list (#835), for the metaConfig.brandSafety
           # excludedPublisherListIds picker. The shared LF Meta ad account lists every
           # foundation's block lists.
