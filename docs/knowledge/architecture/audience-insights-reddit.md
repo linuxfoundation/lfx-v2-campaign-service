@@ -79,7 +79,9 @@ blocks are Reddit's own.
   text — rather than becoming an unattributed bucket: a trend point with no day cannot be placed.
   The report's `time_zone_id` is left at Reddit's default, UTC, so the days are the window's UTC
   days. Each day is summed across campaigns, and the date buckets are ordered by day, oldest
-  first, not by impressions. The bucket carries the day twice: as `value`, like every dimension,
+  first, not by impressions: one bucket per UTC day of the window that Reddit reported delivery
+  for. Days with no rows are absent, not zero — the read does not zero-fill; a missing day means
+  Reddit reported no row for it, and the Self Serve chart fills the window client-side. The bucket carries the day twice: as `value`, like every dimension,
   and as `date` (`format: date`), absent on every other dimension. Behind its own flag,
   `REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED` (exact `"true"`, chart default `"false"`), separate
   from the extra-dimensions flag so either can be turned on without the other; refused, it is the

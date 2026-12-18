@@ -210,7 +210,8 @@ openssl rand -base64 32
   opts a deployment IN to the Reddit audience read's `date` dimension
   (`GET /projects/{project_id}/reddit-ads/audience?dimensions=date`,
   #878): Reddit's `DATE` report breakdown, a daily trend with one bucket
-  per UTC day of the window, oldest first. Only the exact value `true`
+  per UTC day of the window that Reddit reported delivery for, oldest
+  first; days with no rows are absent, not zero. Only the exact value `true`
   enables it; while off, a read naming `date` answers 400 "not
   supported" before any credential is resolved, and every other
   dimension is unaffected. Independent of

@@ -61,7 +61,8 @@ func newRedditAudienceServer(t *testing.T) *redditAudienceServer {
 			key = strings.ToLower(req.Data.Breakdowns[1])
 		}
 		val := map[string]string{"gender": `"female"`, "country": `"US"`, "community": `"kubernetes"`, "keyword": `"service mesh"`, "placement": `"FEED"`, "region": `"CA"`, "dma": `"641"`, "interest": `"gaming_v2"`,
-			// Two days back: inside every window but today, whatever the wall clock (#878).
+			// Two days back (#878): inside last_30_days and last_7_days only — the windows the tests
+			// that use this stub read — whatever the wall clock.
 			"date": `"` + time.Now().UTC().AddDate(0, 0, -2).Format("2006-01-02") + `"`}[key]
 		_, _ = io.WriteString(w, `{"data":{"metrics":[{"campaign_id":"`+id+`","impressions":1000,"clicks":40,"spend":2500000,"`+key+`":`+val+`}]},"pagination":{}}`)
 	}))

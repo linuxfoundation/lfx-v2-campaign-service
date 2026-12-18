@@ -608,7 +608,7 @@ type TwitterAudienceInsights struct {
 // RedditAudienceBucket). Each names one Reddit Ads API v3 report breakdown: GENDER, COUNTRY,
 // COMMUNITY, PLACEMENT, REGION, DMA, INTEREST, DATE. Placement, region, dma and interest (#863) are
 // the "extra" dimensions, served only while REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true";
-// date (#878, one bucket per UTC day) only while REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true".
+// date (#878, one bucket per UTC day Reddit reported delivery for; no zero-filled gaps) only while REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true".
 const (
 	RedditAudienceDimensionGender    = "gender"
 	RedditAudienceDimensionCountry   = "country"

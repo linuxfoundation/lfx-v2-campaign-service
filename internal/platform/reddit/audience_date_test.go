@@ -123,3 +123,26 @@ func TestAudienceDefaultDimensions_NoDate(t *testing.T) {
 		}
 	}
 }
+
+// Days Reddit reported no row for are absent, not zero-filled: a 30-day window with delivery on
+// two non-adjacent days answers exactly those two buckets, and no bucket for the day between or
+// any other day of the window. The Self Serve chart fills the window itself.
+func TestGetAudienceInsights_DateDimensionKeepsGaps(t *testing.T) {
+	s := &audienceStub{answer: func(id, _ string) (int, string) {
+		return http.StatusOK, audienceReport(
+			audienceRow(id, "date", `"2026-06-04"`, 50, 5, 500_000),
+			audienceRow(id, "date", `"2026-06-02"`, 70, 7, 700_000))
+	}}
+	ai, err := newAudienceClient(t, s).GetAudienceInsights(context.Background(), model.MetricsWindowLast30Days, []string{"t3_a"}, AudienceDimensionDate)
+	if err != nil {
+		t.Fatalf("GetAudienceInsights: %v", err)
+	}
+	if len(ai.Buckets) != 2 || ai.Buckets[0].Value != "2026-06-02" || ai.Buckets[1].Value != "2026-06-04" {
+		t.Fatalf("buckets = %+v, want only 2026-06-02 and 2026-06-04", ai.Buckets)
+	}
+	for _, b := range ai.Buckets {
+		if b.Impressions == 0 || b.Value == "2026-06-03" {
+			t.Errorf("zero-filled or gap bucket returned: %+v", b)
+		}
+	}
+}

@@ -311,7 +311,8 @@ app:
       value: "false"
 
     # Opt-in for the Reddit audience read's date dimension (reddit-ads/audience?dimensions=date,
-    # #878: Reddit's DATE report breakdown, a daily trend, one bucket per UTC day of the window).
+    # #878: Reddit's DATE report breakdown, a daily trend, one bucket per UTC day of the window
+    # that Reddit reported delivery for, oldest first; days with no rows are absent, not zero).
     # Default OFF: DATE follows Reddit's published OpenAPI document but has not been read from a
     # live ad account. While this is "false", a read naming date answers 400 "not supported";
     # every other dimension is unaffected. Independent of

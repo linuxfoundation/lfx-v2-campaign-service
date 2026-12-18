@@ -1,9 +1,9 @@
 # 2026-12-18 — #878 Reddit audience read: daily trend (date dimension)
 
 **Update** — `get-reddit-ads-audience` accepts `date` in its `dimensions` list: Reddit's DATE
-report breakdown, requested as `[CAMPAIGN_ID, DATE]` with `DATE` echoed in `fields`, one bucket
-per UTC day of the window, summed across the project's campaigns and ordered by day, oldest
-first. Each row's day is read from the report `Metric` property `date` (`["string","null"]`,
+report breakdown, requested as `[CAMPAIGN_ID, DATE]` with `DATE` echoed in `fields`: one bucket
+per UTC day of the window that Reddit reported delivery for, summed across the project's campaigns,
+oldest first; days with no rows are absent, not zero (the Self Serve chart fills the window). Each row's day is read from the report `Metric` property `date` (`["string","null"]`,
 `format: date`, example `2021-01-01` in Reddit's published Ads API v3 document) and must be a real
 calendar date written exactly `YYYY-MM-DD` inside the window's UTC days, first and last inclusive;
 a missing, `null`, unreadable or out-of-window day fails the read closed (503, fixed text, no

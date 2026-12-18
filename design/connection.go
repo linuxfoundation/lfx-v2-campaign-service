@@ -2112,7 +2112,8 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			"(repeat the parameter, 1 to 3 distinct values) picks the breakdowns instead: gender, country, " +
 			"community, placement (PLACEMENT: FEED or COMMENTS_PAGE), region (REGION: a US state or UK country), " +
 			"dma (DMA: a designated market area code), interest (INTEREST) or date (DATE: a daily trend, one " +
-			"bucket per UTC day of the window, oldest first, the day also in the bucket's `date`); omitted means gender, country, " +
+			"bucket per UTC day of the window that Reddit reported delivery for, oldest first; days with no rows are " +
+			"absent, not zero; the day also in the bucket's `date`); omitted means gender, country, " +
 			"community. A repeated, unknown or empty value, or more than 3, is 400 before any credential is " +
 			"looked up; placement, region, dma and interest are 400 (not supported) unless " +
 			"REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\", and date unless " +

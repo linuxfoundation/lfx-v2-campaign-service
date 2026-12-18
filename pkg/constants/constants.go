@@ -154,7 +154,8 @@ const (
 
 	// EnvRedditAudienceDateDimensionEnabled opts a deployment IN to the Reddit audience read's
 	// date dimension (get-reddit-ads-audience `dimensions=date`, #878: Reddit's DATE report
-	// breakdown, a daily trend over the window). Unset or any value other than "true" leaves it
+	// breakdown, a daily trend: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero). Unset or any value other than "true" leaves it
 	// off, and a read naming it answers 400 "not supported" before any credential is resolved or
 	// request made; every other dimension is unaffected. Separate from
 	// EnvRedditAudienceExtraDimensionsEnabled so either can be enabled without the other. It is

@@ -32,8 +32,8 @@ const (
 	AudienceDimensionDMA = "dma"
 	// AudienceDimensionInterest is the INTEREST breakdown (an interest token, e.g. "gaming_v2").
 	AudienceDimensionInterest = "interest"
-	// AudienceDimensionDate is the DATE breakdown (#878): one bucket per UTC day of the window, the
-	// day read from the row's `date` property (format date, e.g. "2021-01-01" in the spec).
+	// AudienceDimensionDate is the DATE breakdown (#878): one bucket per UTC day of the window that
+	// Reddit reported delivery for (days with no rows are absent, not zero), the day read from the row's `date` property (format date, e.g. "2021-01-01" in the spec).
 	AudienceDimensionDate = "date"
 )
 

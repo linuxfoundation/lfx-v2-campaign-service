@@ -622,10 +622,11 @@ type Service interface {
 	// country, community, placement (PLACEMENT: FEED or COMMENTS_PAGE), region
 	// (REGION: a US state or UK country), dma (DMA: a designated market area
 	// code), interest (INTEREST) or date (DATE: a daily trend, one bucket per UTC
-	// day of the window, oldest first, the day also in the bucket's `date`);
-	// omitted means gender, country, community. A repeated, unknown or empty
-	// value, or more than 3, is 400 before any credential is looked up; placement,
-	// region, dma and interest are 400 (not supported) unless
+	// day of the window that Reddit reported delivery for, oldest first; days with
+	// no rows are absent, not zero; the day also in the bucket's `date`); omitted
+	// means gender, country, community. A repeated, unknown or empty value, or
+	// more than 3, is 400 before any credential is looked up; placement, region,
+	// dma and interest are 400 (not supported) unless
 	// REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true", and date unless
 	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true". A date row whose day is
 	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
@@ -3804,7 +3805,8 @@ type RedditAdsAudience struct {
 	// Ordered by dimension in the order the request named them (gender, country,
 	// community when `dimensions` is omitted), then impressions descending, then
 	// value (a value-less bucket last among equals); date buckets are a trend
-	// instead, ordered by day, oldest first.
+	// instead: one bucket per UTC day of the window that Reddit reported delivery
+	// for, oldest first; days with no rows are absent, not zero.
 	Buckets []*RedditAdsAudienceBucket
 	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
@@ -3817,7 +3819,8 @@ type RedditAdsAudienceBucket struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
 	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
 	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
-	// one bucket per UTC day)
+	// one bucket per UTC day of the window that Reddit reported delivery for,
+	// oldest first; days with no rows are absent, not zero)
 	Dimension string
 	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
 	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
