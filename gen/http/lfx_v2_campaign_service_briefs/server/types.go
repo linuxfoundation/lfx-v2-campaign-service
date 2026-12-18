@@ -7566,9 +7566,19 @@ type CampaignCreateInputRequestBody struct {
 	// off is refused with 400 "invalid campaign config: redditConfig.displayUrl:
 	// ..." before any job exists. A display URL off the domain of the registration
 	// URL (or of any carousel card's destination) fails the job before anything is
-	// created. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing
-	// of budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before)
-	// or "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
+	// created. REDDIT EVENT TRACKERS (#861): redditConfig.eventTrackers ([{type,
+	// url}], at most 10) are sent as the event_trackers of every ad the create
+	// makes: type CLICK or VIEW (case-insensitive), url an absolute https URL with
+	// no credentials, at most 2048 characters. It is OFF unless
+	// REDDIT_EVENT_TRACKERS_ENABLED is exactly "true". null, [], not an array, a
+	// bad type or URL, a case variant of the key, or the field set while the flag
+	// is off is refused with 400 "invalid campaign config:
+	// redditConfig.eventTrackers: ..." before any job exists. Before any write the
+	// job reads Reddit's accepted tracker domains (GET /third_party_trackers) and
+	// fails, creating nothing, when a tracker's host is not one of them for its
+	// type. REDDIT DAILY BUDGET (#549): redditConfig.budgetType is the pacing of
+	// budgetUsd: "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or
+	// "daily" (goal_type DAILY_SPEND, so budgetUsd is a per-day cap),
 	// case-insensitive; the campaign row records the same budget_type. It is
 	// accepted only while the deployment sets REDDIT_DAILY_BUDGET_ENABLED to
 	// "true". An unknown value, an explicit null, an empty or non-string value, a

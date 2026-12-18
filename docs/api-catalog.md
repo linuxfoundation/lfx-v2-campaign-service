@@ -874,6 +874,17 @@ displayUrl?: string             — OPTIONAL (#856), sent as the `display_url` o
                                   redditConfig.displayUrl: ..." before any job exists. The domain match
                                   needs the brief, so a display URL off the destination's domain fails
                                   the job at dispatch, before any Reddit call.
+eventTrackers?: {type, url}[]   — OPTIONAL (#861), at most 10, sent as the `event_trackers` of every
+                                  ad the create makes: `type` CLICK or VIEW (case-insensitive), `url`
+                                  an absolute https URL with no credentials, at most 2048 characters. Omitted = none. null, [],
+                                  not an array, a bad type or URL, a case variant of the key, or the
+                                  field set while REDDIT_EVENT_TRACKERS_ENABLED is not "true" is a
+                                  synchronous **400** "invalid campaign config:
+                                  redditConfig.eventTrackers: ..." before any job exists. Before any
+                                  write the job reads Reddit's accepted tracker domains (GET
+                                  /third_party_trackers) and fails, creating nothing, when a tracker's
+                                  host is not one of them (or a subdomain of one) for its type. The
+                                  config snapshot keeps each tracker's type and only its URL's scheme and host.
 gender?: string                 — OPTIONAL (#549 gap 13): "female" | "male", case-insensitive, sent
                                   upper-case as the ad group's targeting.gender. Omit for every gender.
 languages?: string[]            — OPTIONAL (#549 gap 13): ISO 639-1 codes from Reddit's enum (AR CS DA
