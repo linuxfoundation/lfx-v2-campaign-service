@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,66 +16,8 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// #476: the utmcampaign custom parameter and the per-channel utm_medium
+// #476 / #828: the per-channel utm_medium, and no utmcampaign custom parameter
 // ---------------------------------------------------------------------------
-
-// url.QueryEscape is pinned against the shape the hand-built campaigns already carry in
-// their literal utm_campaign: space → `+`, `|` → `%7C`, `+` → `%2B`. If Go's encoder ever
-// spelled one of these differently, LFX and hand-built campaigns would stop reporting
-// under the same encoding, so the test names the live shape rather than re-deriving it.
-func TestUTMCampaignCustomParameters_MatchesTheLiveEncoding(t *testing.T) {
-	const liveShape = "Events+%7C+KubeCon+%2B+CloudNativeCon+North+America+2026+%7C+Search"
-	if got := url.QueryEscape("Events | KubeCon + CloudNativeCon North America 2026 | Search"); got != liveShape {
-		t.Fatalf("url.QueryEscape = %q, want the live campaigns' encoding %q", got, liveShape)
-	}
-
-	params, step := utmCampaignCustomParameters("LFX | Search Campaign | CNCF | KubeCon + CloudNativeCon North America 2026 | brief-1")
-	want := []urlCustomParameter{{
-		Key:   "utmcampaign",
-		Value: "LFX+%7C+Search+Campaign+%7C+CNCF+%7C+KubeCon+%2B+CloudNativeCon+North+America+2026+%7C+brief-1",
-	}}
-	if !reflect.DeepEqual(params, want) {
-		t.Errorf("params = %+v, want %+v", params, want)
-	}
-	if step != "" {
-		t.Errorf("step = %q, want none when the parameter is sent", step)
-	}
-}
-
-// Characters that could end the query value or open a ValueTrack reference are escaped, so
-// the substituted parameter cannot add a utm_* pair, start a fragment or inject {lpurl}.
-// url.PathEscape would leave `&` and `=` raw, which is why the query escaper is the one used.
-func TestUTMCampaignCustomParameters_EscapesInjectionCharacters(t *testing.T) {
-	params, _ := utmCampaignCustomParameters("A&utm_source=x#{lpurl}")
-	want := []urlCustomParameter{{Key: "utmcampaign", Value: "A%26utm_source%3Dx%23%7Blpurl%7D"}}
-	if !reflect.DeepEqual(params, want) {
-		t.Errorf("params = %+v, want %+v", params, want)
-	}
-}
-
-// 250 is sent and 251 is not: a validateOnly probe on 2026-11-03 saw 251 refused with
-// TOO_LONG. Both sides of the boundary, so an off-by-one in either direction fails.
-func TestUTMCampaignCustomParameters_OmitsAValueOverTheLimit(t *testing.T) {
-	at := strings.Repeat("a", maxCustomParamValueChars)
-	if params, step := utmCampaignCustomParameters(at); len(params) != 1 || params[0].Value != at || step != "" {
-		t.Errorf("a %d-character value must be sent as is, got params=%+v step=%q", len(at), params, step)
-	}
-
-	over := at + "a"
-	params, step := utmCampaignCustomParameters(over)
-	if params != nil {
-		t.Errorf("a %d-character value must be omitted, got %+v", len(over), params)
-	}
-	want := "tracking template's utm_campaign left empty: the query-escaped campaign name is 251 characters, over Google's 250-character limit for a URL custom parameter, so no utmcampaign custom parameter was set"
-	if step != want {
-		t.Errorf("step = %q, want %q", step, want)
-	}
-
-	// The limit is on the ESCAPED value: 84 characters that each escape to three are 252.
-	if params, _ := utmCampaignCustomParameters(strings.Repeat("|", 84)); params != nil {
-		t.Errorf("an escaped value of 252 characters must be omitted even though the raw name is 84, got %+v", params)
-	}
-}
 
 func TestUTMMediumFor_EachChannel(t *testing.T) {
 	for kind, want := range map[string]string{
@@ -297,10 +238,11 @@ func trackingChannels() []trackingChannel {
 	}
 }
 
-// Every channel's campaign create carries exactly the utmcampaign custom parameter, its
-// value the composed campaign name query-escaped, and every final URL the cascade sends —
-// the ad's, and each extension's on Search and Performance Max — carries that channel's
-// utm_medium with the event-level utm_campaign unchanged.
+// No channel's campaign create sends the utmcampaign custom parameter (#828): every final URL
+// the cascade sends — the ad's, and each extension's on Search and Performance Max — already
+// carries utm_campaign, plus utm_source and that channel's utm_medium, and those come before
+// the account tracking template's on a click. Setting the parameter only gave each click a
+// second, different utm_campaign.
 func TestCampaignCreate_UTMCampaignAndMediumOnEveryChannel(t *testing.T) {
 	wantMedium := map[string]string{
 		CampaignKindSearch:         "paid-search",
@@ -316,26 +258,18 @@ func TestCampaignCreate_UTMCampaignAndMediumOnEveryChannel(t *testing.T) {
 			c := demandGenClient(t, srv)
 
 			in := ch.input(srv.URL)
-			res, err := ch.create(c, context.Background(), in)
-			if err != nil {
+			if _, err := ch.create(c, context.Background(), in); err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
 			reqs := read()
 
 			create := campaignCreateBody(t, reqs)
-			// The literal, not QueryEscape(res.CampaignName): a test that recomputed the
-			// value the way the code does would agree with any encoding the code chose.
-			wantValue := "LFX+%7C+" + strings.ReplaceAll(ch.kind, " ", "+") + "+%7C+tlf+%7C+KubeCon+Europe+2026"
-			want := []any{map[string]any{"key": "utmcampaign", "value": wantValue}}
-			if got := create["urlCustomParameters"]; !reflect.DeepEqual(got, want) {
-				t.Errorf("urlCustomParameters = %#v, want %#v", got, want)
+			if got, present := create["urlCustomParameters"]; present {
+				t.Errorf("urlCustomParameters = %#v, want the key absent: the final URL carries utm_campaign", got)
 			}
-			if res.CampaignName != "LFX | "+ch.kind+" | tlf | KubeCon Europe 2026" {
-				t.Errorf("CampaignName = %q — the expected value above assumes a different name", res.CampaignName)
-			}
-			for _, s := range res.Steps {
-				if strings.HasPrefix(s, "tracking template's utm_campaign left empty") {
-					t.Errorf("a sent parameter must not record the omission step: %q", s)
+			for _, r := range reqs {
+				if raw, _ := json.Marshal(r.body); strings.Contains(string(raw), "utmcampaign") {
+					t.Errorf("%s sent the utmcampaign custom parameter: %s", r.path, raw)
 				}
 			}
 
@@ -366,70 +300,31 @@ func TestCampaignCreate_UTMCampaignAndMediumOnEveryChannel(t *testing.T) {
 	}
 }
 
-// An escaped name over the limit omits the parameter on every channel — the create still
-// succeeds, the payload carries no urlCustomParameters key at all, and the result records
-// why utm_campaign will be empty, directly after the campaign step.
-func TestCampaignCreate_OmitsUTMCampaignOverTheLimitOnEveryChannel(t *testing.T) {
-	for _, ch := range trackingChannels() {
-		t.Run(ch.name, func(t *testing.T) {
-			h, read := trackingCascade(t, ch.images(t))
-			srv := demandGenTLSServer(t, h)
-			c := demandGenClient(t, srv)
-
-			in := ch.input(srv.URL)
-			// Each "/" escapes to three characters, so the name stays well inside Google's
-			// 256-character campaign-name limit while its escaped form is far over 250.
-			in.EventName = "KubeCon " + strings.Repeat("a/", 60)
-			name := ComposeName(ch.kind, in)
-			escaped := len(url.QueryEscape(name))
-			if escaped <= maxCustomParamValueChars || len([]rune(name)) > maxCampaignNameRunes {
-				t.Fatalf("fixture: name is %d runes, escaped %d — want a valid name whose escape is over %d", len([]rune(name)), escaped, maxCustomParamValueChars)
-			}
-
-			res, err := ch.create(c, context.Background(), in)
+// The reason no create needs the utmcampaign parameter (#828): whatever the brief carries, a
+// final URL the preflight lets through has a non-empty utm_campaign of its own. The preflight
+// refuses a blank event name, so the event name is the floor under the slug and the token.
+func TestBuildTaggedFinalURL_AlwaysCarriesUTMCampaign(t *testing.T) {
+	for name, tc := range map[string]struct {
+		slug, event, token, want string
+	}{
+		"token wins":            {slug: "kubecon-eu-2026", event: "KubeCon Europe 2026", token: "hs1", want: "hs1"},
+		"slug without a token":  {slug: "kubecon-eu-2026", event: "KubeCon Europe 2026", want: "kubecon-eu-2026"},
+		"event name, no slug":   {event: "KubeCon Europe 2026", want: "KubeCon Europe 2026"},
+		"blank slug falls back": {slug: "  ", event: "KubeCon | Europe", want: "KubeCon Europe"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := CampaignInput{EventSlug: tc.slug, EventName: tc.event, HSToken: tc.token, Project: "cncf"}
+			raw, err := buildAdFinalURL("https://events.example.org/e/", in.finalURLTags(utmMediumSearch, utmContentAd))
 			if err != nil {
-				t.Fatalf("an over-long escaped name must not fail the create: %v", err)
+				t.Fatalf("buildAdFinalURL: %v", err)
 			}
-			create := campaignCreateBody(t, read())
-			if got, present := create["urlCustomParameters"]; present {
-				t.Errorf("urlCustomParameters = %#v, want the key absent", got)
+			u, err := url.Parse(raw)
+			if err != nil {
+				t.Fatalf("final URL %q does not parse: %v", raw, err)
 			}
-
-			wantStep := "tracking template's utm_campaign left empty: the query-escaped campaign name is " + strconv.Itoa(escaped) +
-				" characters, over Google's 250-character limit for a URL custom parameter, so no utmcampaign custom parameter was set"
-			at := -1
-			for i, s := range res.Steps {
-				if s == wantStep {
-					at = i
-				}
-			}
-			if at < 1 || !strings.HasPrefix(res.Steps[at-1], "Campaign created: ") {
-				t.Errorf("want the step %q directly after the campaign step, got:\n%s", wantStep, strings.Join(res.Steps, "\n"))
+			if got := u.Query()["utm_campaign"]; len(got) != 1 || got[0] != tc.want {
+				t.Errorf("utm_campaign = %q, want exactly [%q] (final URL %q)", got, tc.want, raw)
 			}
 		})
-	}
-}
-
-// The omission step is recorded the moment the campaign exists, so a later step's failure
-// returns it on the partial result alongside what was created.
-func TestCreateCampaign_OmissionStepSurvivesALaterFailure(t *testing.T) {
-	c := newCampaignClientFull(t, okBudget, okCampaign,
-		func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = io.WriteString(w, `{"error":{"code":3,"status":"INVALID_ARGUMENT"}}`)
-		},
-		okAdGroupAd)
-	in := sampleInput()
-	in.EventName = "KubeCon " + strings.Repeat("a/", 60)
-
-	res, err := c.CreateCampaign(context.Background(), in)
-	if err == nil {
-		t.Fatal("want the ad group failure")
-	}
-	if res == nil || res.CampaignID != "222" {
-		t.Fatalf("want the partial result carrying the campaign, got %+v", res)
-	}
-	if !strings.Contains(strings.Join(res.Steps, "\n"), "tracking template's utm_campaign left empty") {
-		t.Errorf("the partial result lost the omission step:\n%s", strings.Join(res.Steps, "\n"))
 	}
 }

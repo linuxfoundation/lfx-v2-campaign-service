@@ -76,9 +76,6 @@ type videoCampaignCreate struct {
 	// would make the campaigns table claim a date the campaign does not have.
 	StartDateTime string `json:"startDateTime,omitempty"`
 	EndDateTime   string `json:"endDateTime,omitempty"`
-	// URLCustomParameters is the utmcampaign custom parameter (#476), from the same
-	// shared preflight as on every sibling payload; see campaignCreate.URLCustomParameters.
-	URLCustomParameters []urlCustomParameter `json:"urlCustomParameters,omitempty"`
 }
 
 // videoAdGroupCreate is the ad group a responsive video ad hangs off.
@@ -273,7 +270,6 @@ func (c *Client) createVideoCampaignCascade(ctx context.Context, in CampaignInpu
 		StartDateTime:                  pf.startDateTime,
 		EndDateTime:                    pf.endDateTime,
 		biddingFields:                  pf.bidding.fields(),
-		URLCustomParameters:            pf.urlCustomParameters,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -294,9 +290,6 @@ func (c *Client) createVideoCampaignCascade(ctx context.Context, in CampaignInpu
 		return budgetPartial(), fmt.Errorf("google-ads video campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, VIDEO/%s, %s, %s)", campaignID, advertisingChannelSubTypeVideoAction, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
-	if pf.utmCampaignStep != "" {
-		steps = append(steps, pf.utmCampaignStep)
-	}
 
 	res := budgetPartial()
 	res.CampaignID = campaignID

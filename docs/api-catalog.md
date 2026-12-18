@@ -2350,14 +2350,12 @@ BEFORE the first budget mutate, so a refused value cannot strand a paid campaign
 same validation runs on the `adoptExisting` path, so a config is refused identically whether
 it creates or adopts.
 
-**Click tracking (#476), on every channel and with no config field.** Every campaign create
-sets the campaign custom parameter `utmcampaign` to the composed campaign name, query-escaped
-(`LFX | Search Campaign | cncf | …` → `LFX+%7C+Search+Campaign+%7C+cncf+%7C+…`), which the
-account-level tracking template reads as `utm_campaign={_utmcampaign}`. Without it that
-`utm_campaign` came out empty on every LFX campaign. When the escaped name is over Google's
-250-character limit the parameter is left out, the create still goes ahead, and the campaign
-result's steps record `tracking template's utm_campaign left empty: …`. An adopted campaign is
-not changed. The final URLs this service tags — the ad's, on Search each sitelink,
+**Click tracking (#476, #828), on every channel and with no config field.** No campaign create
+sets the campaign custom parameter `utmcampaign` that the account-level tracking template reads
+as `utm_campaign={_utmcampaign}` (#476 set it; #828 removed it): every final URL already carries
+its own `utm_campaign`, which comes first on a click, so the parameter only gave each click a
+second, different `utm_campaign`. The template's key still appears, empty, after the final
+URL's. An adopted campaign is not changed. The final URLs this service tags — the ad's, on Search each sitelink,
 promotion and price-offering destination, and on Performance Max each sitelink destination
 (#461) — carry `utm_source=google` and a per-channel
 `utm_medium`: `paid-search` on Search, `display` on Demand Gen, Display and Video, and `cpc` on
@@ -3717,8 +3715,8 @@ demandGenAdGroups?:             — OPTIONAL several Demand Gen ad groups (#460)
                                   the FIRST group's. Launch flips every group's ads, and logs a
                                   group with fewer `adIds` than `plannedAds` as incomplete.
                                   Every ad in every group carries the same tagged final URL
-                                  (`utm_medium=display`), and the campaign's `utmcampaign` custom
-                                  parameter covers every group (#476).
+                                  (`utm_medium=display`) and its own `utm_campaign`; the campaign
+                                  sets no `utmcampaign` custom parameter (#476, #828).
 performanceMaxCreative?:        — OPTIONAL Performance Max ASSET GROUP (LFXV2-2665). PERFORMANCE MAX
   {marketingImages?: ImageRef[],  ONLY, and REFUSED on every other `channel`. Performance Max has no ad
    squareMarketingImages?:        groups and no ads: this field IS its creative. Omitted, the campaign
@@ -5337,11 +5335,15 @@ pacingLabel: string             — underspending | normal | constrained | overs
   assets, then the asset group with its asset-group links in ONE atomic `googleAds:mutate` —
   Google refuses a non-retail asset group created on its own
 - Duplicate campaign names cause creation failure; retry adds timestamp suffix
-- The account's tracking template reads `utm_campaign` from the campaign custom parameter
-  `utmcampaign` (#476). Its value must be URL-encoded (a raw space or `|` is refused with
-  `ILLEGAL_CHARS`) and at most 250 characters (251 is `TOO_LONG`), and the key is
-  `utmcampaign`, not `_utmcampaign` — the underscore belongs only to the `{_utmcampaign}`
-  reference in the template. Checked with validateOnly on 2026-11-03.
+- The account's tracking template (`{lpurl}?campaignid=…&utm_term={keyword}&utm_campaign={_utmcampaign}&utm_source=google&utm_medium=ppc&utm_id={campaignid}&hsa_…`)
+  appends its parameters after the final URL's query, so every `utm_*` the final URL carries
+  comes first and is what HubSpot reads. The service cannot change the account template. It
+  sets no `utmcampaign` custom parameter (#828), so the template's `utm_campaign` is empty;
+  `utm_source` (`google` on both sides) and `utm_medium` (the channel's, then `ppc`) still
+  appear twice, the final URL's first. If the parameter is ever set again: its value must be
+  URL-encoded (a raw space or `|` is refused with `ILLEGAL_CHARS`) and at most 250 characters
+  (251 is `TOO_LONG`), and the key is `utmcampaign`, not `_utmcampaign`. Checked with
+  validateOnly on 2026-11-03.
 - RSA ads pin top 3 headlines for consistency
 
 ### LinkedIn Ads

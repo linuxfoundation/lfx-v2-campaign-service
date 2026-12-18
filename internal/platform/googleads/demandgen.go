@@ -119,9 +119,6 @@ type demandGenCampaignCreate struct {
 	// absent — blinding the drift detector precisely where it is needed.
 	StartDateTime string `json:"startDateTime,omitempty"`
 	EndDateTime   string `json:"endDateTime,omitempty"`
-	// URLCustomParameters is the utmcampaign custom parameter (#476), from the same
-	// shared preflight as on every sibling payload; see campaignCreate.URLCustomParameters.
-	URLCustomParameters []urlCustomParameter `json:"urlCustomParameters,omitempty"`
 }
 
 // demandGenAdGroupCreate omits the `type` field that the Search path sets to
@@ -341,9 +338,8 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: in.positiveGeoTargetType()},
 		// Resolved by the SHARED preflight, so an invalid window is refused before the
 		// budget mutate on this channel exactly as it is on Search.
-		StartDateTime:       pf.startDateTime,
-		EndDateTime:         pf.endDateTime,
-		URLCustomParameters: pf.urlCustomParameters,
+		StartDateTime: pf.startDateTime,
+		EndDateTime:   pf.endDateTime,
 		// Resolved by the SHARED preflight. The default is maximize clicks, rendering
 		// `targetSpend: {}` — matching the legacy Express implementation's
 		// `target_spend: {}`, which is what serves this channel on app.lfx.dev today.
@@ -384,9 +380,6 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		return budgetPartial(), fmt.Errorf("google-ads demand gen campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, err)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, DEMAND_GEN, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
-	if pf.utmCampaignStep != "" {
-		steps = append(steps, pf.utmCampaignStep)
-	}
 
 	// The campaign-level criteria and sitelink ids (#474), set by the two steps after the
 	// conversion goal and carried on every later partial.
