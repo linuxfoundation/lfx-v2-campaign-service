@@ -292,6 +292,13 @@ app:
     REDDIT_CONVERSIONS_METRICS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the extended Reddit metrics read (#868): the report also requests
+    # reach, frequency, engaged clicks and the video counters (starts, 3-second plays, 25/50/75/100%
+    # completions). Off by default: the fields are from Reddit's public OpenAPI document and have not
+    # been read against a live account. Needs REDDIT_METRICS_ENABLED too.
+    REDDIT_EXTENDED_METRICS_ENABLED:
+      value: "false"
+
     # Opt-in for the Reddit audience read's placement, region, dma and interest
     # dimensions (reddit-ads/audience?dimensions=..., #863: Reddit's PLACEMENT,
     # REGION, DMA and INTEREST report breakdowns). Default OFF: they follow

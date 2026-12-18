@@ -1001,6 +1001,41 @@ type GetCampaignMetricsResponseBody struct {
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// unique users who saw the ad over the window (report field REACH). Unique
+	// users do not add up across report rows, so it is present only when Reddit's
+	// report was a single row for the campaign over the window. ABSENT otherwise,
+	// when Reddit sent null, and on every other channel — never a measured 0.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
+	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Reddit reports it — never derived from impressions and reach. ABSENT
+	// whenever reach would be, and when Reddit's value is not a non-negative
+	// number.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK),
+	// summed over the report rows. ABSENT when any row omitted the value or sent
+	// null, and on every other channel — never a measured 0.
+	EngagedClicks *int64 `form:"engaged_clicks,omitempty" json:"engaged_clicks,omitempty" xml:"engaged_clicks,omitempty"`
+	// Reddit Ads only (#868): times the ad was served and the video began playing
+	// (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.
+	VideoStarted *int64 `form:"video_started,omitempty" json:"video_started,omitempty" xml:"video_started,omitempty"`
+	// Reddit Ads only (#868): times at least 3 seconds of the video were played
+	// (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.
+	VideoWatched3Seconds *int64 `form:"video_watched_3_seconds,omitempty" json:"video_watched_3_seconds,omitempty" xml:"video_watched_3_seconds,omitempty"`
+	// Reddit Ads only (#868): times at least 25% of the video was played
+	// (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched25Percent *int64 `form:"video_watched_25_percent,omitempty" json:"video_watched_25_percent,omitempty" xml:"video_watched_25_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 50% of the video was played
+	// (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched50Percent *int64 `form:"video_watched_50_percent,omitempty" json:"video_watched_50_percent,omitempty" xml:"video_watched_50_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 75% of the video was played
+	// (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched75Percent *int64 `form:"video_watched_75_percent,omitempty" json:"video_watched_75_percent,omitempty" xml:"video_watched_75_percent,omitempty"`
+	// Reddit Ads only (#868): times the whole video was watched
+	// (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched100Percent *int64 `form:"video_watched_100_percent,omitempty" json:"video_watched_100_percent,omitempty" xml:"video_watched_100_percent,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -6845,6 +6880,41 @@ type CampaignMetricsResponseBody struct {
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// unique users who saw the ad over the window (report field REACH). Unique
+	// users do not add up across report rows, so it is present only when Reddit's
+	// report was a single row for the campaign over the window. ABSENT otherwise,
+	// when Reddit sent null, and on every other channel — never a measured 0.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
+	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Reddit reports it — never derived from impressions and reach. ABSENT
+	// whenever reach would be, and when Reddit's value is not a non-negative
+	// number.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK),
+	// summed over the report rows. ABSENT when any row omitted the value or sent
+	// null, and on every other channel — never a measured 0.
+	EngagedClicks *int64 `form:"engaged_clicks,omitempty" json:"engaged_clicks,omitempty" xml:"engaged_clicks,omitempty"`
+	// Reddit Ads only (#868): times the ad was served and the video began playing
+	// (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.
+	VideoStarted *int64 `form:"video_started,omitempty" json:"video_started,omitempty" xml:"video_started,omitempty"`
+	// Reddit Ads only (#868): times at least 3 seconds of the video were played
+	// (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.
+	VideoWatched3Seconds *int64 `form:"video_watched_3_seconds,omitempty" json:"video_watched_3_seconds,omitempty" xml:"video_watched_3_seconds,omitempty"`
+	// Reddit Ads only (#868): times at least 25% of the video was played
+	// (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched25Percent *int64 `form:"video_watched_25_percent,omitempty" json:"video_watched_25_percent,omitempty" xml:"video_watched_25_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 50% of the video was played
+	// (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched50Percent *int64 `form:"video_watched_50_percent,omitempty" json:"video_watched_50_percent,omitempty" xml:"video_watched_50_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 75% of the video was played
+	// (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched75Percent *int64 `form:"video_watched_75_percent,omitempty" json:"video_watched_75_percent,omitempty" xml:"video_watched_75_percent,omitempty"`
+	// Reddit Ads only (#868): times the whole video was watched
+	// (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched100Percent *int64 `form:"video_watched_100_percent,omitempty" json:"video_watched_100_percent,omitempty" xml:"video_watched_100_percent,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -8840,20 +8910,29 @@ func NewGetCampaignResponseBody(res *lfxv2campaignservicebriefs.Campaign) *GetCa
 // "lfx-v2-campaign-service-briefs" service.
 func NewGetCampaignMetricsResponseBody(res *lfxv2campaignservicebriefs.CampaignMetrics) *GetCampaignMetricsResponseBody {
 	body := &GetCampaignMetricsResponseBody{
-		CampaignID:         res.CampaignID,
-		PlatformCampaignID: res.PlatformCampaignID,
-		Window:             res.Window,
-		Impressions:        res.Impressions,
-		Clicks:             res.Clicks,
-		CostMicros:         res.CostMicros,
-		Ctr:                res.Ctr,
-		Conversions:        res.Conversions,
-		ConversionsStatus:  res.ConversionsStatus,
-		ConversionValue:    res.ConversionValue,
-		Roas:               res.Roas,
-		Currency:           res.Currency,
-		Leads:              res.Leads,
-		LeadFormOpens:      res.LeadFormOpens,
+		CampaignID:             res.CampaignID,
+		PlatformCampaignID:     res.PlatformCampaignID,
+		Window:                 res.Window,
+		Impressions:            res.Impressions,
+		Clicks:                 res.Clicks,
+		CostMicros:             res.CostMicros,
+		Ctr:                    res.Ctr,
+		Conversions:            res.Conversions,
+		ConversionsStatus:      res.ConversionsStatus,
+		ConversionValue:        res.ConversionValue,
+		Roas:                   res.Roas,
+		Currency:               res.Currency,
+		Leads:                  res.Leads,
+		LeadFormOpens:          res.LeadFormOpens,
+		Reach:                  res.Reach,
+		Frequency:              res.Frequency,
+		EngagedClicks:          res.EngagedClicks,
+		VideoStarted:           res.VideoStarted,
+		VideoWatched3Seconds:   res.VideoWatched3Seconds,
+		VideoWatched25Percent:  res.VideoWatched25Percent,
+		VideoWatched50Percent:  res.VideoWatched50Percent,
+		VideoWatched75Percent:  res.VideoWatched75Percent,
+		VideoWatched100Percent: res.VideoWatched100Percent,
 	}
 	if res.Email != nil {
 		body.Email = marshalLfxv2campaignservicebriefsEmailMetricsToEmailMetricsResponseBody(res.Email)

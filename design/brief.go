@@ -1152,6 +1152,44 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 		Minimum(0)
 		Example(52)
 	})
+	// Reddit only (#868), behind REDDIT_EXTENDED_METRICS_ENABLED. All OPTIONAL and omitted from
+	// the pinned EMAIL-shaped object example below, which no Reddit response resembles.
+	Attribute("reach", Int64, "Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is \"true\"): unique users who saw the ad over the window (report field REACH). Unique users do not add up across report rows, so it is present only when Reddit's report was a single row for the campaign over the window. ABSENT otherwise, when Reddit sent null, and on every other channel — never a measured 0.", func() {
+		Minimum(0)
+		Example(41000)
+	})
+	Attribute("frequency", Float64, "Reddit Ads only (#868), on the same terms as reach: Reddit's average number of times each user saw the ad over the window (report field FREQUENCY), as Reddit reports it — never derived from impressions and reach. ABSENT whenever reach would be, and when Reddit's value is not a non-negative number.", func() {
+		Minimum(0)
+		Example(2.5)
+	})
+	Attribute("engaged_clicks", Int64, "Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is \"true\"): engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK), summed over the report rows. ABSENT when any row omitted the value or sent null, and on every other channel — never a measured 0.", func() {
+		Minimum(0)
+		Example(120)
+	})
+	Attribute("video_started", Int64, "Reddit Ads only (#868): times the ad was served and the video began playing (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(4000)
+	})
+	Attribute("video_watched_3_seconds", Int64, "Reddit Ads only (#868): times at least 3 seconds of the video were played (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(3100)
+	})
+	Attribute("video_watched_25_percent", Int64, "Reddit Ads only (#868): times at least 25% of the video was played (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(2500)
+	})
+	Attribute("video_watched_50_percent", Int64, "Reddit Ads only (#868): times at least 50% of the video was played (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(2200)
+	})
+	Attribute("video_watched_75_percent", Int64, "Reddit Ads only (#868): times at least 75% of the video was played (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(1500)
+	})
+	Attribute("video_watched_100_percent", Int64, "Reddit Ads only (#868): times the whole video was watched (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.", func() {
+		Minimum(0)
+		Example(500)
+	})
 	Attribute("email", EmailMetrics, "Email-channel counters. Present only for the email channel (HubSpot); absent for every ad platform.")
 	Required("campaign_id", "platform_campaign_id", "window", "impressions", "clicks", "cost_micros", "ctr", "conversions_status")
 	// An EXPLICIT object example, because the attribute-level examples above cannot produce a
