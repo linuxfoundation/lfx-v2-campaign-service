@@ -850,6 +850,17 @@ allowComments?: boolean         — OPTIONAL (#852), sent as the `allow_comments
                                   synchronous **400** "invalid campaign config:
                                   redditConfig.allowComments: ..." before any job exists, re-checked
                                   at dispatch before any Reddit call.
+attributionWindow?: string      — OPTIONAL (#854), objective "conversions" only: "SEVEN_DAY_CLICKS" or
+                                  "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", case-insensitive, sent as the
+                                  campaign's view_through_conversion_type (the ad groups inherit it
+                                  under campaign budget optimization). Omitted =
+                                  SEVEN_DAY_CLICKS_ONE_DAY_VIEW, as before. Reddit does not let it
+                                  change after publish. A value that is not a string, null, blank,
+                                  another value, any other objective, a case variant of the key, or
+                                  the field set while REDDIT_ATTRIBUTION_WINDOW_ENABLED is not "true"
+                                  (either value) is a synchronous **400** "invalid campaign config:
+                                  redditConfig.attributionWindow: ..." before any job exists,
+                                  re-checked at dispatch before any Reddit call.
 gender?: string                 — OPTIONAL (#549 gap 13): "female" | "male", case-insensitive, sent
                                   upper-case as the ad group's targeting.gender. Omit for every gender.
 languages?: string[]            — OPTIONAL (#549 gap 13): ISO 639-1 codes from Reddit's enum (AR CS DA

@@ -60,6 +60,8 @@ var redditUngatedFields = map[string]bool{
 	"subCountryGeoTargets": true,
 	// allowComments (#852) is a setting of the post this service authors for the ad.
 	"allowComments": true,
+	// attributionWindow (#854) is the conversion attribution setting of the campaign itself.
+	"attributionWindow": true,
 }
 
 // TestEveryRedditConfigFieldIsClassifiedForTheMarketingOpsGate fails when a redditConfig field is

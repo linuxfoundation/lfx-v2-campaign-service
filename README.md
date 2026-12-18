@@ -322,6 +322,14 @@ openssl rand -base64 32
   with `postUrl` too, whose existing post is not changed. Not role-gated.
   Comments on a sponsored post are public, so enable it only where someone
   moderates them. The chart sets it to `"false"`.
+- `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.attributionWindow` (#854), sent as a
+  conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`
+  or `SEVEN_DAY_CLICKS_ONE_DAY_VIEW` (the default when omitted). Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  naming the field (either value) is refused with a 400 before any job
+  exists. It is refused with any other objective too. Not role-gated. The
+  chart sets it to `"false"`.
 - `REDDIT_DAILY_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.budgetType` (#549 gap 9): `"daily"` creates the campaign
   with `goal_type` `DAILY_SPEND`, so `budgetUsd` is a per-day cap, and

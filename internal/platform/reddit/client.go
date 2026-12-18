@@ -539,6 +539,13 @@ type CampaignInput struct {
 	// value, or any value on an objective other than conversions, is refused before the first
 	// upstream call (ResolveConversionEvent).
 	ConversionEvent string
+	// AttributionWindow is a CONVERSIONS campaign's view_through_conversion_type (#854): one of
+	// AttributionWindows, case-insensitive. Empty keeps the default, SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
+	// Sent on the campaign only: under campaign budget optimization, which every campaign here
+	// uses, an ad group's value must match the campaign's, and the ad groups send none. Any other
+	// value, or any value on an objective other than conversions, is refused before the first
+	// upstream call (ResolveAttributionWindow). Reddit does not let it change after publish.
+	AttributionWindow string
 	// VideoGoal is the concrete video optimization goal, REQUIRED when the resolved
 	// objective is "video_views". Accepted values: VIDEO_VIEW_6S, VIDEO_VIEW_15S.
 	// Reddit has no bare "VIDEO_VIEWS" optimization goal, so a concrete goal must
@@ -841,6 +848,40 @@ func ResolveConversionEvent(objective, event string) (string, error) {
 	}
 	if objective != "conversions" {
 		return "", fmt.Errorf("conversionEvent is the event a conversions campaign optimizes toward; objective %s takes its own goal, so omit conversionEvent or use objective \"conversions\"", domain.CallerValue(objective))
+	}
+	return canonical, nil
+}
+
+// attributionWindows are the view_through_conversion_type values Reddit documents for a campaign
+// (create-campaign, Ads API v3). The first is the conversions objective's default.
+var attributionWindows = []string{"SEVEN_DAY_CLICKS_ONE_DAY_VIEW", "SEVEN_DAY_CLICKS"}
+
+// AttributionWindows returns the accepted CampaignInput.AttributionWindow values, in a fixed order.
+func AttributionWindows() []string { return slices.Clone(attributionWindows) }
+
+// ResolveAttributionWindow validates an attribution window against the objective it would be
+// created with (resolved like CreateCampaign: empty is the default, conversions) and returns the
+// value to send. An empty window returns "" and no error: the objective's default stands. Its
+// errors are service-authored sentences; a caller value appears only through domain.CallerValue.
+func ResolveAttributionWindow(objective, window string) (string, error) {
+	window = strings.TrimSpace(window)
+	if window == "" {
+		return "", nil
+	}
+	if objective == "" {
+		objective = defaultRedditObjective
+	}
+	canonical := strings.ToUpper(window)
+	if !slices.Contains(attributionWindows, canonical) {
+		return "", fmt.Errorf("attributionWindow %s is not one of %s", domain.CallerValue(window), strings.Join(attributionWindows, ", "))
+	}
+	// Matched exactly, as ResolveConversionEvent does, so an unknown objective is refused in the
+	// objective check's own words.
+	if _, known := redditObjectiveParams[objective]; !known {
+		return "", fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
+	}
+	if objective != "conversions" {
+		return "", fmt.Errorf("attributionWindow is the conversion attribution window of a conversions campaign; objective %s counts no conversions, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
 	}
 	return canonical, nil
 }
@@ -2082,6 +2123,15 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		optimizationGoal = event
 	}
 
+	// The attribution window replaces the conversions objective's default on the campaign.
+	// Validated before any mutating call, so a wrong window orphans nothing.
+	viewThroughConversionType := objParams.viewThroughConversionType
+	if window, err := ResolveAttributionWindow(objective, in.AttributionWindow); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	} else if window != "" {
+		viewThroughConversionType = window
+	}
+
 	// The manual bid, validated before any mutating call: only a CPC objective can carry it,
 	// and the amount must be whole micro-units.
 	bidStrategy := "BIDLESS"
@@ -2577,8 +2627,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"start_time":                      effectiveStart,
 		"end_time":                        campaignEndTime,
 	}
-	if objParams.viewThroughConversionType != "" {
-		campaignData["view_through_conversion_type"] = objParams.viewThroughConversionType
+	if viewThroughConversionType != "" {
+		campaignData["view_through_conversion_type"] = viewThroughConversionType
 	}
 	// A conversion campaign carries the conversion pixel it optimizes toward.
 	if conversionPixelID != "" {
