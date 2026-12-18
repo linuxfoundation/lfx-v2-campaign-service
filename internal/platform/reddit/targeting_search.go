@@ -45,7 +45,8 @@ const (
 	TargetingSearchLocation = "location"
 	TargetingSearchInterest = "interest"
 
-	// MaxTargetingQueryLen bounds the trimmed query, in characters.
+	// MaxTargetingQueryLen bounds the trimmed query, in characters. The design declares no length
+	// on the raw query (Goa would count the padding), so this is the only bound.
 	MaxTargetingQueryLen = 100
 	// DefaultTargetingSearchLimit and MaxTargetingSearchLimit bound the options one search returns.
 	DefaultTargetingSearchLimit = 25
@@ -78,8 +79,9 @@ var (
 
 	// ErrTargetingListMalformed marks a 2xx geolocation or interest list this client cannot
 	// believe: a duplicated key, a missing data list, an unusable or repeated id, a name that is
-	// blank, too long or holds a non-printable character, a location outside the country asked
-	// for, or an item bound overrun. Upstream text never appears in it.
+	// blank, too long or holds a control character, a location outside the country asked for, a
+	// geolocation next page that changes the filters, or an item bound overrun. Upstream text
+	// never appears in it.
 	ErrTargetingListMalformed = errors.New("reddit: targeting list could not be confirmed")
 
 	// interestIDRe is an interest id: letters, digits and underscores, as "animals_v2".
@@ -105,10 +107,15 @@ type TargetingSearch struct {
 }
 
 // NormalizeTargetingSearch checks and normalizes a search. The service layer and the dispatcher
-// share it, so they cannot disagree on what reaches Reddit. country and query are nil when absent;
-// limit 0 is the default.
-func NormalizeTargetingSearch(kind string, country, query *string, limit int) (TargetingSearch, error) {
-	out := TargetingSearch{Kind: kind, Limit: limit}
+// share it, so they cannot disagree on what reaches Reddit. country, query and limit are nil when
+// absent; a nil limit is DefaultTargetingSearchLimit, and an explicit one must be in range (0
+// included: it is refused, never read as the default). The query's length is counted after
+// trimming.
+func NormalizeTargetingSearch(kind string, country, query *string, limit *int) (TargetingSearch, error) {
+	out := TargetingSearch{Kind: kind, Limit: DefaultTargetingSearchLimit}
+	if limit != nil {
+		out.Limit = *limit
+	}
 	switch kind {
 	case TargetingSearchLocation:
 		if country == nil {
@@ -139,9 +146,6 @@ func NormalizeTargetingSearch(kind string, country, query *string, limit int) (T
 			return TargetingSearch{}, fmt.Errorf("%w: query holds a control character", ErrTargetingSearchInvalid)
 		}
 		out.Query = q
-	}
-	if out.Limit == 0 {
-		out.Limit = DefaultTargetingSearchLimit
 	}
 	if out.Limit < 1 || out.Limit > MaxTargetingSearchLimit {
 		return TargetingSearch{}, fmt.Errorf("%w: limit must be 1-%d", ErrTargetingSearchInvalid, MaxTargetingSearchLimit)
@@ -211,13 +215,44 @@ func geolocationKind(id string) (kind, country string) {
 	return kind, country
 }
 
-// validTargetingText reports whether s (already trimmed) can be shown as a label: valid UTF-8, at
-// most maxTargetingNameRunes characters, every one printable.
+// validTargetingText reports whether s, the raw value Reddit sent (before trimming, so a control
+// character in the padding is still seen), can be shown as a label: valid UTF-8, at most
+// maxTargetingNameRunes characters, and no control character. Only controls are refused: a
+// no-break space, a zero-width joiner or a soft hyphen is ordinary text in a place name, and
+// refusing it would fail a whole country listing or the whole interest list.
 func validTargetingText(s string) bool {
 	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > maxTargetingNameRunes {
 		return false
 	}
-	return strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) < 0
+	return strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+// geolocationNextPageCheck returns a check for each geolocation next page: it must keep exactly the
+// country and cities_search of the first request and carry no postal_code, so a next_url cannot
+// widen or redirect the read. A drifted page fails with fixed text; the URL and query, which carry
+// the operator's text, are never quoted.
+func geolocationNextPageCheck(country, citiesSearch string) func(next string) error {
+	return func(next string) error {
+		_, rawQuery, _ := strings.Cut(next, "?")
+		q, err := url.ParseQuery(rawQuery)
+		if err != nil {
+			return fmt.Errorf("%w: a next page's query does not parse", ErrTargetingListMalformed)
+		}
+		sameOne := func(key, want string) bool {
+			vals, present := q[key]
+			if want == "" {
+				return !present
+			}
+			return len(vals) == 1 && vals[0] == want
+		}
+		if !sameOne("country", country) || !sameOne("cities_search", citiesSearch) {
+			return fmt.Errorf("%w: a next page changes the search filters", ErrTargetingListMalformed)
+		}
+		if _, present := q["postal_code"]; present {
+			return fmt.Errorf("%w: a next page asks for postal codes", ErrTargetingListMalformed)
+		}
+		return nil
+	}
 }
 
 // decodeTargetingPage decodes one list page into out, refusing a body identityjson rejects (a
@@ -235,10 +270,12 @@ func decodeTargetingPage(resp *apiResponse, out any, page int) error {
 // ListGeolocations lists the geolocations Reddit offers in country (an uppercased ISO code), with
 // cities_search=citiesSearch when it is not empty. postal_code is never sent. A postal-code entry
 // (one with postal_code set, or a postal-shaped id) is dropped and counted in dropped. Every other
-// entry must be believable — a country, region, DMA or city id of country, a printable name and
-// region, a country consistent with the id, an id not seen before — or the read fails with
-// ErrTargetingListMalformed and returns nothing. A walk still paging at the cap returns what it
-// read with truncated true. The query is the operator's text and never appears in an error:
+// entry must be believable — a country, region, DMA or city id of country, a name and region with
+// no control character (checked raw, before trimming), a country consistent with the id, an id
+// not seen before — or the read fails with ErrTargetingListMalformed and returns nothing. Every
+// next page must keep the same country and cities_search and carry no postal_code
+// (geolocationNextPageCheck). A walk still paging at the cap returns what it read with truncated
+// true. The query is the operator's text and never appears in an error:
 // a failed cities_search read returns a citiesSearchError, whose text is fixed.
 func (c *Client) ListGeolocations(ctx context.Context, country, citiesSearch string) (rows []Geolocation, truncated bool, dropped int, err error) {
 	if !geoCodeRE.MatchString(country) || !iso3166Alpha2[country] {
@@ -251,7 +288,8 @@ func (c *Client) ListGeolocations(ctx context.Context, country, citiesSearch str
 	}
 	out := make([]Geolocation, 0)
 	seen := map[string]struct{}{}
-	werr := c.walkPagesCapped(ctx, http.MethodGet, "/targeting/geolocations?"+q.Encode(), nil, targetingLookupMaxPages, errTargetingLookupPageCap,
+	werr := c.walkPagesChecked(ctx, http.MethodGet, "/targeting/geolocations?"+q.Encode(), nil, targetingLookupMaxPages, errTargetingLookupPageCap,
+		geolocationNextPageCheck(country, citiesSearch),
 		func(page int, resp *apiResponse) error {
 			var els []geolocationElement
 			if err := decodeTargetingPage(resp, &els, page); err != nil {
@@ -272,9 +310,12 @@ func (c *Client) ListGeolocations(ctx context.Context, country, citiesSearch str
 				if ec := strings.TrimSpace(e.Country); ec != "" && ec != country {
 					return fmt.Errorf("%w: page %d: a geolocation names another country", ErrTargetingListMalformed, page)
 				}
+				if !validTargetingText(e.Name) || !validTargetingText(e.Region) {
+					return fmt.Errorf("%w: page %d: a geolocation has an unusable name or region", ErrTargetingListMalformed, page)
+				}
 				name := strings.TrimSpace(e.Name)
 				region := strings.TrimSpace(e.Region)
-				if name == "" || !validTargetingText(name) || !validTargetingText(region) {
+				if name == "" {
 					return fmt.Errorf("%w: page %d: a geolocation has an unusable name or region", ErrTargetingListMalformed, page)
 				}
 				if e.DMA != nil && (*e.DMA < 1 || *e.DMA > maxDMACode) {
@@ -327,7 +368,8 @@ func (e *citiesSearchError) Unwrap() error { return e.err }
 
 // ListInterests lists every interest Reddit offers, in Reddit's order. Every entry must be
 // believable — an id of letters, digits and underscores, at most 64 characters, not seen before
-// (ignoring case), and a printable non-blank name — or the read fails with
+// (ignoring case), and a non-blank name with no control character, checked raw before trimming —
+// or the read fails with
 // ErrTargetingListMalformed and returns nothing. Unlike ListGeolocations, a walk still paging at
 // the cap is an error: the list is cached, and a cut list would hide interests for the whole TTL.
 func (c *Client) ListInterests(ctx context.Context) ([]Interest, error) {
@@ -348,7 +390,7 @@ func (c *Client) ListInterests(ctx context.Context) ([]Interest, error) {
 					return fmt.Errorf("%w: page %d: the same interest was listed twice", ErrTargetingListMalformed, page)
 				}
 				name := strings.TrimSpace(e.Name)
-				if name == "" || !validTargetingText(name) {
+				if name == "" || !validTargetingText(e.Name) {
 					return fmt.Errorf("%w: page %d: an interest has an unusable name", ErrTargetingListMalformed, page)
 				}
 				if len(out) >= maxInterestItems {

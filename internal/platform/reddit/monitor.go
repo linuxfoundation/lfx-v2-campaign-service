@@ -239,6 +239,14 @@ func (c *Client) walkPages(ctx context.Context, method, path string, body any, v
 // the caller's. Account discovery (accounts.go) walks with its own, smaller caps; the monitor
 // reads keep monitorMaxPages through walkPages above, unchanged.
 func (c *Client) walkPagesCapped(ctx context.Context, method, path string, body any, maxPages int, capErr error, visit func(page int, resp *apiResponse) error) error {
+	return c.walkPagesChecked(ctx, method, path, body, maxPages, capErr, nil, visit)
+}
+
+// walkPagesChecked is walkPagesCapped with an optional checkNext, run on each next page's path
+// (relative to the API base, query included) before it is followed; its error ends the walk
+// as-is. The targeting search (targeting_search.go) uses it to keep a next_url from changing the
+// filters of the read it continues.
+func (c *Client) walkPagesChecked(ctx context.Context, method, path string, body any, maxPages int, capErr error, checkNext func(next string) error, visit func(page int, resp *apiResponse) error) error {
 	seen := map[string]struct{}{path: {}}
 	for page := 1; ; page++ {
 		resp, err := c.request(ctx, method, path, body)
@@ -260,6 +268,11 @@ func (c *Client) walkPagesCapped(ctx context.Context, method, path string, body 
 		}
 		if _, dup := seen[next]; dup {
 			return fmt.Errorf("page %d: pagination repeated an earlier page", page)
+		}
+		if checkNext != nil {
+			if err := checkNext(next); err != nil {
+				return err
+			}
 		}
 		seen[next] = struct{}{}
 		path = next

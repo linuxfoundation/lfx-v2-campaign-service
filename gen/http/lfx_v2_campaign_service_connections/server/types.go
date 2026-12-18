@@ -1035,8 +1035,10 @@ type SearchRedditAdsTargetingResponseBody struct {
 	Options []*RedditAdsTargetingOptionResponseBody `form:"options" json:"options" xml:"options"`
 	// How many options are in `options`
 	OptionCount int `form:"option_count" json:"option_count" xml:"option_count"`
-	// True when more options matched than `limit` (or Reddit still had more
-	// pages); narrow the query
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
 }
 
@@ -18736,7 +18738,7 @@ func NewListRedditAdsPixelsPayload(projectID string, bearerToken *string) *lfxv2
 // NewSearchRedditAdsTargetingPayload builds a
 // lfx-v2-campaign-service-connections service search-reddit-ads-targeting
 // endpoint payload.
-func NewSearchRedditAdsTargetingPayload(projectID string, type_ string, country *string, query *string, limit int, bearerToken *string) *lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload {
+func NewSearchRedditAdsTargetingPayload(projectID string, type_ string, country *string, query *string, limit *int, bearerToken *string) *lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload {
 	v := &lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload{}
 	v.ProjectID = projectID
 	v.Type = type_

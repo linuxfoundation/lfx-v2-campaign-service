@@ -1035,8 +1035,10 @@ type SearchRedditAdsTargetingResponseBody struct {
 	Options []*RedditAdsTargetingOptionResponseBody `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
 	// How many options are in `options`
 	OptionCount *int `form:"option_count,omitempty" json:"option_count,omitempty" xml:"option_count,omitempty"`
-	// True when more options matched than `limit` (or Reddit still had more
-	// pages); narrow the query
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
 }
 

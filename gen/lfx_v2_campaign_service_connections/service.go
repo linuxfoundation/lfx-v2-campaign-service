@@ -358,20 +358,25 @@ type Service interface {
 	// only country, whose regions, DMAs and country entry are kept when their name
 	// contains the query, ignoring case (Reddit has no region-name search), merged
 	// and de-duplicated by id; with no query, the country's listing. postal_code
-	// is never sent and postal-code entries are never returned. type=interest
-	// reads GET /targeting/interests (list_interests), the same for every ad
-	// account, once per 10 minutes per replica, and keeps the interests whose name
-	// contains the query, ignoring case. The answer is Reddit's own taxonomy and
-	// names nothing any ad account holds, so like search-meta-targeting-options it
-	// is gated on campaign_manager of {project_id}, and credentials resolve as for
-	// a create (the project's own Reddit connection, or the LF system account). An
-	// answer this service cannot believe (a duplicated key, no data list, an
-	// unusable or repeated id, a name with control characters, a location outside
-	// the country asked for) is 503 with nothing partial. Off (400 not supported)
-	// unless REDDIT_TARGETING_LOOKUP_ENABLED is "true": the read is built from
-	// Reddit's public OpenAPI document and has not been exercised against a live
-	// ad account. The query is never logged or echoed. A pure read: nothing is
-	// persisted.
+	// is never sent and postal-code entries are never returned. Each read follows
+	// Reddit's pagination (a next page must keep the same country and
+	// cities_search) for at most 10 pages; a location read still paging there
+	// returns what it read with `truncated` set. type=interest reads GET
+	// /targeting/interests (list_interests), the same for every ad account, once
+	// per 10 minutes per replica, and keeps the interests whose name contains the
+	// query, ignoring case; an interest list still paging at the 10-page cap fails
+	// the read (503), because a cut list would be cached. The answer is Reddit's
+	// own taxonomy and names nothing any ad account holds, so like
+	// search-meta-targeting-options it is gated on campaign_manager of
+	// {project_id}, and credentials resolve as for a create (the project's own
+	// Reddit connection, or the LF system account). An answer this service cannot
+	// believe (a duplicated key, no data list, an unusable or repeated id, a name
+	// with control characters, a location outside the country asked for, a next
+	// page that changes the filters) is 503 with nothing partial. Off (400 not
+	// supported) unless REDDIT_TARGETING_LOOKUP_ENABLED is "true": the read is
+	// built from Reddit's public OpenAPI document and has not been exercised
+	// against a live ad account. The query is never logged or echoed. A pure read:
+	// nothing is persisted.
 	SearchRedditAdsTargeting(context.Context, *SearchRedditAdsTargetingPayload) (res *RedditAdsTargetingOptions, err error)
 	// List the custom audiences on the X ad account an X create for this project
 	// uses, live from X Ads API v12 GET accounts/:account_id/custom_audiences
@@ -4039,8 +4044,10 @@ type RedditAdsTargetingOptions struct {
 	Options []*RedditAdsTargetingOption
 	// How many options are in `options`
 	OptionCount int
-	// True when more options matched than `limit` (or Reddit still had more
-	// pages); narrow the query
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
 	Truncated bool
 }
 
@@ -4214,8 +4221,8 @@ type SearchRedditAdsTargetingPayload struct {
 	// characters after trimming, no control characters. A location query is two
 	// Reddit calls on a shared rate limit, so callers should debounce keystrokes.
 	Query *string
-	// Most options to return (1-100).
-	Limit int
+	// Most options to return (1-100). Defaults to 25 when omitted.
+	Limit *int
 }
 
 // SetCredentialGoogleAdsPayload is the payload type of the

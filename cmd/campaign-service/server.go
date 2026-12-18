@@ -157,6 +157,11 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.ListGoogleAdsAudiences = refuseEmptyQueryParam("q", connServer.ListGoogleAdsAudiences)
 	// The same for the Meta custom-audience picker (#550).
 	connServer.ListMetaCustomAudiences = refuseEmptyQueryParam("q", connServer.ListMetaCustomAudiences)
+	// And for the Reddit targeting search (#870): `?query=`, `?country=` and `?limit=` would
+	// otherwise decode as omitted (an unfiltered listing, a country-less search, the default limit).
+	for _, name := range []string{"query", "country", "limit"} {
+		connServer.SearchRedditAdsTargeting = refuseEmptyQueryParam(name, connServer.SearchRedditAdsTargeting)
+	}
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

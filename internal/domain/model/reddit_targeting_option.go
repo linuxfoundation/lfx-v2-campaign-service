@@ -5,12 +5,13 @@ package model
 
 // RedditTargetingQuery is a Reddit targeting search (#870): the kind (location or interest), the
 // country a location search is in, the text to match against names ("" for none) and the most
-// options to return. Country and Query are nil when the caller sent none.
+// options to return. Country, Query and Limit are nil when the caller sent none; a nil Limit is the
+// default (reddit.DefaultTargetingSearchLimit).
 type RedditTargetingQuery struct {
 	Kind    string
 	Country *string
 	Query   *string
-	Limit   int
+	Limit   *int
 }
 
 // RedditTargetingOption is one option a Reddit targeting search matched. ID is exactly what the

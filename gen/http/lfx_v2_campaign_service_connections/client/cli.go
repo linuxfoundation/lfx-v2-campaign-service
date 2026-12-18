@@ -2193,7 +2193,7 @@ func BuildListRedditAdsPixelsPayload(lfxV2CampaignServiceConnectionsListRedditAd
 // BuildSearchRedditAdsTargetingPayload builds the payload for the
 // lfx-v2-campaign-service-connections search-reddit-ads-targeting endpoint
 // from CLI flags.
-func BuildSearchRedditAdsTargetingPayload(lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken *string) (*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload, error) {
+func BuildSearchRedditAdsTargetingPayload(lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken *string) (*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload, error) {
 	var err error
 	var projectID string
 	{
@@ -2230,33 +2230,30 @@ func BuildSearchRedditAdsTargetingPayload(lfxV2CampaignServiceConnectionsSearchR
 		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery != nil {
 			query = lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery
 			err = goa.MergeErrors(err, goa.ValidatePattern("query", *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
-			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery) < 1 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery), 1, true))
-			}
-			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery) > 100 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery), 100, false))
-			}
 			if err != nil {
 				return nil, err
 			}
 		}
 	}
-	var limit int
+	var limit *int
 	{
-		var v int64
-		v, err = strconv.ParseInt(lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit, 10, strconv.IntSize)
-		limit = int(v)
-		if err != nil {
-			return nil, fmt.Errorf("invalid value for limit, must be INT")
-		}
-		if limit < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("limit", limit, 1, true))
-		}
-		if limit > 100 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("limit", limit, 100, false))
-		}
-		if err != nil {
-			return nil, err
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit, 10, strconv.IntSize)
+			val := int(v)
+			limit = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for limit, must be INT")
+			}
+			if val < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", val, 1, true))
+			}
+			if val > 100 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", val, 100, false))
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	var bearerToken *string

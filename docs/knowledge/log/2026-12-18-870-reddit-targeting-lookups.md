@@ -13,3 +13,12 @@ until `REDDIT_TARGETING_LOOKUP_ENABLED` (chart `"false"`) is turned on after a l
 
 **Fix** — a failed `cities_search` read no longer quotes the request path (and with it the
 operator's query) in its error, so the query stays out of the upstream-failure log line.
+
+**Fix** — review round: `truncated` from the 10-page cap is documented as location-only (an
+interest list still paging there is a 503); Reddit names and regions are refused only for control
+characters, checked before trimming; a geolocation next page must keep `country` and
+`cities_search` and add no `postal_code`; an explicitly empty `query`, `country` or `limit` is a
+400; the query's 1-100 characters and the default limit of 25 are applied after decoding, so a
+padded query is accepted and an explicit `limit=0` is still refused; concurrent interest-cache
+misses share one Reddit walk; the flag is checked before any backend is resolved; and the 10/20
+second deadline is documented as the whole search's budget.

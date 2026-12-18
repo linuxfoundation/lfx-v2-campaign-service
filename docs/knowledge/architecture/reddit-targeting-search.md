@@ -19,10 +19,15 @@ sibling of `search-meta-targeting-options` and LinkedIn's targeting typeahead.
 * `country` — ISO 3166-1 alpha-2, any case; required for `location`, refused for `interest`.
 * `query` — optional; 1-100 characters after trimming, no control characters; matched against
   names ignoring case.
-* `limit` — 1-100, default 25.
+* `limit` — 1-100, 25 when omitted. The design declares no `Default()` (Goa would make the field
+  a non-pointer), and no length on `query` (Goa would count the padding): the service applies both.
 
-A bad parameter is a 400 before any credential is resolved or Reddit is called. The rules live
-once, in `reddit.NormalizeTargetingSearch`, which the service and the dispatcher both apply.
+An explicitly empty `query=`, `country=` or `limit=` is a 400 like a blank value
+(`refuseEmptyQueryParam` in `cmd/campaign-service/server.go`); the generated decoder alone reads it
+as omitted. A bad parameter is a 400 before any credential is resolved or Reddit is called. The
+rules live once, in `reddit.NormalizeTargetingSearch`, which the service and the dispatcher both
+apply; the query's 1-100 characters are counted after trimming, and an explicit limit of 0 is
+refused, never read as the default.
 
 ## Upstream calls
 
@@ -38,30 +43,47 @@ are de-duplicated by id. `postal_code` is never sent, and an entry with `postal_
 postal-shaped id (`US-90210`) is dropped. The interest list is not scoped to an ad account, so it
 is one cache entry for every caller, kept for 10 minutes after a successful read (a failed read is
 not cached), and filtered and sorted (name ignoring case, then id) locally. The cache sits after
-credential resolution, so a project with no usable connection is still refused.
+credential resolution, so a project with no usable connection is still refused. Concurrent misses
+share one walk (`singleflight`, rechecking the cache first); the walk runs detached from the
+starting caller's cancellation with its own 10-second bound, a caller whose deadline passes stops
+waiting, and only the caller that performed the walk counts as an upstream call.
+
+Each read follows `pagination.next_url` for at most 10 pages. A geolocation next page must keep the
+first request's `country` and `cities_search` exactly and carry no `postal_code`, or the read fails
+(`ErrTargetingListMalformed`, fixed text). A geolocation read still paging at the cap returns what
+it read with `truncated` set; an interest list still paging there fails the read (503), because a
+cut list would be cached for 10 minutes.
 
 ## Answer
 
 `type`, `options` (`id`, `name`; for locations also `kind` — `country`, `region`, `dma` or
 `city`, read from the id's shape with `subcountry_geo.go`'s patterns — `country`, and Reddit's
 optional `region` and `dma`), `option_count` and `truncated` (more matched than `limit`, or a
-geolocation read still paging at its 10-page cap).
+geolocation read still paging at its 10-page cap; never for interests).
 
 ## Trust boundary
 
 Every Reddit body is checked with `identityjson` (a duplicated key is refused, not resolved
 last-wins). An id that is not a country, region, DMA or city id of the country asked for (or, for
-interests, 1-64 letters, digits and underscores), a repeated id, a blank name, one over 200
-characters or with a non-printable character, a `country` field that disagrees with the id, or a
+interests, 1-64 letters, digits and underscores), a repeated id, a blank name, a name or region
+over 200 characters or holding a control character (checked on Reddit's raw value, before
+trimming; other format characters such as a no-break space or a soft hyphen are ordinary text),
+a geolocation next page that changes the filters, a `country` field that disagrees with the id, or a
 DMA outside 1-999 fails the whole read with `ErrTargetingListMalformed`: a 503 with nothing
 partial and no Reddit text. The query is never logged or echoed: the cities_search request path
 carries it, so a failed cities read returns an error with fixed text that still unwraps to the
 client error for classification.
 
+## Budget
+
+One deadline covers the whole search, credential resolution and every Reddit read included: 10
+seconds, or 20 for a location search with a query (two reads in sequence).
+
 ## Gate and authorization
 
 Off (400 "targeting search is not supported for this platform") unless
-`REDDIT_TARGETING_LOOKUP_ENABLED` is exactly `"true"`; the chart sets `"false"` until a live read
+`REDDIT_TARGETING_LOOKUP_ENABLED` is exactly `"true"`, checked by the service before any backend is
+resolved and again by the dispatcher; the chart sets `"false"` until a live read
 confirms the shapes, which come from Reddit's public v3 OpenAPI document. The answer is Reddit's own
 taxonomy, the same for every token, so like the Meta targeting search the route is in the gateway's
 `project-api` rule (`campaign_manager`), not `marketing-ops-api`, and credentials resolve as for a

@@ -60,6 +60,7 @@ func (f *redditTargetingFixture) seen() []string {
 }
 
 func sp(s string) *string { return &s }
+func ip(n int) *int       { return &n }
 
 func optionIDs(res *model.RedditTargetingOptions) string {
 	ids := make([]string, 0, len(res.Options))
@@ -83,7 +84,7 @@ func TestReddit_SearchTargeting_RefusedBeforeAnyCall(t *testing.T) {
 		{"location without country", "true", model.RedditTargetingQuery{Kind: "location"}, domain.ErrTargetingQueryInvalid},
 		{"interest with country", "true", model.RedditTargetingQuery{Kind: "interest", Country: sp("US")}, domain.ErrTargetingQueryInvalid},
 		{"blank query", "true", model.RedditTargetingQuery{Kind: "interest", Query: sp(" ")}, domain.ErrTargetingQueryInvalid},
-		{"limit over the cap", "true", model.RedditTargetingQuery{Kind: "interest", Limit: 101}, domain.ErrTargetingQueryInvalid},
+		{"limit over the cap", "true", model.RedditTargetingQuery{Kind: "interest", Limit: ip(101)}, domain.ErrTargetingQueryInvalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvRedditTargetingLookupEnabled, tc.flag)
@@ -157,7 +158,7 @@ func TestReddit_SearchTargeting_LocationWithoutQueryIsOneRead(t *testing.T) {
 		return `{"data":[{"id":"CA","name":"Canada"},{"id":"CA-ON","name":"Ontario"},{"id":"CA:6167865","name":"Toronto, Ontario, Canada"}]}`
 	})
 	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
-		model.RedditTargetingQuery{Kind: "location", Country: sp("CA"), Limit: 2})
+		model.RedditTargetingQuery{Kind: "location", Country: sp("CA"), Limit: ip(2)})
 	if err != nil || !called || optionIDs(res) != "[CA CA-ON]" || !res.Truncated {
 		t.Fatalf("(%v, %v, %v)", res, called, err)
 	}
@@ -189,7 +190,7 @@ func TestReddit_SearchTargeting_InterestListIsCached(t *testing.T) {
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	f.d.interestCache().now = func() time.Time { return now }
 
-	search := func(q *string, limit int) (*model.RedditTargetingOptions, bool) {
+	search := func(q *string, limit *int) (*model.RedditTargetingOptions, bool) {
 		t.Helper()
 		res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds,
 			model.RedditTargetingQuery{Kind: "interest", Query: q, Limit: limit})
@@ -198,11 +199,11 @@ func TestReddit_SearchTargeting_InterestListIsCached(t *testing.T) {
 		}
 		return res, called
 	}
-	res, called := search(sp("TECH"), 0)
+	res, called := search(sp("TECH"), nil)
 	if !called || optionIDs(res) != "[biotech_v1 technology_v3]" || res.Truncated || res.Options[0].Kind != "" {
 		t.Fatalf("first search: called=%v %+v", called, res)
 	}
-	res, called = search(nil, 2)
+	res, called = search(nil, ip(2))
 	if called || optionIDs(res) != "[animals_v2 biotech_v1]" || !res.Truncated {
 		t.Fatalf("cached search: called=%v %+v", called, res)
 	}
@@ -210,7 +211,7 @@ func TestReddit_SearchTargeting_InterestListIsCached(t *testing.T) {
 		t.Fatalf("requests = %d within the TTL, want 1", n)
 	}
 	now = now.Add(redditInterestTTL)
-	if _, called = search(sp("anim"), 0); !called || len(f.seen()) != 2 {
+	if _, called = search(sp("anim"), nil); !called || len(f.seen()) != 2 {
 		t.Fatalf("after the TTL: called=%v requests=%d, want a fresh read", called, len(f.seen()))
 	}
 }
@@ -229,6 +230,70 @@ func TestReddit_SearchTargeting_FailedInterestReadIsNotCached(t *testing.T) {
 	res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q)
 	if err != nil || !called || optionIDs(res) != "[animals_v2]" {
 		t.Fatalf("(%v, %v, %v)", res, called, err)
+	}
+}
+
+// Concurrent cache misses share one GET /targeting/interests walk: every caller gets the list, and
+// only the caller that performed the walk reports called. A caller whose ctx ends stops waiting
+// without failing the shared walk for the others.
+func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	release := make(chan struct{})
+	f := newRedditTargetingFixture(t, func(string) string {
+		<-release
+		return `{"data":[{"id":"animals_v2","name":"Animals"}]}`
+	})
+	q := model.RedditTargetingQuery{Kind: "interest"}
+
+	// The first caller starts the walk, then gives up while it is still in flight.
+	firstCtx, cancelFirst := context.WithCancel(context.Background())
+	firstDone := make(chan error, 1)
+	go func() {
+		_, _, err := f.d.SearchRedditTargeting(firstCtx, "cncf", model.ProviderRedditAds, q)
+		firstDone <- err
+	}()
+	for deadline := time.Now().Add(5 * time.Second); len(f.seen()) == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the walk never started")
+		}
+	}
+
+	const waiters = 8
+	var wg sync.WaitGroup
+	var calledCount atomic.Int32
+	errs := make(chan error, waiters)
+	for range waiters {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			res, called, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q)
+			if called {
+				calledCount.Add(1)
+			}
+			if err == nil && optionIDs(res) != "[animals_v2]" {
+				err = fmt.Errorf("options = %s", optionIDs(res))
+			}
+			errs <- err
+		}()
+	}
+	time.Sleep(50 * time.Millisecond) // let the waiters join the in-flight walk
+	cancelFirst()
+	if err := <-firstDone; !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled caller: err = %v, want context.Canceled", err)
+	}
+	close(release)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("waiter: %v", err)
+		}
+	}
+	if hits := f.seen(); len(hits) != 1 {
+		t.Fatalf("requests = %v, want one shared walk", hits)
+	}
+	if n := calledCount.Load(); n != 0 {
+		t.Errorf("%d waiter(s) reported called; only the caller that performed the walk may", n)
 	}
 }
 

@@ -11852,7 +11852,9 @@ func EncodeSearchRedditAdsTargetingRequest(encoder func(*http.Request) goahttp.E
 		if p.Query != nil {
 			values.Add("query", *p.Query)
 		}
-		values.Add("limit", strconv.Itoa(p.Limit))
+		if p.Limit != nil {
+			values.Add("limit", strconv.Itoa(*p.Limit))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}

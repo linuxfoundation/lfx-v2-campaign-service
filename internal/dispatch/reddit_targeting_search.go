@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -41,8 +42,9 @@ func redditTargetingLookupEnabled() bool {
 // a second with cities_search=<query> (Reddit has no region-name search, so regions and DMAs are
 // matched from the listing here). An interest search reads GET /targeting/interests once per
 // redditInterestTTL and filters locally; the cache sits AFTER resolution, so a project that can
-// reach no credential still gets its refusal. called is false for the deployment gate, a local
-// refusal and a cache hit. The query is the operator's free text and is never logged.
+// reach no credential still gets its refusal, and concurrent misses share one walk
+// (redditInterests). called is false for the deployment gate, a local refusal, a cache hit and a
+// caller that only waited on another caller's walk. The query is the operator's free text and is never logged.
 func (d *RedditDispatcher) SearchRedditTargeting(ctx context.Context, projectID string, platform model.Provider, q model.RedditTargetingQuery) (_ *model.RedditTargetingOptions, called bool, _ error) {
 	if !redditTargetingLookupEnabled() {
 		return nil, false, fmt.Errorf("the reddit targeting search is disabled (%s is not \"true\") until the shape is exercised against a live ad account: %w",
@@ -57,16 +59,12 @@ func (d *RedditDispatcher) SearchRedditTargeting(ctx context.Context, projectID 
 		return nil, false, err
 	}
 	if search.Kind == reddit.TargetingSearchInterest {
-		rows, ok := d.interestCache().get()
-		if !ok {
-			called = true
-			if rows, err = client.ListInterests(ctx); err != nil {
-				return nil, true, err
-			}
-			d.interestCache().put(rows)
+		rows, fetched, err := d.redditInterests(ctx, client)
+		if err != nil {
+			return nil, fetched, err
 		}
 		out, truncated := filterRedditInterests(rows, search.Query, search.Limit)
-		return &model.RedditTargetingOptions{Options: out, Truncated: truncated}, called, nil
+		return &model.RedditTargetingOptions{Options: out, Truncated: truncated}, fetched, nil
 	}
 
 	listing, listingCut, dropped, err := client.ListGeolocations(ctx, search.Country, "")
@@ -189,6 +187,60 @@ func (c *redditInterestCache) put(rows []reddit.Interest) {
 		c.rows = []reddit.Interest{}
 	}
 	c.expires = c.now().Add(redditInterestTTL)
+}
+
+// redditInterestFetchTimeout bounds one shared interest walk. It equals the service's per-search
+// budget for an interest search (redditTargetingCallTimeout), because the walk runs detached from
+// the caller that started it (see redditInterests) and so needs a bound of its own.
+const redditInterestFetchTimeout = 10 * time.Second
+
+// redditInterestsFlightKey is the one singleflight key: the interest list is the same for everyone.
+const redditInterestsFlightKey = "interests"
+
+// redditInterests returns the interest list from the cache or, on a miss, from one GET
+// /targeting/interests walk shared by every concurrent miss (singleflight), so a burst of misses
+// is one upstream walk, not one per caller. The shared call rechecks the cache first, in case a
+// walk finished between this caller's miss and its turn.
+//
+// The walk runs on a context detached from the starting caller's cancellation
+// (context.WithoutCancel) and bounded by redditInterestFetchTimeout, so one caller giving up does
+// not fail the walk for the others; any caller whose own ctx ends stops waiting and returns its
+// ctx error. fetched is true only for the caller whose call performed the walk, so the upstream
+// metric counts each walk once.
+func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.Client) (rows []reddit.Interest, fetched bool, err error) {
+	cache := d.interestCache()
+	if rows, ok := cache.get(); ok {
+		return rows, false, nil
+	}
+	var performed atomic.Bool
+	ch := d.interestsFlight.DoChan(redditInterestsFlightKey, func() (any, error) {
+		if rows, ok := cache.get(); ok {
+			return rows, nil
+		}
+		performed.Store(true)
+		fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), redditInterestFetchTimeout)
+		defer cancel()
+		rows, err := client.ListInterests(fetchCtx)
+		if err != nil {
+			return nil, err
+		}
+		cache.put(rows)
+		return rows, nil
+	})
+	select {
+	case <-ctx.Done():
+		return nil, performed.Load(), ctx.Err()
+	case res := <-ch:
+		if res.Err != nil {
+			return nil, performed.Load(), res.Err
+		}
+		shared, ok := res.Val.([]reddit.Interest)
+		if !ok {
+			return nil, performed.Load(), fmt.Errorf("reddit interest walk returned %T", res.Val)
+		}
+		// Every waiter gets the same slice: hand each its own copy, as the cache does.
+		return slices.Clone(shared), performed.Load(), nil
+	}
 }
 
 // interestCache returns the dispatcher's interest cache, building it on first use so a dispatcher

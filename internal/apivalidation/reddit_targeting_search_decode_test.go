@@ -32,8 +32,9 @@ func decodeRedditTargetingSearch(t *testing.T, query url.Values) (*conn.SearchRe
 	return decode(routed)
 }
 
-// The design's type enum is exactly the kinds the reddit package serves, its limit defaults to
-// DefaultTargetingSearchLimit, and its query and limit bounds are the platform's.
+// The design's type enum is exactly the kinds the reddit package serves, an omitted limit decodes
+// as nil (the platform applies DefaultTargetingSearchLimit), its limit bound is the platform's, and
+// a query padded past 100 characters is left to the platform, which counts it after trimming.
 func TestRedditTargetingSearchDecoder_MirrorsThePlatform(t *testing.T) {
 	for _, k := range reddit.TargetingSearchKinds() {
 		if _, err := decodeRedditTargetingSearch(t, url.Values{"type": {k}}); err != nil {
@@ -41,12 +42,19 @@ func TestRedditTargetingSearchDecoder_MirrorsThePlatform(t *testing.T) {
 		}
 	}
 	p, err := decodeRedditTargetingSearch(t, url.Values{"type": {"location"}, "country": {"us"},
-		"query": {strings.Repeat("é", reddit.MaxTargetingQueryLen)}, "limit": {"100"}})
-	if err != nil || p.Limit != reddit.MaxTargetingSearchLimit || *p.Country != "us" {
+		"query": {"  " + strings.Repeat("é", reddit.MaxTargetingQueryLen) + " "}, "limit": {"100"}})
+	if err != nil || p.Limit == nil || *p.Limit != reddit.MaxTargetingSearchLimit || *p.Country != "us" {
 		t.Fatalf("(%+v, %v)", p, err)
 	}
-	if p, err = decodeRedditTargetingSearch(t, url.Values{"type": {"interest"}}); err != nil || p.Limit != reddit.DefaultTargetingSearchLimit || p.Query != nil {
+	search, err := reddit.NormalizeTargetingSearch(p.Type, p.Country, p.Query, p.Limit)
+	if err != nil || search.Query != strings.Repeat("é", reddit.MaxTargetingQueryLen) {
+		t.Fatalf("a padded 100-character query: (%+v, %v), want it accepted after trimming", search, err)
+	}
+	if p, err = decodeRedditTargetingSearch(t, url.Values{"type": {"interest"}}); err != nil || p.Limit != nil || p.Query != nil {
 		t.Fatalf("defaults: (%+v, %v)", p, err)
+	}
+	if search, err := reddit.NormalizeTargetingSearch(p.Type, p.Country, p.Query, p.Limit); err != nil || search.Limit != reddit.DefaultTargetingSearchLimit {
+		t.Fatalf("default limit: (%+v, %v)", search, err)
 	}
 }
 
@@ -56,7 +64,6 @@ func TestRedditTargetingSearchDecoder_RefusesWhatTheServiceWould(t *testing.T) {
 		"unknown type":         {"type": {"community"}},
 		"three-letter country": {"type": {"location"}, "country": {"USA"}},
 		"blank query":          {"type": {"interest"}, "query": {"   "}},
-		"101-character query":  {"type": {"interest"}, "query": {strings.Repeat("é", reddit.MaxTargetingQueryLen+1)}},
 		"control character":    {"type": {"interest"}, "query": {"go\nlang"}},
 		"limit 0":              {"type": {"interest"}, "limit": {"0"}},
 		"limit 101":            {"type": {"interest"}, "limit": {"101"}},

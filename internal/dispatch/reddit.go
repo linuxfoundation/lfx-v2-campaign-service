@@ -19,6 +19,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+	"golang.org/x/sync/singleflight"
 )
 
 // redditCreds is the credential shape stored (encrypted) for a Reddit connection —
@@ -234,6 +235,9 @@ type RedditDispatcher struct {
 	// reddit_targeting_search.go); built on first use by interestCache.
 	interests     *redditInterestCache
 	interestsOnce sync.Once
+	// interestsFlight coalesces concurrent interest-cache misses into one GET
+	// /targeting/interests walk (redditInterests).
+	interestsFlight singleflight.Group
 }
 
 // newRedditReportBudgets builds each dispatcher's reporting budget: the shared ledger. A var only

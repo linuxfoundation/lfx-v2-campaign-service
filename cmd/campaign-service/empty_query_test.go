@@ -94,3 +94,44 @@ func TestMetaCustomAudiencesEmptyQIsRefusedByTheRealMux(t *testing.T) {
 		}
 	}
 }
+
+// The Reddit targeting search (#870) refuses an explicitly empty query, country or limit: the real
+// mux answers 400 naming the parameter, while omitting each one still gets past the decoder.
+func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	do := func(rawQuery string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/projects/cncf/reddit-ads/targeting-search?"+rawQuery, nil)
+		req.Header.Set("Authorization", "Bearer test-token")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	for raw, name := range map[string]string{
+		"type=interest&query=":                "query",
+		"type=interest&query":                 "query",
+		"type=interest&query=&query=go":       "query",
+		"type=location&country=":              "country",
+		"type=location&country=&query=boston": "country",
+		"type=interest&limit=":                "limit",
+		"type=location&country=US&limit=":     "limit",
+	} {
+		rec := do(raw)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), name) {
+			t.Errorf("?%s: status = %d, want a 400 naming %s; body %s", raw, rec.Code, name, rec.Body.String())
+		}
+	}
+	for _, raw := range []string{"type=interest", "type=interest&query=go&limit=5", "type=location&country=US", "type=location&country=us&query=boston"} {
+		if rec := do(raw); rec.Code == http.StatusBadRequest {
+			t.Errorf("?%s: status 400, want the request past the decoder; body %s", raw, rec.Body.String())
+		}
+	}
+}

@@ -10,6 +10,7 @@ package reddit
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,7 @@ const (
 )
 
 func strPtr(s string) *string { return &s }
+func intPtr(n int) *int       { return &n }
 
 func TestNormalizeTargetingSearch(t *testing.T) {
 	for _, tc := range []struct {
@@ -27,13 +29,13 @@ func TestNormalizeTargetingSearch(t *testing.T) {
 		kind    string
 		country *string
 		query   *string
-		limit   int
+		limit   *int
 		want    TargetingSearch
 		wantErr bool
 	}{
 		{name: "location, lower-case country, default limit", kind: "location", country: strPtr(" us "), want: TargetingSearch{Kind: "location", Country: "US", Limit: 25}},
-		{name: "location with trimmed query", kind: "location", country: strPtr("CA"), query: strPtr("  Toronto "), limit: 5, want: TargetingSearch{Kind: "location", Country: "CA", Query: "Toronto", Limit: 5}},
-		{name: "interest with query", kind: "interest", query: strPtr("tech"), limit: 100, want: TargetingSearch{Kind: "interest", Query: "tech", Limit: 100}},
+		{name: "location with trimmed query", kind: "location", country: strPtr("CA"), query: strPtr("  Toronto "), limit: intPtr(5), want: TargetingSearch{Kind: "location", Country: "CA", Query: "Toronto", Limit: 5}},
+		{name: "interest with query", kind: "interest", query: strPtr("tech"), limit: intPtr(100), want: TargetingSearch{Kind: "interest", Query: "tech", Limit: 100}},
 		{name: "unknown kind", kind: "community", wantErr: true},
 		{name: "location without country", kind: "location", wantErr: true},
 		{name: "location, unassigned country", kind: "location", country: strPtr("ZZ"), wantErr: true},
@@ -42,8 +44,12 @@ func TestNormalizeTargetingSearch(t *testing.T) {
 		{name: "blank query", kind: "interest", query: strPtr("   "), wantErr: true},
 		{name: "control character", kind: "interest", query: strPtr("a\x07b"), wantErr: true},
 		{name: "query too long", kind: "interest", query: strPtr(strings.Repeat("é", 101)), wantErr: true},
-		{name: "limit too large", kind: "interest", limit: 101, wantErr: true},
-		{name: "negative limit", kind: "interest", limit: -1, wantErr: true},
+		// The length is counted after trimming: 100 characters with padding is in bounds.
+		{name: "100 characters with padding", kind: "interest", query: strPtr("  " + strings.Repeat("é", 100) + " "), want: TargetingSearch{Kind: "interest", Query: strings.Repeat("é", 100), Limit: 25}},
+		{name: "101 characters with padding", kind: "interest", query: strPtr(" " + strings.Repeat("é", 101) + " "), wantErr: true},
+		{name: "limit too large", kind: "interest", limit: intPtr(101), wantErr: true},
+		{name: "negative limit", kind: "interest", limit: intPtr(-1), wantErr: true},
+		{name: "explicit limit 0 is refused, not the default", kind: "interest", limit: intPtr(0), wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := NormalizeTargetingSearch(tc.kind, tc.country, tc.query, tc.limit)
@@ -155,6 +161,11 @@ func TestListGeolocations_UntrustedAnswersFail(t *testing.T) {
 		{"control character in name", `{"data":[{"id":"US-VA","name":"Virg\u0007inia"}]}`},
 		{"blank name", `{"data":[{"id":"US-VA","name":"  "}]}`},
 		{"name too long", `{"data":[{"id":"US-VA","name":"` + strings.Repeat("a", 201) + `"}]}`},
+		// Checked raw, before trimming: a trailing control character, and 200 characters only
+		// once the padding is trimmed.
+		{"trailing control character in name", `{"data":[{"id":"US-VA","name":"Virginia\u0007"}]}`},
+		{"trailing newline in region", `{"data":[{"id":"US-VA","name":"Virginia","region":"VA\n"}]}`},
+		{"over 200 characters only with padding", `{"data":[{"id":"US-VA","name":" ` + strings.Repeat("a", 200) + ` "}]}`},
 		{"repeated id", `{"data":[{"id":"US-VA","name":"Virginia"},{"id":"US-VA","name":"Virginia"}]}`},
 		{"another country's id", `{"data":[{"id":"CA-ON","name":"Ontario"}]}`},
 		{"country field disagrees", `{"data":[{"id":"US-VA","name":"Virginia","country":"CA"}]}`},
@@ -171,6 +182,106 @@ func TestListGeolocations_UntrustedAnswersFail(t *testing.T) {
 				t.Errorf("error %q quotes upstream text", err)
 			}
 		})
+	}
+}
+
+// Only control characters are refused: a no-break space, a zero-width non-joiner or a soft hyphen
+// is ordinary text in a name, and refusing one would fail the whole listing.
+func TestListTargeting_AcceptsNonControlFormatCharacters(t *testing.T) {
+	for _, name := range []string{"Saint\u00a0Louis", "Mi\u200cami", "Ham\u00adburg"} {
+		t.Run(name, func(t *testing.T) {
+			geo := &discoveryStub{respond: func(*discoveryStub, string, int) (int, string) {
+				return 200, `{"data":[{"id":"US-VA","name":"` + name + `","region":"V\u00a0A"}]}`
+			}}
+			if got, _, _, err := newDiscoveryClient(t, geo).ListGeolocations(context.Background(), "US", ""); err != nil || len(got) != 1 {
+				t.Errorf("ListGeolocations: (%v, %v), want one row", got, err)
+			}
+			interests := &discoveryStub{respond: func(*discoveryStub, string, int) (int, string) {
+				return 200, `{"data":[{"id":"animals_v2","name":"` + name + `"}]}`
+			}}
+			if got, err := newDiscoveryClient(t, interests).ListInterests(context.Background()); err != nil || len(got) != 1 {
+				t.Errorf("ListInterests: (%v, %v), want one row", got, err)
+			}
+		})
+	}
+}
+
+// A walk still paging at the 10-page cap: a location read returns what it read, truncated; an
+// interest read fails, because its list is cached and a cut list would hide interests.
+func TestListTargeting_PageCap(t *testing.T) {
+	endless := func(path string) *discoveryStub {
+		return &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
+			next := path + "?page.token=p" + strconv.Itoa(n+1)
+			if path == geolocationsPath {
+				next = path + "?country=US&page.token=p" + strconv.Itoa(n+1)
+			}
+			id := "US:" + strconv.Itoa(1000+n)
+			if path == interestsPath {
+				id = "interest_" + strconv.Itoa(n)
+			}
+			return 200, `{"data":[{"id":"` + id + `","name":"Item"}],"pagination":` + s.next(next) + `}`
+		}}
+	}
+	geo := endless(geolocationsPath)
+	rows, truncated, _, err := newDiscoveryClient(t, geo).ListGeolocations(context.Background(), "US", "")
+	if err != nil || !truncated || len(rows) != targetingLookupMaxPages {
+		t.Fatalf("ListGeolocations: %d rows, truncated=%v, err=%v; want %d rows, truncated", len(rows), truncated, err, targetingLookupMaxPages)
+	}
+	if n := len(geo.seen()); n != targetingLookupMaxPages {
+		t.Errorf("geolocation pages read = %d, want %d", n, targetingLookupMaxPages)
+	}
+	interests := endless(interestsPath)
+	if got, err := newDiscoveryClient(t, interests).ListInterests(context.Background()); got != nil || err == nil {
+		t.Fatalf("ListInterests: (%d rows, %v), want nil and an error", len(got), err)
+	}
+}
+
+// Every followed geolocation page keeps the first request's country and cities_search and asks for
+// no postal codes; a next_url that drifts fails the read with fixed text.
+func TestListGeolocations_NextPageMustKeepTheFilters(t *testing.T) {
+	const query = "Springfieldzzq"
+	for _, tc := range []struct {
+		name, next string
+		wantErr    bool
+	}{
+		{"same filters, page token added", "?cities_search=" + query + "&country=US&page.token=p2", false},
+		{"cities_search changed", "?cities_search=Other&country=US&page.token=p2", true},
+		{"cities_search dropped", "?country=US&page.token=p2", true},
+		{"country changed", "?cities_search=" + query + "&country=CA&page.token=p2", true},
+		{"cities_search repeated", "?cities_search=" + query + "&cities_search=Other&country=US&page.token=p2", true},
+		{"postal_code added", "?cities_search=" + query + "&country=US&postal_code=22201&page.token=p2", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
+				if n == 1 {
+					return 200, `{"data":[{"id":"US:1","name":"Springfield, IL"}],"pagination":` + s.next(geolocationsPath+tc.next) + `}`
+				}
+				return 200, `{"data":[{"id":"US:2","name":"Springfield, MO"}]}`
+			}}
+			got, _, _, err := newDiscoveryClient(t, stub).ListGeolocations(context.Background(), "US", query)
+			if !tc.wantErr {
+				if err != nil || len(got) != 2 || len(stub.seen()) != 2 {
+					t.Fatalf("got (%v, %v) after %d requests, want both pages", got, err, len(stub.seen()))
+				}
+				return
+			}
+			if got != nil || !errors.Is(err, ErrTargetingListMalformed) {
+				t.Fatalf("got (%v, %v), want nil and ErrTargetingListMalformed", got, err)
+			}
+			if len(stub.seen()) != 1 {
+				t.Errorf("requests = %v, want the drifted page never sent", stub.seen())
+			}
+			if msg := err.Error(); strings.Contains(msg, query) || strings.Contains(msg, "Other") || strings.Contains(msg, "page.token") {
+				t.Errorf("error %q quotes the URL or query", msg)
+			}
+		})
+	}
+	// Without a query, a next page must not add cities_search either.
+	stub := &discoveryStub{respond: func(s *discoveryStub, _ string, n int) (int, string) {
+		return 200, `{"data":[{"id":"US-VA","name":"Virginia"}],"pagination":` + s.next(geolocationsPath+"?cities_search=x&country=US") + `}`
+	}}
+	if _, _, _, err := newDiscoveryClient(t, stub).ListGeolocations(context.Background(), "US", ""); !errors.Is(err, ErrTargetingListMalformed) {
+		t.Errorf("cities_search added: err = %v, want ErrTargetingListMalformed", err)
 	}
 }
 
@@ -195,6 +306,8 @@ func TestListInterests_UntrustedAnswersFail(t *testing.T) {
 		{"blank id", `{"data":[{"id":"","name":"Animals"}]}`},
 		{"id too long", `{"data":[{"id":"` + strings.Repeat("a", 65) + `","name":"Animals"}]}`},
 		{"control character in name", `{"data":[{"id":"animals_v2","name":"Ani\nmals"}]}`},
+		{"trailing control character in name", `{"data":[{"id":"animals_v2","name":"Animals\t"}]}`},
+		{"over 200 characters only with padding", `{"data":[{"id":"animals_v2","name":"` + strings.Repeat("a", 200) + `  "}]}`},
 		{"repeated id ignoring case", `{"data":[{"id":"animals_v2","name":"Animals"},{"id":"Animals_V2","name":"Pets"}]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

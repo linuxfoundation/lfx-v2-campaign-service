@@ -8758,7 +8758,7 @@ func DecodeSearchRedditAdsTargetingRequest(mux goahttp.Muxer, decoder func(*http
 			type_       string
 			country     *string
 			query       *string
-			limit       int
+			limit       *int
 			bearerToken *string
 			err         error
 
@@ -8787,33 +8787,26 @@ func DecodeSearchRedditAdsTargetingRequest(mux goahttp.Muxer, decoder func(*http
 		if query != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("query", *query, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
 		}
-		if query != nil {
-			if utf8.RuneCountInString(*query) < 1 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 1, true))
-			}
-		}
-		if query != nil {
-			if utf8.RuneCountInString(*query) > 100 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 100, false))
-			}
-		}
 		{
 			limitRaw := qp.Get("limit")
-			if limitRaw == "" {
-				limit = 25
-			} else {
+			if limitRaw != "" {
 				v, err2 := strconv.ParseInt(limitRaw, 10, strconv.IntSize)
 				if err2 != nil {
 					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("limit", limitRaw, "integer"))
 				}
-				limit = int(v)
+				pv := int(v)
+				limit = &pv
 			}
 		}
-		if limit < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("limit", limit, 1, true))
+		if limit != nil {
+			if *limit < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", *limit, 1, true))
+			}
 		}
-		if limit > 100 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("limit", limit, 100, false))
+		if limit != nil {
+			if *limit > 100 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", *limit, 100, false))
+			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {

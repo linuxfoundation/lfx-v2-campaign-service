@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // RedditTargetingSearcher is an OPTIONAL dispatcher capability: search Reddit's targeting taxonomy
@@ -30,12 +32,14 @@ type RedditTargetingSearcher interface {
 
 const opSearchRedditTargeting = "search_reddit_targeting"
 
-// redditTargetingCallTimeout bounds one Reddit read of the search — one paginated walk, every
-// page and any 429 wait included; a location search with a query makes two reads in sequence
-// and gets twice the budget, as Meta's interest search does.
+// redditTargetingCallTimeout is the total budget of one search: a single deadline covering
+// credential resolution and every Reddit read (each paginated walk, every page and any 429 wait
+// included). A location search with a query makes two reads in sequence, so its total budget is
+// twice this (20s), as Meta's interest search does.
 const redditTargetingCallTimeout = 10 * time.Second
 
-// redditTargetingTimeout is the deadline for one search.
+// redditTargetingTimeout is the total budget of one search, from credential resolution to the
+// last Reddit read.
 func redditTargetingTimeout(q model.RedditTargetingQuery) time.Duration {
 	if q.Kind == reddit.TargetingSearchLocation && q.Query != nil {
 		return 2 * redditTargetingCallTimeout
@@ -86,8 +90,10 @@ var redditAdsTargetingSearch = accountDiscovery{
 // argues for Meta. The reserved LF scope stays unaddressable.
 //
 // The parameters are checked before anything else, so a bad search is a 400 with no credential
-// resolved and no Reddit call; the deployment gate (REDDIT_TARGETING_LOOKUP_ENABLED) is then the
-// dispatcher's, as for the other Reddit picker reads. The query is never logged or echoed.
+// resolved and no Reddit call. The deployment gate (REDDIT_TARGETING_LOOKUP_ENABLED) is then
+// checked here, before any backend is resolved, as SearchMetaTargetingOptions does, with the same
+// 400 the dispatcher's own gate yields; the dispatcher keeps its gate for any other caller. The
+// query is never logged or echoed.
 func (s *ConnectionService) SearchRedditAdsTargeting(ctx context.Context, p *conn.SearchRedditAdsTargetingPayload) (*conn.RedditAdsTargetingOptions, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
 		return nil, err
@@ -95,6 +101,9 @@ func (s *ConnectionService) SearchRedditAdsTargeting(ctx context.Context, p *con
 	// Re-applies the design constraints for a caller that bypasses the generated decoder.
 	if _, err := reddit.NormalizeTargetingSearch(p.Type, p.Country, p.Query, p.Limit); err != nil {
 		return nil, &conn.BadRequestError{Code: "400", Message: redditTargetingSearchInvalidMessage}
+	}
+	if os.Getenv(constants.EnvRedditTargetingLookupEnabled) != "true" {
+		return nil, &conn.BadRequestError{Code: "400", Message: redditAdsTargetingSearch.label() + " is not supported for this platform"}
 	}
 	_, _, orch, err := s.resolveBackendWithOrch(redditAdsTargetingSearch.label())
 	if err != nil {
