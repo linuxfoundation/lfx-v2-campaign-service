@@ -8643,6 +8643,16 @@ type AccountMonitorCampaignResponseBody struct {
 	// campaign, for one) — not read, never 0. A present 0 is a measured zero and
 	// raises the HIGH "No ad creatives" action item.
 	CreativeCount *int `form:"creative_count,omitempty" json:"creative_count,omitempty" xml:"creative_count,omitempty"`
+	// LinkedIn Ads only (#874): whether the campaign's creatives are serving, and
+	// why not — LinkedIn's review status, rejection reasons and serving holds,
+	// read from the same creatives finder response as creative_count. Present
+	// exactly when creative_count is present and above 0; ABSENT otherwise (not
+	// read, never "serving"). An ACTIVE campaign whose serving_state is
+	// all_rejected or ads_held raises a HIGH action item (MED when every ad is
+	// only in review), ads_paused a MED one (naming any rejected, held or
+	// in-review ads beside the paused ones), and any other campaign with rejected
+	// ads a MED one.
+	CreativeReview *LinkedinCreativeReviewResponseBody `form:"creative_review,omitempty" json:"creative_review,omitempty" xml:"creative_review,omitempty"`
 	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
 	// oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the
 	// campaign, including a campaign with no activity in the window — not a
@@ -8696,6 +8706,85 @@ type AccountMonitorCampaignResponseBody struct {
 	// metrics.search_rank_lost_impression_share, the share of eligible impressions
 	// lost to Ad Rank, a fraction 0–1. Absent as for search_impression_share.
 	SearchRankLostImpressionShare *float64 `form:"search_rank_lost_impression_share,omitempty" json:"search_rank_lost_impression_share,omitempty" xml:"search_rank_lost_impression_share,omitempty"`
+}
+
+// LinkedinCreativeReviewResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeReviewResponseBody struct {
+	// What keeps the campaign's ads off LinkedIn, if anything, over its creatives
+	// that are not archived, first that applies: serving (at least one ad is
+	// serving), unknown (some ad's state could not be read), all_rejected
+	// (LinkedIn's review rejected every ad), ads_held (every ad is rejected, in
+	// review or held by LinkedIn), campaign_hold (an ad is held only by its
+	// campaign, group or account: a budget reached, a date, an audience too
+	// small), ads_paused (otherwise: the advertiser paused, left in draft or
+	// archived every ad LinkedIn would serve). all_rejected and ads_held tell a
+	// campaign LinkedIn will not serve apart from one whose ads are merely paused
+	// (ads_paused).
+	ServingState *string `form:"serving_state,omitempty" json:"serving_state,omitempty" xml:"serving_state,omitempty"`
+	// How many of the campaign's creatives are serving.
+	Serving *int `form:"serving,omitempty" json:"serving,omitempty" xml:"serving,omitempty"`
+	// How many are rejected by LinkedIn's review.
+	Rejected *int `form:"rejected,omitempty" json:"rejected,omitempty" xml:"rejected,omitempty"`
+	// How many are still in LinkedIn's review or processing.
+	InReview *int `form:"in_review,omitempty" json:"in_review,omitempty" xml:"in_review,omitempty"`
+	// How many LinkedIn holds for a reason of its own (a lead form, failed
+	// processing, content quality, a job posting).
+	Held *int `form:"held,omitempty" json:"held,omitempty" xml:"held,omitempty"`
+	// How many the advertiser paused or left in draft.
+	Paused *int `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
+	// How many are held only by their campaign, campaign group or account.
+	CampaignHold *int `form:"campaign_hold,omitempty" json:"campaign_hold,omitempty" xml:"campaign_hold,omitempty"`
+	// How many are archived, canceled or deleted; they do not decide serving_state.
+	Archived *int `form:"archived,omitempty" json:"archived,omitempty" xml:"archived,omitempty"`
+	// How many could not be classified.
+	Unknown *int `form:"unknown,omitempty" json:"unknown,omitempty" xml:"unknown,omitempty"`
+	// The creatives that are neither serving nor archived, rejected first, then
+	// held, in review, unknown, campaign_hold and paused, by id within each; at
+	// most 20.
+	Creatives []*LinkedinCreativeStatusResponseBody `form:"creatives,omitempty" json:"creatives,omitempty" xml:"creatives,omitempty"`
+	// True when more creatives than creatives lists were not serving. The counts
+	// still cover every one.
+	CreativesTruncated *bool `form:"creatives_truncated,omitempty" json:"creatives_truncated,omitempty" xml:"creatives_truncated,omitempty"`
+}
+
+// LinkedinCreativeStatusResponseBody is used to define fields on response body
+// types.
+type LinkedinCreativeStatusResponseBody struct {
+	// The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
+	CreativeID *string `form:"creative_id,omitempty" json:"creative_id,omitempty" xml:"creative_id,omitempty"`
+	// Why the creative is not serving, first that applies: rejected (LinkedIn's
+	// review rejected it), paused (the advertiser stopped it: the STOPPED hold, or
+	// intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW,
+	// or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD,
+	// PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD,
+	// JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or
+	// account holds it), unknown (isServing absent, or false with no reason this
+	// service can read).
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// review.status mapped to lower case; other for a value this service does not
+	// know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a
+	// response that omits it).
+	ReviewStatus *string `form:"review_status,omitempty" json:"review_status,omitempty" xml:"review_status,omitempty"`
+	// review.status as LinkedIn sent it. ABSENT when there was none, or it was not
+	// an enum token (upper-case letters, digits, underscores).
+	ReviewStatusRaw *string `form:"review_status_raw,omitempty" json:"review_status_raw,omitempty" xml:"review_status_raw,omitempty"`
+	// review.rejectionReasons as LinkedIn sent them (e.g. MISLEADING_CLAIMS), in
+	// LinkedIn's order, at most 25; a value that is not an enum token is dropped.
+	// ABSENT when there are none.
+	RejectionReasons []string `form:"rejection_reasons,omitempty" json:"rejection_reasons,omitempty" xml:"rejection_reasons,omitempty"`
+	// isServing as LinkedIn sent it. ABSENT when LinkedIn did not send it.
+	IsServing *bool `form:"is_serving,omitempty" json:"is_serving,omitempty" xml:"is_serving,omitempty"`
+	// servingHoldReasons mapped to lower case (UNDER_REVIEW -> under_review), or
+	// other for a value this service does not know, index for index with
+	// serving_hold_reasons_raw. At most 25.
+	ServingHoldReasons []string `form:"serving_hold_reasons,omitempty" json:"serving_hold_reasons,omitempty" xml:"serving_hold_reasons,omitempty"`
+	// servingHoldReasons as LinkedIn sent them, index for index with
+	// serving_hold_reasons; an empty string where the value was not an enum token.
+	ServingHoldReasonsRaw []string `form:"serving_hold_reasons_raw,omitempty" json:"serving_hold_reasons_raw,omitempty" xml:"serving_hold_reasons_raw,omitempty"`
+	// intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when
+	// LinkedIn did not send it or it was not an enum token.
+	IntendedStatus *string `form:"intended_status,omitempty" json:"intended_status,omitempty" xml:"intended_status,omitempty"`
 }
 
 // AccountMonitorActionItemResponseBody is used to define fields on response
@@ -29652,6 +29741,11 @@ func ValidateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.creative_count", *body.CreativeCount, 0, true))
 		}
 	}
+	if body.CreativeReview != nil {
+		if err2 := validateLinkedinCreativeReviewResponseBody(body.CreativeReview, "body.creative_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Leads != nil {
 		if *body.Leads < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.leads", *body.Leads, 0, true))
@@ -29765,6 +29859,11 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".creative_count", *body.CreativeCount, 0, true))
 		}
 	}
+	if body.CreativeReview != nil {
+		if err2 := validateLinkedinCreativeReviewResponseBody(body.CreativeReview, path+".creative_review"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Leads != nil {
 		if *body.Leads < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".leads", *body.Leads, 0, true))
@@ -29812,6 +29911,226 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 		}
 		if *body.SearchRankLostImpressionShare > 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".search_rank_lost_impression_share", *body.SearchRankLostImpressionShare, 1, false))
+		}
+	}
+	return
+}
+
+// ValidateLinkedinCreativeReviewResponseBody runs the validations defined on
+// linkedin-creative-review
+func ValidateLinkedinCreativeReviewResponseBody(body *LinkedinCreativeReviewResponseBody) (err error) {
+	if body.ServingState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving_state", "body"))
+	}
+	if body.Serving == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving", "body"))
+	}
+	if body.Rejected == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rejected", "body"))
+	}
+	if body.InReview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_review", "body"))
+	}
+	if body.Held == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("held", "body"))
+	}
+	if body.Paused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
+	}
+	if body.CampaignHold == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_hold", "body"))
+	}
+	if body.Archived == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("archived", "body"))
+	}
+	if body.Unknown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unknown", "body"))
+	}
+	if body.CreativesTruncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creatives_truncated", "body"))
+	}
+	if body.ServingState != nil {
+		if !(*body.ServingState == "serving" || *body.ServingState == "all_rejected" || *body.ServingState == "ads_held" || *body.ServingState == "ads_paused" || *body.ServingState == "campaign_hold" || *body.ServingState == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.serving_state", *body.ServingState, []any{"serving", "all_rejected", "ads_held", "ads_paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.Serving != nil {
+		if *body.Serving < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.serving", *body.Serving, 0, true))
+		}
+	}
+	if body.Rejected != nil {
+		if *body.Rejected < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.rejected", *body.Rejected, 0, true))
+		}
+	}
+	if body.InReview != nil {
+		if *body.InReview < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.in_review", *body.InReview, 0, true))
+		}
+	}
+	if body.Held != nil {
+		if *body.Held < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.held", *body.Held, 0, true))
+		}
+	}
+	if body.Paused != nil {
+		if *body.Paused < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.paused", *body.Paused, 0, true))
+		}
+	}
+	if body.CampaignHold != nil {
+		if *body.CampaignHold < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.campaign_hold", *body.CampaignHold, 0, true))
+		}
+	}
+	if body.Archived != nil {
+		if *body.Archived < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.archived", *body.Archived, 0, true))
+		}
+	}
+	if body.Unknown != nil {
+		if *body.Unknown < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.unknown", *body.Unknown, 0, true))
+		}
+	}
+	for _, e := range body.Creatives {
+		if e != nil {
+			if err2 := validateLinkedinCreativeStatusResponseBody(e, "body.creatives[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateLinkedinCreativeReviewResponseBody checks linkedin-creative-review
+// and reports errors using the path supplied by its caller
+func validateLinkedinCreativeReviewResponseBody(body *LinkedinCreativeReviewResponseBody, path string) (err error) {
+	if body.ServingState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving_state", path))
+	}
+	if body.Serving == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("serving", path))
+	}
+	if body.Rejected == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rejected", path))
+	}
+	if body.InReview == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_review", path))
+	}
+	if body.Held == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("held", path))
+	}
+	if body.Paused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paused", path))
+	}
+	if body.CampaignHold == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_hold", path))
+	}
+	if body.Archived == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("archived", path))
+	}
+	if body.Unknown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unknown", path))
+	}
+	if body.CreativesTruncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creatives_truncated", path))
+	}
+	if body.ServingState != nil {
+		if !(*body.ServingState == "serving" || *body.ServingState == "all_rejected" || *body.ServingState == "ads_held" || *body.ServingState == "ads_paused" || *body.ServingState == "campaign_hold" || *body.ServingState == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".serving_state", *body.ServingState, []any{"serving", "all_rejected", "ads_held", "ads_paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.Serving != nil {
+		if *body.Serving < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".serving", *body.Serving, 0, true))
+		}
+	}
+	if body.Rejected != nil {
+		if *body.Rejected < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".rejected", *body.Rejected, 0, true))
+		}
+	}
+	if body.InReview != nil {
+		if *body.InReview < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".in_review", *body.InReview, 0, true))
+		}
+	}
+	if body.Held != nil {
+		if *body.Held < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".held", *body.Held, 0, true))
+		}
+	}
+	if body.Paused != nil {
+		if *body.Paused < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".paused", *body.Paused, 0, true))
+		}
+	}
+	if body.CampaignHold != nil {
+		if *body.CampaignHold < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".campaign_hold", *body.CampaignHold, 0, true))
+		}
+	}
+	if body.Archived != nil {
+		if *body.Archived < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".archived", *body.Archived, 0, true))
+		}
+	}
+	if body.Unknown != nil {
+		if *body.Unknown < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".unknown", *body.Unknown, 0, true))
+		}
+	}
+	for _, e := range body.Creatives {
+		if e != nil {
+			if err2 := validateLinkedinCreativeStatusResponseBody(e, path+".creatives[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateLinkedinCreativeStatusResponseBody runs the validations defined on
+// linkedin-creative-status
+func ValidateLinkedinCreativeStatusResponseBody(body *LinkedinCreativeStatusResponseBody) (err error) {
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "rejected" || *body.State == "in_review" || *body.State == "held" || *body.State == "paused" || *body.State == "campaign_hold" || *body.State == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"rejected", "in_review", "held", "paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.ReviewStatus != nil {
+		if !(*body.ReviewStatus == "pending" || *body.ReviewStatus == "approved" || *body.ReviewStatus == "rejected" || *body.ReviewStatus == "needs_review" || *body.ReviewStatus == "other") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.review_status", *body.ReviewStatus, []any{"pending", "approved", "rejected", "needs_review", "other"}))
+		}
+	}
+	return
+}
+
+// validateLinkedinCreativeStatusResponseBody checks linkedin-creative-status
+// and reports errors using the path supplied by its caller
+func validateLinkedinCreativeStatusResponseBody(body *LinkedinCreativeStatusResponseBody, path string) (err error) {
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "rejected" || *body.State == "in_review" || *body.State == "held" || *body.State == "paused" || *body.State == "campaign_hold" || *body.State == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"rejected", "in_review", "held", "paused", "campaign_hold", "unknown"}))
+		}
+	}
+	if body.ReviewStatus != nil {
+		if !(*body.ReviewStatus == "pending" || *body.ReviewStatus == "approved" || *body.ReviewStatus == "rejected" || *body.ReviewStatus == "needs_review" || *body.ReviewStatus == "other") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".review_status", *body.ReviewStatus, []any{"pending", "approved", "rejected", "needs_review", "other"}))
 		}
 	}
 	return

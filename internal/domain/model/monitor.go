@@ -103,6 +103,99 @@ type FlightRange struct {
 	EndDate   string
 }
 
+// LinkedIn creative serving states (#874): the stable vocabulary LinkedInCreativeStatus.State and
+// the per-state counts of LinkedInCreativeReview use. A creative's state is the first that applies:
+//   - serving: isServing is true.
+//   - rejected: LinkedIn's review rejected it (review.status REJECTED, or the REJECTED hold).
+//   - paused: the advertiser stopped it (the STOPPED hold, or intendedStatus PAUSED or DRAFT); it
+//     would not serve once a review or hold below cleared either.
+//   - in_review: LinkedIn has not finished with it (review.status PENDING or NEEDS_REVIEW, or the
+//     UNDER_REVIEW or PROCESSING hold).
+//   - held: LinkedIn holds it for a reason of its own (PROCESSING_FAILED, FORM_HOLD,
+//     REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID).
+//   - campaign_hold: only its campaign, campaign group or account holds it (a budget reached, a
+//     date, an audience too small, an account hold).
+//   - archived: intendedStatus ARCHIVED, CANCELED, PENDING_DELETION or REMOVED; it is out of the
+//     campaign for good and does not decide the campaign's ServingState.
+//   - unknown: isServing is absent, or false with no reason this service can read.
+const (
+	LinkedInCreativeServing      = "serving"
+	LinkedInCreativeRejected     = "rejected"
+	LinkedInCreativeInReview     = "in_review"
+	LinkedInCreativeHeld         = "held"
+	LinkedInCreativePaused       = "paused"
+	LinkedInCreativeCampaignHold = "campaign_hold"
+	LinkedInCreativeArchived     = "archived"
+	LinkedInCreativeUnknown      = "unknown"
+)
+
+// LinkedIn campaign serving states (#874): LinkedInCreativeReview.ServingState, what keeps an
+// ACTIVE campaign's ads off LinkedIn, if anything. The first that applies, over the campaign's
+// creatives that are not archived:
+//   - serving: at least one creative is serving.
+//   - unknown: any creative's state is unknown.
+//   - all_rejected: every one is rejected.
+//   - ads_held: every one is rejected, in review or held by LinkedIn.
+//   - campaign_hold: one is held only by its campaign, group or account.
+//   - ads_paused: otherwise, which includes a campaign whose creatives are all archived: the
+//     advertiser paused, left in draft or archived every ad LinkedIn would otherwise serve.
+const (
+	LinkedInServingStateServing      = "serving"
+	LinkedInServingStateAllRejected  = "all_rejected"
+	LinkedInServingStateAdsHeld      = "ads_held"
+	LinkedInServingStateAdsPaused    = "ads_paused"
+	LinkedInServingStateCampaignHold = "campaign_hold"
+	LinkedInServingStateUnknown      = "unknown"
+)
+
+// LinkedInCreativeReview summarises one LinkedIn campaign's creatives by serving state (#874).
+type LinkedInCreativeReview struct {
+	// ServingState is the campaign's LinkedInServingState* value.
+	ServingState string
+	// Counts by LinkedInCreative* state, over every creative the finder listed for the campaign.
+	Serving, Rejected, InReview, Held, Paused, CampaignHold, Archived, Unknown int
+	// Creatives are the campaign's creatives that are neither serving nor archived, rejected first
+	// then by state and id, at most MaxLinkedInCreativeStatuses of them; CreativesTruncated is
+	// set when there were more.
+	Creatives          []LinkedInCreativeStatus
+	CreativesTruncated bool
+}
+
+// MaxLinkedInCreativeStatuses bounds LinkedInCreativeReview.Creatives, so a campaign with many
+// creatives keeps the monitor response small. The counts still cover every creative.
+const MaxLinkedInCreativeStatuses = 20
+
+// MaxLinkedInReasonTokens bounds each list of LinkedIn enum values one LinkedInCreativeStatus
+// carries (rejection reasons, serving holds). LinkedIn documents 21 serving hold reasons.
+const MaxLinkedInReasonTokens = 25
+
+// LinkedInCreativeStatus is one LinkedIn creative that is not serving (#874): stable fields this
+// service derives, each beside the raw LinkedIn value it came from.
+type LinkedInCreativeStatus struct {
+	// CreativeID is the creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
+	CreativeID string
+	// State is its LinkedInCreative* state.
+	State string
+	// ReviewStatus is review.status mapped to pending, approved, rejected, needs_review, or other
+	// for a value this service does not know; "" when LinkedIn returned no review (a DRAFT
+	// creative, or a response that omits it). ReviewStatusRaw is the value as LinkedIn sent it.
+	ReviewStatus    string
+	ReviewStatusRaw string
+	// RejectionReasons are review.rejectionReasons as LinkedIn sent them (e.g.
+	// MISLEADING_CLAIMS), in its order, at most MaxLinkedInReasonTokens.
+	RejectionReasons []string
+	// IsServing is isServing as LinkedIn sent it, nil when absent.
+	IsServing *bool
+	// ServingHoldReasons are servingHoldReasons mapped to lower case (STOPPED -> stopped), or
+	// other for a value this service does not know, index for index with ServingHoldReasonsRaw,
+	// the values as LinkedIn sent them.
+	ServingHoldReasons    []string
+	ServingHoldReasonsRaw []string
+	// IntendedStatus is intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...), "" when
+	// absent.
+	IntendedStatus string
+}
+
 // AccountCampaignMetrics is one campaign row read live from a raw ad account (not from this
 // service's own persisted Campaign rows) — the input the monitor rule engines act on.
 //
@@ -183,6 +276,11 @@ type AccountCampaignMetrics struct {
 	// window: not measured, never zero.
 	Leads         *int64
 	LeadFormOpens *int64
+	// CreativeReview is LinkedIn only: whether the campaign's creatives are serving, and why not
+	// (LinkedIn's review status and serving holds), read from the same creatives finder response
+	// CreativeCount is counted from (#874). Set exactly when CreativeCount is set and above zero;
+	// nil when it was not read or the read failed: unknown, never "serving".
+	CreativeReview *LinkedInCreativeReview
 	// AdsRejected and AdsPendingReview are Reddit only: how many of the campaign's ads Reddit's
 	// review rejected (effective_status REJECTED) or still holds (PENDING_APPROVAL), and
 	// AdRejectionReasons the distinct rejection_reason values of the rejected ones (#858). Read

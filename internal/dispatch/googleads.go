@@ -53,9 +53,23 @@ type googleAdsCreds struct {
 // googleads.Keyword; kept as a separate JSON-tagged type here rather than importing
 // googleads' struct directly, mirroring how the rest of this file keeps the wire
 // shape and the platform client's Go type independently named.
+//
+// CPCBid is the keyword's own manual max CPC (G8, #869), in whole units of the ad account's
+// currency like googleAdsConfig.CPCBid; absent or 0 bids the ad group's bid, as every keyword
+// did before. The type is shared with the negative-keyword lists, where the client refuses a
+// bid rather than dropping it.
 type googleAdsKeywordConfig struct {
-	Text      string `json:"text"`
-	MatchType string `json:"matchType"`
+	Text      string  `json:"text"`
+	MatchType string  `json:"matchType"`
+	CPCBid    float64 `json:"cpcBid"`
+}
+
+// googleAdsTextPinConfig pins one responsive search ad line (G11, #869): text names the line
+// by its exact trimmed text, pinnedField is HEADLINE_1..3 or DESCRIPTION_1..2. Maps 1:1 to
+// googleads.TextPin, whose preflight judges it.
+type googleAdsTextPinConfig struct {
+	Text        string `json:"text"`
+	PinnedField string `json:"pinnedField"`
 }
 
 // The wire shapes for the targeting, extension and ad-group inputs the Search path
@@ -201,11 +215,15 @@ type googleAdsLeadFormConfig struct {
 // optional in exactly the way the campaign-level headlines/descriptions are — the
 // client pads missing slots to Google's minimums. path1/path2 are the ad's display
 // paths (#473); an ad that sets neither takes the campaign-level pair.
+//
+// headlinePins/descriptionPins pin this ad's own lines (G11); see googleAdsConfig.HeadlinePins.
 type googleAdsAdConfig struct {
-	Headlines    []string `json:"headlines"`
-	Descriptions []string `json:"descriptions"`
-	Path1        string   `json:"path1"`
-	Path2        string   `json:"path2"`
+	Headlines       []string                 `json:"headlines"`
+	Descriptions    []string                 `json:"descriptions"`
+	Path1           string                   `json:"path1"`
+	Path2           string                   `json:"path2"`
+	HeadlinePins    []googleAdsTextPinConfig `json:"headlinePins"`
+	DescriptionPins []googleAdsTextPinConfig `json:"descriptionPins"`
 }
 
 // googleAdsAdGroupConfig is one ad group: a theme, the keywords that express it, and
@@ -332,6 +350,12 @@ type googleAdsConfig struct {
 	// brief's EventName/Project (see googleads.composeAdCopy).
 	Headlines    []string `json:"headlines"`
 	Descriptions []string `json:"descriptions"`
+	// HeadlinePins/DescriptionPins are optional pins of that copy's lines to positions of the
+	// responsive search ad (G11, #869), sent as each AdTextAsset's pinnedField. SEARCH ONLY,
+	// refused on every other channel. Absent, no line is pinned, as before. See
+	// googleads.CampaignInput.HeadlinePins.
+	HeadlinePins    []googleAdsTextPinConfig `json:"headlinePins"`
+	DescriptionPins []googleAdsTextPinConfig `json:"descriptionPins"`
 	// Path1/Path2 are the responsive search ad's optional display paths (#473), each at
 	// most 15 display-width units, path2 only with path1. SEARCH ONLY, refused on every
 	// other channel. See googleads.CampaignInput.Path1.
@@ -1194,6 +1218,8 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		RegistrationURL:  bf.RegistrationURL,
 		Headlines:        cfg.Headlines,
 		Descriptions:     cfg.Descriptions,
+		HeadlinePins:     googleAdsTextPins(cfg.HeadlinePins),
+		DescriptionPins:  googleAdsTextPins(cfg.DescriptionPins),
 		Path1:            cfg.Path1,
 		Path2:            cfg.Path2,
 		Keywords:         googleAdsKeywords(cfg.Keywords),
@@ -1538,7 +1564,20 @@ func googleAdsKeywords(in []googleAdsKeywordConfig) []googleads.Keyword {
 	}
 	out := make([]googleads.Keyword, len(in))
 	for i, kw := range in {
-		out[i] = googleads.Keyword{Text: kw.Text, MatchType: kw.MatchType}
+		out[i] = googleads.Keyword{Text: kw.Text, MatchType: kw.MatchType, CPCBid: kw.CPCBid}
+	}
+	return out
+}
+
+// googleAdsTextPins maps the wire-shaped pins to the client's; nil for none, so an omitted
+// field stays nil end to end.
+func googleAdsTextPins(in []googleAdsTextPinConfig) []googleads.TextPin {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]googleads.TextPin, len(in))
+	for i, p := range in {
+		out[i] = googleads.TextPin{Text: p.Text, PinnedField: p.PinnedField}
 	}
 	return out
 }
@@ -1897,7 +1936,10 @@ func googleAdsAds(in []googleAdsAdConfig) []googleads.AdSpec {
 	}
 	out := make([]googleads.AdSpec, len(in))
 	for i, a := range in {
-		out[i] = googleads.AdSpec{Headlines: a.Headlines, Descriptions: a.Descriptions, Path1: a.Path1, Path2: a.Path2}
+		out[i] = googleads.AdSpec{
+			Headlines: a.Headlines, Descriptions: a.Descriptions, Path1: a.Path1, Path2: a.Path2,
+			HeadlinePins: googleAdsTextPins(a.HeadlinePins), DescriptionPins: googleAdsTextPins(a.DescriptionPins),
+		}
 	}
 	return out
 }
