@@ -249,10 +249,15 @@ func (s *linkedinRowSnapshot) withTargeting(u *linkedin.TargetingUpdate) (json.R
 	// The trusted location facet sent (#837), from the result blob, not the snapshot: recorded for a
 	// permanent-only campaign, and a stale value cleared for the default, so the snapshot never
 	// says locations while LinkedIn serves profileLocations, or the reverse.
+	// Every case variant goes first: create reads the key case-insensitively, so a stale
+	// "LocationFacet" left beside the canonical key would still claim a facet.
+	for k := range out {
+		if strings.EqualFold(k, "locationFacet") {
+			delete(out, k)
+		}
+	}
 	if u.LocationFacet == linkedin.FacetProfileLocations {
 		out["locationFacet"] = json.RawMessage(`"` + linkedin.FacetProfileLocations + `"`)
-	} else {
-		delete(out, "locationFacet")
 	}
 	// A custom targeting replaces the profile clause and job functions, which create refuses beside
 	// it; drop them so the snapshot stays a config the validator accepts and names only what serves.

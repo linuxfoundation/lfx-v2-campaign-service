@@ -64,9 +64,12 @@ targeting update lever (#666) reads it from there, never from the caller-replace
 snapshot, so an update keeps the campaign permanent-only, and the update writes that trusted facet
 into the snapshot (clearing a stale one for the default). A row whose result records the key with
 any other value (`null`, `""`, another word or type) is refused (409) rather than updated under a
-guessed facet; only an absent key means the default. A campaign found by name is not given a
-permanent-only choice: the create stops before the creatives for reconciliation, as for caller
-targeting and job functions (`TargetingNotApplied`).
+guessed facet, with its own 409 message; only an absent key means the default. Every case variant
+of the key is cleared from the snapshot before the trusted one is written. A campaign found by name
+is not given an explicit facet, either value, because the name does not tell the facets apart: the
+create stops before the creatives for reconciliation, as for caller targeting and job functions
+(`TargetingNotApplied`); an omitted facet keeps the earlier reuse. Two case-variant
+`locationFacet` keys in one request are refused (400).
 
 ## Live verification
 

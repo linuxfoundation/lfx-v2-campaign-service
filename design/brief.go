@@ -375,9 +375,10 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"both, with the same geoTargets URN rules, for the profile and the custom targeting alike; a targeting "+
 		"clause naming locations or profileLocations is refused (locations come from geoTargets). A permanent-only "+
 		"create records the choice in the row's result, so update-campaign-targeting keeps it. A campaign found by "+
-		"name is not given a permanent-only choice: the create stops before the creatives for reconciliation, as "+
-		"with targeting. Refused with a 400 before any job exists: a value that is not one of the two strings "+
-		"(null, \"\", another word or casing, an array). "+
+		"name is not given an explicit choice, either value (the name does not tell the facets apart; an omitted "+
+		"facet keeps the earlier reuse): the create stops before the creatives for reconciliation, as with "+
+		"targeting. Refused with a 400 before any job exists: a value that is not one of the two strings "+
+		"(null, \"\", another word or casing, an array), or two case-variant locationFacet keys. "+
 		"LINKEDIN LEAD GEN FORMS (#664): linkedInConfig.objective \"lead_generation\" creates a LEAD_GENERATION "+
 		"campaign with automatic bidding (MAX_LEAD; a manual bid is refused) whose creatives open the Lead Gen Form "+
 		"`leadGenForm` names (required: the form's numeric id or urn:li:adForm:<id>, built in Campaign Manager on the "+

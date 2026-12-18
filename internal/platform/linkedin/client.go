@@ -3889,15 +3889,16 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// created_degraded: a campaign id with no creatives would otherwise read as a degraded success,
 	// which the orchestrator reuses, and a repeated request would report success for targeting that
 	// was never applied (#557 review).
-	if campaignReused && (targeting != nil || jobFns != nil || locationFacet == FacetProfileLocations) {
+	if campaignReused && (targeting != nil || jobFns != nil || in.LocationFacet != "") {
 		field := "linkedInConfig.targeting"
 		switch {
 		case targeting != nil:
 		case jobFns != nil:
 			field = "linkedInConfig.jobFunctions"
 		default:
-			// A permanent-only location choice (#837) is caller targeting too: the found campaign
-			// may match members by their recent location.
+			// An explicit location choice (#837), either value, is caller targeting too: the name does
+			// not tell the facets apart, so the found campaign may match members by the other one.
+			// An omitted facet keeps the pre-#837 reuse.
 			field = "linkedInConfig.locationFacet"
 		}
 		steps = append(steps, fmt.Sprintf("Stopped before the creatives: campaign %s was found by name (an earlier attempt or an operator made it), and %s is applied only to a campaign this run creates; check its targeting in Campaign Manager and finish the campaign there", campaignID, field))

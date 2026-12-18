@@ -5,8 +5,8 @@ package dispatch
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -28,8 +28,10 @@ func locationFacetShapeRefusal() error {
 
 // checkLocationFacetShape refuses a linkedInConfig.locationFacet that is not a non-empty JSON
 // string, explicit null and "" included: the best-effort pre-flight decode skips a wrong-typed
-// field, and a skipped facet would read as omitted and target recent locations too. The value
-// itself is checked by linkedinLocationFacet.
+// field, and a skipped facet would read as omitted and target recent locations too. It also
+// refuses two case-variant keys ("locationFacet" and "locationfacet"): encoding/json reads them as
+// one field in document order, which this map cannot see, so one value would silently override
+// the other. The value itself is checked by linkedinLocationFacet.
 func checkLocationFacetShape(config json.RawMessage) error {
 	var envelope map[string]json.RawMessage
 	if json.Unmarshal(config, &envelope) != nil {
@@ -38,6 +40,16 @@ func checkLocationFacetShape(config json.RawMessage) error {
 	var platformCfg map[string]json.RawMessage
 	if json.Unmarshal(envelope["linkedInConfig"], &platformCfg) != nil {
 		return nil
+	}
+	var seen []string
+	for k := range platformCfg {
+		if strings.EqualFold(k, "locationFacet") {
+			seen = append(seen, quoteKey(k))
+		}
+	}
+	if len(seen) > 1 {
+		sort.Strings(seen)
+		return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig: more than one locationFacet key (%s); send exactly one", domain.ErrCreateConfigInvalid, strings.Join(seen, ", ")))
 	}
 	for k, raw := range platformCfg {
 		if !strings.EqualFold(k, "locationFacet") {
@@ -94,4 +106,4 @@ func linkedinRecordedLocationFacet(campaign *model.Campaign) (string, error) {
 
 // errRecordedLocationFacet is the refusal for a result blob whose locationFacet is present but not
 // a location facet.
-var errRecordedLocationFacet = errors.New("the campaign row records a location facet this service does not send, so an update cannot keep it; change the targeting in LinkedIn Campaign Manager")
+var errRecordedLocationFacet = fmt.Errorf("%w: the campaign row records a location facet this service does not send, so an update cannot keep it; change the targeting in LinkedIn Campaign Manager", domain.ErrTargetingLocationFacetUnknown)

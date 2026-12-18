@@ -1823,26 +1823,28 @@ type CampaignCreateInput struct {
 	// targeting clause naming locations or profileLocations is refused (locations
 	// come from geoTargets). A permanent-only create records the choice in the
 	// row's result, so update-campaign-targeting keeps it. A campaign found by
-	// name is not given a permanent-only choice: the create stops before the
-	// creatives for reconciliation, as with targeting. Refused with a 400 before
-	// any job exists: a value that is not one of the two strings (null, "",
-	// another word or casing, an array). LINKEDIN LEAD GEN FORMS (#664):
-	// linkedInConfig.objective "lead_generation" creates a LEAD_GENERATION
-	// campaign with automatic bidding (MAX_LEAD; a manual bid is refused) whose
-	// creatives open the Lead Gen Form `leadGenForm` names (required: the form's
-	// numeric id or urn:li:adForm:<id>, built in Campaign Manager on the create's
-	// ad account; list-linkedin-ads-lead-forms lists them), sent as each
-	// creative's leadgenCallToAction with the button label `leadGenCallToAction`
-	// (optional, default REGISTER; one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE,
-	// SIGN_UP, SUBSCRIBE, REGISTER, REQUEST_DEMO, JOIN, ATTEND,
-	// UNLOCK_FULL_DOCUMENT, SHOP_NOW, BUY_NOW, SEE_MORE). leadGenForm names a
-	// resource of the ad account, so it requires global_marketing_ops of the
-	// project. Refused with a 400 before any job exists: any of the three while
-	// the deployment has not set LINKEDIN_ADS_LEAD_GEN_ENABLED to "true";
-	// lead_generation without leadGenForm, or leadGenForm or leadGenCallToAction
-	// without lead_generation; a leadGenForm that is not a string of a positive
-	// integer id; an unknown label; format "text"; offsiteDeliveryEnabled true;
-	// and a variants[].callToAction (the form's button is the call to action). The
+	// name is not given an explicit choice, either value (the name does not tell
+	// the facets apart; an omitted facet keeps the earlier reuse): the create
+	// stops before the creatives for reconciliation, as with targeting. Refused
+	// with a 400 before any job exists: a value that is not one of the two strings
+	// (null, "", another word or casing, an array), or two case-variant
+	// locationFacet keys. LINKEDIN LEAD GEN FORMS (#664): linkedInConfig.objective
+	// "lead_generation" creates a LEAD_GENERATION campaign with automatic bidding
+	// (MAX_LEAD; a manual bid is refused) whose creatives open the Lead Gen Form
+	// `leadGenForm` names (required: the form's numeric id or urn:li:adForm:<id>,
+	// built in Campaign Manager on the create's ad account;
+	// list-linkedin-ads-lead-forms lists them), sent as each creative's
+	// leadgenCallToAction with the button label `leadGenCallToAction` (optional,
+	// default REGISTER; one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
+	// SUBSCRIBE, REGISTER, REQUEST_DEMO, JOIN, ATTEND, UNLOCK_FULL_DOCUMENT,
+	// SHOP_NOW, BUY_NOW, SEE_MORE). leadGenForm names a resource of the ad
+	// account, so it requires global_marketing_ops of the project. Refused with a
+	// 400 before any job exists: any of the three while the deployment has not set
+	// LINKEDIN_ADS_LEAD_GEN_ENABLED to "true"; lead_generation without
+	// leadGenForm, or leadGenForm or leadGenCallToAction without lead_generation;
+	// a leadGenForm that is not a string of a positive integer id; an unknown
+	// label; format "text"; offsiteDeliveryEnabled true; and a
+	// variants[].callToAction (the form's button is the call to action). The
 	// create reads the form before anything is created and fails the job, with
 	// nothing created, when it is not the ad account's own or is archived.
 	// LINKEDIN AUDIENCE EXPANSION AND AUDIENCE NETWORK (#667): linkedInConfig

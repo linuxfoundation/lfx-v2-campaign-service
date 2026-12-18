@@ -135,9 +135,9 @@ func TestCreateCampaign_ReusedCampaignWithTargetingStopsBeforeCreatives(t *testi
 		{"caller targeting", eventTargeting(), nil, true, "linkedInConfig.targeting", ""},
 		{"caller job functions", nil, []string{"urn:li:function:4"}, true, "linkedInConfig.jobFunctions", ""},
 		{"profile", nil, nil, false, "", ""},
-		{"profile with the default locations facet", nil, nil, false, "", FacetLocations},
-		// #837: a permanent-only choice is caller targeting; the found campaign may match recent
-		// locations, so the create stops as for caller targeting.
+		// #837: an explicit facet, either value, is caller targeting; the name does not tell the
+		// facets apart, so the found campaign may match by the other one and the create stops.
+		{"explicit recent-or-permanent locations", nil, nil, true, "linkedInConfig.locationFacet", FacetLocations},
 		{"permanent-only locations", nil, nil, true, "linkedInConfig.locationFacet", FacetProfileLocations},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -34,6 +34,8 @@ func TestLinkedIn_LocationFacetPreflight(t *testing.T) {
 		{"empty", `"locationFacet":""`, "linkedInConfig.locationFacet must be the string"},
 		{"null", `"locationFacet":null`, "linkedInConfig.locationFacet must be the string"},
 		{"both as an array", `"locationFacet":["locations","profileLocations"]`, "linkedInConfig.locationFacet must be the string"},
+		// Two case-variant keys decode as one field, the later overriding the earlier.
+		{"two case-variant keys", `"locationFacet":"profileLocations","locationfacet":"locations"`, "more than one locationFacet key"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := d.PreflightCreate(context.Background(), "cncf", model.ProviderLinkedInAds, linkedInObjectiveConfig(tc.extra))
@@ -155,7 +157,7 @@ func TestLinkedIn_WriteTargeting_KeepsThePermanentOnlyFacet(t *testing.T) {
 	// locations and the stale claim is cleared.
 	d3, api3 := liLeverDispatcher(t, map[string]settingsRoute{liCampaignPath: {status: 200, body: liCampaignJSON()}})
 	plain := liTargetingRow()
-	plain.ConfigSnapshot = json.RawMessage(strings.TrimSuffix(liTargetingSnapshot, "}") + `,"locationFacet":"profileLocations"}`)
+	plain.ConfigSnapshot = json.RawMessage(strings.TrimSuffix(liTargetingSnapshot, "}") + `,"locationFacet":"profileLocations","LocationFacet":"profileLocations"}`)
 	if err := writeLITargeting(d3, plain, liTargetingChange()); err != nil {
 		t.Fatalf("WriteTargeting (default row): %v", err)
 	}
@@ -164,6 +166,9 @@ func TestLinkedIn_WriteTargeting_KeepsThePermanentOnlyFacet(t *testing.T) {
 	}
 	if got := snapshotLocationFacet(t, plain); got != "" {
 		t.Errorf("snapshot locationFacet = %s, want it cleared for the default facet", got)
+	}
+	if strings.Contains(strings.ToLower(string(plain.ConfigSnapshot)), "locationfacet") {
+		t.Errorf("snapshot keeps a case-variant location facet: %s", plain.ConfigSnapshot)
 	}
 
 	// A recorded facet that is present but not a location facet is refused before any request,
