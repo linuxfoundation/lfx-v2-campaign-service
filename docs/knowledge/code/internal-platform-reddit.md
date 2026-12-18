@@ -639,7 +639,9 @@ for each pixel event; rows return it lower case, typed integer-or-null). The sum
 `conversions` with `conversions_status` `reported`. An empty report is a measured zero. A row
 without the key, or with `null`, means Reddit did not measure it for that row, so the whole read
 leaves conversions unreported rather than summing a partial total; a negative or non-integer value
-fails the read. An event outside the pixel list is refused before any request.
+fails the read, and so does a body that repeats a key, exact or case-folded (`identityjson.Check`,
+as `readBreakdownReport` does), since a last-wins decode could hide a bad value behind a zero. An
+event outside the pixel list is refused before any request.
 
 `internal/dispatch` asks for it only behind `REDDIT_CONVERSIONS_METRICS_ENABLED` (exact `"true"`),
 and only for a campaign whose `Result` records the event it was created toward: `CreateCampaign`

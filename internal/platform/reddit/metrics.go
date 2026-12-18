@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // GetCampaignMetrics reads live campaign performance metrics (impressions, clicks,
@@ -118,6 +119,15 @@ func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, wind
 		return nil, fmt.Errorf("get campaign metrics: %w", redactReportPath(err, accountID))
 	}
 
+	// A conversions read publishes a count, so a body that repeats a key (exact or case-folded,
+	// at any level) is refused before decoding: encoding/json keeps the last value, which could
+	// hide a negative or unreadable one behind a readable zero (#857). The same guard as
+	// readBreakdownReport. The plain read keeps its existing decode.
+	if event != "" {
+		if err := identityjson.Check(resp.raw); err != nil {
+			return nil, reportDecodeError(err)
+		}
+	}
 	rows, err := decodeReportRows(resp.Data)
 	if err != nil {
 		return nil, reportDecodeError(err)

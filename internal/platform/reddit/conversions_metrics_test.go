@@ -61,6 +61,9 @@ func TestGetCampaignMetricsWithConversions_AbsentIsNotZero(t *testing.T) {
 		{"missing on one row", `{"campaign_id":"camp_123","impressions":5,"clicks":1,"spend":1,"conversion_purchase_clicks":2},{"campaign_id":"camp_123","impressions":5,"clicks":1,"spend":1}`, false},
 		{"negative", `{"campaign_id":"camp_123","impressions":5,"clicks":1,"spend":1,"conversion_purchase_clicks":-1}`, true},
 		{"a string", `{"campaign_id":"camp_123","impressions":5,"clicks":1,"spend":1,"conversion_purchase_clicks":"2"}`, true},
+		// A repeated key would decode last-wins and hide the first value (#857 review).
+		{"a repeated counter", `{"campaign_id":"camp_123","impressions":5,"clicks":1,"spend":1,"conversion_purchase_clicks":7,"conversion_purchase_clicks":0}`, true},
+		{"a case-folded repeat", `{"campaign_id":"camp_123","impressions":5,"clicks":1,"spend":1,"conversion_purchase_clicks":-1,"Conversion_Purchase_Clicks":0}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := newMetricsTestClient(t, metricsHandler(`{"data":{"metrics":[`+tc.rows+`]}}`))
