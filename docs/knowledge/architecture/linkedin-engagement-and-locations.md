@@ -39,7 +39,9 @@ shape has been checked under ENGAGEMENT), and `format` `text` or `boost`. A **do
 unchanged: ENGAGEMENT / `MAX_REACH` when the objective is omitted, `lead_generation` for a gated
 document, and `"engagement"` stays refused for it (`linkedinDocumentFormat`). The settings readback
 compares `objective_type` against the recorded `ENGAGEMENT` exactly as for a document create; the
-name-reuse lookup and the bid lever treat it as the automatic `MAX_CLICK` campaign it is.
+bid lever treats it as the automatic `MAX_CLICK` campaign it is. The name-reuse lookup reuses a
+same-name ENGAGEMENT campaign only when it reports exactly `MAX_CLICK`: another target LinkedIn
+allows under Engagement (`TARGET_COST_PER_CLICK`, a cost cap, manual) or none reported aborts.
 
 ## Location facet (#837)
 
@@ -59,8 +61,10 @@ refused, since locations come from `geoTargets`.
 A permanent-only create records `"locationFacet":"profileLocations"` in the row's service-owned
 result blob (beside `employerExclusions`, only when this run created the campaign), and the
 targeting update lever (#666) reads it from there, never from the caller-replaceable config
-snapshot, so an update keeps the campaign permanent-only. A row recording any other value is
-refused (409) rather than updated under a guessed facet. A campaign found by name is not given a
+snapshot, so an update keeps the campaign permanent-only, and the update writes that trusted facet
+into the snapshot (clearing a stale one for the default). A row whose result records the key with
+any other value (`null`, `""`, another word or type) is refused (409) rather than updated under a
+guessed facet; only an absent key means the default. A campaign found by name is not given a
 permanent-only choice: the create stops before the creatives for reconciliation, as for caller
 targeting and job functions (`TargetingNotApplied`).
 

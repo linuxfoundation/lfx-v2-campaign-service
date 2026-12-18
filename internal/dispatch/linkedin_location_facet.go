@@ -66,19 +66,32 @@ func linkedinLocationFacet(cfg linkedinConfig) (string, error) {
 
 // linkedinRecordedLocationFacet returns the location facet the create recorded in the row's
 // service-owned result blob (CampaignResult.LocationFacet, #837), for the targeting update: "" —
-// the default locations facet — when none is recorded, which is every row created before #837 or
-// with the default. Read from the result blob, never config_snapshot, which a caller's campaign
-// update can replace. A recorded value that is not a location facet is an error, so the update is
-// refused rather than sent under a guessed facet.
+// the default locations facet — only when the key is ABSENT, which is every row created before
+// #837 or with the default (the field is omitempty). Read from the result blob, never
+// config_snapshot, which a caller's campaign update can replace. A key that is present but not
+// "locations" or "profileLocations" — null, "", another type or word — is an error, so the update
+// is refused (409) rather than sent under a guessed facet: defaulting it would let an update move a
+// permanent-only campaign to recent locations. A blob that does not decode as an object is left to
+// linkedinRecordedEmployerExclusions, which refuses it first.
 func linkedinRecordedLocationFacet(campaign *model.Campaign) (string, error) {
-	var blob struct {
-		LocationFacet string `json:"locationFacet"`
-	}
+	var blob map[string]json.RawMessage
 	if len(campaign.Result) == 0 || json.Unmarshal(campaign.Result, &blob) != nil {
 		return "", nil
 	}
-	if _, err := linkedin.ValidateLocationFacet(blob.LocationFacet); err != nil {
-		return "", errors.New("the campaign row records a location facet this service does not send, so an update cannot keep it; change the targeting in LinkedIn Campaign Manager")
+	raw, ok := blob["locationFacet"]
+	if !ok {
+		return "", nil
 	}
-	return blob.LocationFacet, nil
+	var facet string
+	if isJSONNull(raw) || json.Unmarshal(raw, &facet) != nil || facet == "" {
+		return "", errRecordedLocationFacet
+	}
+	if _, err := linkedin.ValidateLocationFacet(facet); err != nil {
+		return "", errRecordedLocationFacet
+	}
+	return facet, nil
 }
+
+// errRecordedLocationFacet is the refusal for a result blob whose locationFacet is present but not
+// a location facet.
+var errRecordedLocationFacet = errors.New("the campaign row records a location facet this service does not send, so an update cannot keep it; change the targeting in LinkedIn Campaign Manager")

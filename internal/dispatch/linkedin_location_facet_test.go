@@ -146,14 +146,47 @@ func TestLinkedIn_WriteTargeting_KeepsThePermanentOnlyFacet(t *testing.T) {
 	if len(posts) != 1 || !strings.Contains(posts[0].Body, "adTargetingFacet:profileLocations") || strings.Contains(posts[0].Body, "adTargetingFacet:locations") {
 		t.Fatalf("writes = %+v, want one write under profileLocations only", posts)
 	}
+	// The snapshot records the trusted facet sent, over the caller's stale "locations".
+	if got := snapshotLocationFacet(t, row); got != `"profileLocations"` {
+		t.Errorf("snapshot locationFacet = %s, want \"profileLocations\" (what LinkedIn was sent)", got)
+	}
 
-	d2, api2 := liLeverDispatcher(t, map[string]settingsRoute{liCampaignPath: {status: 200, body: liCampaignJSON()}})
-	bad := liTargetingRow()
-	bad.Result = []byte(strings.TrimSuffix(liTargetingResult, "}") + `,"locationFacet":"permanent"}`)
-	if err := writeLITargeting(d2, bad, liTargetingChange()); !errors.Is(err, domain.ErrTargetingUnwritable) {
-		t.Fatalf("WriteTargeting = %v, want ErrTargetingUnwritable", err)
+	// A default row whose caller-replaced snapshot claims permanent-only: the update sends
+	// locations and the stale claim is cleared.
+	d3, api3 := liLeverDispatcher(t, map[string]settingsRoute{liCampaignPath: {status: 200, body: liCampaignJSON()}})
+	plain := liTargetingRow()
+	plain.ConfigSnapshot = json.RawMessage(strings.TrimSuffix(liTargetingSnapshot, "}") + `,"locationFacet":"profileLocations"}`)
+	if err := writeLITargeting(d3, plain, liTargetingChange()); err != nil {
+		t.Fatalf("WriteTargeting (default row): %v", err)
 	}
-	if n := len(api2.requests()); n != 0 {
-		t.Errorf("%d requests for a row recording an unknown facet", n)
+	if posts := liPosts(api3.requests()); len(posts) != 1 || !strings.Contains(posts[0].Body, "adTargetingFacet:locations") || strings.Contains(posts[0].Body, "profileLocations") {
+		t.Fatalf("writes = %+v, want one write under locations only", posts)
 	}
+	if got := snapshotLocationFacet(t, plain); got != "" {
+		t.Errorf("snapshot locationFacet = %s, want it cleared for the default facet", got)
+	}
+
+	// A recorded facet that is present but not a location facet is refused before any request,
+	// never defaulted to locations (which would move the campaign to recent locations).
+	for _, recorded := range []string{`"permanent"`, `null`, `""`, `1`} {
+		d2, api2 := liLeverDispatcher(t, map[string]settingsRoute{liCampaignPath: {status: 200, body: liCampaignJSON()}})
+		bad := liTargetingRow()
+		bad.Result = []byte(strings.TrimSuffix(liTargetingResult, "}") + `,"locationFacet":` + recorded + `}`)
+		if err := writeLITargeting(d2, bad, liTargetingChange()); !errors.Is(err, domain.ErrTargetingUnwritable) {
+			t.Fatalf("recorded %s: WriteTargeting = %v, want ErrTargetingUnwritable", recorded, err)
+		}
+		if n := len(api2.requests()); n != 0 {
+			t.Errorf("recorded %s: %d requests for a row recording an unusable facet", recorded, n)
+		}
+	}
+}
+
+// snapshotLocationFacet returns the raw locationFacet of a row's config snapshot, "" when absent.
+func snapshotLocationFacet(t *testing.T, row *model.Campaign) string {
+	t.Helper()
+	var snap map[string]json.RawMessage
+	if err := json.Unmarshal(row.ConfigSnapshot, &snap); err != nil {
+		t.Fatal(err)
+	}
+	return string(snap["locationFacet"])
 }

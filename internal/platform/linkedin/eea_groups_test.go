@@ -145,13 +145,17 @@ func TestCreateSponsoredCampaign_EEAGroupsRefusal(t *testing.T) {
 		wantID      string
 		wantOmitted bool
 		wantPosts   int
+		facet       string
 	}{
-		{"profile resent without groups", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerCreated("200")}, "200", true, 2},
-		{"resend refused too", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", true, 2},
-		{"custom targeting not resent", "cloud-native", customGroups, refused, "", false, 1},
-		{"other refusal not resent", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", false, 1},
-		{"profile without groups not resent", "skills-only", nil, refused, "", false, 1},
-		{"groups-only profile not resent", "groups-only", nil, refused, "", false, 1},
+		{"profile resent without groups", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerCreated("200")}, "200", true, 2, ""},
+		{"resend refused too", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", true, 2, ""},
+		{"custom targeting not resent", "cloud-native", customGroups, refused, "", false, 1, ""},
+		{"other refusal not resent", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, `{"status":400,"code":"FIELD_VALUE_TOO_LOW"}`)}, "", false, 1, ""},
+		{"profile without groups not resent", "skills-only", nil, refused, "", false, 1, ""},
+		{"groups-only profile not resent", "groups-only", nil, refused, "", false, 1, ""},
+		// #837: the resend keeps a permanent-only choice; the body comparison below proves only the
+		// groups changed.
+		{"permanent-only profile resent without groups", "cloud-native", nil, []func(http.ResponseWriter){answerStatus(400, eeaRefusalBody), answerCreated("200")}, "200", true, 2, FacetProfileLocations},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -161,7 +165,7 @@ func TestCreateSponsoredCampaign_EEAGroupsRefusal(t *testing.T) {
 			id, _, omitted, err := c.createSponsoredCampaign(
 				context.Background(),
 				"123456789", "100", "Name", "2099-01-01", endMs,
-				100, []string{"urn:li:geo:101282230"}, "", tc.profile, nil, tc.custom,
+				100, []string{"urn:li:geo:101282230"}, tc.facet, tc.profile, nil, tc.custom,
 				false, campaignBiddingPlan{}, "", campaignTypeSponsoredUpdates, "", DeliveryOptions{},
 			)
 			if id != tc.wantID || omitted != tc.wantOmitted || (err == nil) != (tc.wantID != "") {
@@ -170,6 +174,14 @@ func TestCreateSponsoredCampaign_EEAGroupsRefusal(t *testing.T) {
 			got := posts()
 			if len(got) != tc.wantPosts {
 				t.Fatalf("campaign POSTs = %d, want %d", len(got), tc.wantPosts)
+			}
+			wantFacet := "urn:li:adTargetingFacet:locations"
+			if tc.facet == FacetProfileLocations {
+				wantFacet = "urn:li:adTargetingFacet:profileLocations"
+			}
+			if !strings.Contains(got[0], `"`+wantFacet+`":["urn:li:geo:101282230"]`) ||
+				strings.Count(got[0], "adTargetingFacet:locations")+strings.Count(got[0], "adTargetingFacet:profileLocations") != 1 {
+				t.Errorf("first POST must send the geo under %s only: %s", wantFacet, got[0])
 			}
 			if sentGroups := strings.Contains(got[0], `"urn:li:adTargetingFacet:groups":["`); sentGroups != (tc.profile != "skills-only") {
 				t.Errorf("first POST groups = %v for profile %s: %s", sentGroups, tc.profile, got[0])
