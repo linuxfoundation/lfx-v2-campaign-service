@@ -823,6 +823,30 @@ excludedGeoTargets?: string[]   — OPTIONAL ISO 3166-1 alpha-2 country codes to
                                   exists, and is re-checked at dispatch before any Reddit call.
                                   Built from Reddit's published v3 targeting schema; no live create
                                   has sent either field yet.
+excludedSubCountryGeoTargets?: string[] — OPTIONAL Reddit region ('US-CA'), city ('CA:6167865') or
+                                  DMA ('662') geolocation ids to exclude INSIDE a country the create
+                                  targets as a whole (#865): `geoTargets`, or the 'US' default when it
+                                  and `subCountryGeoTargets` are empty. Trimmed, uppercased,
+                                  de-duplicated (first kept), at most 50, and sent in
+                                  `targeting.excluded_geolocations` after the `excludedGeoTargets`
+                                  countries, on every ad-group attempt. Refused: a blank entry, a bare
+                                  country (put it in `excludedGeoTargets`), a postal code or any other
+                                  shape, an unassigned country, an id also in `subCountryGeoTargets`,
+                                  an id inside a country `excludedGeoTargets` already excludes, and an
+                                  id inside a country the create does not target as a whole
+                                  (including one reached only through `subCountryGeoTargets`). A rule
+                                  breach, null, [], a value that is not an array of strings, a case
+                                  variant of the key, or the field while
+                                  REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is not "true" is a synchronous
+                                  **400** "invalid campaign config:
+                                  redditConfig.excludedSubCountryGeoTargets: ..." before any job
+                                  exists, re-checked at dispatch. While on, the ids are confirmed in
+                                  the same single `POST /targeting/geolocations_validations` as
+                                  `subCountryGeoTargets` (fail-open in the pre-check, fail-closed at
+                                  dispatch before anything is created); an id Reddit marks
+                                  untargetable is refused naming the entry. The config snapshot keeps
+                                  the ids as sent (sanitized like `subCountryGeoTargets`). Not
+                                  role-gated; no live create has sent one yet.
 placements?: string[]           — OPTIONAL ad placements (#549 gap 7): FEED | COMMENTS_PAGE, sent as the
                                   ad group's `targeting.locations`. Omitted or empty = both (the
                                   long-standing default).

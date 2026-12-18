@@ -56,10 +56,15 @@ type redditConfig struct {
 	// ExcludedSubreddits and ExcludedGeoTargets are the ad group's excluded_communities and
 	// excluded_geolocations (#549), behind REDDIT_TARGETING_EXCLUSIONS_ENABLED
 	// (reddit_targeting_exclusions.go).
-	ExcludedSubreddits []string           `json:"excludedSubreddits"`
-	ExcludedGeoTargets []string           `json:"excludedGeoTargets"`
-	Variants           []reddit.AdVariant `json:"variants"`
-	PostURL            string             `json:"postUrl"`
+	ExcludedSubreddits []string `json:"excludedSubreddits"`
+	ExcludedGeoTargets []string `json:"excludedGeoTargets"`
+	// ExcludedSubCountryGeoTargets are Reddit region, city and DMA ids excluded inside a country
+	// targeted as a whole (#865), behind REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED
+	// (reddit_subcountry_exclusions.go). omitempty keeps an omitted list ABSENT in the persisted
+	// ConfigSnapshot, so a snapshot replays through the gate.
+	ExcludedSubCountryGeoTargets []string           `json:"excludedSubCountryGeoTargets,omitempty"`
+	Variants                     []reddit.AdVariant `json:"variants"`
+	PostURL                      string             `json:"postUrl"`
 	// ImageURL, when set and PostURL is empty, makes the client AUTHOR a promoted
 	// image post itself (brief->servable ad without a hand-made post). CallToAction
 	// is that post's button label (defaults to "Learn More"). Both are ignored when
@@ -321,6 +326,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditSubCountryGeoShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a mistyped, null, empty or case-variant excludedSubCountryGeoTargets (#865).
+	if err := checkRedditExcludedSubCountryGeoShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	var cfg redditConfig
 	if err := unmarshalPlatformConfig(config, "redditConfig", &cfg); err != nil {
 		// A wrong-typed conversionEvent also fails this decode; report it by its own field-specific
@@ -370,6 +379,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	// Sub-country locations (#549 gap 11): the gate and rules, for any path that skipped
 	// PreflightCreate.
 	if err := checkRedditSubCountryGeo(cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// Sub-country exclusions (#865): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditExcludedSubCountryGeo(cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// Placements, platforms and expansion (#549 gap 7): the same, for any path that skipped
@@ -512,8 +525,8 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 			return nil, notCreated(fmt.Errorf("reddit targeting could not be confirmed (nothing was created): %w", err))
 		}
 	}
-	// Sub-country locations (#549 gap 11), confirmed the same way: fail-closed, before anything is
-	// created.
+	// Sub-country locations (#549 gap 11) and sub-country exclusions (#865), confirmed the same
+	// way in one read: fail-closed, before anything is created.
 	if needsRedditSubCountryGeoValidation(cfg) {
 		if err := validateRedditSubCountryGeo(ctx, client, cfg); err != nil {
 			var refusal *domain.PreflightRefusal
@@ -579,6 +592,8 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 
 		// Gated and confirmed above (checkRedditSubCountryGeo, validateRedditSubCountryGeo).
 		SubCountryGeoTargets: cfg.SubCountryGeoTargets,
+		// Gated and confirmed above (checkRedditExcludedSubCountryGeo, validateRedditSubCountryGeo).
+		ExcludedSubCountryGeoTargets: cfg.ExcludedSubCountryGeoTargets,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-3): its stored funnel stage and
 		// tactic (model.DispatchLabels) and its slot version, never the request's. A retry of
@@ -1413,7 +1428,7 @@ func redditRunStatus(status string) (string, error) {
 // reduces any link-shaped run to scheme+host and drops one carrying userinfo. The fields that
 // matter are Variants[].Headline and Body: operator-authored ad copy where a link gets pasted,
 // and a password-reset URL keeps its secret in the PATH as readily as in the query. Keywords
-// (caller-typed targeting terms, exactly as Microsoft's are), GeoTargets, SubCountryGeoTargets, Subreddits,
+// (caller-typed targeting terms, exactly as Microsoft's are), GeoTargets, SubCountryGeoTargets, ExcludedSubCountryGeoTargets, Subreddits,
 // Interests, ConversionPixelID, and CallToAction and VideoGoal (each validated only when it is
 // USED — CallToAction is ignored once PostURL is set, VideoGoal unless the objective is
 // video_views — so an unused one reaches the snapshot as typed) get the same treatment; an
@@ -1440,6 +1455,7 @@ func redditSnapshotConfig(cfg redditConfig) redditConfig {
 	snapshot.DisplayURL = sanitizeSnapshotURL(cfg.DisplayURL)
 	snapshot.GeoTargets = sanitizeSnapshotTexts(cfg.GeoTargets)
 	snapshot.SubCountryGeoTargets = sanitizeSnapshotTexts(cfg.SubCountryGeoTargets)
+	snapshot.ExcludedSubCountryGeoTargets = sanitizeSnapshotTexts(cfg.ExcludedSubCountryGeoTargets)
 	snapshot.Subreddits = sanitizeSnapshotTexts(cfg.Subreddits)
 	snapshot.Interests = sanitizeSnapshotTexts(cfg.Interests)
 	snapshot.Keywords = sanitizeSnapshotTexts(cfg.Keywords)

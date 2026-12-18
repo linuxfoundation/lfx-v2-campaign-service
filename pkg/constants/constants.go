@@ -256,6 +256,17 @@ const (
 	// environment, in lfx-v2-argocd.
 	EnvRedditSubCountryGeoEnabled = "REDDIT_SUBCOUNTRY_GEO_ENABLED"
 
+	// EnvRedditSubCountryExclusionsEnabled opts a deployment IN to
+	// redditConfig.excludedSubCountryGeoTargets (#865): Reddit region, city and DMA geolocation ids
+	// excluded inside a country the create targets as a whole, confirmed with
+	// POST /targeting/geolocations_validations (the same read as subCountryGeoTargets) and sent in
+	// the ad group's targeting.excluded_geolocations after the country exclusions. Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a create naming the field
+	// is refused with a 400 before any job exists (and again at dispatch). It names no account
+	// resource, so it is not role-gated. Default off because no live create has sent a sub-country
+	// exclusion. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditSubCountryExclusionsEnabled = "REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED"
+
 	// EnvRedditPlacementTargetingEnabled opts a deployment IN to redditConfig.placements,
 	// redditConfig.platforms and redditConfig.expandTargeting (#549 gap 7), sent at create time as
 	// the ad group's targeting.locations, targeting.platforms and targeting.expand_targeting in
