@@ -706,7 +706,8 @@ type CampaignMetrics struct {
 	// consumer publishes the total only through ReportedConversions. The cases that reach nil:
 	//
 	//   - ConversionsUnavailable: the channel reports no campaign-level conversion count at all
-	//     (X, Reddit, HubSpot — see the entries below; Meta unless its conversions read applies),
+	//     (X, HubSpot — see the entries below; Meta unless its conversions read applies; Reddit
+	//     unless its #857 conversions read applies),
 	//     or this account on it does not (LinkedIn when no returned element carried externalWebsiteConversions; Microsoft
 	//     when the ConversionsQualified column is missing or every cell is blank, typically no
 	//     Universal Event Tracking);
@@ -774,9 +775,10 @@ type CampaignMetrics struct {
 	//     conversion_sign_ups, and so on), each a JSON object rather than a count, and only
 	//     under the WEB_CONVERSION/MOBILE_CONVERSION metric groups. There is no single number to
 	//     read, and no recorded event to choose one by.
-	//   - Reddit's v3 reporting contract has no public documentation at all (see the banner
-	//     on reddit.GetCampaignMetrics), so a conversions field name here would be a guess
-	//     dressed as a measurement.
+	//   - Reddit reports conversions only per pixel event (CONVERSION_<EVENT>_CLICKS), so its
+	//     read counts one only for a campaign that recorded the event it was created toward, and
+	//     only while REDDIT_CONVERSIONS_METRICS_ENABLED is on (#857); every other Reddit read
+	//     arrives as nil.
 	//   - HubSpot stages marketing emails, whose statistics endpoint returns a counter
 	//     vocabulary with no conversion counter in it. An email send has no campaign-level
 	//     conversion concept to report.
@@ -1194,8 +1196,9 @@ const (
 	// ConversionsReported: a complete measurement; Conversions holds it (a 0 is a measured 0).
 	ConversionsReported ConversionsStatus = "reported"
 	// ConversionsUnavailable: the channel, or this account on it, does not report a
-	// campaign-level conversion count (X, Reddit, email; Meta without a recorded conversion event or
-	// with META_CONVERSIONS_METRICS_ENABLED off; LinkedIn when no returned element
+	// campaign-level conversion count (X, email; Meta without a recorded conversion event or
+	// with META_CONVERSIONS_METRICS_ENABLED off; Reddit likewise, with
+	// REDDIT_CONVERSIONS_METRICS_ENABLED (#857); LinkedIn when no returned element
 	// carried the metric; Microsoft without the ConversionsQualified column or with every cell
 	// blank). No total.
 	ConversionsUnavailable ConversionsStatus = "unavailable"

@@ -763,6 +763,11 @@ type CampaignResult struct {
 	// ad, which is then AdID. The status toggle cascades over all of them (the dispatcher's
 	// redditChildIDs reads adIds, falling back to adId).
 	AdIDs []string `json:"adIds,omitempty"`
+	// ConversionEvent is the pixel event the campaign was created toward (#857), the one the
+	// metrics read counts: CountedConversionEvent of the create's objective and event, so PURCHASE
+	// for a conversions campaign that named none, and empty for every other objective. Omitted on a
+	// row written before it existed, whose conversions the read leaves unavailable.
+	ConversionEvent string `json:"conversionEvent,omitempty"`
 	// VariantAds records each variant's post, ad and outcome class on a one-ad-per-variant
 	// create; omitted otherwise.
 	VariantAds []VariantAd `json:"variantAds,omitempty"`
@@ -889,6 +894,28 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 		return "", fmt.Errorf("attributionWindow is the conversion attribution window of a conversions campaign; objective %s counts no conversions, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
 	}
 	return canonical, nil
+}
+
+// CountedConversionEvent is the pixel event a campaign created with objective and event optimises
+// toward, the one whose conversions the metrics read counts (#857), resolved exactly as
+// CreateCampaign resolves it: an empty objective is the default (conversions), and an omitted
+// event is that objective's own goal (PURCHASE). "" when the campaign has no conversion event: any
+// other objective, or a value CreateCampaign would have refused.
+func CountedConversionEvent(objective, event string) string {
+	if objective == "" {
+		objective = defaultRedditObjective
+	}
+	if objective != "conversions" {
+		return ""
+	}
+	resolved, err := ResolveConversionEvent(objective, event)
+	if err != nil {
+		return ""
+	}
+	if resolved == "" {
+		return redditObjectiveParams[objective].optimizationGoal
+	}
+	return resolved
 }
 
 // validVideoGoals is the set of concrete Reddit video optimization goals accepted
@@ -2014,6 +2041,18 @@ func stripSubredditPrefix(s string) string {
 // the ad POST is the exception — it is fatal and follows the partial-result rule
 // above.
 func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
+	result, err := c.createCampaign(ctx, in)
+	if result != nil {
+		// Recorded on every result, partial ones included, from the input the create ran with,
+		// so the metrics read counts the event the campaign was created toward (#857) and not
+		// whatever a later config edit says.
+		result.ConversionEvent = CountedConversionEvent(in.Objective, in.ConversionEvent)
+	}
+	return result, err
+}
+
+// createCampaign is CreateCampaign's body.
+func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
 	var steps []string
 
 	// Validation.

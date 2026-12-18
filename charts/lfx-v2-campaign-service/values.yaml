@@ -283,6 +283,15 @@ app:
     REDDIT_METRICS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to conversions on the Reddit metrics read (#857). For a campaign this
+    # service created with the CONVERSIONS objective, the report also requests the
+    # CONVERSION_<EVENT>_CLICKS field of the recorded conversion event (PURCHASE when none was
+    # recorded) and reports its sum as `conversions`. Off by default: the field is from Reddit's
+    # public OpenAPI document and has not been read against a live account, and a wrong field
+    # would publish a false zero. Needs REDDIT_METRICS_ENABLED too.
+    REDDIT_CONVERSIONS_METRICS_ENABLED:
+      value: "false"
+
     # The HubSpot workflow a survey send series (POST /projects/{project_id}/send-workflows) is
     # copied from when the request names no source_workflow_url. The copy keeps its schedule,
     # sending windows and suppression lists and gets the series' own drafts and audience; the
