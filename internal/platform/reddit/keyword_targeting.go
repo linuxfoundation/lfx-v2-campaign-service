@@ -83,6 +83,9 @@ type AdGroupTargeting struct {
 	// element it does not remove exactly as read (a null element included); nil when the
 	// member was absent or null.
 	keywordElems []json.RawMessage
+	// accountID is the ad account GetAdGroupTargeting confirmed the ad group is in (cs#800).
+	// The targeting writes refuse a base whose accountID is not their own client's account.
+	accountID string
 }
 
 // preEncodedBody is a request body that is already JSON and is sent byte for byte. The keyword
@@ -198,10 +201,11 @@ func decodeStringArray(raw json.RawMessage) ([]string, []json.RawMessage, error)
 // GetAdGroupTargeting reads one ad group's targeting via GET /ad_groups/{id} (top-level, cs#800)
 // — the read GetAdGroupBid makes. A PURE READ: its failure is always definite. A 404 is
 // (nil, nil). A 2xx naming a different ad group is an error, and so is an ad group not reported
-// under the connection's ad account (EntityAccountError) — which is also what lets the targeting
-// writes below skip a read of their own: they refuse any base this read did not produce; a targeting that cannot be read as
-// an object with a keyword list, or a body identityjson refuses (a duplicated key, malformed
-// UTF-8, an unpaired surrogate escape), is ErrTargetingUnreadable.
+// under the connection's ad account (EntityAccountError). That check is what lets the targeting
+// writes below skip a read of their own: the returned base records the account it was confirmed
+// in, and a write refuses a base from any other account. A targeting that cannot be read as an
+// object with a keyword list, or a body identityjson refuses (a duplicated key, malformed UTF-8,
+// an unpaired surrogate escape), is ErrTargetingUnreadable.
 func (c *Client) GetAdGroupTargeting(ctx context.Context, adGroupID string) (*AdGroupTargeting, error) {
 	path, adGroupID, err := c.adGroupBidPath(adGroupID)
 	if err != nil {
@@ -252,6 +256,7 @@ func (c *Client) GetAdGroupTargeting(ctx context.Context, adGroupID string) (*Ad
 		Revision:     rev,
 		members:      members,
 		keywordElems: elems,
+		accountID:    strings.TrimSpace(c.account.AccountID),
 	}, nil
 }
 
@@ -276,7 +281,7 @@ func (c *Client) RemoveAdGroupKeywords(ctx context.Context, adGroupID string, ba
 	if err != nil {
 		return nil, err
 	}
-	if base == nil || base.members == nil || base.AdGroupID != adGroupID {
+	if base == nil || base.members == nil || base.AdGroupID != adGroupID || base.accountID != strings.TrimSpace(c.account.AccountID) {
 		return nil, fmt.Errorf("reddit: remove ad group %s keywords: no targeting read of this ad group to write back: %w", adGroupID, ErrTargetingUnreadable)
 	}
 	drop := make(map[string]bool, len(remove))
@@ -330,6 +335,9 @@ func (c *Client) RemoveAdGroupKeywords(ctx context.Context, adGroupID string, ba
 	}
 	if got := strings.TrimSpace(echo.ID); got != "" && got != adGroupID {
 		return nil, &transportError{Method: http.MethodPatch, Path: "ad group targeting", Err: fmt.Errorf("targeting update for ad group %s was acknowledged for ad group %s", adGroupID, got)}
+	}
+	if got := strings.TrimSpace(echo.AdAccountID); got != "" && got != strings.TrimSpace(c.account.AccountID) {
+		return nil, &transportError{Method: http.MethodPatch, Path: "ad group targeting", Err: fmt.Errorf("targeting update for ad group %s was acknowledged under another ad account", adGroupID)}
 	}
 	if t := bytes.TrimSpace(echo.Targeting); len(t) > 0 && string(t) != "null" {
 		_, got, _, derr := decodeTargeting(t)

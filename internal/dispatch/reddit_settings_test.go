@@ -231,6 +231,15 @@ func TestReddit_ReadSettings_AccountMismatches(t *testing.T) {
 		_, err := d.ReadSettings(context.Background(), "proj", model.ProviderRedditAds, redditSettingsRow())
 		assertUpstreamIdentityMismatch(t, err)
 	})
+	// cs#800: the path no longer scopes the read, so an unreported account is unverifiable —
+	// an error, but not a mismatch with a named account.
+	t.Run("Reddit reports no account", func(t *testing.T) {
+		d, _ := redditSettingsDispatcher(t, 200, `{"data":{"id":"t3_c","name":"n"}}`)
+		_, err := d.ReadSettings(context.Background(), "proj", model.ProviderRedditAds, redditSettingsRow())
+		if err == nil || errors.Is(err, domain.ErrCampaignUpstreamIdentityMismatch) || !errors.Is(err, reddit.ErrEntityAccountMismatch) {
+			t.Fatalf("want an unverifiable read (EntityAccountError, not the identity-mismatch 409), got %v", err)
+		}
+	})
 }
 
 func TestReddit_ReadSettings_NoSuchCampaignIs404(t *testing.T) {

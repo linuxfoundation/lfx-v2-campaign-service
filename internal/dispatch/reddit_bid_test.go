@@ -259,6 +259,8 @@ func TestReddit_WriteBid_CampaignStrategyMustAllowAManualAdGroupBid(t *testing.T
 		{"CBO flag not reported", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","bid_strategy":"MANUAL_BIDDING"}}`, domain.ErrBidUnwritable},
 		{"CBO off, automated campaign strategy", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","is_campaign_budget_optimization":false,"bid_strategy":"MAXIMIZE_VOLUME"}}`, domain.ErrBidUnwritable},
 		{"campaign under another account", `{"data":{"id":"t3_c","ad_account_id":"t2_other","is_campaign_budget_optimization":true,"bid_strategy":"MANUAL_BIDDING"}}`, domain.ErrCampaignAccountMismatch},
+		// cs#800: unreported is unverifiable, not a mismatch with a named account.
+		{"campaign account not reported", `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"bid_strategy":"MANUAL_BIDDING"}}`, reddit.ErrEntityAccountMismatch},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -266,6 +268,9 @@ func TestReddit_WriteBid_CampaignStrategyMustAllowAManualAdGroupBid(t *testing.T
 			err := writeRedditBid(s, redditBudgetCampaign(), 2)
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("want %v, got %T: %v", tc.want, err, err)
+			}
+			if tc.want == reddit.ErrEntityAccountMismatch && errors.Is(err, domain.ErrCampaignAccountMismatch) {
+				t.Fatalf("an unreported account must not read as a mismatch with a named account: %v", err)
 			}
 			s.assertNoPatch(t)
 			if n := len(s.requests()); n != 1 {

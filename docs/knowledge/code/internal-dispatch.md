@@ -1741,8 +1741,9 @@ Where the budget lives is taken from this repo's own create path, not assumed:
 `reddit.Client.CreateCampaign` sends `is_campaign_budget_optimization: true`, `goal_type:
 "LIFETIME_SPEND"` and `goal_value` (integer micro-units of the account currency) on the
 **campaign**, and sends no budget on the ad group. So `RedditDispatcher.WriteBudget` addresses
-the campaign itself — the same `/ad_accounts/{accountID}/campaigns/{campaignID}` resource the
-status toggle PATCHes — and writes `goal_value` alone: never `goal_type` (the pacing), never a
+the campaign itself — the same top-level `/campaigns/{campaignID}` resource (cs#800) the status
+toggle PATCHes, after the client's ownership read confirms the campaign is in the connection's
+account — and writes `goal_value` alone: never `goal_type` (the pacing), never a
 schedule field.
 
 Order, all before the one PATCH:
@@ -4277,9 +4278,10 @@ order is the safety argument:
    account id, so — as on Google — the request's scope is the proof and a foreign campaign is
    answered absent. Meta's node read is NOT account-scoped (one token reaches many accounts), so the
    answer's `account_id` must equal the connection's account through `normalizeMetaAccountID`, and
-   the client refuses an answer with no readable `account_id` as unverifiable. Reddit and X are
-   path-scoped; an `ad_account_id`/`account_id` in the answer is compared when present (the Reddit
-   budget writer's check-don't-assume rule). A mismatch is `domain.ErrCampaignAccountMismatch`,
+   the client refuses an answer with no readable `account_id` as unverifiable. X is
+   path-scoped; an `account_id` in the answer is compared when present. Reddit's read is top-level
+   (cs#800), so its `ad_account_id` must be reported and be the connection's account: a foreign
+   one is the mismatch below, an unreported one is unverifiable (503). A mismatch is `domain.ErrCampaignAccountMismatch`,
    which `BriefService.AdoptCampaign` answers **409** — not 404 (the campaign exists; "absent"
    invites a duplicate) and not 503 (the answer is definite).
 5. **Record provenance only.** The `Result` blob is the platform's own `CampaignResult` with the

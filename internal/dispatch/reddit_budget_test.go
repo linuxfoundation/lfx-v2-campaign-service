@@ -250,6 +250,18 @@ func TestReddit_WriteBudget_ReportedForeignAccountRefusedWithoutMutate(t *testin
 	s.assertNoPatch(t)
 }
 
+// cs#800: with no ad_account_id the campaign cannot be confirmed to be the connection's, so
+// nothing is written — and the refusal is unverifiable, not a mismatch with a named account.
+func TestReddit_WriteBudget_UnreportedAccountRefusedWithoutMutate(t *testing.T) {
+	unreported := `{"data":{"id":"t3_c","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":1}}`
+	s := newRedditBudgetStub(t, http.StatusOK, unreported, http.StatusOK, `{"data":{}}`)
+	err := writeRedditBudget(s, redditBudgetCampaign(), 50, model.BudgetLifetime)
+	if err == nil || errors.Is(err, domain.ErrCampaignAccountMismatch) || !errors.Is(err, reddit.ErrEntityAccountMismatch) {
+		t.Fatalf("want an unverifiable refusal (EntityAccountError, not ErrCampaignAccountMismatch), got %v", err)
+	}
+	s.assertNoPatch(t)
+}
+
 // A read answering about a different campaign is not a budget this caller may act on.
 func TestReddit_WriteBudget_ReadEchoingAnotherCampaignRefusedWithoutMutate(t *testing.T) {
 	other := `{"data":{"id":"t3_other","is_campaign_budget_optimization":true,"goal_type":"LIFETIME_SPEND","goal_value":1}}`

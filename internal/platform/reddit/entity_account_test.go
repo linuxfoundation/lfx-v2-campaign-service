@@ -200,3 +200,54 @@ func TestSingleEntityReads_UseTheTopLevelPathAndCheckTheAccount(t *testing.T) {
 		})
 	}
 }
+
+// The targeting writes make no ownership read of their own: they rely on the base read, which
+// records the account it was confirmed in. A base confirmed in another account is refused before
+// any request, and a 2xx echo naming another account is UNCONFIRMED.
+func TestTargetingWrites_BindTheBaseToTheConfirmedAccount(t *testing.T) {
+	const read = `{"data":{"id":"t5_ag","ad_account_id":"t2_test","campaign_id":"t3_c","targeting":{"keywords":["a","b"]}}}`
+	var patchBody string
+	var patches int
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, read)
+			return
+		}
+		patches++
+		_, _ = io.WriteString(w, patchBody)
+	}))
+	t.Cleanup(api.Close)
+	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+	}))
+	t.Cleanup(tok.Close)
+	newClient := func(account string) *Client {
+		acct := testAccount
+		acct.AccountID = account
+		return NewClient(testCreds, acct, WithBaseURL(api.URL+"/api/v3"), WithTokenURL(tok.URL), WithNowFunc(fixedRedditClock()))
+	}
+	own := newClient("t2_test")
+	base, err := own.GetAdGroupTargeting(context.Background(), "t5_ag")
+	if err != nil {
+		t.Fatalf("GetAdGroupTargeting: %v", err)
+	}
+
+	other := newClient("t2_other")
+	if _, err := other.RemoveAdGroupKeywords(context.Background(), "t5_ag", base, []string{"a"}); err == nil {
+		t.Error("a base confirmed in another account must be refused by RemoveAdGroupKeywords")
+	}
+	if _, err := other.AddAdGroupExcludedKeywords(context.Background(), "t5_ag", base, []string{"x"}); err == nil {
+		t.Error("a base confirmed in another account must be refused by AddAdGroupExcludedKeywords")
+	}
+	if patches != 0 {
+		t.Fatalf("a refused base still sent %d PATCH(es)", patches)
+	}
+
+	patchBody = `{"data":{"id":"t5_ag","ad_account_id":"t2_other"}}`
+	if _, err := own.RemoveAdGroupKeywords(context.Background(), "t5_ag", base, []string{"a"}); err == nil || !IsOutcomeUnconfirmed(err) {
+		t.Errorf("RemoveAdGroupKeywords: an echo under another account must be UNCONFIRMED, got %v", err)
+	}
+	if _, err := own.AddAdGroupExcludedKeywords(context.Background(), "t5_ag", base, []string{"x"}); err == nil || !IsOutcomeUnconfirmed(err) {
+		t.Errorf("AddAdGroupExcludedKeywords: an echo under another account must be UNCONFIRMED, got %v", err)
+	}
+}

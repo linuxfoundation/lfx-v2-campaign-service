@@ -400,9 +400,10 @@ implied, and fails closed:
   child's failed ownership read after the campaign was paused is still a `partialCascadeError`
   (unconfirmed), as any child failure there is. The budget and bid 2xx echoes are also checked for
   a foreign `ad_account_id` (UNCONFIRMED). The keyword-targeting writes
-  (`RemoveAdGroupKeywords`, `AddAdGroupExcludedKeywords`) make no read of their own: they refuse
-  any `base` that `GetAdGroupTargeting` did not produce for the same ad group, and that read
-  already checked the account.
+  (`RemoveAdGroupKeywords`, `AddAdGroupExcludedKeywords`) make no read of their own: the `base`
+  `GetAdGroupTargeting` returns records the account it confirmed, and a write refuses a base for
+  another ad group or another account before any request; their 2xx echo is checked for a
+  foreign `ad_account_id` too (UNCONFIRMED).
 
 Cost: every write is one extra GET; a pause of a campaign with N ad groups and M ads makes
 2·(1+N+M) requests. **Not yet run against the live API**: that a top-level single-entity read
@@ -469,14 +470,15 @@ carries no budget.
   (`toMicrodollars`), refusing an amount that rounds to zero. Refusals wrap
   `ErrBudgetAmountInvalid` and carry a client-safe sentence via `BudgetAmountReason`, the same
   split the Meta and LinkedIn clients make.
-- `GetCampaignBudget(ctx, campaignID)` — `GET /ad_accounts/{accountID}/campaigns/{campaignID}`,
-  a pure read. Returns `goal_type`, `goal_value` (a present-but-unreadable value sets
+- `GetCampaignBudget(ctx, campaignID)` — `GET /campaigns/{campaignID}` (top-level, cs#800),
+  a pure read that refuses a campaign not reported under the connection's account. Returns `goal_type`, `goal_value` (a present-but-unreadable value sets
   `GoalValueUnparseable` rather than reading as absent; a fractional value is never truncated),
   `is_campaign_budget_optimization` (nil when unreported — never assumed on) and
   `ad_account_id`. A 404 is `(nil, nil)`; a 2xx naming another campaign id is an error.
-- `UpdateCampaignBudget(ctx, campaignID, micros)` — `PATCH
-  /ad_accounts/{accountID}/campaigns/{campaignID}` with exactly `{"data":{"goal_value":
-  <micros>}}`, the same resource and envelope as the status toggle. Never sends `goal_type` or a
+- `UpdateCampaignBudget(ctx, campaignID, micros)` — `PATCH /campaigns/{campaignID}`
+  (top-level, cs#800) with exactly `{"data":{"goal_value": <micros>}}`, the same resource and
+  envelope as the status toggle, after the `verifyEntityAccount` ownership read; a 2xx echo naming
+  another `ad_account_id` is UNCONFIRMED. Never sends `goal_type` or a
   schedule field. Through `request()`, so a 429 is retried (setting the same amount converges)
   and an exhausted throttle is UNCONFIRMED. The 2xx echo is checked: another campaign id, another
   or unreadable `goal_value`, or a non-object `data` is an UNCONFIRMED `transportError`.

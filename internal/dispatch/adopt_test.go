@@ -454,6 +454,26 @@ func TestAdopters_UnverifiableAnswersAreErrors(t *testing.T) {
 	}
 }
 
+// cs#800: Reddit's single-campaign read is top-level, so a campaign that reports no ad_account_id
+// cannot be confirmed to be the connection's. That is unverifiable (503), never a 409 mismatch
+// with a named account and never a binding.
+func TestAdopters_RedditUnreportedAccountIsUnverifiable(t *testing.T) {
+	for _, tc := range adopterCases() {
+		if tc.provider != model.ProviderRedditAds {
+			continue
+		}
+		d, stub, _ := newAdopter(t, tc)
+		stub.set(http.StatusOK, `{"data":{"id":"t3_camp","name":"KubeCon — Traffic","configured_status":"ACTIVE"}}`)
+		ref, err := d.LookupCampaign(context.Background(), "cncf", tc.provider, tc.validID)
+		if err == nil || ref != nil {
+			t.Fatalf("want an error, got %+v, %v", ref, err)
+		}
+		if errors.Is(err, domain.ErrCampaignAccountMismatch) || !errors.Is(err, reddit.ErrEntityAccountMismatch) {
+			t.Errorf("want an unverifiable EntityAccountError, not ErrCampaignAccountMismatch: %v", err)
+		}
+	}
+}
+
 // The gate is a type assertion, so this is what proves the four platforms left the
 // ErrAdoptionUnsupported path: through the real orchestrator, a malformed id now reaches each
 // adapter's own validation instead of being refused as unsupported.
