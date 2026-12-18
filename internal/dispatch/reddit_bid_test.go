@@ -247,6 +247,17 @@ func TestReddit_WriteBid_UnusableConnectionRefusedBeforeAnyCall(t *testing.T) {
 }
 
 // The CAMPAIGN's strategy governs its ad groups under CBO (which the create path turns on), so a
+// cs#800: an ad group Reddit reports under another account cannot be bid on through this
+// connection — a permanent ErrBidUnwritable, and nothing is written.
+func TestReddit_WriteBid_AdGroupUnderAnotherAccountIsUnwritable(t *testing.T) {
+	foreign := `{"data":{"id":"t5_ag","ad_account_id":"t2_other","campaign_id":"t3_c","bid_strategy":"MANUAL_BIDDING","bid_type":"CPC","bid_value":1500000}}`
+	s := newRedditBidStub(t, redditManualCBOCampaign, http.StatusOK, foreign, http.StatusOK, `{"data":{}}`)
+	if err := writeRedditBid(s, redditBudgetCampaign(), 2); !errors.Is(err, domain.ErrBidUnwritable) {
+		t.Fatalf("want ErrBidUnwritable, got %v", err)
+	}
+	s.assertNoPatch(t)
+}
+
 // campaign whose own strategy is not manual is refused even when the ad group reads as manual —
 // and nothing past the campaign read is requested.
 func TestReddit_WriteBid_CampaignStrategyMustAllowAManualAdGroupBid(t *testing.T) {

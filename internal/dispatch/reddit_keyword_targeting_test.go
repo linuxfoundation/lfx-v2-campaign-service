@@ -160,6 +160,9 @@ func TestReddit_ReadKeywordTargeting_RefusesWhatItCannotProve(t *testing.T) {
 		{"ad group gone", kwtReply{http.StatusNotFound, `{}`}},
 		{"no targeting", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c"}}`}},
 		{"keywords not a string list", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_c","targeting":{"keywords":[1,2]}}}`}},
+		// cs#800: the read is top-level, so an ad group under another account is refused like one
+		// of another campaign.
+		{"ad group under another account", kwtReply{http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_other","campaign_id":"t3_c","targeting":{"keywords":["a"]}}}`}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

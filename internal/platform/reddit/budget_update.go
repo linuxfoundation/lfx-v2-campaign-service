@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // Reddit's campaign-level budget goals, as the create path sends them (goal_type). The create
@@ -150,6 +152,11 @@ func (c *Client) GetCampaignBudget(ctx context.Context, campaignID string) (*Cam
 	}
 	if resp == nil || len(resp.Data) == 0 || string(resp.Data) == "null" {
 		return nil, fmt.Errorf("reddit: read campaign %s budget: the response carried no campaign", campaignID)
+	}
+	// The RAW body (cs#800): the account check below authorizes on ad_account_id, so a
+	// duplicated key or "data" envelope must not resolve last-wins.
+	if err := identityjson.Check(resp.raw); err != nil {
+		return nil, fmt.Errorf("reddit: read campaign %s budget: %w", campaignID, err)
 	}
 	var wire campaignBudgetWire
 	if err := json.Unmarshal(resp.Data, &wire); err != nil {

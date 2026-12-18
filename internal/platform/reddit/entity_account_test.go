@@ -124,6 +124,10 @@ func TestSingleEntityWrites_RefuseAnEntityNotInTheConnectionsAccount(t *testing.
 		{"another entity", `{"data":{"id":"t9_x","ad_account_id":"t2_test"}}`, http.StatusOK, false},
 		{"read 404", `{}`, http.StatusNotFound, false},
 		{"read 502", `{}`, http.StatusBadGateway, false},
+		// A duplicated key resolves last-wins in encoding/json, so ambiguous ownership evidence
+		// must be refused before it is decoded (identityjson over the raw body).
+		{"duplicated ad_account_id", `{"data":{"id":"%s","ad_account_id":"t2_other","ad_account_id":"t2_test"}}`, http.StatusOK, false},
+		{"duplicated data envelope", `{"data":{"id":"%s","ad_account_id":"t2_other"},"data":{"id":"%s","ad_account_id":"t2_test"}}`, http.StatusOK, false},
 	} {
 		for _, tc := range singleEntityWrites {
 			t.Run(owner.name+"/"+tc.name, func(t *testing.T) {
@@ -185,6 +189,10 @@ func TestSingleEntityReads_UseTheTopLevelPathAndCheckTheAccount(t *testing.T) {
 			}
 			if got := ok.requests(); len(got) != 1 || got[0] != "GET "+tc.path {
 				t.Fatalf("requests = %q, want one GET %s", got, tc.path)
+			}
+			dup := &entityAPI{getStatus: http.StatusOK, getBody: `{"data":{` + tc.fields + `,"ad_account_id":"t2_other","ad_account_id":"t2_test"}}`}
+			if err := tc.read(dup.client(t)); err == nil {
+				t.Errorf("a duplicated ad_account_id must be refused, not resolved last-wins")
 			}
 			for _, owner := range []struct{ name, field, reported string }{
 				{"another account", `,"ad_account_id":"t2_other"`, "t2_other"},

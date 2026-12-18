@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // ---------------------------------------------------------------------------
@@ -128,6 +130,12 @@ func (c *Client) verifyEntityAccount(ctx context.Context, path, entity, id strin
 	}
 	if resp == nil || len(resp.Data) == 0 || string(resp.Data) == "null" {
 		return &preWriteReadError{err: fmt.Errorf("reddit: confirm %s %s is in the connection's ad account: the response carried no %s", singularEntity(entity), id, singularEntity(entity))}
+	}
+	// The RAW body, as the settings and adoption reads check it: a duplicated key (two
+	// ad_account_id values, or a second "data" envelope) would otherwise resolve last-wins and
+	// let ambiguous ownership evidence authorize the write.
+	if err := identityjson.Check(resp.raw); err != nil {
+		return &preWriteReadError{err: fmt.Errorf("reddit: confirm %s %s is in the connection's ad account: %w", singularEntity(entity), id, err)}
 	}
 	var wire entityAccountWire
 	if err := json.Unmarshal(resp.Data, &wire); err != nil {

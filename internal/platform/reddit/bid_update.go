@@ -11,6 +11,8 @@ import (
 	"math"
 	"net/http"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // ---------------------------------------------------------------------------
@@ -152,6 +154,11 @@ func (c *Client) GetAdGroupBid(ctx context.Context, adGroupID string) (*AdGroupB
 	}
 	if resp == nil || len(resp.Data) == 0 || string(resp.Data) == "null" {
 		return nil, fmt.Errorf("reddit: read ad group %s bid: the response carried no ad group", adGroupID)
+	}
+	// The RAW body (cs#800): the account check below authorizes on ad_account_id, so a
+	// duplicated key or "data" envelope must not resolve last-wins.
+	if err := identityjson.Check(resp.raw); err != nil {
+		return nil, fmt.Errorf("reddit: read ad group %s bid: %w", adGroupID, err)
 	}
 	var wire adGroupBidWire
 	if err := json.Unmarshal(resp.Data, &wire); err != nil {

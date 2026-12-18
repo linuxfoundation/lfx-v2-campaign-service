@@ -391,10 +391,14 @@ implied, and fails closed:
   dispatchers map a REPORTED foreign account to the same domain errors their old "compared when
   reported" checks returned (`ErrCampaignAccountMismatch` for budget, bid and adoption,
   `ErrCampaignUpstreamIdentityMismatch` for the settings readback); an unreported one is an
-  ordinary read failure.
+  ordinary read failure. An ad group under another account is the targeting levers'
+  `ErrKeywordTargetingUnaddressable` and the bid lever's `ErrBidUnwritable` (409). Every read
+  that authorizes on `ad_account_id` runs `identityjson.Check` over the raw body first, so a
+  duplicated `ad_account_id` or `data` key cannot resolve last-wins.
 - **Writes** (`UpdateCampaignBudget`, `UpdateAdGroupBid`, and `updateEntityStatus`, which every
   status toggle goes through) first make an ownership read (`verifyEntityAccount`:
-  `GET /{entity}/{id}`, id echoed, `ad_account_id` the connection's) and send nothing unless it
+  `GET /{entity}/{id}`, raw body through `identityjson.Check`, id echoed, `ad_account_id` the
+  connection's) and send nothing unless it
   passes. A failed ownership read — even a 5xx or transport failure — is a `preWriteReadError`,
   which `IsOutcomeUnconfirmed` reports as DEFINITE: no write was sent. On the pause cascade a
   child's failed ownership read after the campaign was paused is still a `partialCascadeError`

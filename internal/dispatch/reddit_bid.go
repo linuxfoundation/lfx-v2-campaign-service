@@ -135,6 +135,12 @@ func (d *RedditDispatcher) WriteBid(ctx context.Context, projectID string, platf
 		if errors.Is(err, reddit.ErrInvalidAdGroupID) {
 			return fmt.Errorf("write reddit campaign bid: the campaign row's recorded ad group id cannot address a reddit request: %w: %w", err, domain.ErrBidUnwritable)
 		}
+		// cs#800: an ad group Reddit reports under ANOTHER account cannot be bid on through this
+		// connection; an unreported account stays an unverifiable read failure.
+		if mismatch := redditForeignAccount(err); mismatch != nil {
+			return fmt.Errorf("write reddit campaign bid: ad group %s is reported under ad account %s, not the connection's account %s: %w",
+				adGroupID, mismatch.Reported, mismatch.Expected, domain.ErrBidUnwritable)
+		}
 		return fmt.Errorf("write reddit campaign bid: read ad group bid: %w", err)
 	}
 	if current == nil {
