@@ -380,6 +380,56 @@ func TestUpdateCampaignEndDate_RefusesToWidenAGroupHoldingAnUnboundedSibling(t *
 	})
 }
 
+// Review round 5: the group's end also stops a campaign whose own end is later than it, so widening
+// would extend that flight. Refused before any write for a sibling (an ACTIVE campaign ending Aug 31
+// in a group ending Aug 16, moved to Aug 24) and for the target itself (own end Aug 31, group Aug 16,
+// moved to Aug 24). A sibling ending on or before the group's end does not block.
+func TestUpdateCampaignEndDate_RefusesToWidenPastALaterOwnEnd(t *testing.T) {
+	const group = `"campaignGroup":"urn:li:sponsoredCampaignGroup:555",`
+	daily := `"dailyBudget":{"amount":"20.00","currencyCode":"USD"},`
+	noWrites := func(t *testing.T, api *scheduleAPI) {
+		t.Helper()
+		if w := append(api.writes(groupWrite), api.writes(campaignWrite)...); len(w) != 0 {
+			t.Fatalf("a refusal wrote: %+v", w)
+		}
+	}
+	t.Run("sibling ending after the group", func(t *testing.T) {
+		api := &scheduleAPI{
+			groupEnd:  ptrI64(eod(2026, 8, 16)),
+			campaigns: fmt.Sprintf(`{"elements":[{"id":892,"status":"ACTIVE",%s%s"runSchedule":{"start":1785542400000,"end":%d}}],"metadata":{}}`, group, daily, eod(2026, 8, 31)),
+		}
+		_, err := api.client(t).UpdateCampaignEndDate(context.Background(), liveCampaign(), "2026-08-24")
+		if !errors.Is(err, ErrScheduleUnwritable) {
+			t.Fatalf("err = %v, want ErrScheduleUnwritable", err)
+		}
+		if reason, _ := ScheduleUpdateReason(err); !strings.Contains(reason, "holds campaign 892") {
+			t.Errorf("reason = %q", reason)
+		}
+		noWrites(t, api)
+	})
+	t.Run("target ending after the group", func(t *testing.T) {
+		api := &scheduleAPI{groupEnd: ptrI64(eod(2026, 8, 16))}
+		cur := liveCampaign(func(c *CampaignSettings) { c.RunEnd = ptrTime(time.UnixMilli(eod(2026, 8, 31)).UTC()) })
+		_, err := api.client(t).UpdateCampaignEndDate(context.Background(), cur, "2026-08-24")
+		if !errors.Is(err, ErrScheduleUnwritable) {
+			t.Fatalf("err = %v, want ErrScheduleUnwritable", err)
+		}
+		if reason, _ := ScheduleUpdateReason(err); !strings.Contains(reason, "later than its campaign group's end") {
+			t.Errorf("reason = %q", reason)
+		}
+		noWrites(t, api)
+	})
+	t.Run("sibling ending with the group does not block", func(t *testing.T) {
+		api := &scheduleAPI{
+			groupEnd:  ptrI64(eod(2026, 8, 16)),
+			campaigns: fmt.Sprintf(`{"elements":[{"id":893,"status":"ACTIVE",%s%s"runSchedule":{"start":1785542400000,"end":%d}}],"metadata":{}}`, group, daily, eod(2026, 8, 16)),
+		}
+		if _, err := api.client(t).UpdateCampaignEndDate(context.Background(), liveCampaign(), "2026-08-24"); err != nil {
+			t.Fatalf("err = %v", err)
+		}
+	})
+}
+
 // Review round 2: a retry of a change LinkedIn already confirmed (the row write failed) reconciles
 // even after that end has passed or the campaign has completed: the same end is a no-op that sends
 // nothing, whatever the status.

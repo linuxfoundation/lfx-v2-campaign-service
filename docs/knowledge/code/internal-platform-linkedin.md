@@ -1640,8 +1640,10 @@ names no rule against shortening a fixed-schedule lifetime budget, so shorter en
 first when it ends earlier (`widenGroupForEnd`: refused before any write for a campaign with no end of its own, whose
 group end stops it, or a group reported without a name; otherwise the event's `eventGroupLocks` by the group's name, a re-read of the group (a same-event create may
 have widened it while the call waited; covering now means no widening), then
-`findUnboundedCampaignInGroup` with cappedOnly false, which refuses when any other campaign of the group that can still
-serve (statuses outside `cappedSearchIgnoredStatuses`) has no end of its own, a daily-only one included, then
+a refusal when the campaign's own end is later than the group's (the group's end stops it), then
+`findUnboundedCampaignInGroup` with cappedOnly false and the group's end, which refuses when any other campaign of the
+group that can still serve (statuses outside `cappedSearchIgnoredStatuses`) has no end of its own or one later than
+the group's, a daily-only one included, then
 `ensureCampaignGroupCoversEnd` with capped false, whose capped-sibling refusal becomes
 `ErrScheduleUnwritable`; any other failure is `ErrScheduleGroupNotCovered`), then sends one
 `PARTIAL_UPDATE` `{"patch":{"$set":{"runSchedule":{"start":<campaign's own>,"end":<new>}}}}`

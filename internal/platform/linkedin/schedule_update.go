@@ -288,7 +288,7 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 		return nil, scheduleUnwritable("LinkedIn reported a campaign group id this service cannot address; change the end date in LinkedIn Campaign Manager")
 	}
 
-	extended, err := c.widenGroupForEnd(ctx, accountID, current.CampaignGroupID, current.CampaignID, u.EndMs, current.RunEnd != nil)
+	extended, err := c.widenGroupForEnd(ctx, accountID, current.CampaignGroupID, current.CampaignID, u.EndMs, current.RunEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -316,16 +316,19 @@ func (c *Client) UpdateCampaignEndDate(ctx context.Context, current *CampaignSet
 // its group check and its campaign POST while the group moves. A capped sibling in the group is
 // ErrScheduleUnwritable; every other failure is ErrScheduleGroupNotCovered.
 //
-// Three more refusals, before any write (ErrScheduleUnwritable):
-//   - ownEnd false (the campaign runs on a continuous schedule, so the group's end is what stops
+// Four more refusals, before any write (ErrScheduleUnwritable):
+//   - ownEnd nil (the campaign runs on a continuous schedule, so the group's end is what stops
 //     it): widening would extend its flight before its own end is written, and a campaign write
 //     refused or failed after that would leave it serving past the group's old end. The caller
 //     chooses an end within the group's, or moves the group in Campaign Manager.
 //   - a group LinkedIn reports with no name: the event's lock cannot be taken, and widening
 //     unlocked could land between a same-event capped create's group check and its campaign POST.
-//   - another campaign of the group, still able to serve, with no end of its own (any budgets):
-//     the group's end is what stops it, so widening would lengthen its flight.
-func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID, campaignID string, endMs int64, ownEnd bool) (bool, error) {
+//   - the campaign's own end later than the group's end (read under the lock): the group's end
+//     stops it, so widening would extend it before its new end is written.
+//   - another campaign of the group, still able to serve, with no end of its own or one later
+//     than the group's (any budgets): the group's end is what stops it, so widening would
+//     lengthen its flight.
+func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID, campaignID string, endMs int64, ownEnd *time.Time) (bool, error) {
 	path := fmt.Sprintf("adAccounts/%s/adCampaignGroups/%s", accountID, groupID)
 	name, end, err := c.readCampaignGroupSchedule(ctx, path, groupID)
 	if err != nil {
@@ -334,7 +337,7 @@ func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID, campa
 	if end == nil || *end >= endMs {
 		return false, nil
 	}
-	if !ownEnd {
+	if ownEnd == nil {
 		return false, scheduleUnwritable("the campaign has no end date of its own, so its campaign group's end (%s) is what stops it; widening the group first would extend its flight before the new end is set. Choose an end on or before the group's end, or move the group's end in LinkedIn Campaign Manager", time.UnixMilli(*end).UTC().Format(time.RFC3339))
 	}
 	if name == "" {
@@ -358,12 +361,18 @@ func (c *Client) widenGroupForEnd(ctx context.Context, accountID, groupID, campa
 	// as a capped lifetime one) stops only when the group ends, so widening would lengthen its
 	// flight and spend though the request names one campaign. Checked under the event lock, before
 	// any write; ensureCampaignGroupCoversEnd still makes its own capped check before writing.
-	holder, err := c.findUnboundedCampaignInGroup(ctx, accountID, groupID, false, campaignID)
+	// The campaign's own end later than the group's: the group's end is what stops it now, so
+	// widening would extend its flight before its new end is written (and past it if that write
+	// then fails).
+	if ownEnd.UnixMilli() > *end {
+		return false, scheduleUnwritable("the campaign's own end date (%s) is later than its campaign group's end (%s), so the group's end is what stops it; widening the group first would extend its flight before the new end is set. Choose an end on or before the group's end, or move the group's end in LinkedIn Campaign Manager", ownEnd.UTC().Format(time.RFC3339), time.UnixMilli(*end).UTC().Format(time.RFC3339))
+	}
+	holder, err := c.findUnboundedCampaignInGroup(ctx, accountID, groupID, false, campaignID, *end)
 	if err != nil {
 		return false, fmt.Errorf("%w: the group's campaigns could not be checked before widening it; nothing was changed: %w", ErrScheduleGroupNotCovered, err)
 	}
 	if holder != "" {
-		return false, scheduleUnwritable("the campaign group %s ends before the new end date and holds campaign %s, which has no end date of its own and stops when the group ends; widening the group would lengthen that campaign's flight too. Choose an end on or before the group's end (%s), or give campaign %s its own end first", groupID, holder, time.UnixMilli(*end).UTC().Format(time.RFC3339), holder)
+		return false, scheduleUnwritable("the campaign group %s ends before the new end date and holds campaign %s, which has no end date of its own or one later than the group's, so it stops when the group ends; widening the group would lengthen that campaign's flight too. Choose an end on or before the group's end (%s), or give campaign %s its own end first", groupID, holder, time.UnixMilli(*end).UTC().Format(time.RFC3339), holder)
 	}
 	extended, err := c.ensureCampaignGroupCoversEnd(ctx, accountID, groupID, endMs, false)
 	if err != nil {

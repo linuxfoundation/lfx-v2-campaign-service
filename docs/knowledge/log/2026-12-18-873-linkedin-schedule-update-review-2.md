@@ -15,3 +15,7 @@ ad account selected or not usable.
 **Fix** — round 4: the campaign group is re-read after the event's group lock is taken, so a group a
 same-event create widened to cover the end while this call waited is left alone, with no sibling check
 and no group write.
+
+**Fix** — round 5: a campaign whose own end is later than its group's end is also stopped by the
+group, so widening would extend it. The lever now refuses (409, before any write) when the target's
+own end or any eligible sibling's end is later than the group's end read under the lock.
