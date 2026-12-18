@@ -24,14 +24,21 @@ const (
 	// config snapshot does not record geo (none, undecodable, no "geoTargets" key or a
 	// non-array one) AND the row was created before googleAdsGeoRecordedSince. Not refused:
 	// such a row predates geo recording, and its locations may have been set in the Google Ads
-	// UI since. See googleAdsRecordedGeo for a newer row in the same state.
+	// UI since. See googleAdsGeoUnverifiable for a newer row in the same state.
 	googleAdsGeoNotRecorded googleAdsGeoRecord = iota
 	// googleAdsGeoNone: nothing the row holds bounds where the campaign serves, so it serves
-	// wherever the ad account allows. Either the Result records only exclusions, or a newer
-	// row's rewritten snapshot leaves a Result with no location criterion, or the snapshot
-	// asked for no positive location or proximity target. Exclusions alone never count: they
-	// narrow an unbounded campaign without bounding it, the rule the create-time warning uses.
+	// wherever the ad account allows. Either the Result's positive-only record is empty, or
+	// the snapshot asked for no positive location or proximity target. Exclusions alone never
+	// count: they narrow an unbounded campaign without bounding it, the rule the create-time
+	// warning uses.
 	googleAdsGeoNone
+	// googleAdsGeoUnverifiable: a row created since googleAdsGeoRecordedSince, without the
+	// positive-only record, whose snapshot no longer records geo, so a caller rewrote it
+	// through UpdateCampaign. Its Result's location criteria mix exclusions in and cannot tell
+	// a targeted campaign from an exclusion-only one, so the gate fails closed: refused until
+	// the config records its geo again (re-saving the locations), which hands the decision
+	// back to the snapshot rule.
+	googleAdsGeoUnverifiable
 	// googleAdsGeoNotCreated: the snapshot asked for a positive target, but the Result records
 	// no location criterion at all, so the geo step failed or was unconfirmed and the campaign
 	// may be untargeted upstream.
@@ -59,8 +66,9 @@ var googleAdsGeoRecordedSince = time.Date(2026, time.September, 1, 0, 0, 0, 0, t
 //  2. A snapshot that does not record geo (none, undecodable, no "geoTargets" key or a
 //     non-array one). Only the row's creation time, which no caller writes, can make that an
 //     OLD row: created before googleAdsGeoRecordedSince (or undated), it is NotRecorded and
-//     passes. On a newer row a caller rewrote the snapshot, so the Result decides: any
-//     recorded location criterion passes, none refuses as None.
+//     passes. On a newer row a caller rewrote the snapshot, and the Result's criteria include
+//     exclusions, so nothing left can show a positive target: it refuses as Unverifiable,
+//     whatever criteria are recorded (fail closed, r3-f1).
 //  3. A snapshot that records geo, on a row without the positive record (created before #812,
 //     or whose geo step failed). No
 //     positive target asked refuses as None; one asked passes on any recorded location
@@ -87,10 +95,7 @@ func googleAdsRecordedGeo(campaign *model.Campaign) googleAdsGeoRecord {
 		if campaign.CreatedAt.IsZero() || campaign.CreatedAt.Before(googleAdsGeoRecordedSince) {
 			return googleAdsGeoNotRecorded
 		}
-		if anyCriterion {
-			return googleAdsGeoTargeted
-		}
-		return googleAdsGeoNone
+		return googleAdsGeoUnverifiable
 	}
 	asked := proximity > 0
 	for _, g := range geo {
@@ -166,8 +171,9 @@ func googleAdsGeoGated(variant string) bool {
 }
 
 // googleAdsGeoActivationGate refuses ACTIVATE on a Display or Demand Gen campaign whose row
-// shows it would serve wherever the ad account allows. A row that recorded nothing passes;
-// see googleAdsGeoNotRecorded.
+// shows it would serve wherever the ad account allows, or cannot show it would not. Only a row
+// created before geo was recorded, whose snapshot records none, passes unseen; see
+// googleAdsGeoNotRecorded and googleAdsGeoUnverifiable.
 func googleAdsGeoActivationGate(campaign *model.Campaign) error {
 	if !googleAdsGeoGated(campaign.Variant) {
 		return nil
@@ -175,6 +181,8 @@ func googleAdsGeoActivationGate(campaign *model.Campaign) error {
 	switch googleAdsRecordedGeo(campaign) {
 	case googleAdsGeoNone:
 		return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because it was created with no location or proximity targeting, so it would serve wherever the ad account allows (usually worldwide) — add locations to it in the Google Ads UI and enable it there, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaign.PlatformCampaignID)
+	case googleAdsGeoUnverifiable:
+		return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because its config no longer records its location targets and this service has no other record of which of its location criteria are targets rather than exclusions, so it may serve wherever the ad account allows — save the campaign's locations (geoTargets) again from LFX and retry, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaign.PlatformCampaignID)
 	case googleAdsGeoNotCreated:
 		return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because its location targeting was asked for but this service has no record of it being created, so the campaign may serve wherever the ad account allows — check its locations in the Google Ads UI and enable it there, or recreate it", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaign.PlatformCampaignID)
 	default:

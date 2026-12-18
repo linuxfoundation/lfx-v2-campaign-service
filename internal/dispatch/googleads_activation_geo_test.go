@@ -39,6 +39,7 @@ func TestGoogleAdsGeoActivationGate_DecisionTable(t *testing.T) {
 		pass       = ""
 		none       = "no location or proximity targeting"
 		notCreated = "no record of it being created"
+		unverified = "no longer records its location targets"
 	)
 	snapshots := map[string]string{
 		"absent":         "",
@@ -88,16 +89,16 @@ func TestGoogleAdsGeoActivationGate_DecisionTable(t *testing.T) {
 		add(all, age, "positive [], criteria", none)
 		add(all, age, "positive [], no criteria", none)
 	}
-	// 2. Unrecorded snapshot: an old or undated row passes; a newer one defers to the criteria.
+	// 2. Unrecorded snapshot: an old or undated row passes; a newer one fails closed whatever
+	// criteria it recorded, since they mix exclusions in (r3-f1).
 	for _, age := range []time.Time{{}, old} {
 		for _, res := range []string{"positive nil, campaign criteria", "positive nil, ad-group criteria", "positive nil, no criteria", "no result"} {
 			add(unrecorded, age, res, pass)
 		}
 	}
-	add(unrecorded, newer, "positive nil, campaign criteria", pass)
-	add(unrecorded, newer, "positive nil, ad-group criteria", pass)
-	add(unrecorded, newer, "positive nil, no criteria", none)
-	add(unrecorded, newer, "no result", none)
+	for _, res := range []string{"positive nil, campaign criteria", "positive nil, ad-group criteria", "positive nil, no criteria", "no result"} {
+		add(unrecorded, newer, res, unverified)
+	}
 	// 3. Recorded snapshot, row without the positive record: age does not matter.
 	for _, age := range []time.Time{{}, old, newer} {
 		for _, res := range []string{"positive nil, campaign criteria", "positive nil, ad-group criteria", "positive nil, no criteria", "no result"} {
@@ -156,6 +157,32 @@ func TestGoogleAdsGeoActivationGate_DecisionTable(t *testing.T) {
 	c.CreatedAt = newer
 	if err := googleAdsGeoActivationGate(c); err != nil {
 		t.Errorf("Search must not be geo-gated: %v", err)
+	}
+}
+
+// r3-f1: an exclusion-only row from before the positive record (geoCriterionIds holds only the
+// exclusion, no positiveGeoCriterionIds) is refused while its config records geo, and must stay
+// refused once the config is rewritten without geoTargets: the excluded criterion must not
+// read as targeting. Re-saving the locations hands the decision back to the config.
+func TestToggleStatus_RewrittenPrePositiveRecordExclusionRowStaysRefused(t *testing.T) {
+	d, rec := toggleDispatcher(t)
+	row := geoGateCampaign(googleAdsChannelDemandGen,
+		`{"geoTargets":[],"excludedGeoTargets":["CN"]}`,
+		`{"adGroupId":"333","adId":"777","geoCriterionIds":["10"]}`)
+	row.CreatedAt = googleAdsGeoRecordedSince.Add(30 * 24 * time.Hour)
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds, row, model.CampaignRunActive); !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
+		t.Fatalf("the exclusion-only row must be refused first, got %v", err)
+	}
+	row.ConfigSnapshot = []byte(`{"note":"x"}`)
+	err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds, row, model.CampaignRunActive)
+	if !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
+		t.Fatalf("rewriting the config must not let the excluded criterion clear the geo gate, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "save the campaign's locations (geoTargets) again") {
+		t.Errorf("the refusal must name the remedy, got %q", err)
+	}
+	if paths, _ := rec.seen(); len(paths) != 0 {
+		t.Errorf("a refused activate must not reach Google, got %v", paths)
 	}
 }
 

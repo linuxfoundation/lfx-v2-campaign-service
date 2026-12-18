@@ -8,7 +8,9 @@
   when no geo was asked), and
   that record decides first and alone, so a config edit through UpdateCampaign can neither clear
   nor lock out the gate. A row without it falls back to its config snapshot: no `geoTargets` key
-  passes on a row created before 2026-09-01 and otherwise needs a recorded location criterion; a
+  passes on a row created before 2026-09-01 and is otherwise refused (fail closed: its recorded
+  criteria include exclusions, so they cannot show targeting; saving the locations again lets the
+  config decide); a
   recorded snapshot refuses when no positive target was asked, or when one was asked and no
   criterion was recorded. `TestGoogleAdsGeoActivationGate_DecisionTable` pins every combination.
   PAUSE is untouched. Untargeted creates on both channels also carry a warning step line.

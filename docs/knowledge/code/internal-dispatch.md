@@ -4242,8 +4242,10 @@ no geo or exclusions only and refuses). Every Display and Demand Gen create sinc
 an empty list included when no geo was asked, so on those rows a config edit can neither clear nor
 lock out the gate; (2) a snapshot that does not record geo (no usable `geoTargets` array; `googleAdsConfig` has no
 `omitempty`, so every snapshot written since #139 shipped holds it) passes on a row created before
-`googleAdsGeoRecordedSince` (2026-09-01), and on a newer row passes only on a recorded location
-criterion; (3) otherwise no positive target asked refuses, and one asked passes on a recorded
+`googleAdsGeoRecordedSince` (2026-09-01), and on a newer row fails closed (`googleAdsGeoUnverifiable`,
+whatever criteria are recorded, since they mix in exclusions and an exclusion-only row would
+otherwise clear the gate by a config rewrite; the 409 tells the operator to save the locations
+again, which makes the config decide); (3) otherwise no positive target asked refuses, and one asked passes on a recorded
 location criterion or refuses as not created. Steps 2-3 apply only to rows without the positive
 record (created before #812, or whose geo step failed), where `GeoCriterionIDs` mixes in
 exclusions. The Display and Demand Gen closing steps read the same record (`resultBoundsGeo`), so
