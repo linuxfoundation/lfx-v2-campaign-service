@@ -192,14 +192,15 @@ func hasEmoji(s string) bool {
 
 // emojiPictograph reports the supplementary-plane emoji: the whole emoji blocks (pictographs,
 // emoticons, transport, supplemental symbols and pictographs, extended-A), the regional
-// indicators of a flag, the coloured circles and squares, and the Emoji_Presentation=Yes
+// indicators of a flag, the coloured circles and squares and the heavy equals sign 🟰, and the Emoji_Presentation=Yes
 // code points in the enclosed and mahjong/card blocks. NOT the whole plane: it also holds
 // copyleft 🄯, the Creative Commons signs, ornamental dingbats, alchemical and chess symbols and
 // the Supplemental Arrows-C block, which are text symbols open-source copy may carry.
 func emojiPictograph(r rune) bool {
 	switch {
 	case r >= 0x1F300 && r <= 0x1F64F, r >= 0x1F680 && r <= 0x1F6FF, r >= 0x1F900 && r <= 0x1F9FF,
-		r >= 0x1FA70 && r <= 0x1FAFF, r >= 0x1F1E6 && r <= 0x1F1FF, r >= 0x1F7E0 && r <= 0x1F7EB:
+		r >= 0x1FA70 && r <= 0x1FAFF, r >= 0x1F1E6 && r <= 0x1F1FF, r >= 0x1F7E0 && r <= 0x1F7EB,
+		r == 0x1F7F0:
 		return true
 	case r == 0x1F004, r == 0x1F0CF, r == 0x1F18E, r >= 0x1F191 && r <= 0x1F19A, r == 0x1F201,
 		r == 0x1F21A, r == 0x1F22F, r >= 0x1F232 && r <= 0x1F236, r >= 0x1F238 && r <= 0x1F23A,
@@ -303,14 +304,19 @@ func hasGimmickyCapitals(s string) bool {
 	// A token that carries a digit is a code, not a word — a coupon code ("SUMMER26"), a
 	// version ("K8S", "IPV6") — and Google lets coupon codes keep their capitals, so it is
 	// skipped whole before the cased-letter split could cut "SUMMER" out of it.
+	capsWords, capsLetters, lettered := 0, 0, 0
 	var words []string
 	for _, tok := range strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 		if strings.IndexFunc(tok, unicode.IsDigit) >= 0 {
+			// Still a word of the line when it has lower case ("v2"), so a line carrying it is
+			// not entirely in capitals.
+			if strings.IndexFunc(tok, unicode.IsLower) >= 0 {
+				lettered++
+			}
 			continue
 		}
 		words = append(words, strings.FieldsFunc(tok, func(r rune) bool { return !unicode.IsUpper(r) && !unicode.IsLower(r) })...)
 	}
-	capsWords, capsLetters, lettered := 0, 0, 0
 	longCaps := false
 	for _, w := range words {
 		n := utf8.RuneCountInString(w)

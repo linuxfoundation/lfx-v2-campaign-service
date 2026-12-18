@@ -54,6 +54,7 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		{"emoji business name", bn, "Linux Foundation 🐧", "emoji"},
 		{"emoji variation selector", d, "Love open source ❤️", "emoji"},
 		{"arrow emoji", d, "Register now ↗️", "emoji"},
+		{"heavy equals emoji", d, "Rust 🟰 opportunity", "emoji"},
 		{"information emoji", d, "ℹ️ Details inside.", "emoji"},
 		{"double exclamation emoji", d, "Last call ‼️", "emoji"},
 		{"plain arrow", d, "Register now ↗", ""},
@@ -70,6 +71,7 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		{"line of short acronyms", h, "CNCF LFX OSPO SPDX", ""},
 		{"line with a listed five-letter acronym", h, "FINOS ONAP CNCF SPDX", ""},
 		{"coupon code", d, "Use SUMMER26 at checkout.", ""},
+		{"lower-case version token keeps a line mixed", lh, "JOIN THE BIG EVENT v2 NOW", ""},
 		{"line with an unlisted five-letter word", h, "CNCF LFX OSPO EVENT", "capital"},
 		{"half-width katakana", d, "ｵｰﾌﾟﾝｿｰｽ", "katakana"},
 
