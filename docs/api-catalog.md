@@ -2406,7 +2406,9 @@ campaignName?: string           — OPTIONAL name in the marketing convention (#
                                   two channels or a `new_version` slot of one event need names that differ
                                   (e.g. by targeting). A campaign created before #786 under
                                   `<campaignName> | <suffix>` is still found by a retry and by
-                                  `adoptExisting`. A NAMED ad group (`adGroups`, `demandGenAdGroups`,
+                                  `adoptExisting` when it carries no LFX label or this slot's; a
+                                  `campaignName` whose last segment has that suffix's shape (12 hex
+                                  characters, optional `-<channel>` and `-<n>`) is refused. A NAMED ad group (`adGroups`, `demandGenAdGroups`,
                                   `displayAdGroups`) is its label alone, e.g. `Event` (#766): ad group names
                                   need be unique only within their campaign. The suffix is the brief id's
                                   first 12 hex characters, then `-<channel>` on every channel but Search (two channels of one brief
@@ -4148,6 +4150,11 @@ adoptExisting?: boolean         — OPTIONAL, default FALSE (LFXV2-3042). When t
                                   live campaign of the composed name, sends no write (so no orphan
                                   budget, #540), and the job fails as `campaign_name_taken` carrying the
                                   existing campaign's budget id, requiring reconciliation.
+                                  Since #786, with `campaignName` set, a campaign of the composed name
+                                  is ADOPTED (or reported `campaign_name_taken`) only when it carries this
+                                  brief, channel and slot's label `lfx:<brief-id>:<channel>:<slot>`; any
+                                  other holder is refused before any write, so binding a hand-built
+                                  convention-named campaign needs that label attached in Google Ads first.
                                   On Google the adopted campaign also takes the brief SLOT its
                                   `campaign.advertising_channel_type` maps to, and the slot is keyed on
                                   that TYPE alone — the lookup does not read

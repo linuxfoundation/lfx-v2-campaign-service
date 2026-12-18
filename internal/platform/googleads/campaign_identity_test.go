@@ -78,16 +78,34 @@ func TestIdentityFor_RefusesABadLabel(t *testing.T) {
 	}
 }
 
+// A convention name ending in a brief-id suffix segment could equal another brief's pre-#786
+// name, which the legacy lookup would then meet, so it is refused before anything is read.
+func TestIdentityFor_RefusesASuffixShapedLastSegment(t *testing.T) {
+	for _, last := range []string{"e9292fed3858", "E9292FED3858", "e9292fed3858-demand-gen", "e9292fed3858-3", "e9292fed3858-demand-gen-3"} {
+		in := identityInput()
+		in.NameBase = idBase + " | " + last
+		_, err := identityFor(CampaignKindDemandGen, in)
+		var refusal *domain.PreflightRefusal
+		if !errors.As(err, &refusal) {
+			t.Errorf("last segment %q: err = %v, want a PreflightRefusal", last, err)
+		}
+	}
+	for _, last := range []string{"BoFU", "e9292fed385", "2026-12-17", "e9292fed3858x"} {
+		in := identityInput()
+		in.NameBase = idBase + " | " + last
+		if _, err := identityFor(CampaignKindDemandGen, in); err != nil {
+			t.Errorf("last segment %q: err = %v, want none", last, err)
+		}
+	}
+}
+
 // identityAccount is a fake account for the identity lookups. byName maps a campaign name to the
-// live campaign id holding it; labels are the label names on idCampaignID; labelExists and
-// labelOnCampaigns describe idLabel in the account. Every mutate is recorded and answered with
-// mutateStatus (200 by default).
+// live campaign id holding it; labels are the label names on idCampaignID (an empty name renders
+// a row with no label name). Every mutate is recorded and refused, so a test fails if a lookup
+// writes anything.
 type identityAccount struct {
-	byName           map[string]string
-	labels           []string
-	labelExists      bool
-	labelOnCampaigns bool
-	mutateStatus     int
+	byName map[string]string
+	labels []string
 
 	mu       sync.Mutex
 	mutates  []string
@@ -103,11 +121,7 @@ func (a *identityAccount) client(t *testing.T) *Client {
 			a.mu.Lock()
 			a.mutates = append(a.mutates, r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:])
 			a.mu.Unlock()
-			if a.mutateStatus != 0 && a.mutateStatus != http.StatusOK {
-				w.WriteHeader(a.mutateStatus)
-				return
-			}
-			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/campaignLabels/`+idCampaignID+`~77"}]}`)
+			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
 		var q struct {
@@ -127,16 +141,15 @@ func (a *identityAccount) client(t *testing.T) *Client {
 			}
 		case strings.Contains(q.Query, "FROM campaign_label WHERE campaign.id = "):
 			for _, l := range a.labels {
+				if l == "" {
+					rows = append(rows, json.RawMessage(`{"campaign":{"id":"`+idCampaignID+`"},"label":{"resourceName":"customers/1234567890/labels/9"}}`))
+					continue
+				}
 				rows = append(rows, json.RawMessage(`{"campaign":{"id":"`+idCampaignID+`"},"label":{"resourceName":"customers/1234567890/labels/9","name":`+jsonQuote(l)+`}}`))
 			}
-		case strings.Contains(q.Query, "FROM label WHERE"):
-			if a.labelExists {
-				rows = append(rows, json.RawMessage(`{"label":{"resourceName":"`+idLabelResource+`","name":`+jsonQuote(idLabel)+`,"status":"ENABLED"}}`))
-			}
-		case strings.Contains(q.Query, "FROM campaign_label WHERE campaign_label.label"):
-			if a.labelOnCampaigns {
-				rows = append(rows, json.RawMessage(`{"campaign":{"id":"999"}}`))
-			}
+		case strings.Contains(q.Query, "campaign.id = "+idCampaignID):
+			// GetCampaignSettings for the campaign found: live, on existingCampaignBudgetID.
+			rows = append(rows, json.RawMessage(`{"campaign":{"resourceName":"customers/1234567890/campaigns/`+idCampaignID+`","id":"`+idCampaignID+`","status":"PAUSED","advertisingChannelType":"SEARCH"},"campaignBudget":{"id":"`+existingCampaignBudgetID+`","amountMicros":"5000000","period":"DAILY","deliveryMethod":"STANDARD","explicitlyShared":false}}`))
 		default:
 			t.Errorf("unexpected search: %s", q.Query)
 		}
@@ -159,13 +172,27 @@ func TestFindOwnCampaign(t *testing.T) {
 		wantID      string
 		wantName    string
 		wantRefusal bool
-		wantMutates []string
 	}{
 		{name: "free name", acct: &identityAccount{}},
 		{
-			name:   "pre-#786 suffixed name is this row's campaign",
+			name:   "pre-#786 suffixed name, unlabelled, is this row's campaign",
 			acct:   &identityAccount{byName: map[string]string{legacyName: idCampaignID}},
 			wantID: idCampaignID, wantName: legacyName,
+		},
+		{
+			name:   "pre-#786 suffixed name carrying this slot's label",
+			acct:   &identityAccount{byName: map[string]string{legacyName: idCampaignID}, labels: []string{idLabel}},
+			wantID: idCampaignID, wantName: legacyName,
+		},
+		{
+			name:        "pre-#786 suffixed name carrying another slot's label of this brief",
+			acct:        &identityAccount{byName: map[string]string{legacyName: idCampaignID}, labels: []string{"lfx:e9292fed-3858-4a8b-9c1d-000000000001:demand-gen:2"}},
+			wantRefusal: true,
+		},
+		{
+			name:        "pre-#786 suffixed name carrying another brief's label",
+			acct:        &identityAccount{byName: map[string]string{legacyName: idCampaignID}, labels: []string{"lfx:0000aaaa-0000-0000-0000-000000000002:search:1"}},
+			wantRefusal: true,
 		},
 		{
 			name:   "clean name carrying this slot's label",
@@ -174,7 +201,7 @@ func TestFindOwnCampaign(t *testing.T) {
 		},
 		{
 			name:        "clean name carrying another slot's label",
-			acct:        &identityAccount{byName: map[string]string{idBase: idCampaignID}, labels: []string{"lfx:e9292fed-3858-4a8b-9c1d-000000000001:demand-gen:2"}, labelExists: true},
+			acct:        &identityAccount{byName: map[string]string{idBase: idCampaignID}, labels: []string{"lfx:e9292fed-3858-4a8b-9c1d-000000000001:demand-gen:2"}},
 			wantRefusal: true,
 		},
 		{
@@ -183,16 +210,11 @@ func TestFindOwnCampaign(t *testing.T) {
 			wantRefusal: true,
 		},
 		{
-			name:        "unlabelled, and this slot's label is already on a campaign",
-			acct:        &identityAccount{byName: map[string]string{idBase: idCampaignID}, labelExists: true, labelOnCampaigns: true},
+			// No claim by inference: even this slot's own campaign whose label step failed is
+			// refused, and the refusal names the label an operator can attach.
+			name:        "clean name, unlabelled",
+			acct:        &identityAccount{byName: map[string]string{idBase: idCampaignID}},
 			wantRefusal: true,
-		},
-		{
-			name:        "fail-safe: unlabelled, and this slot's label exists on nothing",
-			acct:        &identityAccount{byName: map[string]string{idBase: idCampaignID}, labelExists: true},
-			wantID:      idCampaignID,
-			wantName:    idBase,
-			wantMutates: []string{"campaignLabels:mutate"},
 		},
 	}
 	for _, tc := range cases {
@@ -201,8 +223,8 @@ func TestFindOwnCampaign(t *testing.T) {
 			id, name, err := c.FindOwnCampaign(context.Background(), CampaignKindDemandGen, identityInput())
 			if tc.wantRefusal {
 				var refusal *domain.PreflightRefusal
-				if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "already used by campaign "+idCampaignID) {
-					t.Fatalf("err = %v, want a refusal naming campaign %s", err, idCampaignID)
+				if !errors.As(err, &refusal) || !strings.Contains(err.Error(), "already used by campaign "+idCampaignID) || !strings.Contains(err.Error(), "attach the label "+idLabel) {
+					t.Fatalf("err = %v, want a refusal naming campaign %s and label %s", err, idCampaignID, idLabel)
 				}
 			} else if err != nil {
 				t.Fatalf("FindOwnCampaign: %v", err)
@@ -210,19 +232,62 @@ func TestFindOwnCampaign(t *testing.T) {
 			if id != tc.wantID || name != tc.wantName {
 				t.Errorf("FindOwnCampaign = (%q, %q), want (%q, %q)", id, name, tc.wantID, tc.wantName)
 			}
-			if got := tc.acct.recordedMutates(); strings.Join(got, ",") != strings.Join(tc.wantMutates, ",") {
-				t.Errorf("mutates = %v, want %v", got, tc.wantMutates)
+			if got := tc.acct.recordedMutates(); len(got) != 0 {
+				t.Errorf("mutates = %v, want none: the lookup only reads", got)
 			}
 		})
 	}
 }
 
-// The fail-safe's attach failing is not an absence: nothing is created and the retry is asked for.
-func TestFindOwnCampaign_FailSafeAttachFailureIsNotAnAbsence(t *testing.T) {
-	acct := &identityAccount{byName: map[string]string{idBase: idCampaignID}, labelExists: true, mutateStatus: http.StatusBadRequest}
+// A label row that cannot say which label it is cannot support "no LFX label" either.
+func TestFindOwnCampaign_IncompleteLabelRowFails(t *testing.T) {
+	acct := &identityAccount{byName: map[string]string{idBase: idCampaignID}, labels: []string{""}}
 	_, _, err := acct.client(t).FindOwnCampaign(context.Background(), CampaignKindDemandGen, identityInput())
-	if err == nil || !strings.Contains(err.Error(), "retry to attach it") {
-		t.Fatalf("err = %v, want the attach failure", err)
+	var refusal *domain.PreflightRefusal
+	if err == nil || errors.As(err, &refusal) || !strings.Contains(err.Error(), "no label name") {
+		t.Fatalf("err = %v, want the unreadable-row failure, not a refusal or an absence", err)
+	}
+}
+
+// A retry of a pre-#786 row meeting its own suffixed campaign reports it under THAT name, with
+// its budget, and writes nothing.
+func TestCreateCampaign_LegacyNameIsReportedTaken(t *testing.T) {
+	legacyName := idBase + " | " + idSuffix
+	acct := &identityAccount{byName: map[string]string{legacyName: idCampaignID}}
+	in := sampleInput()
+	in.NameBase, in.NameSuffix, in.IdentityLabel = idBase, idSuffix, idLabel
+	res, err := acct.client(t).CreateCampaign(context.Background(), in)
+	if res == nil || err == nil {
+		t.Fatalf("CreateCampaign = (%v, %v), want the campaign_name_taken partial", res, err)
+	}
+	if outcome, _ := CreateOutcome(res, err); outcome != domain.CreateOutcomeCampaignNameTaken {
+		t.Errorf("outcome = %q, want %q", outcome, domain.CreateOutcomeCampaignNameTaken)
+	}
+	if res.CampaignName != legacyName || res.CampaignBudgetID != existingCampaignBudgetID {
+		t.Errorf("partial = (%q, budget %q), want (%q, %s)", res.CampaignName, res.CampaignBudgetID, legacyName, existingCampaignBudgetID)
+	}
+	if got := acct.recordedMutates(); len(got) != 0 {
+		t.Errorf("mutates = %v, want none", got)
+	}
+}
+
+// The attach is confirmed only by the CampaignLabel name of the exact pair asked for.
+func TestAttachCampaignLabel_RequiresTheExactPair(t *testing.T) {
+	campaign := "customers/1234567890/campaigns/" + idCampaignID
+	for answer, wantErr := range map[string]bool{
+		"customers/1234567890/campaignLabels/" + idCampaignID + "~77": false,
+		"customers/1234567890/campaignLabels/999~77":                  true,
+		"customers/1234567890/campaignLabels/" + idCampaignID + "~78": true,
+		"customers/1234567890/campaignLabels/" + idCampaignID:         true,
+	} {
+		srv := demandGenTLSServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"results":[{"resourceName":"`+answer+`"}]}`)
+		})
+		err := existingCampaignClient(t, srv).attachCampaignLabel(context.Background(), campaign, idLabelResource)
+		if (err != nil) != wantErr {
+			t.Errorf("answer %q: err = %v, want error %v", answer, err, wantErr)
+		}
 	}
 }
 

@@ -77,18 +77,15 @@ func isCampaignExistsBeforeCreateErr(err error) bool {
 // response it cannot verify, and it is the same lookup the dispatcher's adopt-on-create uses.
 // The dispatcher acts on a found campaign only when the caller opted into adoption. This
 // check never adopts: binding a brief to a campaign it did not ask for is the dispatcher's
-// decision, not the client's. Its one possible write is #786's fail-safe below, which attaches
-// this slot's identity label to a campaign this slot provably created; it creates nothing.
+// decision, not the client's.
 //
 // partial is the channel's own name-only partial. The result is built from it so the account,
 // names and steps match every other partial that channel returns.
 //
 // With an identity label (#786) the campaign of the name must also be this brief and slot's own
 // (findOwnCampaign): the pre-#786 suffixed name is looked up first, and a clean name held by
-// any other campaign is refused before any budget or campaign write, with a message naming it.
-// One write can happen here: findOwnCampaign's fail-safe attaches this slot's label to an
-// unlabelled campaign that an earlier attempt of this slot provably created (see there). The
-// label itself is created only after this create's campaign exists (labelCreatedCampaign).
+// any other campaign is refused before any write, with a message naming it. The label itself is
+// created only after this create's campaign exists (labelCreatedCampaign).
 func (c *Client) refuseIfCampaignExists(ctx context.Context, channel, campaignName string, identity campaignIdentity, partial func() *CampaignResult) (*CampaignResult, error) {
 	campaignID, foundName, err := c.findOwnCampaign(ctx, channel, campaignName, identity)
 	if err != nil {

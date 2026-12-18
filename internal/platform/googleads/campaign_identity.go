@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -36,18 +37,15 @@ import (
 // Two compatibility rules:
 //
 //   - The pre-#786 suffixed name (legacyCampaignName) is looked up first, so a retry of a row
-//     created before #786 still finds its campaign, which carries no label.
+//     created before #786 still finds its campaign. A campaign holding that name counts as ours
+//     only when it carries no LFX label (a genuine pre-#786 campaign) or this slot's: the name is
+//     caller text now, so another brief can compose it, and its campaign carries its own label.
 //   - The label step can fail after the campaign exists. The create then returns the campaign as
-//     a partial (campaign_created_setup_incomplete), and a later create of the same brief and slot
-//     recognises the unlabelled campaign as its own when the account holds this slot's label
-//     attached to NO campaign (removed ones included) and the campaign carries no LFX label. That
-//     is evidence of a created campaign, not merely of an attempt, because the label is created
-//     only AFTER this slot's campaign create has succeeded (labelCreatedCampaign), never before
-//     the budget: an attempt that failed before or at the campaign step leaves no label behind.
-//     The check then attaches the label, so the next answer is the ordinary labelled one. The one
-//     residual: that campaign removed, and a hand-built campaign of the identical name created
-//     in its place, before the retry. If the label could not even be created, nothing marks the
-//     campaign as ours and the retry refuses it, naming it, for an operator to decide.
+//     a partial (campaign_created_setup_incomplete): the row keeps the campaign id and answers
+//     "reconciliation required", so no retry re-dispatches it, and once the row is reconciled the
+//     label is not needed (it only lets a CREATE recognise its own earlier attempt). Nothing here
+//     claims an unlabelled campaign by inference: a later create meeting it is refused, naming the
+//     campaign and the label an operator can attach if it is this brief's.
 //
 // REMOVED campaigns never match (FindCampaignByName drops them). Whether Google still counts a
 // removed campaign's name toward DUPLICATE_CAMPAIGN_NAME has not been probed, so the campaign-step
@@ -80,8 +78,19 @@ func identityFor(kind string, in CampaignInput) (campaignIdentity, error) {
 	if err := validateIdentityLabel(in.IdentityLabel); err != nil {
 		return campaignIdentity{}, err
 	}
+	parts := nameBaseParts(in.NameBase)
+	if last := parts[len(parts)-1]; legacySuffixShape.MatchString(last) {
+		return campaignIdentity{}, domain.PreflightRefusalf("google-ads campaign creation not attempted: campaignName's last segment %q has the shape of a pre-#786 brief-id suffix, so the campaign name could equal another brief's older campaign name; nothing was created — drop or reword that segment", last)
+	}
 	return campaignIdentity{label: in.IdentityLabel, legacyName: legacyCampaignName(kind, in)}, nil
 }
+
+// legacySuffixShape matches a pre-#786 name suffix segment: a brief id's first 12 hex characters,
+// then an optional `-<channel>` and `-<slot>`. A convention name ending in such a segment is
+// refused (identityFor), so a clean name never equals any brief's legacy `<base> | <suffix>` name,
+// and the legacy-name lookup in findOwnCampaign can only meet a campaign this service named that
+// way before #786, or one hand-named so, exactly as before #786.
+var legacySuffixShape = regexp.MustCompile(`(?i)^[0-9a-f]{12}(-[a-z][a-z-]*)?(-[0-9]+)?$`)
 
 // validateIdentityLabel refuses a label Google would refuse or this service could not recognise
 // as its own. The dispatcher composes it, so a refusal here is a defect, raised before any request.
@@ -106,23 +115,23 @@ func legacyCampaignName(kind string, in CampaignInput) string {
 	return ComposeName(kind, legacy)
 }
 
-// campaignNameHeldError refuses a create whose clean name is held by a campaign that is not this
-// brief and slot's own. It is raised before any write, after read-only lookups, and its text is
-// service-authored except for a campaign id read and validated from the account, so it is
-// operator-safe (domain.PreflightRefusal).
-func campaignNameHeldError(channel, campaignID string) error {
-	return domain.PreflightRefusalf("google-ads %s campaign creation not attempted: the campaign name is already used by campaign %s, which is not this brief's campaign for this channel and slot (it carries no LFX identity label, or another brief's or slot's); nothing was created — change the targeting so the name differs, or remove or rename campaign %s in Google Ads", channel, campaignID, campaignID)
+// campaignNameHeldError refuses a create whose name is held by a campaign that is not this brief
+// and slot's own. It is raised before any write, after read-only lookups, and its text is
+// service-authored except for a campaign id read and validated from the account and the label
+// this service composed, so it is operator-safe (domain.PreflightRefusal).
+func campaignNameHeldError(channel, campaignID, label string) error {
+	return domain.PreflightRefusalf("google-ads %s campaign creation not attempted: the campaign name is already used by campaign %s, which is not this brief's campaign for this channel and slot (it carries no LFX identity label, or another brief's or slot's); nothing was created — change the targeting so the name differs, or remove or rename campaign %s in Google Ads; if it is this brief's own campaign from an earlier attempt whose label step failed, attach the label %s to it in Google Ads and retry", channel, campaignID, campaignID, label)
 }
 
 // FindOwnCampaign returns the id and name of the campaign this create's earlier attempt left in
 // the account, ("", "", nil) when there is none and the composed name is free, and an error
 // otherwise. With no identity label (no convention name) it is FindCampaignByName on the composed
 // name, as before #786. With one, see the section comment: the pre-#786 name first, then the clean
-// name, which counts as this attempt's only when it carries this slot's label (or the fail-safe
-// recognises it and labels it). A clean name held by any other campaign is a refusal, never an
-// absence.
+// name, each counting as this attempt's only when its labels say so. A name held by any other
+// campaign is a refusal, never an absence. It only reads.
 //
-// The dispatcher's adoptExisting path calls it; refuseIfCampaignExists calls it on every create.
+// The dispatcher's adoptExisting path calls it; refuseIfCampaignExists calls findOwnCampaign on
+// every create, after the preflight has validated the identity.
 func (c *Client) FindOwnCampaign(ctx context.Context, kind string, in CampaignInput) (id, name string, err error) {
 	identity, err := identityFor(kind, in)
 	if err != nil {
@@ -142,46 +151,48 @@ func (c *Client) findOwnCampaign(ctx context.Context, channel, campaignName stri
 			return "", "", err
 		}
 		if id != "" {
-			return id, identity.legacyName, nil
+			// A pre-#786 campaign carries no label; one carrying another LFX label is another
+			// brief's, whose caller text happened to compose this row's old name.
+			ours, hasLFX, err := c.campaignIdentityLabels(ctx, id, identity.label)
+			if err != nil {
+				return "", "", err
+			}
+			if ours || !hasLFX {
+				return id, identity.legacyName, nil
+			}
+			return "", "", campaignNameHeldError(channel, id, identity.label)
 		}
 	}
 	id, err := c.FindCampaignByName(ctx, campaignName)
 	if err != nil || id == "" {
 		return "", "", err
 	}
-	labels, err := c.campaignLabelNames(ctx, id)
+	ours, _, err := c.campaignIdentityLabels(ctx, id, identity.label)
 	if err != nil {
 		return "", "", err
 	}
-	hasLFX := false
+	if ours {
+		return id, campaignName, nil
+	}
+	return "", "", campaignNameHeldError(channel, id, identity.label)
+}
+
+// campaignIdentityLabels reads campaign id's labels and reports whether one is label and whether
+// any is an LFX identity label.
+func (c *Client) campaignIdentityLabels(ctx context.Context, campaignID, label string) (ours, hasLFX bool, err error) {
+	labels, err := c.campaignLabelNames(ctx, campaignID)
+	if err != nil {
+		return false, false, err
+	}
 	for _, l := range labels {
-		if l == identity.label {
-			return id, campaignName, nil
+		if l == label {
+			ours = true
 		}
 		if strings.HasPrefix(l, identityLabelPrefix) {
 			hasLFX = true
 		}
 	}
-	if !hasLFX {
-		// The fail-safe for a label step that failed after the campaign was created.
-		labelResource, err := c.findIdentityLabel(ctx, identity.label)
-		if err != nil {
-			return "", "", err
-		}
-		if labelResource != "" {
-			attached, err := c.labelHasCampaigns(ctx, labelResource)
-			if err != nil {
-				return "", "", err
-			}
-			if !attached {
-				if err := c.attachCampaignLabel(ctx, c.customerPath("campaigns/"+id), labelResource); err != nil {
-					return "", "", fmt.Errorf("google-ads %s campaign %s holds the name and looks like this brief and slot's earlier attempt (unlabelled, and label %q is on no campaign), but the label could not be attached, so nothing was created — retry to attach it: %w", channel, id, identity.label, err)
-				}
-				return id, campaignName, nil
-			}
-		}
-	}
-	return "", "", campaignNameHeldError(channel, id)
+	return ours, hasLFX, nil
 }
 
 // channelForKind is the channel word the create path's messages use for a campaign kind.
@@ -247,6 +258,11 @@ func (c *Client) campaignLabelNames(ctx context.Context, campaignID string) ([]s
 		if row.Campaign.ID != campaignID {
 			return nil, fmt.Errorf("google-ads campaign labels: the query for campaign %s returned a row for campaign %q; refusing to trust this response", campaignID, row.Campaign.ID)
 		}
+		// A row with no label name or resource name cannot say which label it is, so it cannot
+		// support "this campaign carries no LFX label" either.
+		if row.Label.Name == "" || row.Label.ResourceName == "" {
+			return nil, fmt.Errorf("google-ads campaign labels: a label row for campaign %s carries no label name or resource name; refusing to read its labels as complete", campaignID)
+		}
 		names = append(names, row.Label.Name)
 	}
 	return names, nil
@@ -287,23 +303,9 @@ func (c *Client) findIdentityLabel(ctx context.Context, name string) (string, er
 	return found, nil
 }
 
-// labelHasCampaigns reports whether any campaign, removed ones included, carries labelResource.
-// Removed ones count on purpose: the fail-safe may only claim a campaign for a slot whose label is
-// on nothing at all.
-func (c *Client) labelHasCampaigns(ctx context.Context, labelResource string) (bool, error) {
-	if err := c.validateResourceKind("labels", labelResource, true); err != nil {
-		return false, err
-	}
-	raw, err := c.gaqlSearch(ctx, "SELECT campaign.id FROM campaign_label WHERE campaign_label.label = '"+labelResource+"'")
-	if err != nil {
-		return false, fmt.Errorf("google-ads label %s campaigns: %w", labelResource, err)
-	}
-	return len(raw) > 0, nil
-}
-
 // ensureIdentityLabel returns the resource name of the label called name, creating it when the
-// account has none. It runs only after this create's campaign exists (labelCreatedCampaign), which
-// is what lets the fail-safe read the label's existence as a created campaign. A create that may
+// account has none. It runs only after this create's campaign exists (labelCreatedCampaign), so an
+// attempt that failed earlier leaves no label behind. A create that may
 // have landed (ambiguous, a duplicate from a concurrent attempt, or a 2xx without a usable resource
 // name) is resolved by reading the label back.
 func (c *Client) ensureIdentityLabel(ctx context.Context, name string) (string, error) {
@@ -353,14 +355,18 @@ func (c *Client) attachCampaignLabel(ctx context.Context, campaignResource, labe
 	if err != nil {
 		return fmt.Errorf("campaign label attach answered 2xx without a usable resource name (it may be attached): %w", err)
 	}
-	return c.validateResourceKind("campaignLabels", rn, false)
+	// The exact CampaignLabel name for THIS pair, customers/{c}/campaignLabels/{campaign}~{label}:
+	// a response naming another campaign or label does not confirm the attach that was asked for.
+	if want := c.customerPath("campaignLabels/" + resourceID(campaignResource) + "~" + resourceID(labelResource)); rn != want {
+		return fmt.Errorf("campaign label attach answered %q, not %q; the attach of this label to this campaign is unconfirmed", rn, want)
+	}
+	return nil
 }
 
 // labelCreatedCampaign finds or creates the identity label and attaches it to a campaign this
 // attempt just created. It is the first step after the campaign, so a failure leaves nothing else
-// built on it. The campaign is
-// returned as a partial (campaign_created_setup_incomplete); a later create of this brief and slot
-// recognises it and attaches the label (see findOwnCampaign's fail-safe).
+// built on it, and the campaign is returned as a partial (campaign_created_setup_incomplete): the
+// row keeps its id for reconciliation, which needs no label.
 func (c *Client) labelCreatedCampaign(ctx context.Context, channel, campaignResource, campaignID string, identity campaignIdentity) (string, error) {
 	if identity.label == "" {
 		return "", nil
@@ -370,7 +376,7 @@ func (c *Client) labelCreatedCampaign(ctx context.Context, channel, campaignReso
 		err = c.attachCampaignLabel(ctx, campaignResource, labelResource)
 	}
 	if err != nil {
-		return "", fmt.Errorf("google-ads %s campaign %s was created (PAUSED) but its LFX identity label %q could not be attached, so nothing else was built on it: %w — a later create of this brief and slot finds the campaign by name and attaches the label; or remove the campaign in Google Ads", channel, campaignID, identity.label, err)
+		return "", fmt.Errorf("google-ads %s campaign %s was created (PAUSED) but its LFX identity label %q could not be attached, so nothing else was built on it: %w — the campaign is kept on this row for reconciliation; a later create of this name refuses it as unlabelled unless the label is attached to it in Google Ads, or the campaign is removed", channel, campaignID, identity.label, err)
 	}
 	return fmt.Sprintf("Identity label attached: %s", identity.label), nil
 }
@@ -383,5 +389,5 @@ func duplicateCampaignNameHint(identity campaignIdentity) string {
 	if identity.label == "" {
 		return "a prior attempt likely created it; verify in Google Ads before retrying"
 	}
-	return "no enabled or paused campaign held the name when it was checked just before this create, so a removed campaign may still hold it or one was created since; check Google Ads (removed campaigns included), then change the targeting or rename that campaign"
+	return "no enabled or paused campaign held the name when it was checked just before this create, so a removed campaign may still hold it or one was created since (another channel or slot of this event sent the same name at the same moment); the budget this attempt created or reused is unattached and accrues no spend — remove it in Google Ads, check campaigns of this name (removed ones included), then change the targeting so the name differs"
 }
