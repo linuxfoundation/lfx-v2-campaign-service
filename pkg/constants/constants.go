@@ -604,7 +604,8 @@ const (
 	EnvMetaFrequencyCapEnabled = "META_FREQUENCY_CAP_ENABLED"
 
 	// EnvMetaSpendCapEnabled opts a deployment IN to metaConfig.spendCap (#835): the campaign's
-	// spend_cap, in the ad account currency's minor units. Same rules as EnvMetaFrequencyCapEnabled:
+	// cap, in whole units of the ad account's currency like budget; the service sends it as Meta's
+	// spend_cap in minor units. Same rules as EnvMetaFrequencyCapEnabled:
 	// only the exact value "true" enables it, a create carrying the field while it is off is a 400
 	// before any job exists, and it is off by default until the payload is verified against a live
 	// ad account. It names no account resource.
