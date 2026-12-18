@@ -419,6 +419,17 @@ app:
     REDDIT_SUBCOUNTRY_GEO_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.excludedSubCountryGeoTargets
+    # (#865): Reddit region, city and DMA geolocation ids excluded inside a
+    # country the create targets as a whole, confirmed with
+    # POST /targeting/geolocations_validations before create and sent in the
+    # ad group's targeting.excluded_geolocations after the country exclusions.
+    # Default off: no live create has sent one. Not role-gated. While off, a
+    # create naming the field is refused with a 400 before any job exists. Any
+    # value other than "true" is treated as off.
+    REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.placements, platforms and
     # expandTargeting (#549 gap 7), sent at create time as the ad group's
     # targeting.locations, platforms and expand_targeting instead of the fixed

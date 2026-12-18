@@ -71,7 +71,8 @@ func (e *upstreamConsultedRefusal) UpstreamConsulted() bool { return true }
 //
 // It runs whichever lookups this create needs: the community and interest resolution
 // (needsRedditTargetingResolution) and the sub-country geolocation validation
-// (needsRedditSubCountryGeoValidation, #549 gap 11), each behind its own flag.
+// (needsRedditSubCountryGeoValidation, #549 gap 11, covering the sub-country exclusions of #865
+// in the same read), each behind its own flag.
 func (d *RedditDispatcher) preflightRedditTargeting(ctx context.Context, projectID string, platform model.Provider, cfg redditConfig) error {
 	resolve := needsRedditTargetingResolution(cfg)
 	if resolve {

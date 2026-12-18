@@ -317,6 +317,17 @@ openssl rand -base64 32
   closed, and a create naming the field is refused with a 400 before any job
   exists. Not role-gated. Neither the read nor a sub-country create has been
   exercised live. The chart sets it to `"false"`.
+- `REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.excludedSubCountryGeoTargets` (#865): Reddit
+  region, city and DMA geolocation ids to exclude inside a country the create
+  targets as a whole (`geoTargets`, or the `US` default), confirmed with the
+  same `POST /targeting/geolocations_validations` read as
+  `subCountryGeoTargets` before anything is created and sent in the ad group's
+  `targeting.excluded_geolocations` after the country exclusions. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  naming the field is refused with a 400 before any job exists. Not
+  role-gated. No live create has sent one yet. The chart sets it to
+  `"false"`.
 - `REDDIT_PLACEMENT_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.placements`, `platforms` and
   `expandTargeting` (#549 gap 7), sent at create time as the ad group's

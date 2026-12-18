@@ -1144,6 +1144,24 @@ or a country other than the id's. The dispatcher (`reddit_subcountry_geo.go`) ga
 Not verified live. Before the flag is turned on, a probe should confirm that the validations answer
 echoes each id as sent, and that an ad group accepts region, city and DMA ids beside countries.
 
+## Sub-country exclusions (`subcountry_exclusions.go`, #865)
+
+`CampaignInput.ExcludedSubCountryGeoTargets` are region, city and DMA ids excluded inside a country
+the create targets as a whole. `NormalizeExcludedSubCountryGeoTargets` applies the same id shapes,
+trimming, de-duplication and cap (50) as `NormalizeSubCountryGeoTargets`; a bare country is refused
+with "put it in excludedGeoTargets". It also refuses an id also in `subCountryGeoTargets`, an id
+inside a country `excludedGeoTargets` excludes, and an id whose country is not in the effective
+whole-country targeting (`effectiveGeoSet`: `geoTargets`, or the `US` default when neither
+`geoTargets` nor `subCountryGeoTargets` is given), with its own message when that country is reached
+only through `subCountryGeoTargets`. Refusals are `*ExclusionError` on
+`excludedSubCountryGeoTargets`. `CreateCampaign` appends the ids to `targeting.excluded_geolocations`
+after the country exclusions. `ValidateGeolocations` confirms the targeted and excluded ids in ONE
+`geolocations_validations` read, and a refusal names the list the id came from;
+`ValidateSubCountryGeoTargets` is that read with no exclusions. The dispatcher
+(`reddit_subcountry_exclusions.go`) gates the field on `REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` and
+checks the raw key (`redditConfigField`: a case variant, null, `[]` or a non-array is the 400). Its
+`validateRedditSubCountryGeo` sends both lists, each only when its own flag is on. Not verified live.
+
 ## Gender, language and dayparting (`demographic_targeting.go`, #549 gap 13)
 
 `CampaignInput.Gender`, `Languages` and `Schedule` come from Reddit's public v3 OpenAPI document.

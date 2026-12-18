@@ -60,20 +60,32 @@ func checkRedditSubCountryGeo(cfg redditConfig) error {
 	return nil
 }
 
-// needsRedditSubCountryGeoValidation reports whether this create has sub-country ids to confirm
-// and the deployment opted in.
+// needsRedditSubCountryGeoValidation reports whether this create has sub-country ids to confirm,
+// targeted or excluded (#865), on a list whose deployment gate is on.
 func needsRedditSubCountryGeoValidation(cfg redditConfig) bool {
-	return redditSubCountryGeoEnabled() && len(cfg.SubCountryGeoTargets) > 0
+	return (redditSubCountryGeoEnabled() && len(cfg.SubCountryGeoTargets) > 0) ||
+		(redditSubCountryExclusionsEnabled() && len(cfg.ExcludedSubCountryGeoTargets) > 0)
 }
 
-// validateRedditSubCountryGeo confirms cfg's sub-country ids through client. A rule breach or an
-// id Reddit refuses is a domain.PreflightRefusal; a read that cannot be completed or believed is a
-// plain error.
+// validateRedditSubCountryGeo confirms cfg's sub-country ids, targeted and excluded, through
+// client in ONE geolocations_validations read. A rule breach or an id Reddit refuses is a
+// domain.PreflightRefusal; a read that cannot be completed or believed is a plain error.
 func validateRedditSubCountryGeo(ctx context.Context, client *reddit.Client, cfg redditConfig) error {
-	entries, err := reddit.NormalizeSubCountryGeoTargets(cfg.GeoTargets, cfg.ExcludedGeoTargets, cfg.SubCountryGeoTargets)
-	if err != nil {
-		// Unreachable after checkRedditSubCountryGeo; kept so the read never sends an unchecked id.
-		return domain.PreflightRefusalf("invalid redditConfig.%s", err.Error())
+	var targeted, excluded []reddit.SubCountryGeo
+	var err error
+	if redditSubCountryGeoEnabled() {
+		targeted, err = reddit.NormalizeSubCountryGeoTargets(cfg.GeoTargets, cfg.ExcludedGeoTargets, cfg.SubCountryGeoTargets)
+		if err != nil {
+			// Unreachable after checkRedditSubCountryGeo; kept so the read never sends an unchecked id.
+			return domain.PreflightRefusalf("invalid redditConfig.%s", err.Error())
+		}
 	}
-	return client.ValidateSubCountryGeoTargets(ctx, entries)
+	if redditSubCountryExclusionsEnabled() {
+		excluded, err = reddit.NormalizeExcludedSubCountryGeoTargets(cfg.GeoTargets, cfg.SubCountryGeoTargets, cfg.ExcludedGeoTargets, cfg.ExcludedSubCountryGeoTargets)
+		if err != nil {
+			// Unreachable after checkRedditExcludedSubCountryGeo, for the same reason.
+			return domain.PreflightRefusalf("invalid redditConfig.%s", err.Error())
+		}
+	}
+	return client.ValidateGeolocations(ctx, targeted, excluded)
 }

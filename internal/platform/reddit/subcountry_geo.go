@@ -193,13 +193,41 @@ type validatedGeolocation struct {
 // The ids are matched ignoring case. Whether Reddit echoes each id back exactly as sent is one of
 // the things the live probe must confirm before REDDIT_SUBCOUNTRY_GEO_ENABLED is turned on.
 func (c *Client) ValidateSubCountryGeoTargets(ctx context.Context, entries []SubCountryGeo) error {
-	if len(entries) == 0 {
+	return c.ValidateGeolocations(ctx, entries, nil)
+}
+
+// fieldGeo is one id to confirm and the redditConfig key a refusal of it names.
+type fieldGeo struct {
+	SubCountryGeo
+	field string
+}
+
+// ValidateGeolocations is ValidateSubCountryGeoTargets for both sub-country lists at once: the
+// targeted ids (NormalizeSubCountryGeoTargets) and the excluded ones
+// (NormalizeExcludedSubCountryGeoTargets, #865) go in ONE geolocations_validations read, and a
+// refusal names the list the id came from. The two lists cannot share an id (the exclusion rules
+// refuse it), so each id has one answer.
+func (c *Client) ValidateGeolocations(ctx context.Context, targeted, excluded []SubCountryGeo) error {
+	if len(targeted) == 0 && len(excluded) == 0 {
 		return nil
 	}
-	if len(entries) > MaxSubCountryGeoTargets {
-		return domain.PreflightRefusalf("invalid redditConfig.%s: at most %d geolocation ids, got %d", FieldSubCountryGeoTargets, MaxSubCountryGeoTargets, len(entries))
+	if len(targeted) > MaxSubCountryGeoTargets {
+		return domain.PreflightRefusalf("invalid redditConfig.%s: at most %d geolocation ids, got %d", FieldSubCountryGeoTargets, MaxSubCountryGeoTargets, len(targeted))
 	}
-	body := map[string]any{"data": map[string]any{"geolocation_ids": subCountryGeoIDs(entries)}}
+	if len(excluded) > MaxExcludedSubCountryGeoTargets {
+		return domain.PreflightRefusalf("invalid redditConfig.%s: at most %d geolocation ids, got %d", FieldExcludedSubCountryGeoTargets, MaxExcludedSubCountryGeoTargets, len(excluded))
+	}
+	entries := make([]fieldGeo, 0, len(targeted)+len(excluded))
+	ids := make([]string, 0, len(targeted)+len(excluded))
+	for _, e := range targeted {
+		entries = append(entries, fieldGeo{e, FieldSubCountryGeoTargets})
+		ids = append(ids, e.ID)
+	}
+	for _, e := range excluded {
+		entries = append(entries, fieldGeo{e, FieldExcludedSubCountryGeoTargets})
+		ids = append(ids, e.ID)
+	}
+	body := map[string]any{"data": map[string]any{"geolocation_ids": ids}}
 	// A validation creates nothing, so the throttle retry of request() is safe here.
 	resp, err := c.request(ctx, http.MethodPost, "/targeting/geolocations_validations", body)
 	if err != nil {
@@ -249,7 +277,7 @@ func (c *Client) ValidateSubCountryGeoTargets(ctx context.Context, entries []Sub
 	}
 	for _, e := range entries {
 		if _, bad := refused[e.ID]; bad {
-			return domain.PreflightRefusalf("invalid redditConfig.%s: entry %d (%s) is not a targetable Reddit geolocation", FieldSubCountryGeoTargets, e.Entry, domain.CallerValue(e.ID))
+			return domain.PreflightRefusalf("invalid redditConfig.%s: entry %d (%s) is not a targetable Reddit geolocation", e.field, e.Entry, domain.CallerValue(e.ID))
 		}
 		country, ok := valid[e.ID]
 		if !ok {

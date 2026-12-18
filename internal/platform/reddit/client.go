@@ -475,10 +475,16 @@ type CampaignInput struct {
 	// never drops a brand-safety exclusion.
 	ExcludedSubreddits []string
 	ExcludedGeoTargets []string
-	Variants           []AdVariant
-	Project            string
-	Objective          string // one of: awareness, traffic, conversions, video_views
-	PostURL            string
+	// ExcludedSubCountryGeoTargets are Reddit region, city and DMA geolocation ids to exclude
+	// inside a country targeted as a whole (#865), sent in excluded_geolocations after the
+	// country exclusions. Normalized and refused by NormalizeExcludedSubCountryGeoTargets before
+	// any upstream call; the dispatcher admits them only behind
+	// REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED, after confirming each id with ValidateGeolocations.
+	ExcludedSubCountryGeoTargets []string
+	Variants                     []AdVariant
+	Project                      string
+	Objective                    string // one of: awareness, traffic, conversions, video_views
+	PostURL                      string
 	// ImageURL, when set and PostURL is empty, makes CreateCampaign AUTHOR a
 	// promoted ("dark") image post from this URL before creating the campaign and
 	// attach it as the ad's creative — so a caller can go brief->servable ad
@@ -2420,6 +2426,13 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, domain.PreflightRefusalf("%s", err.Error())
 	}
+	// Sub-country exclusions (#865), the same way; their ids follow the countries in
+	// excluded_geolocations.
+	excludedSubCountry, err := NormalizeExcludedSubCountryGeoTargets(in.GeoTargets, in.SubCountryGeoTargets, in.ExcludedGeoTargets, in.ExcludedSubCountryGeoTargets)
+	if err != nil {
+		return nil, domain.PreflightRefusalf("%s", err.Error())
+	}
+	excludedGeolocations := append(append([]string(nil), exclusions.Geolocations...), subCountryGeoIDs(excludedSubCountry)...)
 	// Placements, platforms and expansion (#549 gap 7), refused before any mutating call with the
 	// rule set the dispatcher's PreflightCreate applies.
 	placement, err := NormalizePlacementTargeting(in.Placements, in.Platforms, in.ExpandTargeting)
@@ -2895,8 +2908,8 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(exclusions.Communities) > 0 {
 		baseTargeting["excluded_communities"] = exclusions.Communities
 	}
-	if len(exclusions.Geolocations) > 0 {
-		baseTargeting["excluded_geolocations"] = exclusions.Geolocations
+	if len(excludedGeolocations) > 0 {
+		baseTargeting["excluded_geolocations"] = excludedGeolocations
 	}
 	// in.Interests is deliberately NOT set here: baseTargeting is the RETRY payload, and the
 	// retry exists to drop the dimensions Reddit rejected. Interests are added to
@@ -3134,7 +3147,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if n := len(exclusions.Communities); n > 0 {
 		surviving = append(surviving, fmt.Sprintf("%d excluded communities", n))
 	}
-	if n := len(exclusions.Geolocations); n > 0 {
+	if n := len(excludedGeolocations); n > 0 {
 		surviving = append(surviving, fmt.Sprintf("%d excluded geos", n))
 	}
 	if !placement.IsDefault() {

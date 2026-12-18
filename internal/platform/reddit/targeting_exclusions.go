@@ -34,7 +34,7 @@ const (
 var subredditNameRE = regexp.MustCompile(`^[A-Za-z0-9_]{2,21}$`)
 
 // ExclusionError is a refused targeting input: an exclusion list, or the sub-country geolocation
-// ids (NormalizeSubCountryGeoTargets). Field is the redditConfig key it belongs to and Msg the
+// ids, targeted (NormalizeSubCountryGeoTargets) or excluded (NormalizeExcludedSubCountryGeoTargets). Field is the redditConfig key it belongs to and Msg the
 // service-authored reason; any caller value in Msg went through domain.CallerValue.
 type ExclusionError struct {
 	Field string
