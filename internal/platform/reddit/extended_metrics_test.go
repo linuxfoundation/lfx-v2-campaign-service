@@ -197,3 +197,38 @@ func deref(p *int64) any {
 	}
 	return *p
 }
+
+// A report Reddit says continues has rows this one-page read never sees, so nothing that claims to
+// cover the window is published from it: conversions and every extended value stay absent, for a
+// one-row first page, an empty first page and an unreadable pagination object alike (#868).
+func TestReadCampaignMetrics_ContinuedReportPublishesNoWindowTotals(t *testing.T) {
+	row := extRow("400", "2.5")
+	for _, tc := range []struct{ name, body string }{
+		{"one row, next_url set", `{"data":{"metrics":[` + row + `]},"pagination":{"next_url":"https://ads-api.reddit.com/api/v3/ad_accounts/t2_test/reports?page.token=p2"}}`},
+		{"no rows, next_url set", `{"data":{"metrics":[]},"pagination":{"next_url":"/api/v3/ad_accounts/t2_test/reports?page.token=p2"}}`},
+		{"unreadable pagination", `{"data":{"metrics":[` + row + `]},"pagination":"more"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var mu sync.Mutex
+			var bodies [][]byte
+			client := newMetricsTestClient(t, captureBodies(&mu, &bodies, tc.body))
+			m, err := client.ReadCampaignMetrics(context.Background(), "camp_123", model.MetricsWindowToday,
+				MetricsReadOptions{ConversionEvent: "purchase", Extended: true})
+			if err != nil {
+				t.Fatalf("ReadCampaignMetrics: %v", err)
+			}
+			if m.Conversions != nil || m.Reach != nil || m.Frequency != nil || m.EngagedClicks != nil ||
+				m.VideoStarted != nil || m.VideoWatched100Percent != nil {
+				t.Fatalf("a continued report published window totals: %+v", m)
+			}
+		})
+	}
+	// A null next_url is the last page: the one row is the whole window.
+	var mu sync.Mutex
+	var bodies [][]byte
+	client := newMetricsTestClient(t, captureBodies(&mu, &bodies, `{"data":{"metrics":[`+row+`]},"pagination":{"next_url":null}}`))
+	m, err := client.ReadCampaignMetrics(context.Background(), "camp_123", model.MetricsWindowToday, MetricsReadOptions{Extended: true})
+	if err != nil || m.Reach == nil || *m.Reach != 400 {
+		t.Fatalf("last page: got (%+v, %v), want reach 400", m, err)
+	}
+}

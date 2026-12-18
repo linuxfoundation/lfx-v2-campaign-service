@@ -11,3 +11,6 @@ fails; empty report: zero). Reach and frequency are reported only from a single-
 a frequency that is not a non-negative number is absent. A repeated key fails the read. Off, the
 request and response are unchanged. See
 [internal/platform/reddit](../code/internal-platform-reddit.md).
+
+**Fix** — a report Reddit says continues (a `next_url` on the one page read) no longer publishes
+conversions, reach, frequency or the extended counters as window totals: they stay absent.

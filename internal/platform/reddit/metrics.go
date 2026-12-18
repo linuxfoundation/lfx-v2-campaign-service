@@ -168,7 +168,12 @@ func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, wind
 	if err != nil {
 		return nil, reportDecodeError(err)
 	}
-	if len(rows) == 0 {
+	// This read takes one page. A report Reddit says continues (a next_url, or a pagination
+	// object it cannot read) has rows this read never sees, so nothing that claims to cover the
+	// window — conversions, the extended counters, reach and frequency — is published from it:
+	// they stay nil ("Reddit did not tell us"), never a partial total (#868).
+	continued := (event != "" || opts.Extended) && reportContinued(resp.Pagination)
+	if len(rows) == 0 && !continued {
 		// An empty metrics array is real zero-activity, not an error — mirrors every
 		// sibling platform's "campaign exists but had no activity" handling. Reachable
 		// only for an explicit array: decodeReportRows rejects a null or missing metrics
@@ -211,6 +216,9 @@ func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, wind
 	}
 	metrics.CampaignID = id
 	metrics.Window = window
+	if continued {
+		return &metrics, nil
+	}
 	if event != "" {
 		conversions, ok, err := sumConversionClicks(resp.Data, conversionClicksKey(event))
 		if err != nil {
@@ -233,6 +241,22 @@ func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, wind
 		}
 	}
 	return &metrics, nil
+}
+
+// reportContinued reports whether a report response says more rows follow: a non-empty
+// pagination.next_url. A pagination value that is present but cannot be read counts as continued,
+// so an unreadable envelope never lets a one-page total pass as the whole window.
+func reportContinued(pagination json.RawMessage) bool {
+	if len(pagination) == 0 || string(pagination) == "null" {
+		return false
+	}
+	var p struct {
+		NextURL *string `json:"next_url"`
+	}
+	if err := json.Unmarshal(pagination, &p); err != nil {
+		return true
+	}
+	return p.NextURL != nil && strings.TrimSpace(*p.NextURL) != ""
 }
 
 // extendedReportField is one report field of the extended read (#868): field is the

@@ -671,6 +671,7 @@ meanings.
   or several rows both stay nil. A bad reach fails the read like any counter; a frequency that is
   not a non-negative finite number is left nil rather than failing it. Frequency is never derived.
 - Any extended or conversions read runs `identityjson.Check` on the raw body before decoding.
+- The read takes one page. When Reddit says the report continues (a non-empty `pagination.next_url`, or a pagination value it cannot read), conversions and every extended value stay absent rather than being published as a partial total.
 
 `internal/dispatch` sets `Extended` only while `REDDIT_EXTENDED_METRICS_ENABLED` is exactly
 `"true"` (chart default `"false"`; it also needs `REDDIT_METRICS_ENABLED`). The fields come from
