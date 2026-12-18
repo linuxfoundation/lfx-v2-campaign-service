@@ -963,6 +963,19 @@ type ListMetaLeadFormsResponseBody struct {
 	FormCount int `form:"form_count" json:"form_count" xml:"form_count"`
 }
 
+// ListMetaPublisherBlockListsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body.
+type ListMetaPublisherBlockListsResponseBody struct {
+	// The Meta ad account the block lists were read from: the account a Meta
+	// create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// Every block list of the account, sorted by name (ignoring case), then id
+	BlockLists []*MetaPublisherBlockListResponseBody `form:"block_lists" json:"block_lists" xml:"block_lists"`
+	// How many block lists are in `block_lists`
+	BlockListCount int `form:"block_list_count" json:"block_list_count" xml:"block_list_count"`
+}
+
 // ListRedditAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body.
@@ -4993,6 +5006,72 @@ type ListMetaLeadFormsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListMetaPublisherBlockListsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListMetaPublisherBlockListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListMetaPublisherBlockListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListMetaPublisherBlockListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "NotFound" error.
+type ListMetaPublisherBlockListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListMetaPublisherBlockListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPublisherBlockListsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListMetaPublisherBlockListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ListRedditAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body for the
@@ -7927,6 +8006,16 @@ type MetaLeadFormResponseBody struct {
 	Status string `form:"status" json:"status" xml:"status"`
 }
 
+// MetaPublisherBlockListResponseBody is used to define fields on response body
+// types.
+type MetaPublisherBlockListResponseBody struct {
+	// The block list id, exactly what
+	// metaConfig.brandSafety.excludedPublisherListIds takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// The block list's name. Not an identifier; empty when Meta sent none.
+	Name string `form:"name" json:"name" xml:"name"`
+}
+
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
@@ -9909,6 +9998,29 @@ func NewListMetaLeadFormsResponseBody(res *lfxv2campaignserviceconnections.MetaL
 		}
 	} else {
 		body.Forms = []*MetaLeadFormResponseBody{}
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsResponseBody builds the HTTP response body
+// from the result of the "list-meta-publisher-block-lists" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsResponseBody(res *lfxv2campaignserviceconnections.MetaPublisherBlockLists) *ListMetaPublisherBlockListsResponseBody {
+	body := &ListMetaPublisherBlockListsResponseBody{
+		AccountID:      res.AccountID,
+		BlockListCount: res.BlockListCount,
+	}
+	if res.BlockLists != nil {
+		body.BlockLists = make([]*MetaPublisherBlockListResponseBody, len(res.BlockLists))
+		for i, val := range res.BlockLists {
+			if val == nil {
+				body.BlockLists[i] = nil
+				continue
+			}
+			body.BlockLists[i] = marshalLfxv2campaignserviceconnectionsMetaPublisherBlockListToMetaPublisherBlockListResponseBody(val)
+		}
+	} else {
+		body.BlockLists = []*MetaPublisherBlockListResponseBody{}
 	}
 	return body
 }
@@ -14649,6 +14761,72 @@ func NewListMetaLeadFormsUnauthorizedResponseBody(res *lfxv2campaignserviceconne
 	return body
 }
 
+// NewListMetaPublisherBlockListsBadRequestResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListMetaPublisherBlockListsBadRequestResponseBody {
+	body := &ListMetaPublisherBlockListsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListMetaPublisherBlockListsServiceUnavailableResponseBody {
+	body := &ListMetaPublisherBlockListsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListMetaPublisherBlockListsInternalServerErrorResponseBody {
+	body := &ListMetaPublisherBlockListsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsNotFoundResponseBody builds the HTTP response
+// body from the result of the "list-meta-publisher-block-lists" endpoint of
+// the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListMetaPublisherBlockListsNotFoundResponseBody {
+	body := &ListMetaPublisherBlockListsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListMetaPublisherBlockListsPayloadTooLargeResponseBody {
+	body := &ListMetaPublisherBlockListsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPublisherBlockListsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "list-meta-publisher-block-lists"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaPublisherBlockListsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListMetaPublisherBlockListsUnauthorizedResponseBody {
+	body := &ListMetaPublisherBlockListsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListRedditAdsCustomAudiencesBadRequestResponseBody builds the HTTP
 // response body from the result of the "list-reddit-ads-custom-audiences"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -18033,6 +18211,17 @@ func NewSearchMetaTargetingOptionsPayload(projectID string, type_ string, query 
 // service list-meta-lead-forms endpoint payload.
 func NewListMetaLeadFormsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaLeadFormsPayload {
 	v := &lfxv2campaignserviceconnections.ListMetaLeadFormsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsPayload builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint payload.
+func NewListMetaPublisherBlockListsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload {
+	v := &lfxv2campaignserviceconnections.ListMetaPublisherBlockListsPayload{}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 

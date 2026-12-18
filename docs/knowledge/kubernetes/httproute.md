@@ -133,7 +133,7 @@ matching Heimdall rule is rejected. The RuleSet's `project-api` rule covers ever
 routed project-nested family except `google-ads/conversion-actions`,
 `google-ads/audiences`, `google-ads/user-lists`, `google-ads/shared-negative-keyword-lists`,
 `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
-`linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences` and `meta-ads/lead-forms`, which its
+`linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`, `meta-ads/lead-forms` and `meta-ads/publisher-block-lists`, which its
 `marketing-ops-api` rule covers (`linkedin-ads/targeting-entities`, #585, shares the
 `linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities)` branch
 of the regex but is a `project-api` path); its
@@ -167,8 +167,9 @@ project; `TestGoogleAudiencesIsAMarketingOpsRead`, `TestUserListsIsAMarketingOps
 `TestLinkedInPickersAreMarketingOpsReads` the two LinkedIn pickers (#552), and
 `TestMetaCustomAudiencesIsAMarketingOpsRead` pins `meta-ads/custom-audiences` (#550)
 (`TestMetaTargetingSearchIsACampaignManagerRead` pins its sibling `meta-ads/targeting-search` to
-`project-api`; the route regex carries them as `meta-ads/(custom-audiences|targeting-search|lead-forms)`),
+`project-api`; the route regex carries them as `meta-ads/(custom-audiences|targeting-search|lead-forms|publisher-block-lists)`),
 `TestMetaLeadFormsIsAMarketingOpsRead` pins `meta-ads/lead-forms` (#550),
+`TestMetaPublisherBlockListsIsAMarketingOpsRead` pins `meta-ads/publisher-block-lists` (#835),
 `TestTwitterCustomAudiencesIsAMarketingOpsRead` pins `twitter-ads/custom-audiences` (#564),
 `TestMicrosoftRemarketingListsIsAMarketingOpsRead` pins `microsoft-ads/remarketing-lists` (#563;
 the route regex's `microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)`

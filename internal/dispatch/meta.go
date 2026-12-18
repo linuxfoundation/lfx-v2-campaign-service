@@ -110,6 +110,17 @@ type metaConfig struct {
 	// gap 16), meta.NormalizeAdSchedule's rules: a lifetime budget only. Refused while
 	// META_AD_SCHEDULE_ENABLED is not "true". Null or absent sends nothing.
 	AdSchedule *meta.AdSchedule `json:"adSchedule,omitempty"`
+	// SpendCap is the campaign's spend_cap (#835), in whole units of the ad ACCOUNT's currency like
+	// Budget: Meta stops the campaign once it has spent this much. Null or absent sends nothing.
+	// Refused when not positive, and while META_SPEND_CAP_ENABLED is not "true" (checkMetaSpendCap);
+	// the client refuses one under 100 USD on a USD account before its first write.
+	SpendCap *float64 `json:"spendCap,omitempty"`
+	// BrandSafety is the ad set's brand-safety content filter levels and excluded Publisher Block
+	// Lists (#835), sent in its targeting spec; meta.NormalizeBrandSafety's rules. Refused while
+	// META_BRAND_SAFETY_ENABLED is not "true" (checkMetaBrandSafety). The block list ids name
+	// resources of the shared ad account, so only global_marketing_ops may send them
+	// (service.MetaMarketingOpsInputs). Null or absent sends nothing.
+	BrandSafety *meta.BrandSafety `json:"brandSafety,omitempty"`
 }
 
 // metaCreativeOptionDisabled refuses a creative option this deployment has not opted in to. It
@@ -1009,6 +1020,13 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaAdSchedule(cfg.LifetimeBudget, cfg.AdSchedule); err != nil {
 		return nil, notCreated(err)
 	}
+	// The spend cap and brand-safety gates and rules (#835), before any Meta request.
+	if err := checkMetaSpendCap(cfg.SpendCap); err != nil {
+		return nil, notCreated(err)
+	}
+	if err := checkMetaBrandSafety(cfg.BrandSafety); err != nil {
+		return nil, notCreated(err)
+	}
 	// Recorded ONLY on a successful dispatch whose client confirms it created the entity that
 	// carries the bid (result.BidApplied). A reused entity keeps its existing bidding, and a
 	// partial may not have reached it, so both leave the strategy and bid NULL ("not recorded").
@@ -1104,6 +1122,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		LeadFormID: cfg.LeadFormID,
 		// The ad schedule; the client checks it again (#550). Gated above.
 		AdSchedule: cfg.AdSchedule,
+		// The campaign spend cap and the ad set's brand-safety block; the client checks both again
+		// (#835). Gated above.
+		SpendCap:    cfg.SpendCap,
+		BrandSafety: cfg.BrandSafety,
 		// The creative format as the caller sent it (#550 gap 10); gated above.
 		Format: cfg.Format,
 		// The audience targeting as the caller sent it; the client normalizes it (#550).
@@ -2031,6 +2053,21 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	if err := checkMetaAdSchedule(cfg.LifetimeBudget, sched); err != nil {
+		return err
+	}
+	// The spend cap and brand-safety block (#835): each decoded on its own for the same reason.
+	spendCap, err := decodeMetaSpendCap(config)
+	if err != nil {
+		return err
+	}
+	if err := checkMetaSpendCap(spendCap); err != nil {
+		return err
+	}
+	bs, err := decodeMetaBrandSafety(config)
+	if err != nil {
+		return err
+	}
+	if err := checkMetaBrandSafety(bs); err != nil {
 		return err
 	}
 	return domain.ErrPreflightNotApplicable

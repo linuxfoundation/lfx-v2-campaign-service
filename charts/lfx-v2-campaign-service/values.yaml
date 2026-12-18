@@ -761,6 +761,28 @@ app:
     META_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.spendCap (#835): the campaign's
+    # spend_cap, in the ad account currency's minor units (Meta's minimum is
+    # 100 USD or the local equivalent). Off by default until the payload is
+    # verified against a live ad account; set exactly "true" in lfx-v2-argocd.
+    # While off, a create carrying the field is refused with a 400 before any
+    # job exists. It names no account resource. Any value other than "true" is
+    # treated as off.
+    META_SPEND_CAP_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's
+    # targeting brand_safety_content_filter_levels and
+    # excluded_publisher_list_ids, and the meta-ads/publisher-block-lists
+    # picker read. Off by default until the payload is verified against a live
+    # ad account; set exactly "true" in lfx-v2-argocd. While off, a create
+    # carrying the field is refused with a 400 before any job exists and the
+    # picker answers 400. The block list ids name resources of the shared ad
+    # account, so they need global_marketing_ops. Any value other than "true"
+    # is treated as off.
+    META_BRAND_SAFETY_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.adSchedule (#550): days and whole
     # hours, in the ad account's time zone, sent as the ad set's adset_schedule
     # with pacing_type day_parting. Meta schedules only lifetime-budget ad sets,

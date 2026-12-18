@@ -963,6 +963,19 @@ type ListMetaLeadFormsResponseBody struct {
 	FormCount *int `form:"form_count,omitempty" json:"form_count,omitempty" xml:"form_count,omitempty"`
 }
 
+// ListMetaPublisherBlockListsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body.
+type ListMetaPublisherBlockListsResponseBody struct {
+	// The Meta ad account the block lists were read from: the account a Meta
+	// create for this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// Every block list of the account, sorted by name (ignoring case), then id
+	BlockLists []*MetaPublisherBlockListResponseBody `form:"block_lists,omitempty" json:"block_lists,omitempty" xml:"block_lists,omitempty"`
+	// How many block lists are in `block_lists`
+	BlockListCount *int `form:"block_list_count,omitempty" json:"block_list_count,omitempty" xml:"block_list_count,omitempty"`
+}
+
 // ListRedditAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body.
@@ -4993,6 +5006,72 @@ type ListMetaLeadFormsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListMetaPublisherBlockListsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListMetaPublisherBlockListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListMetaPublisherBlockListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListMetaPublisherBlockListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "NotFound" error.
+type ListMetaPublisherBlockListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListMetaPublisherBlockListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPublisherBlockListsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListMetaPublisherBlockListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ListRedditAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body for the
@@ -7925,6 +8004,16 @@ type MetaLeadFormResponseBody struct {
 	// Meta's form status, verbatim (ACTIVE, ARCHIVED, DELETED, DRAFT, …). Only an
 	// ACTIVE form is accepted by a create.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// MetaPublisherBlockListResponseBody is used to define fields on response body
+// types.
+type MetaPublisherBlockListResponseBody struct {
+	// The block list id, exactly what
+	// metaConfig.brandSafety.excludedPublisherListIds takes
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The block list's name. Not an identifier; empty when Meta sent none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 }
 
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
@@ -14151,6 +14240,99 @@ func NewListMetaLeadFormsUnauthorized(body *ListMetaLeadFormsUnauthorizedRespons
 	return v
 }
 
+// NewListMetaPublisherBlockListsMetaPublisherBlockListsOK builds a
+// "lfx-v2-campaign-service-connections" service
+// "list-meta-publisher-block-lists" endpoint result from a HTTP "OK" response.
+func NewListMetaPublisherBlockListsMetaPublisherBlockListsOK(body *ListMetaPublisherBlockListsResponseBody) *lfxv2campaignserviceconnections.MetaPublisherBlockLists {
+	v := &lfxv2campaignserviceconnections.MetaPublisherBlockLists{
+		AccountID:      *body.AccountID,
+		BlockListCount: *body.BlockListCount,
+	}
+	v.BlockLists = make([]*lfxv2campaignserviceconnections.MetaPublisherBlockList, len(body.BlockLists))
+	for i, val := range body.BlockLists {
+		if val == nil {
+			v.BlockLists[i] = nil
+			continue
+		}
+		v.BlockLists[i] = unmarshalMetaPublisherBlockListResponseBodyToLfxv2campaignserviceconnectionsMetaPublisherBlockList(val)
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsBadRequest builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint BadRequest error.
+func NewListMetaPublisherBlockListsBadRequest(body *ListMetaPublisherBlockListsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint ServiceUnavailable error.
+func NewListMetaPublisherBlockListsServiceUnavailable(body *ListMetaPublisherBlockListsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsInternalServerError builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint InternalServerError error.
+func NewListMetaPublisherBlockListsInternalServerError(body *ListMetaPublisherBlockListsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsNotFound builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint NotFound error.
+func NewListMetaPublisherBlockListsNotFound(body *ListMetaPublisherBlockListsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint PayloadTooLarge error.
+func NewListMetaPublisherBlockListsPayloadTooLarge(body *ListMetaPublisherBlockListsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPublisherBlockListsUnauthorized builds a
+// lfx-v2-campaign-service-connections service list-meta-publisher-block-lists
+// endpoint Unauthorized error.
+func NewListMetaPublisherBlockListsUnauthorized(body *ListMetaPublisherBlockListsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewListRedditAdsCustomAudiencesRedditAdsCustomAudiencesOK builds a
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint result from a HTTP "OK" response.
@@ -19048,6 +19230,28 @@ func ValidateListMetaLeadFormsResponseBody(body *ListMetaLeadFormsResponseBody) 
 	for _, e := range body.Forms {
 		if e != nil {
 			if err2 := validateMetaLeadFormResponseBody(e, "body.forms[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsResponseBody runs the validations defined
+// on ListMetaPublisherBlockListsResponseBody
+func ValidateListMetaPublisherBlockListsResponseBody(body *ListMetaPublisherBlockListsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.BlockLists == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("block_lists", "body"))
+	}
+	if body.BlockListCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("block_list_count", "body"))
+	}
+	for _, e := range body.BlockLists {
+		if e != nil {
+			if err2 := validateMetaPublisherBlockListResponseBody(e, "body.block_lists[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -24286,6 +24490,80 @@ func ValidateListMetaLeadFormsUnauthorizedResponseBody(body *ListMetaLeadFormsUn
 	return
 }
 
+// ValidateListMetaPublisherBlockListsBadRequestResponseBody runs the
+// validations defined on ListMetaPublisherBlockListsBadRequestResponseBody
+func ValidateListMetaPublisherBlockListsBadRequestResponseBody(body *ListMetaPublisherBlockListsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsServiceUnavailableResponseBody runs the
+// validations defined on
+// ListMetaPublisherBlockListsServiceUnavailableResponseBody
+func ValidateListMetaPublisherBlockListsServiceUnavailableResponseBody(body *ListMetaPublisherBlockListsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsInternalServerErrorResponseBody runs the
+// validations defined on
+// ListMetaPublisherBlockListsInternalServerErrorResponseBody
+func ValidateListMetaPublisherBlockListsInternalServerErrorResponseBody(body *ListMetaPublisherBlockListsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsNotFoundResponseBody runs the validations
+// defined on ListMetaPublisherBlockListsNotFoundResponseBody
+func ValidateListMetaPublisherBlockListsNotFoundResponseBody(body *ListMetaPublisherBlockListsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsPayloadTooLargeResponseBody runs the
+// validations defined on ListMetaPublisherBlockListsPayloadTooLargeResponseBody
+func ValidateListMetaPublisherBlockListsPayloadTooLargeResponseBody(body *ListMetaPublisherBlockListsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPublisherBlockListsUnauthorizedResponseBody runs the
+// validations defined on ListMetaPublisherBlockListsUnauthorizedResponseBody
+func ValidateListMetaPublisherBlockListsUnauthorizedResponseBody(body *ListMetaPublisherBlockListsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateListRedditAdsCustomAudiencesBadRequestResponseBody runs the
 // validations defined on ListRedditAdsCustomAudiencesBadRequestResponseBody
 func ValidateListRedditAdsCustomAudiencesBadRequestResponseBody(body *ListRedditAdsCustomAudiencesBadRequestResponseBody) (err error) {
@@ -27988,6 +28266,30 @@ func validateMetaLeadFormResponseBody(body *MetaLeadFormResponseBody, path strin
 	}
 	if body.Status == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	return
+}
+
+// ValidateMetaPublisherBlockListResponseBody runs the validations defined on
+// meta-publisher-block-list
+func ValidateMetaPublisherBlockListResponseBody(body *MetaPublisherBlockListResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	return
+}
+
+// validateMetaPublisherBlockListResponseBody checks meta-publisher-block-list
+// and reports errors using the path supplied by its caller
+func validateMetaPublisherBlockListResponseBody(body *MetaPublisherBlockListResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
 	}
 	return
 }

@@ -603,6 +603,20 @@ const (
 	// until the payload is verified against a live ad account. It names no account resource.
 	EnvMetaFrequencyCapEnabled = "META_FREQUENCY_CAP_ENABLED"
 
+	// EnvMetaSpendCapEnabled opts a deployment IN to metaConfig.spendCap (#835): the campaign's
+	// spend_cap, in the ad account currency's minor units. Same rules as EnvMetaFrequencyCapEnabled:
+	// only the exact value "true" enables it, a create carrying the field while it is off is a 400
+	// before any job exists, and it is off by default until the payload is verified against a live
+	// ad account. It names no account resource.
+	EnvMetaSpendCapEnabled = "META_SPEND_CAP_ENABLED"
+
+	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
+	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
+	// list-meta-publisher-block-lists picker read. Same rules as EnvMetaFrequencyCapEnabled. The
+	// block list ids name resources of the shared ad account, so they also need
+	// global_marketing_ops, as the picker does.
+	EnvMetaBrandSafetyEnabled = "META_BRAND_SAFETY_ENABLED"
+
 	// EnvMetaVideoEnabled opts a deployment IN to Meta video ads (#550 gap 9):
 	// metaConfig.variants[].videoAssetId, a stored MP4 uploaded to /act_<id>/advideos and run as a
 	// video_data creative. Only the exact value "true" enables it; unset or any other value fails

@@ -616,6 +616,18 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.spendCap` (#835): the campaign's `spend_cap`, in the ad
+  account currency's minor units. Only the exact value `true` enables it;
+  anything else fails closed, and a create carrying the field is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
+- `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.brandSafety` (#835): the ad set's
+  `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
+  and the `GET /projects/{p}/meta-ads/publisher-block-lists` picker (400
+  while off). Only the exact value `true` enables it. The chart sets it to
+  `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_AD_PAUSE_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `toggle-meta-ad-status` (#550), the per-ad pause/resume lever
   (`POST .../meta-ad-sets/{ad_set_id}/ads/{ad_id}/status`). Off, the
