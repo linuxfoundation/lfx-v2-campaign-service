@@ -50,3 +50,41 @@ func TestGoogleAds_KeywordBidsAndPinsReachTheAPI(t *testing.T) {
 		}
 	}
 }
+
+// The per-ad pins in adGroups[].ads[] reach that ad's AdTextAssets through googleAdsAds, and
+// an ad group keyword's cpcBid reaches its criterion.
+func TestGoogleAds_AdGroupAdPinsAndKeywordBidsReachTheAPI(t *testing.T) {
+	opts, cap := servingServers(t)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	cfg := json.RawMessage(`{"googleAdsConfig":{
+		"budget":50,
+		"adGroups":[{
+			"name":"Training",
+			"keywords":[{"text":"cka exam","matchType":"EXACT","cpcBid":2}],
+			"ads":[{
+				"headlines":["Train with us","Hands-on labs","Certify"],
+				"descriptions":["Learn from maintainers.","Labs included."],
+				"headlinePins":[{"text":"Certify","pinnedField":"HEADLINE_3"}],
+				"descriptionPins":[{"text":"Labs included.","pinnedField":"DESCRIPTION_1"}]
+			}]
+		}]
+	}}`)
+	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg); err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	cap.mu.Lock()
+	defer cap.mu.Unlock()
+
+	ad := string(cap.adGroupAd)
+	for _, want := range []string{
+		`{"text":"Certify","pinnedField":"HEADLINE_3"}`,
+		`{"text":"Labs included.","pinnedField":"DESCRIPTION_1"}`,
+	} {
+		if !strings.Contains(ad, want) {
+			t.Errorf("ad body = %s, want it to contain %s", ad, want)
+		}
+	}
+	if !strings.Contains(string(cap.adGroupCriteria), `"cpcBidMicros":2000000`) {
+		t.Errorf("criteria body = %s, want the ad group keyword's cpcBidMicros 2000000", cap.adGroupCriteria)
+	}
+}
