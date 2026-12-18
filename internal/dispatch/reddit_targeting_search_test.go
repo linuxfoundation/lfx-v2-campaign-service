@@ -355,8 +355,9 @@ func TestReddit_SearchTargeting_ConcurrentInterestMissesShareOneWalk(t *testing.
 }
 
 // A failure of the starting caller's credential (here a 401) is not shared: the waiter reads the
-// list itself with its own client and caches it. A failure that is Reddit's (here a 429 whose
-// reset is past the client's wait cap) is shared: the waiter returns it without a read of its own.
+// list itself with its own client and caches it. Any other failure is shared: a 429 whose reset is
+// past the client's wait cap, and a 403, which leaves the shared token in place, so retrying it
+// would only repeat the refusal. The waiter returns it without a read of its own.
 func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
@@ -366,6 +367,7 @@ func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) 
 	}{
 		{"shared 401 falls back", http.StatusUnauthorized, "", true},
 		{"shared 429 is returned", http.StatusTooManyRequests, "3600", false},
+		{"shared 403 is returned", http.StatusForbidden, "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			newClient := func(t *testing.T, h http.HandlerFunc) *reddit.Client {
@@ -450,6 +452,25 @@ func TestRedditInterests_WaiterFallsBackOnlyForACredentialFailure(t *testing.T) 
 				t.Errorf("recorded leader %v, waiter %v; want one failure and one success", l, w)
 			}
 		})
+	}
+}
+
+// Interests match and sort with case folded (σ and ς are one letter), and names that differ only
+// in case are ordered by id.
+func TestFilterRedditInterests_FoldsCaseAndBreaksTiesByID(t *testing.T) {
+	rows := []reddit.Interest{
+		{ID: "rhodes_b", Name: "ΡΌΔΟΣ"},
+		{ID: "tech_b", Name: "TECH"},
+		{ID: "rhodes_a", Name: "Ρόδος"},
+		{ID: "tech_a", Name: "tech"},
+	}
+	got, _ := filterRedditInterests(rows, "ρόδοσ", 10)
+	if ids := optionIDs(&model.RedditTargetingOptions{Options: got}); ids != "[rhodes_a rhodes_b]" {
+		t.Errorf("sigma query matched %s, want both spellings, ordered by id", ids)
+	}
+	got, _ = filterRedditInterests(rows, "", 10)
+	if ids := optionIDs(&model.RedditTargetingOptions{Options: got}); ids != "[tech_a tech_b rhodes_a rhodes_b]" {
+		t.Errorf("order = %s, want case-only ties by id", ids)
 	}
 }
 

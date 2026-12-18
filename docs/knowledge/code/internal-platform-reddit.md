@@ -1408,7 +1408,7 @@ page fails the read). At the cap a geolocation read
 returns what it read with `truncated` set, while an interest read fails. A geolocation with `postal_code` set or a postal-shaped id is dropped;
 every other entry must have a country, region (`US-VA`), DMA (`662`) or city (`CA:6167865`) id
 of the country asked for (the kind is read from that shape, reusing `subcountry_geo.go`'s
-patterns), a name with at least one visible character, a name and region of at most 200 characters with no
+patterns), a name with at least one visible character (not a space, format character or variation selector), a DMA row whose `dma` field equals its id, a name and region of at most 200 characters with no
 control character (checked raw, before trimming), a DMA of 1-999 and no repeated id. An
 interest needs a 1-64 character id of letters, digits and underscores, unique ignoring case, and
 a name with at least one visible character and no control character. Anything else is `ErrTargetingListMalformed` with nothing partial and no Reddit

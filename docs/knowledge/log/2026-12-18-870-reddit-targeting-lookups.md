@@ -44,3 +44,10 @@ trimming; a checked walk recognizes a repeated page with its query parameters re
 shared-walk tests wait on a test hook until every caller has registered with the singleflight
 instead of sleeping; and the concept doc records the known limit that a connection with no
 selected ad account is refused although the taxonomy reads do not use the account.
+
+**Fix** — fifth review round: a waiter falls back to its own interest read only on a refused token
+or a 401 (a 403 is shared, since the cached token is kept and would be refused again); names are
+matched and sorted with Unicode case folding (`textfold.Key`), so final and medial sigma match;
+a name of only variation selectors is refused; a DMA row whose `dma` field disagrees with its id
+is refused; and the docs note that sub-country ids still need `REDDIT_SUBCOUNTRY_GEO_ENABLED` or
+`REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` before those pickers are exposed.

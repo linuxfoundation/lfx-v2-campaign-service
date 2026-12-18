@@ -11,11 +11,13 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/textfold"
 )
 
 // ---------------------------------------------------------------------------
@@ -156,13 +158,14 @@ func NormalizeTargetingSearch(kind string, country, query *string, limit *int) (
 	return out, nil
 }
 
-// NameMatches reports whether name contains the trimmed query, ignoring case. An empty query
-// matches every name.
+// NameMatches reports whether name contains the trimmed query, ignoring case. Case is folded with
+// textfold.Key, not strings.ToLower: lowering keeps 'σ' and 'ς' apart, so "ΡΌΔΟΣ" would miss
+// "Ρόδος". An empty query matches every name.
 func NameMatches(name, query string) bool {
 	if query == "" {
 		return true
 	}
-	return strings.Contains(strings.ToLower(name), strings.ToLower(query))
+	return strings.Contains(textfold.Key(name), textfold.Key(query))
 }
 
 // Geolocation is one targetable location. ID is exactly what the create takes; Kind is read from
@@ -230,13 +233,16 @@ func validTargetingText(s string) bool {
 	return strings.IndexFunc(s, unicode.IsControl) < 0
 }
 
-// hasVisibleRune reports whether s has at least one rune that shows: graphic, not a space and not
-// a format character (Cf: a zero-width joiner, a soft hyphen, a bidi mark). A name of only
-// invisible characters would be an option with no label; a joiner or soft hyphen INSIDE a visible
-// name is still accepted.
+// hasVisibleRune reports whether s has at least one rune that shows: graphic, not a space, not a
+// format character (Cf: a zero-width joiner, a soft hyphen, a bidi mark) and not a variation
+// selector (U+FE00-U+FE0F, U+E0100-U+E01EF and the Mongolian ones: marks that only modify the
+// rune before them, so a lone U+FE0F shows nothing). A name of only invisible characters would be
+// an option with no label; a joiner, soft hyphen or variation selector INSIDE a visible name is
+// still accepted.
 func hasVisibleRune(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool {
-		return unicode.IsGraphic(r) && !unicode.IsSpace(r) && !unicode.Is(unicode.Cf, r)
+		return unicode.IsGraphic(r) && !unicode.IsSpace(r) && !unicode.Is(unicode.Cf, r) &&
+			!unicode.Is(unicode.Variation_Selector, r)
 	}) >= 0
 }
 
@@ -333,6 +339,11 @@ func (c *Client) ListGeolocations(ctx context.Context, country, citiesSearch str
 				}
 				if e.DMA != nil && (*e.DMA < 1 || *e.DMA > maxDMACode) {
 					return fmt.Errorf("%w: page %d: a geolocation has an unusable dma", ErrTargetingListMalformed, page)
+				}
+				// A DMA's id IS its Nielsen market code (subCountryDMARE), so a dma field that
+				// names another market contradicts the row: which one would the create target?
+				if kind == GeoKindDMA && e.DMA != nil && strconv.FormatInt(*e.DMA, 10) != e.ID {
+					return fmt.Errorf("%w: page %d: a dma's code disagrees with its id", ErrTargetingListMalformed, page)
 				}
 				if _, dup := seen[e.ID]; dup {
 					return fmt.Errorf("%w: page %d: the same geolocation was listed twice", ErrTargetingListMalformed, page)

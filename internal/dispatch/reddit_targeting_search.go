@@ -12,7 +12,6 @@ import (
 	"os"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/textfold"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
@@ -133,7 +133,7 @@ func mergeRedditLocations(listing, cities []reddit.Geolocation, query string, li
 }
 
 // filterRedditInterests keeps the interests whose name contains query (ignoring case), sorted by
-// name ignoring case, then id, at most limit; truncated reports that more matched. It always
+// name ignoring case (textfold.Key, so 'Σ', 'σ' and 'ς' sort as one letter), then id, at most limit; truncated reports that more matched. It always
 // returns a NON-NIL slice.
 func filterRedditInterests(rows []reddit.Interest, query string, limit int) ([]model.RedditTargetingOption, bool) {
 	matched := make([]reddit.Interest, 0, len(rows))
@@ -143,7 +143,7 @@ func filterRedditInterests(rows []reddit.Interest, query string, limit int) ([]m
 		}
 	}
 	sort.SliceStable(matched, func(i, j int) bool {
-		a, b := strings.ToLower(matched[i].Name), strings.ToLower(matched[j].Name)
+		a, b := textfold.Key(matched[i].Name), textfold.Key(matched[j].Name)
 		if a != b {
 			return a < b
 		}
@@ -210,9 +210,10 @@ const redditInterestsFlightKey = "interests"
 // (context.WithoutCancel) and bounded by redditInterestFetchTimeout, so one caller giving up does
 // not fail the walk for the others; any caller whose own ctx ends stops waiting and returns its
 // ctx error. Success is shared, and so is any failure that is Reddit's or the answer's (a 429, a
-// 5xx, a malformed list): a retry with another credential would only add load. A failure specific
-// to the starting caller's credential (redditCredentialSpecific: its token refused, or a 401/403)
-// is not: a caller that did not perform the walk and receives one reads the list itself with its
+// 5xx, a 403, a malformed list): a retry would only add load, and many callers share the LF
+// system connection's token, so a 403 would be retried with the very token Reddit just refused
+// (the client clears its token only on a 401). A failure specific to the starting caller's
+// credential (redditCredentialSpecific: its token refused, or a 401) is not: a caller that did not perform the walk and receives one reads the list itself with its
 // own client, bounded by its own ctx, and caches it on success.
 //
 // Every walk records its outcome and duration itself, once, through the recorder of the caller
@@ -262,8 +263,9 @@ func (d *RedditDispatcher) redditInterests(ctx context.Context, client *reddit.C
 }
 
 // redditCredentialSpecific reports whether err is a failure of the credential that made the call,
-// not of Reddit or its answer: the token endpoint refused the credential, or the API answered 401
-// or 403. Another caller's credential may well succeed where this one failed.
+// not of Reddit or its answer: the token endpoint refused the credential, or the API answered 401.
+// Another caller's credential may well succeed where this one failed. A 403 is not included: it
+// leaves the cached token in place, so a waiter on the same connection would only repeat it.
 func redditCredentialSpecific(err error) bool {
 	if errors.Is(err, reddit.ErrCredentialRejected) {
 		return true
@@ -271,7 +273,7 @@ func redditCredentialSpecific(err error) bool {
 	var st interface{ UpstreamStatus() int }
 	if errors.As(err, &st) {
 		code := st.UpstreamStatus()
-		return code == http.StatusUnauthorized || code == http.StatusForbidden
+		return code == http.StatusUnauthorized
 	}
 	return false
 }

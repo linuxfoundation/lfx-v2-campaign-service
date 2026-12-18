@@ -47,7 +47,9 @@ name contains the query are kept here, in Reddit's order, then the cities Reddit
 are de-duplicated by id. `postal_code` is never sent, and an entry with `postal_code` set or a
 postal-shaped id (`US-90210`) is dropped. The interest list is not scoped to an ad account, so it
 is one cache entry for every caller, kept for 10 minutes after a successful read (a failed read is
-not cached), and filtered and sorted (name ignoring case, then id) locally. The cache sits after
+not cached), and filtered and sorted (name ignoring case, then id) locally. "Ignoring case" is
+Unicode simple case folding (`textfold.Key`), for matching and sorting alike, so `ΡΌΔΟΣ` finds
+`Ρόδος` (lowering would keep final and medial sigma apart). The cache sits after
 credential resolution, so a project with no usable connection is still refused. Concurrent misses
 share one walk (`singleflight`, rechecking the cache first); the walk runs detached from the
 starting caller's cancellation with its own 10-second bound, and a caller whose deadline passes
@@ -80,7 +82,8 @@ geolocation read still paging at its 10-page cap; never for interests).
 Every Reddit body is checked with `identityjson` (a duplicated key is refused, not resolved
 last-wins). An id that is not a country, region, DMA or city id of the country asked for (or, for
 interests, 1-64 letters, digits and underscores), a repeated id, a name with no visible character
-(blank, or only spaces and format characters such as a lone zero-width joiner), a name or region
+(blank, or only spaces, format characters and variation selectors, such as a lone zero-width
+joiner or U+FE0F), a DMA row whose `dma` field names another market than its id, a name or region
 over 200 characters or holding a control character (checked on Reddit's raw value, before
 trimming; other format characters such as a no-break space or a soft hyphen are ordinary text
 inside a visible name),
@@ -105,6 +108,14 @@ taxonomy, the same for every token, so like the Meta targeting search the route 
 `project-api` rule (`campaign_manager`), not `marketing-ops-api`, and credentials resolve as for a
 create (the project's own Reddit connection, or the LF system account). As for the other Reddit
 picker reads, the resolved connection must have an ad account selected.
+
+The picker only finds ids; it does not make them usable. A region, city or DMA id it offers is
+still refused by the create unless the deployment's sub-country gates are on:
+`REDDIT_SUBCOUNTRY_GEO_ENABLED` for `redditConfig.subCountryGeoTargets` and
+`REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED` for `excludedSubCountryGeoTargets`
+(`internal/dispatch/reddit_subcountry_geo.go`, `reddit_subcountry_exclusions.go`). Self Serve
+should expose the inclusion and exclusion pickers for sub-country locations only where those gates
+are on; a whole-country id for `geoTargets` needs neither.
 
 Known limit: because the lookup resolves the connection as a create does, a Reddit connection
 with no selected ad account is refused, even though neither taxonomy request

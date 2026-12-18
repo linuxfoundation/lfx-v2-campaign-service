@@ -70,6 +70,24 @@ func TestNormalizeTargetingSearch(t *testing.T) {
 	}
 }
 
+// Matching folds case the way strings.EqualFold does: final and medial sigma are one letter.
+func TestNameMatches_FoldsCase(t *testing.T) {
+	for _, tc := range []struct {
+		name, query string
+		want        bool
+	}{
+		{"Ρόδος", "ΡΌΔΟΣ", true},
+		{"ΡΌΔΟΣ", "δος", true},
+		{"Virginia Beach", "BEACH", true},
+		{"Virginia", "", true},
+		{"Virginia", "texas", false},
+	} {
+		if got := NameMatches(tc.name, tc.query); got != tc.want {
+			t.Errorf("NameMatches(%q, %q) = %v, want %v", tc.name, tc.query, got, tc.want)
+		}
+	}
+}
+
 // One read sends country and, when given, cities_search, never postal_code; maps every field;
 // derives the kind from the id; drops postal-code entries.
 func TestListGeolocations_MapsKindsAndDropsPostalCodes(t *testing.T) {
@@ -177,6 +195,9 @@ func TestListGeolocations_UntrustedAnswersFail(t *testing.T) {
 		{"another country's id", `{"data":[{"id":"CA-ON","name":"Ontario"}]}`},
 		{"country field disagrees", `{"data":[{"id":"US-VA","name":"Virginia","country":"CA"}]}`},
 		{"dma out of range", `{"data":[{"id":"US-VA","name":"Virginia","dma":1000}]}`},
+		{"dma row whose code disagrees with its id", `{"data":[{"id":"511","name":"Washington DC (Hagerstown MD)","dma":544}]}`},
+		{"name of only a variation selector", `{"data":[{"id":"US-VA","name":"\ufe0f"}]}`},
+		{"name of only supplementary variation selectors", `{"data":[{"id":"US-VA","name":" \udb40\udd00\udb40\udd01 "}]}`},
 		{"dma not a number", `{"data":[{"id":"US-VA","name":"Virginia","dma":"511"}]}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -192,10 +213,11 @@ func TestListGeolocations_UntrustedAnswersFail(t *testing.T) {
 	}
 }
 
-// Only control characters are refused: a no-break space, a zero-width non-joiner or a soft hyphen
-// is ordinary text in a name, and refusing one would fail the whole listing.
+// Only control characters are refused: a no-break space, a zero-width non-joiner, a soft hyphen or
+// a variation selector after an emoji is ordinary text in a name, and refusing one would fail the
+// whole listing.
 func TestListTargeting_AcceptsNonControlFormatCharacters(t *testing.T) {
-	for _, name := range []string{"Saint\u00a0Louis", "Mi\u200cami", "Ham\u00adburg"} {
+	for _, name := range []string{"Saint\u00a0Louis", "Mi\u200cami", "Ham\u00adburg", "I \u2764\ufe0f NY"} {
 		t.Run(name, func(t *testing.T) {
 			geo := &discoveryStub{respond: func(*discoveryStub, string, int) (int, string) {
 				return 200, `{"data":[{"id":"US-VA","name":"` + name + `","region":"V\u00a0A"}]}`
@@ -368,6 +390,7 @@ func TestListInterests_UntrustedAnswersFail(t *testing.T) {
 		{"trailing control character in name", `{"data":[{"id":"animals_v2","name":"Animals\t"}]}`},
 		{"over 200 characters only with padding", `{"data":[{"id":"animals_v2","name":"` + strings.Repeat("a", 200) + `  "}]}`},
 		{"name of a lone zero-width joiner", `{"data":[{"id":"animals_v2","name":"\u200d"}]}`},
+		{"name of only a variation selector", `{"data":[{"id":"animals_v2","name":"\ufe0f"}]}`},
 		{"name of only format characters and spaces", `{"data":[{"id":"animals_v2","name":"\u00ad \u200b\u00a0"}]}`},
 		{"repeated id ignoring case", `{"data":[{"id":"animals_v2","name":"Animals"},{"id":"Animals_V2","name":"Pets"}]}`},
 	} {
