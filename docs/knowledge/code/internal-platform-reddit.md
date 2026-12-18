@@ -762,7 +762,8 @@ The dispatcher (`reddit_ad_review.go`) runs it only behind `REDDIT_MONITOR_AD_RE
 the campaign list, and sets `AdsRejected`, `AdsPendingReview` and `AdRejectionReasons` on every row
 that is not fetch-failed. A failed read is logged with a fixed reason token and leaves them nil
 (unknown). The rule engine (`rules/monitor_reddit.go`) raises a HIGH item for an ACTIVE campaign with
-rejected ads, in place of the zero-delivery item.
+rejected ads. It does not replace the zero-delivery item: the read counts rejected ads, not all of
+the campaign's, so some may be approved and not delivering for another reason.
 
 ## Ad-account discovery (`accounts.go`, LFXV2-2665)
 

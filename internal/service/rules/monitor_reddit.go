@@ -167,8 +167,9 @@ func redditActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 	}
 
 	// Rejected ads (#858), from the ad review read. Only a count that was read fires it; nil is
-	// "not read". Else-if'd ahead of zero delivery: a campaign whose ads were rejected delivers
-	// nothing, and this names why, so the zero-delivery item would say the same thing again.
+	// "not read". It does not replace the zero-delivery item below: the read counts rejected ads,
+	// not all of them, so it cannot tell a campaign whose every ad was rejected from one with
+	// approved ads that are not delivering for another reason (targeting, bid).
 	if m.Status == "ACTIVE" && m.AdsRejected != nil && *m.AdsRejected > 0 {
 		issue := fmt.Sprintf("%d ad(s) rejected by Reddit's review", *m.AdsRejected)
 		if len(m.AdRejectionReasons) > 0 {
@@ -176,7 +177,8 @@ func redditActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		}
 		add(model.MonitorPriorityHigh, issue,
 			"Fix the ad to meet Reddit's ad policy for the reason given, or replace it, in Reddit Ads Manager")
-	} else if m.Impressions == 0 && m.Clicks == 0 && m.Status == "ACTIVE" {
+	}
+	if m.Impressions == 0 && m.Clicks == 0 && m.Status == "ACTIVE" {
 		add(model.MonitorPriorityHigh,
 			fmt.Sprintf("Campaign %q has zero impressions and zero clicks — ads may not be delivering", m.Name),
 			"Check ad group targeting, bid amount, and creative approval status in Reddit Ads Manager")

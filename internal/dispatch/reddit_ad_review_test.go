@@ -5,7 +5,12 @@ package dispatch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -76,5 +81,64 @@ func TestApplyRedditAdReview(t *testing.T) {
 		if tc.row.AdsRejected != nil || tc.row.AdsPendingReview != nil {
 			t.Fatalf("%s: row = %+v, want the review unknown", name, tc.row)
 		}
+	}
+}
+
+// The monitor read itself runs the ad review read and puts it on the row, and makes no ad list
+// call while the flag is off (#858).
+func TestReddit_ReadAccountMonitor_AdReview(t *testing.T) {
+	for _, tc := range []struct {
+		flag      string
+		wantCalls int64
+		wantRead  bool
+	}{{"", 0, false}, {"true", 1, true}} {
+		t.Run("flag="+tc.flag, func(t *testing.T) {
+			t.Setenv(constants.EnvRedditMonitorAdReviewEnabled, tc.flag)
+			var adCalls atomic.Int64
+			tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+			}))
+			defer tok.Close()
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/ads"):
+					adCalls.Add(1)
+					_, _ = w.Write([]byte(`{"data":[{"id":"a1","campaign_id":"t2_c1","effective_status":"REJECTED","rejection_reason":"BROKEN_URL"}]}`))
+				case strings.HasSuffix(r.URL.Path, "/reports"):
+					_, _ = w.Write([]byte(`{"data":{"metrics":[{"campaign_id":"t2_c1","impressions":0,"clicks":0,"spend":0}]}}`))
+				case strings.HasSuffix(r.URL.Path, "/campaigns"):
+					_, _ = w.Write([]byte(`{"data":{"campaigns":[{"id":"t2_c1","name":"tlf","configured_status":"ACTIVE"}]}}`))
+				default:
+					_, _ = w.Write([]byte(`{"data":{"id":"t2_acct","currency":"USD"}}`))
+				}
+			}))
+			defer api.Close()
+			d := NewRedditDispatcher(&scopedConnReader{
+				rows: map[string]*model.Connection{model.SystemProjectID: systemRedditConnFor("t2_acct")},
+			}, identityEncryptor{}, reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL))
+
+			read, err := d.ReadAccountMonitorIn(context.Background(), "tlf", model.ProviderRedditAds, "t2_acct", 30, map[string]bool{"t2_c1": true})
+			if err != nil {
+				t.Fatalf("ReadAccountMonitorIn: %v", err)
+			}
+			if n := adCalls.Load(); n != tc.wantCalls {
+				t.Fatalf("ad list calls = %d, want %d", n, tc.wantCalls)
+			}
+			if len(read.Rows) != 1 {
+				t.Fatalf("rows = %+v, want t2_c1", read.Rows)
+			}
+			row := read.Rows[0]
+			if !tc.wantRead {
+				if row.AdsRejected != nil || row.AdsPendingReview != nil {
+					t.Fatalf("row = %+v, want the review absent", row)
+				}
+				return
+			}
+			if row.AdsRejected == nil || *row.AdsRejected != 1 || row.AdsPendingReview == nil || *row.AdsPendingReview != 0 ||
+				len(row.AdRejectionReasons) != 1 || row.AdRejectionReasons[0] != "BROKEN_URL" {
+				t.Fatalf("row = %+v, want 1 rejected (BROKEN_URL), 0 pending", row)
+			}
+		})
 	}
 }
