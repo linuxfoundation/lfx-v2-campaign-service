@@ -250,6 +250,14 @@ func validateDisplayCreative(kind string, in CampaignInput) (displayCreativePlan
 	}
 	plan.businessName = name
 
+	// Google's editorial rules, checked last so a length or count refusal — the cheaper
+	// fix — is reported first. Google enforces them at adGroupAds:mutate, after the
+	// campaign and ad group already exist, so here is the only place they cost nothing
+	// (#833).
+	if err := checkDisplayCopyPolicy(plan); err != nil {
+		return displayCreativePlan{}, err
+	}
+
 	cta, err := resolveCallToActionText("Display", displayCallToActions, d.CallToActionText)
 	if err != nil {
 		return displayCreativePlan{}, err
@@ -257,6 +265,39 @@ func validateDisplayCreative(kind string, in CampaignInput) (displayCreativePlan
 	plan.callToActionText = cta
 
 	return plan, nil
+}
+
+// checkDisplayCopyPolicy applies DisplayCopyPolicyViolation to every text field of the
+// plan, in the order the ad lists them. Fields are numbered from 1, as Google's UI and the
+// mapped policy refusal (policy_finding.go) number them, so an operator reads the same
+// "headline 2" from either. The copy is quoted with %q so WrapQuotedPreflightRefusal can
+// judge it as a caller value.
+func checkDisplayCopyPolicy(plan displayCreativePlan) error {
+	check := func(field DisplayCopyField, n int, text string) error {
+		why := DisplayCopyPolicyViolation(field, text)
+		if why == "" {
+			return nil
+		}
+		label := string(field)
+		if n > 0 {
+			label = fmt.Sprintf("%s %d", field, n)
+		}
+		return fmt.Errorf("google-ads responsive display ad %s %q %s; change the copy before creating the campaign", label, capForError(text), why)
+	}
+	for i, h := range plan.headlines {
+		if err := check(DisplayCopyHeadline, i+1, h); err != nil {
+			return err
+		}
+	}
+	if err := check(DisplayCopyLongHeadline, 0, plan.longHeadline); err != nil {
+		return err
+	}
+	for i, d := range plan.descriptions {
+		if err := check(DisplayCopyDescription, i+1, d); err != nil {
+			return err
+		}
+	}
+	return check(DisplayCopyBusinessName, 0, plan.businessName)
 }
 
 // ---------------------------------------------------------------------------
@@ -412,6 +453,14 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 	if err != nil {
 		if createOutcomeAmbiguous(err) {
 			return assetIDs, "", fmt.Errorf("google-ads display ad creation UNCONFIRMED (ad group %s and %d image asset(s) created; the ad may exist — verify in Google Ads before retrying): %w", adGroupID, len(assetIDs), err)
+		}
+		// A policy refusal names the asset and Google's topic (#833): the operator's only
+		// remedy is to change that copy, and without the name they cannot tell which.
+		var ae *apiError
+		if errors.As(err, &ae) {
+			if why := policyReason(ae.PolicyFindings); why != "" {
+				return assetIDs, "", fmt.Errorf("google-ads display ad creation failed — %s (ad group %s and %d image asset(s) created; the campaign has no ad): %w", why, adGroupID, len(assetIDs), err)
+			}
 		}
 		return assetIDs, "", fmt.Errorf("google-ads display ad creation failed (ad group %s and %d image asset(s) created): %w", adGroupID, len(assetIDs), err)
 	}
