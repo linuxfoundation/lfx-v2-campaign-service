@@ -131,8 +131,9 @@ func TestCreateDisplayCampaign_SendsAudiencesAndPlacementExclusions(t *testing.T
 	if string(adGroup) != wantSetting {
 		t.Errorf("ad group targetingSetting = %s, want %s — audiences must TARGET, demographics keep Google's default", adGroup, wantSetting)
 	}
+	// Left out by default (#830): only a caller who asks for optimized targeting sends it.
 	if _, ok := mutateCreate(t, readAdGroup())["optimizedTargetingEnabled"]; ok {
-		t.Error("optimizedTargetingEnabled must not be sent; it is left at Google's default")
+		t.Error("optimizedTargetingEnabled must not be sent unless DisplayOptimizedTargeting is set")
 	}
 
 	want := []string{"campaignBudgets:mutate", "campaigns:mutate", "adGroups:mutate", "adGroupCriteria:mutate", "campaignCriteria:mutate"}
@@ -148,7 +149,7 @@ func TestCreateDisplayCampaign_SendsAudiencesAndPlacementExclusions(t *testing.T
 	}
 	steps := strings.Join(res.Steps, "\n")
 	for _, s := range []string{
-		"Audience targeting applied: 4 ad group criteria (1 user list(s); 1 custom audience(s); 1 custom affinity segment(s); 1 user interest(s)) — attached as targeting (AUDIENCE bidOnly false), not observation; optimized targeting is left at Google's default and may widen reach",
+		"Audience targeting applied: 4 ad group criteria (1 user list(s); 1 custom audience(s); 1 custom affinity segment(s); 1 user interest(s)) — attached as targeting (AUDIENCE bidOnly false), not observation",
 		"Placement exclusions applied: 2 campaign negative placement criteria",
 	} {
 		if !strings.Contains(steps, s) {

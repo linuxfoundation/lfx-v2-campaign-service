@@ -2479,9 +2479,9 @@ audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTI
                                   (Google's default for those, restated unchanged; never false, which
                                   Google refuses, whatever `displayDemographics` holds) then AUDIENCE
                                   bidOnly false, accepted with these criteria by a validateOnly
-                                  probe. Optimized targeting is left at Google's
-                                  default and may widen reach beyond the named segments (not
-                                  checked). Each entry must be a user list on the campaign's OWN
+                                  probe. Optimized targeting stays off (the read-back state of
+                                  LFX Display ad groups) unless `displayOptimizedTargeting` is
+                                  true (#830). Each entry must be a user list on the campaign's OWN
                                   account: a malformed name, another customer's list, or a
                                   well-formed name of another kind is refused before anything is
                                   created, the last with the field it belongs in. The connected
@@ -3273,7 +3273,14 @@ deviceBidModifiers?:            — OPTIONAL per-device bid adjustments (LFXV2-2
                                   Example: `"deviceBidModifiers": [{"device": "CONNECTED_TV",
                                   "bidModifier": 0}]` on `channel: "performance-max"`.
 excludedAgeRanges?: string[]    — OPTIONAL demographic EXCLUSIONS (LFXV2-2665), attached as negative
-excludedGenders?: string[]        campaign criteria. Age ranges are 18-24, 25-34, 35-44, 45-54, 55-64,
+excludedGenders?: string[]        campaign criteria on `search` and `video`, and as negative AD GROUP
+                                  criteria on every `display` ad group (#829), beside
+                                  `excludedIncomeRanges` and `excludedParentalStatuses` in the same
+                                  mutate: the ad-group shape is the one Google documents and probes
+                                  accepted for Display, the campaign-level one was never probed
+                                  there. On `display` their ids are in
+                                  `adGroupDemographicCriteriaIds` (and `adGroups[].demographicCriteriaIds`),
+                                  not `targetingCriterionIds`. Age ranges are 18-24, 25-34, 35-44, 45-54, 55-64,
                                   65+ or UNDETERMINED (Google's own AGE_RANGE_* enum names are accepted
                                   too); genders are MALE, FEMALE or UNDETERMINED. At most 20 entries
                                   each, bounded independently.
@@ -3294,7 +3301,7 @@ excludedGenders?: string[]        campaign criteria. Age ranges are 18-24, 25-34
                                   `performance-max`; ACCEPTED on `video` and `display`.
 excludedIncomeRanges?:          — OPTIONAL demographic EXCLUSIONS (#473), attached as negative AD
   string[]                        GROUP criteria on every ad group the campaign gets — not campaign
-excludedParentalStatuses?:        criteria like the two above, because the ad group is the level the
+excludedParentalStatuses?:        criteria like the two above off Display, because the ad group is the level the
   string[]                        2026-11-03 validateOnly probes verified. Income ranges are Google's
                                   `IncomeRangeType` enum: INCOME_RANGE_0_50, INCOME_RANGE_50_60,
                                   INCOME_RANGE_60_70, INCOME_RANGE_70_80, INCOME_RANGE_80_90,
@@ -3814,6 +3821,16 @@ performanceMaxAudienceSignal?:  — OPTIONAL ONE audience signal for the asset g
                                   UNCONFIRMED. Either way the campaign, the asset group and its links
                                   are already in place and the result carries them. The result's
                                   `assetGroupSignalIds` are the created signals' criterion ids.
+performanceMaxFinalUrlExpansion?: — OPTIONAL, PERFORMANCE MAX ONLY (#830). true opts the campaign IN
+  boolean                         to final-URL expansion: `campaign.assetAutomationSettings` carries
+                                  FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION as OPTED_IN, and a step
+                                  says so (Google may then send traffic to other pages of the site,
+                                  whose URLs need not carry the final URL's UTM parameters). Omitted
+                                  or false keeps the OPTED_OUT every Performance Max create has sent.
+                                  true on any other `channel` is REFUSED before anything is created;
+                                  false is accepted anywhere. A value that is not a JSON boolean
+                                  fails the config decode, before anything is created. No
+                                  deployment flag.
 videoCreative?:                 — OPTIONAL Video RESPONSIVE VIDEO AD (LFXV2-2665). VIDEO ONLY, and
   {youtubeVideoIds?: string[],    REFUSED on every other `channel`.
    headlines?: string[],
@@ -4025,6 +4042,16 @@ displayDemographics?:           — OPTIONAL, DISPLAY ONLY (#499). Positive demo
                                   REFUSED before any request unless the deployment sets
                                   GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED to exactly `"true"`.
 
+displayOptimizedTargeting?:     — OPTIONAL, DISPLAY ONLY (#830). true sends
+  boolean                         `optimizedTargetingEnabled: true` on every Display ad group,
+                                  letting Google widen reach beyond the named audiences, and a step
+                                  on each ad group says so. Omitted or false sends no field, as
+                                  before; a read-back of three LFX Display ad groups created that
+                                  way showed optimized targeting off, so the named audiences decide
+                                  reach. true on any other `channel` is REFUSED before
+                                  anything is created; false is accepted anywhere. A value that is
+                                  not a JSON boolean fails the config decode, before anything is
+                                  created. No deployment flag.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each
   {adImages?: ImageRef[],         linked to the CAMPAIGN. SEARCH ONLY, and REFUSED on every other
    landscapeAdImages?:            `channel` before any request (the other channels carry their own

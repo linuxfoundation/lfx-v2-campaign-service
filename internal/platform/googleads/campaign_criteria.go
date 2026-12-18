@@ -409,11 +409,13 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	//
 	// Video and Display both take the UN-NARROWED set — every one of the five kinds,
 	// exactly as Search does — and that is why the Demand Gen arm above names one channel
-	// rather than every non-Search one. A VIDEO or DISPLAY campaign carries LANGUAGE,
-	// AD_SCHEDULE, DEVICE (with a bid modifier) and campaign-level AGE_RANGE/GENDER
-	// exclusions as campaign criteria, and video.go and display.go each attach all five on
-	// their criteria step, so nothing accepted here is dropped. Widening the Demand Gen
-	// refusals to `!= Search` would have refused a campaign Google creates happily — the
+	// rather than every non-Search one. A VIDEO campaign carries LANGUAGE, AD_SCHEDULE,
+	// DEVICE (with a bid modifier) and AGE_RANGE/GENDER exclusions as campaign criteria. A
+	// DISPLAY campaign carries the first three there and its AGE_RANGE/GENDER exclusions on
+	// every ad group (#829): the preflight moves them with
+	// displayAdGroupDemographicExclusions, and display.go sends them beside the income and
+	// parental-status exclusions, so nothing accepted here is dropped. Widening the Demand
+	// Gen refusals to `!= Search` would have refused a campaign Google creates happily — the
 	// over-refusal these guards exist to avoid.
 	//
 	// The non-zero device refusal here is about the CHANNEL: Google refuses the operation
@@ -838,20 +840,48 @@ type parentalStatusInfo struct {
 	Type string `json:"type"`
 }
 
-// adGroupDemographicPlan is the resolved income-range and parental-status EXCLUSION intent
-// (#473). Unlike the age and gender exclusions above, these are AD GROUP criteria: each
-// was verified by a validateOnly probe on 2026-11-03 as a negative adGroupCriterion, and
-// nothing was probed at the campaign level, so the cascade attaches them to every ad group
-// it creates rather than to the campaign.
+// adGroupDemographicPlan is the resolved demographic EXCLUSION intent the cascade attaches
+// to every ad group it creates rather than to the campaign.
+//
+// The income-range and parental-status exclusions (#473) are always here: each was verified
+// by a validateOnly probe on 2026-11-03 as a negative adGroupCriterion, and nothing was
+// probed at the campaign level.
+//
+// The age-range and gender exclusions are here on DISPLAY only (#829), moved from the
+// campaign-level criteriaPlan by displayAdGroupDemographicExclusions. Google documents
+// negative ageRange and gender ad-group criteria for Display, and the #499 probe on
+// 2026-11-05 accepted a negative ageRange on an LFX Display ad group; the campaign-level
+// shape was never probed on Display. Search and Video keep them on the campaign, so on those
+// channels ageRanges and genders stay empty.
 type adGroupDemographicPlan struct {
 	incomeRanges     []incomeRangeInfo
 	parentalStatuses []parentalStatusInfo
+	ageRanges        []ageRangeInfo
+	genders          []genderInfo
 }
 
 func (p adGroupDemographicPlan) empty() bool { return p.count() == 0 }
 
 func (p adGroupDemographicPlan) count() int {
-	return len(p.incomeRanges) + len(p.parentalStatuses)
+	return len(p.incomeRanges) + len(p.parentalStatuses) + len(p.ageRanges) + len(p.genders)
+}
+
+// displayAdGroupDemographicExclusions moves the age-range and gender exclusions of a DISPLAY
+// campaign from the campaign-level criteria to the ad-group exclusions (#829), so the
+// Display cascade sends them as negative adGroupCriteria beside the income and
+// parental-status ones, in the same adGroupCriteria:mutate. Every other kind is returned
+// unchanged.
+//
+// Called by the preflight AFTER validateDisplayDemographics, which reads the age and gender
+// exclusions from the campaign plan to leave them out of its complement negatives, so moving
+// them afterwards never sends one value twice in one ad group's batch.
+func displayAdGroupDemographicExclusions(kind string, campaign criteriaPlan, adGroup adGroupDemographicPlan) (criteriaPlan, adGroupDemographicPlan) {
+	if kind != campaignKindDisplay {
+		return campaign, adGroup
+	}
+	adGroup.ageRanges, adGroup.genders = campaign.ageRanges, campaign.genders
+	campaign.ageRanges, campaign.genders = nil, nil
+	return campaign, adGroup
 }
 
 // validateAdGroupDemographicExclusions resolves ExcludedIncomeRanges and
@@ -1293,12 +1323,18 @@ func displayDemographicTargetingStep(plan adGroupDemographicTargetingPlan) strin
 // adGroupDemographicStep names the requested parts of the plan for the step list, as
 // criteriaStep does for the campaign-level set.
 func adGroupDemographicStep(plan adGroupDemographicPlan) string {
-	parts := make([]string, 0, 2)
+	parts := make([]string, 0, 4)
 	if n := len(plan.incomeRanges); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d income range exclusion(s)", n))
 	}
 	if n := len(plan.parentalStatuses); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d parental status exclusion(s)", n))
+	}
+	if n := len(plan.ageRanges); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d age range exclusion(s)", n))
+	}
+	if n := len(plan.genders); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d gender exclusion(s)", n))
 	}
 	return strings.Join(parts, "; ")
 }

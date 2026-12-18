@@ -520,8 +520,9 @@ type googleAdsConfig struct {
 	// Languages are the languages the campaign serves in, as ISO 639-1 codes (EN, DE,
 	// JA) or raw numeric language constant ids. All FIVE slices below — Languages,
 	// AdSchedules, DeviceBidModifiers, ExcludedAgeRanges and ExcludedGenders — are
-	// campaign-level criteria everywhere but "demand-gen" languages, and the channels
-	// differ: "demand-gen" takes Languages on its AD GROUP (#459) and AdSchedules and
+	// campaign-level criteria everywhere but "demand-gen" languages and "display"
+	// demographic exclusions, and the channels differ: "display" puts ExcludedAgeRanges
+	// and ExcludedGenders on every AD GROUP as negative criteria (#829); "demand-gen" takes Languages on its AD GROUP (#459) and AdSchedules and
 	// DeviceBidModifiers at the campaign level (#474) — a schedule without a bidModifier,
 	// a device only with bidModifier 0 — and refuses the two demographic exclusions,
 	// which belong inside the Audience demandGenAudience references; "performance-max"
@@ -694,6 +695,16 @@ type googleAdsConfig struct {
 	// googleAdsDemographicTargetingEnabled). The other refusals are the client's preflight's;
 	// see googleads.validateDisplayDemographics.
 	DisplayDemographics *googleAdsDisplayDemographicsConfig `json:"displayDemographics"`
+	// DisplayOptimizedTargeting, when true, sends optimizedTargetingEnabled true on every
+	// Display ad group (#830). Absent or false sends nothing, as before (a read-back of three
+	// LFX Display ad groups showed it off). DISPLAY ONLY for true. No deployment flag: the
+	// default payload is unchanged, and true is a shape only a caller who asks for it sends.
+	// See googleads.CampaignInput.DisplayOptimizedTargeting.
+	DisplayOptimizedTargeting bool `json:"displayOptimizedTargeting"`
+	// PerformanceMaxFinalURLExpansion opts a Performance Max create IN to final-URL expansion
+	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
+	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
+	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the campaign. SEARCH ONLY, refused on every other channel. Its two image
 	// lists take the same ImageRef entries as the creatives above, so they are resolved,
@@ -1218,6 +1229,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// preflight's (displaySingleGroupName).
 		DisplayAdGroupName:  cfg.DisplayAdGroupName,
 		DisplayDemographics: googleAdsDisplayDemographics(cfg.DisplayDemographics),
+		// Mapped verbatim; the channel fences are the client's preflight's
+		// (validateGoogleChannelSettings).
+		DisplayOptimizedTargeting:       cfg.DisplayOptimizedTargeting,
+		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,
