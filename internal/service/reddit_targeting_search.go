@@ -30,8 +30,9 @@ type RedditTargetingSearcher interface {
 
 const opSearchRedditTargeting = "search_reddit_targeting"
 
-// redditTargetingCallTimeout bounds one Reddit request of the search; a location search with a
-// query sends two in sequence and gets twice the budget, as Meta's interest search does.
+// redditTargetingCallTimeout bounds one Reddit read of the search — one paginated walk, every
+// page and any 429 wait included; a location search with a query makes two reads in sequence
+// and gets twice the budget, as Meta's interest search does.
 const redditTargetingCallTimeout = 10 * time.Second
 
 // redditTargetingTimeout is the deadline for one search.

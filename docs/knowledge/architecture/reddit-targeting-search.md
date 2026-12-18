@@ -54,7 +54,9 @@ last-wins). An id that is not a country, region, DMA or city id of the country a
 interests, 1-64 letters, digits and underscores), a repeated id, a blank name, one over 200
 characters or with a non-printable character, a `country` field that disagrees with the id, or a
 DMA outside 1-999 fails the whole read with `ErrTargetingListMalformed`: a 503 with nothing
-partial and no Reddit text. The query is never logged or echoed.
+partial and no Reddit text. The query is never logged or echoed: the cities_search request path
+carries it, so a failed cities read returns an error with fixed text that still unwraps to the
+client error for classification.
 
 ## Gate and authorization
 

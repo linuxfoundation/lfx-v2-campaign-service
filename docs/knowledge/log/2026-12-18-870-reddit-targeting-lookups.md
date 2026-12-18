@@ -10,3 +10,6 @@ minutes per replica. Every answer is checked before use and an untrustworthy one
 nothing partial. A `campaign_manager` read (gateway `project-api` rule), off (400 "not supported")
 until `REDDIT_TARGETING_LOOKUP_ENABLED` (chart `"false"`) is turned on after a live read. See
 [Reddit Targeting Search](../architecture/reddit-targeting-search.md).
+
+**Fix** — a failed `cities_search` read no longer quotes the request path (and with it the
+operator's query) in its error, so the query stays out of the upstream-failure log line.

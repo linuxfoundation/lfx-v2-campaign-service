@@ -235,10 +235,11 @@ func decodeTargetingPage(resp *apiResponse, out any, page int) error {
 // ListGeolocations lists the geolocations Reddit offers in country (an uppercased ISO code), with
 // cities_search=citiesSearch when it is not empty. postal_code is never sent. A postal-code entry
 // (one with postal_code set, or a postal-shaped id) is dropped and counted in dropped. Every other
-// entry must be believable — a country, region, DMA or city id of country, a printable name, a
-// region and country consistent with the id, an id not seen before — or the read fails with
+// entry must be believable — a country, region, DMA or city id of country, a printable name and
+// region, a country consistent with the id, an id not seen before — or the read fails with
 // ErrTargetingListMalformed and returns nothing. A walk still paging at the cap returns what it
-// read with truncated true. The query is the operator's text and never appears in an error.
+// read with truncated true. The query is the operator's text and never appears in an error:
+// a failed cities_search read returns a citiesSearchError, whose text is fixed.
 func (c *Client) ListGeolocations(ctx context.Context, country, citiesSearch string) (rows []Geolocation, truncated bool, dropped int, err error) {
 	if !geoCodeRE.MatchString(country) || !iso3166Alpha2[country] {
 		return nil, false, 0, fmt.Errorf("%w: country is not an ISO 3166-1 alpha-2 code", ErrTargetingSearchInvalid)
@@ -299,10 +300,30 @@ func (c *Client) ListGeolocations(ctx context.Context, country, citiesSearch str
 		return out, true, dropped, nil
 	}
 	if werr != nil {
+		if citiesSearch != "" {
+			// The request path carries cities_search=<query>, and the client's transport,
+			// status and 429 errors quote that path: keep the chain for errors.Is/As, but give
+			// the error fixed text so the operator's query never reaches a log line.
+			return nil, false, 0, &citiesSearchError{err: werr}
+		}
 		return nil, false, 0, fmt.Errorf("list reddit geolocations: %w", werr)
 	}
 	return out, false, dropped, nil
 }
+
+// citiesSearchError is a failed cities_search read. Error is fixed text, because the wrapped
+// client error quotes the request path and with it the operator's query; Unwrap keeps the chain,
+// so callers still classify deadlines, statuses and malformed answers.
+type citiesSearchError struct{ err error }
+
+func (e *citiesSearchError) Error() string {
+	if errors.Is(e.err, ErrTargetingListMalformed) {
+		return "list reddit geolocations (cities search): " + ErrTargetingListMalformed.Error()
+	}
+	return "list reddit geolocations (cities search): upstream read failed"
+}
+
+func (e *citiesSearchError) Unwrap() error { return e.err }
 
 // ListInterests lists every interest Reddit offers, in Reddit's order. Every entry must be
 // believable — an id of letters, digits and underscores, at most 64 characters, not seen before

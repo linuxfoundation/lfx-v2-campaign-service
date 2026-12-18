@@ -110,6 +110,40 @@ func TestListGeolocations_NoSearchSendsOnlyCountry(t *testing.T) {
 	}
 }
 
+// A failed cities_search read never quotes the operator's query, though the request path carries
+// it, and still classifies as the status or malformed answer it was.
+func TestListGeolocations_FailedCitiesSearchHidesTheQuery(t *testing.T) {
+	const query = "Springfieldzzq"
+	for _, tc := range []struct {
+		name      string
+		status    int
+		body      string
+		malformed bool
+	}{
+		{"500", 500, `{}`, false},
+		{"429 that outlasts the retry", 429, `{}`, false},
+		{"malformed answer", 200, `{"pagination":{}}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &discoveryStub{respond: func(*discoveryStub, string, int) (int, string) { return tc.status, tc.body }}
+			got, _, _, err := newDiscoveryClient(t, stub).ListGeolocations(context.Background(), "US", query)
+			if got != nil || err == nil {
+				t.Fatalf("got (%v, %v), want nil and an error", got, err)
+			}
+			if strings.Contains(err.Error(), query) || strings.Contains(err.Error(), "cities_search") {
+				t.Errorf("error %q quotes the query", err)
+			}
+			if errors.Is(err, ErrTargetingListMalformed) != tc.malformed {
+				t.Errorf("errors.Is(err, ErrTargetingListMalformed) = %v, want %v", !tc.malformed, tc.malformed)
+			}
+			var apiErr *apiError
+			if !tc.malformed && (!errors.As(err, &apiErr) || apiErr.StatusCode != tc.status) {
+				t.Errorf("err %v does not unwrap to a %d apiError", err, tc.status)
+			}
+		})
+	}
+}
+
 // Every answer the read cannot believe fails it with nothing partial and no upstream text.
 func TestListGeolocations_UntrustedAnswersFail(t *testing.T) {
 	for _, tc := range []struct{ name, body string }{
