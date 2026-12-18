@@ -251,7 +251,7 @@ type RedditDispatcher struct {
 	targetingCooldown time.Duration
 	// interests caches GET /targeting/interests for the targeting search (#870,
 	// reddit_targeting_search.go); built on first use by interestCache.
-	interests     *redditInterestCache
+	interests     *redditTaxonomyCache[[]reddit.Interest]
 	interestsOnce sync.Once
 	// interestsFlight coalesces concurrent interest-cache misses into one GET
 	// /targeting/interests walk (redditInterests).
@@ -259,6 +259,16 @@ type RedditDispatcher struct {
 	// interestsFlightJoined, when set, is called once a caller's interest walk is registered with
 	// interestsFlight (started or joined). A test hook only: nil in production.
 	interestsFlightJoined func()
+	// geoListings caches each country's GET /targeting/geolocations listing for the targeting
+	// search (#884); built on first use by geolocationListingCache.
+	geoListings    *redditTaxonomyCache[redditGeolocationListing]
+	geoListingOnce sync.Once
+	// geoListingFlight coalesces concurrent misses of one country's listing into one walk
+	// (redditGeolocationListing).
+	geoListingFlight singleflight.Group
+	// geoListingFlightJoined is geoListingFlight's interestsFlightJoined. A test hook only: nil in
+	// production.
+	geoListingFlightJoined func()
 }
 
 // newRedditReportBudgets builds each dispatcher's reporting budget: the shared ledger. A var only

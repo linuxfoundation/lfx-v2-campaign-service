@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "Reddit Targeting Search"
-description: "The Reddit create form's location and interest picker (#870): search-reddit-ads-targeting reads Reddit Ads API v3 GET /targeting/geolocations for a country (twice with a query: the country listing, whose regions and DMAs are matched by name here, and cities_search for cities) and GET /targeting/interests (cached 10 minutes), returns the ids the create takes, never postal codes, fails closed on any answer it cannot believe, and is a campaign_manager read off unless REDDIT_TARGETING_LOOKUP_ENABLED."
+description: "The Reddit create form's location and interest picker (#870): search-reddit-ads-targeting reads Reddit Ads API v3 GET /targeting/geolocations for a country (the country listing, cached 10 minutes per country, whose regions and DMAs are matched by name here, and with a query cities_search for cities) and GET /targeting/interests (cached 10 minutes), returns the ids the create takes, never postal codes, fails closed on any answer it cannot believe, and is a campaign_manager read off unless REDDIT_TARGETING_LOOKUP_ENABLED."
 resource: "internal/dispatch/reddit_targeting_search.go"
 ---
 
@@ -38,8 +38,8 @@ of 0 is refused, never read as the default.
 
 | Request | Reddit calls |
 | --- | --- |
-| `location`, no query | 1: `GET /targeting/geolocations?country=CC` |
-| `location`, with query | 2: the same listing, then `?country=CC&cities_search=<query>` |
+| `location`, no query | 0 or 1: `GET /targeting/geolocations?country=CC`, once per 10 minutes per country per replica |
+| `location`, with query | 1 or 2: the same listing (0 or 1, as above), then `?country=CC&cities_search=<query>` |
 | `interest` | 0 or 1: `GET /targeting/interests`, once per 10 minutes per replica |
 
 Reddit has no region-name search, so with a query the listing's country, regions and DMAs whose
@@ -63,6 +63,24 @@ records its upstream outcome and duration once, when it returns, through a recor
 orchestrator puts on the context (`service.UpstreamCallRecorderFrom`), so a walk that succeeds
 after its starting caller gave up is recorded as a success.
 
+Each country's listing (no `cities_search`) is cached the same way (#884): one entry per country
+(an ISO 3166-1 code, so the cache is bounded), kept for 10 minutes after a successful read, after
+credential resolution, with concurrent misses of one country sharing one walk and the same
+credential-failure fallback. Before #884 every keystroke of a location query re-read the listing
+before its `cities_search` read, so typing spent two requests of Reddit's Targeting Taxonomy quota
+(100 a minute per credential, shared with the interest reads a create's interest resolution
+makes) where one is needed; on the shared LF system connection heavy typeahead could crowd out
+creates. A listing still paging at its cap is answered (`truncated`) but not cached, so a later
+search reads it again rather than serving the cut for 10 minutes. The `cities_search` read is not
+cached: its key would be the operator's free text. It records itself through the same recorder,
+so the searcher reports `called=false` for every search and the orchestrator records each Reddit
+read exactly once. A stale region or DMA id picked from a cached listing is still checked by the
+create's geolocations validation when the sub-country gates send it.
+
+Known limit: the picker's own traffic is not bounded beyond these caches. A `cities_search` read
+per query still spends the shared quota; a per-replica bound on picker reads, leaving room for
+creates, is a follow-up should the typeahead's volume need one.
+
 Each read follows `pagination.next_url` for at most 10 pages. A geolocation next page must keep the
 first request's `country` and `cities_search` exactly and carry no `postal_code`, or the read fails
 (`ErrTargetingListMalformed`, fixed text); that check, and the check that the continuation does
@@ -70,7 +88,8 @@ not repeat an earlier page (compared with the query re-encoded, so a reordered r
 one), also run on the continuation the cap stops short of, so a bad or
 cyclic one on page 10 is a failure (503), not a truncation. A geolocation read still paging at the cap returns what
 it read with `truncated` set; an interest list still paging there fails the read (503), because a
-cut list would be cached for 10 minutes.
+cut list would be cached for 10 minutes. A cut geolocation listing is answered but not cached
+(#884).
 
 ## Answer
 
