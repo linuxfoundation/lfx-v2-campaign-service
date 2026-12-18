@@ -18,9 +18,9 @@ import (
 const OptimizationLandingPageViews = "LANDING_PAGE_VIEWS"
 
 // trafficOptimizationGoals are the goals metaConfig.optimizationGoal accepts (#550, gap 11). Only
-// the traffic objective takes a choice: every other objective keeps its one fixed goal, and leads,
-// which runs as traffic only until instant forms exist, is kept on LINK_CLICKS so a later real
-// leads objective does not inherit a goal it cannot use.
+// the traffic objective takes a choice: every other objective keeps its one fixed goal. Leads is
+// kept on its own goal either way: LINK_CLICKS for its website-traffic mapping (no leadFormId), and
+// LEAD_GENERATION for an instant-form lead ad (leadFormObjectiveParams, lead_forms.go).
 var trafficOptimizationGoals = []string{OptimizationLinkClicks, OptimizationLandingPageViews}
 
 // NormalizeOptimizationGoal returns the ad set optimization_goal metaConfig.optimizationGoal asks

@@ -4335,10 +4335,13 @@ dsaPayor?: string               — EU DSA "payer" (who pays for the ads), set o
                                   set Meta will not publish. Blank/whitespace = absent.
 callToAction?: string           — OPTIONAL button on every ad (#550), case-insensitive: LEARN_MORE
                                   (default — the only button before #550), SIGN_UP, BUY_TICKETS,
-                                  APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US
+                                  APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US,
+                                  GET_OFFER, GET_DETAILS, FIND_OUT_MORE (#832)
                                   → `link_data.call_to_action.type`. Anything else (REGISTER_NOW
-                                  is not a Meta button) is a synchronous 400. Refused with a 400
-                                  unless META_CALL_TO_ACTION_ENABLED is exactly "true".
+                                  and INTERESTED are not Meta buttons) is a synchronous 400.
+                                  Refused with a 400 unless META_CALL_TO_ACTION_ENABLED is
+                                  exactly "true". Not verified per objective: whether every
+                                  objective accepts every button.
 conversionEvent?: string        — OPTIONAL `promoted_object.custom_event_type` for the
                                   `conversions` objective (#550), case-insensitive: PURCHASE
                                   (default — the only event before #550), COMPLETE_REGISTRATION,
@@ -4375,6 +4378,17 @@ adSchedule?:                    — OPTIONAL ad scheduling (#550): the ad set ru
                                   non-object is a synchronous 400. Refused with a 400 unless
                                   META_AD_SCHEDULE_ENABLED is exactly "true". null/absent → runs
                                   all day.
+advantageCreative?: boolean     — OPTIONAL Advantage+ creative opt-in (#831). While
+                                  META_ADVANTAGE_CREATIVE_ENABLED is exactly "true", every
+                                  creative sends `degrees_of_freedom_spec.creative_features_spec`
+                                  with adapt_to_placement, enhance_cta, text_optimizations and
+                                  (image/carousel) image_animation, image_touchups or (video)
+                                  video_auto_crop, video_filtering each `enroll_status` OPT_IN
+                                  when true, OPT_OUT when false/absent, plus
+                                  `contextual_multi_ads: {"enroll_status": "OPT_OUT"}` always.
+                                  Flag off: neither is sent (the ad account's defaults apply) and
+                                  true is a synchronous 400. A non-boolean is a synchronous 400.
+                                  Create only; existing creatives are never changed.
 leadFormId?: string             — OPTIONAL existing Meta Instant Form id (#550), for the `leads`
                                   objective only. The form is created in Meta Ads Manager on the
                                   connection's Page, with the Page's lead terms already accepted;
