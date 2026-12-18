@@ -2725,8 +2725,8 @@ func BuildGetRedditAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetRedditAd
 				err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
 			}
 			for _, e := range dimensions {
-				if !(e == "gender" || e == "country" || e == "community" || e == "placement" || e == "region" || e == "dma" || e == "interest") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"gender", "country", "community", "placement", "region", "dma", "interest"}))
+				if !(e == "gender" || e == "country" || e == "community" || e == "placement" || e == "region" || e == "dma" || e == "interest" || e == "date") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date"}))
 				}
 			}
 			if err != nil {

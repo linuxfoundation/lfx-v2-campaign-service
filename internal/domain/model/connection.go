@@ -606,8 +606,9 @@ type TwitterAudienceInsights struct {
 
 // Reddit audience breakdown dimensions (the Reddit audience read's own vocabulary; see
 // RedditAudienceBucket). Each names one Reddit Ads API v3 report breakdown: GENDER, COUNTRY,
-// COMMUNITY, PLACEMENT, REGION, DMA, INTEREST. The last four (#863) are the "extra" dimensions,
-// served only while REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true".
+// COMMUNITY, PLACEMENT, REGION, DMA, INTEREST, DATE. Placement, region, dma and interest (#863) are
+// the "extra" dimensions, served only while REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true";
+// date (#878, one bucket per UTC day) only while REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true".
 const (
 	RedditAudienceDimensionGender    = "gender"
 	RedditAudienceDimensionCountry   = "country"
@@ -616,6 +617,7 @@ const (
 	RedditAudienceDimensionRegion    = "region"
 	RedditAudienceDimensionDMA       = "dma"
 	RedditAudienceDimensionInterest  = "interest"
+	RedditAudienceDimensionDate      = "date"
 )
 
 // RedditAudienceDefaultDimensions is the Reddit audience read's dimension set when the caller names
@@ -632,6 +634,13 @@ func IsRedditAudienceExtraDimension(d string) bool {
 		return true
 	}
 	return false
+}
+
+// IsRedditAudienceGatedDimension reports whether d is served only where a deployment flag enables
+// it: an extra dimension (IsRedditAudienceExtraDimension) or date (#878). The default three are
+// the only ungated ones.
+func IsRedditAudienceGatedDimension(d string) bool {
+	return IsRedditAudienceExtraDimension(d) || d == RedditAudienceDimensionDate
 }
 
 // RedditAudienceBucket is one Reddit report breakdown value's counters, summed across the calling

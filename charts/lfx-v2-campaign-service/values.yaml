@@ -310,6 +310,16 @@ app:
     REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED:
       value: "false"
 
+    # Opt-in for the Reddit audience read's date dimension (reddit-ads/audience?dimensions=date,
+    # #878: Reddit's DATE report breakdown, a daily trend, one bucket per UTC day of the window).
+    # Default OFF: DATE follows Reddit's published OpenAPI document but has not been read from a
+    # live ad account. While this is "false", a read naming date answers 400 "not supported";
+    # every other dimension is unaffected. Independent of
+    # REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED. Any value other than "true" is treated as off.
+    # REDDIT_METRICS_ENABLED still gates the whole read.
+    REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED:
+      value: "false"
+
     # The HubSpot workflow a survey send series (POST /projects/{project_id}/send-workflows) is
     # copied from when the request names no source_workflow_url. The copy keeps its schedule,
     # sending windows and suppression lists and gets the series' own drafts and audience; the

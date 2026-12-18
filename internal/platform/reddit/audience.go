@@ -10,6 +10,7 @@ import (
 	"math"
 	"regexp"
 	"sort"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
@@ -31,6 +32,9 @@ const (
 	AudienceDimensionDMA = "dma"
 	// AudienceDimensionInterest is the INTEREST breakdown (an interest token, e.g. "gaming_v2").
 	AudienceDimensionInterest = "interest"
+	// AudienceDimensionDate is the DATE breakdown (#878): one bucket per UTC day of the window, the
+	// day read from the row's `date` property (format date, e.g. "2021-01-01" in the spec).
+	AudienceDimensionDate = "date"
 )
 
 // MaxAudienceDimensions bounds the breakdowns one audience read requests. With MaxReportCampaigns
@@ -53,7 +57,7 @@ var defaultAudienceDimensions = []string{AudienceDimensionGender, AudienceDimens
 // refuses those with a 400 first; this is the client's own fail-closed check for any other caller.
 var ErrAudienceDimensionsInvalid = errors.New("reddit-ads: audience dimensions are empty, repeated, unknown or more than allowed")
 
-// audienceValueRE is the charset every non-gender breakdown value (country, community, placement,
+// audienceValueRE is the charset every non-gender, non-date breakdown value (country, community, placement,
 // region, DMA, interest) must match to be returned verbatim. It admits the values Reddit's spec
 // documents for these breakdowns (country "US", community "AskReddit", placement "FEED" /
 // "COMMENTS_PAGE", region "CA", DMA "641", interest "gaming_v2") and subreddit names generally
@@ -105,6 +109,25 @@ var audienceBreakdowns = map[string]reportBreakdown{
 	AudienceDimensionRegion:    {dimension: AudienceDimensionRegion, breakdown: "REGION", rowKey: "region", valueErr: audienceValueErr},
 	AudienceDimensionDMA:       {dimension: AudienceDimensionDMA, breakdown: "DMA", rowKey: "dma", valueErr: audienceValueErr},
 	AudienceDimensionInterest:  {dimension: AudienceDimensionInterest, breakdown: "INTEREST", rowKey: "interest", valueErr: audienceValueErr},
+	// DATE (#878) is in both enums too, and `date` is a Metric property typed ["string","null"],
+	// format date. Unlike the others its value is not a category but a day: it must be a real
+	// calendar day in YYYY-MM-DD form (dateValueErr) inside the requested window, and an explicit
+	// null is refused rather than kept as unattributed traffic (dayInWindow).
+	AudienceDimensionDate: {dimension: AudienceDimensionDate, breakdown: "DATE", rowKey: "date", valueErr: dateValueErr, dayInWindow: true},
+}
+
+// reportDayLayout is the form of a DATE breakdown value: the spec's `format: date`, a full-date.
+const reportDayLayout = "2006-01-02"
+
+// dateValueErr accepts only a real calendar day written exactly YYYY-MM-DD: time.Parse refuses
+// month 13 or 31 February, and the round trip refuses any other spelling of a valid day (a
+// timestamp suffix, a missing zero pad), so the value returned is always the canonical form.
+func dateValueErr(v string) error {
+	d, err := time.Parse(reportDayLayout, v)
+	if err != nil || d.Format(reportDayLayout) != v {
+		return fmt.Errorf("value is not a YYYY-MM-DD calendar date (%d bytes)", len(v))
+	}
+	return nil
 }
 
 // audienceBreakdownsFor maps the requested dimension tokens onto their breakdowns, in request
@@ -136,7 +159,8 @@ type AudienceBucket struct {
 	Dimension string
 	// Value is Reddit's breakdown value verbatim; "" when Reddit reported an explicit null for the
 	// dimension (traffic it did not attribute to any value). Never "" otherwise: a present value
-	// must match audienceValueRE (genderValueRE for gender), and both refuse the empty string.
+	// must match audienceValueRE (genderValueRE for gender, dateValueErr's YYYY-MM-DD for date),
+	// and each refuses the empty string. A date bucket is never "": a null day fails the read.
 	Value       string
 	Impressions int64
 	Clicks      int64
@@ -193,7 +217,7 @@ func (c *Client) GetAudienceInsights(ctx context.Context, window model.MetricsWi
 				}
 			}
 		}
-		out.Buckets = append(out.Buckets, finishAudienceBuckets(merged)...)
+		out.Buckets = append(out.Buckets, finishAudienceBuckets(merged, b.dayInWindow)...)
 	}
 	return out, nil
 }
@@ -213,8 +237,9 @@ func addAudienceCounters(b *AudienceBucket, part breakdownTotals) error {
 // finishAudienceBuckets computes CTR after aggregation (averaging per-campaign CTRs would weight a
 // ten-impression campaign like a thousand-impression one) and orders by impressions descending,
 // then value, the unattributed bucket last among equals — deterministic for a given upstream
-// answer.
-func finishAudienceBuckets(totals map[string]*AudienceBucket) []AudienceBucket {
+// answer. A day breakdown (chronological) is a trend instead: ordered by day, oldest first, which
+// for YYYY-MM-DD values is their string order.
+func finishAudienceBuckets(totals map[string]*AudienceBucket, chronological bool) []AudienceBucket {
 	out := make([]AudienceBucket, 0, len(totals))
 	for _, b := range totals {
 		if b.Impressions > 0 {
@@ -224,6 +249,9 @@ func finishAudienceBuckets(totals map[string]*AudienceBucket) []AudienceBucket {
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
+		if chronological {
+			return a.Value < b.Value
+		}
 		if a.Impressions != b.Impressions {
 			return a.Impressions > b.Impressions
 		}

@@ -152,6 +152,21 @@ const (
 	// returns, and a value outside the read's charset fails the whole read.
 	EnvRedditAudienceExtraDimensionsEnabled = "REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED"
 
+	// EnvRedditAudienceDateDimensionEnabled opts a deployment IN to the Reddit audience read's
+	// date dimension (get-reddit-ads-audience `dimensions=date`, #878: Reddit's DATE report
+	// breakdown, a daily trend over the window). Unset or any value other than "true" leaves it
+	// off, and a read naming it answers 400 "not supported" before any credential is resolved or
+	// request made; every other dimension is unaffected. Separate from
+	// EnvRedditAudienceExtraDimensionsEnabled so either can be enabled without the other. It is
+	// read per call and sits UNDER EnvRedditMetricsEnabled, which still gates the whole read.
+	//
+	// Default-off for the same reason as the extra dimensions: DATE is in both the `breakdowns`
+	// and `fields` enums of Reddit's published OpenAPI document and `date` (format date) is a
+	// Metric property, but no live read has confirmed Reddit accepts it beside CAMPAIGN_ID or the
+	// exact form of the day it returns; a day that is not YYYY-MM-DD inside the window fails the
+	// whole read.
+	EnvRedditAudienceDateDimensionEnabled = "REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED"
+
 	// EnvMicrosoftMetricsEnabled opts a deployment IN to Microsoft Advertising metrics
 	// reads. Unset or any value other than "true" leaves them off, and the metrics
 	// endpoint answers 400 "not supported for this campaign's platform" for Microsoft

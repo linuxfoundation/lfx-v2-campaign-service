@@ -206,6 +206,19 @@ openssl rand -base64 32
   OpenAPI document but have not been read from a live ad account. The
   chart sets it to `"false"`
   (`charts/lfx-v2-campaign-service/values.yaml`).
+- `REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the Reddit audience read's `date` dimension
+  (`GET /projects/{project_id}/reddit-ads/audience?dimensions=date`,
+  #878): Reddit's `DATE` report breakdown, a daily trend with one bucket
+  per UTC day of the window, oldest first. Only the exact value `true`
+  enables it; while off, a read naming `date` answers 400 "not
+  supported" before any credential is resolved, and every other
+  dimension is unaffected. Independent of
+  `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED`; `REDDIT_METRICS_ENABLED`
+  still gates the whole read. Off by default because `DATE` follows
+  Reddit's published OpenAPI document but has not been read from a live
+  ad account. The chart sets it to `"false"`
+  (`charts/lfx-v2-campaign-service/values.yaml`).
 - `CAMPAIGN_JOB_RETENTION` (default `4320h`, i.e. 180 days) — how long a
   **terminal** campaign job (`succeeded`, `partial`, `failed`) is kept
   before the retention sweeper deletes it. A Go duration string.

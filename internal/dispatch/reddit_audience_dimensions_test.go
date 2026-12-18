@@ -128,6 +128,7 @@ func TestRedditAudienceDimensionVocabulariesMatch(t *testing.T) {
 		model.RedditAudienceDimensionRegion:    reddit.AudienceDimensionRegion,
 		model.RedditAudienceDimensionDMA:       reddit.AudienceDimensionDMA,
 		model.RedditAudienceDimensionInterest:  reddit.AudienceDimensionInterest,
+		model.RedditAudienceDimensionDate:      reddit.AudienceDimensionDate,
 	}
 	for m, r := range pairs {
 		if m != r {
