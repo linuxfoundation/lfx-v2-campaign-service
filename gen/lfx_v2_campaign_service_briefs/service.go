@@ -150,8 +150,11 @@ type Service interface {
 	// that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED
 	// is off (#549). So is a redditConfig.allowComments that is not a boolean, is
 	// sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off
-	// (#852). So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS
-	// or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
+	// (#852). So is a redditConfig.bidding with strategy targetCost or costCap
+	// that has no bidAmount, has objective video_views, or is sent while
+	// REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a
+	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
+	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
 	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
 	// (#854). So is a redditConfig.displayUrl that is not an absolute http(s) URL,
 	// is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off
@@ -1693,28 +1696,28 @@ type CampaignCreateInput struct {
 	// `bidding` still means a manual bid at that amount; with `bidding` it must be
 	// omitted or equal bidAmount); Meta at most two decimals, a whole minor unit
 	// of the account currency (checked against the currency at dispatch), and only
-	// for the traffic or leads objective; Reddit only for the traffic objective;
-	// LinkedIn whole cents; X at most the campaign's daily budget (X does not
-	// accept a line item bid above it). REDDIT CUSTOM AUDIENCES (#549):
-	// redditConfig takes `customAudienceIds` and `excludedCustomAudienceIds`,
-	// arrays of Reddit custom audience ids (list-reddit-ads-custom-audiences
-	// offers them) to target and to exclude, sent as the ad group's
-	// targeting.custom_audience_ids and targeting.excluded_custom_audience_ids on
-	// every ad-group attempt, including the retry that drops communities and
-	// interests. Each id is 1-64 letters, digits, underscores or single dots
-	// between them, sent exactly as given; at most 100 per list; no id twice and
-	// none in both lists. Off unless REDDIT_CUSTOM_AUDIENCES_ENABLED is "true"
-	// (built from Reddit's public OpenAPI document, not yet exercised live), and
-	// only for global_marketing_ops (see create-campaigns). Keys are exact:
-	// `bidding`, `strategy` and `bidAmount`; a case variant (`Bidding`,
-	// `Strategy`) or an unknown key inside `bidding` is refused. `automatic` with
-	// a `bidAmount`, an unknown strategy, a wrong JSON type, an explicit null or
-	// empty value (only an ABSENT field defaults: `"strategy": null` or `""`,
-	// `"bidAmount": null` and `"bidding": null` are refused), or a bid breaking
-	// these rules is refused synchronously with 400 "invalid campaign config:
-	// <configKey>.bidding: ..." before any job exists. googleAdsConfig.bidding is
-	// refused with 400: Google Ads takes its strategy from
-	// googleAdsConfig.biddingStrategy and a manual bid from
+	// for the traffic or leads objective; Reddit only for the traffic objective (a
+	// target cost or cost cap: see REDDIT BID STRATEGIES); LinkedIn whole cents; X
+	// at most the campaign's daily budget (X does not accept a line item bid above
+	// it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds`
+	// and `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
+	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
+	// sent as the ad group's targeting.custom_audience_ids and
+	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
+	// the retry that drops communities and interests. Each id is 1-64 letters,
+	// digits, underscores or single dots between them, sent exactly as given; at
+	// most 100 per list; no id twice and none in both lists. Off unless
+	// REDDIT_CUSTOM_AUDIENCES_ENABLED is "true" (built from Reddit's public
+	// OpenAPI document, not yet exercised live), and only for global_marketing_ops
+	// (see create-campaigns). Keys are exact: `bidding`, `strategy` and
+	// `bidAmount`; a case variant (`Bidding`, `Strategy`) or an unknown key inside
+	// `bidding` is refused. `automatic` with a `bidAmount`, an unknown strategy, a
+	// wrong JSON type, an explicit null or empty value (only an ABSENT field
+	// defaults: `"strategy": null` or `""`, `"bidAmount": null` and `"bidding":
+	// null` are refused), or a bid breaking these rules is refused synchronously
+	// with 400 "invalid campaign config: <configKey>.bidding: ..." before any job
+	// exists. googleAdsConfig.bidding is refused with 400: Google Ads takes its
+	// strategy from googleAdsConfig.biddingStrategy and a manual bid from
 	// googleAdsConfig.cpcBid. GOOGLE ADS CPC BID: googleAdsConfig.cpcBid is the ad
 	// group's manual max cost-per-click bid, sent as cpcBidMicros, in whole units
 	// of the ad account's own currency (no FX conversion, like the budget). Search
@@ -1980,21 +1983,35 @@ type CampaignCreateInput struct {
 	// exactly "true". A value that is not a boolean (null reads as absent), the
 	// field set while the flag is off (false included), or the field beside
 	// postUrl is refused with 400 "invalid campaign config:
-	// redditConfig.allowComments: ..." before any job exists. REDDIT ATTRIBUTION
-	// WINDOW (#854): redditConfig.attributionWindow (string, objective
-	// "conversions" only) is "SEVEN_DAY_CLICKS" or
-	// "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", case-insensitive, sent as the campaign's
-	// view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
-	// Reddit does not let it change after publish. It is OFF unless
-	// REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly "true". A value that is not one
-	// of the two (null and blank included), any other objective, a case variant of
-	// the key, or the field set while the flag is off (either value) is refused
-	// with 400 "invalid campaign config: redditConfig.attributionWindow: ..."
-	// before any job exists. REDDIT DISPLAY URL (#856): redditConfig.displayUrl
-	// (string) is the display_url of every content item of the post the service
-	// authors for the ad (imageUrl, imageAssetId, a video or a carousel), which
-	// Reddit shows in place of the destination URL; omitted sends none. It is OFF
-	// unless REDDIT_DISPLAY_URL_ENABLED is exactly "true". A value that is not a
+	// redditConfig.allowComments: ..." before any job exists. REDDIT BID
+	// STRATEGIES (#880): redditConfig.bidding.strategy also takes "targetCost"
+	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
+	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad
+	// account's currency (> 0, at most 1,000,000, whole micro-units). Under
+	// campaign budget optimization, which every Reddit campaign here uses, Reddit
+	// takes bidding on the campaign: the strategy and the objective's bid_type
+	// (CPC for traffic, CPM otherwise) go on the campaign and every ad group,
+	// split ones included, and bidAmount only as the campaign's bid_value.
+	// Objectives awareness, traffic and conversions only. Recorded as automatic,
+	// so update-campaign-bid answers 409. It is OFF unless
+	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
+	// flag is off, without bidAmount, with objective video_views, or an amount
+	// breaking the rules above is refused with 400 "invalid campaign config:
+	// redditConfig.bidding: ..." before any job exists. REDDIT ATTRIBUTION WINDOW
+	// (#854): redditConfig.attributionWindow (string, objective "conversions"
+	// only) is "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW",
+	// case-insensitive, sent as the campaign's view_through_conversion_type;
+	// omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change
+	// after publish. It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly
+	// "true". A value that is not one of the two (null and blank included), any
+	// other objective, a case variant of the key, or the field set while the flag
+	// is off (either value) is refused with 400 "invalid campaign config:
+	// redditConfig.attributionWindow: ..." before any job exists. REDDIT DISPLAY
+	// URL (#856): redditConfig.displayUrl (string) is the display_url of every
+	// content item of the post the service authors for the ad (imageUrl,
+	// imageAssetId, a video or a carousel), which Reddit shows in place of the
+	// destination URL; omitted sends none. It is OFF unless
+	// REDDIT_DISPLAY_URL_ENABLED is exactly "true". A value that is not a
 	// non-blank string, not an absolute http(s) URL, carries credentials, sits
 	// beside postUrl, uses a case variant of the key, or is set while the flag is
 	// off is refused with 400 "invalid campaign config: redditConfig.displayUrl:

@@ -468,6 +468,15 @@ app:
     REDDIT_ALLOW_COMMENTS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.bidding strategies "targetCost"
+    # (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME) (#880): bidAmount is
+    # sent as the campaign's bid_value and the strategy on the campaign and every
+    # ad group. Default off: no live create has sent one. Not role-gated. While
+    # off, a create naming either strategy is refused with a 400 before any job
+    # exists. Any value other than "true" is treated as off.
+    REDDIT_BID_STRATEGIES_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.attributionWindow (#854), sent as
     # a conversions campaign's view_through_conversion_type: SEVEN_DAY_CLICKS
     # or SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Not

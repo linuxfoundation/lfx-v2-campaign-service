@@ -566,6 +566,16 @@ type CampaignInput struct {
 	// (ManualCPCBidSupported); the amount must be a whole number of micro-units, refused rather
 	// than rounded. Both are checked before the first mutating call.
 	ManualCPCBid float64
+	// BidStrategy is the campaign bid strategy (#880): empty keeps BIDLESS (or MANUAL_BIDDING with
+	// ManualCPCBid), else one of CampaignBidStrategies — TARGET_CPX (a target cost) or
+	// MAXIMIZE_VOLUME (a cost cap). It is sent as the campaign's and every ad group's bid_strategy,
+	// with the objective's bid_type; BidValue is sent as the CAMPAIGN's bid_value only (under
+	// campaign budget optimization Reddit takes it there and refuses it on the ad group). Validated
+	// with ResolveCampaignBidStrategy before the first mutating call; never with ManualCPCBid.
+	BidStrategy string
+	// BidValue is BidStrategy's target cost or cost cap, in the ad account's currency (major
+	// units, like BudgetUSD). Zero when BidStrategy is empty.
+	BidValue float64
 	// StageToken, Tactic and SlotToken name a LABELLED or later-slot campaign (multi-campaign
 	// cs-3). The dispatcher reads all three from the CLAIMED campaign row (its stored labels and
 	// slot version), never from a request, so a retry composes the same name. All empty — every
@@ -647,12 +657,20 @@ func ManualCPCBidSupported(objective string) bool {
 // manualBidMicros encodes a create-time manual bid in micro-units, refusing (never rounding) an
 // amount that is not a whole number of them.
 func manualBidMicros(amount float64) (int64, error) {
+	return bidAmountMicros("the manual bid", amount)
+}
+
+// bidAmountMicros applies the one amount rule every Reddit bid shares — the manual CPC bid and
+// the #880 target cost or cost cap alike — and returns the amount in micro-units: finite, above
+// zero, at most redditMaxBid, and a whole number of micro-units (refused, never rounded). label
+// names the amount in the service-authored error, e.g. "the manual bid".
+func bidAmountMicros(label string, amount float64) (int64, error) {
 	if math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount > redditMaxBid {
-		return 0, &bidAmountError{msg: "the manual bid must be a finite number greater than zero and at most " + formatBudgetAmount(redditMaxBid)}
+		return 0, &bidAmountError{msg: label + " must be a finite number greater than zero and at most " + formatBudgetAmount(redditMaxBid)}
 	}
 	micros := toMicrodollars(amount)
 	if float64(micros)/1_000_000 != amount || micros < 1 {
-		return 0, &bidAmountError{msg: "the manual bid " + formatBudgetAmount(amount) + " is not a whole number of micro-units; it is refused rather than rounded"}
+		return 0, &bidAmountError{msg: label + " " + formatBudgetAmount(amount) + " is not a whole number of micro-units; it is refused rather than rounded"}
 	}
 	return micros, nil
 }
@@ -814,7 +832,8 @@ type objectiveParams struct {
 }
 
 // Note: campaigns and ad groups use the BIDLESS bid strategy unless the caller asks
-// for manual bidding (CampaignInput.ManualCPCBid, LFXV2-2665), so by default no
+// for manual bidding (CampaignInput.ManualCPCBid, LFXV2-2665) or a campaign bid strategy
+// (CampaignInput.BidStrategy, #880), so by default no
 // explicit bid value is sent to Reddit. The upstream TS constants carry a bidValue
 // field but the reddit-ads.service.ts client never writes it into any request
 // body, so it is intentionally omitted here; a manual bid is the caller's amount.
@@ -2218,6 +2237,19 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		bidStrategy, bidMicros = BidStrategyManual, micros
 	}
+	// A target cost or cost cap (#880), validated before any mutating call. Under campaign budget
+	// optimization its bid_value goes on the campaign only; the ad groups repeat the strategy.
+	var campaignBidMicros int64
+	if in.BidStrategy != "" || in.BidValue != 0 {
+		if in.ManualCPCBid != 0 {
+			return nil, domain.WrapPreflightRefusal(errors.New("a manual cost-per-click bid and a campaign bid strategy cannot both be set; choose one"))
+		}
+		strategy, micros, err := ResolveCampaignBidStrategy(objective, in.BidStrategy, in.BidValue)
+		if err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		bidStrategy, campaignBidMicros = strategy, micros
+	}
 
 	// Validate/resolve the conversion pixel before any mutating call. A missing pixel would
 	// otherwise create the campaign in Step 2 and then fail at ad-group creation, orphaning a
@@ -2723,6 +2755,11 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	if viewThroughConversionType != "" {
 		campaignData["view_through_conversion_type"] = viewThroughConversionType
+	}
+	// A target cost or cost cap (#880) is the campaign's bid_value: Reddit's spec reads it there
+	// under campaign budget optimization and refuses it on an ad group once the campaign has one.
+	if campaignBidMicros > 0 {
+		campaignData["bid_value"] = campaignBidMicros
 	}
 	// A conversion campaign carries the conversion pixel it optimizes toward.
 	if conversionPixelID != "" {

@@ -103,7 +103,9 @@ type redditConfig struct {
 	AttributionWindow string `json:"attributionWindow,omitempty"`
 	VideoGoal         string `json:"videoGoal"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
-	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign — see redditBidPlan.
+	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign; "targetCost" and
+	// "costCap" (#880, behind REDDIT_BID_STRATEGIES_ENABLED) create a TARGET_CPX or MAXIMIZE_VOLUME
+	// campaign — see redditBidPlan.
 	Bidding *biddingConfig `json:"bidding,omitempty"`
 	// CustomAudienceIDs / ExcludedCustomAudienceIDs are custom audiences on the ad account to
 	// target and to exclude (#549, reddit_custom_audiences.go). Admitted only behind
@@ -151,8 +153,24 @@ type redditConfig struct {
 // (reddit.ManualCPCBidSupported; the default objective, conversions, bids CPM). Reddit sets bids in
 // micro-units, so the generic whole-micro rule is its precision rule too. Reddit publishes no
 // fixed minimum or maximum bid this service could check ahead of it; its refusal fails the job.
+//
+// "targetCost" and "costCap" (#880) are resolved by redditCampaignBidPlan before resolveBidding,
+// which knows only automatic and manual.
 func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 	const key = "redditConfig"
+	if cfg.Bidding != nil {
+		if strategy, ok := redditCampaignBidStrategies[cfg.Bidding.Strategy]; ok {
+			return redditCampaignBidPlan(key, cfg, strategy)
+		}
+		// With the flag on, an unknown strategy names all four; off, the message is unchanged.
+		switch cfg.Bidding.Strategy {
+		case "", biddingStrategyAutomatic, biddingStrategyManual:
+		default:
+			if redditBidStrategiesEnabled() {
+				return bidPlan{}, biddingInvalid(key, "strategy must be \"automatic\", \"manual\", \"targetCost\" or \"costCap\" (exact spelling)")
+			}
+		}
+	}
 	plan, err := resolveBidding(key, cfg.Bidding)
 	if err != nil || !plan.manual() {
 		return plan, err
@@ -585,6 +603,8 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		EventTrackers:      cfg.EventTrackers,
 		VideoGoal:          cfg.VideoGoal,
 		ManualCPCBid:       plan.amount,
+		BidStrategy:        plan.redditBidStrategy,
+		BidValue:           plan.redditBidValue,
 
 		CustomAudienceIDs:         cfg.CustomAudienceIDs,
 		ExcludedCustomAudienceIDs: cfg.ExcludedCustomAudienceIDs,
@@ -1453,8 +1473,9 @@ func redditRunStatus(status string) (string, error) {
 // (sanitizeSnapshotURL), like a variant's headline and the post URL. The display URL (#856) is a
 // caller URL too, kept as scheme and host only; that still replays through checkRedditDisplayURL
 // and its domain check.
-// Bidding is kept verbatim too: resolveBidding refuses a strategy other than automatic or
-// manual before anything is sent, and bidAmount is a number
+// Bidding is kept verbatim too: redditBidPlan refuses a strategy other than automatic, manual,
+// targetCost or costCap (the last two only behind REDDIT_BID_STRATEGIES_ENABLED, #880) before
+// anything is sent, and bidAmount is a number
 // (TestConfigSnapshot_BiddingRoundTripsThroughTheValidator replays the stored copy).
 //
 // cfg is passed by value but its slices share backing arrays with the config Dispatch sends,
