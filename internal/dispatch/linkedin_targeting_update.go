@@ -92,6 +92,12 @@ func (d *LinkedInDispatcher) WriteTargeting(ctx context.Context, projectID strin
 	if err != nil {
 		return fmt.Errorf("write linkedin campaign targeting: campaign %s: %w: %w", campaignID, err, domain.ErrTargetingUnwritable)
 	}
+	// The location facet the create sent (#837), from the same service-owned blob, so an update
+	// keeps a permanent-only campaign permanent-only.
+	locationFacet, err := linkedinRecordedLocationFacet(campaign)
+	if err != nil {
+		return fmt.Errorf("write linkedin campaign targeting: campaign %s: %w: %w", campaignID, err, domain.ErrTargetingUnwritable)
+	}
 	snap := linkedinTargetingSnapshot(campaign.ConfigSnapshot)
 
 	// THE REQUEST — a pure function of it and the row, refused before any call (400).
@@ -100,6 +106,7 @@ func (d *LinkedInDispatcher) WriteTargeting(ctx context.Context, projectID strin
 		reason, _ := linkedin.TargetingUpdateReason(err)
 		return targetingRejected("targeting: "+reason, err)
 	}
+	update.LocationFacet = locationFacet
 
 	res, creds, err := d.resolveLinkedInCredentials(ctx, projectID, platform, d.creds.existingResolver(created))
 	if err != nil {

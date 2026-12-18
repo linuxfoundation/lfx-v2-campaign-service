@@ -6479,8 +6479,9 @@ type CampaignSettingsFieldResponseBody struct {
 	// currency is not reported, never a bare number) are upstream-only, and
 	// `objective_type` is compared against the objective the recorded bidding
 	// strategy implies (automatic WEBSITE_VISIT, or the WEBSITE_CONVERSION,
-	// LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create) the create
-	// recorded; manual WEBSITE_CONVERSION; `unknown` when none is recorded);
+	// LEAD_GENERATION (#664) or ENGAGEMENT (#665, a document create; #836, an
+	// image, video or carousel create) the create recorded; manual
+	// WEBSITE_CONVERSION; `unknown` when none is recorded);
 	// `audience_expansion_enabled` and `offsite_delivery_enabled` (#667:
 	// LinkedIn's audienceExpansionEnabled and offsiteDeliveryEnabled, `true` or
 	// `false`, absent when not reported) are upstream-only; a campaign reporting
@@ -7395,11 +7396,12 @@ type CampaignCreateInputRequestBody struct {
 	// so conversions also require global_marketing_ops on the project (403; 503
 	// when the check cannot be made). LINKEDIN OBJECTIVE (#582): linkedInConfig
 	// takes an optional `objective`, "traffic" or "conversions" (exact,
-	// lowercase), or "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS).
-	// Omitted, the bidding strategy decides as before (automatic: objectiveType
-	// WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION
-	// with a manual CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM
-	// and is offered with automatic bidding only. "conversions" is objectiveType
+	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS), or
+	// "engagement" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy
+	// decides as before (automatic: objectiveType WEBSITE_VISIT,
+	// optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a manual
+	// CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered
+	// with automatic bidding only. "conversions" is objectiveType
 	// WEBSITE_CONVERSION: with manual bidding it is the manual create unchanged
 	// (optimizationTargetType NONE, costType CPC, unitCost = bidAmount); with
 	// automatic bidding (LinkedIn's Maximum delivery) it is optimizationTargetType
@@ -7435,7 +7437,28 @@ type CampaignCreateInputRequestBody struct {
 	// ending at the campaign's end is refused). Refused with a 400 before any job
 	// exists when it is set without lifetimeBudget, is not a number (null
 	// included), is not above zero, is under LinkedIn's $10 daily minimum, or is
-	// more than the lifetime budget. LINKEDIN LEAD GEN FORMS (#664):
+	// more than the lifetime budget. LINKEDIN ENGAGEMENT (#836):
+	// linkedInConfig.objective "engagement" creates an image, video or carousel
+	// campaign under LinkedIn's Engagement objective: objectiveType ENGAGEMENT,
+	// optimizationTargetType MAX_CLICK (the "Engagement clicks" goal), costType
+	// CPM, no unitCost, name segment Engagement; the settings readback compares
+	// objective_type against the recorded ENGAGEMENT. Refused with a 400 before
+	// any job exists: a manual bid, bidding.targetAmount, and format "text" or
+	// "boost". A document create is unchanged: its objective is omitted
+	// (ENGAGEMENT, optimising for reach, MAX_REACH) or "lead_generation", and
+	// "engagement" is refused for it. LINKEDIN LOCATION FACET (#837):
+	// linkedInConfig takes an optional `locationFacet`, the facet geoTargets are
+	// sent under: "locations" (the default: a member's recent or permanent
+	// location, what every create has always sent) or "profileLocations"
+	// (permanent location only). Exactly one facet is sent, never both, with the
+	// same geoTargets URN rules, for the profile and the custom targeting alike; a
+	// targeting clause naming locations or profileLocations is refused (locations
+	// come from geoTargets). A permanent-only create records the choice in the
+	// row's result, so update-campaign-targeting keeps it. A campaign found by
+	// name is not given a permanent-only choice: the create stops before the
+	// creatives for reconciliation, as with targeting. Refused with a 400 before
+	// any job exists: a value that is not one of the two strings (null, "",
+	// another word or casing, an array). LINKEDIN LEAD GEN FORMS (#664):
 	// linkedInConfig.objective "lead_generation" creates a LEAD_GENERATION
 	// campaign with automatic bidding (MAX_LEAD; a manual bid is refused) whose
 	// creatives open the Lead Gen Form `leadGenForm` names (required: the form's

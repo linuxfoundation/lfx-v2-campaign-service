@@ -49,7 +49,9 @@ that creative shape is not built.
 
 1. A `SPONSORED_UPDATES` campaign with `format: CAROUSEL` ("Dynamic, Carousel, and Video Ad
    Campaigns must have their format set during creation"), with the default create's bidding,
-   objective and delivery options unchanged. The name's Ad Format segment is `Carousel`;
+   objective and delivery options unchanged (objective `engagement`, #836, is accepted too: see
+   [LinkedIn Engagement Objective and Location Facet](linkedin-engagement-and-locations.md)). The
+   name's Ad Format segment is `Carousel`;
    `findCampaignByNameInGroup` refuses a same-name campaign of another format
    (`sponsoredFormatKind`).
 2. Each distinct card image uploaded once through the Images API after the campaign exists and

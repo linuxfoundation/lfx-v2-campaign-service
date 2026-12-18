@@ -55,11 +55,11 @@ func TestUpstreamErrorCode(t *testing.T) {
 // skills, job functions and exclusions, and no groups key at all.
 func TestBuildProfileTargeting_OmitGroupsKeepsSkills(t *testing.T) {
 	c := NewClient(Credentials{AccessToken: "t"}, testConfig())
-	full, err := c.buildProfileTargeting("cloud-native", []string{"urn:li:geo:101282230"}, nil, false)
+	full, err := c.buildProfileTargeting("cloud-native", []string{"urn:li:geo:101282230"}, nil, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	omitted, err := c.buildProfileTargeting("cloud-native", []string{"urn:li:geo:101282230"}, nil, true)
+	omitted, err := c.buildProfileTargeting("cloud-native", []string{"urn:li:geo:101282230"}, nil, "", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestCreateSponsoredCampaign_EEAGroupsRefusal(t *testing.T) {
 			id, _, omitted, err := c.createSponsoredCampaign(
 				context.Background(),
 				"123456789", "100", "Name", "2099-01-01", endMs,
-				100, []string{"urn:li:geo:101282230"}, tc.profile, nil, tc.custom,
+				100, []string{"urn:li:geo:101282230"}, "", tc.profile, nil, tc.custom,
 				false, campaignBiddingPlan{}, "", campaignTypeSponsoredUpdates, "", DeliveryOptions{},
 			)
 			if id != tc.wantID || omitted != tc.wantOmitted || (err == nil) != (tc.wantID != "") {

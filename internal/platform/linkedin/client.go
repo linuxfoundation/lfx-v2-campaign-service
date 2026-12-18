@@ -302,7 +302,9 @@ type CampaignInput struct {
 	// Objective is the requested objectiveType (#582): "" lets ManualCPCBid decide, as above,
 	// except for FormatDocument (#665), where "" becomes ObjectiveEngagement (MAX_REACH, automatic
 	// only) and only ObjectiveEngagement or ObjectiveLeadGeneration is accepted (documentObjective);
-	// ObjectiveEngagement is refused for every other format;
+	// ObjectiveEngagement for an image, video or carousel create (#836) is "Engagement clicks"
+	// (MAX_CLICK, costType CPM, automatic only, no TargetCost) and is refused for text and boost
+	// (ValidateEngagement);
 	// ObjectiveWebsiteVisit is MAX_CLICK when automatic and a manual CPC (NONE) with a bid (#675;
 	// the dispatcher gates that pairing); ObjectiveWebsiteConversion with ManualCPCBid 0 is
 	// automatic bidding for conversions (MAX_CONVERSION, costType CPM) and requires Conversions,
@@ -360,6 +362,12 @@ type CampaignInput struct {
 	// seniorityExclusions; the runtime config's EmployerExclusions still join exclude.employers.
 	// CreateCampaign runs ValidateTargeting on it before any request. See targeting_criteria.go.
 	Targeting *Targeting
+	// LocationFacet is the facet GeoTargets are sent under (#837): "" or FacetLocations (a
+	// member's recent or permanent location, the default) or FacetProfileLocations (permanent
+	// location only). It applies to the profile and the custom targeting alike. CreateCampaign
+	// runs ValidateLocationFacet on it before any request. A campaign found by name is not given
+	// FacetProfileLocations: the create stops for reconciliation, as for Targeting.
+	LocationFacet string
 	// Format is the campaign format (#586): "" or FormatSingleImage creates today's
 	// SPONSORED_UPDATES campaign from Variants; FormatText creates a TEXT_AD campaign from
 	// TextAds, which requires a manual bid (ManualCPCBid > 0) and no Variants. See text_ads.go.
@@ -448,6 +456,12 @@ type CampaignResult struct {
 	// TargetCost is the automatic target (#674) this run created the campaign with, as the USD
 	// unitCost amount string it sent; set beside BidApplied, omitted when the create named none.
 	TargetCost string `json:"targetCost,omitempty"`
+	// LocationFacet is the location facet this run created the campaign with when it is not the
+	// default (#837): FacetProfileLocations, recorded so the targeting update lever keeps the
+	// permanent-only choice from service-owned data. Omitted for FacetLocations (every row created
+	// before #837 sent locations) and on a campaign found by name. Set by the dispatcher beside
+	// EmployerExclusions, not CreateCampaign.
+	LocationFacet string `json:"locationFacet,omitempty"`
 	// EmployerExclusions are the configured employer exclusions this create merged into the
 	// targeting (#666), recorded so the targeting update lever re-merges the create-time list from
 	// service-owned data rather than from the caller-replaceable config snapshot. Non-nil (possibly
@@ -2431,7 +2445,7 @@ func (c *Client) readCampaignGroupEnd(ctx context.Context, path, groupID string)
 // format is the campaign's ad format: empty (LinkedIn sets it from the first creative, the
 // behaviour every image campaign has always had) or campaignFormatSingleVideo for a video
 // campaign, which LinkedIn requires to be set at creation (#586).
-func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused *ReusedCampaign, groupsOmitted bool, err error) {
+func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, locationFacet, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused *ReusedCampaign, groupsOmitted bool, err error) {
 	campaignsPath := fmt.Sprintf("adAccounts/%s/adCampaigns", accountID)
 
 	// Scope the idempotency lookup to the resolved campaign group: the campaign
@@ -2474,9 +2488,9 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 
 	var targeting map[string]any
 	if custom != nil {
-		targeting, err = c.buildCustomTargetingCriteria(custom, geoURNs)
+		targeting, err = c.buildCustomTargetingCriteria(custom, geoURNs, locationFacet)
 	} else {
-		targeting, err = c.buildTargetingCriteria(targetingProfile, geoURNs, jobFns)
+		targeting, err = c.buildTargetingCriteria(targetingProfile, geoURNs, jobFns, locationFacet)
 	}
 	if err != nil {
 		return "", nil, false, err
@@ -2558,7 +2572,7 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 		// The resend needs the profile's skills: without them a groups-only profile would go out
 		// with no interest facet at all, a far broader paid audience than the profile names. That
 		// profile keeps the definite failure, as caller targeting does.
-		retry, rerr := c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, true)
+		retry, rerr := c.buildProfileTargeting(targetingProfile, geoURNs, jobFns, locationFacet, true)
 		if rerr != nil {
 			return "", nil, false, rerr
 		}
@@ -3210,6 +3224,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// the org and the configured employer exclusions still are, since both still reach the wire.
 	var targeting *Targeting
 	var jobFns []string
+	// The location facet (#837): locations by default, profileLocations as asked, never both.
+	locationFacet, err := ValidateLocationFacet(in.LocationFacet)
+	if err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
 	if in.Targeting != nil {
 		if in.JobFunctions != nil {
 			return nil, domain.WrapPreflightRefusal(targetingInvalid("jobFunctions is not read with targeting; put them in a targeting clause instead"))
@@ -3296,15 +3315,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// is refused here, with nothing created, rather than after the campaign group exists. The plan
 	// also decides the objective and the campaign name's Objective segment.
 	// A document create's objective (#665): ENGAGEMENT by default, LEAD_GENERATION as asked, and
-	// nothing else; ENGAGEMENT is created for a document only.
-	if f, ferr := NormalizeFormat(in.Format); ferr == nil && f == FormatDocument {
+	// nothing else. ENGAGEMENT for an image, video or carousel create (#836) is "Engagement
+	// clicks" (MAX_CLICK, automatic, no target cost) and refused for text and boost (engagement.go).
+	normFormat, _ := NormalizeFormat(in.Format)
+	if normFormat == FormatDocument {
 		if in.Objective, err = documentObjective(in.Objective); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 	} else if in.Objective == ObjectiveEngagement {
-		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: objective %s is created for format %q only", ErrFormatInvalid, ObjectiveEngagement, FormatDocument))
+		if err := ValidateEngagement(normFormat, in.ManualCPCBid, in.TargetCost); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
 	}
-	bidding, err := campaignBidding(in.ManualCPCBid, in.Objective)
+	bidding, err := campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
 	if err != nil {
 		// ValidateBidAmount's sentences are service-authored and numeric-only (issue #208), and
 		// campaignBidding's objective sentences name only this package's constants.
@@ -3773,7 +3796,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	campaignID, reusedCampaign, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
+	campaignID, reusedCampaign, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, locationFacet, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
 	// A campaign found by name (#722) is reused, never created: reusedCampaign carries what LinkedIn
 	// reported about it.
 	campaignReused := reusedCampaign != nil
@@ -3845,16 +3868,24 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// profile criteria of a campaign this run creates, so a found campaign with them set stops
 	// here in the same way. A profile create with the default job functions keeps reusing the
 	// campaign as before: its criteria are derived from the service's own targeting profile
-	// rather than per-campaign caller input, and that retry path predates #552.
+	// rather than per-campaign caller input, and that retry path predates #552. A permanent-only
+	// location choice (LocationFacet FacetProfileLocations, #837) stops here the same way; the
+	// default locations facet keeps reusing, as before #837.
 	//
 	// The partial carries TargetingNotApplied so the dispatcher records it as pending rather than
 	// created_degraded: a campaign id with no creatives would otherwise read as a degraded success,
 	// which the orchestrator reuses, and a repeated request would report success for targeting that
 	// was never applied (#557 review).
-	if campaignReused && (targeting != nil || jobFns != nil) {
+	if campaignReused && (targeting != nil || jobFns != nil || locationFacet == FacetProfileLocations) {
 		field := "linkedInConfig.targeting"
-		if targeting == nil {
+		switch {
+		case targeting != nil:
+		case jobFns != nil:
 			field = "linkedInConfig.jobFunctions"
+		default:
+			// A permanent-only location choice (#837) is caller targeting too: the found campaign
+			// may match members by their recent location.
+			field = "linkedInConfig.locationFacet"
 		}
 		steps = append(steps, fmt.Sprintf("Stopped before the creatives: campaign %s was found by name (an earlier attempt or an operator made it), and %s is applied only to a campaign this run creates; check its targeting in Campaign Manager and finish the campaign there", campaignID, field))
 		r := c.buildResult(accountID, groupName, groupID, campaignName, campaignID, 0, steps)

@@ -130,13 +130,19 @@ func TestCreateCampaign_ReusedCampaignWithTargetingStopsBeforeCreatives(t *testi
 		jobFns    []string
 		wantStop  bool
 		wantField string
+		facet     string
 	}{
-		{"caller targeting", eventTargeting(), nil, true, "linkedInConfig.targeting"},
-		{"caller job functions", nil, []string{"urn:li:function:4"}, true, "linkedInConfig.jobFunctions"},
-		{"profile", nil, nil, false, ""},
+		{"caller targeting", eventTargeting(), nil, true, "linkedInConfig.targeting", ""},
+		{"caller job functions", nil, []string{"urn:li:function:4"}, true, "linkedInConfig.jobFunctions", ""},
+		{"profile", nil, nil, false, "", ""},
+		{"profile with the default locations facet", nil, nil, false, "", FacetLocations},
+		// #837: a permanent-only choice is caller targeting; the found campaign may match recent
+		// locations, so the create stops as for caller targeting.
+		{"permanent-only locations", nil, nil, true, "linkedInConfig.locationFacet", FacetProfileLocations},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := newInput(tc.targeting, tc.jobFns)
+			in.LocationFacet = tc.facet
 			plan, err := campaignBidding(0, "")
 			if err != nil {
 				t.Fatal(err)
@@ -208,7 +214,7 @@ func TestCreateCampaign_ReusedCampaignWithTargetingStopsBeforeCreatives(t *testi
 // still carries the profile clause and the hard-coded job functions and seniority exclusions.
 func TestBuildTargetingCriteria_ProfileKeepsFixedFacets(t *testing.T) {
 	c := NewClient(Credentials{AccessToken: "t"}, testConfig())
-	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil)
+	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +560,7 @@ func TestTargetingEmployerExclusions_MeetTheEmployersRule(t *testing.T) {
 			cfg := testConfig()
 			cfg.EmployerExclusions = tc.excl
 			c := NewClient(Credentials{AccessToken: "t"}, cfg)
-			crit, err := c.buildCustomTargetingCriteria(out, []string{"urn:li:geo:1"})
+			crit, err := c.buildCustomTargetingCriteria(out, []string{"urn:li:geo:1"}, "")
 			if err != nil {
 				t.Fatalf("build: %v", err)
 			}
@@ -580,12 +586,12 @@ func TestTargetingEmployerExclusions_MeetTheEmployersRule(t *testing.T) {
 	cfg := testConfig()
 	cfg.EmployerExclusions = []string{"urn:li:company:01111"}
 	c := NewClient(Credentials{AccessToken: "t"}, cfg)
-	if _, err := c.buildCustomTargetingCriteria(&Targeting{Include: skills}, nil); err == nil {
+	if _, err := c.buildCustomTargetingCriteria(&Targeting{Include: skills}, nil, ""); err == nil {
 		t.Error("buildCustomTargetingCriteria merged a leading-zero configured exclusion")
 	}
 
 	// The legacy profile path is unchanged: it still sends a leading-zero configured exclusion.
-	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil)
+	crit, err := c.buildTargetingCriteria("cloud-native", []string{"urn:li:geo:1"}, nil, "")
 	if err != nil {
 		t.Fatalf("profile build refused the legacy value: %v", err)
 	}

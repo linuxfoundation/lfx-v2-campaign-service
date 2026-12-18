@@ -51,8 +51,13 @@ func TestLinkedIn_ObjectivePreflight(t *testing.T) {
 		{"conversions automatic without conversions", `"objective":"conversions"`, "requires linkedInConfig.conversions"},
 		{"conversions explicit automatic without conversions", `"objective":"conversions","bidding":{"strategy":"automatic"}`, "requires linkedInConfig.conversions"},
 		{"traffic manual, flag off", `"objective":"traffic",` + manual, "automatic bidding only"},
-		{"unknown value", `"objective":"leads"`, `must be "traffic", "conversions" or "lead_generation"`},
-		{"case variant value", `"objective":"Conversions","conversions":["104012"]`, `must be "traffic", "conversions" or "lead_generation"`},
+		{"unknown value", `"objective":"leads"`, `must be "traffic", "conversions", "lead_generation" or "engagement"`},
+		{"case variant value", `"objective":"Conversions","conversions":["104012"]`, `must be "traffic", "conversions", "lead_generation" or "engagement"`},
+		// #836: engagement for an image or video create, automatic only, no target, no text or boost.
+		{"engagement automatic", `"objective":"engagement"`, ""},
+		{"engagement manual", `"objective":"engagement",` + manual, "automatic bidding (MAX_CLICK) only"},
+		{"engagement text ad", `"objective":"engagement","format":"text",` + manual, `not for format "text"`},
+		{"engagement boost", `"objective":"engagement","format":"boost","boostPost":"urn:li:share:1"`, `not for format "boost"`},
 		{"empty", `"objective":""`, "must be the string"},
 		{"null", `"objective":null`, "must be the string"},
 		{"number", `"objective":1`, "must be the string"},
@@ -91,7 +96,7 @@ func TestLinkedIn_ObjectiveTrafficManualFlag(t *testing.T) {
 		{"true leaves traffic automatic", "true", `"objective":"traffic"`, ""},
 		{"true leaves conversions manual", "true", `"objective":"conversions",` + manual, ""},
 		{"true leaves automatic conversions needing conversions", "true", `"objective":"conversions"`, "requires linkedInConfig.conversions"},
-		{"true still refuses an unknown objective", "true", `"objective":"leads",` + manual, `must be "traffic", "conversions" or "lead_generation"`},
+		{"true still refuses an unknown objective", "true", `"objective":"leads",` + manual, `must be "traffic", "conversions", "lead_generation" or "engagement"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvLinkedInAdsTrafficManualBidEnabled, tc.flag)
@@ -172,6 +177,7 @@ func TestLinkedIn_ObjectiveReachesTheWire(t *testing.T) {
 		{"automatic conversions", `"objective":"conversions","conversions":["104012"]`, "WEBSITE_CONVERSION", "MAX_CONVERSION", "CPM", "Conversions", model.BiddingAutomatic, 1, "WEBSITE_CONVERSION"},
 		{"manual conversions", `"objective":"conversions","bidding":{"strategy":"manual","bidAmount":4.5}`, "WEBSITE_CONVERSION", "NONE", "CPC", "Conversions", model.BiddingManual, 0, "WEBSITE_CONVERSION"},
 		{"manual omitted objective stays conversions", `"bidding":{"strategy":"manual","bidAmount":4.5}`, "WEBSITE_CONVERSION", "NONE", "CPC", "Conversions", model.BiddingManual, 0, "WEBSITE_CONVERSION"},
+		{"engagement (#836)", `"objective":"engagement"`, "ENGAGEMENT", "MAX_CLICK", "CPM", "Engagement", model.BiddingAutomatic, 0, "ENGAGEMENT"},
 		{"manual traffic (#675)", `"objective":"traffic","bidding":{"strategy":"manual","bidAmount":45}`, "WEBSITE_VISIT", "NONE", "CPC", "Traffic", model.BiddingManual, 0, "WEBSITE_VISIT"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -628,8 +628,8 @@ accepted with automatic bidding; a manual campaign's bid is bidAmount, …` with
 a string or another JSON type; and `targetAmount: the target cost …` for an amount that is not
 finite and above zero, exceeds 1,000,000, or is not a whole number of cents (never rounded); and
 `targetAmount is accepted only for website visits … or website conversions …` with objective
-`"lead_generation"` (MAX_LEAD) or format `"document"` (MAX_REACH), whose automated targets were
-never checked with a `unitCost`. The
+`"lead_generation"` (MAX_LEAD), `"engagement"` (#836, MAX_CLICK under ENGAGEMENT) or format
+`"document"` (MAX_REACH), whose automated targets were never checked with a `unitCost`. The
 campaign is recorded `automatic` with no `max_cpc_bid`, so `PATCH .../bid` answers 409 and never
 rewrites the target (changing a target after create is not offered); the settings readback shows
 it as the upstream-only `unit_cost`. The `targetAmount` key is an unknown field on every other
@@ -1656,7 +1656,8 @@ Without `targeting`, the campaign's `targetingCriteria.include.and` is three cla
 locations  AND  (profile skills OR profile groups)  AND  jobFunctions
 ```
 
-This is the "narrow audience" structure of LF's own Campaign Manager campaigns. Until #585 the job
+This is the "narrow audience" structure of LF's own Campaign Manager campaigns. The first clause is
+`locations`, or `profileLocations` when `linkedInConfig.locationFacet` asks for it (#837, below). Until #585 the job
 functions sat in one `or` with the skills and groups, so every member in those functions qualified
 whatever their skills or groups. The `(skills OR groups)` clause is left out when the profile has
 neither. The fixed employer and seniority exclusions are unchanged.
@@ -1775,6 +1776,28 @@ LinkedIn-Version: <current> ; X-Restli-Protocol-Version: 2.0.0
 Expect `201` and an `x-restli-id`. A second probe with `titles` and `seniorities` in the same ORed
 clause would tell whether that stricter refusal can be relaxed.
 
+#### LinkedInConfig location facet (`linkedInConfig.locationFacet`, #837)
+
+```text
+locationFacet?: "locations" | "profileLocations"
+```
+
+The facet `geoTargets` are sent under, as the first `targetingCriteria.include.and` clause of both
+the profile and the custom (`targeting`) criteria. LinkedIn, "Targeting Criteria Facet URNs":
+`locations` — "either a member's current IP location or his/her profile location can be used for
+matching" (Campaign Manager's "Recent or permanent location"); `profileLocations` — "The values are
+the same as 'locations' facet … only the member's profile location should be used for matching"
+(Campaign Manager's "Permanent location"). Omitted is `locations`, what every create sent before
+#837. Exactly one facet is sent, never both, and `geoTargets` follow the same URN rules either way;
+`locations` or `profileLocations` inside a `targeting` clause is refused (locations come from
+`geoTargets`). Refused with a synchronous `400` (`linkedInConfig.locationFacet must be the string
+"locations" … or "profileLocations" …`) for `null`, `""`, another word or casing, or an array. A
+permanent-only create records `"locationFacet":"profileLocations"` in the row's result, so
+`update-campaign-targeting` sends the update's locations under the same facet. A campaign found by
+name in the group is not given a permanent-only choice: the create stops before the creatives, as
+for `targeting`, with `linkedin targeting NOT applied to reused campaign <id>
+(linkedInConfig.locationFacet …)`. Not gated: no new request type, only the facet key.
+
 #### LinkedInConfig ad account (`linkedInConfig.adAccountId`, #581)
 
 `adAccountId` (optional, a bare LinkedIn account number) chooses the ad account the campaign is
@@ -1837,11 +1860,20 @@ with **Maximum delivery** (automatic bidding). Optional; exact lowercase strings
 | `traffic` | manual, flag off (the default) | refused `400` | | | | | |
 | `lead_generation` (#664) | automatic (default) | `LEAD_GENERATION` | `MAX_LEAD` | `CPM` | — | `Leads` | no (needs `leadGenForm`) |
 | `lead_generation` | manual | refused `400` | | | | | |
+| `engagement` (#836), image, video or carousel | automatic (default) | `ENGAGEMENT` | `MAX_CLICK` | `CPM` | — | `Engagement` | no |
+| `engagement` with a manual bid, `targetAmount`, or `format: "text"` / `"boost"` / `"document"` | | refused `400` | | | | | |
 | omitted, with `format: "document"` (#665) | automatic (default) | `ENGAGEMENT` | `MAX_REACH` | `CPM` | — | `Engagement` | no |
 | `traffic` / `conversions` with `format: "document"`, or a manual bid | | refused `400` | | | | | |
 
 The rows above `format: "document"` describe every other format; a document create takes only an
 omitted objective (ENGAGEMENT) or `lead_generation` with a form (see LinkedInConfig document ads).
+
+`engagement` (#836) is LinkedIn's Engagement objective for image, video and carousel ads, with its
+"Engagement clicks" goal: "Campaign Objectives", Campaign Objective API Mapping, Engagement
+(li-lms-2026-11) lists Image, Carousel and Video with optimization goal Engagement clicks, MAX
+bidding `MAX_CLICK`, "CPM if MAX CLICK"; "Ad Budget Type Allowable Combinations" lists `ENGAGEMENT`
+for Standard, Carousel and Video with `MAX_CLICK` among its targets. LinkedIn also offers manual and
+target-cost bidding under Engagement; neither is offered here until a probe has checked it.
 
 LinkedIn rules, from li-lms-2026-02 (unchanged through li-lms-2026-10; the service pins `202611` since #639),
 consulted 2026-11-13: "Ad Budget Type Allowable Combinations" — `WEBSITE_CONVERSION` allows `NONE`,
