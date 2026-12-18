@@ -25,21 +25,16 @@ objective->parameter mapping (awareness/traffic/engagement/leads/conversions),
 placement/promoted-object building, and UTM URL construction that preserves any
 URL fragment.
 
-The `leads` objective INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
-contract (`campaign.constants.ts` maps leads -> LEAD_GENERATION with a page_id
-promoted object). LEAD_GENERATION optimization requires the ad creative to carry
-an on-Facebook instant lead form (`lead_gen_form_id`), which this client does not
-construct — it only builds a website-click creative pointing at the registration
-URL. Adopting LEAD_GENERATION would fail at ad-set/ad creation, after the paid
-campaign already exists. To stay fail-safe, `leads` runs an interim WEBSITE-TRAFFIC
-campaign — OUTCOME_TRAFFIC optimizing for LINK_CLICKS to the registration
-(lead-capture) URL, with no promoted object. OUTCOME_TRAFFIC is used (not
-OUTCOME_LEADS) because OUTCOME_LEADS + LINK_CLICKS requires a `pixel_id` +
-`custom_event_type` that this interim flow does not supply — that pairing would
-create the campaign then fail at the ad set, orphaning it. OUTCOME_TRAFFIC
-supports LINK_CLICKS with no pixel requirement, so the flow is spendable
-end-to-end. Full LEAD_GENERATION / instant-form (or OUTCOME_LEADS + pixel) parity
-with the TS contract is deferred (LFXV2-2665).
+The `leads` objective has two paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
+#550 gap 8, `lead_forms.go`) it is a real lead ad: OUTCOME_LEADS, a LEAD_GENERATION ad set with
+destination ON_AD and a page_id promoted object, and every creative's button opens the form — see
+`CampaignInput.LeadFormID` under "Delivery options" below. Without a form it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
+contract (`campaign.constants.ts` maps leads -> LEAD_GENERATION with a page_id promoted object,
+which needs a form on every creative) and runs a WEBSITE-TRAFFIC campaign: OUTCOME_TRAFFIC
+optimizing for LINK_CLICKS to the registration (lead-capture) URL, with no promoted object.
+OUTCOME_TRAFFIC is used (not OUTCOME_LEADS) because OUTCOME_LEADS + LINK_CLICKS requires a
+`pixel_id` + `custom_event_type`, which would create the campaign then fail at the ad set,
+orphaning it.
 
 Ad creatives are website-click ads built from `object_story_spec.link_data`
 (page id, the UTM click URL, primary text, headline, optional description). A
@@ -1085,9 +1080,10 @@ names and default population.
 
 `CampaignInput.CallToAction` sets every variant creative's `link_data.call_to_action.type`
 (`NormalizeCallToAction`: LEARN_MORE when empty — the only value before #550 — else one of SIGN_UP,
-BUY_TICKETS, APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US, values of the
-`AdCreativeLinkDataCallToAction.Type` enum that send the click to the ad's link; REGISTER_NOW is not
-one). `CampaignInput.ConversionEvent` replaces the promoted object's fixed `custom_event_type`
+BUY_TICKETS, APPLY_NOW, BOOK_NOW, SUBSCRIBE, DOWNLOAD, WATCH_MORE, CONTACT_US and, since #832,
+GET_OFFER, GET_DETAILS, FIND_OUT_MORE: values of the Graph v25.0
+`AdCreativeLinkDataCallToAction.Type` enum that send the click to the ad's link; REGISTER_NOW and
+INTERESTED are not values, and EVENT_RSVP is left out as a Facebook Events button). `CampaignInput.ConversionEvent` replaces the promoted object's fixed `custom_event_type`
 PURCHASE for the conversions objective (`NormalizeConversionEvent`: COMPLETE_REGISTRATION, LEAD,
 SUBMIT_APPLICATION, SUBSCRIBE or PURCHASE), and is refused on any other objective, where no pixel is
 promoted and it would be silently ignored. Both are checked with the other deterministic inputs
@@ -1097,15 +1093,31 @@ before any request; refusals wrap `domain.ErrCreateConfigInvalid` (400) and are
 and type-checks both with the publish-identity strings (`checkMetaStringFieldShape`) so a wrong type is
 a 400 rather than absent. `CampaignResult.ConversionEvent` records the event on the ad set THIS run created (empty when it
 was reused by name, as `BidApplied` is), which is what a conversions read must filter on. Not live-verified: whether every listed button is accepted with every
-objective.
+objective; the three #832 buttons in particular wait on one paused create per objective.
+
+## Advantage+ creative and multi-advertiser ads (`advantage_creative.go`, #831)
+
+`CampaignInput.CreativeEnrollment` is OPT_OUT, OPT_IN or empty (`NormalizeCreativeEnrollment`,
+refused otherwise before any request). Non-empty, every creative — single image, video and
+carousel — carries `degrees_of_freedom_spec.creative_features_spec.<feature>.enroll_status` for
+adapt_to_placement, enhance_cta and text_optimizations, plus image_animation and image_touchups on an
+image or carousel creative or video_auto_crop and video_filtering on a video one, and
+`contextual_multi_ads: {"enroll_status": "OPT_OUT"}` whatever the status. Since v22 the
+standard_enhancements bundle is deprecated, so each feature is set on its own; without
+contextual_multi_ads Meta opts the creative in to multi-advertiser ads. Empty sends neither, so the
+ad account's defaults apply (the payload before #831). Both are create-time only: whether an existing
+creative can be changed is not documented. The dispatcher sets it from `metaConfig.advantageCreative`
+(true → OPT_IN, false or absent → OPT_OUT) only while `META_ADVANTAGE_CREATIVE_ENABLED` is "true";
+off, it is empty and advantageCreative true is a 400, and a non-boolean advantageCreative is a 400
+either way (`checkMetaBoolFieldShape`). Not live-verified: the feature keys per creative type.
 
 ## Delivery options (`delivery_options.go`, #550)
 
 `CampaignInput.OptimizationGoal` (`metaConfig.optimizationGoal`, gap 11) replaces the traffic
 objective's fixed `optimization_goal` LINK_CLICKS (`NormalizeOptimizationGoal`: LINK_CLICKS or
 LANDING_PAGE_VIEWS, case-insensitive; empty keeps the objective's own goal). It is refused on any
-other objective — leads included, which runs as traffic only until instant forms exist — so a later
-real leads objective does not inherit a goal it cannot use. A manual bid is a link-click bid cap, so
+other objective, leads included: leads keeps LINK_CLICKS on its website-traffic mapping and
+LEAD_GENERATION on an instant-form lead ad. A manual bid is a link-click bid cap, so
 `CreateCampaign`'s bid check now reads the EFFECTIVE goal: a bid with LANDING_PAGE_VIEWS is refused
 after the account read and before any write, and the dispatcher's `metaBidPlan` refuses the pair
 synchronously. The bid lever already reads the live ad set's goal (`AdSetBid.CPCBidCap`), so a

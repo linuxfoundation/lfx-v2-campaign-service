@@ -110,6 +110,11 @@ type metaConfig struct {
 	// gap 16), meta.NormalizeAdSchedule's rules: a lifetime budget only. Refused while
 	// META_AD_SCHEDULE_ENABLED is not "true". Null or absent sends nothing.
 	AdSchedule *meta.AdSchedule `json:"adSchedule,omitempty"`
+	// AdvantageCreative opts every creative's Advantage+ creative features in (#831): true sends
+	// each one OPT_IN, false or absent OPT_OUT. Multi-advertiser ads are OPT_OUT either way. Sent
+	// only while META_ADVANTAGE_CREATIVE_ENABLED is "true" (metaCreativeEnrollment); off, true is
+	// refused and nothing is sent.
+	AdvantageCreative bool `json:"advantageCreative"`
 }
 
 // metaCreativeOptionDisabled refuses a creative option this deployment has not opted in to. It
@@ -161,6 +166,36 @@ func checkMetaCreativeOptions(cfg metaConfig) error {
 		}
 	}
 	return nil
+}
+
+// metaAdvantageCreativeEnabled reports whether this deployment sends the Advantage+ creative and
+// multi-advertiser settings on every creative (#831). Read per call, so it flips without a rebuild;
+// only the exact value "true" enables it.
+func metaAdvantageCreativeEnabled() bool {
+	return os.Getenv(constants.EnvMetaAdvantageCreativeEnabled) == "true"
+}
+
+// checkMetaAdvantageCreative refuses metaConfig.advantageCreative true while
+// META_ADVANTAGE_CREATIVE_ENABLED is not "true": the opt-in would otherwise be dropped silently.
+// false is the default the flag sends, so it is accepted either way.
+func checkMetaAdvantageCreative(cfg metaConfig) error {
+	if cfg.AdvantageCreative && !metaAdvantageCreativeEnabled() {
+		return metaCreativeOptionDisabled("advantageCreative", constants.EnvMetaAdvantageCreativeEnabled)
+	}
+	return nil
+}
+
+// metaCreativeEnrollment is meta.CampaignInput.CreativeEnrollment for cfg: "" while the flag is
+// off (creatives unchanged), else OPT_IN when the caller opted in and OPT_OUT otherwise.
+func metaCreativeEnrollment(cfg metaConfig) string {
+	switch {
+	case !metaAdvantageCreativeEnabled():
+		return ""
+	case cfg.AdvantageCreative:
+		return meta.EnrollOptIn
+	default:
+		return meta.EnrollOptOut
+	}
 }
 
 // checkMetaFrequencyCap refuses a metaConfig.frequencyCap while META_FREQUENCY_CAP_ENABLED is not
@@ -1009,6 +1044,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaAdSchedule(cfg.LifetimeBudget, cfg.AdSchedule); err != nil {
 		return nil, notCreated(err)
 	}
+	// The Advantage+ creative opt-in gate (#831), before any Meta request.
+	if err := checkMetaAdvantageCreative(cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	// Recorded ONLY on a successful dispatch whose client confirms it created the entity that
 	// carries the bid (result.BidApplied). A reused entity keeps its existing bidding, and a
 	// partial may not have reached it, so both leave the strategy and bid NULL ("not recorded").
@@ -1104,6 +1143,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		LeadFormID: cfg.LeadFormID,
 		// The ad schedule; the client checks it again (#550). Gated above.
 		AdSchedule: cfg.AdSchedule,
+		// The Advantage+ creative and multi-advertiser settings (#831): none while the flag is off.
+		CreativeEnrollment: metaCreativeEnrollment(cfg),
 		// The creative format as the caller sent it (#550 gap 10); gated above.
 		Format: cfg.Format,
 		// The audience targeting as the caller sent it; the client normalizes it (#550).
@@ -1977,6 +2018,11 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaStringFieldShape(config); err != nil {
 		return err
 	}
+	// A wrong-typed advantageCreative ("true" as a string) would decode to false below and send
+	// OPT_OUT where the caller meant OPT_IN, so it is refused on its raw JSON type first (#831).
+	if err := checkMetaBoolFieldShape(config); err != nil {
+		return err
+	}
 	// BEST-EFFORT decode (PR #332 review): encoding/json fills every field it can and skips a
 	// field with the wrong type, so an unrelated broken field (a string budget) must not let an
 	// invalid bidding fail open into a 202. The bid plan runs on what decoded; a field that did
@@ -2033,6 +2079,11 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaAdSchedule(cfg.LifetimeBudget, sched); err != nil {
 		return err
 	}
+	// The Advantage+ creative opt-in (#831). A wrong-typed one is refused on its type by
+	// checkMetaBoolFieldShape above, so it is never read here as false.
+	if err := checkMetaAdvantageCreative(cfg); err != nil {
+		return err
+	}
 	return domain.ErrPreflightNotApplicable
 }
 
@@ -2040,6 +2091,41 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 // and since #550 the call-to-action, conversion event, optimization goal, lead form and creative
 // format, which would otherwise read as absent.
 var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format"}
+
+// metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831).
+var metaBoolConfigKeys = []string{"advantageCreative"}
+
+// checkMetaBoolFieldShape refuses a metaBoolConfigKeys field (matched case-insensitively, as
+// encoding/json matches keys) whose raw JSON is neither a boolean nor null: the best-effort decode
+// would read it as false. A config that does not parse is left to the decode.
+func checkMetaBoolFieldShape(config json.RawMessage) error {
+	if len(config) == 0 {
+		return nil
+	}
+	var envelope map[string]json.RawMessage
+	if json.Unmarshal(config, &envelope) != nil {
+		return nil
+	}
+	var platformCfg map[string]json.RawMessage
+	if json.Unmarshal(envelope["metaConfig"], &platformCfg) != nil {
+		return nil
+	}
+	keys := make([]string, 0, len(platformCfg))
+	for k := range platformCfg {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		for _, want := range metaBoolConfigKeys {
+			var b bool
+			if !strings.EqualFold(k, want) || isJSONNull(platformCfg[k]) || json.Unmarshal(platformCfg[k], &b) == nil {
+				continue
+			}
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s must be a boolean", domain.ErrCreateConfigInvalid, quoteKey(k)))
+		}
+	}
+	return nil
+}
 
 // decodeMetaTargeting decodes metaConfig.targeting on its own, so a wrong-typed block (or a
 // wrong-typed field in it) is a synchronous refusal rather than an absent block — PreflightCreate's
