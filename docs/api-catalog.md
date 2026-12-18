@@ -841,6 +841,15 @@ expandTargeting?: boolean       — OPTIONAL (#549 gap 7), sent as `targeting.ex
                                   redditConfig.<field>: ..." before any job exists, re-checked at
                                   dispatch before any Reddit call. No live create has sent a
                                   non-default value yet.
+allowComments?: boolean         — OPTIONAL (#852), sent as the `allow_comments` of the post this
+                                  service authors for the ad (imageUrl, imageAssetId, a video or a
+                                  carousel). Omitted = false (comments off, as before). Refused with
+                                  postUrl (the existing post is not changed). A value that is not a
+                                  boolean (null reads as absent), or the field set while
+                                  REDDIT_ALLOW_COMMENTS_ENABLED is not "true" (false included), is a
+                                  synchronous **400** "invalid campaign config:
+                                  redditConfig.allowComments: ..." before any job exists, re-checked
+                                  at dispatch before any Reddit call.
 gender?: string                 — OPTIONAL (#549 gap 13): "female" | "male", case-insensitive, sent
                                   upper-case as the ad group's targeting.gender. Omit for every gender.
 languages?: string[]            — OPTIONAL (#549 gap 13): ISO 639-1 codes from Reddit's enum (AR CS DA

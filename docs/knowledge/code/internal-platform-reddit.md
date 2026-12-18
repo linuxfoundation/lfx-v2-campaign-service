@@ -1202,6 +1202,17 @@ expansion back on would serve beyond what the operator limited the ad group to. 
 (default off): no live create has sent a non-default value. The config snapshot omits an absent
 choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as the request did.
 
+## Comments on the authored post (#852)
+
+`CampaignInput.AllowComments` is the `allow_comments` of the post `createPromotedPost` authors
+(image, video or carousel), which the create used to fix at `false`. Reddit documents the field
+only as whether comments are allowed on the post; it does not make the post promoted-only (see the
+comment above Step 1.5 in `client.go`). The dispatcher reads `redditConfig.allowComments`
+(`*bool`, `omitempty`) and keeps it behind `REDDIT_ALLOW_COMMENTS_ENABLED`
+(`reddit_allow_comments.go`): set while the flag is off (`false` included), beside `postUrl` (the
+existing post is not changed), or not a boolean, it is the synchronous 400 from
+`PreflightCreate` and is re-checked at dispatch before any Reddit call. Omitted keeps `false`.
+
 ## Campaign name (multi-campaign cs-3)
 
 `buildRedditCampaignName` composes the data pipeline's 8-segment name, `Events | <event> |

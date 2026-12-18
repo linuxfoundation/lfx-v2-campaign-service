@@ -7540,7 +7540,14 @@ type CampaignCreateInputRequestBody struct {
 	// not a boolean (null reads as absent), or any of the three set while the flag
 	// is off (expandTargeting: true included), is refused with 400 "invalid
 	// campaign config: redditConfig.<field>: ..." before any job exists. REDDIT
-	// DAILY BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd:
+	// COMMENTS (#852): redditConfig.allowComments (boolean) is the allow_comments
+	// of the post the service authors for the ad (imageUrl, imageAssetId, a video
+	// or a carousel); omitted keeps false. It is OFF unless
+	// REDDIT_ALLOW_COMMENTS_ENABLED is exactly "true". A value that is not a
+	// boolean (null reads as absent), the field set while the flag is off (false
+	// included), or the field beside postUrl is refused with 400 "invalid campaign
+	// config: redditConfig.allowComments: ..." before any job exists. REDDIT DAILY
+	// BUDGET (#549): redditConfig.budgetType is the pacing of budgetUsd:
 	// "lifetime" (the default, goal_type LIFETIME_SPEND, as before) or "daily"
 	// (goal_type DAILY_SPEND, so budgetUsd is a per-day cap), case-insensitive;
 	// the campaign row records the same budget_type. It is accepted only while the

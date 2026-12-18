@@ -58,6 +58,8 @@ var redditUngatedFields = map[string]bool{
 	"carouselCards": true,
 	// Sub-country geolocation ids (#549 gap 11) are Reddit's public geolocation taxonomy.
 	"subCountryGeoTargets": true,
+	// allowComments (#852) is a setting of the post this service authors for the ad.
+	"allowComments": true,
 }
 
 // TestEveryRedditConfigFieldIsClassifiedForTheMarketingOpsGate fails when a redditConfig field is
