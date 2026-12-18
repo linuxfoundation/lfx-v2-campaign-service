@@ -50,7 +50,7 @@ func engagementFormat(format string) bool {
 // request: an image, video or carousel create, automatic bidding, no target cost.
 func ValidateEngagement(format string, manualBid, targetCost float64) error {
 	if !engagementFormat(format) {
-		return fmt.Errorf("%w: objective %s is created for image, video and carousel ads (format %q or %q) and for document ads, not for format %q", ErrEngagementInvalid, ObjectiveEngagement, FormatSingleImage, FormatCarousel, format)
+		return fmt.Errorf("%w: objective %s is created for image, video and carousel ads (format %q or %q; a document ad is an engagement ad with the objective omitted), not for format %q", ErrEngagementInvalid, ObjectiveEngagement, FormatSingleImage, FormatCarousel, format)
 	}
 	if manualBid != 0 {
 		return fmt.Errorf("%w: objective %s is created with automatic bidding (%s) only; omit the manual bid", ErrEngagementInvalid, ObjectiveEngagement, OptimizationTargetMaxClick)

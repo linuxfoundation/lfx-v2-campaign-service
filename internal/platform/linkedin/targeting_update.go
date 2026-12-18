@@ -170,7 +170,7 @@ func (c *Client) UpdateCampaignTargeting(ctx context.Context, campaignID string,
 	}
 	locationFacet, err := ValidateLocationFacet(u.LocationFacet)
 	if err != nil {
-		return targetingInvalid("%s", err.Error())
+		return fmt.Errorf("%w: %w", ErrTargetingInvalid, err)
 	}
 	criteria, err := customTargetingCriteria(prepared.Targeting, prepared.GeoURNs, prepared.EmployerExclusions, locationFacet)
 	if err != nil {

@@ -329,6 +329,18 @@ func TestCreateCampaign_DocumentRefusedBeforeAnyRequest(t *testing.T) {
 			in.Format = FormatText
 			in.Objective = ObjectiveEngagement
 		}, "not for format \"text\""},
+		// The client's own ENGAGEMENT guard, not only the dispatcher's: a target cost and a manual
+		// bid are refused before any request.
+		{"image engagement with a target cost", func(in *CampaignInput) {
+			*in = imageCampaignInput(nil, CreativeVariant{IntroText: "i", Headline: "h"})
+			in.Objective = ObjectiveEngagement
+			in.TargetCost = 10
+		}, "remove targetAmount"},
+		{"image engagement with a manual bid", func(in *CampaignInput) {
+			*in = imageCampaignInput(nil, CreativeVariant{IntroText: "i", Headline: "h"})
+			in.Objective = ObjectiveEngagement
+			in.ManualCPCBid = 5
+		}, "automatic bidding (MAX_CLICK) only"},
 		{"variants beside the document", func(in *CampaignInput) { in.Variants = []CreativeVariant{{IntroText: "i", Headline: "h"}} }, "not variants"},
 		{"document not supplied", func(in *CampaignInput) { in.Document = nil }, "which was not supplied"},
 		{"not a pdf", func(in *CampaignInput) { in.Document = &DocumentUpload{Data: testPDF, MimeType: "image/png"} }, "only PDF documents"},
