@@ -52,14 +52,12 @@ func checkRedditExcludedSubCountryGeoShape(config json.RawMessage) error {
 }
 
 // checkRedditExcludedSubCountryGeo applies every excludedSubCountryGeoTargets rule that needs no
-// read, shared by PreflightCreate and Dispatch: the raw-key check above, then the deployment gate,
-// then reddit.NormalizeExcludedSubCountryGeoTargets against the decoded geoTargets,
+// read, shared by PreflightCreate and Dispatch: the deployment gate, then
+// reddit.NormalizeExcludedSubCountryGeoTargets against the decoded geoTargets,
 // subCountryGeoTargets and excludedGeoTargets. Every refusal is a domain.ErrCreateConfigInvalid
-// wrapped as a PreflightRefusal.
-func checkRedditExcludedSubCountryGeo(config json.RawMessage, cfg redditConfig) error {
-	if err := checkRedditExcludedSubCountryGeoShape(config); err != nil {
-		return err
-	}
+// wrapped as a PreflightRefusal. Both callers run the raw-key check
+// (checkRedditExcludedSubCountryGeoShape) first, before the config is decoded.
+func checkRedditExcludedSubCountryGeo(cfg redditConfig) error {
 	if len(cfg.ExcludedSubCountryGeoTargets) == 0 {
 		return nil
 	}

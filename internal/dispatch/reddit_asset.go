@@ -192,7 +192,7 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	}
 	// Sub-country exclusions (#865): gate and rules on the best-effort decode, like the
 	// sub-country locations; the raw-key check above already refused a mistyped list.
-	if err := checkRedditExcludedSubCountryGeo(config, cfg); err != nil {
+	if err := checkRedditExcludedSubCountryGeo(cfg); err != nil {
 		return err
 	}
 	// Placements, platforms and expansion (#549 gap 7): gate and rules on the best-effort decode,

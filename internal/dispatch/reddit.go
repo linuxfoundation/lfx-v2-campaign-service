@@ -382,7 +382,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		return nil, notCreated(err)
 	}
 	// Sub-country exclusions (#865): the same, for any path that skipped PreflightCreate.
-	if err := checkRedditExcludedSubCountryGeo(config, cfg); err != nil {
+	if err := checkRedditExcludedSubCountryGeo(cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// Placements, platforms and expansion (#549 gap 7): the same, for any path that skipped

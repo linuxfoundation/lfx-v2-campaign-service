@@ -18,7 +18,7 @@ import (
 // Reddit sub-country geolocation targeting (#549 gap 11): redditConfig.subCountryGeoTargets,
 // Reddit region, city and DMA geolocation ids sent in the ad group's targeting.geolocations. The
 // rules live once, in reddit.NormalizeSubCountryGeoTargets, and the Reddit read in
-// reddit.ValidateSubCountryGeoTargets; this file adds the deployment gate and the JSON-type check,
+// reddit.ValidateGeolocations (one read for these ids and the excluded ones, #865); this file adds the deployment gate and the JSON-type check,
 // and runs the read like the community and interest lookups (reddit_targeting_resolution.go):
 // fail-open in PreflightCreate, fail-closed in Dispatch before anything is created.
 

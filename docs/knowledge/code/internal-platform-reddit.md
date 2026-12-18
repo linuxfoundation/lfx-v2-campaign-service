@@ -1133,7 +1133,8 @@ only the first id and a count of the rest (`redditGeoLabel`, `US-CA+2 more`), so
 still fits the 200-rune name limit that only `CreateCampaign` checks. `NormalizeTargetingExclusions` reads the same
 effective targeting, so excluding the US beside sub-country ids alone is not an overlap.
 
-`ValidateSubCountryGeoTargets` confirms the ids with one `POST /targeting/geolocations_validations`.
+`ValidateGeolocations` confirms the ids with one `POST /targeting/geolocations_validations`
+(together with any excluded ones, #865).
 An id Reddit answers with an `error_message` is a `domain.PreflightRefusal` naming the entry, and
 Reddit's text is not quoted. Anything else that leaves an id unconfirmed is a plain error: a failed
 read, a body identityjson rejects, a row with no id, an id answered twice, an id the answer omits, an unattributed error,

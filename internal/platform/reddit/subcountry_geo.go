@@ -181,17 +181,7 @@ type validatedGeolocation struct {
 	ErrorMessage string `json:"error_message"`
 }
 
-// ValidateSubCountryGeoTargets confirms every entry (from NormalizeSubCountryGeoTargets) is a
-// targetable Reddit geolocation in the country its id names, with one
-// POST /targeting/geolocations_validations. An id Reddit answers with an error_message is a
-// domain.PreflightRefusal naming the entry's position in the caller's list (Reddit's own text is
-// not quoted). Anything else that leaves an id unconfirmed — a failed read, an answer that cannot
-// be believed, an id answered twice, an id the answer does not mention, an error Reddit did not attribute to an id, or
-// a country other than the one the id names — is a plain error. Either way the caller creates
-// nothing.
-//
-// The ids are matched ignoring case. Whether Reddit echoes each id back exactly as sent is one of
-// the things the live probe must confirm before REDDIT_SUBCOUNTRY_GEO_ENABLED is turned on.
+// ValidateSubCountryGeoTargets is ValidateGeolocations with no exclusions.
 func (c *Client) ValidateSubCountryGeoTargets(ctx context.Context, entries []SubCountryGeo) error {
 	return c.ValidateGeolocations(ctx, entries, nil)
 }
@@ -202,11 +192,22 @@ type fieldGeo struct {
 	field string
 }
 
-// ValidateGeolocations is ValidateSubCountryGeoTargets for both sub-country lists at once: the
+// ValidateGeolocations confirms every sub-country id is a targetable Reddit geolocation in the
+// country its id names, with one POST /targeting/geolocations_validations for both lists: the
 // targeted ids (NormalizeSubCountryGeoTargets) and the excluded ones
-// (NormalizeExcludedSubCountryGeoTargets, #865) go in ONE geolocations_validations read, and a
-// refusal names the list the id came from. The two lists cannot share an id (the exclusion rules
-// refuse it), so each id has one answer.
+// (NormalizeExcludedSubCountryGeoTargets, #865). The two lists cannot share an id (the exclusion
+// rules refuse it), so each id has one answer.
+//
+// An id Reddit answers with an error_message is a domain.PreflightRefusal naming the list the id
+// came from and the entry's position in it (Reddit's own text is not quoted). Anything else that
+// leaves an id unconfirmed — a failed read, an answer that cannot be believed, an id answered
+// twice, an id the answer does not mention, an error Reddit did not attribute to an id, or a
+// country other than the one the id names — is a plain error. Either way the caller creates
+// nothing.
+//
+// The ids are matched ignoring case. Whether Reddit echoes each id back exactly as sent is one of
+// the things the live probe must confirm before REDDIT_SUBCOUNTRY_GEO_ENABLED or
+// REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is turned on.
 func (c *Client) ValidateGeolocations(ctx context.Context, targeted, excluded []SubCountryGeo) error {
 	if len(targeted) == 0 && len(excluded) == 0 {
 		return nil
