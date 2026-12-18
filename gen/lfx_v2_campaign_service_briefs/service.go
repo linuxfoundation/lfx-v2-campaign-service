@@ -732,6 +732,42 @@ type Service interface {
 	// employer exclusions sent and drops targetingProfile, targetingProfiles and
 	// jobFunctions, which a custom targeting leaves unread.
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
+	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
+	// brief row L20), then record it on the row (end_date and the config
+	// snapshot's endDate). LinkedIn only: a campaign on any other platform is
+	// refused with 400. A MUTATION on a live paid campaign with
+	// update-campaign-bid's ONE-WAY invariant: nothing is recorded before LinkedIn
+	// confirms; a failed row write after that answers 500 with LinkedIn holding
+	// the new end, and re-sending the same request reconciles it (a campaign
+	// already ending there is recorded without a write). `end_date` is a
+	// YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as
+	// at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's
+	// own start, which LinkedIn makes immutable, and the new end; status, budget,
+	// bidding and targeting are never sent. When the new end is later than the
+	// campaign group's end, the group's end is widened to it first (the create
+	// path's widening: it never moves a group's end earlier). A shorter end leaves
+	// the group alone. Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default
+	// (400 while off). **400** for a request fault: the gate off, an end_date that
+	// is not a calendar date, already past, or not after the campaign's start, a
+	// lifetime budget the longer flight would put under LinkedIn's $10-a-day
+	// fixed-schedule floor, a platform without the capability, or LinkedIn's
+	// definite refusal — the response names which. **409** when refused BEFORE
+	// LinkedIn is written: the campaign is unprovisioned or still provisioning,
+	// was adopted, does not record its ad account, belongs to another ad account
+	// than the connection now resolves to, has ended, is ARCHIVED, COMPLETED or
+	// terminal on LinkedIn, is a daily-capped lifetime campaign (LinkedIn runs a
+	// total plus a daily budget only on a continuous schedule, so its group's end
+	// bounds it), LinkedIn omits its account, status, start, group or a readable
+	// budget, or its campaign group ends earlier and holds a daily-capped lifetime
+	// campaign that widening the group would extend. **404** when LinkedIn holds
+	// no campaign with the stored id (deleted upstream), or the project has no
+	// connection for the channel. **500** when the LF system connection is missing
+	// or unusable or stored credentials cannot be decrypted. **503** when LinkedIn
+	// could not be reached, the campaign group could not be confirmed to cover the
+	// new end (the campaign was not modified), or the campaign write was not
+	// confirmed (sent once; a 429 is never retried in-call): verify the end date
+	// in Campaign Manager before retrying.
+	UpdateCampaignSchedule(context.Context, *UpdateCampaignSchedulePayload) (res *Campaign, err error)
 	// Pause or remove Google Ads or Microsoft Advertising keywords on one
 	// campaign. A MUTATION on a live paid campaign: pausing or removing a keyword
 	// changes what serves, so it is validated exactly like a create. The batch's
@@ -1199,7 +1235,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [51]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
+var MethodNames = [52]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -4480,6 +4516,29 @@ type UpdateCampaignPayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch  *string
 	Campaign *CampaignUpdateInput
+}
+
+// UpdateCampaignSchedulePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-campaign-schedule method.
+type UpdateCampaignSchedulePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Answer only after the search index confirms this write's updates, waiting at
+	// most INDEXER_SYNC_WAIT (default 10s, at most 30s). Ignored, with the
+	// response as without it, when the service does not deliver to the indexer
+	// over request/reply, has no indexer service token, or has indexing disabled.
+	XSync bool
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// The new end date, YYYY-MM-DD; the campaign runs through the end of that day,
+	// UTC
+	EndDate string
 }
 
 // UpdateCampaignTargetingPayload is the payload type of the

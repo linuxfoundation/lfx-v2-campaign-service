@@ -889,6 +889,14 @@ const (
 	// global_marketing_ops on the project, as at create.
 	EnvLinkedInAdsTargetingUpdateEnabled = "LINKEDIN_ADS_TARGETING_UPDATE_ENABLED"
 
+	// EnvLinkedInAdsScheduleUpdateEnabled opts a deployment IN to the LinkedIn end-date update lever
+	// (#873, LinkedIn brief row L20): update-campaign-schedule, a PARTIAL_UPDATE of an existing
+	// campaign's runSchedule (its own start sent back, the new end), widening the campaign group
+	// first when it ends earlier. Only the exact value "true" enables it; unset or any other value
+	// fails closed, and the endpoint answers 400 before LinkedIn is contacted. It keeps an
+	// UNVERIFIED request shape off the live ad account until a paused probe campaign confirms it.
+	EnvLinkedInAdsScheduleUpdateEnabled = "LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.
 	// Only the exact value "true" enables it; unset or any other value fails closed, and a create

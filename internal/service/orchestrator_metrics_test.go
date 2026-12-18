@@ -684,6 +684,10 @@ func (d upstreamCapableDispatcher) WriteTargeting(context.Context, string, model
 	return d.err
 }
 
+func (d upstreamCapableDispatcher) WriteSchedule(context.Context, string, model.Provider, *model.Campaign, model.ScheduleChange) error {
+	return d.err
+}
+
 // ReadMetaAdSets / ToggleMetaAdSetStatus implement the two Meta ad-set capabilities so this fake
 // drives their instrumented upstream calls.
 func (d upstreamCapableDispatcher) ReadMetaAdSets(context.Context, string, model.Provider, *model.Campaign, model.MetricsWindow) (*model.MetaAdSets, error) {
@@ -1200,6 +1204,13 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteTargeting,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				return o.WriteCampaignTargeting(ctx, "p1", platform, campaign, model.TargetingChange{GeoTargets: []string{"urn:li:geo:1"}})
+			},
+		},
+		{
+			name: "write schedule",
+			op:   opWriteSchedule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				return o.WriteCampaignSchedule(ctx, "p1", platform, campaign, model.ScheduleChange{EndDate: "2026-08-31"})
 			},
 		},
 		{

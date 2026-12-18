@@ -95,6 +95,14 @@ type TargetingChange struct {
 	GeoTargets []string
 }
 
+// ScheduleChange is a request to change an existing campaign's END DATE on its ad platform: the
+// payload of the ScheduleWriter capability (#873). A REQUEST, never an observation. EndDate is a
+// YYYY-MM-DD calendar date; the campaign runs through the end of that day, UTC. The start is never
+// changed (LinkedIn's runSchedule.start is immutable).
+type ScheduleChange struct {
+	EndDate string
+}
+
 // Campaign is one platform's campaign, subordinate to a brief. A brief drives
 // many campaigns (one per platform), discriminated by Platform and sharing
 // BriefID. The row is updated in place (not recreated) when a brief changes

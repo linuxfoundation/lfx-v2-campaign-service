@@ -2986,6 +2986,15 @@ found. `TargetingUpdateMarketingOpsInputs` names segment facets (`audienceMatchi
 before the row is loaded (403/503). A credential-decrypt failure is logged against `credentialOwnerProject` with
 `requested_by_project_id` beside it and no error text, as the bid and budget handlers log it.
 
+**End-date update (#873).** `BriefService.UpdateCampaignSchedule` (`brief_schedule.go`, backing
+`PATCH .../campaigns/{id}/schedule`) is `UpdateCampaignTargeting`'s twin without a role check (it names
+no ad-account resource; the route's `campaign_manager` rule applies, as for budget and bid): If-Match,
+a non-empty `end_date`, toggleable or `created_degraded` rows only, claim,
+`Orchestrator.WriteCampaignSchedule` (optional `ScheduleWriter`, `ErrScheduleUnsupported` → 400, op
+`write_schedule`), then `ReplaceCampaign` with the `end_date` and snapshot the adapter recorded, on a
+copy. A refusal carrying `ScheduleRefusalReason()` answers with that sentence (400 for
+`ErrScheduleRejected`, 409 for `ErrScheduleUnwritable`); unconfirmed holds the claim for the cooldown.
+
 **Ad Strength (#768, `brief_ad_strength.go`).** `GetCampaignAdStrength` loads the
 (project, brief, campaign) row and refuses any platform but Google Ads with a 400 before the
 orchestrator runs. It then calls `Orchestrator.ReadCampaignAdStrength`:
