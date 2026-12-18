@@ -452,6 +452,16 @@ func TestLinkedinActionItems_CreativeReview(t *testing.T) {
 			wantIssue: "1 ad(s) rejected by LinkedIn's review", wantPrio: model.MonitorPriorityMed, wantUnder: true},
 		{name: "serving cleanly raises nothing", status: "ACTIVE",
 			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateServing, Serving: 2}, wantUnder: true},
+		{name: "rejected beside paused names both", status: "ACTIVE",
+			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateAdsPaused, Paused: 1, Rejected: 1,
+				Creatives: []model.LinkedInCreativeStatus{rejected("1", "TEST_ADS")}},
+			wantIssue: "No ad is serving — 1 paused or draft, 1 rejected, 0 held, 0 in review — TEST_ADS", wantPrio: model.MonitorPriorityMed},
+		{name: "campaign hold with a rejected ad is MED", status: "ACTIVE",
+			review:    &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateCampaignHold, CampaignHold: 1, Rejected: 1},
+			wantIssue: "1 ad(s) rejected by LinkedIn's review", wantPrio: model.MonitorPriorityMed, wantUnder: true},
+		{name: "unknown with a rejected ad is MED", status: "ACTIVE",
+			review:    &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateUnknown, Unknown: 1, Rejected: 1},
+			wantIssue: "1 ad(s) rejected by LinkedIn's review", wantPrio: model.MonitorPriorityMed, wantUnder: true},
 		{name: "campaign hold raises nothing", status: "ACTIVE",
 			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateCampaignHold, CampaignHold: 1}, wantUnder: true},
 		{name: "unknown raises nothing", status: "ACTIVE",
@@ -469,7 +479,7 @@ func TestLinkedinActionItems_CreativeReview(t *testing.T) {
 				switch {
 				case strings.HasPrefix(it.Issue, "Underspending"):
 					gotUnder = true
-				case strings.Contains(it.Issue, "LinkedIn") || strings.Contains(it.Issue, "none of its ads"):
+				case strings.Contains(it.Issue, "LinkedIn") || strings.Contains(it.Issue, "none of its ads") || strings.HasPrefix(it.Issue, "No ad is serving"):
 					gotIssue = it.Issue
 					if it.Priority != tc.wantPrio || it.CampaignID != "c1" {
 						t.Errorf("item = %+v, want priority %s on c1", it, tc.wantPrio)

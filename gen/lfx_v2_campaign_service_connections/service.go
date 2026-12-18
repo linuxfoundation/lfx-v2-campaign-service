@@ -1333,7 +1333,8 @@ type AccountMonitorCampaign struct {
 	// exactly when creative_count is present and above 0; ABSENT otherwise (not
 	// read, never "serving"). An ACTIVE campaign whose serving_state is
 	// all_rejected or ads_held raises a HIGH action item (MED when every ad is
-	// only in review), ads_paused a MED one, and a serving campaign with rejected
+	// only in review), ads_paused a MED one (naming any rejected, held or
+	// in-review ads beside the paused ones), and any other campaign with rejected
 	// ads a MED one.
 	CreativeReview *LinkedinCreativeReview
 	// LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics
@@ -2771,13 +2772,13 @@ type LinkedinCreativeStatus struct {
 	// The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
 	CreativeID string
 	// Why the creative is not serving, first that applies: rejected (LinkedIn's
-	// review rejected it), in_review (review PENDING or NEEDS_REVIEW, or the
-	// UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD,
+	// review rejected it), paused (the advertiser stopped it: the STOPPED hold, or
+	// intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW,
+	// or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD,
 	// PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD,
-	// JOB_POSTING_INVALID), paused (the advertiser stopped it: the STOPPED hold,
-	// or intendedStatus PAUSED or DRAFT), campaign_hold (only its campaign,
-	// campaign group or account holds it), unknown (isServing absent, or false
-	// with no reason this service can read).
+	// JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or
+	// account holds it), unknown (isServing absent, or false with no reason this
+	// service can read).
 	State string
 	// review.status mapped to lower case; other for a value this service does not
 	// know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a

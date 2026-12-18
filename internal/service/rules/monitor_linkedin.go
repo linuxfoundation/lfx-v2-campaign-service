@@ -313,11 +313,13 @@ const linkedinMaxReasonsInIssue = 5
 //   - all_rejected: HIGH, every ad was rejected by LinkedIn's review, with the reasons.
 //   - ads_held with any rejected or held ad: HIGH, LinkedIn holds every ad.
 //   - ads_held with every ad in review: MED, nothing to fix yet but the campaign is not serving.
-//   - ads_paused: MED, the campaign is ACTIVE but none of its ads is.
-//   - serving with some ads rejected: MED, the rejected ones, with the reasons.
+//   - ads_paused: MED, the campaign is ACTIVE but none of its ads is; it names any rejected, held
+//     or in-review ads beside the paused ones, so a rejected ad is not hidden behind the pause.
+//   - any other state with some ads rejected (serving, campaign_hold, unknown): MED, the rejected
+//     ones, with the reasons.
 //
-// campaign_hold and unknown raise nothing: a campaign-level hold (budget, dates) is the pacing
-// rules' to report, and an unknown read is not evidence of anything.
+// Otherwise campaign_hold and unknown raise nothing: a campaign-level hold (budget, dates) is the
+// pacing rules' to report, and an unknown read is not evidence of anything.
 func linkedinCreativeReviewItem(m model.AccountCampaignMetrics) (*model.AccountMonitorActionItem, bool) {
 	rv := m.CreativeReview
 	if m.Status != "ACTIVE" || rv == nil {
@@ -342,15 +344,20 @@ func linkedinCreativeReviewItem(m model.AccountCampaignMetrics) (*model.AccountM
 			fmt.Sprintf("No ad is serving — LinkedIn holds every ad (%d rejected, %d held, %d in review)", rv.Rejected, rv.Held, rv.InReview)+linkedinRejectionReasonsSuffix(rv),
 			fixRejected+"; for a held ad, fix its lead form, post or media"), true
 	case model.LinkedInServingStateAdsPaused:
-		return item(model.MonitorPriorityMed,
-			"Campaign is ACTIVE but none of its ads is — every ad is paused, a draft or archived",
-			"Activate an ad in LinkedIn Campaign Manager, or pause the campaign"), true
-	case model.LinkedInServingStateServing:
-		if rv.Rejected > 0 {
+		if rv.Rejected+rv.Held+rv.InReview == 0 {
 			return item(model.MonitorPriorityMed,
-				fmt.Sprintf("%d ad(s) rejected by LinkedIn's review", rv.Rejected)+linkedinRejectionReasonsSuffix(rv),
-				fixRejected), false
+				"Campaign is ACTIVE but none of its ads is — every ad is paused, a draft or archived",
+				"Activate an ad in LinkedIn Campaign Manager, or pause the campaign"), true
 		}
+		return item(model.MonitorPriorityMed,
+			fmt.Sprintf("No ad is serving — %d paused or draft, %d rejected, %d held, %d in review", rv.Paused, rv.Rejected, rv.Held, rv.InReview)+linkedinRejectionReasonsSuffix(rv),
+			"Activate a paused ad in LinkedIn Campaign Manager, or pause the campaign; "+fixRejected), true
+	}
+	// Serving, a campaign-level hold or an unknown read: rejected ads are still worth fixing.
+	if rv.Rejected > 0 {
+		return item(model.MonitorPriorityMed,
+			fmt.Sprintf("%d ad(s) rejected by LinkedIn's review", rv.Rejected)+linkedinRejectionReasonsSuffix(rv),
+			fixRejected), false
 	}
 	return nil, false
 }

@@ -1269,7 +1269,7 @@ var HubSpotConnection = Type("hubspot-connection", func() {
 // (#874): stable fields this service derives, each beside the raw Creatives API value it came from.
 var LinkedInCreativeStatus = Type("linkedin-creative-status", func() {
 	Attribute("creative_id", String, "The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).", func() { Example("120560935") })
-	Attribute("state", String, "Why the creative is not serving, first that applies: rejected (LinkedIn's review rejected it), in_review (review PENDING or NEEDS_REVIEW, or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD, PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID), paused (the advertiser stopped it: the STOPPED hold, or intendedStatus PAUSED or DRAFT), campaign_hold (only its campaign, campaign group or account holds it), unknown (isServing absent, or false with no reason this service can read).", func() {
+	Attribute("state", String, "Why the creative is not serving, first that applies: rejected (LinkedIn's review rejected it), paused (the advertiser stopped it: the STOPPED hold, or intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW, or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD, PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or account holds it), unknown (isServing absent, or false with no reason this service can read).", func() {
 		Enum("rejected", "in_review", "held", "paused", "campaign_hold", "unknown")
 		Example("rejected")
 	})
@@ -1351,7 +1351,7 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 		Minimum(0)
 		Example(3)
 	})
-	Attribute("creative_review", LinkedInCreativeReview, "LinkedIn Ads only (#874): whether the campaign's creatives are serving, and why not — LinkedIn's review status, rejection reasons and serving holds, read from the same creatives finder response as creative_count. Present exactly when creative_count is present and above 0; ABSENT otherwise (not read, never \"serving\"). An ACTIVE campaign whose serving_state is all_rejected or ads_held raises a HIGH action item (MED when every ad is only in review), ads_paused a MED one, and a serving campaign with rejected ads a MED one.")
+	Attribute("creative_review", LinkedInCreativeReview, "LinkedIn Ads only (#874): whether the campaign's creatives are serving, and why not — LinkedIn's review status, rejection reasons and serving holds, read from the same creatives finder response as creative_count. Present exactly when creative_count is present and above 0; ABSENT otherwise (not read, never \"serving\"). An ACTIVE campaign whose serving_state is all_rejected or ads_held raises a HIGH action item (MED when every ad is only in review), ads_paused a MED one (naming any rejected, held or in-review ads beside the paused ones), and any other campaign with rejected ads a MED one.")
 	Attribute("leads", Int64, "LinkedIn Ads only: lead gen form submissions over the window (Ad Analytics oneClickLeads, #820). ABSENT when LinkedIn did not report the metric for the campaign, including a campaign with no activity in the window — not a measured 0.", func() {
 		Minimum(0)
 		Example(14)

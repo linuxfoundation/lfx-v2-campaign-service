@@ -107,11 +107,12 @@ type FlightRange struct {
 // the per-state counts of LinkedInCreativeReview use. A creative's state is the first that applies:
 //   - serving: isServing is true.
 //   - rejected: LinkedIn's review rejected it (review.status REJECTED, or the REJECTED hold).
+//   - paused: the advertiser stopped it (the STOPPED hold, or intendedStatus PAUSED or DRAFT); it
+//     would not serve once a review or hold below cleared either.
 //   - in_review: LinkedIn has not finished with it (review.status PENDING or NEEDS_REVIEW, or the
 //     UNDER_REVIEW or PROCESSING hold).
 //   - held: LinkedIn holds it for a reason of its own (PROCESSING_FAILED, FORM_HOLD,
 //     REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID).
-//   - paused: the advertiser stopped it (the STOPPED hold, or intendedStatus PAUSED or DRAFT).
 //   - campaign_hold: only its campaign, campaign group or account holds it (a budget reached, a
 //     date, an audience too small, an account hold).
 //   - archived: intendedStatus ARCHIVED, CANCELED, PENDING_DELETION or REMOVED; it is out of the

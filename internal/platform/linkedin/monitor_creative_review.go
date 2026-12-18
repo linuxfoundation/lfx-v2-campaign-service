@@ -158,12 +158,14 @@ func creativeState(st model.LinkedInCreativeStatus) string {
 	switch {
 	case st.ReviewStatusRaw == "REJECTED" || holds[model.LinkedInCreativeRejected]:
 		return model.LinkedInCreativeRejected
+	// Paused ahead of in review and held: an ad its advertiser stopped will not serve when
+	// LinkedIn's review or hold clears, so activating it is the first thing to do.
+	case holds[model.LinkedInCreativePaused] || st.IntendedStatus == "PAUSED" || st.IntendedStatus == "DRAFT":
+		return model.LinkedInCreativePaused
 	case st.ReviewStatusRaw == "PENDING" || st.ReviewStatusRaw == "NEEDS_REVIEW" || holds[model.LinkedInCreativeInReview]:
 		return model.LinkedInCreativeInReview
 	case holds[model.LinkedInCreativeHeld]:
 		return model.LinkedInCreativeHeld
-	case holds[model.LinkedInCreativePaused] || st.IntendedStatus == "PAUSED" || st.IntendedStatus == "DRAFT":
-		return model.LinkedInCreativePaused
 	case holds[model.LinkedInCreativeCampaignHold]:
 		return model.LinkedInCreativeCampaignHold
 	}

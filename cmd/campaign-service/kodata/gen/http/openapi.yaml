@@ -27130,7 +27130,7 @@ definitions:
                     - CAMPAIGN_STOPPED
             state:
                 type: string
-                description: 'Why the creative is not serving, first that applies: rejected (LinkedIn''s review rejected it), in_review (review PENDING or NEEDS_REVIEW, or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD, PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID), paused (the advertiser stopped it: the STOPPED hold, or intendedStatus PAUSED or DRAFT), campaign_hold (only its campaign, campaign group or account holds it), unknown (isServing absent, or false with no reason this service can read).'
+                description: 'Why the creative is not serving, first that applies: rejected (LinkedIn''s review rejected it), paused (the advertiser stopped it: the STOPPED hold, or intendedStatus PAUSED or DRAFT), in_review (review PENDING or NEEDS_REVIEW, or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD, PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID), campaign_hold (only its campaign, campaign group or account holds it), unknown (isServing absent, or false with no reason this service can read).'
                 example: rejected
                 enum:
                     - rejected
