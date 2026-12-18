@@ -43,6 +43,10 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		{"typographic symbols", d, "Linux® and Kubernetes™ talks, 20°C in May.", ""},
 		{"dash", d, "Three days -- talks, workshops and more.", ""},
 		{"non-cased script", h, "オープンソースサミット日本", ""},
+		{"C++ is a name", d, "Talks on Rust, Go and C++.", ""},
+		{"listed LF project in capitals", h, "SPIFFE and SPIRE deep dive", ""},
+		{"listed sponsor in capitals", d, "Sponsored by NVIDIA.", ""},
+		{"zero-width joiner in Devanagari", d, "क्‍ष", ""},
 
 		// 1. Emoji and unsupported characters — every field, the business name included.
 		{"emoji headline", h, "Join us 🚀", "emoji"},
@@ -61,6 +65,7 @@ func TestDisplayCopyPolicyViolation(t *testing.T) {
 		// 3. Bullets and asterisk-wrapped emphasis.
 		{"bullet", d, "Talks • Workshops • Parties", "bullet"},
 		{"triangle bullet", d, "► Register today", "bullet"},
+		{"dingbat arrow is an emoji", d, "➤ Register today", "emoji"},
 		{"asterisk emphasis", d, "Get your *free* ticket", "asterisks"},
 
 		// 4. The same mark repeated consecutively.

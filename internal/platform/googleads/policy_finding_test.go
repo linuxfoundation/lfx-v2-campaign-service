@@ -5,6 +5,7 @@ package googleads
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -39,7 +40,7 @@ func TestParsePolicyFindings(t *testing.T) {
 		want string
 	}{
 		{"policy finding names the headline and topic", policyFindingBody, "Google Ads policy refused headline 2 [EXCLAMATION_MARK]"},
-		{"policy violation names the long headline and policy", policyViolationBody, "Google Ads policy refused long headline [capitalization, Capitalization]"},
+		{"policy violation names the long headline and policy", policyViolationBody, "Google Ads policy refused long headline [capitalization]"},
 		{"a non-policy error is no finding", `{"error":{"details":[{"@type":"x.GoogleAdsFailure","errors":[{"errorCode":{"fieldError":"REQUIRED"}}]}]}}`, ""},
 		{"an unparseable body is no finding", `{"error":`, ""},
 		{
@@ -110,5 +111,21 @@ func TestCreateDisplayCampaign_PolicyRefusalNamesTheFieldAndTopic(t *testing.T) 
 	}
 	if r, ok := domain.UpstreamReason(err); !ok || !strings.Contains(r, "headline 2 [EXCLAMATION_MARK]") {
 		t.Errorf("domain.UpstreamReason = %q, %v; the operator message needs it", r, ok)
+	}
+}
+
+// A refusal of every asset must still be named: domain.UpstreamReason drops an over-long
+// reason whole, so policyReason stops early and counts the rest.
+func TestPolicyReason_StaysInsideTheDomainShape(t *testing.T) {
+	findings := make([]policyFinding, maxPolicyFindings)
+	for i := range findings {
+		findings[i] = policyFinding{Field: fmt.Sprintf("headline %d", i+1), Topics: []string{"DESTINATION_NOT_WORKING", "Destination mismatch policy"}}
+	}
+	got := policyReason(findings)
+	if !strings.HasPrefix(got, "Google Ads policy refused headline 1 [") || !strings.Contains(got, " more") {
+		t.Errorf("reason = %q, want the first findings named and the rest counted", got)
+	}
+	if r, ok := domain.UpstreamReason(&apiError{StatusCode: 400, PolicyFindings: findings}); !ok || r != got {
+		t.Errorf("domain.UpstreamReason = %q, %v; an over-long reason is dropped whole", r, ok)
 	}
 }

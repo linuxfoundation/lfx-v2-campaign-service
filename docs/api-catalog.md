@@ -3913,6 +3913,22 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
                                   before any write. Over-long copy is REFUSED, not
                                   truncated.
 
+                                  Google's EDITORIAL rules are refused before the budget mutate too
+                                  (#833), because Google enforces them only at the ad, the last
+                                  mutate: no emoji or half-width katakana in any field; no `!` in a
+                                  headline or the long headline (a description may carry one); no
+                                  bullets or `*word*` emphasis; no punctuation or symbol repeated
+                                  back to back (`!!`, `??`, `$$`), and no `..` or `....` (`...` is
+                                  fine); no letters separated by periods (`F.L.O.W.E.R.S`); no
+                                  all-caps word of six letters or more (AGNTCY, CAMARA, CHAOSS,
+                                  NVIDIA and SPIFFE excepted),
+                                  no line written entirely in capitals, and no alternating case
+                                  (`FlOwErS`). `businessName` gets only the character rule. The
+                                  refusal names the field, e.g. "headline 2". If Google still
+                                  refuses the ad on policy, the job result names the field and
+                                  Google's policy topic: "Google Ads policy refused headline 2
+                                  [TOPIC]".
+
                                   The ad group (every `displayAdGroups[]` entry included) is type
                                   `DISPLAY_STANDARD` and is created PAUSED, as every channel's ad group
                                   is (#535); the AD is created PAUSED, as is the campaign, and the

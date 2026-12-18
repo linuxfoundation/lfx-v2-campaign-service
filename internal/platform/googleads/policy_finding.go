@@ -33,6 +33,10 @@ import (
 // twelve, so a real ad never reaches it.
 const maxPolicyFindings = 12
 
+// maxPolicyReasonChars bounds policyReason below domain's 600-character reason shape, leaving
+// room for the "; and N more" tail.
+const maxPolicyReasonChars = 560
+
 // policyTopicShape is what a topic or policy name must look like to be kept: Google's topics
 // are enum-like identifiers ("DESTINATION_NOT_WORKING") and its external names short words
 // ("Unacceptable spacing"). Anything else — a URL, quotes, a sentence with punctuation — is
@@ -110,8 +114,10 @@ func parsePolicyFindings(body []byte) []policyFinding {
 				if !policyTopicShape.MatchString(t) {
 					return
 				}
+				// Case-insensitive: a POLICY_ERROR names its policy twice, as key.policyName
+				// ("capitalization") and externalPolicyName ("Capitalization").
 				for _, have := range topics {
-					if have == t {
+					if strings.EqualFold(have, t) {
 						return
 					}
 				}
@@ -200,18 +206,32 @@ func numbered(label string, index *int) string {
 // policyReason renders findings as one line for UpstreamReason and the ad-creation error:
 // "Google Ads policy refused headline 2 [EXCLAMATION]; description 1 [CAPITALIZATION]". A
 // finding Google gave no usable topic for is still named, so the operator knows which copy
-// to change. Returns "" for no findings.
+// to change. Bounded by maxPolicyReasonChars. Returns "" for no findings.
+//
+// It applies to EVERY Google Ads refusal carrying a policy finding, not only Display's ad:
+// apiError.UpstreamReason is client-wide, so a Search or Performance Max policy refusal is
+// named the same way.
 func policyReason(findings []policyFinding) string {
 	if len(findings) == 0 {
 		return ""
 	}
-	parts := make([]string, 0, len(findings))
-	for _, f := range findings {
+	const prefix = "Google Ads policy refused "
+	out := prefix
+	for i, f := range findings {
 		p := f.Field
 		if len(f.Topics) > 0 {
 			p += " [" + strings.Join(f.Topics, ", ") + "]"
 		}
-		parts = append(parts, p)
+		if i > 0 {
+			p = "; " + p
+		}
+		// domain.UpstreamReason drops a reason over its 600-character shape WHOLE, so a
+		// refusal of every asset would otherwise name none of them. Stop early and count the
+		// rest instead.
+		if len(out)+len(p) > maxPolicyReasonChars {
+			return out + fmt.Sprintf("; and %d more", len(findings)-i)
+		}
+		out += p
 	}
-	return "Google Ads policy refused " + strings.Join(parts, "; ")
+	return out
 }

@@ -61,12 +61,16 @@ const (
 const minAllCapsWordLetters = 6
 
 // allCapsAcronyms are the six-letter-or-longer all-capitals words that are names, not
-// shouting. Google allows brand names in their own capitalisation only after a review
-// request, so this list is short on purpose: only names this service's briefs are known to
-// carry. Compared upper-case.
+// shouting: LF projects and sponsors officially written in capitals. Google allows brand
+// names in their own capitalisation, so a name missing from this list is a FALSE refusal —
+// the cost this file exists to avoid. Add a name here (and a pass row in the table test, which
+// self-serve mirrors) as soon as a brief needs it. Compared upper-case.
 var allCapsAcronyms = map[string]bool{
-	"CHAOSS": true,
 	"AGNTCY": true,
+	"CAMARA": true,
+	"CHAOSS": true,
+	"NVIDIA": true,
+	"SPIFFE": true,
 }
 
 // minAllCapsTextLetters is how many letters an ENTIRELY upper-case line must carry before it
@@ -85,16 +89,18 @@ var asteriskWrapped = regexp.MustCompile(`\*[^\s*](?:[^*]*[^\s*])?\*`)
 var letterDots = regexp.MustCompile(`(?:^|[^\p{L}.])(?:\p{L}\.){3,}\p{L}(?:\.|$|[^\p{L}])`)
 
 // repeatablePunctuation is the punctuation and symbols refused when the same one appears
-// twice in a row ("flowers!!", "??", "$$"). Absent on purpose: '-' ("--" is a dash), '/'
-// (paths), ':' and '.' — the period is handled on its own because "..." is an ellipsis.
-const repeatablePunctuation = "!?*@#$%&+=~^|_<>,;！？"
+// twice in a row ("flowers!!", "??", "$$"). Absent on purpose: '-' ("--" is a dash), '+'
+// ("C++", "Notepad++" are names), '/' (paths), ':' and '.' — the period is handled on its own
+// because "..." is an ellipsis.
+const repeatablePunctuation = "!?*@#$%&=~^|_<>,;！？"
 
 // bulletRunes are bullet glyphs. Google refuses bullet points in ad text; the middle dot
-// U+00B7 is left out because it is an ordinary separator ("Amsterdam · March 2026").
+// U+00B7 is left out because it is an ordinary separator ("Amsterdam · March 2026"). Dingbat
+// arrows such as ➤ and ➢ are not listed: they sit in the emoji ranges and are refused there.
 var bulletRunes = map[rune]bool{
 	'•': true, '‣': true, '⁃': true, '∙': true,
 	'▪': true, '▫': true, '●': true, '○': true, '◦': true,
-	'►': true, '▸': true, '▹': true, '▶': true, '➤': true, '➢': true,
+	'►': true, '▸': true, '▹': true, '▶': true,
 }
 
 // DisplayCopyPolicyViolation reports the Google Ads editorial rule that text breaks in the
@@ -160,8 +166,9 @@ func firstUnsupportedRune(s string) (rune, bool) {
 
 // isEmojiRune reports whether r is an emoji or one of the code points that only ever appear
 // inside one: the pictograph blocks, the dingbat and miscellaneous-symbol blocks emoji were
-// drawn from, the regional indicators of a flag, the emoji variation selector, the zero-width
-// joiner that builds a sequence, and the keycap mark. Ordinary typographic symbols — ©, ®,
+// drawn from, the regional indicators of a flag, the emoji variation selector and the keycap
+// mark. The zero-width joiner is NOT listed: Devanagari, Malayalam and Persian text use it
+// too, and an emoji sequence it joins is refused on its pictographs anyway. Ordinary typographic symbols — ©, ®,
 // ™, °, €, the arrows block — are not in these ranges and pass.
 func isEmojiRune(r rune) bool {
 	switch {
@@ -175,7 +182,7 @@ func isEmojiRune(r rune) bool {
 		return true
 	case r == 0x3030, r == 0x303D, r == 0x3297, r == 0x3299:
 		return true
-	case r == 0xFE0F, r == 0x200D, r == 0x20E3:
+	case r == 0xFE0F, r == 0x20E3:
 		return true
 	}
 	return false

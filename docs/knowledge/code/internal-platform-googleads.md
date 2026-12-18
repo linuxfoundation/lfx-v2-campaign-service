@@ -3762,7 +3762,8 @@ policy pages document: emoji and half-width katakana (every field); an exclamati
 headline or the long headline (descriptions may carry one); bullet glyphs and
 asterisk-wrapped words; the same punctuation or symbol twice in a row, or two or four-plus
 periods (`...` is an ellipsis); letters separated by periods (`F.L.O.W.E.R.S`); and gimmicky
-capitals — an all-capitals word of six letters or more that is not a listed acronym, a whole
+capitals — an all-capitals word of six letters or more that is not a listed name (AGNTCY,
+CAMARA, CHAOSS, NVIDIA, SPIFFE; a missing name is a false refusal, so add it with a pass row), a whole
 line in capitals, or alternating case. The business name gets only the character rule,
 because Google lets brand names keep their own punctuation and capitals. Each rule cites its
 Google page in the file comment; the headline exclamation rule is the one the current
@@ -3777,7 +3778,9 @@ consolidated pages do not restate, so it is the first a validateOnly probe shoul
 `trigger` / `violatingText` echo of the copy never is. `apiError.UpstreamReason` renders them
 ("Google Ads policy refused headline 2 [TOPIC]"), `createDisplayAd`'s error carries the same
 phrase, and `service.DispatchFailureMessage` appends the reason to the
-`campaign_created_setup_incomplete` sentence. A retry that adds the ad to the existing ad
+`campaign_created_setup_incomplete` sentence. `UpstreamReason` is client-wide, so a policy
+refusal on any Google Ads channel is named the same way; `policyReason` stops before
+`domain.UpstreamReason`'s 600-character shape and counts the rest ("; and N more"). A retry that adds the ad to the existing ad
 group instead of leaving the slot stuck is a follow-up, #839.
 
 

@@ -74,10 +74,11 @@ func DispatchFailureMessage(p model.Provider, derr error, preCreate bool) string
 				// text says the resources MAY exist. The campaign's existence is proven by
 				// the returned id; the state of its setup is not.
 				//
-			// When the platform named WHY a step was refused (#833: Google's policy refusal of
-			// the Display ad's copy, "headline 2 [TOPIC]"), that reason follows the sentence —
-			// field names and topic identifiers only, shape-checked by domain.UpstreamReason.
-			return fmt.Sprintf("%s created the campaign but could not confirm its setup finished; it may be partly configured and not ready to run — verify on the platform before retrying%s", p, upstreamReasonSuffix(derr))
+				// When the platform named WHY a step was refused (#833: a Google Ads policy
+				// refusal, such as of a Display ad's copy, "headline 2 [TOPIC]"), that reason
+				// follows the sentence —
+				// field names and topic identifiers only, shape-checked by domain.UpstreamReason.
+				return fmt.Sprintf("%s created the campaign but could not confirm its setup finished; it may be partly configured and not ready to run — verify on the platform before retrying%s", p, upstreamReasonSuffix(derr))
 			case domain.CreateOutcomeUnconfirmed:
 				// Deliberately no sentence of its own: this token means exactly what the
 				// status/unconfirmed wording below already says, and a second copy here

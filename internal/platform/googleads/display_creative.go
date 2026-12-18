@@ -250,19 +250,19 @@ func validateDisplayCreative(kind string, in CampaignInput) (displayCreativePlan
 	}
 	plan.businessName = name
 
-	// Google's editorial rules, checked last so a length or count refusal — the cheaper
-	// fix — is reported first. Google enforces them at adGroupAds:mutate, after the
-	// campaign and ad group already exist, so here is the only place they cost nothing
-	// (#833).
-	if err := checkDisplayCopyPolicy(plan); err != nil {
-		return displayCreativePlan{}, err
-	}
-
 	cta, err := resolveCallToActionText("Display", displayCallToActions, d.CallToActionText)
 	if err != nil {
 		return displayCreativePlan{}, err
 	}
 	plan.callToActionText = cta
+
+	// Google's editorial rules, checked last so a length, count or call-to-action refusal —
+	// the cheaper fix — is reported first. Google enforces them at adGroupAds:mutate, after
+	// the campaign and ad group already exist, so here is the only place they cost nothing
+	// (#833).
+	if err := checkDisplayCopyPolicy(plan); err != nil {
+		return displayCreativePlan{}, err
+	}
 
 	return plan, nil
 }
@@ -459,7 +459,7 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 		var ae *apiError
 		if errors.As(err, &ae) {
 			if why := policyReason(ae.PolicyFindings); why != "" {
-				return assetIDs, "", fmt.Errorf("google-ads display ad creation failed — %s (ad group %s and %d image asset(s) created; the campaign has no ad): %w", why, adGroupID, len(assetIDs), err)
+				return assetIDs, "", fmt.Errorf("google-ads display ad creation failed — %s (ad group %s and %d image asset(s) created; ad group %s has no ad): %w", why, adGroupID, len(assetIDs), adGroupID, err)
 			}
 		}
 		return assetIDs, "", fmt.Errorf("google-ads display ad creation failed (ad group %s and %d image asset(s) created): %w", adGroupID, len(assetIDs), err)
