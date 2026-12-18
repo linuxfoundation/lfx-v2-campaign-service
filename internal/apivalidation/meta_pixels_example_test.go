@@ -47,4 +47,6 @@ func TestMetaPixelsExampleIsAPossibleResponse(t *testing.T) {
 	if ex.PixelCount != len(ex.Pixels) {
 		t.Fatalf("example pixel_count %d, want %d", ex.PixelCount, len(ex.Pixels))
 	}
+
+	assertUniqueListExampleIDs(t, raw, "MetaPixels", "pixels")
 }

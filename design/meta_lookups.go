@@ -121,7 +121,12 @@ var MetaPixels = Type("meta-pixels", func() {
 	Attribute("account_id", String, "The Meta ad account the pixels were read from: the account a Meta create for this project uses", func() {
 		Example("act_193556282970417")
 	})
-	Attribute("pixels", ArrayOf(MetaPixel), "Every pixel of the account, sorted by name (ignoring case), then id")
+	Attribute("pixels", ArrayOf(MetaPixel), "Every pixel of the account, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "1234567890123456", "name": "LF events site", "last_fired_time": "2026-12-01T17:30:00Z"},
+			{"id": "2345678901234567", "name": "Training site"},
+		})
+	})
 	Attribute("pixel_count", Int, "How many pixels are in `pixels`", func() { Example(2) })
 	Required("account_id", "pixels", "pixel_count")
 	Example(map[string]any{

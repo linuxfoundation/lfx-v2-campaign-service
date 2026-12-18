@@ -34682,9 +34682,8 @@ components:
                         - id: "1234567890123456"
                           last_fired_time: "2026-12-01T17:30:00Z"
                           name: LF events site
-                        - id: "1234567890123456"
-                          last_fired_time: "2026-12-01T17:30:00Z"
-                          name: LF events site
+                        - id: "2345678901234567"
+                          name: Training site
             example:
                 account_id: act_193556282970417
                 pixel_count: 2
