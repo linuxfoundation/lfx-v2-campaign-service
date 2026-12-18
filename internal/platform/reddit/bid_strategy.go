@@ -5,7 +5,6 @@ package reddit
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 
@@ -75,12 +74,9 @@ func ResolveCampaignBidStrategy(objective, strategy string, amount float64) (str
 	if !slices.Contains(campaignBidStrategyObjectives, objective) {
 		return "", 0, fmt.Errorf("a target cost or cost cap is offered only with objective %s; objective %s is not one of them", strings.Join(campaignBidStrategyObjectives, ", "), domain.CallerValue(objective))
 	}
-	if math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount > redditMaxBid {
-		return "", 0, &bidAmountError{msg: "the target cost or cost cap must be a finite number greater than zero and at most " + formatBudgetAmount(redditMaxBid)}
-	}
-	micros := toMicrodollars(amount)
-	if float64(micros)/1_000_000 != amount || micros < 1 {
-		return "", 0, &bidAmountError{msg: "the target cost or cost cap " + formatBudgetAmount(amount) + " is not a whole number of micro-units; it is refused rather than rounded"}
+	micros, err := bidAmountMicros("the target cost or cost cap", amount)
+	if err != nil {
+		return "", 0, err
 	}
 	return strategy, micros, nil
 }

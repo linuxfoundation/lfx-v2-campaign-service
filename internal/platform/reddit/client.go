@@ -657,12 +657,20 @@ func ManualCPCBidSupported(objective string) bool {
 // manualBidMicros encodes a create-time manual bid in micro-units, refusing (never rounding) an
 // amount that is not a whole number of them.
 func manualBidMicros(amount float64) (int64, error) {
+	return bidAmountMicros("the manual bid", amount)
+}
+
+// bidAmountMicros applies the one amount rule every Reddit bid shares — the manual CPC bid and
+// the #880 target cost or cost cap alike — and returns the amount in micro-units: finite, above
+// zero, at most redditMaxBid, and a whole number of micro-units (refused, never rounded). label
+// names the amount in the service-authored error, e.g. "the manual bid".
+func bidAmountMicros(label string, amount float64) (int64, error) {
 	if math.IsNaN(amount) || math.IsInf(amount, 0) || amount <= 0 || amount > redditMaxBid {
-		return 0, &bidAmountError{msg: "the manual bid must be a finite number greater than zero and at most " + formatBudgetAmount(redditMaxBid)}
+		return 0, &bidAmountError{msg: label + " must be a finite number greater than zero and at most " + formatBudgetAmount(redditMaxBid)}
 	}
 	micros := toMicrodollars(amount)
 	if float64(micros)/1_000_000 != amount || micros < 1 {
-		return 0, &bidAmountError{msg: "the manual bid " + formatBudgetAmount(amount) + " is not a whole number of micro-units; it is refused rather than rounded"}
+		return 0, &bidAmountError{msg: label + " " + formatBudgetAmount(amount) + " is not a whole number of micro-units; it is refused rather than rounded"}
 	}
 	return micros, nil
 }
