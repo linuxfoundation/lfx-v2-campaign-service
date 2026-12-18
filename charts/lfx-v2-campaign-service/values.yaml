@@ -1242,6 +1242,16 @@ app:
     LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Reddit account monitor's ad review read
+    # (#858): one read-only GET /ad_accounts/{id}/ads?effective_status=
+    # REJECTED,PENDING_APPROVAL per monitor read, reported per campaign as
+    # ads_rejected, ads_pending_review and ad_rejection_reasons, with a HIGH
+    # action item for rejected ads. A read that fails leaves them absent. Set it
+    # to exactly "true" in lfx-v2-argocd once one live monitor read passes.
+    # Any value other than "true" is treated as off.
+    REDDIT_MONITOR_AD_REVIEW_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the X (Twitter) Ads ACCOUNT MONITOR
     # (/projects/{project_id}/connection-twitter-ads/account-monitor). Default
     # off for the same reason as MICROSOFT_METRICS_ENABLED above: the X account

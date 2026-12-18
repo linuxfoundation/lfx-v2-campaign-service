@@ -6,6 +6,7 @@ package rules
 import (
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -165,6 +166,18 @@ func redditActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		})
 	}
 
+	// Rejected ads (#858), from the ad review read. Only a count that was read fires it; nil is
+	// "not read". It does not replace the zero-delivery item below: the read counts rejected ads,
+	// not all of them, so it cannot tell a campaign whose every ad was rejected from one with
+	// approved ads that are not delivering for another reason (targeting, bid).
+	if m.Status == "ACTIVE" && m.AdsRejected != nil && *m.AdsRejected > 0 {
+		issue := fmt.Sprintf("%d ad(s) rejected by Reddit's review", *m.AdsRejected)
+		if len(m.AdRejectionReasons) > 0 {
+			issue += " — " + strings.Join(m.AdRejectionReasons, ", ")
+		}
+		add(model.MonitorPriorityHigh, issue,
+			"Fix the ad to meet Reddit's ad policy for the reason given, or replace it, in Reddit Ads Manager")
+	}
 	if m.Impressions == 0 && m.Clicks == 0 && m.Status == "ACTIVE" {
 		add(model.MonitorPriorityHigh,
 			fmt.Sprintf("Campaign %q has zero impressions and zero clicks — ads may not be delivering", m.Name),

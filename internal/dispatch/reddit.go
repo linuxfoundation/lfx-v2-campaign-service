@@ -1051,6 +1051,11 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 		}
 		return nil, lerr
 	}
+	// The ad review read (#858) runs only when there is a row to report it on.
+	var review map[string]reddit.AdReview
+	if len(rows) > 0 {
+		review = readRedditAdReview(ctx, client, projectID, accountID)
+	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {
 		// Conversions is left nil: this read never asks Reddit for conversions, so it has
@@ -1083,6 +1088,7 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 			FetchFailed:  r.FetchFailed,
 			FailureClass: r.FailureClass,
 		})
+		applyRedditAdReview(&out[len(out)-1], review)
 	}
 	return &model.AccountMonitorRead{Rows: out, Currency: currency, Window: &window}, nil
 }

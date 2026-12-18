@@ -186,6 +186,18 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 		n := *m.LeadFormOpens
 		c.LeadFormOpens = &n
 	}
+	// Reddit only, absent rather than 0 when not read (#858).
+	if m.AdsRejected != nil {
+		n := *m.AdsRejected
+		c.AdsRejected = &n
+	}
+	if m.AdsPendingReview != nil {
+		n := *m.AdsPendingReview
+		c.AdsPendingReview = &n
+	}
+	if len(m.AdRejectionReasons) > 0 {
+		c.AdRejectionReasons = append([]string(nil), m.AdRejectionReasons...)
+	}
 	// #814/#817/#818: Google Ads only, each absent when not read.
 	c.ConversionValue = copyFloatPtr(m.ConversionValue)
 	c.SearchImpressionShare = copyFloatPtr(m.SearchImpressionShare)

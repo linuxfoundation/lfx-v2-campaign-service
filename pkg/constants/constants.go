@@ -110,6 +110,14 @@ const (
 	// breakdowns added — more of the same unexercised contract.
 	EnvRedditMetricsEnabled = "REDDIT_METRICS_ENABLED"
 
+	// EnvRedditMonitorAdReviewEnabled opts a deployment IN to the Reddit account monitor's ad
+	// review read (#858): one GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL
+	// per monitor read, reported per campaign as ads_rejected, ads_pending_review and
+	// ad_rejection_reasons, with a HIGH action item for rejected ads. Only the exact value "true"
+	// enables it; anything else leaves those fields absent. Off by default: the ad list has not
+	// been read against a live account.
+	EnvRedditMonitorAdReviewEnabled = "REDDIT_MONITOR_AD_REVIEW_ENABLED"
+
 	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
 	// read (#857): for a campaign created with the conversions objective, the report also requests
 	// CONVERSION_<EVENT>_CLICKS for the event the create recorded on the campaign's result

@@ -1335,6 +1335,20 @@ type AccountMonitorCampaign struct {
 	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
 	LeadFormOpens *int64
+	// Reddit Ads only: how many of the campaign's ads Reddit's review rejected (ad
+	// effective_status REJECTED, #858). Read only where the deployment enables the
+	// ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not
+	// read or the read failed, never a measured 0.
+	AdsRejected *int
+	// Reddit Ads only: how many of the campaign's ads Reddit's review still holds
+	// (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as
+	// ads_rejected.
+	AdsPendingReview *int
+	// Reddit Ads only: the distinct rejection_reason values of the campaign's
+	// rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is
+	// not an upper-case enum token is reported as OTHER. ABSENT when there are
+	// none or the read did not run.
+	AdRejectionReasons []string
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a

@@ -15264,6 +15264,26 @@ definitions:
         title: AccountMonitorCampaign
         type: object
         properties:
+            ad_rejection_reasons:
+                type: array
+                items:
+                    type: string
+                    example: Vero aut dolorem.
+                description: 'Reddit Ads only: the distinct rejection_reason values of the campaign''s rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is not an upper-case enum token is reported as OTHER. ABSENT when there are none or the read did not run.'
+                example:
+                    - BROKEN_URL
+            ads_pending_review:
+                type: integer
+                description: 'Reddit Ads only: how many of the campaign''s ads Reddit''s review still holds (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as ads_rejected.'
+                example: 2
+                format: int64
+                minimum: 0
+            ads_rejected:
+                type: integer
+                description: 'Reddit Ads only: how many of the campaign''s ads Reddit''s review rejected (ad effective_status REJECTED, #858). Read only where the deployment enables the ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.'
+                example: 1
+                format: int64
+                minimum: 0
             budget_day:
                 type: number
                 description: Daily budget in the account's currency, 0 when the campaign has none (e.g. a LinkedIn/Meta campaign funded by total_budget instead).
