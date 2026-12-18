@@ -75,6 +75,9 @@ func TestReadAdReview_RefusesAnUntrustedListing(t *testing.T) {
 		"no campaign id":    `{"data":[{"id":"a1","effective_status":"REJECTED"}]}`,
 		"no ad id":          `{"data":[{"campaign_id":"c1","effective_status":"REJECTED"}]}`,
 		"the same ad twice": `{"data":[{"id":"a1","campaign_id":"c1","effective_status":"REJECTED"},{"id":"a1","campaign_id":"c1","effective_status":"REJECTED"}]}`,
+		"no status":         `{"data":[{"id":"a1","campaign_id":"c1"}]}`,
+		"a null status":     `{"data":[{"id":"a1","campaign_id":"c1","effective_status":null}]}`,
+		"an empty status":   `{"data":[{"id":"a1","campaign_id":"c1","effective_status":""}]}`,
 		"a bad campaign id": `{"data":[{"id":"a1","campaign_id":"c/1","effective_status":"REJECTED"}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {

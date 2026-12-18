@@ -774,8 +774,8 @@ See [internal/platform/reddit](../../../internal/platform/reddit).
 schema (`components_schema_ad`) has `effective_status` (`PENDING_APPROVAL`, `REJECTED` among
 others) and `rejection_reason` (an enum, e.g. `BROKEN_URL`). A campaign absent from the map has none,
 so only a complete listing is returned: a page with a repeated JSON key (`identityjson.Check` on the
-raw body, before decoding), a missing, null or non-array `data`, an ad without an id or a valid
-campaign id, or an ad listed twice fails the read. An ad in another status (a filter Reddit did not
+raw body, before decoding), a missing, null or non-array `data`, an ad without an id, a valid
+campaign id or an `effective_status`, or an ad listed twice fails the read. An ad in another status (a filter Reddit did not
 apply) is skipped. Reasons are deduplicated, sorted and capped at `MaxAdRejectionReasons`; one that
 is not an upper-case enum token is reported as `OTHER`, since it reaches the monitor view.
 

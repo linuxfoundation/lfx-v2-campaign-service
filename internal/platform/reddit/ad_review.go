@@ -61,7 +61,7 @@ type adReviewElement struct {
 // campaign list) and groups them by campaign. A campaign with no such ad is absent from the map:
 // the caller reads absence as a measured zero, so only a complete, trusted listing is returned.
 // A page with a repeated JSON key, a missing, null or non-array `data`, an ad without a campaign id
-// or id, or an ad listed twice fails the read; an ad in any other effective_status (a filter Reddit did not apply) is skipped, not
+// or id or with a missing, null or empty effective_status, or an ad listed twice fails the read; an ad in any other effective_status (a filter Reddit did not apply) is skipped, not
 // counted.
 func (c *Client) ReadAdReview(ctx context.Context, accountID string) (map[string]AdReview, error) {
 	if err := ValidateAccountID(accountID); err != nil {
@@ -97,8 +97,10 @@ func (c *Client) ReadAdReview(ctx context.Context, accountID string) (map[string
 				return fmt.Errorf("page %d: ad list returned the same ad twice", page)
 			}
 			seen[ad.ID] = struct{}{}
-			if ad.EffectiveStatus == nil {
-				continue
+			// An ad whose status is missing, null or empty has an unknown review state: skipping it
+			// could publish a measured zero for a campaign whose ad is in fact rejected.
+			if ad.EffectiveStatus == nil || *ad.EffectiveStatus == "" {
+				return fmt.Errorf("page %d: ad %d has no effective_status", page, i)
 			}
 			r := out[ad.CampaignID]
 			switch *ad.EffectiveStatus {
