@@ -249,6 +249,38 @@ func TestReddit_SearchTargeting_CountryListingIsCachedPerCountry(t *testing.T) {
 	}
 }
 
+// The listing cache sits after credential resolution: once a project with a working credential
+// has warmed it, a project whose credential cannot be resolved is still refused with the
+// resolver's error, and nothing is read from the cache or Reddit on its behalf.
+func TestReddit_SearchTargeting_CachedListingStillNeedsACredential(t *testing.T) {
+	t.Setenv(constants.EnvRedditTargetingLookupEnabled, "true")
+	f := newRedditTargetingFixture(t, func(string) string {
+		return `{"data":[{"id":"US","name":"United States"},{"id":"US-VA","name":"Virginia"}]}`
+	})
+	q := model.RedditTargetingQuery{Kind: "location", Country: sp("US")}
+	if _, _, err := f.d.SearchRedditTargeting(context.Background(), "cncf", model.ProviderRedditAds, q); err != nil {
+		t.Fatalf("warming search: %v", err)
+	}
+	if _, ok := f.d.geolocationListingCache().get("US"); !ok {
+		t.Fatal("the warming search did not cache the listing")
+	}
+	warmed := len(f.seen())
+
+	boom := errors.New("connection store unavailable")
+	f.d.creds = newCredsSource(fakeConnReader{err: boom}, identityEncryptor{})
+	rec := &upstreamRecords{}
+	res, called, err := f.d.SearchRedditTargeting(rec.ctx(context.Background()), "other-project", model.ProviderRedditAds, q)
+	if res != nil || called || !errors.Is(err, boom) {
+		t.Fatalf("(%v, %v, %v), want the resolver's error and no result", res, called, err)
+	}
+	if n := len(f.seen()); n != warmed {
+		t.Fatalf("%d Reddit request(s) after the refusal, want none", n-warmed)
+	}
+	if errs := rec.get(); len(errs) != 0 {
+		t.Fatalf("recorded %v for a refused search, want nothing", errs)
+	}
+}
+
 // A cached listing hands each search its own copy: a caller that changes the rows it got changes
 // neither the cache nor another search's answer.
 func TestRedditTaxonomyCache_ListingIsCopied(t *testing.T) {
