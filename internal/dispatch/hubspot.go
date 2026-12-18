@@ -759,7 +759,7 @@ func (d *HubSpotDispatcher) Dispatch(ctx context.Context, brief *model.CampaignB
 	// A hero that could not be re-hosted leaves the draft without a hero section. That stays
 	// non-fatal, but it must not stay SILENT: the operator sees a clean "draft created" and only
 	// finds the missing banner after opening the draft. The warning travels in the Result blob
-	// to the job-poll response (see hubspotWarningsFromResult in internal/service).
+	// to the job-poll response (see platformWarningsFromResult in internal/service).
 	var warnings []string
 	if heroWarning != "" {
 		warnings = append(warnings, heroWarning)

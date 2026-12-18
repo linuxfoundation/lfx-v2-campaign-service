@@ -13,6 +13,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 )
 
 // #812: a Display or Demand Gen campaign with no location targeting spends wherever the ad
@@ -317,6 +318,14 @@ func TestGoogleAds_UntargetedDisplayCreateWarnsInItsSteps(t *testing.T) {
 			}
 			if got := strings.Contains(string(camp.Result), "no location or proximity targeting"); got != tc.want {
 				t.Errorf("warning step present = %v, want %v; result %s", got, tc.want, camp.Result)
+			}
+			// Job polling reads the Result's "warnings" key, not its steps.
+			var res googleads.CampaignResult
+			if err := json.Unmarshal(camp.Result, &res); err != nil {
+				t.Fatalf("decode result: %v", err)
+			}
+			if got := strings.Contains(strings.Join(res.Warnings, "\n"), "no location or proximity targeting"); got != tc.want {
+				t.Errorf("warning in Result.warnings = %v, want %v; warnings %v", got, tc.want, res.Warnings)
 			}
 		})
 	}

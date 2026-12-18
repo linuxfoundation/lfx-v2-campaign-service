@@ -922,6 +922,11 @@ type CampaignResult struct {
 	AssetGroupSignalIDs []string `json:"assetGroupSignalIds,omitempty"`
 	GoogleAdsURL        string   `json:"googleAdsUrl"`
 	Steps               []string `json:"steps"`
+	// Warnings are the operator warnings of a SUCCESSFUL create (#812, #813): no location
+	// targeting on Display or Demand Gen, or Display bidding toward the shared account's own
+	// conversion goals. Each also stays in Steps; this key is the one job polling reads
+	// (PlatformResult.warnings), so only fixed warning text goes here, never arbitrary steps.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // mutateOperation is one {create: <resource>} entry in a :mutate request.

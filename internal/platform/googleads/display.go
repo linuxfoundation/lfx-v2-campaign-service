@@ -300,6 +300,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	if warn := displayAccountGoalsStep(pf.bidding); warn != "" {
 		steps = append(steps, warn)
 		res.Steps = steps
+		res.Warnings = append(res.Warnings, warn)
 	}
 
 	// Step 3: geo. CAMPAIGN-level here, like Search, Performance Max and Video — so

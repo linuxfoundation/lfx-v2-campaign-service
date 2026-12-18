@@ -56,4 +56,8 @@ func TestCreateDisplayCampaign_DefaultBiddingWarnsAboutAccountGoals(t *testing.T
 	if !strings.Contains(strings.Join(res.Steps, "\n"), "ad account's own conversion goals") {
 		t.Errorf("default Display bidding with no conversion action must warn in a step line, got %v", res.Steps)
 	}
+	// Job polling reads Warnings, not Steps, so the warning must be there too.
+	if !strings.Contains(strings.Join(res.Warnings, "\n"), "ad account's own conversion goals") {
+		t.Errorf("the account-goals warning must be published in Warnings for job polling, got %v", res.Warnings)
+	}
 }

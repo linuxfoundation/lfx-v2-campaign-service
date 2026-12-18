@@ -1512,6 +1512,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	if result != nil && result.CampaignID != "" {
 		if step := googleAdsNoGeoStep(channel, cfg); step != "" {
 			result.Steps = append(result.Steps, step)
+			result.Warnings = append(result.Warnings, step)
 		}
 	}
 
