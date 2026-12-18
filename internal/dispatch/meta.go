@@ -2092,6 +2092,29 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 // format, which would otherwise read as absent.
 var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format"}
 
+// metaConfigFields returns metaConfig's raw fields and their keys, sorted so a refusal names the
+// same key every time, for the type checks below. A config or metaConfig that does not parse as an
+// object yields nothing: it is left to the decode.
+func metaConfigFields(config json.RawMessage) (map[string]json.RawMessage, []string) {
+	if len(config) == 0 {
+		return nil, nil
+	}
+	var envelope map[string]json.RawMessage
+	if json.Unmarshal(config, &envelope) != nil {
+		return nil, nil
+	}
+	var platformCfg map[string]json.RawMessage
+	if json.Unmarshal(envelope["metaConfig"], &platformCfg) != nil {
+		return nil, nil
+	}
+	keys := make([]string, 0, len(platformCfg))
+	for k := range platformCfg {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return platformCfg, keys
+}
+
 // metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831).
 var metaBoolConfigKeys = []string{"advantageCreative"}
 
@@ -2099,22 +2122,7 @@ var metaBoolConfigKeys = []string{"advantageCreative"}
 // encoding/json matches keys) whose raw JSON is neither a boolean nor null: the best-effort decode
 // would read it as false. A config that does not parse is left to the decode.
 func checkMetaBoolFieldShape(config json.RawMessage) error {
-	if len(config) == 0 {
-		return nil
-	}
-	var envelope map[string]json.RawMessage
-	if json.Unmarshal(config, &envelope) != nil {
-		return nil
-	}
-	var platformCfg map[string]json.RawMessage
-	if json.Unmarshal(envelope["metaConfig"], &platformCfg) != nil {
-		return nil
-	}
-	keys := make([]string, 0, len(platformCfg))
-	for k := range platformCfg {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	platformCfg, keys := metaConfigFields(config)
 	for _, k := range keys {
 		for _, want := range metaBoolConfigKeys {
 			var b bool
@@ -2198,22 +2206,7 @@ func decodeMetaConfigObject[T any](config json.RawMessage, key, shape string) (*
 // the job on Dispatch's strict decode. Keys are matched case-insensitively, as encoding/json
 // matches them. A config that is not an object envelope is left to Dispatch.
 func checkMetaStringFieldShape(config json.RawMessage) error {
-	if len(config) == 0 {
-		return nil
-	}
-	var envelope map[string]json.RawMessage
-	if json.Unmarshal(config, &envelope) != nil {
-		return nil
-	}
-	var platformCfg map[string]json.RawMessage
-	if json.Unmarshal(envelope["metaConfig"], &platformCfg) != nil {
-		return nil
-	}
-	keys := make([]string, 0, len(platformCfg))
-	for k := range platformCfg {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
+	platformCfg, keys := metaConfigFields(config)
 	for _, k := range keys {
 		for _, want := range metaStringConfigKeys {
 			if !strings.EqualFold(k, want) {
