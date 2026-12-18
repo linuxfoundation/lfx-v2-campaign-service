@@ -629,6 +629,14 @@ openssl rand -base64 32
   value `true` enables it; anything else fails closed, and a create
   carrying the field is refused with a 400 before any job exists. The chart
   sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_ADVANTAGE_CREATIVE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to setting Advantage+ creative and multi-advertiser ads on
+  every Meta creative (#831): each Advantage+ creative feature in
+  `degrees_of_freedom_spec.creative_features_spec` is OPT_OUT, or OPT_IN
+  when `metaConfig.advantageCreative` is true, and `contextual_multi_ads` is
+  OPT_OUT. Off, creatives send neither and `advantageCreative: true` is
+  refused with a 400. Only the exact value `true` enables it. The chart sets
+  it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_LEAD_FORMS_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.leadFormId` (#550): an existing Instant Form (created in
   Ads Manager, with the Page's lead terms accepted) that turns the `leads`
