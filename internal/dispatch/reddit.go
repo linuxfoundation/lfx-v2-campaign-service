@@ -982,12 +982,12 @@ func (d *RedditDispatcher) ReadMetrics(ctx context.Context, projectID string, pl
 	// for its own pixel event, and only while REDDIT_CONVERSIONS_METRICS_ENABLED is "true".
 	// Every other campaign reports conversions as unavailable, as before. Never a guessed event:
 	// a wrong one would publish a false zero, which the no_conversions rule would flag.
-	var metrics *model.CampaignMetrics
-	if event := redditMetricsConversionEvent(campaign); event != "" {
-		metrics, err = client.GetCampaignMetricsWithConversions(ctx, campaign.PlatformCampaignID, window, event)
-	} else {
-		metrics, err = client.GetCampaignMetrics(ctx, campaign.PlatformCampaignID, window)
-	}
+	// Reach, frequency, engaged clicks and the video counters (#868) only while
+	// REDDIT_EXTENDED_METRICS_ENABLED is "true"; off, the request is the plain one.
+	metrics, err := client.ReadCampaignMetrics(ctx, campaign.PlatformCampaignID, window, reddit.MetricsReadOptions{
+		ConversionEvent: redditMetricsConversionEvent(campaign),
+		Extended:        os.Getenv(constants.EnvRedditExtendedMetricsEnabled) == "true",
+	})
 	if err != nil {
 		if errors.Is(err, reddit.ErrUnsupportedWindow) {
 			return nil, fmt.Errorf("get campaign metrics from reddit: %w: %w", domain.ErrMetricsWindowUnsupported, err)

@@ -992,6 +992,41 @@ type GetCampaignMetricsResponseBody struct {
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// unique users who saw the ad over the window (report field REACH). Unique
+	// users do not add up across report rows, so it is present only when Reddit's
+	// report was a single row for the campaign over the window. ABSENT otherwise,
+	// when Reddit sent null, and on every other channel — never a measured 0.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
+	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Reddit reports it — never derived from impressions and reach. ABSENT
+	// whenever reach would be, and when Reddit's value is not a non-negative
+	// number.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK),
+	// summed over the report rows. ABSENT when any row omitted the value or sent
+	// null, and on every other channel — never a measured 0.
+	EngagedClicks *int64 `form:"engaged_clicks,omitempty" json:"engaged_clicks,omitempty" xml:"engaged_clicks,omitempty"`
+	// Reddit Ads only (#868): times the ad was served and the video began playing
+	// (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.
+	VideoStarted *int64 `form:"video_started,omitempty" json:"video_started,omitempty" xml:"video_started,omitempty"`
+	// Reddit Ads only (#868): times at least 3 seconds of the video were played
+	// (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.
+	VideoWatched3Seconds *int64 `form:"video_watched_3_seconds,omitempty" json:"video_watched_3_seconds,omitempty" xml:"video_watched_3_seconds,omitempty"`
+	// Reddit Ads only (#868): times at least 25% of the video was played
+	// (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched25Percent *int64 `form:"video_watched_25_percent,omitempty" json:"video_watched_25_percent,omitempty" xml:"video_watched_25_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 50% of the video was played
+	// (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched50Percent *int64 `form:"video_watched_50_percent,omitempty" json:"video_watched_50_percent,omitempty" xml:"video_watched_50_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 75% of the video was played
+	// (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched75Percent *int64 `form:"video_watched_75_percent,omitempty" json:"video_watched_75_percent,omitempty" xml:"video_watched_75_percent,omitempty"`
+	// Reddit Ads only (#868): times the whole video was watched
+	// (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched100Percent *int64 `form:"video_watched_100_percent,omitempty" json:"video_watched_100_percent,omitempty" xml:"video_watched_100_percent,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -6628,6 +6663,41 @@ type CampaignMetricsResponseBody struct {
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// unique users who saw the ad over the window (report field REACH). Unique
+	// users do not add up across report rows, so it is present only when Reddit's
+	// report was a single row for the campaign over the window. ABSENT otherwise,
+	// when Reddit sent null, and on every other channel — never a measured 0.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
+	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Reddit reports it — never derived from impressions and reach. ABSENT
+	// whenever reach would be, and when Reddit's value is not a non-negative
+	// number.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
+	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
+	// engaged clicks, such as RSVPs, over the window (report field ENGAGED_CLICK),
+	// summed over the report rows. ABSENT when any row omitted the value or sent
+	// null, and on every other channel — never a measured 0.
+	EngagedClicks *int64 `form:"engaged_clicks,omitempty" json:"engaged_clicks,omitempty" xml:"engaged_clicks,omitempty"`
+	// Reddit Ads only (#868): times the ad was served and the video began playing
+	// (VIDEO_STARTED). ABSENT on the same terms as engaged_clicks.
+	VideoStarted *int64 `form:"video_started,omitempty" json:"video_started,omitempty" xml:"video_started,omitempty"`
+	// Reddit Ads only (#868): times at least 3 seconds of the video were played
+	// (VIDEO_WATCHED_3_SECONDS). ABSENT on the same terms as engaged_clicks.
+	VideoWatched3Seconds *int64 `form:"video_watched_3_seconds,omitempty" json:"video_watched_3_seconds,omitempty" xml:"video_watched_3_seconds,omitempty"`
+	// Reddit Ads only (#868): times at least 25% of the video was played
+	// (VIDEO_WATCHED_25_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched25Percent *int64 `form:"video_watched_25_percent,omitempty" json:"video_watched_25_percent,omitempty" xml:"video_watched_25_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 50% of the video was played
+	// (VIDEO_WATCHED_50_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched50Percent *int64 `form:"video_watched_50_percent,omitempty" json:"video_watched_50_percent,omitempty" xml:"video_watched_50_percent,omitempty"`
+	// Reddit Ads only (#868): times at least 75% of the video was played
+	// (VIDEO_WATCHED_75_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched75Percent *int64 `form:"video_watched_75_percent,omitempty" json:"video_watched_75_percent,omitempty" xml:"video_watched_75_percent,omitempty"`
+	// Reddit Ads only (#868): times the whole video was watched
+	// (VIDEO_WATCHED_100_PERCENT). ABSENT on the same terms as engaged_clicks.
+	VideoWatched100Percent *int64 `form:"video_watched_100_percent,omitempty" json:"video_watched_100_percent,omitempty" xml:"video_watched_100_percent,omitempty"`
 	// Email-channel counters. Present only for the email channel (HubSpot); absent
 	// for every ad platform.
 	Email *EmailMetricsResponseBody `form:"email,omitempty" json:"email,omitempty" xml:"email,omitempty"`
@@ -10476,20 +10546,29 @@ func NewGetCampaignUnauthorized(body *GetCampaignUnauthorizedResponseBody, wwwAu
 // result from a HTTP "OK" response.
 func NewGetCampaignMetricsCampaignMetricsOK(body *GetCampaignMetricsResponseBody) *lfxv2campaignservicebriefs.CampaignMetrics {
 	v := &lfxv2campaignservicebriefs.CampaignMetrics{
-		CampaignID:         *body.CampaignID,
-		PlatformCampaignID: *body.PlatformCampaignID,
-		Window:             *body.Window,
-		Impressions:        *body.Impressions,
-		Clicks:             *body.Clicks,
-		CostMicros:         *body.CostMicros,
-		Ctr:                *body.Ctr,
-		Conversions:        body.Conversions,
-		ConversionsStatus:  *body.ConversionsStatus,
-		ConversionValue:    body.ConversionValue,
-		Roas:               body.Roas,
-		Currency:           body.Currency,
-		Leads:              body.Leads,
-		LeadFormOpens:      body.LeadFormOpens,
+		CampaignID:             *body.CampaignID,
+		PlatformCampaignID:     *body.PlatformCampaignID,
+		Window:                 *body.Window,
+		Impressions:            *body.Impressions,
+		Clicks:                 *body.Clicks,
+		CostMicros:             *body.CostMicros,
+		Ctr:                    *body.Ctr,
+		Conversions:            body.Conversions,
+		ConversionsStatus:      *body.ConversionsStatus,
+		ConversionValue:        body.ConversionValue,
+		Roas:                   body.Roas,
+		Currency:               body.Currency,
+		Leads:                  body.Leads,
+		LeadFormOpens:          body.LeadFormOpens,
+		Reach:                  body.Reach,
+		Frequency:              body.Frequency,
+		EngagedClicks:          body.EngagedClicks,
+		VideoStarted:           body.VideoStarted,
+		VideoWatched3Seconds:   body.VideoWatched3Seconds,
+		VideoWatched25Percent:  body.VideoWatched25Percent,
+		VideoWatched50Percent:  body.VideoWatched50Percent,
+		VideoWatched75Percent:  body.VideoWatched75Percent,
+		VideoWatched100Percent: body.VideoWatched100Percent,
 	}
 	if body.Email != nil {
 		v.Email = unmarshalEmailMetricsResponseBodyToLfxv2campaignservicebriefsEmailMetrics(body.Email)
@@ -15213,6 +15292,51 @@ func ValidateGetCampaignMetricsResponseBody(body *GetCampaignMetricsResponseBody
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.frequency", *body.Frequency, 0, true))
+		}
+	}
+	if body.EngagedClicks != nil {
+		if *body.EngagedClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.engaged_clicks", *body.EngagedClicks, 0, true))
+		}
+	}
+	if body.VideoStarted != nil {
+		if *body.VideoStarted < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_started", *body.VideoStarted, 0, true))
+		}
+	}
+	if body.VideoWatched3Seconds != nil {
+		if *body.VideoWatched3Seconds < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_3_seconds", *body.VideoWatched3Seconds, 0, true))
+		}
+	}
+	if body.VideoWatched25Percent != nil {
+		if *body.VideoWatched25Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_25_percent", *body.VideoWatched25Percent, 0, true))
+		}
+	}
+	if body.VideoWatched50Percent != nil {
+		if *body.VideoWatched50Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_50_percent", *body.VideoWatched50Percent, 0, true))
+		}
+	}
+	if body.VideoWatched75Percent != nil {
+		if *body.VideoWatched75Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_75_percent", *body.VideoWatched75Percent, 0, true))
+		}
+	}
+	if body.VideoWatched100Percent != nil {
+		if *body.VideoWatched100Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_100_percent", *body.VideoWatched100Percent, 0, true))
 		}
 	}
 	if body.Email != nil {
@@ -22022,6 +22146,51 @@ func ValidateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
 		}
 	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.frequency", *body.Frequency, 0, true))
+		}
+	}
+	if body.EngagedClicks != nil {
+		if *body.EngagedClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.engaged_clicks", *body.EngagedClicks, 0, true))
+		}
+	}
+	if body.VideoStarted != nil {
+		if *body.VideoStarted < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_started", *body.VideoStarted, 0, true))
+		}
+	}
+	if body.VideoWatched3Seconds != nil {
+		if *body.VideoWatched3Seconds < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_3_seconds", *body.VideoWatched3Seconds, 0, true))
+		}
+	}
+	if body.VideoWatched25Percent != nil {
+		if *body.VideoWatched25Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_25_percent", *body.VideoWatched25Percent, 0, true))
+		}
+	}
+	if body.VideoWatched50Percent != nil {
+		if *body.VideoWatched50Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_50_percent", *body.VideoWatched50Percent, 0, true))
+		}
+	}
+	if body.VideoWatched75Percent != nil {
+		if *body.VideoWatched75Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_75_percent", *body.VideoWatched75Percent, 0, true))
+		}
+	}
+	if body.VideoWatched100Percent != nil {
+		if *body.VideoWatched100Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_watched_100_percent", *body.VideoWatched100Percent, 0, true))
+		}
+	}
 	if body.Email != nil {
 		if err2 := validateEmailMetricsResponseBody(body.Email, "body.email"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -22078,6 +22247,51 @@ func validateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody, path
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".frequency", *body.Frequency, 0, true))
+		}
+	}
+	if body.EngagedClicks != nil {
+		if *body.EngagedClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".engaged_clicks", *body.EngagedClicks, 0, true))
+		}
+	}
+	if body.VideoStarted != nil {
+		if *body.VideoStarted < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_started", *body.VideoStarted, 0, true))
+		}
+	}
+	if body.VideoWatched3Seconds != nil {
+		if *body.VideoWatched3Seconds < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_3_seconds", *body.VideoWatched3Seconds, 0, true))
+		}
+	}
+	if body.VideoWatched25Percent != nil {
+		if *body.VideoWatched25Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_25_percent", *body.VideoWatched25Percent, 0, true))
+		}
+	}
+	if body.VideoWatched50Percent != nil {
+		if *body.VideoWatched50Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_50_percent", *body.VideoWatched50Percent, 0, true))
+		}
+	}
+	if body.VideoWatched75Percent != nil {
+		if *body.VideoWatched75Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_75_percent", *body.VideoWatched75Percent, 0, true))
+		}
+	}
+	if body.VideoWatched100Percent != nil {
+		if *body.VideoWatched100Percent < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_watched_100_percent", *body.VideoWatched100Percent, 0, true))
 		}
 	}
 	if body.Email != nil {

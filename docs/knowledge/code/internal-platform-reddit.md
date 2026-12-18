@@ -651,6 +651,31 @@ It is not read from `ConfigSnapshot`, which a later config edit replaces without
 with no recorded event (another objective, or created before #857) keeps the plain read. Click-through only: view-through conversions are
 not counted, whatever attribution window the campaign was created with.
 
+### Reach, frequency, engaged clicks and video counters (#868)
+
+`ReadCampaignMetrics(ctx, id, window, MetricsReadOptions{ConversionEvent, Extended})` is the one
+entry point behind `GetCampaignMetrics` (zero options, the request byte-identical to before) and
+`GetCampaignMetricsWithConversions`. `Extended` appends, after the base and any conversion field,
+`ENGAGED_CLICK`, `VIDEO_STARTED`, `VIDEO_WATCHED_3_SECONDS`, `VIDEO_WATCHED_25/50/75/100_PERCENT`,
+`REACH` and `FREQUENCY` (`components_enums_report_field`; each row returns the lower-case key,
+the counters and reach typed int64-or-null, frequency float-or-null). The model fields are new,
+Reddit-only `CampaignMetrics` pointers (`Reach`, `Frequency`, `EngagedClicks`, `VideoStarted`,
+`VideoWatched3Seconds`, `VideoWatched25/50/75/100Percent`); no existing attribute carried these
+meanings.
+
+- **Additive counters** are summed by `sumRowCounter`, the helper `sumConversionClicks` now uses:
+  a null or missing value on any row leaves that counter nil (never 0), a negative or non-integer
+  value or an overflowing total fails the read, and an empty report is a measured zero.
+- **Reach and frequency** are not additive, so `applyExtendedMetrics` reads them only when the
+  report is exactly one row (what the `CAMPAIGN_ID` breakdown returns for the window); with none
+  or several rows both stay nil. A bad reach fails the read like any counter; a frequency that is
+  not a non-negative finite number is left nil rather than failing it. Frequency is never derived.
+- Any extended or conversions read runs `identityjson.Check` on the raw body before decoding.
+
+`internal/dispatch` sets `Extended` only while `REDDIT_EXTENDED_METRICS_ENABLED` is exactly
+`"true"` (chart default `"false"`; it also needs `REDDIT_METRICS_ENABLED`). The fields come from
+Reddit's public OpenAPI document and have not been read against a live account.
+
 ## Dispatch adapter (internal/dispatch)
 
 The `internal/dispatch` reddit adapter (see [internal/dispatch](internal-dispatch.md))
