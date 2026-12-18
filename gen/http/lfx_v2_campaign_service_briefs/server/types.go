@@ -7429,9 +7429,9 @@ type CampaignCreateInputRequestBody struct {
 	// ENHANCED_CONVERSION versus automated) is never reused. update-campaign-bid
 	// answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has
 	// no manual bid. Refused with a 400 before any job exists: an objective that
-	// is not one of the two strings (an explicit null, "", a number, another word
-	// or casing), "traffic" with manual bidding, and "conversions" with automatic
-	// bidding and no conversions. LINKEDIN TARGET COST (#674):
+	// is not one of the four strings above (an explicit null, "", a number,
+	// another word or casing), "traffic" with manual bidding, and "conversions"
+	// with automatic bidding and no conversions. LINKEDIN TARGET COST (#674):
 	// linkedInConfig.bidding alone also takes an optional `targetAmount` (USD,
 	// whole cents, greater than zero, at most 1,000,000), automatic bidding's
 	// target: it is sent as the campaign's unitCost beside the automated

@@ -1794,13 +1794,18 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 		// An image, video or carousel ENGAGEMENT create (#836) bids MAX_CLICK. LinkedIn also allows
 		// TARGET_COST_PER_CLICK, CAP_COST_AND_MAXIMIZE_CLICKS, ENHANCED_CONVERSION and NONE under
 		// ENGAGEMENT, which the manual-vs-automated check below would not all tell apart, so a
-		// same-name ENGAGEMENT campaign is reused only when it reports exactly MAX_CLICK; a different
-		// or unreported target aborts. A document's ENGAGEMENT (MAX_REACH) is unchanged.
+		// same-name ENGAGEMENT campaign is reused only when it reports exactly MAX_CLICK AND objectiveType
+		// ENGAGEMENT (MAX_CLICK is Website visits' target too, and the objective check above lets an
+		// unreported objectiveType through); a different or unreported target or objective aborts. A
+		// document's ENGAGEMENT (MAX_REACH) is unchanged.
 		if objectiveType == ObjectiveEngagement && optimizationTarget == OptimizationTargetMaxClick &&
-			el.OptimizationTargetType != OptimizationTargetMaxClick {
+			(el.OptimizationTargetType != OptimizationTargetMaxClick || el.ObjectiveType != ObjectiveEngagement) {
 			reported := el.OptimizationTargetType
 			if reported == "" {
 				reported = "no optimizationTargetType"
+			}
+			if el.ObjectiveType == "" {
+				reported += " and no objectiveType"
 			}
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
 		}

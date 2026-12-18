@@ -344,8 +344,8 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"activating. Both conversions shapes have the Conversions name segment; a same-name campaign of the "+
 		"other bidding mode (manual NONE / ENHANCED_CONVERSION versus automated) is never reused. "+
 		"update-campaign-bid answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has no "+
-		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the two "+
-		"strings (an explicit null, \"\", a number, another word or casing), \"traffic\" with manual "+
+		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the four "+
+		"strings above (an explicit null, \"\", a number, another word or casing), \"traffic\" with manual "+
 		"bidding, and \"conversions\" with automatic bidding and no conversions. "+
 		"LINKEDIN TARGET COST (#674): linkedInConfig.bidding alone also takes an optional `targetAmount` "+
 		"(USD, whole cents, greater than zero, at most 1,000,000), automatic bidding's target: it is sent "+
@@ -3703,7 +3703,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"**409** when refused BEFORE LinkedIn is written: the campaign is unprovisioned or still provisioning, " +
 			"was adopted, does not record its ad account or the employer exclusions it was created with (rows created " +
 			"before #666, or whose create reused a same-name campaign), belongs to another ad account than " +
-			"the connection now resolves to, or LinkedIn reports it terminal or omits its account or status. " +
+			"the connection now resolves to, LinkedIn reports it terminal or omits its account or status, or (#837) " +
+			"the row's result records a locationFacet key that is neither \"locations\" nor \"profileLocations\" " +
+			"(null, \"\", another word or type), with its own message. The update keeps the recorded location " +
+			"facet; an absent key means the default \"locations\". " +
 			"**400** for a request fault: the gate off, a targeting or geo_targets the rules refuse, a platform " +
 			"without the capability, or LinkedIn's definite refusal of the targeting — the response names which. " +
 			"**404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no " +

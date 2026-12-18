@@ -84,20 +84,26 @@ func TestCampaignBiddingFor(t *testing.T) {
 func TestFindCampaignByNameInGroup_EngagementReusesOnlyMaxClick(t *testing.T) {
 	const name = "Events | KubeCon | NA | Engagement | Prospecting | Image | tlf | MoFU"
 	for label, tc := range map[string]struct {
-		want, reported string
-		wantErr        bool
+		want, reported, objective string
+		wantErr                   bool
 	}{
-		"max click reuses max click":          {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"MAX_CLICK"`},
-		"max click refuses target cost":       {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"TARGET_COST_PER_CLICK"`, wantErr: true},
-		"max click refuses cost cap":          {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS"`, wantErr: true},
-		"max click refuses manual NONE":       {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"NONE"`, wantErr: true},
-		"max click refuses unreported":        {want: OptimizationTargetMaxClick, reported: ``, wantErr: true},
-		"document max reach keeps unreported": {want: OptimizationTargetMaxReach, reported: ``},
+		// MAX_CLICK is Website visits' target too, so an unreported objective cannot confirm Engagement.
+		"max click refuses an unreported objective": {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"MAX_CLICK"`, objective: "-", wantErr: true},
+		"max click reuses max click":                {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"MAX_CLICK"`},
+		"max click refuses target cost":             {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"TARGET_COST_PER_CLICK"`, wantErr: true},
+		"max click refuses cost cap":                {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS"`, wantErr: true},
+		"max click refuses manual NONE":             {want: OptimizationTargetMaxClick, reported: `,"optimizationTargetType":"NONE"`, wantErr: true},
+		"max click refuses unreported":              {want: OptimizationTargetMaxClick, reported: ``, wantErr: true},
+		"document max reach keeps unreported":       {want: OptimizationTargetMaxReach, reported: ``},
 	} {
 		t.Run(label, func(t *testing.T) {
+			objective := `,"objectiveType":"ENGAGEMENT"`
+			if tc.objective == "-" {
+				objective = ""
+			}
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = io.WriteString(w, `{"elements":[{"name":"`+name+`","status":"PAUSED","id":"urn:li:sponsoredCampaign:200","campaignGroup":"urn:li:sponsoredCampaignGroup:555","objectiveType":"ENGAGEMENT"`+tc.reported+`}],"metadata":{"nextPageToken":""}}`)
+				_, _ = io.WriteString(w, `{"elements":[{"name":"`+name+`","status":"PAUSED","id":"urn:li:sponsoredCampaign:200","campaignGroup":"urn:li:sponsoredCampaignGroup:555"`+objective+tc.reported+`}],"metadata":{"nextPageToken":""}}`)
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
