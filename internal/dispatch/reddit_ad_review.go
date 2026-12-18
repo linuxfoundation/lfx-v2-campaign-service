@@ -34,13 +34,13 @@ var (
 // of the call's deadline is left, or the read failed. It is best-effort, like LinkedIn's creative
 // counts: the monitor's own reads have already succeeded, so a skip or failure is logged, without
 // upstream text, and leaves every row's review unknown.
-func readRedditAdReview(ctx context.Context, client redditAdReviewReader, accountID string) map[string]reddit.AdReview {
+func readRedditAdReview(ctx context.Context, client redditAdReviewReader, projectID, accountID string) map[string]reddit.AdReview {
 	if os.Getenv(constants.EnvRedditMonitorAdReviewEnabled) != "true" {
 		return nil
 	}
 	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < redditAdReviewTimeout+redditAdReviewReserve {
 		slog.WarnContext(ctx, "reddit monitor: ad review was not read; campaigns get no rejected-ads check",
-			"account_id", accountID, "reason", "deadline_reserved")
+			"project_id", projectID, "reason", "deadline_reserved")
 		return nil
 	}
 	rctx, cancel := context.WithTimeout(ctx, redditAdReviewTimeout)
@@ -48,7 +48,7 @@ func readRedditAdReview(ctx context.Context, client redditAdReviewReader, accoun
 	review, err := client.ReadAdReview(rctx, accountID)
 	if err != nil {
 		slog.WarnContext(ctx, "reddit monitor: ad review was not read; campaigns get no rejected-ads check",
-			"account_id", accountID, "reason", redditAdReviewFailureReason(ctx, rctx))
+			"project_id", projectID, "reason", redditAdReviewFailureReason(ctx, rctx))
 		return nil
 	}
 	return review

@@ -1054,7 +1054,7 @@ func (d *RedditDispatcher) readAccountMonitor(ctx context.Context, projectID str
 	// The ad review read (#858) runs only when there is a row to report it on.
 	var review map[string]reddit.AdReview
 	if len(rows) > 0 {
-		review = readRedditAdReview(ctx, client, accountID)
+		review = readRedditAdReview(ctx, client, projectID, accountID)
 	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {

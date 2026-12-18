@@ -4,9 +4,11 @@
 package dispatch
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -49,7 +51,7 @@ func TestReadRedditAdReview_BoundedDeadline(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 		defer cancel()
 		f := &fakeAdReviewReader{review: map[string]reddit.AdReview{}}
-		if got := readRedditAdReview(ctx, f, "t2_acct"); got != nil || f.calls != 0 {
+		if got := readRedditAdReview(ctx, f, "proj-1", "t2_acct"); got != nil || f.calls != 0 {
 			t.Fatalf("calls = %d, read = %v; want no call and no read", f.calls, got != nil)
 		}
 	})
@@ -58,7 +60,7 @@ func TestReadRedditAdReview_BoundedDeadline(t *testing.T) {
 		defer cancel()
 		f := &fakeAdReviewReader{block: true}
 		start := time.Now()
-		if got := readRedditAdReview(ctx, f, "t2_acct"); got != nil {
+		if got := readRedditAdReview(ctx, f, "proj-1", "t2_acct"); got != nil {
 			t.Fatalf("read = %v, want none", got)
 		}
 		if elapsed := time.Since(start); elapsed > 2*time.Second {
@@ -87,7 +89,7 @@ func TestReadRedditAdReview_Gate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvRedditMonitorAdReviewEnabled, tc.flag)
 			f := &fakeAdReviewReader{review: map[string]reddit.AdReview{}, err: tc.err}
-			got := readRedditAdReview(context.Background(), f, "t2_acct")
+			got := readRedditAdReview(context.Background(), f, "proj-1", "t2_acct")
 			if f.calls != tc.wantCalls || (got != nil) != tc.wantRead {
 				t.Fatalf("calls = %d, read = %v; want %d, %v", f.calls, got != nil, tc.wantCalls, tc.wantRead)
 			}
@@ -181,5 +183,24 @@ func TestReddit_ReadAccountMonitor_AdReview(t *testing.T) {
 				t.Fatalf("row = %+v, want 1 rejected (BROKEN_URL), 0 pending", row)
 			}
 		})
+	}
+}
+
+// A skipped or failed ad review read logs the project, the triage key on a shared account, and
+// never the account id, like the other monitor logs (logging-conventions.md). Not parallel:
+// slog.SetDefault is process-global.
+func TestReadRedditAdReview_LogsProjectNotAccount(t *testing.T) {
+	t.Setenv(constants.EnvRedditMonitorAdReviewEnabled, "true")
+	prev := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	var buf bytes.Buffer
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	f := &fakeAdReviewReader{err: errors.New("boom")}
+	if got := readRedditAdReview(context.Background(), f, "proj-1", "t2_acct"); got != nil {
+		t.Fatalf("read = %v, want none", got)
+	}
+	line := buf.String()
+	if !strings.Contains(line, "project_id=proj-1") || strings.Contains(line, "t2_acct") {
+		t.Fatalf("log line = %q, want project_id and no account id", line)
 	}
 }
