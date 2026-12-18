@@ -158,6 +158,11 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	if err := checkRedditAttributionWindow(config, cfg); err != nil {
 		return err
 	}
+	// The display URL (#856), on the raw key for the same reason; its domain match needs the
+	// brief and is Dispatch's.
+	if err := checkRedditDisplayURL(config, cfg); err != nil {
+		return err
+	}
 	// The custom audiences' gate and id rules run on the best-effort decode too, like the bid
 	// plan: an unrelated mistyped field must not turn a gated or invalid list into an accepted
 	// job. checkRedditCustomAudienceShape above already refused a mistyped list, so both decoded.

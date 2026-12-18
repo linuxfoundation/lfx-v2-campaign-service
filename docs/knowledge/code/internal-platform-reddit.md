@@ -1217,6 +1217,23 @@ objective but conversions before the first upstream call. The dispatcher reads
 is the synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
 Omitted keeps the default.
 
+## Display URL of the authored post (#856)
+
+`CampaignInput.DisplayURL` is the `display_url` that `createPromotedPost` sets on every content
+item of the post it authors (image, video or carousel), next to that item's `destination_url`.
+Reddit's post schema (`components_schema_post`, `content[].display_url`) says it "shows instead of
+the destination URL" and "must match the destination URL domain". `ValidateDisplayURL`
+(`display_url.go`) requires an absolute http(s) URL with no credentials whose host equals every
+destination's host (the registration URL, or each carousel card's destination), a leading `www.`
+ignored; `CreateCampaign` runs it, and refuses the field beside `PostURL`, before the first
+upstream call. The dispatcher reads `redditConfig.displayUrl` (`omitempty`) behind
+`REDDIT_DISPLAY_URL_ENABLED` (`reddit_display_url.go`): the type, gate, `postUrl` and URL-shape
+rules are the synchronous 400 from `PreflightCreate`; the domain match needs the brief's
+registration URL, so `Dispatch` checks it before any Reddit call. Omitted sends none. Both
+checks take their destinations from `DisplayURLDestinations`; the value is capped at
+`MaxDisplayURLRunes`, and the stored `config_snapshot` keeps only its scheme and host
+(`redditSnapshotConfig`), while the full URL reaches Reddit.
+
 ## Comments on the authored post (#852)
 
 `CampaignInput.AllowComments` is the `allow_comments` of the post `createPromotedPost` authors
