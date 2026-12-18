@@ -276,9 +276,11 @@ func googleAdsNameSuffix(campaignName, briefID, channel string, slotVersion int)
 // channel and slot (#786): `lfx:<brief-id>:<channel>:<slot>`, with the channel normalised as
 // Dispatch normalises it (absent means search) and the slot as model.NormalizeSlotVersion does.
 // "" without a convention name: legacy-named campaigns keep the brief id in their name and carry
-// no label.
+// no label. "" too while GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED is not "true": with no label the
+// client composes the suffixed `<campaignName> | <suffix>` name and looks it up by name alone,
+// exactly as before #786.
 func googleAdsIdentityLabel(campaignName, briefID, channel string, slotVersion int) string {
-	if !googleads.HasNameBase(campaignName) {
+	if !googleads.HasNameBase(campaignName) || !googleAdsCleanCampaignNamesEnabled() {
 		return ""
 	}
 	c := strings.ToLower(strings.TrimSpace(channel))
@@ -882,6 +884,13 @@ func googleAdsDemandGenAdGroupAudiencesSet(cfg googleAdsConfig) string {
 // Two inputs are deliberately outside it, at both levels. userInterests name Google's own
 // affinity and in-market categories, the same ids on every account. And excludedPlacements are
 // public domains, not account resources. Neither names an account-owned segment.
+// googleAdsCleanCampaignNamesEnabled reports whether this deployment opted in to #786's clean
+// campaign names with label identity (constants.EnvGoogleAdsCleanCampaignNamesEnabled). Only
+// the exact value "true" enables it; anything else keeps the suffixed names.
+func googleAdsCleanCampaignNamesEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled) == "true"
+}
+
 func googleAdsDisplayAudiencesEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayAudiencesEnabled) == "true"
 }

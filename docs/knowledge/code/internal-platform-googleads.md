@@ -496,7 +496,9 @@ id's first 12 hex characters, `-<channel>` on every channel but Search, and `-<n
 suffix (`googleAdsNameSuffix`); `HasNameBase` is the one test both sides use for "a name was sent".
 Length refusals name `campaignName` as the field to shorten. Since #786 a convention-named
 campaign's OWN name is the base alone (8 segments, no suffix, so utm_term carries no tail either):
-the dispatcher also sends `IdentityLabel` = `lfx:<brief-id>:<channel>:<slot>`, and identity moves to
+the dispatcher also sends `IdentityLabel` = `lfx:<brief-id>:<channel>:<slot>` (only while
+`GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED` is `"true"`; without it the client composes the
+suffixed name and looks it up by name alone, as before #786), and identity moves to
 that Google Ads label (`campaign_identity.go`). The budget and ad group names keep the suffix. Before
 the first write `refuseIfCampaignExists` runs `findOwnCampaign`, which only reads: the pre-#786
 `<base> | <suffix>` name first (an older row's retry; ours when it carries no LFX label or this
@@ -509,7 +511,7 @@ created (`labels:mutate`) and attached (`campaignLabels:mutate`, confirmed only 
 the campaign as a partial (`campaign_created_setup_incomplete`), whose row keeps the id for
 reconciliation, which needs no label. Nothing claims an unlabelled campaign of the clean name. The
 pre-#786 name still matches an unlabelled campaign, as before #786, and a `campaignName` whose last
-segment has the suffix shape (`legacySuffixShape`) is refused so no clean name can equal another
+segment has a suffix shape (`legacySuffixShape`, or the full brief id `briefIDSuffixShape`) is refused so no clean name can equal another
 brief's legacy name. Ownership rests on the label name, so anyone with write access to the account
 could forge it; account users are trusted operators.
 adoptExisting uses the same lookup (`FindOwnCampaign`). REMOVED campaigns never match; whether

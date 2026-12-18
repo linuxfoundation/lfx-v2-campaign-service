@@ -81,7 +81,11 @@ func TestIdentityFor_RefusesABadLabel(t *testing.T) {
 // A convention name ending in a brief-id suffix segment could equal another brief's pre-#786
 // name, which the legacy lookup would then meet, so it is refused before anything is read.
 func TestIdentityFor_RefusesASuffixShapedLastSegment(t *testing.T) {
-	for _, last := range []string{"e9292fed3858", "E9292FED3858", "e9292fed3858-demand-gen", "e9292fed3858-3", "e9292fed3858-demand-gen-3"} {
+	for _, last := range []string{
+		"e9292fed3858", "E9292FED3858", "e9292fed3858-demand-gen", "e9292fed3858-3", "e9292fed3858-demand-gen-3",
+		// The full brief id that ends a name composed without campaignName, bare and on a later slot.
+		"e9292fed-3858-4a8b-9c1d-000000000001", "E9292FED-3858-4A8B-9C1D-000000000001", "e9292fed-3858-4a8b-9c1d-000000000001-2",
+	} {
 		in := identityInput()
 		in.NameBase = idBase + " | " + last
 		_, err := identityFor(CampaignKindDemandGen, in)
@@ -90,7 +94,7 @@ func TestIdentityFor_RefusesASuffixShapedLastSegment(t *testing.T) {
 			t.Errorf("last segment %q: err = %v, want a PreflightRefusal", last, err)
 		}
 	}
-	for _, last := range []string{"BoFU", "e9292fed385", "2026-12-17", "e9292fed3858x"} {
+	for _, last := range []string{"BoFU", "e9292fed385", "2026-12-17", "e9292fed3858x", "e9292fed-3858-4a8b-9c1d-00000000000"} {
 		in := identityInput()
 		in.NameBase = idBase + " | " + last
 		if _, err := identityFor(CampaignKindDemandGen, in); err != nil {

@@ -593,6 +593,20 @@ openssl rand -base64 32
   so they too require `global_marketing_ops`. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED.value`); enable
   it per-environment by setting it to `"true"` in the ArgoCD overlay.
+- `GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to clean Google campaign names (#786). A create with
+  `googleAdsConfig.campaignName` names the campaign exactly that (8 segments,
+  no brief-id suffix; utm_term follows), and its identity becomes a Google
+  Ads campaign label `lfx:<brief-id>:<channel>:<slot>`, attached right after
+  the campaign is created. A name held by a campaign without this slot's
+  label is refused before any write. Budget and ad group names keep the
+  suffix. Off until the label calls (`labels:mutate`,
+  `campaignLabels:mutate`, GAQL `FROM label` / `campaign_label`) are probed
+  live; while off, every name keeps the `<campaignName> | <suffix>` tail and
+  no label is written, exactly as before #786. Only the exact value `true`
+  enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of

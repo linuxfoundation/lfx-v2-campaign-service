@@ -20,6 +20,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // cs-2 of the multi-campaign-per-event plan: a second Google campaign on one slot, labelled by
@@ -500,6 +501,7 @@ func TestGoogleAds_UTMCampaignDoesNotMoveWithTheSlot(t *testing.T) {
 // version, and the campaign's identity is the label `lfx:<brief>:<channel>:<slot>`, created and
 // attached right after the campaign.
 func TestGoogleAds_ConventionNameReachesGoogle(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
 	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
 	wire := &googleWire{}
 	d := wire.dispatcher(t)
@@ -540,10 +542,57 @@ func TestGoogleAds_ConventionNameReachesGoogle(t *testing.T) {
 	}
 }
 
+// #786 behind GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED: with the flag unset or anything but exactly
+// "true", a convention-named create is exactly as before #786. Every name keeps the suffix, so does
+// utm_term, no label is created or attached, and two channels sent one name still get two campaigns.
+func TestGoogleAds_CleanNamesFlagOffKeepsSuffixedNames(t *testing.T) {
+	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
+	for _, env := range []string{"", "false", "TRUE", "1"} {
+		t.Run("env="+env, func(t *testing.T) {
+			t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, env)
+			wire := &googleWire{}
+			d := wire.dispatcher(t)
+			for _, channel := range []string{"search", "demand-gen"} {
+				if _, err := d.Dispatch(googleSlotCtx(2, nil), testBrief(), model.ProviderGoogleAds,
+					json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"`+channel+`","campaignName":"`+base+`"}}`)); err != nil {
+					t.Fatalf("Dispatch %s: %v", channel, err)
+				}
+			}
+			budgets, camps, adGroups := wire.names()
+			if want := []string{base + " | brief1-2", base + " | brief1-demand-gen-2"}; strings.Join(camps, ",") != strings.Join(want, ",") {
+				t.Errorf("campaign names = %q, want %q", camps, want)
+			}
+			if len(budgets) != 2 || budgets[0] != base+" | Budget | brief1-2" {
+				t.Errorf("budget names = %q", budgets)
+			}
+			if len(adGroups) == 0 || adGroups[0] != base+" | Ad Group | brief1-2" {
+				t.Errorf("ad group names = %q", adGroups)
+			}
+			wire.mu.Lock()
+			defer wire.mu.Unlock()
+			if len(wire.labelNames) != 0 || len(wire.labelAttaches) != 0 {
+				t.Errorf("labels created %q, attached %q, want none with the flag off", wire.labelNames, wire.labelAttaches)
+			}
+			terms := map[string]bool{}
+			for _, raw := range wire.finalURLs {
+				u, err := url.Parse(raw)
+				if err != nil {
+					t.Fatalf("final URL %q: %v", raw, err)
+				}
+				terms[u.Query().Get("utm_term")] = true
+			}
+			if want := utm.CampaignNameTerm(base + " | brief1-2"); !terms[want] || terms[utm.CampaignNameTerm(base)] {
+				t.Errorf("utm_terms = %v, want the suffixed name's %q and never the clean name's", terms, want)
+			}
+		})
+	}
+}
+
 // #786: two channels of one brief sent the same convention name compose the same campaign name, so
 // the second meets the first's campaign carrying the first channel's label and is refused before
 // any write; two channels with different names each get their own label.
 func TestGoogleAds_ConventionNameChannelsNeedDistinctNames(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
 	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
 	wire := &googleWire{}
 	// The account remembers what this wire created: a campaign named by the first create, carrying
@@ -595,6 +644,7 @@ func TestGoogleAds_ConventionNameChannelsNeedDistinctNames(t *testing.T) {
 // #786: a label step that fails after the campaign exists returns the campaign as a partial, so
 // the claim is retained with its id and the operator is told the setup is incomplete.
 func TestGoogleAds_LabelAttachFailureKeepsTheCampaign(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
 	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
 	for _, channel := range []string{"search", "demand-gen", "performance-max", "display"} { // video: the dispatcher refuses Video creates before any write
 		t.Run(channel, func(t *testing.T) {
@@ -647,6 +697,7 @@ func TestGoogleAds_AdoptExistingFindsThePreLabelName(t *testing.T) {
 // #786: adoptExisting binds a brief only to a campaign carrying its slot's label. A clean-name
 // holder without it (hand-built, or another brief's or slot's) is refused, not adopted.
 func TestGoogleAds_AdoptExistingRefusesACampaignNotLabelledOurs(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled, "true")
 	const base = "Events | KubeCon NA 2026 | NA | Conversions | Prospecting | Search | CNCF | BoFU"
 	for name, labelRows := range map[string]string{
 		"unlabelled":         ``,

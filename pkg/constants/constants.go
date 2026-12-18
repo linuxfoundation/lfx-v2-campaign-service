@@ -575,6 +575,15 @@ const (
 	// account resource and are not gated.
 	EnvGoogleAdsDisplayAudiencesEnabled = "GOOGLE_ADS_DISPLAY_AUDIENCES_ENABLED"
 
+	// EnvGoogleAdsCleanCampaignNamesEnabled opts a deployment IN to #786's clean Google campaign
+	// names: a create with googleAdsConfig.campaignName names the campaign exactly that (8
+	// segments, no brief-id suffix) and records its identity as a Google Ads campaign label
+	// `lfx:<brief-id>:<channel>:<slot>` instead. Off until the label calls (labels:mutate,
+	// campaignLabels:mutate, GAQL FROM label / campaign_label) are probed against the live
+	// account. Only the exact value "true" enables it; unset or any other value fails closed to
+	// the suffixed names `<campaignName> | <suffix>` and no label, exactly as before #786.
+	EnvGoogleAdsCleanCampaignNamesEnabled = "GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying

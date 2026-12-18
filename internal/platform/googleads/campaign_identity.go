@@ -79,8 +79,8 @@ func identityFor(kind string, in CampaignInput) (campaignIdentity, error) {
 		return campaignIdentity{}, err
 	}
 	parts := nameBaseParts(in.NameBase)
-	if last := parts[len(parts)-1]; legacySuffixShape.MatchString(last) {
-		return campaignIdentity{}, domain.PreflightRefusalf("google-ads campaign creation not attempted: campaignName's last segment %q has the shape of a pre-#786 brief-id suffix, so the campaign name could equal another brief's older campaign name; nothing was created — drop or reword that segment", last)
+	if last := parts[len(parts)-1]; legacySuffixShape.MatchString(last) || briefIDSuffixShape.MatchString(last) {
+		return campaignIdentity{}, domain.PreflightRefusalf("google-ads campaign creation not attempted: campaignName's last segment %q has the shape of a brief-id name suffix, so the campaign name could equal another brief's older campaign name; nothing was created — drop or reword that segment", last)
 	}
 	return campaignIdentity{label: in.IdentityLabel, legacyName: legacyCampaignName(kind, in)}, nil
 }
@@ -91,6 +91,12 @@ func identityFor(kind string, in CampaignInput) (campaignIdentity, error) {
 // and the legacy-name lookup in findOwnCampaign can only meet a campaign this service named that
 // way before #786, or one hand-named so, exactly as before #786.
 var legacySuffixShape = regexp.MustCompile(`(?i)^[0-9a-f]{12}(-[a-z][a-z-]*)?(-[0-9]+)?$`)
+
+// briefIDSuffixShape matches the last segment of a name composed WITHOUT a convention name: the
+// full brief id, then an optional `-<slot>` (model.SlotNameSuffix). Refused for the same reason:
+// a clean name ending so could equal another brief's `LFX | <kind> | … | <brief-id>` campaign,
+// which that brief looks up by name alone.
+var briefIDSuffixShape = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(-[0-9]+)?$`)
 
 // validateIdentityLabel refuses a label Google would refuse or this service could not recognise
 // as its own. The dispatcher composes it, so a refusal here is a defect, raised before any request.
