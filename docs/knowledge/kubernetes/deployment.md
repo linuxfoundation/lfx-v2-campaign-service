@@ -179,6 +179,10 @@ any request), with the same rules as `META_LOCALE_TARGETING_ENABLED`.
 `GET /projects/{p}/meta-ads/targeting-search`, the campaign_manager picker read over Meta's
 Targeting Search; while off the endpoint answers 400.
 
+`REDDIT_TARGETING_LOOKUP_ENABLED` defaults to `"false"` (#870) and opts a cluster in to
+`GET /projects/{p}/reddit-ads/targeting-search`, the campaign_manager picker read over Reddit's
+geolocation and interest lists; while off the endpoint answers 400 "not supported".
+
 `META_TARGETING_READBACK_ENABLED` defaults to `"false"` (#550) and opts a cluster in to the Meta
 settings readback of the ad set's regions, cities and ad schedule (`regions`, `cities`,
 `ad_schedule`, compared with the row's config snapshot); while off the readback is unchanged.

@@ -2190,6 +2190,89 @@ func BuildListRedditAdsPixelsPayload(lfxV2CampaignServiceConnectionsListRedditAd
 	return v, nil
 }
 
+// BuildSearchRedditAdsTargetingPayload builds the payload for the
+// lfx-v2-campaign-service-connections search-reddit-ads-targeting endpoint
+// from CLI flags.
+func BuildSearchRedditAdsTargetingPayload(lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit *string, lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken *string) (*lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingProjectID
+	}
+	var type_ string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType == nil {
+			return nil, fmt.Errorf("missing required flag --type")
+		}
+		type_ = *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingType
+		if !(type_ == "location" || type_ == "interest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("type", type_, []any{"location", "interest"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var country *string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry != nil {
+			country = lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry
+			err = goa.MergeErrors(err, goa.ValidatePattern("country", *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingCountry, "^[A-Za-z]{2}$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var query *string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery != nil {
+			query = lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery
+			err = goa.MergeErrors(err, goa.ValidatePattern("query", *lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingQuery, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var limit *int
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingLimit, 10, strconv.IntSize)
+			val := int(v)
+			limit = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for limit, must be INT")
+			}
+			if val < 1 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", val, 1, true))
+			}
+			if val > 100 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("limit", val, 100, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload{}
+	v.ProjectID = projectID
+	v.Type = type_
+	v.Country = country
+	v.Query = query
+	v.Limit = limit
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListTwitterAdsCustomAudiencesPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-twitter-ads-custom-audiences
 // endpoint from CLI flags.

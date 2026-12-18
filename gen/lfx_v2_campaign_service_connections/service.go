@@ -350,6 +350,34 @@ type Service interface {
 	// answer this service cannot believe (no data list, an unusable or repeated
 	// id) is 503 with nothing partial. A pure read: nothing is persisted.
 	ListRedditAdsPixels(context.Context, *ListRedditAdsPixelsPayload) (res *RedditAdsPixels, err error)
+	// Search Reddit's targeting taxonomy for the Reddit create form (#870), so a
+	// picker offers Reddit locations and interests by name instead of making an
+	// operator type Reddit ids. type=location reads Reddit Ads API v3 GET
+	// /targeting/geolocations (list_geolocations) for `country`: with a query,
+	// once with cities_search=<query> for the cities Reddit matches and once with
+	// only country, whose regions, DMAs and country entry are kept when their name
+	// contains the query, ignoring case (Reddit has no region-name search), merged
+	// and de-duplicated by id; with no query, the country's listing. postal_code
+	// is never sent and postal-code entries are never returned. Each read follows
+	// Reddit's pagination (a next page must keep the same country and
+	// cities_search) for at most 10 pages; a location read still paging there
+	// returns what it read with `truncated` set. type=interest reads GET
+	// /targeting/interests (list_interests), the same for every ad account, once
+	// per 10 minutes per replica, and keeps the interests whose name contains the
+	// query, ignoring case; an interest list still paging at the 10-page cap fails
+	// the read (503), because a cut list would be cached. The answer is Reddit's
+	// own taxonomy and names nothing any ad account holds, so like
+	// search-meta-targeting-options it is gated on campaign_manager of
+	// {project_id}, and credentials resolve as for a create (the project's own
+	// Reddit connection, or the LF system account). An answer this service cannot
+	// believe (a duplicated key, no data list, an unusable or repeated id, a name
+	// with control characters, a location outside the country asked for, a next
+	// page that changes the filters) is 503 with nothing partial. Off (400 not
+	// supported) unless REDDIT_TARGETING_LOOKUP_ENABLED is "true": the read is
+	// built from Reddit's public OpenAPI document and has not been exercised
+	// against a live ad account. The query is never logged or echoed. A pure read:
+	// nothing is persisted.
+	SearchRedditAdsTargeting(context.Context, *SearchRedditAdsTargetingPayload) (res *RedditAdsTargetingOptions, err error)
 	// List the custom audiences on the X ad account an X create for this project
 	// uses, live from X Ads API v12 GET accounts/:account_id/custom_audiences
 	// (count=1000), for picking twitterConfig.customAudienceIds and
@@ -1154,7 +1182,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [95]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [96]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -3998,6 +4026,48 @@ type RedditAdsPixels struct {
 	Truncated bool
 }
 
+type RedditAdsTargetingOption struct {
+	// The option id, exactly what the create takes: for location, a geolocation id
+	// for redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a
+	// region US-CA, a city CA:6167865, a DMA 662), or, for a whole country, the
+	// ISO code geoTargets takes; for interest, an interest id for
+	// redditConfig.interests. Send it as-is.
+	ID string
+	// Reddit's display name for the option. Not an identifier.
+	Name string
+	// Location answers only: what the id is, read from its shape
+	Kind *string
+	// Location answers only: the ISO 3166-1 alpha-2 country the location is in
+	Country *string
+	// Location answers only: Reddit's region code for the location (for the US,
+	// the state). Absent when Reddit sent none.
+	Region *string
+	// Location answers only: the Nielsen DMA code Reddit gives the location.
+	// Absent when Reddit sent none.
+	Dma *int64
+}
+
+// RedditAdsTargetingOptions is the result type of the
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// method.
+type RedditAdsTargetingOptions struct {
+	// The type searched, as requested
+	Type string
+	// The matches, de-duplicated by id, at most `limit`. Locations: regions, DMAs
+	// and the country whose name matched, in Reddit's order, then the cities
+	// Reddit matched; with no query, the country's listing in Reddit's order.
+	// Postal codes are never listed. Interests: sorted by name ignoring case, then
+	// id. Empty when nothing matches.
+	Options []*RedditAdsTargetingOption
+	// How many options are in `options`
+	OptionCount int
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
+	Truncated bool
+}
+
 // ResolveGoogleAdsCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-connections service resolve-google-ads-campaign
 // method.
@@ -4149,6 +4219,27 @@ type SearchMetaTargetingOptionsPayload struct {
 	// a shared rate limit (only a repeated identical search is served from cache),
 	// so callers should debounce keystrokes rather than search on each one.
 	Query string
+}
+
+// SearchRedditAdsTargetingPayload is the payload type of the
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// method.
+type SearchRedditAdsTargetingPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// What to search: location (geolocations in `country`) or interest.
+	Type string
+	// The ISO 3166-1 alpha-2 country to search, any case. Required for location;
+	// refused for interest.
+	Country *string
+	// Optional text to match against option names, ignoring case: 1 to 100
+	// characters after trimming, no control characters. A location query is two
+	// Reddit calls on a shared rate limit, so callers should debounce keystrokes.
+	Query *string
+	// Most options to return (1-100). Defaults to 25 when omitted.
+	Limit *int
 }
 
 // SetCredentialGoogleAdsPayload is the payload type of the

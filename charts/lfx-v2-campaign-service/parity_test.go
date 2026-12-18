@@ -194,6 +194,32 @@ func TestMetaTargetingSearchIsACampaignManagerRead(t *testing.T) {
 	}
 }
 
+// TestRedditTargetingSearchIsACampaignManagerRead pins the Reddit targeting search (#870) to
+// project-api (campaign_manager): it answers Reddit's own taxonomy, identical for every token, so
+// marketing-ops-api must not take it over from the foundation campaign managers who build Reddit
+// campaigns.
+func TestRedditTargetingSearchIsACampaignManagerRead(t *testing.T) {
+	ruleset := helmTemplate(t, "templates/ruleset.yaml")
+	const path = "/projects/p1/reddit-ads/targeting-search"
+	matched := false
+	for _, p := range rulePatterns(t, ruleset, projectAPIRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			matched = true
+		}
+	}
+	if !matched {
+		t.Errorf("%s rule must match %s", projectAPIRuleID, path)
+	}
+	for _, p := range rulePatterns(t, ruleset, marketingOpsRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			t.Errorf("%s rule pattern %s matches %s; the targeting search is a campaign_manager read", marketingOpsRuleID, p, path)
+		}
+	}
+	if !extractRouteRegex(t, helmTemplate(t, "templates/httproute.yaml")).MatchString(path) {
+		t.Errorf("the route regex does not forward %s", path)
+	}
+}
+
 // TestLinkedInTargetingTypeaheadIsACampaignManagerRead pins the LinkedIn targeting typeahead
 // (#585) to project-api (campaign_manager): it answers LinkedIn's own taxonomy, identical for
 // every token, so marketing-ops-api must not take it over from the foundation campaign managers
@@ -992,6 +1018,9 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/twitter-ads/custom-audiences/x", false},
 		{"/projects/p1/reddit-ads/pixels", true},
 		{"/projects/p1/reddit-ads/pixels/x", false},
+		// The Reddit targeting search (#870): a campaign_manager read at the base path only.
+		{"/projects/p1/reddit-ads/targeting-search", true},
+		{"/projects/p1/reddit-ads/targeting-search/x", false},
 		{"/projects/p1/google-ads/pixels", false},
 		{"/projects/p1/google-ads/conversion-actions/x", false},
 		// The shared negative keyword list picker (#714): a marketing-ops read at the base path

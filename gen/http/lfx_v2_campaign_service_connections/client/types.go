@@ -1021,6 +1021,27 @@ type ListRedditAdsPixelsResponseBody struct {
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
 }
 
+// SearchRedditAdsTargetingResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body.
+type SearchRedditAdsTargetingResponseBody struct {
+	// The type searched, as requested
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// The matches, de-duplicated by id, at most `limit`. Locations: regions, DMAs
+	// and the country whose name matched, in Reddit's order, then the cities
+	// Reddit matched; with no query, the country's listing in Reddit's order.
+	// Postal codes are never listed. Interests: sorted by name ignoring case, then
+	// id. Empty when nothing matches.
+	Options []*RedditAdsTargetingOptionResponseBody `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
+	// How many options are in `options`
+	OptionCount *int `form:"option_count,omitempty" json:"option_count,omitempty" xml:"option_count,omitempty"`
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
 // ListTwitterAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-twitter-ads-custom-audiences" endpoint HTTP response body.
@@ -5276,6 +5297,66 @@ type ListRedditAdsPixelsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// SearchRedditAdsTargetingBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "BadRequest" error.
+type SearchRedditAdsTargetingBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type SearchRedditAdsTargetingServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "InternalServerError" error.
+type SearchRedditAdsTargetingInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "NotFound" error.
+type SearchRedditAdsTargetingNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type SearchRedditAdsTargetingPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// SearchRedditAdsTargetingUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "Unauthorized" error.
+type SearchRedditAdsTargetingUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ListTwitterAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-twitter-ads-custom-audiences" endpoint HTTP response body for the
@@ -8140,6 +8221,29 @@ type RedditAdsPixelResponseBody struct {
 	// The Reddit business that owns the pixel, verbatim. Absent when Reddit sent
 	// none.
 	BusinessID *string `form:"business_id,omitempty" json:"business_id,omitempty" xml:"business_id,omitempty"`
+}
+
+// RedditAdsTargetingOptionResponseBody is used to define fields on response
+// body types.
+type RedditAdsTargetingOptionResponseBody struct {
+	// The option id, exactly what the create takes: for location, a geolocation id
+	// for redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a
+	// region US-CA, a city CA:6167865, a DMA 662), or, for a whole country, the
+	// ISO code geoTargets takes; for interest, an interest id for
+	// redditConfig.interests. Send it as-is.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Reddit's display name for the option. Not an identifier.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Location answers only: what the id is, read from its shape
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Location answers only: the ISO 3166-1 alpha-2 country the location is in
+	Country *string `form:"country,omitempty" json:"country,omitempty" xml:"country,omitempty"`
+	// Location answers only: Reddit's region code for the location (for the US,
+	// the state). Absent when Reddit sent none.
+	Region *string `form:"region,omitempty" json:"region,omitempty" xml:"region,omitempty"`
+	// Location answers only: the Nielsen DMA code Reddit gives the location.
+	// Absent when Reddit sent none.
+	Dma *int64 `form:"dma,omitempty" json:"dma,omitempty" xml:"dma,omitempty"`
 }
 
 // TwitterAdsCustomAudienceResponseBody is used to define fields on response
@@ -14813,6 +14917,100 @@ func NewListRedditAdsPixelsUnauthorized(body *ListRedditAdsPixelsUnauthorizedRes
 	return v
 }
 
+// NewSearchRedditAdsTargetingRedditAdsTargetingOptionsOK builds a
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint result from a HTTP "OK" response.
+func NewSearchRedditAdsTargetingRedditAdsTargetingOptionsOK(body *SearchRedditAdsTargetingResponseBody) *lfxv2campaignserviceconnections.RedditAdsTargetingOptions {
+	v := &lfxv2campaignserviceconnections.RedditAdsTargetingOptions{
+		Type:        *body.Type,
+		OptionCount: *body.OptionCount,
+		Truncated:   *body.Truncated,
+	}
+	v.Options = make([]*lfxv2campaignserviceconnections.RedditAdsTargetingOption, len(body.Options))
+	for i, val := range body.Options {
+		if val == nil {
+			v.Options[i] = nil
+			continue
+		}
+		v.Options[i] = unmarshalRedditAdsTargetingOptionResponseBodyToLfxv2campaignserviceconnectionsRedditAdsTargetingOption(val)
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingBadRequest builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint BadRequest error.
+func NewSearchRedditAdsTargetingBadRequest(body *SearchRedditAdsTargetingBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint ServiceUnavailable error.
+func NewSearchRedditAdsTargetingServiceUnavailable(body *SearchRedditAdsTargetingServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingInternalServerError builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint InternalServerError error.
+func NewSearchRedditAdsTargetingInternalServerError(body *SearchRedditAdsTargetingInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingNotFound builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint NotFound error.
+func NewSearchRedditAdsTargetingNotFound(body *SearchRedditAdsTargetingNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint PayloadTooLarge error.
+func NewSearchRedditAdsTargetingPayloadTooLarge(body *SearchRedditAdsTargetingPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingUnauthorized builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint Unauthorized error.
+func NewSearchRedditAdsTargetingUnauthorized(body *SearchRedditAdsTargetingUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewListTwitterAdsCustomAudiencesTwitterAdsCustomAudiencesOK builds a
 // "lfx-v2-campaign-service-connections" service
 // "list-twitter-ads-custom-audiences" endpoint result from a HTTP "OK"
@@ -19617,6 +19815,36 @@ func ValidateListRedditAdsPixelsResponseBody(body *ListRedditAdsPixelsResponseBo
 	for _, e := range body.Pixels {
 		if e != nil {
 			if err2 := validateRedditAdsPixelResponseBody(e, "body.pixels[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingResponseBody runs the validations defined on
+// SearchRedditAdsTargetingResponseBody
+func ValidateSearchRedditAdsTargetingResponseBody(body *SearchRedditAdsTargetingResponseBody) (err error) {
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if body.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	if body.OptionCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option_count", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.Type != nil {
+		if !(*body.Type == "location" || *body.Type == "interest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"location", "interest"}))
+		}
+	}
+	for _, e := range body.Options {
+		if e != nil {
+			if err2 := validateRedditAdsTargetingOptionResponseBody(e, "body.options[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -25098,6 +25326,79 @@ func ValidateListRedditAdsPixelsUnauthorizedResponseBody(body *ListRedditAdsPixe
 	return
 }
 
+// ValidateSearchRedditAdsTargetingBadRequestResponseBody runs the validations
+// defined on SearchRedditAdsTargetingBadRequestResponseBody
+func ValidateSearchRedditAdsTargetingBadRequestResponseBody(body *SearchRedditAdsTargetingBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingServiceUnavailableResponseBody runs the
+// validations defined on SearchRedditAdsTargetingServiceUnavailableResponseBody
+func ValidateSearchRedditAdsTargetingServiceUnavailableResponseBody(body *SearchRedditAdsTargetingServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingInternalServerErrorResponseBody runs the
+// validations defined on
+// SearchRedditAdsTargetingInternalServerErrorResponseBody
+func ValidateSearchRedditAdsTargetingInternalServerErrorResponseBody(body *SearchRedditAdsTargetingInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingNotFoundResponseBody runs the validations
+// defined on SearchRedditAdsTargetingNotFoundResponseBody
+func ValidateSearchRedditAdsTargetingNotFoundResponseBody(body *SearchRedditAdsTargetingNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingPayloadTooLargeResponseBody runs the
+// validations defined on SearchRedditAdsTargetingPayloadTooLargeResponseBody
+func ValidateSearchRedditAdsTargetingPayloadTooLargeResponseBody(body *SearchRedditAdsTargetingPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateSearchRedditAdsTargetingUnauthorizedResponseBody runs the
+// validations defined on SearchRedditAdsTargetingUnauthorizedResponseBody
+func ValidateSearchRedditAdsTargetingUnauthorizedResponseBody(body *SearchRedditAdsTargetingUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateListTwitterAdsCustomAudiencesBadRequestResponseBody runs the
 // validations defined on ListTwitterAdsCustomAudiencesBadRequestResponseBody
 func ValidateListTwitterAdsCustomAudiencesBadRequestResponseBody(body *ListTwitterAdsCustomAudiencesBadRequestResponseBody) (err error) {
@@ -28785,6 +29086,41 @@ func validateRedditAdsPixelResponseBody(body *RedditAdsPixelResponseBody, path s
 	}
 	if body.ID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[A-Za-z0-9_]{1,64}$"))
+	}
+	return
+}
+
+// ValidateRedditAdsTargetingOptionResponseBody runs the validations defined on
+// reddit-ads-targeting-option
+func ValidateRedditAdsTargetingOptionResponseBody(body *RedditAdsTargetingOptionResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "country" || *body.Kind == "region" || *body.Kind == "dma" || *body.Kind == "city") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"country", "region", "dma", "city"}))
+		}
+	}
+	return
+}
+
+// validateRedditAdsTargetingOptionResponseBody checks
+// reddit-ads-targeting-option and reports errors using the path supplied by
+// its caller
+func validateRedditAdsTargetingOptionResponseBody(body *RedditAdsTargetingOptionResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "country" || *body.Kind == "region" || *body.Kind == "dma" || *body.Kind == "city") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"country", "region", "dma", "city"}))
+		}
 	}
 	return
 }

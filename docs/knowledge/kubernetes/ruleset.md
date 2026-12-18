@@ -84,6 +84,10 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    answers LinkedIn's own taxonomy, the same for every token, and names nothing any ad account
    holds, so like `google-ads/geo-targets` it needs no wider audience than `campaign_manager`.
    `TestLinkedInTargetingTypeaheadIsACampaignManagerRead` pins it to this rule.
+   `reddit-ads/targeting-search` (#870, the Reddit location and interest search) stays HERE for
+   the same reason: it answers Reddit's own taxonomy, and
+   `TestRedditTargetingSearchIsACampaignManagerRead` pins it to this rule and off
+   `marketing-ops-api`.
 4. **`marketing-ops-api`** — `GET /projects/:projectId/google-ads/conversion-actions` (#458),
    `GET /projects/:projectId/google-ads/audiences` (#496),
    `GET /projects/:projectId/google-ads/user-lists`,

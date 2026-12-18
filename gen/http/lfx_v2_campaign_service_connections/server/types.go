@@ -1021,6 +1021,27 @@ type ListRedditAdsPixelsResponseBody struct {
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
 }
 
+// SearchRedditAdsTargetingResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body.
+type SearchRedditAdsTargetingResponseBody struct {
+	// The type searched, as requested
+	Type string `form:"type" json:"type" xml:"type"`
+	// The matches, de-duplicated by id, at most `limit`. Locations: regions, DMAs
+	// and the country whose name matched, in Reddit's order, then the cities
+	// Reddit matched; with no query, the country's listing in Reddit's order.
+	// Postal codes are never listed. Interests: sorted by name ignoring case, then
+	// id. Empty when nothing matches.
+	Options []*RedditAdsTargetingOptionResponseBody `form:"options" json:"options" xml:"options"`
+	// How many options are in `options`
+	OptionCount int `form:"option_count" json:"option_count" xml:"option_count"`
+	// True when more options matched than `limit`, or, for type=location only,
+	// Reddit still had more pages after the 10 this read follows; narrow the
+	// query. An interest list still paging at that cap is not truncated but fails
+	// the read (503), because it is cached
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
 // ListTwitterAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-twitter-ads-custom-audiences" endpoint HTTP response body.
@@ -5276,6 +5297,66 @@ type ListRedditAdsPixelsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// SearchRedditAdsTargetingBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "BadRequest" error.
+type SearchRedditAdsTargetingBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type SearchRedditAdsTargetingServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "InternalServerError" error.
+type SearchRedditAdsTargetingInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "NotFound" error.
+type SearchRedditAdsTargetingNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type SearchRedditAdsTargetingPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// SearchRedditAdsTargetingUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
+// endpoint HTTP response body for the "Unauthorized" error.
+type SearchRedditAdsTargetingUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ListTwitterAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-twitter-ads-custom-audiences" endpoint HTTP response body for the
@@ -8142,6 +8223,29 @@ type RedditAdsPixelResponseBody struct {
 	BusinessID *string `form:"business_id,omitempty" json:"business_id,omitempty" xml:"business_id,omitempty"`
 }
 
+// RedditAdsTargetingOptionResponseBody is used to define fields on response
+// body types.
+type RedditAdsTargetingOptionResponseBody struct {
+	// The option id, exactly what the create takes: for location, a geolocation id
+	// for redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a
+	// region US-CA, a city CA:6167865, a DMA 662), or, for a whole country, the
+	// ISO code geoTargets takes; for interest, an interest id for
+	// redditConfig.interests. Send it as-is.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Reddit's display name for the option. Not an identifier.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Location answers only: what the id is, read from its shape
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// Location answers only: the ISO 3166-1 alpha-2 country the location is in
+	Country *string `form:"country,omitempty" json:"country,omitempty" xml:"country,omitempty"`
+	// Location answers only: Reddit's region code for the location (for the US,
+	// the state). Absent when Reddit sent none.
+	Region *string `form:"region,omitempty" json:"region,omitempty" xml:"region,omitempty"`
+	// Location answers only: the Nielsen DMA code Reddit gives the location.
+	// Absent when Reddit sent none.
+	Dma *int64 `form:"dma,omitempty" json:"dma,omitempty" xml:"dma,omitempty"`
+}
+
 // TwitterAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type TwitterAdsCustomAudienceResponseBody struct {
@@ -10296,6 +10400,30 @@ func NewListRedditAdsPixelsResponseBody(res *lfxv2campaignserviceconnections.Red
 		}
 	} else {
 		body.Pixels = []*RedditAdsPixelResponseBody{}
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingResponseBody builds the HTTP response body from
+// the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingResponseBody(res *lfxv2campaignserviceconnections.RedditAdsTargetingOptions) *SearchRedditAdsTargetingResponseBody {
+	body := &SearchRedditAdsTargetingResponseBody{
+		Type:        res.Type,
+		OptionCount: res.OptionCount,
+		Truncated:   res.Truncated,
+	}
+	if res.Options != nil {
+		body.Options = make([]*RedditAdsTargetingOptionResponseBody, len(res.Options))
+		for i, val := range res.Options {
+			if val == nil {
+				body.Options[i] = nil
+				continue
+			}
+			body.Options[i] = marshalLfxv2campaignserviceconnectionsRedditAdsTargetingOptionToRedditAdsTargetingOptionResponseBody(val)
+		}
+	} else {
+		body.Options = []*RedditAdsTargetingOptionResponseBody{}
 	}
 	return body
 }
@@ -15252,6 +15380,72 @@ func NewListRedditAdsPixelsUnauthorizedResponseBody(res *lfxv2campaignservicecon
 	return body
 }
 
+// NewSearchRedditAdsTargetingBadRequestResponseBody builds the HTTP response
+// body from the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *SearchRedditAdsTargetingBadRequestResponseBody {
+	body := &SearchRedditAdsTargetingBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "search-reddit-ads-targeting" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *SearchRedditAdsTargetingServiceUnavailableResponseBody {
+	body := &SearchRedditAdsTargetingServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "search-reddit-ads-targeting" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *SearchRedditAdsTargetingInternalServerErrorResponseBody {
+	body := &SearchRedditAdsTargetingInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingNotFoundResponseBody builds the HTTP response
+// body from the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *SearchRedditAdsTargetingNotFoundResponseBody {
+	body := &SearchRedditAdsTargetingNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "search-reddit-ads-targeting" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *SearchRedditAdsTargetingPayloadTooLargeResponseBody {
+	body := &SearchRedditAdsTargetingPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewSearchRedditAdsTargetingUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "search-reddit-ads-targeting" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewSearchRedditAdsTargetingUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *SearchRedditAdsTargetingUnauthorizedResponseBody {
+	body := &SearchRedditAdsTargetingUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListTwitterAdsCustomAudiencesBadRequestResponseBody builds the HTTP
 // response body from the result of the "list-twitter-ads-custom-audiences"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -18547,6 +18741,21 @@ func NewListRedditAdsCustomAudiencesPayload(projectID string, bearerToken *strin
 func NewListRedditAdsPixelsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListRedditAdsPixelsPayload {
 	v := &lfxv2campaignserviceconnections.ListRedditAdsPixelsPayload{}
 	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewSearchRedditAdsTargetingPayload builds a
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// endpoint payload.
+func NewSearchRedditAdsTargetingPayload(projectID string, type_ string, country *string, query *string, limit *int, bearerToken *string) *lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload {
+	v := &lfxv2campaignserviceconnections.SearchRedditAdsTargetingPayload{}
+	v.ProjectID = projectID
+	v.Type = type_
+	v.Country = country
+	v.Query = query
+	v.Limit = limit
 	v.BearerToken = bearerToken
 
 	return v

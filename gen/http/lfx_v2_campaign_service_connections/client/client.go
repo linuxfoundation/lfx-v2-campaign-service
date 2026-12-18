@@ -246,6 +246,10 @@ type Client struct {
 	// list-reddit-ads-pixels endpoint.
 	ListRedditAdsPixelsDoer goahttp.Doer
 
+	// SearchRedditAdsTargeting Doer is the HTTP client used to make requests to
+	// the search-reddit-ads-targeting endpoint.
+	SearchRedditAdsTargetingDoer goahttp.Doer
+
 	// ListTwitterAdsCustomAudiences Doer is the HTTP client used to make requests
 	// to the list-twitter-ads-custom-audiences endpoint.
 	ListTwitterAdsCustomAudiencesDoer goahttp.Doer
@@ -476,6 +480,7 @@ func NewClient(
 		ListMetaPixelsDoer:                          doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
+		SearchRedditAdsTargetingDoer:                doer,
 		ListTwitterAdsCustomAudiencesDoer:           doer,
 		ListMicrosoftAdsRemarketingListsDoer:        doer,
 		ListMicrosoftAdsConversionGoalsDoer:         doer,
@@ -1896,6 +1901,31 @@ func (c *Client) ListRedditAdsPixels() goa.Endpoint {
 		resp, err := c.ListRedditAdsPixelsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-reddit-ads-pixels", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SearchRedditAdsTargeting returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service search-reddit-ads-targeting
+// server.
+func (c *Client) SearchRedditAdsTargeting() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeSearchRedditAdsTargetingRequest(c.encoder)
+		decodeResponse = DecodeSearchRedditAdsTargetingResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSearchRedditAdsTargetingRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SearchRedditAdsTargetingDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "search-reddit-ads-targeting", err)
 		}
 		return decodeResponse(resp)
 	}

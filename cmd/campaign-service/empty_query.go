@@ -4,7 +4,9 @@
 package main
 
 import (
+	"context"
 	"net/http"
+	"net/url"
 )
 
 // refuseEmptyQueryParam makes an explicitly empty optional query parameter (`?q=`) reach the
@@ -26,6 +28,60 @@ func refuseEmptyQueryParam(name string, next http.Handler) http.Handler {
 			r2 := r.Clone(r.Context())
 			r2.URL.RawQuery = q.Encode()
 			r = r2
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// malformedQueryMessage is the 400 refuseMalformedQuery answers. Fixed text: the query string is
+// the caller's, and may carry an operator's search text, so none of it is echoed.
+const malformedQueryMessage = "the query string is not valid URL encoding"
+
+// refuseMalformedQuery answers 400 for a query string url.ParseQuery cannot parse (an invalid
+// percent escape such as `query=%zz`), before next runs.
+//
+// r.URL.Query(), which refuseEmptyQueryParam and the generated decoder both use, silently drops a
+// parameter it cannot parse, so `?type=interest&query=%zz` would otherwise decode as no query at
+// all and run an unfiltered search, and a malformed limit would run with the default. Apply it
+// OUTERMOST, so it sees the raw query before refuseEmptyQueryParam re-encodes it (which would
+// drop the bad parameter for good). It is applied only to the routes that opt in.
+//
+// The 400 is badRequest (the endpoint's own typed error, so it carries `code` like every other
+// 400 of the route) written through encodeErr, the endpoint's generated error encoder, so the
+// generated client decodes it as that error rather than as an untyped validation failure.
+func refuseMalformedQuery(badRequest error, encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := url.ParseQuery(r.URL.RawQuery); err != nil {
+			// The status line is already written if encoding fails; nothing more can be sent.
+			_ = encodeErr(r.Context(), w, badRequest)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// emptyQueryParamMessage is the 400 refuseEmptyQueryParamsTyped answers for name. It names only the
+// parameter (one of the route's own names), never a value.
+func emptyQueryParamMessage(name string) string {
+	return name + " must not be empty when it is sent"
+}
+
+// refuseEmptyQueryParamsTyped is refuseEmptyQueryParam for a route whose 400s must decode as its
+// typed BadRequestError: an explicitly empty value of any of names (`?query=`, `?query`, or an
+// empty first value) is refused with badRequest(name) written through encodeErr, the route's
+// generated error encoder, instead of being rewritten to a space for the decoder to refuse with
+// Goa's untyped validation body (which carries no `code`). Like refuseEmptyQueryParam it checks
+// only the first value, the one the decoder reads. Apply it inside refuseMalformedQuery, which must
+// stay outermost.
+func refuseEmptyQueryParamsTyped(names []string, badRequest func(name string) error, encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		for _, name := range names {
+			if vals, present := q[name]; present && len(vals) > 0 && vals[0] == "" {
+				// The status line is already written if encoding fails; nothing more can be sent.
+				_ = encodeErr(r.Context(), w, badRequest(name))
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})

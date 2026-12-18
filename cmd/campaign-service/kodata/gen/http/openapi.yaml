@@ -15014,6 +15014,106 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/reddit-ads/targeting-search:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: search-reddit-ads-targeting lfx-v2-campaign-service-connections
+            description: 'Search Reddit''s targeting taxonomy for the Reddit create form (#870), so a picker offers Reddit locations and interests by name instead of making an operator type Reddit ids. type=location reads Reddit Ads API v3 GET /targeting/geolocations (list_geolocations) for `country`: with a query, once with cities_search=<query> for the cities Reddit matches and once with only country, whose regions, DMAs and country entry are kept when their name contains the query, ignoring case (Reddit has no region-name search), merged and de-duplicated by id; with no query, the country''s listing. postal_code is never sent and postal-code entries are never returned. Each read follows Reddit''s pagination (a next page must keep the same country and cities_search) for at most 10 pages; a location read still paging there returns what it read with `truncated` set. type=interest reads GET /targeting/interests (list_interests), the same for every ad account, once per 10 minutes per replica, and keeps the interests whose name contains the query, ignoring case; an interest list still paging at the 10-page cap fails the read (503), because a cut list would be cached. The answer is Reddit''s own taxonomy and names nothing any ad account holds, so like search-meta-targeting-options it is gated on campaign_manager of {project_id}, and credentials resolve as for a create (the project''s own Reddit connection, or the LF system account). An answer this service cannot believe (a duplicated key, no data list, an unusable or repeated id, a name with control characters, a location outside the country asked for, a next page that changes the filters) is 503 with nothing partial. Off (400 not supported) unless REDDIT_TARGETING_LOOKUP_ENABLED is "true": the read is built from Reddit''s public OpenAPI document and has not been exercised against a live ad account. The query is never logged or echoed. A pure read: nothing is persisted.'
+            operationId: lfx-v2-campaign-service-connections#search-reddit-ads-targeting
+            parameters:
+                - name: type
+                  in: query
+                  description: 'What to search: location (geolocations in `country`) or interest.'
+                  required: true
+                  type: string
+                  enum:
+                    - location
+                    - interest
+                - name: country
+                  in: query
+                  description: The ISO 3166-1 alpha-2 country to search, any case. Required for location; refused for interest.
+                  required: false
+                  type: string
+                  pattern: ^[A-Za-z]{2}$
+                - name: query
+                  in: query
+                  description: 'Optional text to match against option names, ignoring case: 1 to 100 characters after trimming, no control characters. A location query is two Reddit calls on a shared rate limit, so callers should debounce keystrokes.'
+                  required: false
+                  type: string
+                  pattern: ^\P{Cc}*[^\s\p{Cc}]\P{Cc}*$
+                - name: limit
+                  in: query
+                  description: Most options to return (1-100). Defaults to 25 when omitted.
+                  required: false
+                  type: integer
+                  maximum: 100
+                  minimum: 1
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/RedditAdsTargetingOptions'
+                        required:
+                            - type
+                            - options
+                            - option_count
+                            - truncated
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/send-workflows:
         post:
             tags:
@@ -30416,6 +30516,96 @@ definitions:
             - account_id
             - pixels
             - pixel_count
+            - truncated
+    RedditAdsTargetingOption:
+        title: RedditAdsTargetingOption
+        type: object
+        properties:
+            country:
+                type: string
+                description: 'Location answers only: the ISO 3166-1 alpha-2 country the location is in'
+                example: US
+            dma:
+                type: integer
+                description: 'Location answers only: the Nielsen DMA code Reddit gives the location. Absent when Reddit sent none.'
+                example: 511
+                format: int64
+            id:
+                type: string
+                description: 'The option id, exactly what the create takes: for location, a geolocation id for redditConfig.subCountryGeoTargets or excludedSubCountryGeoTargets (a region US-CA, a city CA:6167865, a DMA 662), or, for a whole country, the ISO code geoTargets takes; for interest, an interest id for redditConfig.interests. Send it as-is.'
+                example: US-VA
+            kind:
+                type: string
+                description: 'Location answers only: what the id is, read from its shape'
+                example: region
+                enum:
+                    - country
+                    - region
+                    - dma
+                    - city
+            name:
+                type: string
+                description: Reddit's display name for the option. Not an identifier.
+                example: Virginia
+            region:
+                type: string
+                description: 'Location answers only: Reddit''s region code for the location (for the US, the state). Absent when Reddit sent none.'
+                example: VA
+        example:
+            country: US
+            dma: 511
+            id: US-VA
+            kind: region
+            name: Virginia
+            region: VA
+        required:
+            - id
+            - name
+    RedditAdsTargetingOptions:
+        title: RedditAdsTargetingOptions
+        type: object
+        properties:
+            option_count:
+                type: integer
+                description: How many options are in `options`
+                example: 1
+                format: int64
+            options:
+                type: array
+                items:
+                    $ref: '#/definitions/RedditAdsTargetingOption'
+                description: 'The matches, de-duplicated by id, at most `limit`. Locations: regions, DMAs and the country whose name matched, in Reddit''s order, then the cities Reddit matched; with no query, the country''s listing in Reddit''s order. Postal codes are never listed. Interests: sorted by name ignoring case, then id. Empty when nothing matches.'
+                example:
+                    - country: US
+                      id: US-VA
+                      kind: region
+                      name: Virginia
+                      region: VA
+            truncated:
+                type: boolean
+                description: True when more options matched than `limit`, or, for type=location only, Reddit still had more pages after the 10 this read follows; narrow the query. An interest list still paging at that cap is not truncated but fails the read (503), because it is cached
+                example: false
+            type:
+                type: string
+                description: The type searched, as requested
+                example: location
+                enum:
+                    - location
+                    - interest
+        example:
+            option_count: 1
+            options:
+                - country: US
+                  id: US-VA
+                  kind: region
+                  name: Virginia
+                  region: VA
+            truncated: false
+            type: location
+        required:
+            - type
+            - options
+            - option_count
             - truncated
     ReusedCampaign:
         title: ReusedCampaign

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/assetsign"
@@ -18,6 +19,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+	"golang.org/x/sync/singleflight"
 )
 
 // redditCreds is the credential shape stored (encrypted) for a Reddit connection —
@@ -247,6 +249,16 @@ type RedditDispatcher struct {
 	// (releaseRedditTargeting): domain.KeywordTargetingUnconfirmedCooldown; a field only so tests
 	// can shorten it.
 	targetingCooldown time.Duration
+	// interests caches GET /targeting/interests for the targeting search (#870,
+	// reddit_targeting_search.go); built on first use by interestCache.
+	interests     *redditInterestCache
+	interestsOnce sync.Once
+	// interestsFlight coalesces concurrent interest-cache misses into one GET
+	// /targeting/interests walk (redditInterests).
+	interestsFlight singleflight.Group
+	// interestsFlightJoined, when set, is called once a caller's interest walk is registered with
+	// interestsFlight (started or joined). A test hook only: nil in production.
+	interestsFlightJoined func()
 }
 
 // newRedditReportBudgets builds each dispatcher's reporting budget: the shared ledger. A var only
