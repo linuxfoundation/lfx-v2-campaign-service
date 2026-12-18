@@ -401,7 +401,9 @@ implied, and fails closed:
   `GET /{entity}/{id}`, raw body through `identityjson.Check`, id echoed, `ad_account_id` the
   connection's) and send nothing unless it
   passes. A failed ownership read — even a 5xx or transport failure — is a `preWriteReadError`,
-  which `IsOutcomeUnconfirmed` reports as DEFINITE: no write was sent. On the pause cascade a
+  which `IsOutcomeUnconfirmed` reports as DEFINITE: no write was sent. An ACTIVATE cascade
+  confirms EVERY node (ads, ad groups, campaign) before its first PATCH, so a foreign node is
+  refused with nothing activated. On the pause cascade a
   child's failed ownership read after the campaign was paused is still a `partialCascadeError`
   (unconfirmed), as any child failure there is. The budget and bid 2xx echoes are also checked for
   a foreign `ad_account_id` (UNCONFIRMED). The keyword-targeting writes

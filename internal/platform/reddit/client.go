@@ -3484,20 +3484,38 @@ func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID string
 		// end, so a child failure here (before the gate opens) is a plain error — the tree is
 		// still non-servable, safe to report as "not modified" and retry. The activate guard
 		// above guarantees the ad group id and at least one ad id are present.
+		//
+		// EVERY node's ownership is confirmed BEFORE the first PATCH (cs#800): otherwise a
+		// foreign ad group or campaign would be refused after earlier ads were already
+		// activated, and the definite account-mismatch refusal would claim nothing changed.
+		targets := make([]statusTarget, 0, len(ads)+len(adGroups)+1)
 		for _, ad := range ads {
-			if err := c.updateEntityStatus(ctx, "ads", ad, status); err != nil {
-				return err
-			}
+			targets = append(targets, statusTarget{entityAds, ad})
 		}
 		for _, adGroup := range adGroups {
-			if err := c.updateEntityStatus(ctx, "ad_groups", adGroup, status); err != nil {
+			targets = append(targets, statusTarget{entityAdGroups, adGroup})
+		}
+		// The gate: the campaign is flipped ACTIVE last. A failure there leaves the children
+		// ACTIVE but the campaign PAUSED (gating them) — still nothing serving — so it is a plain
+		// error, not a partial that could be serving.
+		targets = append(targets, statusTarget{entityCampaigns, campaignID})
+		paths := make([]string, len(targets))
+		for i, tg := range targets {
+			path, id, err := c.entityStatusPath(tg.entity, tg.id, status)
+			if err != nil {
+				return err
+			}
+			if err := c.verifyEntityAccount(ctx, path, tg.entity, id); err != nil {
+				return fmt.Errorf("reddit: update %s %s status to %s: %w", tg.entity, id, status, err)
+			}
+			paths[i], targets[i].id = path, id
+		}
+		for i, tg := range targets {
+			if err := c.patchEntityStatus(ctx, paths[i], tg.entity, tg.id, status); err != nil {
 				return err
 			}
 		}
-		// The gate: flip the campaign ACTIVE last. A failure here leaves the children ACTIVE but
-		// the campaign PAUSED (gating them) — still nothing serving — so it is a plain error, not
-		// a partial that could be serving.
-		return c.updateEntityStatus(ctx, "campaigns", campaignID, status)
+		return nil
 	}
 
 	// PAUSE: campaign (gate) FIRST so delivery stops immediately, then the children.
@@ -3561,13 +3579,7 @@ func (e *partialCascadeError) Unconfirmed() bool { return true }
 // the same guard because verifyEntityAccount compares the entity's ad_account_id against it.
 // status must be one of the two constants above.
 func (c *Client) updateEntityStatus(ctx context.Context, entity, id, status string) error {
-	if status != StatusActive && status != StatusPaused {
-		return fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
-	}
-	// entityPath applies the letters/digits/underscores guard to the account id and the entity
-	// id (Reddit ids look like "t3_xxxx"), rejecting '/', '?', '#' and any other character that
-	// request() would treat as a path, query or fragment separator.
-	path, id, err := c.entityPath("update "+singularEntity(entity)+" status", entity, id, errInvalidEntityID)
+	path, id, err := c.entityStatusPath(entity, id, status)
 	if err != nil {
 		return err
 	}
@@ -3577,6 +3589,26 @@ func (c *Client) updateEntityStatus(ctx context.Context, entity, id, status stri
 	if err := c.verifyEntityAccount(ctx, path, entity, id); err != nil {
 		return fmt.Errorf("reddit: update %s %s status to %s: %w", entity, id, status, err)
 	}
+	return c.patchEntityStatus(ctx, path, entity, id, status)
+}
+
+// statusTarget is one node of a status cascade.
+type statusTarget struct{ entity, id string }
+
+// entityStatusPath validates status and both ids and returns the entity's top-level path.
+// entityPath applies the letters/digits/underscores guard to the account id and the entity id
+// (Reddit ids look like "t3_xxxx"), rejecting '/', '?', '#' and any other character request()
+// would treat as a path, query or fragment separator.
+func (c *Client) entityStatusPath(entity, id, status string) (string, string, error) {
+	if status != StatusActive && status != StatusPaused {
+		return "", "", fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
+	}
+	return c.entityPath("update "+singularEntity(entity)+" status", entity, id, errInvalidEntityID)
+}
+
+// patchEntityStatus sends the configured_status PATCH to a path whose entity's ownership the
+// caller has already confirmed with verifyEntityAccount.
+func (c *Client) patchEntityStatus(ctx context.Context, path, entity, id, status string) error {
 	body := map[string]any{"data": map[string]any{"configured_status": status}}
 	if _, err := c.request(ctx, http.MethodPatch, path, body); err != nil {
 		return fmt.Errorf("reddit: update %s %s status to %s: %w", entity, id, status, err)

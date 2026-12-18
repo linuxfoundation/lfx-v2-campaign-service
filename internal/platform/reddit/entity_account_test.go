@@ -259,3 +259,46 @@ func TestTargetingWrites_BindTheBaseToTheConfirmedAccount(t *testing.T) {
 		t.Errorf("AddAdGroupExcludedKeywords: an echo under another account must be UNCONFIRMED, got %v", err)
 	}
 }
+
+// ACTIVATE confirms every node's account before its first PATCH: a foreign ad group (or
+// campaign) after the ads must not leave the ads already activated behind a definite
+// account-mismatch refusal that claims nothing changed.
+func TestActivateCascade_ConfirmsEveryNodeBeforeAnyPatch(t *testing.T) {
+	for _, foreign := range []string{"ad_groups/t5_ag", "campaigns/t3_camp"} {
+		t.Run(foreign, func(t *testing.T) {
+			var mu sync.Mutex
+			var patches []string
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				m := singleEntityPathRE.FindStringSubmatch(r.URL.Path)
+				if r.Method == http.MethodGet && m != nil {
+					account := "t2_test"
+					if m[1]+"/"+m[2] == foreign {
+						account = "t2_other"
+					}
+					_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": m[2], "ad_account_id": account}})
+					return
+				}
+				mu.Lock()
+				patches = append(patches, r.Method+" "+r.URL.Path)
+				mu.Unlock()
+				_, _ = io.WriteString(w, `{}`)
+			}))
+			t.Cleanup(api.Close)
+			tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+			}))
+			t.Cleanup(tok.Close)
+			c := NewClient(testCreds, testAccount, WithBaseURL(api.URL+"/api/v3"), WithTokenURL(tok.URL), WithNowFunc(fixedRedditClock()))
+
+			err := c.UpdateCampaignTreeStatus(context.Background(), "t3_camp", []string{"t5_ag"}, []string{"t6_ad"}, StatusActive)
+			if !errors.Is(err, ErrEntityAccountMismatch) || IsOutcomeUnconfirmed(err) {
+				t.Fatalf("want a definite EntityAccountError, got %v", err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(patches) != 0 {
+				t.Fatalf("a node was activated before the foreign one was refused: %q", patches)
+			}
+		})
+	}
+}
