@@ -3028,6 +3028,16 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account's " +
 			"time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, " +
 			"or while META_AD_SCHEDULE_ENABLED is not \"true\". " +
+			"So is a metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the ad account's " +
+			"currency like budget) that is not a positive number, or sent while META_SPEND_CAP_ENABLED is not " +
+			"\"true\"; on a USD account one under Meta's 100 USD minimum, or one finer than the currency's minor " +
+			"unit, or one at or above Meta's remove-the-cap value 922337203685478 minor units, fails the job before " +
+			"anything is created. " +
+			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
+			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
+			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
+			"META_BRAND_SAFETY_ENABLED is not \"true\"; an excluded list id that is not a block list of the ad " +
+			"account fails the job before anything is created. " +
 			"So is a metaConfig.advantageCreative that is not a boolean, or true while " +
 			"META_ADVANTAGE_CREATIVE_ENABLED is not \"true\" (#831); while the flag is on every Meta creative " +
 			"sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) " +
@@ -3085,7 +3095,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or " +
 			"excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every " +
 			"foundation shares, and a metaConfig.leadFormId (any value but null or \"\") names an Instant Form of " +
-			"the connection's Page, the shared LF Page for every project without its own connection; either " +
+			"the connection's Page, the shared LF Page for every project without its own connection, and a " +
+			"non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared " +
+			"ad account (#835); each " +
 			"requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); " +
 			"age, gender and advantageAudience are not gated. " +
 			"An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not " +

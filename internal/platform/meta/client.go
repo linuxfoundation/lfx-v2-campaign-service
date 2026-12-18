@@ -2904,6 +2904,15 @@ type CampaignInput struct {
 	// #550), sent as frequency_control_specs. Nil sends nothing. Refused before any request on any
 	// other objective or with a value outside 1..90 (NormalizeFrequencyCap).
 	FrequencyCap *FrequencyCap
+	// SpendCap is the campaign's spend_cap (metaConfig.spendCap, #835) in whole units of the ad
+	// ACCOUNT's currency, like Budget; nil sends nothing. Refused before any request when not
+	// positive (CheckSpendCap), and before the first write when it is finer than the currency's
+	// minor unit or, on a USD account, under Meta's 100 USD minimum (spendCapMinorUnits).
+	SpendCap *float64
+	// BrandSafety is the ad set's brand_safety_content_filter_levels and
+	// excluded_publisher_list_ids (metaConfig.brandSafety, #835), sent in its targeting spec. Nil
+	// or empty sends nothing. Checked before any request (NormalizeBrandSafety).
+	BrandSafety *BrandSafety
 	// ReconcileByName opts THIS call in to looking the campaign (and its ad set) up by
 	// name before creating, and reusing a PAUSED match instead of creating a second one.
 	//
@@ -3312,6 +3321,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := NormalizeFrequencyCap(objective, in.FrequencyCap); err != nil {
 		return nil, err
 	}
+	// The campaign spend cap and the ad set's brand-safety controls (#835), before any request.
+	if err := CheckSpendCap(in.SpendCap); err != nil {
+		return nil, err
+	}
+	brandSafety, err := NormalizeBrandSafety(in.BrandSafety)
+	if err != nil {
+		return nil, err
+	}
 	// The ad schedule (#550, gap 16), lifetime budgets only, checked before any request.
 	schedule, err := NormalizeAdSchedule(in.LifetimeBudget, in.AdSchedule)
 	if err != nil {
@@ -3485,6 +3502,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := c.checkLeadForm(ctx, in.LeadFormID); err != nil {
 		return nil, err
 	}
+	// Every excluded Publisher Block List is checked the same way (#835): it must be a block list
+	// of this ad account, or the ad set create would refuse it after the campaign exists.
+	blockListIDs, _ := brandSafety["excluded_publisher_list_ids"].([]string)
+	if err := c.checkPublisherBlockLists(ctx, accountID, blockListIDs); err != nil {
+		return nil, err
+	}
 	// Every region and city is looked up the same way (#550, gap 13), and its parent country must
 	// pass the country rules. A region- or city-only create names its campaign after those countries.
 	geoParents, err := c.checkGeoLocations(ctx, audience, geoCountries, in.DSABeneficiary != "" && in.DSAPayor != "")
@@ -3534,6 +3557,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	budgetMinor, err := budgetToMinorUnits(in.Budget, offset)
 	if err != nil {
 		return nil, err
+	}
+	// The campaign spend cap (#835), encoded against the same offset, still before any write.
+	var spendCapMinor int64
+	if in.SpendCap != nil {
+		if spendCapMinor, err = spendCapMinorUnits(*in.SpendCap, offset, acct.Currency); err != nil {
+			return nil, err
+		}
 	}
 	// The manual bid cap, encoded against the same offset and refused — never rounded — when it is
 	// not a whole number of minor units. Still before any mutating call.
@@ -3658,15 +3688,28 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if existingCampaignID != "" {
 		campaignID = existingCampaignID
 		steps = append(steps, fmt.Sprintf("Campaign already exists by name: %s (not re-created)", campaignID))
+		// A reused campaign keeps the spend_cap it was created with, so a requested cap must
+		// already be that cap (a reconcile resumes the same dispatch, whose first POST sent it).
+		// Anything else is refused here, before the first write of this call (#835, PR #848).
+		if spendCapMinor > 0 {
+			if err := c.checkReusedSpendCap(ctx, existingCampaignID, spendCapMinor); err != nil {
+				return nil, err
+			}
+			steps = append(steps, "Spend cap matches the existing campaign's spend_cap")
+		}
 	} else {
 		var campaignResp createResponse
-		err = c.doCreate(ctx, "/"+accountID+"/campaigns", map[string]any{
+		campaignBody := map[string]any{
 			"name":                            campaignName,
 			"objective":                       objParams.CampaignObjective,
 			"status":                          "PAUSED",
 			"special_ad_categories":           []string{},
 			"is_adset_budget_sharing_enabled": false,
-		}, &campaignResp)
+		}
+		if spendCapMinor > 0 {
+			campaignBody["spend_cap"] = spendCapMinor
+		}
+		err = c.doCreate(ctx, "/"+accountID+"/campaigns", campaignBody, &campaignResp)
 		if err != nil {
 			// An AMBIGUOUS failure (transport/timeout or a 5xx) can occur AFTER Meta
 			// committed the create: the possibly-created PAUSED campaign has the
@@ -3782,6 +3825,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		targeting[k] = v
 	}
 	audience.apply(targeting)
+	for k, v := range brandSafety {
+		targeting[k] = v
+	}
 
 	adSetBody := map[string]any{
 		"name":              adSetName,

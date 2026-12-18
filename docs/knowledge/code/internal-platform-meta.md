@@ -1059,6 +1059,32 @@ cannot be represented (`bidCapMinor > MaxInt64/5`) before forming the product; u
 bound no encoded bid reaches it, so it is a backstop against a later change to that bound
 (PR #332 review).
 
+## Spend cap and brand safety (`brand_safety.go`, #835)
+
+`CampaignInput.SpendCap` (whole account-currency units, like `Budget`) is sent as the CAMPAIGN's
+`spend_cap` in minor units, encoded by `budgetToMinorUnits` with the create's own offset (never
+rounded). Meta documents it as a campaign create parameter with a minimum of 100 USD "or approximate
+local equivalent"; the ad set create has no `spend_cap`. `CheckSpendCap` refuses a cap that is not
+positive before any request; `spendCapMinorUnits` refuses one under 10000 cents on a USD account,
+or finer than the minor unit, or at or above 922337203685478 (Meta's "remove the spend cap"
+value), after the account read and before the first write. Other currencies'
+minimum is left to Meta, at the campaign POST, which is the first write, so its refusal orphans
+nothing. A campaign reused by name keeps its own cap: `checkReusedSpendCap` reads its `spend_cap` before
+the first write and refuses the create unless it is exactly the requested cap (PR #848 review).
+
+`CampaignInput.BrandSafety` adds `brand_safety_content_filter_levels` and
+`excluded_publisher_list_ids` to the ad set's `targeting` (Placement Targeting reference).
+`NormalizeBrandSafety` upper-cases and de-duplicates the levels (FACEBOOK_, AN_, FEED_ ×
+RELAXED, STANDARD, STRICT; one per tier) and the numeric list ids (at most 200, the most a business
+can own), before any request. `checkPublisherBlockLists` then lists the account's block lists once,
+after the account read and before the first write, and refuses an id not among them, so a deleted
+or foreign id cannot orphan a campaign at the ad set POST (the `checkCustomAudiences` pattern).
+`Client.ListPublisherBlockLists` backs
+`GET /projects/{project_id}/meta-ads/publisher-block-lists`: `GET /act_<id>/publisher_block_lists?
+fields=id,name&limit=100`, all or nothing, at most 5 pages (`ErrPublisherBlockListTooLarge`).
+Both create fields and the read are behind default-off flags in the dispatcher and service. Not
+verified live: the payloads and the edge's field set.
+
 ## Pixel listing (`pixels.go`, #834)
 
 `Client.ListPixels` backs `GET /projects/{project_id}/meta-ads/pixels` (`list-meta-pixels`), the

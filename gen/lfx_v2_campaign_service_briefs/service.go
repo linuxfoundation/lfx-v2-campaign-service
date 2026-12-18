@@ -219,27 +219,38 @@ type Service interface {
 	// (days 0-6 and whole-hour startMinute/endMinute in the ad account's time
 	// zone) on a daily budget (Meta schedules only lifetime budgets), with invalid
 	// days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a
-	// metaConfig.advantageCreative that is not a boolean, or true while
-	// META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on
-	// every Meta creative sets each Advantage+ creative feature OPT_IN
-	// (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser
-	// ads OPT_OUT, at create only. So is a metaConfig.leadFormId (an existing
-	// Instant Form, #550) on an objective other than leads, that is not a numeric
-	// id, with manual bidding, with a callToAction a form cannot carry, or while
-	// META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS
-	// lead ad, and the form is read before anything is created (another Page's or
-	// an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT
-	// INPUTS (#549): a redditConfig that sets customAudienceIds or
-	// excludedCustomAudienceIds (any non-empty list) on a create that selects
-	// reddit-ads requires global_marketing_ops on this project in the same single
-	// check, with the same 403 and 503; the custom audiences belong to the LF
-	// Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564):
-	// likewise a twitterConfig that sets customAudienceIds or
-	// excludedCustomAudienceIds (any non-empty list) on a create that selects
-	// twitter-ads requires global_marketing_ops on this project in the same single
-	// check; those audiences belong to the LF X ad account. MICROSOFT
-	// SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets
-	// audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
+	// metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the
+	// ad account's currency like budget) that is not a positive number, or sent
+	// while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under
+	// Meta's 100 USD minimum, or one finer than the currency's minor unit, or one
+	// at or above Meta's remove-the-cap value 922337203685478 minor units, fails
+	// the job before anything is created. So is a metaConfig.brandSafety (#835:
+	// contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or
+	// STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher
+	// Block List ids, at most 200), sent in the ad set's targeting, that breaks
+	// those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an
+	// excluded list id that is not a block list of the ad account fails the job
+	// before anything is created. So is a metaConfig.advantageCreative that is not
+	// a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true"
+	// (#831); while the flag is on every Meta creative sets each Advantage+
+	// creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or
+	// absent) and multi-advertiser ads OPT_OUT, at create only. So is a
+	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
+	// than leads, that is not a numeric id, with manual bidding, with a
+	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
+	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
+	// before anything is created (another Page's or an inactive form fails the job
+	// with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig
+	// that sets customAudienceIds or excludedCustomAudienceIds (any non-empty
+	// list) on a create that selects reddit-ads requires global_marketing_ops on
+	// this project in the same single check, with the same 403 and 503; the custom
+	// audiences belong to the LF Reddit ad account every foundation shares. X
+	// SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets
+	// customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a
+	// create that selects twitter-ads requires global_marketing_ops on this
+	// project in the same single check; those audiences belong to the LF X ad
+	// account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig
+	// that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
 	// conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups
 	// entry (any non-empty list), on a create that selects microsoft-ads requires
 	// global_marketing_ops on this project in the same single check; those
@@ -284,9 +295,11 @@ type Service interface {
 	// names custom audiences of the Meta ad account every foundation shares, and a
 	// metaConfig.leadFormId (any value but null or "") names an Instant Form of
 	// the connection's Page, the shared LF Page for every project without its own
-	// connection; either requires global_marketing_ops on this project (403 naming
-	// them, 503 when the check cannot be made); age, gender and advantageAudience
-	// are not gated. An invalid metaConfig.targeting, or any targeting block while
+	// connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds
+	// names Publisher Block Lists of the shared ad account (#835); each requires
+	// global_marketing_ops on this project (403 naming them, 503 when the check
+	// cannot be made); age, gender and advantageAudience are not gated. An invalid
+	// metaConfig.targeting, or any targeting block while
 	// META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
 	// synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block
 	// that sets only targeting.locales, targeting.devicePlatforms,
