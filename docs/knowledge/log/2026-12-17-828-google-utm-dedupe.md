@@ -24,5 +24,9 @@ does not apply. The remaining duplicates (`utm_source=google`, `utm_medium=ppc`,
 removing them is an account change, not a code one.
 
 Ads reporting is unaffected: lf-dbt's Google URL models read `utm_*` from the ad's `final_url`,
-which is unchanged. Campaigns created before this change keep their parameter; there is no
-backfill.
+which is unchanged. An empty `utm_campaign=` already in a registration URL is now replaced
+like a missing one, so the final URL's value is never blank.
+
+Campaigns created between #476 (3 Nov) and this change keep their `utmcampaign` parameter
+in Google, so their clicks still carry the second `utm_campaign` until someone clears it on
+each campaign. There is no backfill in code: that is a one-off account cleanup.

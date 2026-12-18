@@ -2363,7 +2363,8 @@ Performance Max (it was `cpc` on every channel before). Both are set uncondition
 replacing any `utm_source` or `utm_medium` the caller's URL carried. Since #736 they also
 carry the request's top-level `hsToken` (else the brief's) as `utm_campaign`, written as sent
 (encoded once) and replacing any `utm_campaign` the caller's URL carried; with no token
-`utm_campaign` is the event slug, as before, and keeps a value the caller's URL already has.
+`utm_campaign` is the event slug, as before, and keeps a non-empty value the caller's URL
+already has (an empty one is replaced, #828).
 `utm_term` is the composed campaign name with each ` | ` as `_` and other whitespace as `-`,
 lower-cased (LinkedIn's rule), and `utm_content` is `events-<event slug>-conv` on the ad and
 `sitelink-`, `promotion-` or `price-<event slug>` on an extension; both keep a value the

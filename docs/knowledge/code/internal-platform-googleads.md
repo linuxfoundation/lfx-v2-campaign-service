@@ -945,8 +945,10 @@ so the template's `utm_campaign` is empty (see "Click tracking" below).
 `utm_source` and `utm_medium` are set UNCONDITIONALLY
 (`q.Set`), overwriting any values the registration URL carried — a click on
 a Google ad must be attributed to Google and this channel's medium, never to an
-earlier channel's tag. `utm_term` and `utm_content`, and `utm_campaign` when there is
-no token, use `setIfAbsent`, so a caller-supplied value wins. Every other query param the URL
+earlier channel's tag. `utm_term` and `utm_content` use `setIfAbsent`, so a caller-supplied
+value wins. With no token, a caller-supplied `utm_campaign` wins too unless it is empty: an
+empty one is replaced like a missing one (#828), because the template's `utm_campaign` is now
+empty as well. Every other query param the URL
 already carries is preserved untouched. An empty/non-http(s)/no-host registration URL is rejected
 before any mutate runs, so a bad input never orphans an ad group with no ad.
 

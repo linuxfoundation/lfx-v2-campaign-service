@@ -243,7 +243,7 @@ func trackingChannels() []trackingChannel {
 // carries utm_campaign, plus utm_source and that channel's utm_medium, and those come before
 // the account tracking template's on a click. Setting the parameter only gave each click a
 // second, different utm_campaign.
-func TestCampaignCreate_UTMCampaignAndMediumOnEveryChannel(t *testing.T) {
+func TestCampaignCreate_NoUTMCampaignParameterAndMediumOnEveryChannel(t *testing.T) {
 	wantMedium := map[string]string{
 		CampaignKindSearch:         "paid-search",
 		CampaignKindDemandGen:      "display",
@@ -305,8 +305,10 @@ func TestCampaignCreate_UTMCampaignAndMediumOnEveryChannel(t *testing.T) {
 // refuses a blank event name, so the event name is the floor under the slug and the token.
 func TestBuildTaggedFinalURL_AlwaysCarriesUTMCampaign(t *testing.T) {
 	for name, tc := range map[string]struct {
-		slug, event, token, want string
+		slug, event, token, dest, want string
 	}{
+		"url's own value kept":  {event: "KubeCon Europe 2026", dest: "https://events.example.org/e/?utm_campaign=own", want: "own"},
+		"url's empty value":     {event: "KubeCon Europe 2026", dest: "https://events.example.org/e/?utm_campaign=", want: "KubeCon Europe 2026"},
 		"token wins":            {slug: "kubecon-eu-2026", event: "KubeCon Europe 2026", token: "hs1", want: "hs1"},
 		"slug without a token":  {slug: "kubecon-eu-2026", event: "KubeCon Europe 2026", want: "kubecon-eu-2026"},
 		"event name, no slug":   {event: "KubeCon Europe 2026", want: "KubeCon Europe 2026"},
@@ -314,7 +316,11 @@ func TestBuildTaggedFinalURL_AlwaysCarriesUTMCampaign(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := CampaignInput{EventSlug: tc.slug, EventName: tc.event, HSToken: tc.token, Project: "cncf"}
-			raw, err := buildAdFinalURL("https://events.example.org/e/", in.finalURLTags(utmMediumSearch, utmContentAd))
+			dest := tc.dest
+			if dest == "" {
+				dest = "https://events.example.org/e/"
+			}
+			raw, err := buildAdFinalURL(dest, in.finalURLTags(utmMediumSearch, utmContentAd))
 			if err != nil {
 				t.Fatalf("buildAdFinalURL: %v", err)
 			}
