@@ -230,6 +230,10 @@ type Client struct {
 	// list-meta-lead-forms endpoint.
 	ListMetaLeadFormsDoer goahttp.Doer
 
+	// ListMetaPixels Doer is the HTTP client used to make requests to the
+	// list-meta-pixels endpoint.
+	ListMetaPixelsDoer goahttp.Doer
+
 	// ListRedditAdsCustomAudiences Doer is the HTTP client used to make requests
 	// to the list-reddit-ads-custom-audiences endpoint.
 	ListRedditAdsCustomAudiencesDoer goahttp.Doer
@@ -464,6 +468,7 @@ func NewClient(
 		ListMetaCustomAudiencesDoer:                 doer,
 		SearchMetaTargetingOptionsDoer:              doer,
 		ListMetaLeadFormsDoer:                       doer,
+		ListMetaPixelsDoer:                          doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
 		ListTwitterAdsCustomAudiencesDoer:           doer,
@@ -1788,6 +1793,30 @@ func (c *Client) ListMetaLeadForms() goa.Endpoint {
 		resp, err := c.ListMetaLeadFormsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-lead-forms", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaPixels returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service list-meta-pixels server.
+func (c *Client) ListMetaPixels() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaPixelsRequest(c.encoder)
+		decodeResponse = DecodeListMetaPixelsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaPixelsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaPixelsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
 		}
 		return decodeResponse(resp)
 	}

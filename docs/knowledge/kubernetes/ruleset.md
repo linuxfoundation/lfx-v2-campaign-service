@@ -75,8 +75,8 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    `google-ads/shared-negative-keyword-lists`,
    `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`,
    `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`, `linkedin-ads/audiences`,
-   `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences` and
-   `meta-ads/lead-forms`, ruled by `marketing-ops-api` below.
+   `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`,
+   `meta-ads/lead-forms` and `meta-ads/pixels`, ruled by `marketing-ops-api` below.
    The Meta targeting search, `meta-ads/targeting-search` (#550), stays here: it answers Meta's own
    taxonomy, the same for every token, and `TestMetaTargetingSearchIsACampaignManagerRead` pins it
    to `project-api` and off `marketing-ops-api`.
@@ -96,12 +96,14 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    `GET /projects/:projectId/linkedin-ads/audiences`,
    `GET /projects/:projectId/linkedin-ads/conversions` (#552),
    `GET /projects/:projectId/linkedin-ads/lead-forms` (#664),
-   `GET /projects/:projectId/meta-ads/custom-audiences` (#550) and
-   `GET /projects/:projectId/meta-ads/lead-forms` (#550) only. The Google four list every
+   `GET /projects/:projectId/meta-ads/custom-audiences` (#550),
+   `GET /projects/:projectId/meta-ads/lead-forms` (#550) and
+   `GET /projects/:projectId/meta-ads/pixels` (#834) only. The Google four list every
    foundation's conversion actions, audiences, user lists and shared negative keyword lists on the
    shared Google Ads customer,
    the Reddit, X and Meta ones every foundation's custom audiences on the shared Reddit, X or
-   Meta ad account, and the Microsoft two every foundation's remarketing lists and conversion goals
+   Meta ad account, the Meta pixel list every foundation's pixels on the shared Meta ad account,
+   and the Microsoft two every foundation's remarketing lists and conversion goals
    on the shared Microsoft Advertising account; the LinkedIn three read the account a LinkedIn create uses, which is the LF system
    account for every project without its own connection, so they can list other foundations'
    segments, conversion rules and Lead Gen Forms; the Meta Instant Form list reads the Page of the connection a Meta
@@ -127,6 +129,7 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    own connection), `TestMetaCustomAudiencesIsAMarketingOpsRead` does the same for
    `meta-ads/custom-audiences` (and that `meta-ads/audience`, the insights read, stays on
    `project-api`), `TestMetaLeadFormsIsAMarketingOpsRead` does the same for `meta-ads/lead-forms`,
+   `TestMetaPixelsIsAMarketingOpsRead` does the same for `meta-ads/pixels` (#834),
    `TestTwitterCustomAudiencesIsAMarketingOpsRead` does the same for
    `twitter-ads/custom-audiences` (and that `twitter-ads/audience`, the insights read, stays on
    `project-api`), `TestMicrosoftRemarketingListsIsAMarketingOpsRead` does the same for

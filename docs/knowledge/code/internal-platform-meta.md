@@ -1064,6 +1064,21 @@ cannot be represented (`bidCapMinor > MaxInt64/5`) before forming the product; u
 bound no encoded bid reaches it, so it is a backstop against a later change to that bound
 (PR #332 review).
 
+## Pixel listing (`pixels.go`, #834)
+
+`Client.ListPixels` backs `GET /projects/{project_id}/meta-ads/pixels` (`list-meta-pixels`), the
+picker for `metaConfig.pixelId`: `GET /act_<id>/adspixels?fields=id,name,last_fired_time&limit=100`
+(the Ad Account `adspixels` edge; AdsPixel `id`, `name`, and `last_fired_time`, a datetime), all or
+nothing, following the opaque `after` cursor for at most 5 pages and failing with
+`ErrPixelListTooLarge` past that. Each page passes `identityjson`; each row must carry a numeric id
+and appear once, and a `last_fired_time` must parse as one of `metaTimestampLayouts` (it is returned
+in UTC; absent when Meta sent none). Unlike the custom-audience walk it does not check a per-row
+account, because the edge also lists pixels a business shares to the account. `MetaDispatcher`
+resolves with `creds.resolve`, so every id is a pixel of the account a create runs on. The service
+sorts by name, then id. The route is on the gateway's `marketing-ops-api` rule
+(`global_marketing_ops`), because the LF Meta ad account is shared by every foundation. No flag. Not
+verified live: the edge's default population (owned vs shared pixels).
+
 ## Custom audience listing (`custom_audiences.go`, #550)
 
 `Client.ListCustomAudiences` backs `GET /projects/{project_id}/meta-ads/custom-audiences`

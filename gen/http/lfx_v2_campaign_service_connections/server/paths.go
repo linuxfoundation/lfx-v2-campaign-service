@@ -274,6 +274,11 @@ func ListMetaLeadFormsLfxV2CampaignServiceConnectionsPath(projectID string) stri
 	return fmt.Sprintf("/projects/%v/meta-ads/lead-forms", projectID)
 }
 
+// ListMetaPixelsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-meta-pixels HTTP endpoint.
+func ListMetaPixelsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/pixels", projectID)
+}
+
 // ListRedditAdsCustomAudiencesLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-reddit-ads-custom-audiences HTTP endpoint.
 func ListRedditAdsCustomAudiencesLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/reddit-ads/custom-audiences", projectID)

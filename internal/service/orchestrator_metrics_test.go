@@ -467,6 +467,13 @@ func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, mo
 	return &model.MetaLeadForms{Forms: []model.MetaLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListMetaPixels(context.Context, string, model.Provider) (*model.MetaPixels, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaPixels{Pixels: []model.MetaPixel{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, string, model.Provider) (*model.RedditCustomAudiences, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -837,6 +844,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListMetaLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaLeadForms(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta pixels",
+			op:   opListMetaPixels,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaPixels(ctx, "p1", platform)
 				return err
 			},
 		},

@@ -963,6 +963,19 @@ type ListMetaLeadFormsResponseBody struct {
 	FormCount *int `form:"form_count,omitempty" json:"form_count,omitempty" xml:"form_count,omitempty"`
 }
 
+// ListMetaPixelsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body.
+type ListMetaPixelsResponseBody struct {
+	// The Meta ad account the pixels were read from: the account a Meta create for
+	// this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// Every pixel of the account, sorted by name (ignoring case), then id
+	Pixels []*MetaPixelResponseBody `form:"pixels,omitempty" json:"pixels,omitempty" xml:"pixels,omitempty"`
+	// How many pixels are in `pixels`
+	PixelCount *int `form:"pixel_count,omitempty" json:"pixel_count,omitempty" xml:"pixel_count,omitempty"`
+}
+
 // ListRedditAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body.
@@ -4993,6 +5006,66 @@ type ListMetaLeadFormsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListMetaPixelsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "BadRequest" error.
+type ListMetaPixelsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ListMetaPixelsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ListMetaPixelsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "NotFound" error.
+type ListMetaPixelsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ListMetaPixelsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPixelsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ListMetaPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ListRedditAdsCustomAudiencesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body for the
@@ -7925,6 +7998,18 @@ type MetaLeadFormResponseBody struct {
 	// Meta's form status, verbatim (ACTIVE, ARCHIVED, DELETED, DRAFT, …). Only an
 	// ACTIVE form is accepted by a create.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// MetaPixelResponseBody is used to define fields on response body types.
+type MetaPixelResponseBody struct {
+	// The pixel id, exactly what metaConfig.pixelId takes
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The pixel's name in Events Manager. Not an identifier; empty when Meta sent
+	// none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// When the pixel last fired, in UTC. Absent when Meta reported none (a pixel
+	// that never fired).
+	LastFiredTime *string `form:"last_fired_time,omitempty" json:"last_fired_time,omitempty" xml:"last_fired_time,omitempty"`
 }
 
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
@@ -14151,6 +14236,95 @@ func NewListMetaLeadFormsUnauthorized(body *ListMetaLeadFormsUnauthorizedRespons
 	return v
 }
 
+// NewListMetaPixelsMetaPixelsOK builds a "lfx-v2-campaign-service-connections"
+// service "list-meta-pixels" endpoint result from a HTTP "OK" response.
+func NewListMetaPixelsMetaPixelsOK(body *ListMetaPixelsResponseBody) *lfxv2campaignserviceconnections.MetaPixels {
+	v := &lfxv2campaignserviceconnections.MetaPixels{
+		AccountID:  *body.AccountID,
+		PixelCount: *body.PixelCount,
+	}
+	v.Pixels = make([]*lfxv2campaignserviceconnections.MetaPixel, len(body.Pixels))
+	for i, val := range body.Pixels {
+		if val == nil {
+			v.Pixels[i] = nil
+			continue
+		}
+		v.Pixels[i] = unmarshalMetaPixelResponseBodyToLfxv2campaignserviceconnectionsMetaPixel(val)
+	}
+
+	return v
+}
+
+// NewListMetaPixelsBadRequest builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint BadRequest error.
+func NewListMetaPixelsBadRequest(body *ListMetaPixelsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service list-meta-pixels endpoint
+// ServiceUnavailable error.
+func NewListMetaPixelsServiceUnavailable(body *ListMetaPixelsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsInternalServerError builds a
+// lfx-v2-campaign-service-connections service list-meta-pixels endpoint
+// InternalServerError error.
+func NewListMetaPixelsInternalServerError(body *ListMetaPixelsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsNotFound builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint NotFound error.
+func NewListMetaPixelsNotFound(body *ListMetaPixelsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service list-meta-pixels endpoint
+// PayloadTooLarge error.
+func NewListMetaPixelsPayloadTooLarge(body *ListMetaPixelsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPixelsUnauthorized builds a lfx-v2-campaign-service-connections
+// service list-meta-pixels endpoint Unauthorized error.
+func NewListMetaPixelsUnauthorized(body *ListMetaPixelsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewListRedditAdsCustomAudiencesRedditAdsCustomAudiencesOK builds a
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint result from a HTTP "OK" response.
@@ -19048,6 +19222,28 @@ func ValidateListMetaLeadFormsResponseBody(body *ListMetaLeadFormsResponseBody) 
 	for _, e := range body.Forms {
 		if e != nil {
 			if err2 := validateMetaLeadFormResponseBody(e, "body.forms[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateListMetaPixelsResponseBody runs the validations defined on
+// ListMetaPixelsResponseBody
+func ValidateListMetaPixelsResponseBody(body *ListMetaPixelsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.Pixels == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pixels", "body"))
+	}
+	if body.PixelCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pixel_count", "body"))
+	}
+	for _, e := range body.Pixels {
+		if e != nil {
+			if err2 := validateMetaPixelResponseBody(e, "body.pixels[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -24286,6 +24482,78 @@ func ValidateListMetaLeadFormsUnauthorizedResponseBody(body *ListMetaLeadFormsUn
 	return
 }
 
+// ValidateListMetaPixelsBadRequestResponseBody runs the validations defined on
+// ListMetaPixelsBadRequestResponseBody
+func ValidateListMetaPixelsBadRequestResponseBody(body *ListMetaPixelsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsServiceUnavailableResponseBody runs the validations
+// defined on ListMetaPixelsServiceUnavailableResponseBody
+func ValidateListMetaPixelsServiceUnavailableResponseBody(body *ListMetaPixelsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsInternalServerErrorResponseBody runs the validations
+// defined on ListMetaPixelsInternalServerErrorResponseBody
+func ValidateListMetaPixelsInternalServerErrorResponseBody(body *ListMetaPixelsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsNotFoundResponseBody runs the validations defined on
+// ListMetaPixelsNotFoundResponseBody
+func ValidateListMetaPixelsNotFoundResponseBody(body *ListMetaPixelsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsPayloadTooLargeResponseBody runs the validations
+// defined on ListMetaPixelsPayloadTooLargeResponseBody
+func ValidateListMetaPixelsPayloadTooLargeResponseBody(body *ListMetaPixelsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPixelsUnauthorizedResponseBody runs the validations defined
+// on ListMetaPixelsUnauthorizedResponseBody
+func ValidateListMetaPixelsUnauthorizedResponseBody(body *ListMetaPixelsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateListRedditAdsCustomAudiencesBadRequestResponseBody runs the
 // validations defined on ListRedditAdsCustomAudiencesBadRequestResponseBody
 func ValidateListRedditAdsCustomAudiencesBadRequestResponseBody(body *ListRedditAdsCustomAudiencesBadRequestResponseBody) (err error) {
@@ -27988,6 +28256,35 @@ func validateMetaLeadFormResponseBody(body *MetaLeadFormResponseBody, path strin
 	}
 	if body.Status == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	return
+}
+
+// ValidateMetaPixelResponseBody runs the validations defined on meta-pixel
+func ValidateMetaPixelResponseBody(body *MetaPixelResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.LastFiredTime != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.last_fired_time", *body.LastFiredTime, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateMetaPixelResponseBody checks meta-pixel and reports errors using the
+// path supplied by its caller
+func validateMetaPixelResponseBody(body *MetaPixelResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.LastFiredTime != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".last_fired_time", *body.LastFiredTime, goa.FormatDateTime))
 	}
 	return
 }
