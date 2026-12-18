@@ -415,3 +415,83 @@ func TestEvaluateLinkedInMonitor_NoCreativesWithoutBudget(t *testing.T) {
 		t.Errorf("items = %+v, want campaign 2's HIGH \"No ad creatives\" ahead of the LOW paused item", items)
 	}
 }
+
+// TestLinkedinActionItems_CreativeReview is the decision table for the creative review items
+// (#874): which serving state raises which item, and when it stands in for "Underspending".
+func TestLinkedinActionItems_CreativeReview(t *testing.T) {
+	rejected := func(id string, reasons ...string) model.LinkedInCreativeStatus {
+		return model.LinkedInCreativeStatus{CreativeID: id, State: model.LinkedInCreativeRejected, RejectionReasons: reasons}
+	}
+	tests := []struct {
+		name      string
+		status    string
+		review    *model.LinkedInCreativeReview
+		wantIssue string // "" for no review item
+		wantPrio  model.MonitorPriority
+		wantUnder bool
+	}{
+		{name: "not read raises nothing", status: "ACTIVE", wantUnder: true},
+		{name: "all rejected is HIGH with reasons", status: "ACTIVE",
+			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateAllRejected, Rejected: 2,
+				Creatives: []model.LinkedInCreativeStatus{rejected("1", "TEST_ADS", "MISLEADING_CLAIMS"), rejected("2", "TEST_ADS")}},
+			wantIssue: "All 2 ad(s) rejected by LinkedIn's review — campaign cannot deliver — MISLEADING_CLAIMS, TEST_ADS", wantPrio: model.MonitorPriorityHigh},
+		{name: "held with a rejected ad is HIGH", status: "ACTIVE",
+			review:    &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateAdsHeld, Rejected: 1, InReview: 1},
+			wantIssue: "No ad is serving — LinkedIn holds every ad (1 rejected, 0 held, 1 in review)", wantPrio: model.MonitorPriorityHigh},
+		{name: "held by LinkedIn is HIGH", status: "ACTIVE",
+			review:    &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateAdsHeld, Held: 1},
+			wantIssue: "No ad is serving — LinkedIn holds every ad (0 rejected, 1 held, 0 in review)", wantPrio: model.MonitorPriorityHigh},
+		{name: "only in review is MED", status: "ACTIVE",
+			review:    &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateAdsHeld, InReview: 3},
+			wantIssue: "No ad is serving yet — 3 ad(s) in LinkedIn's review", wantPrio: model.MonitorPriorityMed},
+		{name: "every ad paused is MED", status: "ACTIVE",
+			review:    &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateAdsPaused, Paused: 2},
+			wantIssue: "Campaign is ACTIVE but none of its ads is — every ad is paused, a draft or archived", wantPrio: model.MonitorPriorityMed},
+		{name: "serving with a rejected ad is MED and keeps Underspending", status: "ACTIVE",
+			review:    &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateServing, Serving: 1, Rejected: 1, Creatives: []model.LinkedInCreativeStatus{rejected("1")}},
+			wantIssue: "1 ad(s) rejected by LinkedIn's review", wantPrio: model.MonitorPriorityMed, wantUnder: true},
+		{name: "serving cleanly raises nothing", status: "ACTIVE",
+			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateServing, Serving: 2}, wantUnder: true},
+		{name: "campaign hold raises nothing", status: "ACTIVE",
+			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateCampaignHold, CampaignHold: 1}, wantUnder: true},
+		{name: "unknown raises nothing", status: "ACTIVE",
+			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateUnknown, Unknown: 1}, wantUnder: true},
+		{name: "a PAUSED campaign raises nothing", status: "PAUSED",
+			review: &model.LinkedInCreativeReview{ServingState: model.LinkedInServingStateAllRejected, Rejected: 1}, wantUnder: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			m := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: tc.status, CreativeCount: intPtr(2), CreativeReview: tc.review}
+			items := linkedinActionItems(m, 10, model.MonitorPacingUnderspending, "USD")
+			var gotIssue string
+			var gotUnder bool
+			for _, it := range items {
+				switch {
+				case strings.HasPrefix(it.Issue, "Underspending"):
+					gotUnder = true
+				case strings.Contains(it.Issue, "LinkedIn") || strings.Contains(it.Issue, "none of its ads"):
+					gotIssue = it.Issue
+					if it.Priority != tc.wantPrio || it.CampaignID != "c1" {
+						t.Errorf("item = %+v, want priority %s on c1", it, tc.wantPrio)
+					}
+				}
+			}
+			if gotIssue != tc.wantIssue || gotUnder != tc.wantUnder {
+				t.Errorf("issue %q underspending %v, want %q / %v", gotIssue, gotUnder, tc.wantIssue, tc.wantUnder)
+			}
+		})
+	}
+}
+
+// TestLinkedinRejectionReasonsSuffix_Caps names at most linkedinMaxReasonsInIssue distinct reasons.
+func TestLinkedinRejectionReasonsSuffix_Caps(t *testing.T) {
+	rv := &model.LinkedInCreativeReview{Creatives: []model.LinkedInCreativeStatus{
+		{RejectionReasons: []string{"F", "E", "D"}}, {RejectionReasons: []string{"C", "B", "A", "A"}},
+	}}
+	if got := linkedinRejectionReasonsSuffix(rv); got != " — A, B, C, D, E, …" {
+		t.Errorf("suffix = %q", got)
+	}
+	if got := linkedinRejectionReasonsSuffix(&model.LinkedInCreativeReview{}); got != "" {
+		t.Errorf("no reasons: suffix = %q, want empty", got)
+	}
+}

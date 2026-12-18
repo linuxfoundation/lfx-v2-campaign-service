@@ -15314,6 +15314,8 @@ definitions:
                 example: 3
                 format: int64
                 minimum: 0
+            creative_review:
+                $ref: '#/definitions/LinkedinCreativeReview'
             ctr:
                 type: number
                 description: Clicks/Impressions * 100, 0 when Impressions is 0.
@@ -26890,6 +26892,271 @@ definitions:
         required:
             - urn
             - name
+    LinkedinCreativeReview:
+        title: LinkedinCreativeReview
+        type: object
+        properties:
+            archived:
+                type: integer
+                description: How many are archived, canceled or deleted; they do not decide serving_state.
+                example: 0
+                format: int64
+                minimum: 0
+            campaign_hold:
+                type: integer
+                description: How many are held only by their campaign, campaign group or account.
+                example: 0
+                format: int64
+                minimum: 0
+            creatives:
+                type: array
+                items:
+                    $ref: '#/definitions/LinkedinCreativeStatus'
+                description: The creatives that are neither serving nor archived, rejected first, then held, in review, unknown, campaign_hold and paused, by id within each; at most 20.
+                example:
+                    - creative_id: "120560935"
+                      intended_status: ACTIVE
+                      is_serving: false
+                      rejection_reasons:
+                        - MISLEADING_CLAIMS
+                      review_status: rejected
+                      review_status_raw: REJECTED
+                      serving_hold_reasons:
+                        - rejected
+                        - campaign_stopped
+                      serving_hold_reasons_raw:
+                        - REJECTED
+                        - CAMPAIGN_STOPPED
+                      state: rejected
+                    - creative_id: "120560935"
+                      intended_status: ACTIVE
+                      is_serving: false
+                      rejection_reasons:
+                        - MISLEADING_CLAIMS
+                      review_status: rejected
+                      review_status_raw: REJECTED
+                      serving_hold_reasons:
+                        - rejected
+                        - campaign_stopped
+                      serving_hold_reasons_raw:
+                        - REJECTED
+                        - CAMPAIGN_STOPPED
+                      state: rejected
+                    - creative_id: "120560935"
+                      intended_status: ACTIVE
+                      is_serving: false
+                      rejection_reasons:
+                        - MISLEADING_CLAIMS
+                      review_status: rejected
+                      review_status_raw: REJECTED
+                      serving_hold_reasons:
+                        - rejected
+                        - campaign_stopped
+                      serving_hold_reasons_raw:
+                        - REJECTED
+                        - CAMPAIGN_STOPPED
+                      state: rejected
+            creatives_truncated:
+                type: boolean
+                description: True when more creatives than creatives lists were not serving. The counts still cover every one.
+                example: false
+            held:
+                type: integer
+                description: How many LinkedIn holds for a reason of its own (a lead form, failed processing, content quality, a job posting).
+                example: 0
+                format: int64
+                minimum: 0
+            in_review:
+                type: integer
+                description: How many are still in LinkedIn's review or processing.
+                example: 0
+                format: int64
+                minimum: 0
+            paused:
+                type: integer
+                description: How many the advertiser paused or left in draft.
+                example: 0
+                format: int64
+                minimum: 0
+            rejected:
+                type: integer
+                description: How many are rejected by LinkedIn's review.
+                example: 2
+                format: int64
+                minimum: 0
+            serving:
+                type: integer
+                description: How many of the campaign's creatives are serving.
+                example: 0
+                format: int64
+                minimum: 0
+            serving_state:
+                type: string
+                description: 'What keeps the campaign''s ads off LinkedIn, if anything, over its creatives that are not archived, first that applies: serving (at least one ad is serving), unknown (some ad''s state could not be read), all_rejected (LinkedIn''s review rejected every ad), ads_held (every ad is rejected, in review or held by LinkedIn), campaign_hold (an ad is held only by its campaign, group or account: a budget reached, a date, an audience too small), ads_paused (otherwise: the advertiser paused, left in draft or archived every ad LinkedIn would serve). all_rejected and ads_held tell a campaign LinkedIn will not serve apart from one whose ads are merely paused (ads_paused).'
+                example: all_rejected
+                enum:
+                    - serving
+                    - all_rejected
+                    - ads_held
+                    - ads_paused
+                    - campaign_hold
+                    - unknown
+            unknown:
+                type: integer
+                description: How many could not be classified.
+                example: 0
+                format: int64
+                minimum: 0
+        example:
+            archived: 0
+            campaign_hold: 0
+            creatives:
+                - creative_id: "120560935"
+                  intended_status: ACTIVE
+                  is_serving: false
+                  rejection_reasons:
+                    - MISLEADING_CLAIMS
+                  review_status: rejected
+                  review_status_raw: REJECTED
+                  serving_hold_reasons:
+                    - rejected
+                    - campaign_stopped
+                  serving_hold_reasons_raw:
+                    - REJECTED
+                    - CAMPAIGN_STOPPED
+                  state: rejected
+                - creative_id: "120560935"
+                  intended_status: ACTIVE
+                  is_serving: false
+                  rejection_reasons:
+                    - MISLEADING_CLAIMS
+                  review_status: rejected
+                  review_status_raw: REJECTED
+                  serving_hold_reasons:
+                    - rejected
+                    - campaign_stopped
+                  serving_hold_reasons_raw:
+                    - REJECTED
+                    - CAMPAIGN_STOPPED
+                  state: rejected
+                - creative_id: "120560935"
+                  intended_status: ACTIVE
+                  is_serving: false
+                  rejection_reasons:
+                    - MISLEADING_CLAIMS
+                  review_status: rejected
+                  review_status_raw: REJECTED
+                  serving_hold_reasons:
+                    - rejected
+                    - campaign_stopped
+                  serving_hold_reasons_raw:
+                    - REJECTED
+                    - CAMPAIGN_STOPPED
+                  state: rejected
+            creatives_truncated: false
+            held: 0
+            in_review: 0
+            paused: 0
+            rejected: 2
+            serving: 0
+            serving_state: all_rejected
+            unknown: 0
+        required:
+            - serving_state
+            - serving
+            - rejected
+            - in_review
+            - held
+            - paused
+            - campaign_hold
+            - archived
+            - unknown
+            - creatives_truncated
+    LinkedinCreativeStatus:
+        title: LinkedinCreativeStatus
+        type: object
+        properties:
+            creative_id:
+                type: string
+                description: The creative's numeric id (the tail of urn:li:sponsoredCreative:<id>).
+                example: "120560935"
+            intended_status:
+                type: string
+                description: intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when LinkedIn did not send it or it was not an enum token.
+                example: ACTIVE
+            is_serving:
+                type: boolean
+                description: isServing as LinkedIn sent it. ABSENT when LinkedIn did not send it.
+                example: false
+            rejection_reasons:
+                type: array
+                items:
+                    type: string
+                    example: Non similique.
+                description: review.rejectionReasons as LinkedIn sent them (e.g. MISLEADING_CLAIMS), in LinkedIn's order, at most 25; a value that is not an enum token is dropped. ABSENT when there are none.
+                example:
+                    - MISLEADING_CLAIMS
+            review_status:
+                type: string
+                description: review.status mapped to lower case; other for a value this service does not know. ABSENT when LinkedIn returned no review (a DRAFT creative, or a response that omits it).
+                example: rejected
+                enum:
+                    - pending
+                    - approved
+                    - rejected
+                    - needs_review
+                    - other
+            review_status_raw:
+                type: string
+                description: review.status as LinkedIn sent it. ABSENT when there was none, or it was not an enum token (upper-case letters, digits, underscores).
+                example: REJECTED
+            serving_hold_reasons:
+                type: array
+                items:
+                    type: string
+                    example: Qui corporis.
+                description: servingHoldReasons mapped to lower case (UNDER_REVIEW -> under_review), or other for a value this service does not know, index for index with serving_hold_reasons_raw. At most 25.
+                example:
+                    - rejected
+                    - campaign_stopped
+            serving_hold_reasons_raw:
+                type: array
+                items:
+                    type: string
+                    example: Earum placeat ut itaque.
+                description: servingHoldReasons as LinkedIn sent them, index for index with serving_hold_reasons; an empty string where the value was not an enum token.
+                example:
+                    - REJECTED
+                    - CAMPAIGN_STOPPED
+            state:
+                type: string
+                description: 'Why the creative is not serving, first that applies: rejected (LinkedIn''s review rejected it), in_review (review PENDING or NEEDS_REVIEW, or the UNDER_REVIEW or PROCESSING hold), held (LinkedIn holds it: FORM_HOLD, PROCESSING_FAILED, REFERRED_CONTENT_QUALITY_HOLD, JOB_POSTING_ON_HOLD, JOB_POSTING_INVALID), paused (the advertiser stopped it: the STOPPED hold, or intendedStatus PAUSED or DRAFT), campaign_hold (only its campaign, campaign group or account holds it), unknown (isServing absent, or false with no reason this service can read).'
+                example: rejected
+                enum:
+                    - rejected
+                    - in_review
+                    - held
+                    - paused
+                    - campaign_hold
+                    - unknown
+        example:
+            creative_id: "120560935"
+            intended_status: ACTIVE
+            is_serving: false
+            rejection_reasons:
+                - MISLEADING_CLAIMS
+            review_status: rejected
+            review_status_raw: REJECTED
+            serving_hold_reasons:
+                - rejected
+                - campaign_stopped
+            serving_hold_reasons_raw:
+                - REJECTED
+                - CAMPAIGN_STOPPED
+            state: rejected
+        required:
+            - creative_id
+            - state
     LinkedinTargetingUpdate:
         title: LinkedinTargetingUpdate
         type: object
