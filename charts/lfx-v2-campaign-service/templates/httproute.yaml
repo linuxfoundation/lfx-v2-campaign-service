@@ -52,7 +52,8 @@ spec:
     # denied, or worse). Only briefs/jobs/hubspot carry `**` in the RuleSet, so
     # only they get the free `(/.*)?` tail here — which is also what routes every
     # per-campaign path below a brief, including the LinkedIn targeting update
-    # (campaigns/{id}/targeting, #666), the Google Ad Strength read (campaigns/{id}/ad-strength,
+    # (campaigns/{id}/targeting, #666), the LinkedIn end-date update
+    # (campaigns/{id}/schedule, #873), the Google Ad Strength read (campaigns/{id}/ad-strength,
     # #768), the keyword-targeting read, removals and
     # additions (campaigns/{id}/keyword-targeting[/removals|/additions], LFXV2-2665 and #564
     # gap 12), the Meta ad-set read and pause/resume

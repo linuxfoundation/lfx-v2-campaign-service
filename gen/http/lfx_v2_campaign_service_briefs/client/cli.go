@@ -1557,6 +1557,86 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 	return v, nil
 }
 
+// BuildUpdateCampaignSchedulePayload builds the payload for the
+// lfx-v2-campaign-service-briefs update-campaign-schedule endpoint from CLI
+// flags.
+func BuildUpdateCampaignSchedulePayload(lfxV2CampaignServiceBriefsUpdateCampaignScheduleBody *string, lfxV2CampaignServiceBriefsUpdateCampaignScheduleProjectID *string, lfxV2CampaignServiceBriefsUpdateCampaignScheduleBriefID *string, lfxV2CampaignServiceBriefsUpdateCampaignScheduleCampaignID *string, lfxV2CampaignServiceBriefsUpdateCampaignScheduleBearerToken *string, lfxV2CampaignServiceBriefsUpdateCampaignScheduleIfMatch *string, lfxV2CampaignServiceBriefsUpdateCampaignScheduleXSync string) (*lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload, error) {
+	var err error
+	var body UpdateCampaignScheduleRequestBody
+	{
+		if lfxV2CampaignServiceBriefsUpdateCampaignScheduleBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateCampaignScheduleBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"end_date\": \"2027-03-31\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.end_date", body.EndDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateCampaignScheduleProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsUpdateCampaignScheduleProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateCampaignScheduleBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsUpdateCampaignScheduleBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateCampaignScheduleCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsUpdateCampaignScheduleCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateCampaignScheduleBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsUpdateCampaignScheduleBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateCampaignScheduleIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsUpdateCampaignScheduleIfMatch
+		}
+	}
+	var xSync bool
+	{
+		xSync, err = strconv.ParseBool(lfxV2CampaignServiceBriefsUpdateCampaignScheduleXSync)
+		if err != nil {
+			return nil, fmt.Errorf("invalid value for xSync, must be BOOL")
+		}
+	}
+	v := &lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload{
+		EndDate: body.EndDate,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+	v.XSync = xSync
+
+	return v, nil
+}
+
 // BuildApplyKeywordActionsPayload builds the payload for the
 // lfx-v2-campaign-service-briefs apply-keyword-actions endpoint from CLI flags.
 func BuildApplyKeywordActionsPayload(lfxV2CampaignServiceBriefsApplyKeywordActionsBody *string, lfxV2CampaignServiceBriefsApplyKeywordActionsProjectID *string, lfxV2CampaignServiceBriefsApplyKeywordActionsBriefID *string, lfxV2CampaignServiceBriefsApplyKeywordActionsCampaignID *string, lfxV2CampaignServiceBriefsApplyKeywordActionsBearerToken *string) (*lfxv2campaignservicebriefs.ApplyKeywordActionsPayload, error) {
