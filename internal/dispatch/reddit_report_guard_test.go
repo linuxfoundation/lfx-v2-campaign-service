@@ -53,7 +53,7 @@ func TestRedditReportGuard_SingleFlightDedupes(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			v, err := g.read(context.Background(), "t2_acct", model.MetricsWindowLast7Days, []string{"t3_b", "t3_a"}, fetch)
+			v, err := g.read(context.Background(), "t2_acct", model.MetricsWindowLast7Days, []string{"t3_b", "t3_a"}, "", fetch)
 			if err != nil {
 				t.Errorf("read %d: %v", i, err)
 			}
@@ -88,7 +88,7 @@ func TestRedditReportGuard_CachesSuccessForTheSameKeyOnly(t *testing.T) {
 	ok := func(context.Context) (*int, error) { calls++; v := calls; return &v, nil }
 	read := func(w model.MetricsWindow, ids ...string) {
 		t.Helper()
-		if _, err := g.read(context.Background(), "t2_acct", w, ids, ok); err != nil {
+		if _, err := g.read(context.Background(), "t2_acct", w, ids, "", ok); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -120,7 +120,7 @@ func TestRedditReportGuard_CachesSuccessForTheSameKeyOnly(t *testing.T) {
 	failing := 0
 	fail := func(context.Context) (*int, error) { failing++; return nil, errors.New("upstream 503") }
 	for i := 0; i < 2; i++ {
-		if _, err := g.read(context.Background(), "t2_acct", model.MetricsWindowLastMonth, []string{"t3_a"}, fail); err == nil {
+		if _, err := g.read(context.Background(), "t2_acct", model.MetricsWindowLastMonth, []string{"t3_a"}, "", fail); err == nil {
 			t.Fatal("expected the failure")
 		}
 	}
@@ -148,13 +148,13 @@ func TestRedditReportGuard_JoinerReLeadsAfterLeaderCancels(t *testing.T) {
 	}
 	leaderDone := make(chan error, 1)
 	go func() {
-		_, err := g.read(leaderCtx, "t2_acct", model.MetricsWindowToday, []string{"t3_a"}, fetch)
+		_, err := g.read(leaderCtx, "t2_acct", model.MetricsWindowToday, []string{"t3_a"}, "", fetch)
 		leaderDone <- err
 	}()
 	redditWaitFor(t, started, "the leader's read to start")
 	joinerDone := make(chan *int, 1)
 	go func() {
-		v, err := g.read(context.Background(), "t2_acct", model.MetricsWindowToday, []string{"t3_a"}, fetch)
+		v, err := g.read(context.Background(), "t2_acct", model.MetricsWindowToday, []string{"t3_a"}, "", fetch)
 		if err != nil {
 			t.Errorf("joiner: %v", err)
 		}
@@ -186,7 +186,7 @@ func TestReddit_ReadRedditAudienceInsights_RefreshReusesTheRead(t *testing.T) {
 	s := newRedditAudienceServer(t)
 	d := s.dispatcher(fakeConnReader{conn: activeRedditConn(goodRedditCreds)})
 	for i := 0; i < 3; i++ {
-		if _, err := d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c")); err != nil {
+		if _, err := d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_c"), nil); err != nil {
 			t.Fatalf("read %d: %v", i, err)
 		}
 	}

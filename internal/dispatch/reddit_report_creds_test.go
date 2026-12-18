@@ -59,7 +59,7 @@ func TestReddit_ReportReads_ResolveByTheScopesRecordedAccount(t *testing.T) {
 			call func(d *RedditDispatcher) (any, error)
 		}{
 			{"audience", func(d *RedditDispatcher) (any, error) {
-				return d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, tc.scope)
+				return d.ReadRedditAudienceInsights(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, tc.scope, nil)
 			}},
 			{"keywords", func(d *RedditDispatcher) (any, error) {
 				return d.ReadRedditKeywordPerformance(context.Background(), "proj", model.ProviderRedditAds, model.MetricsWindowLast30Days, tc.scope)

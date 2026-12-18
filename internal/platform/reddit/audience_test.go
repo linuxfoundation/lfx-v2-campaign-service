@@ -388,7 +388,7 @@ func TestGetAudienceInsights_BoundsConcurrency(t *testing.T) {
 	if got := s.maxIn.Load(); got > reportBreakdownConcurrency || got < 2 {
 		t.Errorf("max in flight = %d, want 2..%d", got, reportBreakdownConcurrency)
 	}
-	if n := len(s.requests()); n != MaxReportCampaigns*len(audienceBreakdowns) {
+	if n := len(s.requests()); n != MaxReportCampaigns*len(defaultAudienceDimensions) {
 		t.Errorf("requests = %d", n)
 	}
 }
@@ -399,6 +399,10 @@ func TestAudienceBreakdowns_NoAge(t *testing.T) {
 	for _, b := range audienceBreakdowns {
 		if b.breakdown == "AGE" || b.dimension == "age" {
 			t.Errorf("breakdown %+v: Reddit's report breakdowns enum has no AGE", b)
+		}
+		// OS_TYPE is a `breakdowns` member but not a `fields` one, so its value never reaches a row.
+		if b.breakdown == "OS_TYPE" {
+			t.Errorf("breakdown %+v: Reddit's report fields enum has no OS_TYPE", b)
 		}
 	}
 }

@@ -4691,8 +4691,9 @@ type TwitterAudienceReader interface {
 	ReadTwitterAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.TwitterAudienceInsights, error)
 }
 
-// RedditAudienceReader is an OPTIONAL dispatcher capability: Reddit's GENDER, COUNTRY and
-// COMMUNITY report breakdowns for the campaigns a project OWNS. Type-asserted like
+// RedditAudienceReader is an OPTIONAL dispatcher capability: Reddit's report breakdowns (GENDER,
+// COUNTRY and COMMUNITY by default; PLACEMENT, REGION, DMA and INTEREST on request, #863) for the
+// campaigns a project OWNS. Type-asserted like
 // TwitterAudienceReader, so a dispatcher without it — every platform but Reddit — yields
 // ErrKeywordInsightsUnsupported → 400. Separate from TwitterAudienceReader because the dimensions
 // and result type differ. scope carries KeywordInsightsReader's contract: never empty from the
@@ -4701,10 +4702,14 @@ type TwitterAudienceReader interface {
 //
 // AudienceEnabled is TwitterAudienceReader's gate, for its reason: asked BEFORE the scope lookup,
 // so a disabled read is the documented 400 for a project with no Reddit campaigns too, not a 200
-// with empty buckets.
+// with empty buckets. AudienceDimensionsEnabled is the second gate, on the dimensions requested
+// (the extra four are off unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true"), asked at the
+// same point for the same reason. dimensions are already validated (1–3 distinct known tokens, or
+// nil for the default set) and are passed in request order, the order of the buckets returned.
 type RedditAudienceReader interface {
 	AudienceEnabled() error
-	ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.RedditAudienceInsights, error)
+	AudienceDimensionsEnabled(dimensions []string) error
+	ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.RedditAudienceInsights, error)
 }
 
 // RedditKeywordReader is an OPTIONAL dispatcher capability: Reddit's KEYWORD report breakdown for
@@ -5004,8 +5009,9 @@ func (o *Orchestrator) ReadTwitterAudienceInsights(ctx context.Context, projectI
 
 // ReadRedditAudienceInsights reads Reddit audience breakdowns across the project's OWN campaigns.
 // ReadTwitterAudienceInsights' shape exactly — capability check, gate, then readScopedAudience
-// (empty scope answers empty WITHOUT contacting Reddit) — only the capability and result type differ.
-func (o *Orchestrator) ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow) (*model.RedditAudienceInsights, error) {
+// (empty scope answers empty WITHOUT contacting Reddit) — only the capability and result type
+// differ, plus the dimension gate, asked with the enable gate before the scope lookup.
+func (o *Orchestrator) ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, dimensions []string) (*model.RedditAudienceInsights, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {
 		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordInsightsUnsupported, platform)
@@ -5017,9 +5023,12 @@ func (o *Orchestrator) ReadRedditAudienceInsights(ctx context.Context, projectID
 	if err := reader.AudienceEnabled(); err != nil {
 		return nil, err
 	}
+	if err := reader.AudienceDimensionsEnabled(dimensions); err != nil {
+		return nil, err
+	}
 	return readScopedAudience(ctx, o, projectID, platform,
 		func(callCtx context.Context, scope []model.ProjectCampaignScope) (*model.RedditAudienceInsights, error) {
-			return reader.ReadRedditAudienceInsights(callCtx, projectID, platform, window, scope)
+			return reader.ReadRedditAudienceInsights(callCtx, projectID, platform, window, scope, dimensions)
 		},
 		func() *model.RedditAudienceInsights {
 			return &model.RedditAudienceInsights{Window: window, Buckets: []model.RedditAudienceBucket{}}

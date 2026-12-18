@@ -42,6 +42,25 @@ func redditReportsEnabled(read string) error {
 // the scope lookup. ReadRedditAudienceInsights re-checks it for a caller that skips the orchestrator.
 func (d *RedditDispatcher) AudienceEnabled() error { return redditReportsEnabled("audience insights") }
 
+// AudienceDimensionsEnabled implements service.RedditAudienceReader: the second gate, on the
+// dimensions the read names. Gender, country and community — the default set — pass whatever the
+// flag; placement, region, dma and interest (#863) only while
+// REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is exactly "true", read per call. Refused, a read answers
+// AudienceEnabled's 400 ("not supported"), before any credential is resolved or request made. The
+// orchestrator asks it BEFORE the scope lookup, and ReadRedditAudienceInsights re-checks it.
+func (d *RedditDispatcher) AudienceDimensionsEnabled(dimensions []string) error {
+	if os.Getenv(constants.EnvRedditAudienceExtraDimensionsEnabled) == "true" {
+		return nil
+	}
+	for _, dim := range dimensions {
+		if model.IsRedditAudienceExtraDimension(dim) {
+			return fmt.Errorf("reddit audience placement, region, dma and interest dimensions are disabled (%s is not \"true\"): %w",
+				constants.EnvRedditAudienceExtraDimensionsEnabled, domain.ErrKeywordInsightsUnsupported)
+		}
+	}
+	return nil
+}
+
 // KeywordsEnabled implements service.RedditKeywordReader, AudienceEnabled's twin.
 func (d *RedditDispatcher) KeywordsEnabled() error { return redditReportsEnabled("keyword insights") }
 
@@ -61,8 +80,8 @@ var (
 // TwitterDispatcher.ReadTwitterAudienceInsights step for step with ONE deliberate difference — the
 // credential:
 //
-//  0. The read's gate (enabled: AudienceEnabled / KeywordsEnabled, both REDDIT_METRICS_ENABLED)
-//     comes first, INSIDE the prelude, so a read built on it cannot ship ungated. A caller that
+//  0. The read's gate (enabled: AudienceEnabled / KeywordsEnabled, both REDDIT_METRICS_ENABLED;
+//     the audience read adds AudienceDimensionsEnabled) comes first, INSIDE the prelude, so a read built on it cannot ship ungated. A caller that
 //     skips the orchestrator's earlier check is still refused before anything else is looked at.
 //  1. The window is checked BEFORE credentials are resolved, so the refusal is the same 400 whatever the connection's state. The window set is the
 //     campaign metrics read's (reddit.ValidateMetricsWindow).
@@ -168,16 +187,29 @@ func classifyRedditReportError(op string, err error, s redditReportSentinels) er
 	return fmt.Errorf("%s: %w", op, err)
 }
 
-// ReadRedditAudienceInsights implements service.RedditAudienceReader: Reddit's GENDER, COUNTRY and
-// COMMUNITY report breakdowns over window, confined to the campaigns in scope (redditReportClient).
-func (d *RedditDispatcher) ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.RedditAudienceInsights, error) {
+// ReadRedditAudienceInsights implements service.RedditAudienceReader: the requested report
+// breakdowns (dimensions, in request order; none means gender, country, community — GENDER,
+// COUNTRY and COMMUNITY) over window, confined to the campaigns in scope (redditReportClient).
+// Both gates — AudienceEnabled and AudienceDimensionsEnabled — are re-checked first, inside the
+// prelude. The guard keys on the ordered dimension list too, so a read for one dimension set is
+// never served another's cached or in-flight result.
+func (d *RedditDispatcher) ReadRedditAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.RedditAudienceInsights, error) {
 	const op = "read reddit audience insights"
-	client, campaignIDs, accountID, err := d.redditReportClient(ctx, op, projectID, platform, window, scope, d.AudienceEnabled, redditAudienceSentinels)
+	if len(dimensions) == 0 {
+		dimensions = model.RedditAudienceDefaultDimensions()
+	}
+	enabled := func() error {
+		if err := d.AudienceEnabled(); err != nil {
+			return err
+		}
+		return d.AudienceDimensionsEnabled(dimensions)
+	}
+	client, campaignIDs, accountID, err := d.redditReportClient(ctx, op, projectID, platform, window, scope, enabled, redditAudienceSentinels)
 	if err != nil {
 		return nil, err
 	}
-	ai, err := d.audience.read(ctx, accountID, window, campaignIDs, func(callCtx context.Context) (*reddit.AudienceInsights, error) {
-		return client.GetAudienceInsights(callCtx, window, campaignIDs)
+	ai, err := d.audience.read(ctx, accountID, window, campaignIDs, strings.Join(dimensions, ","), func(callCtx context.Context) (*reddit.AudienceInsights, error) {
+		return client.GetAudienceInsights(callCtx, window, campaignIDs, dimensions...)
 	})
 	if err != nil {
 		return nil, classifyRedditReportError(op, err, redditAudienceSentinels)
@@ -207,7 +239,7 @@ func (d *RedditDispatcher) ReadRedditKeywordPerformance(ctx context.Context, pro
 	if err != nil {
 		return nil, err
 	}
-	kp, err := d.keywords.read(ctx, accountID, window, campaignIDs, func(callCtx context.Context) (*reddit.KeywordPerformance, error) {
+	kp, err := d.keywords.read(ctx, accountID, window, campaignIDs, "", func(callCtx context.Context) (*reddit.KeywordPerformance, error) {
 		return client.GetKeywordPerformance(callCtx, window, campaignIDs)
 	})
 	if err != nil {

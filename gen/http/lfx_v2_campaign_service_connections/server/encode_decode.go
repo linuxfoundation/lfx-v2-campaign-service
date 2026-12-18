@@ -10927,19 +10927,30 @@ func DecodeGetRedditAdsAudienceRequest(mux goahttp.Muxer, decoder func(*http.Req
 		var (
 			projectID   string
 			window      *string
+			dimensions  []string
 			bearerToken *string
 			err         error
 
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
-		windowRaw := r.URL.Query().Get("window")
+		qp := r.URL.Query()
+		windowRaw := qp.Get("window")
 		if windowRaw != "" {
 			window = &windowRaw
 		}
 		if window != nil {
 			if !(*window == "today" || *window == "last_7_days" || *window == "last_30_days" || *window == "this_month" || *window == "last_month") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("window", *window, []any{"today", "last_7_days", "last_30_days", "this_month", "last_month"}))
+			}
+		}
+		dimensions = qp["dimensions"]
+		if len(dimensions) > 3 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
+		}
+		for _, e := range dimensions {
+			if !(e == "gender" || e == "country" || e == "community" || e == "placement" || e == "region" || e == "dma" || e == "interest") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"gender", "country", "community", "placement", "region", "dma", "interest"}))
 			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")
@@ -10949,7 +10960,7 @@ func DecodeGetRedditAdsAudienceRequest(mux goahttp.Muxer, decoder func(*http.Req
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetRedditAdsAudiencePayload(projectID, window, bearerToken)
+		payload = NewGetRedditAdsAudiencePayload(projectID, window, dimensions, bearerToken)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {

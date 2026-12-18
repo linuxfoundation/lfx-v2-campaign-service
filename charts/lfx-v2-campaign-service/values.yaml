@@ -292,6 +292,17 @@ app:
     REDDIT_CONVERSIONS_METRICS_ENABLED:
       value: "false"
 
+    # Opt-in for the Reddit audience read's placement, region, dma and interest
+    # dimensions (reddit-ads/audience?dimensions=..., #863: Reddit's PLACEMENT,
+    # REGION, DMA and INTEREST report breakdowns). Default OFF: they follow
+    # Reddit's published OpenAPI document but, unlike gender, country and
+    # community, have not been read from a live ad account. While this is
+    # "false", a read naming any of them answers 400 "not supported"; the default
+    # gender, country, community read is unaffected. Any value other than "true"
+    # is treated as off. REDDIT_METRICS_ENABLED still gates the whole read.
+    REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED:
+      value: "false"
+
     # The HubSpot workflow a survey send series (POST /projects/{project_id}/send-workflows) is
     # copied from when the request names no source_workflow_url. The copy keeps its schedule,
     # sending windows and suppression lists and gets the series' own drafts and audience; the

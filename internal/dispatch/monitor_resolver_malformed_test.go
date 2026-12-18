@@ -88,7 +88,7 @@ func TestMonitorResolver_MalformedSystemAccountIsAStoredDefect(t *testing.T) {
 				rows: map[string]*model.Connection{model.SystemProjectID: systemRedditConnFor("bad id")},
 			})
 			d.creds.forceSystemPaidAds = forced
-			_, err := d.ReadRedditAudienceInsights(context.Background(), "tlf", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_a"))
+			_, err := d.ReadRedditAudienceInsights(context.Background(), "tlf", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_a"), nil)
 			requireSystemRowDefect(t, err)
 			_, err = d.ReadRedditKeywordPerformance(context.Background(), "tlf", model.ProviderRedditAds, model.MetricsWindowLast30Days, redditScope("t3_a"))
 			requireSystemRowDefect(t, err)
