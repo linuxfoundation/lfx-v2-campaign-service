@@ -58,11 +58,17 @@ const (
 // URL's domain. Unlike the copy, an ad that sets NEITHER inherits the campaign-level
 // CampaignInput.Path1/Path2 pair, because a display path usually names the event rather than
 // the theme; an ad that sets either one uses its own pair. See validateSearchAdPaths.
+//
+// HeadlinePins/DescriptionPins pin this ad's own lines (G11, #869), by the rules of
+// CampaignInput.HeadlinePins; an ad's pins never inherit the campaign-level ones, because they
+// name lines of the copy this ad sends.
 type AdSpec struct {
-	Headlines    []string
-	Descriptions []string
-	Path1        string
-	Path2        string
+	Headlines       []string
+	Descriptions    []string
+	Path1           string
+	Path2           string
+	HeadlinePins    []TextPin
+	DescriptionPins []TextPin
 }
 
 // AdGroupSpec is one ad group: a theme, the keywords that express it, and the
@@ -106,12 +112,17 @@ type AdGroupSpec struct {
 // adPlan is one validated ad: the copy composeAdCopy produced, padded to
 // Google's minimums and ready to send. copyNotes says what composeAdCopy changed
 // (a dropped duplicate, an added default line), reported in the result's steps (#441).
+//
+// headlinePins/descriptionPins are each line's pinned field, parallel to headlines/descriptions
+// ("" = unpinned), nil when the ad has no pins (G11; see applyAdPins).
 type adPlan struct {
-	headlines    []string
-	descriptions []string
-	copyNotes    []string
-	path1        string
-	path2        string
+	headlines       []string
+	descriptions    []string
+	copyNotes       []string
+	path1           string
+	path2           string
+	headlinePins    []string
+	descriptionPins []string
 }
 
 // adGroupPlan is one validated ad group and everything that hangs off it. Every
@@ -335,7 +346,7 @@ func validateAdGroupPlans(kind string, in CampaignInput, base adGroupPlan) ([]ad
 			plan.ads = ads
 		}
 		if len(spec.NegativeKeywords) > 0 {
-			negatives, err := validateKeywordList("ad group negative keyword", spec.NegativeKeywords, maxNegativeKeywords)
+			negatives, err := validateKeywordList("ad group negative keyword", spec.NegativeKeywords, maxNegativeKeywords, false)
 			if err != nil {
 				return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %q has invalid negative keyword input): %w", name, err)
 			}
@@ -362,6 +373,9 @@ func validateAdSpecs(adGroupName string, specs []AdSpec, in CampaignInput, inher
 		ad, err := composeAdCopy(spec.Headlines, spec.Descriptions, in.EventName, in.Project)
 		if err != nil {
 			return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %q ad %d has invalid ad copy): %w", adGroupName, i+1, err)
+		}
+		if err := applyAdPins(&ad, spec.HeadlinePins, spec.DescriptionPins); err != nil {
+			return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %q ad %d has invalid pins): %w", adGroupName, i+1, err)
 		}
 		ad.path1, ad.path2 = inherit.path1, inherit.path2
 		if strings.TrimSpace(spec.Path1) != "" || strings.TrimSpace(spec.Path2) != "" {

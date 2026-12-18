@@ -98,6 +98,14 @@ type CampaignInput struct {
 	// descriptions), so a caller may leave these nil.
 	Headlines    []string
 	Descriptions []string
+	// HeadlinePins/DescriptionPins pin lines of that copy to positions of the ad (G11, #869),
+	// each naming its line by exact trimmed text: HEADLINE_1..3 for a headline,
+	// DESCRIPTION_1..2 for a description. Optional; none leaves every line unpinned, as before.
+	// A pin naming no line, or pins leaving a position nothing can fill (Google's rule; see
+	// resolvePins), is refused before the budget. SEARCH ONLY, refused on every other channel.
+	// They go on the campaign-level ad only: an AdSpec carries its own.
+	HeadlinePins    []TextPin
+	DescriptionPins []TextPin
 	// Path1/Path2 are the responsive search ad's display paths (#473), the segments Google
 	// renders after the final URL's domain ("example.com/kubecon"). Optional, each at most 15
 	// of Google's display-width units, path2 only with path1 — see validateSearchAdPaths.
@@ -1834,9 +1842,16 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// requested ad group brings its own Ads, since each group's ads then replace them
 	// (validateAdGroupPlans). Composing them there could refuse a create over copy nothing
 	// sends. EventName is required above, so the defaults always compose.
+	// Pins (G11) are refused off Search like the display paths: only the Search cascade builds a
+	// responsive search ad, so a pin anywhere else would be validated and never sent.
+	if (len(in.HeadlinePins) > 0 || len(in.DescriptionPins) > 0) && kind != campaignKindSearch {
+		return nil, fmt.Errorf("google-ads: responsive search ad pins are not supported on %s (only the Search cascade builds a responsive search ad); omit HeadlinePins and DescriptionPins, or create a Search campaign", kind)
+	}
 	adIn := in
 	if kind != campaignKindSearch || everyAdGroupBringsAds(in.AdGroups) {
+		// The pins go with the copy they name: unsent copy has nothing to pin.
 		adIn.Headlines, adIn.Descriptions = nil, nil
+		adIn.HeadlinePins, adIn.DescriptionPins = nil, nil
 	}
 	// Display's AudienceSegments are judged by validateDisplayTargeting below, not by the
 	// Search validator here: its messages speak for Search, and it does not check the
