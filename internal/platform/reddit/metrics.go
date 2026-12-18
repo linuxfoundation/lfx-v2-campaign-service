@@ -328,13 +328,17 @@ func sumConversionClicks(data json.RawMessage, key string) (float64, bool, error
 // sumRowCounter sums one integer counter across the report rows. ok is false when any row lacks
 // key or carries null: the total is then not a measurement. A value that is not a non-negative
 // integer, or a total that would overflow int64, is an error naming the row and key but no
-// upstream value. No rows is a measured zero.
+// upstream value. Every row is checked whatever its position, so an absent value never hides a
+// malformed one on a later row: the outcome does not depend on row order. No rows is a measured
+// zero.
 func sumRowCounter(rows []map[string]json.RawMessage, key string) (int64, bool, error) {
 	var total int64
+	complete := true
 	for i, row := range rows {
 		raw, has := row[key]
 		if !has || isNullJSON(raw) {
-			return 0, false, nil
+			complete = false
+			continue
 		}
 		var n int64
 		if err := json.Unmarshal(raw, &n); err != nil || n < 0 {
@@ -344,6 +348,9 @@ func sumRowCounter(rows []map[string]json.RawMessage, key string) (int64, bool, 
 			return 0, false, fmt.Errorf("row %d: %s total would overflow", i, key)
 		}
 		total += n
+	}
+	if !complete {
+		return 0, false, nil
 	}
 	return total, true, nil
 }
