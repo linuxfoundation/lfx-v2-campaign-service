@@ -124,6 +124,10 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	if err := checkRedditPlacementShape(config); err != nil {
 		return err
 	}
+	// And a wrong-typed allowComments (#852).
+	if err := checkRedditAllowCommentsShape(config); err != nil {
+		return err
+	}
 	// And a wrong-typed gender, languages or schedule (#549 gap 13).
 	if err := checkRedditDemographicShape(config); err != nil {
 		return err
@@ -170,6 +174,11 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	// Placements, platforms and expansion (#549 gap 7): gate and rules on the best-effort decode,
 	// like the exclusions; checkRedditPlacementShape above already refused a mistyped value.
 	if err := checkRedditPlacementTargeting(cfg); err != nil {
+		return err
+	}
+	// Comments on the authored post (#852): gate and rules on the best-effort decode, like the
+	// placements; checkRedditAllowCommentsShape above already refused a mistyped value.
+	if err := checkRedditAllowComments(cfg); err != nil {
 		return err
 	}
 	// Gender, languages and dayparting (#549 gap 13): gate and rules on the best-effort decode,

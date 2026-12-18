@@ -234,6 +234,15 @@ const (
 	// of Reddit's published v3 schema. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditPlacementTargetingEnabled = "REDDIT_PLACEMENT_TARGETING_ENABLED"
 
+	// EnvRedditAllowCommentsEnabled opts a deployment IN to redditConfig.allowComments (#852), sent
+	// as the allow_comments of the post this service authors for the ad (image, video or carousel)
+	// in place of the fixed false. Only the exact value "true" enables it; unset or any other value
+	// fails closed, and a create that sets the field (either value) is refused with a 400 before any
+	// job exists (and again at dispatch, before anything upstream), so Self Serve can offer the
+	// choice only where it is sent. It names no account resource, so it is not role-gated. Turn it
+	// on per environment, in lfx-v2-argocd.
+	EnvRedditAllowCommentsEnabled = "REDDIT_ALLOW_COMMENTS_ENABLED"
+
 	// EnvRedditDailyBudgetEnabled opts a deployment IN to redditConfig.budgetType (#549 gap 9):
 	// "daily" creates the campaign with goal_type DAILY_SPEND, so budgetUsd is a per-day cap, and
 	// "lifetime" keeps LIFETIME_SPEND. Only the exact value "true" enables it; unset or any other

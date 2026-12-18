@@ -584,6 +584,12 @@ type CampaignInput struct {
 	Placements      []string
 	Platforms       []string
 	ExpandTargeting *bool
+	// AllowComments is the allow_comments of the post this client authors (ImageURL,
+	// ImageURLSource, a video or a carousel; never an existing PostURL), #852. false, the default,
+	// keeps comments off as before. Reddit documents the field only as whether comments are allowed
+	// on the post (see createPromotedPost). The dispatcher sets it only behind
+	// REDDIT_ALLOW_COMMENTS_ENABLED.
+	AllowComments bool
 	// AdPerVariant switches a create that AUTHORS its post (ImageURL or ImageURLSource, no
 	// PostURL) and carries two or more Variants to one post and one ad per variant (#549 gap 6,
 	// ad_variants.go): at most MaxAdVariants, each with a non-blank headline, checked with
@@ -3298,10 +3304,11 @@ func (c *Client) ConversionPixelID() string { return c.account.ConversionPixelID
 // (t2_...). Reddit marks this endpoint legacy ("create a structured post instead"),
 // which is worth knowing before extending it. The body:
 //
-//		{"data":{"type":"IMAGE","headline":..,"allow_comments":false,
+//		{"data":{"type":"IMAGE","headline":..,"allow_comments":<in.AllowComments>,
 //		         "content":[{"media_url":..,"call_to_action":..,"destination_url":..}]}}
 //
-//	  - allow_comments:false disables comments on the post, which is ALL Reddit
+//	  - allow_comments is in.AllowComments (#852), false unless the caller chose otherwise.
+//	    false disables comments on the post, which is ALL Reddit
 //	    documents it to do — a separate PATCH exists purely to flip it on an existing
 //	    post, so it cannot be what marks a post promoted-only. Whether a post created
 //	    here is distributed to feeds or shown on the ad account's profile is
@@ -3325,7 +3332,7 @@ func (c *Client) ConversionPixelID() string { return c.account.ConversionPixelID
 // video's URL as content[0].media_url, and the top-level thumbnail_url the schema requires for
 // video posts:
 //
-//	{"data":{"type":"VIDEO","headline":..,"allow_comments":false,"thumbnail_url":..,
+//	{"data":{"type":"VIDEO","headline":..,"allow_comments":<in.AllowComments>,"thumbnail_url":..,
 //	         "content":[{"media_url":<video>,"call_to_action":..,"destination_url":..}]}}
 //
 // destination_url and call_to_action are sent on a video post too (the schema requires the
@@ -3356,7 +3363,7 @@ func (c *Client) createPromotedPost(ctx context.Context, accountID string, in Ca
 	data := map[string]any{
 		"type":           media.Type,
 		"headline":       headline,
-		"allow_comments": false,
+		"allow_comments": in.AllowComments,
 		"content":        content,
 	}
 	if media.Type == postTypeVideo {

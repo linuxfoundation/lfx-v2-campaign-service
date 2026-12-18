@@ -107,6 +107,10 @@ type redditConfig struct {
 	Placements      []string `json:"placements,omitempty"`
 	Platforms       []string `json:"platforms,omitempty"`
 	ExpandTargeting *bool    `json:"expandTargeting,omitempty"`
+	// AllowComments is the authored post's allow_comments (#852), behind
+	// REDDIT_ALLOW_COMMENTS_ENABLED (reddit_allow_comments.go). omitempty keeps an omitted choice
+	// ABSENT in the persisted ConfigSnapshot, so a snapshot replays through the gate.
+	AllowComments *bool `json:"allowComments,omitempty"`
 	// Gender, Languages and Schedule are gender, language and dayparting targeting (#549 gap 13),
 	// gated by REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED and validated by
 	// checkRedditDemographicTargeting (reddit_demographic_targeting.go). omitempty keeps an
@@ -284,6 +288,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditPlacementShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a mistyped allowComments (#852).
+	if err := checkRedditAllowCommentsShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	// And a mistyped gender, languages or schedule (#549 gap 13).
 	if err := checkRedditDemographicShape(config); err != nil {
 		return nil, notCreated(err)
@@ -342,6 +350,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	// Placements, platforms and expansion (#549 gap 7): the same, for any path that skipped
 	// PreflightCreate.
 	if err := checkRedditPlacementTargeting(cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// Comments on the authored post (#852): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditAllowComments(cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The budget's pacing (#549 gap 9): the same, for any path that skipped PreflightCreate.
@@ -512,6 +524,8 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		Placements:      cfg.Placements,
 		Platforms:       cfg.Platforms,
 		ExpandTargeting: cfg.ExpandTargeting,
+
+		AllowComments: cfg.AllowComments != nil && *cfg.AllowComments,
 
 		AdPerVariant: adPerVariant,
 
