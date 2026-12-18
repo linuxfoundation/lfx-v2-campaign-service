@@ -861,6 +861,19 @@ attributionWindow?: string      — OPTIONAL (#854), objective "conversions" onl
                                   (either value) is a synchronous **400** "invalid campaign config:
                                   redditConfig.attributionWindow: ..." before any job exists,
                                   re-checked at dispatch before any Reddit call.
+displayUrl?: string             — OPTIONAL (#856), sent as the `display_url` of every content item of
+                                  the post this service authors for the ad (imageUrl, imageAssetId, a
+                                  video or a carousel); Reddit shows it in place of the destination URL.
+                                  Omitted = none (the destination URL shows, as before). It must be an
+                                  absolute http(s) URL with no credentials, on the domain of the
+                                  registration URL (or of every carousel card's destination; a leading
+                                  "www." is ignored). Refused with postUrl (the existing post is not
+                                  changed). null, blank, not a string, a bad URL, a case variant of the
+                                  key, or the field set while REDDIT_DISPLAY_URL_ENABLED is not "true"
+                                  is a synchronous **400** "invalid campaign config:
+                                  redditConfig.displayUrl: ..." before any job exists. The domain match
+                                  needs the brief, so a display URL off the destination's domain fails
+                                  the job at dispatch, before any Reddit call.
 gender?: string                 — OPTIONAL (#549 gap 13): "female" | "male", case-insensitive, sent
                                   upper-case as the ad group's targeting.gender. Omit for every gender.
 languages?: string[]            — OPTIONAL (#549 gap 13): ISO 639-1 codes from Reddit's enum (AR CS DA

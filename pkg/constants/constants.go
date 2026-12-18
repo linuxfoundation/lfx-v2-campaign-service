@@ -260,6 +260,15 @@ const (
 	// not role-gated. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditAttributionWindowEnabled = "REDDIT_ATTRIBUTION_WINDOW_ENABLED"
 
+	// EnvRedditDisplayURLEnabled opts a deployment IN to redditConfig.displayUrl (#856), sent as the
+	// display_url of every content item of the post this service authors for the ad (image, video
+	// or carousel), which Reddit shows in place of the destination URL. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create that sets the field is
+	// refused with a 400 before any job exists (and again at dispatch, before anything upstream), so
+	// Self Serve can offer the field only where it is sent. It names no account resource, so it is
+	// not role-gated. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditDisplayURLEnabled = "REDDIT_DISPLAY_URL_ENABLED"
+
 	// EnvRedditDailyBudgetEnabled opts a deployment IN to redditConfig.budgetType (#549 gap 9):
 	// "daily" creates the campaign with goal_type DAILY_SPEND, so budgetUsd is a per-day cap, and
 	// "lifetime" keeps LIFETIME_SPEND. Only the exact value "true" enables it; unset or any other

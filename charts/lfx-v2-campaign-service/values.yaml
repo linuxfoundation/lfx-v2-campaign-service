@@ -428,6 +428,15 @@ app:
     REDDIT_ATTRIBUTION_WINDOW_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.displayUrl (#856), sent as the
+    # display_url of the post the service authors for the ad (image, video or
+    # carousel): Reddit shows it in place of the destination URL, and it must
+    # be on the destination's domain. Not role-gated: it names no account
+    # resource. While off, a create naming it is refused with a 400 before any
+    # job exists. Any value other than "true" is treated as off.
+    REDDIT_DISPLAY_URL_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.budgetType (#549 gap 9): "daily"
     # creates the campaign with goal_type DAILY_SPEND (budgetUsd is a per-day
     # cap) instead of LIFETIME_SPEND. Default off: no live create has sent
