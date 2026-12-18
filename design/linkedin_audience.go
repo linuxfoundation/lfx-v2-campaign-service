@@ -17,9 +17,10 @@ import (
 // The dimensions are LinkedIn's documented Ad Analytics professional-demographic pivots
 // (MEMBER_JOB_FUNCTION, MEMBER_SENIORITY, MEMBER_INDUSTRY, MEMBER_COMPANY_SIZE, MEMBER_COUNTRY_V2 —
 // learn.microsoft.com/en-us/linkedin/marketing/integrations/ads-reporting/ads-reporting-schema).
-// The values are LinkedIn's pivot values VERBATIM (URNs such as urn:li:function:12): resolving them
-// to names needs one Standardized Data call per URN type (/functions, /seniorities, /industries,
-// /geo), which this read does not make, and a name this service invented would be worse than none.
+// The values are LinkedIn's pivot values VERBATIM (URNs such as urn:li:function:12), and a name this
+// service invented would be worse than none. Industry and country values, which have no fixed list
+// a client can name them from, may also carry LinkedIn's own name in value_name (#887), looked up
+// through adTargetingEntities?q=urns behind LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED.
 
 // linkedInAudienceWindowEnum is the subset of metricsWindowEnum the LinkedIn audience read serves:
 // exactly the windows the LinkedIn campaign metrics read maps to an explicit Ad Analytics dateRange
@@ -38,7 +39,7 @@ var (
 		"impressions": 9000, "clicks": 270, "cost_micros": 2700000, "ctr": 0.03,
 	}
 	linkedInAudienceCountryExample = map[string]any{
-		"dimension": "country", "value": "urn:li:geo:103644278",
+		"dimension": "country", "value": "urn:li:geo:103644278", "value_name": "United States",
 		"impressions": 7400, "clicks": 185, "cost_micros": 2100000, "ctr": 0.025,
 	}
 )
@@ -49,9 +50,13 @@ var LinkedInAdsAudienceBucket = Type("linkedin-ads-audience-bucket", func() {
 	Attribute("dimension", String, "Which LinkedIn Ad Analytics professional-demographic pivot this bucket belongs to: job_function (MEMBER_JOB_FUNCTION), seniority (MEMBER_SENIORITY), industry (MEMBER_INDUSTRY), company_size (MEMBER_COMPANY_SIZE) or country (MEMBER_COUNTRY_V2)", func() {
 		Enum("job_function", "seniority", "industry", "company_size", "country")
 	})
-	Attribute("value", String, "LinkedIn's pivot value for this bucket, VERBATIM — a URN such as urn:li:function:8, urn:li:seniority:5, urn:li:industry:4 or urn:li:geo:103644278 (company_size values are passed through as LinkedIn reports them). NOT resolved to a name: LinkedIn resolves each URN type through its Standardized Data APIs (/functions, /seniorities, /industries, /geo), which this read does not call. A value outside a conservative charset fails the read rather than being returned.", func() {
+	Attribute("value", String, "LinkedIn's pivot value for this bucket, VERBATIM — a URN such as urn:li:function:8, urn:li:seniority:5, urn:li:industry:4 or urn:li:geo:103644278 (company_size values are passed through as LinkedIn reports them). Never replaced by a name; an industry or country value's name, when looked up, is in value_name. A value outside a conservative charset fails the read rather than being returned.", func() {
 		Pattern(`^[A-Za-z0-9][A-Za-z0-9:_.\-]{0,127}$`)
 		Example("urn:li:function:8")
+	})
+	Attribute("value_name", String, "LinkedIn's display name for `value`, from its ad targeting taxonomy (adTargetingEntities?q=urns, LinkedIn's default locale en_US) — set ONLY on industry and country buckets, and only when the deployment enables LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED and LinkedIn names the URN. ABSENT otherwise: on job_function, seniority and company_size buckets (short fixed lists a client names itself), when the flag is off, when LinkedIn does not name the URN, or when the lookup failed — a failed lookup never fails the read. Names are cached per process for 6 hours. Display text only; `value` stays the identifier.", func() {
+		MaxLength(200)
+		Example("Software Development")
 	})
 	Attribute("impressions", Int64, "Impressions over the window — APPROXIMATE (LinkedIn's privacy approximation for professional demographics)", func() { Example(9000) })
 	Attribute("clicks", Int64, "Clicks over the window — APPROXIMATE", func() { Example(270) })
@@ -107,7 +112,7 @@ func linkedInAdsAudienceMethod() {
 			"the read must fit one request budget. A pure read-through; nothing is persisted. A project with no " +
 			"LinkedIn campaigns of its own receives an empty `buckets` array and LinkedIn is not " +
 			"contacted. All five pivots must load or the request fails (503). Values are LinkedIn URNs, " +
-			"verbatim, not names. Every counter is APPROXIMATE (see `approximate`): LinkedIn drops " +
+			"verbatim; industry and country buckets may also carry value_name (see the bucket type). Every counter is APPROXIMATE (see `approximate`): LinkedIn drops " +
 			"values under 3 events, withholds values for ads reaching too few members, keeps only the " +
 			"top 100 values per creative per day, and delays demographics 12-24 hours. Cost is in the " +
 			"ad account's own currency (costInLocalCurrency), named by account_currency. No conversions. Not gated: LinkedIn has no metrics feature flag.")

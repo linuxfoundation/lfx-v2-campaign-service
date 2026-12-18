@@ -8364,11 +8364,20 @@ type LinkedinAdsAudienceBucketResponseBody struct {
 	// LinkedIn's pivot value for this bucket, VERBATIM — a URN such as
 	// urn:li:function:8, urn:li:seniority:5, urn:li:industry:4 or
 	// urn:li:geo:103644278 (company_size values are passed through as LinkedIn
-	// reports them). NOT resolved to a name: LinkedIn resolves each URN type
-	// through its Standardized Data APIs (/functions, /seniorities, /industries,
-	// /geo), which this read does not call. A value outside a conservative charset
-	// fails the read rather than being returned.
+	// reports them). Never replaced by a name; an industry or country value's
+	// name, when looked up, is in value_name. A value outside a conservative
+	// charset fails the read rather than being returned.
 	Value string `form:"value" json:"value" xml:"value"`
+	// LinkedIn's display name for `value`, from its ad targeting taxonomy
+	// (adTargetingEntities?q=urns, LinkedIn's default locale en_US) — set ONLY on
+	// industry and country buckets, and only when the deployment enables
+	// LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED and LinkedIn names the URN. ABSENT
+	// otherwise: on job_function, seniority and company_size buckets (short fixed
+	// lists a client names itself), when the flag is off, when LinkedIn does not
+	// name the URN, or when the lookup failed — a failed lookup never fails the
+	// read. Names are cached per process for 6 hours. Display text only; `value`
+	// stays the identifier.
+	ValueName *string `form:"value_name,omitempty" json:"value_name,omitempty" xml:"value_name,omitempty"`
 	// Impressions over the window — APPROXIMATE (LinkedIn's privacy approximation
 	// for professional demographics)
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`

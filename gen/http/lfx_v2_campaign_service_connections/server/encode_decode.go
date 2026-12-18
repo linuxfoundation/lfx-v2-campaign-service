@@ -15542,6 +15542,7 @@ func marshalLfxv2campaignserviceconnectionsLinkedinAdsAudienceBucketToLinkedinAd
 	res := &LinkedinAdsAudienceBucketResponseBody{
 		Dimension:   v.Dimension,
 		Value:       v.Value,
+		ValueName:   v.ValueName,
 		Impressions: v.Impressions,
 		Clicks:      v.Clicks,
 		CostMicros:  v.CostMicros,

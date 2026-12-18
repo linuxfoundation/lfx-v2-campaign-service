@@ -310,6 +310,12 @@ item. It stays off until one live monitor read shows the finder attributing each
 campaign; a listing that does not is unknown and raises nothing. Only exactly `"true"` enables it;
 off, the monitor makes no creatives call.
 
+`LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` defaults to `"false"` (#887) and gates naming the
+LinkedIn audience read's industry and country values: after the read succeeds, one read-only
+`adTargetingEntities?q=urns` call per 50 uncached URNs fills each bucket's `value_name` (names
+cached 6 hours per process). A lookup that fails leaves `value_name` absent and never fails the
+read. Only exactly `"true"` enables it; off, the read makes no extra call.
+
 `SURVEY_SEQUENCE_WORKFLOW_ID` is a plain value defaulting to `""`, which selects the in-code
 default `1841232183`: the LF Research survey-promo workflow a survey send series
 (`send-workflows`) is copied from when a request names none. That id exists only in the LF

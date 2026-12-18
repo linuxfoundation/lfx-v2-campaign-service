@@ -1024,11 +1024,14 @@ type LinkedInDispatcher struct {
 	assets    *AssetReserver
 	// entities caches targeting typeahead answers (#585, linkedin_lookups.go).
 	entities *targetingEntityCache
+	// entityNames caches industry and geo names for the audience read (#887,
+	// linkedin_audience_names.go).
+	entityNames *targetingNameCache
 }
 
 // NewLinkedInDispatcher builds the adapter from the connection repo + encryptor.
 func NewLinkedInDispatcher(repo connReader, enc domain.Encryptor, opts ...linkedin.Option) *LinkedInDispatcher {
-	return &LinkedInDispatcher{creds: newCredsSource(repo, enc), clients: newClientCache(), entities: newTargetingEntityCache(), opts: opts}
+	return &LinkedInDispatcher{creds: newCredsSource(repo, enc), clients: newClientCache(), entities: newTargetingEntityCache(), entityNames: newTargetingNameCache(), opts: opts}
 }
 
 // Dispatch implements service.PlatformDispatcher for LinkedIn.

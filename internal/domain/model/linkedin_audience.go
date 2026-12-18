@@ -19,8 +19,12 @@ const (
 // professional-demographic metrics as privacy-approximated and thresholded. No Conversions field,
 // like the other audience reads.
 type LinkedInAudienceBucket struct {
-	Dimension   string
-	Value       string
+	Dimension string
+	Value     string
+	// ValueName is LinkedIn's display name for Value when it was looked up (industry and country
+	// values only, behind LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED); "" when not looked up or not
+	// found.
+	ValueName   string
 	Impressions int64
 	Clicks      int64
 	// CostMicros is LinkedIn's costInLocalCurrency in micros of the ad account's own currency

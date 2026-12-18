@@ -62,9 +62,24 @@ Sources: [Reporting](https://learn.microsoft.com/en-us/linkedin/marketing/integr
 
 ## Behaviour
 
-- **Values are URNs, not names.** Resolving would cost up to four extra Standardized Data calls
-  per read, against the same 20s budget, for display text the UI can resolve or cache itself; a
-  name this service invented would be worse than none. The design says so on `value`.
+- **Values are URNs; industry and country may also carry a name (#887).** `value` is always
+  LinkedIn's URN, never replaced; a name this service invented would be worse than none. Job
+  function and seniority are short fixed lists a client names itself, and company size is not a
+  URN, but industry and country have no such list, so behind
+  `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` (default `"false"`) the dispatcher
+  (`internal/dispatch/linkedin_audience_names.go`) names them after the read has succeeded:
+  `Client.ResolveTargetingEntityNames` (`internal/platform/linkedin/targeting_entity_names.go`)
+  sends `GET /rest/adTargetingEntities?q=urns&urns=List(<encoded URNs>)&queryVersion=QUERY_USES_URNS`
+  (LinkedIn's Ad Targeting "Find Entities by URNs" finder, the resource the #585 typeahead reads;
+  default locale en_US), 50 URNs per request, each sent once (a 429 is not retried), under its own
+  3 s cap. Only an element whose `urn` was asked for and whose trimmed `name` is non-empty UTF-8 of
+  at most 200 characters with no control character is kept. Names are cached per URN for 6 hours
+  (`targetingNameCache`, 4096 entries); a URN LinkedIn answers without a name is cached as unnamed,
+  and a failed lookup is not cached. The name goes out as the bucket's optional `value_name`;
+  absent when the flag is off, on other dimensions, when LinkedIn does not name the URN, or when the
+  lookup fails, which is logged and never fails the read. Verified only against LinkedIn's
+  published Ad Targeting page, not a live account: the flag stays off until one live read shows
+  the names.
 - **`approximate` is always `true`** — a property of the source, not of an answer, so it is set
   even on an empty result. A dimension's total sits below the campaigns' own totals; it must not
   be reconciled against the LinkedIn campaign metrics read

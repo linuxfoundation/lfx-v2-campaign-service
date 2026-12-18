@@ -1064,6 +1064,14 @@ const (
 	// listing that does not is treated as unknown, never as no creatives.
 	EnvLinkedInAdsMonitorCreativesEnabled = "LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED"
 
+	// EnvLinkedInAdsAudienceValueNamesEnabled opts a deployment IN to naming the LinkedIn audience
+	// read's industry and country values (#887): after the read succeeds, one
+	// read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each bucket's
+	// value_name. Names are cached per process for 6 hours. Only the exact value "true" enables
+	// it; unset or any other value leaves the read as it was, with no value_name and no extra
+	// call. A lookup that fails leaves value_name absent and never fails the read.
+	EnvLinkedInAdsAudienceValueNamesEnabled = "LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED"
+
 	// EnvForceSystemAdsAccount, when exactly "true", makes the LF-owned system account
 	// (model.SystemProjectID) the PRIMARY credential source for every paid-ads dispatch,
 	// so every campaign authenticates as the marketing-ops account regardless of any

@@ -114,6 +114,14 @@ func checkLinkedInAudienceBucket(t *testing.T, path string, b map[string]any) {
 	for k := range b {
 		switch k {
 		case "dimension", "value", "impressions", "clicks", "cost_micros", "ctr":
+		case "value_name":
+			// #887: named only on industry and country buckets.
+			if dim != "industry" && dim != "country" {
+				t.Errorf("%s: a %s bucket carries value_name; only industry and country are named", path, dim)
+			}
+			if n, _ := b[k].(string); strings.TrimSpace(n) == "" || len([]rune(n)) > 200 {
+				t.Errorf("%s: value_name %q is blank or over 200 characters", path, n)
+			}
 		default:
 			t.Errorf("%s: bucket carries %q, which the LinkedIn read never sets", path, k)
 		}

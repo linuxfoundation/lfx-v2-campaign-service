@@ -94,6 +94,9 @@ func (d *LinkedInDispatcher) ReadLinkedInAudienceInsights(ctx context.Context, p
 			Ctr:         b.Ctr,
 		})
 	}
+	if linkedinAudienceValueNamesEnabled() {
+		d.nameLinkedInAudienceValues(ctx, client, buckets)
+	}
 	// The REQUEST window, not anything the client echoes: the API contract is the
 	// platform-agnostic vocabulary. The currency names the unit of the buckets' cost
 	// (costInLocalCurrency, #821); a failed read leaves it absent and does not fail the buckets.
