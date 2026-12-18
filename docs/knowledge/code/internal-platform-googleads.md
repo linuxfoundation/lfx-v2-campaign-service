@@ -493,7 +493,23 @@ their kind (`<base> | <kind> | NameSuffix`) so the three stay distinct; the stag
 are left out, since the convention carries funnel and targeting. The dispatcher then passes the brief
 id's first 12 hex characters, `-<channel>` on every channel but Search, and `-<n>` on slot ≥2 as the
 suffix (`googleAdsNameSuffix`); `HasNameBase` is the one test both sides use for "a name was sent".
-Length refusals name `campaignName` as the field to shorten. NOTE: a non-shared
+Length refusals name `campaignName` as the field to shorten. Since #786 a convention-named
+campaign's OWN name is the base alone (8 segments, no suffix, so utm_term carries no tail either):
+the dispatcher also sends `IdentityLabel` = `lfx:<brief-id>:<channel>:<slot>`, and identity moves to
+that Google Ads label (`campaign_identity.go`). The budget and ad group names keep the suffix. Before
+the first write `refuseIfCampaignExists` runs `findOwnCampaign`: the pre-#786 `<base> | <suffix>`
+name first (an older row's retry), then the clean name, which is this attempt's own only when it
+carries this slot's label; any other holder (no LFX label, or another brief's or slot's) is refused
+with an operator-safe `PreflightRefusal` naming the campaign id. When the name is free the label is
+found or created (`labels:mutate`), still before the budget, and attached (`campaignLabels:mutate`)
+as the first step after the campaign; a failure there returns the campaign as a partial
+(`campaign_created_setup_incomplete`). Fail-safe: a later create meeting an UNLABELLED campaign of
+the clean name, while this slot's label exists and is on no campaign, treats it as its own earlier
+attempt and attaches the label. adoptExisting uses the same lookup (`FindOwnCampaign`). REMOVED
+campaigns never match; whether Google counts them toward DUPLICATE_CAMPAIGN_NAME is unprobed, so that
+refusal on a labelled create says a removed campaign may hold the name (`duplicateCampaignNameHint`).
+A second slot or channel sent the same convention name is refused, not given a marker (#786; LF Ads'
+answer pending). Microsoft's `composeName` keeps its suffix for now. NOTE: a non-shared
 budget's name syncs to the campaign name once attached; Google does NOT document
 that the original budget name is then freed for reuse, so for at-most-once retries
 callers should pass a stable-per-logical-campaign `NameSuffix` (which makes the

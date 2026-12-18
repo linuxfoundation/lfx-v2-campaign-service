@@ -232,7 +232,8 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	// Before the first write: a campaign of this name already in the account means a retry
 	// of a create that got past the campaign step, and the budget create below would succeed
 	// and orphan a second budget (#540). See refuseIfCampaignExists.
-	if r, err := c.refuseIfCampaignExists(ctx, "performance max", campaignName, namePartial); err != nil {
+	labelResource, r, err := c.refuseIfCampaignExists(ctx, "performance max", campaignName, pf.identity, namePartial)
+	if err != nil {
 		if r != nil {
 			// The existing campaign may predate the final-URL-expansion opt-out, exactly as
 			// on the DUPLICATE_CAMPAIGN_NAME arm below, and this check neither reads nor
@@ -372,7 +373,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 			// Hedged, not omitted: the name is taken, so a campaign by this name exists —
 			// created by an attempt that may itself have died before reaching the step below.
 			steps = append(steps, expansionActionRequiredIfExists)
-			return budgetPartial(), fmt.Errorf("google-ads performance max campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — a prior attempt likely created it; verify in Google Ads before retrying: %w", campaignName, budgetID, err)
+			return budgetPartial(), fmt.Errorf("google-ads performance max campaign %q already exists (DUPLICATE_CAMPAIGN_NAME; budget %s in place) — %s: %w", campaignName, budgetID, duplicateCampaignNameHint(pf.identity), err)
 		case createOutcomeAmbiguous(err):
 			steps = append(steps, expansionActionRequiredIfExists)
 			return budgetPartial(), fmt.Errorf("google-ads performance max campaign creation UNCONFIRMED (budget %s in place; campaign %q may exist — verify in Google Ads before retrying): %w", budgetID, campaignName, err)
@@ -413,6 +414,16 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	res.CampaignID = campaignID
 	res.GoogleAdsURL = "https://ads.google.com/aw/campaigns?ocid=" + c.account.CustomerID
 	res.Steps = steps
+
+	// The identity label (#786), first after the campaign: the step that makes a convention-named
+	// campaign recognisably this brief and slot's own. A failure returns the campaign as a partial
+	// with nothing else built on it. See labelCreatedCampaign.
+	if labelStep, labelErr := c.labelCreatedCampaign(ctx, "performance max", campaignResource, campaignID, pf.identity, labelResource); labelErr != nil {
+		return res, labelErr
+	} else if labelStep != "" {
+		steps = append(steps, labelStep)
+		res.Steps = steps
+	}
 
 	// The campaign-level conversion goal (#436), first of the post-create steps so a failure
 	// leaves as little built on the campaign as possible. Same partial-result contract as geo.

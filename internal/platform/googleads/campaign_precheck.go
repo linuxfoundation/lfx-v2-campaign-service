@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
 
 // ---------------------------------------------------------------------------
@@ -79,42 +81,64 @@ func isCampaignExistsBeforeCreateErr(err error) bool {
 //
 // partial is the channel's own name-only partial. The result is built from it so the account,
 // names and steps match every other partial that channel returns.
-func (c *Client) refuseIfCampaignExists(ctx context.Context, channel, campaignName string, partial func() *CampaignResult) (*CampaignResult, error) {
-	campaignID, err := c.FindCampaignByName(ctx, campaignName)
+//
+// With an identity label (#786) the campaign of the name must also be this brief and slot's own
+// (findOwnCampaign): the pre-#786 suffixed name is looked up first, and a clean name held by
+// any other campaign is refused before any write with a message naming it. When nothing holds
+// the name, the identity label is found or created here, still before the budget, and its
+// resource name is returned for the create to attach right after the campaign
+// (labelCreatedCampaign). It is "" with no identity label.
+func (c *Client) refuseIfCampaignExists(ctx context.Context, channel, campaignName string, identity campaignIdentity, partial func() *CampaignResult) (string, *CampaignResult, error) {
+	campaignID, foundName, err := c.findOwnCampaign(ctx, channel, campaignName, identity)
 	if err != nil {
-		return nil, fmt.Errorf("google-ads %s campaign creation not attempted: could not establish whether a campaign named %q already exists, and creating a budget without knowing would orphan it on a retry: %w", channel, campaignName, err)
+		var refusal *domain.PreflightRefusal
+		if errors.As(err, &refusal) {
+			return "", nil, err
+		}
+		return "", nil, fmt.Errorf("google-ads %s campaign creation not attempted: could not establish whether a campaign named %q already exists, and creating a budget without knowing would orphan it on a retry: %w", channel, campaignName, err)
 	}
 	if campaignID == "" {
+		var labelResource string
+		if identity.label != "" {
+			labelResource, err = c.ensureIdentityLabel(ctx, identity.label)
+			if err != nil {
+				return "", nil, fmt.Errorf("google-ads %s campaign creation not attempted: %w", channel, err)
+			}
+		}
 		// The read can outlast the caller's deadline. A context already done here would
 		// otherwise reach the channel's first mutate, fail inside httpClient.Do and be
 		// classified as an ambiguous create that never left the process, so the claim
 		// would be retained for nothing. Refuse pre-create instead, for every channel.
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, fmt.Errorf("google-ads %s campaign creation aborted before any write (context done after the campaign-name check): %w", channel, ctxErr)
+			return "", nil, fmt.Errorf("google-ads %s campaign creation aborted before any write (context done after the campaign-name check): %w", channel, ctxErr)
 		}
-		return nil, nil
+		return labelResource, nil, nil
 	}
+	campaignName = foundName
 
 	settings, err := c.GetCampaignSettings(ctx, campaignID)
 	if err != nil {
-		return nil, fmt.Errorf("google-ads %s campaign %q already exists (campaign %s) and its budget could not be read — nothing was created by this attempt: %w", channel, campaignName, campaignID, err)
+		return "", nil, fmt.Errorf("google-ads %s campaign %q already exists (campaign %s) and its budget could not be read — nothing was created by this attempt: %w", channel, campaignName, campaignID, err)
 	}
 	if settings == nil || settings.Status == nil || *settings.Status == StatusRemoved {
 		// FindCampaignByName saw it live a moment ago. A campaign gone or removed in between
 		// is not one to report a budget for. Nothing was sent, so a retry will see the
 		// account as it now is.
-		return nil, fmt.Errorf("google-ads %s campaign %q (campaign %s) was live a moment ago and is now absent or removed — nothing was created by this attempt; retry to re-check", channel, campaignName, campaignID)
+		return "", nil, fmt.Errorf("google-ads %s campaign %q (campaign %s) was live a moment ago and is now absent or removed — nothing was created by this attempt; retry to re-check", channel, campaignName, campaignID)
 	}
 	var budgetID string
 	if settings.BudgetID != nil {
 		budgetID = canonicalBudgetID(*settings.BudgetID)
 	}
 	if budgetID == "" {
-		return nil, fmt.Errorf("google-ads %s campaign %q already exists (campaign %s) but did not report a usable budget id — nothing was created by this attempt", channel, campaignName, campaignID)
+		return "", nil, fmt.Errorf("google-ads %s campaign %q already exists (campaign %s) but did not report a usable budget id — nothing was created by this attempt", channel, campaignName, campaignID)
 	}
 
 	r := partial()
+	// The name the existing campaign actually holds: the pre-#786 suffixed one when that is what
+	// was found.
+	r.CampaignName = campaignName
 	r.CampaignBudgetID = budgetID
 	r.Steps = append(r.Steps, fmt.Sprintf("Campaign already exists: %s on budget %s; no budget or campaign was created", campaignID, budgetID))
-	return r, &campaignExistsBeforeCreateError{channel: channel, campaignName: campaignName, campaignID: campaignID, budgetID: budgetID}
+	return "", r, &campaignExistsBeforeCreateError{channel: channel, campaignName: campaignName, campaignID: campaignID, budgetID: budgetID}
 }
