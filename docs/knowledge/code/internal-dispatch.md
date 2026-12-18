@@ -4245,8 +4245,10 @@ lock out the gate; (2) a snapshot that does not record geo (no usable `geoTarget
 `omitempty`, so every snapshot written since #139 shipped holds it) passes on a row created before
 `googleAdsGeoRecordedSince` (2026-09-01), and on a newer row fails closed (`googleAdsGeoUnverifiable`,
 whatever criteria are recorded, since they mix in exclusions and an exclusion-only row would
-otherwise clear the gate by a config rewrite; the 409 tells the operator to save the locations
-again, which makes the config decide); (3) otherwise no positive target asked refuses, and one asked passes on a recorded
+otherwise clear the gate by a config rewrite; it also wraps
+`domain.ErrCampaignLocationTargetingUnconfirmed`, so the 409 says the targeting cannot be confirmed
+rather than that there is none, and tells the operator to check and save the locations again,
+which makes the config decide); (3) otherwise no positive target asked refuses, and one asked passes on a recorded
 location criterion or refuses as not created. Steps 2-3 apply only to rows without the positive
 record (created before #812, or whose geo step failed), where `GeoCriterionIDs` mixes in
 exclusions. The Display and Demand Gen closing steps read the same record (`resultBoundsGeo`), so

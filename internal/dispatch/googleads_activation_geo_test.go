@@ -178,7 +178,10 @@ func TestToggleStatus_RewrittenPrePositiveRecordExclusionRowStaysRefused(t *test
 	if !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
 		t.Fatalf("rewriting the config must not let the excluded criterion clear the geo gate, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "save the campaign's locations (geoTargets) again") {
+	if !errors.Is(err, domain.ErrCampaignLocationTargetingUnconfirmed) {
+		t.Errorf("the refusal must say the targeting is unconfirmed, not absent, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "save them (geoTargets) again from LFX") {
 		t.Errorf("the refusal must name the remedy, got %q", err)
 	}
 	if paths, _ := rec.seen(); len(paths) != 0 {
