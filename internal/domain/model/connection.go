@@ -606,12 +606,33 @@ type TwitterAudienceInsights struct {
 
 // Reddit audience breakdown dimensions (the Reddit audience read's own vocabulary; see
 // RedditAudienceBucket). Each names one Reddit Ads API v3 report breakdown: GENDER, COUNTRY,
-// COMMUNITY.
+// COMMUNITY, PLACEMENT, REGION, DMA, INTEREST. The last four (#863) are the "extra" dimensions,
+// served only while REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true".
 const (
 	RedditAudienceDimensionGender    = "gender"
 	RedditAudienceDimensionCountry   = "country"
 	RedditAudienceDimensionCommunity = "community"
+	RedditAudienceDimensionPlacement = "placement"
+	RedditAudienceDimensionRegion    = "region"
+	RedditAudienceDimensionDMA       = "dma"
+	RedditAudienceDimensionInterest  = "interest"
 )
+
+// RedditAudienceDefaultDimensions is the Reddit audience read's dimension set when the caller names
+// none, in response order: the read's original gender, country, community.
+func RedditAudienceDefaultDimensions() []string {
+	return []string{RedditAudienceDimensionGender, RedditAudienceDimensionCountry, RedditAudienceDimensionCommunity}
+}
+
+// IsRedditAudienceExtraDimension reports whether d is one of the four dimensions #863 added
+// (placement, region, dma, interest), the ones REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED gates.
+func IsRedditAudienceExtraDimension(d string) bool {
+	switch d {
+	case RedditAudienceDimensionPlacement, RedditAudienceDimensionRegion, RedditAudienceDimensionDMA, RedditAudienceDimensionInterest:
+		return true
+	}
+	return false
+}
 
 // RedditAudienceBucket is one Reddit report breakdown value's counters, summed across the calling
 // project's own campaigns. Value is Reddit's breakdown value verbatim, or "" when Reddit reported an

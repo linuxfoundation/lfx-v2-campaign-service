@@ -1094,9 +1094,10 @@ type GetTwitterAdsAudienceResponseBody struct {
 	// Ordered by dimension (age, gender, platform), then impressions descending,
 	// then value.
 	Buckets []*TwitterAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount *int `form:"bucket_count,omitempty" json:"bucket_count,omitempty" xml:"bucket_count,omitempty"`
 	// ISO 4217 currency of the ad account that cost_micros is denominated in, as X
 	// reports it on the account. ABSENT when X was not contacted (the project has
@@ -1319,13 +1320,15 @@ type GetRedditAdsAudienceResponseBody struct {
 	// The reporting window these counters cover, as UTC days (the Reddit campaign
 	// metrics read's range for the same window)
 	Window *string `form:"window,omitempty" json:"window,omitempty" xml:"window,omitempty"`
-	// Every bucket across the three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension (gender, country, community), then impressions
-	// descending, then value (a value-less bucket last among equals).
+	// Every bucket across the requested breakdowns, discriminated by `dimension`.
+	// Ordered by dimension in the order the request named them (gender, country,
+	// community when `dimensions` is omitted), then impressions descending, then
+	// value (a value-less bucket last among equals).
 	Buckets []*RedditAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount *int `form:"bucket_count,omitempty" json:"bucket_count,omitempty" xml:"bucket_count,omitempty"`
 }
 
@@ -8406,13 +8409,15 @@ type MicrosoftAdsAudienceBucketResponseBody struct {
 // body types.
 type RedditAdsAudienceBucketResponseBody struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
-	// country (COUNTRY) or community (COMMUNITY, the subreddit)
+	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
+	// (PLACEMENT), region (REGION), dma (DMA) or interest (INTEREST)
 	Dimension *string `form:"dimension,omitempty" json:"dimension,omitempty" xml:"dimension,omitempty"`
-	// Reddit's breakdown value, verbatim (a gender, a country code or a subreddit
-	// name). ABSENT when Reddit reported an explicit null for this dimension:
-	// traffic Reddit did not attribute to any value, kept so the dimension's
-	// buckets still total its traffic. A value outside a conservative charset
-	// fails the read rather than being returned.
+	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
+	// name, a placement such as FEED, a region such as CA, a DMA code such as 641
+	// or an interest such as gaming_v2). ABSENT when Reddit reported an explicit
+	// null for this dimension: traffic Reddit did not attribute to any value, kept
+	// so the dimension's buckets still total its traffic. A value outside a
+	// conservative charset fails the read rather than being returned.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// Impressions over the window
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
@@ -29306,8 +29311,8 @@ func ValidateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", "body"))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"gender", "country", "community"}))
+		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest"}))
 		}
 	}
 	if body.Value != nil {
@@ -29339,8 +29344,8 @@ func validateRedditAdsAudienceBucketResponseBody(body *RedditAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", path))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"gender", "country", "community"}))
+		if !(*body.Dimension == "gender" || *body.Dimension == "country" || *body.Dimension == "community" || *body.Dimension == "placement" || *body.Dimension == "region" || *body.Dimension == "dma" || *body.Dimension == "interest") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"gender", "country", "community", "placement", "region", "dma", "interest"}))
 		}
 	}
 	if body.Value != nil {

@@ -1094,9 +1094,10 @@ type GetTwitterAdsAudienceResponseBody struct {
 	// Ordered by dimension (age, gender, platform), then impressions descending,
 	// then value.
 	Buckets []*TwitterAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
 	// ISO 4217 currency of the ad account that cost_micros is denominated in, as X
 	// reports it on the account. ABSENT when X was not contacted (the project has
@@ -1319,13 +1320,15 @@ type GetRedditAdsAudienceResponseBody struct {
 	// The reporting window these counters cover, as UTC days (the Reddit campaign
 	// metrics read's range for the same window)
 	Window string `form:"window" json:"window" xml:"window"`
-	// Every bucket across the three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension (gender, country, community), then impressions
-	// descending, then value (a value-less bucket last among equals).
+	// Every bucket across the requested breakdowns, discriminated by `dimension`.
+	// Ordered by dimension in the order the request named them (gender, country,
+	// community when `dimensions` is omitted), then impressions descending, then
+	// value (a value-less bucket last among equals).
 	Buckets []*RedditAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
-	// How many buckets are in `buckets`, across all three dimensions. Each
+	// How many buckets are in `buckets`, across all the requested dimensions. Each
 	// dimension independently covers the same traffic, so summing any counter
-	// across dimensions triple-counts it — total within one dimension only.
+	// across dimensions counts it once per dimension — total within one dimension
+	// only.
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
 }
 
@@ -8406,13 +8409,15 @@ type MicrosoftAdsAudienceBucketResponseBody struct {
 // body types.
 type RedditAdsAudienceBucketResponseBody struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
-	// country (COUNTRY) or community (COMMUNITY, the subreddit)
+	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
+	// (PLACEMENT), region (REGION), dma (DMA) or interest (INTEREST)
 	Dimension string `form:"dimension" json:"dimension" xml:"dimension"`
-	// Reddit's breakdown value, verbatim (a gender, a country code or a subreddit
-	// name). ABSENT when Reddit reported an explicit null for this dimension:
-	// traffic Reddit did not attribute to any value, kept so the dimension's
-	// buckets still total its traffic. A value outside a conservative charset
-	// fails the read rather than being returned.
+	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
+	// name, a placement such as FEED, a region such as CA, a DMA code such as 641
+	// or an interest such as gaming_v2). ABSENT when Reddit reported an explicit
+	// null for this dimension: traffic Reddit did not attribute to any value, kept
+	// so the dimension's buckets still total its traffic. A value outside a
+	// conservative charset fails the read rather than being returned.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// Impressions over the window
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
@@ -18612,10 +18617,11 @@ func NewGetMicrosoftAdsAudiencePayload(projectID string, window *string, bearerT
 
 // NewGetRedditAdsAudiencePayload builds a lfx-v2-campaign-service-connections
 // service get-reddit-ads-audience endpoint payload.
-func NewGetRedditAdsAudiencePayload(projectID string, window *string, bearerToken *string) *lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload {
+func NewGetRedditAdsAudiencePayload(projectID string, window *string, dimensions []string, bearerToken *string) *lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload {
 	v := &lfxv2campaignserviceconnections.GetRedditAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v

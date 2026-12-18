@@ -1623,7 +1623,7 @@ var TwitterAdsAudience = Type("twitter-ads-audience", func() {
 	Attribute("buckets", ArrayOf(TwitterAdsAudienceBucket), "Every bucket across the three segmentations, discriminated by `dimension`. Ordered by dimension (age, gender, platform), then impressions descending, then value.", func() {
 		Example([]map[string]any{twitterAudienceAgeExample, twitterAudienceGenderExample, twitterAudiencePlatformExample})
 	})
-	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all three dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions triple-counts it — total within one dimension only.", func() { Example(3) })
+	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all the requested dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions counts it once per dimension — total within one dimension only.", func() { Example(3) })
 	Attribute("account_currency", String, "ISO 4217 currency of the ad account that cost_micros is denominated in, as X reports it on the account. ABSENT when X was not contacted (the project has no X campaigns of its own) or the account carries no currency.", func() {
 		Pattern("^[A-Z]{3}$")
 		Example("USD")
@@ -1652,13 +1652,16 @@ func redditAudienceWindowEnum() {
 // project's own campaigns.
 //
 // A Reddit-named type: its dimensions are the Reddit Ads API v3 report `breakdowns` GENDER,
-// COUNTRY and COMMUNITY (Reddit offers no AGE breakdown, so there is no age dimension), and a
+// COUNTRY and COMMUNITY, and on request PLACEMENT, REGION, DMA and INTEREST (#863) — Reddit offers
+// no AGE breakdown, so there is no age dimension, and OS_TYPE is no report field — and a
 // breakdown value may be an explicit null on Reddit's side — returned here as a bucket with no
 // `value` rather than dropped, so a dimension's buckets still total its traffic. One value per
 // dimension, so a single `value` fits, as on X.
 var RedditAdsAudienceBucket = Type("reddit-ads-audience-bucket", func() {
-	Attribute("dimension", String, "Which Reddit report breakdown this bucket belongs to: gender (GENDER), country (COUNTRY) or community (COMMUNITY, the subreddit)", func() { Enum("gender", "country", "community") })
-	Attribute("value", String, "Reddit's breakdown value, verbatim (a gender, a country code or a subreddit name). ABSENT when Reddit reported an explicit null for this dimension: traffic Reddit did not attribute to any value, kept so the dimension's buckets still total its traffic. A value outside a conservative charset fails the read rather than being returned.", func() {
+	Attribute("dimension", String, "Which Reddit report breakdown this bucket belongs to: gender (GENDER), country (COUNTRY), community (COMMUNITY, the subreddit), placement (PLACEMENT), region (REGION), dma (DMA) or interest (INTEREST)", func() {
+		Enum("gender", "country", "community", "placement", "region", "dma", "interest")
+	})
+	Attribute("value", String, "Reddit's breakdown value, verbatim (a gender, a country code, a subreddit name, a placement such as FEED, a region such as CA, a DMA code such as 641 or an interest such as gaming_v2). ABSENT when Reddit reported an explicit null for this dimension: traffic Reddit did not attribute to any value, kept so the dimension's buckets still total its traffic. A value outside a conservative charset fails the read rather than being returned.", func() {
 		Pattern(`^[A-Za-z0-9][A-Za-z0-9_&\-]*( [A-Za-z0-9_&\-]+)*$`)
 		MaxLength(64)
 		Example("US")
@@ -1696,10 +1699,10 @@ var (
 // Reddit's CURRENCY field) and no conversions (the Reddit metrics reads request none).
 var RedditAdsAudience = Type("reddit-ads-audience", func() {
 	Attribute("window", String, "The reporting window these counters cover, as UTC days (the Reddit campaign metrics read's range for the same window)", redditAudienceWindowEnum)
-	Attribute("buckets", ArrayOf(RedditAdsAudienceBucket), "Every bucket across the three breakdowns, discriminated by `dimension`. Ordered by dimension (gender, country, community), then impressions descending, then value (a value-less bucket last among equals).", func() {
+	Attribute("buckets", ArrayOf(RedditAdsAudienceBucket), "Every bucket across the requested breakdowns, discriminated by `dimension`. Ordered by dimension in the order the request named them (gender, country, community when `dimensions` is omitted), then impressions descending, then value (a value-less bucket last among equals).", func() {
 		Example([]map[string]any{redditAudienceGenderExample, redditAudienceCountryExample, redditAudienceCommunityExample})
 	})
-	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all three dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions triple-counts it — total within one dimension only.", func() { Example(3) })
+	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all the requested dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions counts it once per dimension — total within one dimension only.", func() { Example(3) })
 	Required("window", "buckets", "bucket_count")
 	// Type-level so bucket_count equals len(buckets) and the dimensions appear in order.
 	Example(map[string]any{

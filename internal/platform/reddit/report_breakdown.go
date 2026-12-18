@@ -26,7 +26,8 @@ import (
 
 const (
 	// MaxReportCampaigns bounds the campaigns one broken-down read covers: one report per campaign
-	// per breakdown (see readBreakdownReports for why), so the audience read is at most 8 × 3 = 24
+	// per breakdown (see readBreakdownReports for why), so the audience read (at most
+	// MaxAudienceDimensions = 3 breakdowns) is at most 8 × 3 = 24
 	// reports — exactly the insight sub-budget (reportBudgetInsights) — and the keyword read 8. It
 	// does NOT bound the requests sent: a report may span pages and a 429 is retried, and each of
 	// those attempts is its own request. What bounds the requests is the ad account's reporting budget,

@@ -128,6 +128,21 @@ const (
 	// checked against Ads Manager.
 	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
 
+	// EnvRedditAudienceExtraDimensionsEnabled opts a deployment IN to the Reddit audience read's
+	// placement, region, dma and interest dimensions (get-reddit-ads-audience `dimensions`, #863:
+	// Reddit's PLACEMENT, REGION, DMA and INTEREST report breakdowns). Unset or any value other
+	// than "true" leaves them off, and a read naming any of them answers 400 "not supported"
+	// before any credential is resolved or request made; gender, country and community — the
+	// default set — are unaffected. It is read per call and sits UNDER EnvRedditMetricsEnabled,
+	// which still gates the whole read.
+	//
+	// Default-off for EnvRedditMetricsEnabled's reason, one step further: these four breakdowns
+	// follow Reddit's published OpenAPI document (each is in both the `breakdowns` and `fields`
+	// enums, and a property of the Metric schema), but unlike GENDER, COUNTRY and COMMUNITY no
+	// live read (#167) has confirmed Reddit accepts them alongside CAMPAIGN_ID or what values it
+	// returns, and a value outside the read's charset fails the whole read.
+	EnvRedditAudienceExtraDimensionsEnabled = "REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED"
+
 	// EnvMicrosoftMetricsEnabled opts a deployment IN to Microsoft Advertising metrics
 	// reads. Unset or any value other than "true" leaves them off, and the metrics
 	// endpoint answers 400 "not supported for this campaign's platform" for Microsoft

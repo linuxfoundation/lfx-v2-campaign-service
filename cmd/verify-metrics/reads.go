@@ -219,7 +219,9 @@ func runGatedRead(ctx context.Context, opts *options, orch *service.Orchestrator
 	case readAudience:
 		switch p {
 		case model.ProviderRedditAds:
-			r, err := orch.ReadRedditAudienceInsights(ctx, proj, p, opts.window)
+			// nil: the default gender, country, community set — the breakdowns the live read
+			// (#167) confirmed.
+			r, err := orch.ReadRedditAudienceInsights(ctx, proj, p, opts.window, nil)
 			return r, reportState{served: true}, err
 		case model.ProviderTwitterAds:
 			r, err := orch.ReadTwitterAudienceInsights(ctx, proj, p, opts.window)

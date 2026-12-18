@@ -5,11 +5,13 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 )
 
 // redditAdsAudienceInsights is the Reddit audience read's descriptor for the shared
@@ -60,10 +62,71 @@ func resolveRedditAudienceWindow(window *string) (model.MetricsWindow, error) {
 	return w, nil
 }
 
-// GetRedditAdsAudience reads Reddit audience breakdowns (gender, country, community) across the
+// redditAudienceDimensions is the dimension vocabulary of the Reddit audience read, mirroring the
+// `dimensions` enum in design/connection.go. Enforced here as well as by the generated decoder, for
+// redditAudienceWindows' reason.
+var redditAudienceDimensions = map[string]bool{
+	model.RedditAudienceDimensionGender:    true,
+	model.RedditAudienceDimensionCountry:   true,
+	model.RedditAudienceDimensionCommunity: true,
+	model.RedditAudienceDimensionPlacement: true,
+	model.RedditAudienceDimensionRegion:    true,
+	model.RedditAudienceDimensionDMA:       true,
+	model.RedditAudienceDimensionInterest:  true,
+}
+
+// maxRedditAudienceDimensions caps the dimensions one read names. It IS the Reddit client's cap,
+// which a compile-time check holds to the reporting budget's insight allowance (3 × 8 = 24).
+const maxRedditAudienceDimensions = reddit.MaxAudienceDimensions
+
+// redditAudienceDimensionsMessage is the fixed 400 text for any malformed dimension list, derived
+// from the map and the cap so it can never advertise a dimension the map does not hold or a count
+// the client refuses. The four flag-gated dimensions (model.IsRedditAudienceExtraDimension, the
+// rule the dispatcher's gate applies) are named apart, as available only where the deployment
+// enables them, so a caller is never pointed at a value the next check refuses by default.
+var redditAudienceDimensionsMessage = func() string {
+	var core, extra []string
+	for d := range redditAudienceDimensions {
+		if model.IsRedditAudienceExtraDimension(d) {
+			extra = append(extra, d)
+		} else {
+			core = append(core, d)
+		}
+	}
+	sort.Strings(core)
+	sort.Strings(extra)
+	return fmt.Sprintf("dimensions must be 1 to %d distinct values from: %s (and %s where this deployment enables them)",
+		maxRedditAudienceDimensions, strings.Join(core, ", "), strings.Join(extra, ", "))
+}()
+
+// resolveRedditAudienceDimensions validates the optional dimension list. nil (the parameter
+// omitted) is the default set, gender, country, community, in that order. A present list must hold
+// 1 to 3 distinct known values, kept in request order; an empty one, a repeat, an unknown value or
+// more than 3 is a 400 — before any credential is looked up or Reddit is contacted. Whether the
+// extra four are enabled is the dispatcher's gate (AudienceDimensionsEnabled), not checked here.
+func resolveRedditAudienceDimensions(dimensions []string) ([]string, error) {
+	if dimensions == nil {
+		return model.RedditAudienceDefaultDimensions(), nil
+	}
+	bad := &conn.BadRequestError{Code: "400", Message: redditAudienceDimensionsMessage}
+	if len(dimensions) == 0 || len(dimensions) > maxRedditAudienceDimensions {
+		return nil, bad
+	}
+	seen := make(map[string]bool, len(dimensions))
+	for _, d := range dimensions {
+		if !redditAudienceDimensions[d] || seen[d] {
+			return nil, bad
+		}
+		seen[d] = true
+	}
+	return append([]string(nil), dimensions...), nil
+}
+
+// GetRedditAdsAudience reads Reddit audience breakdowns (gender, country, community by default;
+// the requested `dimensions` otherwise, in request order) across the
 // project's OWN campaigns — the Reddit sibling of GetTwitterAdsAudience, with the same guards in the
 // same order: the reserved system scope is refused (404), the window is validated locally against
-// the Reddit subset, and every failure is classified by classifyInsightsErrorFor, whose default arm
+// the Reddit subset, the dimension list is validated locally, and every failure is classified by classifyInsightsErrorFor, whose default arm
 // answers an upstream failure with a fixed 503 that carries no upstream text.
 func (s *ConnectionService) GetRedditAdsAudience(ctx context.Context, p *conn.GetRedditAdsAudiencePayload) (*conn.RedditAdsAudience, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
@@ -73,11 +136,15 @@ func (s *ConnectionService) GetRedditAdsAudience(ctx context.Context, p *conn.Ge
 	if err != nil {
 		return nil, err
 	}
+	dimensions, err := resolveRedditAudienceDimensions(p.Dimensions)
+	if err != nil {
+		return nil, err
+	}
 	_, _, orch, err := s.resolveBackendWithOrch("audience insights")
 	if err != nil {
 		return nil, err
 	}
-	ai, aerr := orch.ReadRedditAudienceInsights(ctx, p.ProjectID, model.ProviderRedditAds, window)
+	ai, aerr := orch.ReadRedditAudienceInsights(ctx, p.ProjectID, model.ProviderRedditAds, window, dimensions)
 	if aerr != nil {
 		return nil, s.classifyInsightsErrorFor(ctx, p.ProjectID, redditAdsAudienceInsights, aerr)
 	}

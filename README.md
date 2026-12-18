@@ -194,6 +194,18 @@ openssl rand -base64 32
   sets it to `"false"`
   (`charts/lfx-v2-campaign-service/values.yaml`); flip it only after
   the contract is verified against a live Reddit ad account.
+- `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the Reddit audience read's `placement`,
+  `region`, `dma` and `interest` dimensions
+  (`GET /projects/{project_id}/reddit-ads/audience?dimensions=...`,
+  #863). Only the exact value `true` enables them; while off, a read
+  naming any of them answers 400 "not supported" before any credential
+  is resolved, and the default `gender`, `country`, `community` read is
+  unaffected. `REDDIT_METRICS_ENABLED` still gates the whole read. Off by
+  default because these four breakdowns follow Reddit's published
+  OpenAPI document but have not been read from a live ad account. The
+  chart sets it to `"false"`
+  (`charts/lfx-v2-campaign-service/values.yaml`).
 - `CAMPAIGN_JOB_RETENTION` (default `4320h`, i.e. 180 days) — how long a
   **terminal** campaign job (`succeeded`, `partial`, `failed`) is kept
   before the retention sweeper deletes it. A Go duration string.

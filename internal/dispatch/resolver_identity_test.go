@@ -312,7 +312,7 @@ func TestResolverIdentity_Reddit(t *testing.T) {
 		// The report reads resolve by the account the scope records (#705), as the monitor does
 		// (credsSource.monitorResolver), so a project reads campaigns created on the LF system account.
 		{"ReadRedditAudienceInsights", idExisting, func(r connReader, _ *model.Campaign) {
-			_, _ = d(r).ReadRedditAudienceInsights(riCtx, resolverIdentityProject, p, model.MetricsWindowLast7Days, riScope(blob))
+			_, _ = d(r).ReadRedditAudienceInsights(riCtx, resolverIdentityProject, p, model.MetricsWindowLast7Days, riScope(blob), nil)
 		}},
 		{"ReadRedditKeywordPerformance", idExisting, func(r connReader, _ *model.Campaign) {
 			_, _ = d(r).ReadRedditKeywordPerformance(riCtx, resolverIdentityProject, p, model.MetricsWindowLast7Days, riScope(blob))
