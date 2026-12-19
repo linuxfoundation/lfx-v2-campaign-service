@@ -13468,7 +13468,9 @@ func EncodeGetCampaignCreativePerformanceRequest(encoder func(*http.Request) goa
 			}
 		}
 		values := req.URL.Query()
-		values.Add("days", strconv.Itoa(p.Days))
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}

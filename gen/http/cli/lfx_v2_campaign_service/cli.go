@@ -589,7 +589,7 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignIDFlag  = new(cliStringFlag)
-		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDaysFlag        = lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.String("days", "30", "")
+		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDaysFlag        = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerTokenFlag = new(cliStringFlag)
 
 		lfxV2CampaignServiceSignedAssetsFlags = flag.NewFlagSet("lfx-v2-campaign-service-signed-assets", flag.ContinueOnError)
@@ -1403,6 +1403,7 @@ func ParseEndpoint(
 	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
 	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignIDFlag, "campaign-id", "Campaign UUID")
+	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDaysFlag, "days", "")
 	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetProjectIDFlag, "project-id", "Project slug or UUID the asset belongs to")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetBriefIDFlag, "brief-id", "Brief UUID")
@@ -2756,7 +2757,7 @@ func ParseEndpoint(
 				data, err = lfxv2campaignservicebriefsc.BuildStageEmailConfigurationPayload(lfxV2CampaignServiceBriefsStageEmailConfigurationBodyFlag.value, lfxV2CampaignServiceBriefsStageEmailConfigurationProjectIDFlag.value, lfxV2CampaignServiceBriefsStageEmailConfigurationBriefIDFlag.value, lfxV2CampaignServiceBriefsStageEmailConfigurationBearerTokenFlag.value)
 			case "get-campaign-creative-performance":
 				endpoint = c.GetCampaignCreativePerformance()
-				data, err = lfxv2campaignservicebriefsc.BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignIDFlag.value, *lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDaysFlag, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerTokenFlag.value)
+				data, err = lfxv2campaignservicebriefsc.BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDaysFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerTokenFlag.value)
 			}
 		case "lfx-v2-campaign-service-signed-assets":
 			c := lfxv2campaignservicesignedassetsc.NewClient(scheme, host, doer, enc, dec, restore)

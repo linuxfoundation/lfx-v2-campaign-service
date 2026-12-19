@@ -16714,7 +16714,7 @@ func NewStageEmailConfigurationPayload(body *StageEmailConfigurationRequestBody,
 // NewGetCampaignCreativePerformancePayload builds a
 // lfx-v2-campaign-service-briefs service get-campaign-creative-performance
 // endpoint payload.
-func NewGetCampaignCreativePerformancePayload(projectID string, briefID string, campaignID string, days int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload {
+func NewGetCampaignCreativePerformancePayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload {
 	v := &lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID

@@ -112,6 +112,9 @@ func TestCampaignCreativePerformance_RefusesUntrustedAnswers(t *testing.T) {
 		"non-numeric id":     `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:abc"],"impressions":1}]}`,
 		"malformed paging":   `{"elements":[],"paging":{"links":{"rel":"next"}}}`,
 		"element ceiling":    manyCreatives(creativePerformanceMaxElements),
+		"null paging link":   `{"elements":[],"paging":{"links":[null]}}`,
+		"link without rel":   `{"elements":[],"paging":{"links":[{"href":"/x"}]}}`,
+		"link with null rel": `{"elements":[],"paging":{"links":[{"rel":null,"href":"/x"}]}}`,
 		"two pivot values":   `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1","urn:li:sponsoredCreative:2"],"impressions":1}]}`,
 		"duplicate creative": `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"]},{"pivotValues":["urn:li:sponsoredCreative:1"]}]}`,
 	} {

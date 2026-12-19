@@ -3626,7 +3626,7 @@ func BuildStageEmailConfigurationPayload(lfxV2CampaignServiceBriefsStageEmailCon
 // BuildGetCampaignCreativePerformancePayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-creative-performance endpoint
 // from CLI flags.
-func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDays string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload, error) {
+func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDays *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -3657,22 +3657,25 @@ func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCam
 			return nil, err
 		}
 	}
-	var days int
+	var days *int
 	{
-		var v int64
-		v, err = strconv.ParseInt(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDays, 10, strconv.IntSize)
-		days = int(v)
-		if err != nil {
-			return nil, fmt.Errorf("invalid value for days, must be INT")
-		}
-		if days < 7 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("days", days, 7, true))
-		}
-		if days > 90 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("days", days, 90, false))
-		}
-		if err != nil {
-			return nil, err
+		if lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDays != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDays, 10, strconv.IntSize)
+			val := int(v)
+			days = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for days, must be INT")
+			}
+			if val < 7 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 7, true))
+			}
+			if val > 90 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 90, false))
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	var bearerToken *string

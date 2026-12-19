@@ -3683,10 +3683,9 @@ paths:
             parameters:
                 - name: days
                   in: query
-                  description: Trailing days to read, the account monitor's `days`; defaults to 30.
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
                   required: false
                   type: integer
-                  default: 30
                   maximum: 90
                   minimum: 7
                 - name: project_id

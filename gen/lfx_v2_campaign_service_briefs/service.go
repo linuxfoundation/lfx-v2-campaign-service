@@ -3885,8 +3885,9 @@ type GetCampaignCreativePerformancePayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
-	// Trailing days to read, the account monitor's `days`; defaults to 30.
-	Days int
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
 }
 
 // GetCampaignMetricsPayload is the payload type of the

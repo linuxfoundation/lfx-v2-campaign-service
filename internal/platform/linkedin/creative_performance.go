@@ -185,9 +185,9 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 func refuseNextPage(body []byte) error {
 	var parsed struct {
 		Paging *struct {
-			Links []struct {
-				Rel string `json:"rel"`
-			} `json:"links"`
+			// Raw, so a null link or a link without a string rel can be refused rather than read
+			// as "not next".
+			Links []json.RawMessage `json:"links"`
 		} `json:"paging"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
@@ -198,8 +198,16 @@ func refuseNextPage(body []byte) error {
 	if parsed.Paging == nil {
 		return nil
 	}
-	for _, l := range parsed.Paging.Links {
-		if strings.EqualFold(strings.TrimSpace(l.Rel), "next") {
+	for _, raw := range parsed.Paging.Links {
+		var l struct {
+			Rel *string `json:"rel"`
+		}
+		if err := json.Unmarshal(raw, &l); err != nil || l.Rel == nil || strings.TrimSpace(*l.Rel) == "" {
+			// json.Unmarshal of null into a struct succeeds and leaves Rel nil, so a null link
+			// lands here too.
+			return errors.New("the response's paging block names a link without a relation")
+		}
+		if strings.EqualFold(strings.TrimSpace(*l.Rel), "next") {
 			return errors.New("the response offers a next page")
 		}
 	}

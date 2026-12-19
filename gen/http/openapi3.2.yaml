@@ -5769,12 +5769,11 @@ paths:
             parameters:
                 - name: days
                   in: query
-                  description: Trailing days to read, the account monitor's `days`; defaults to 30.
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
                   allowEmptyValue: true
                   schema:
                     type: integer
-                    description: Trailing days to read, the account monitor's `days`; defaults to 30.
-                    default: 30
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
                     example: 30
                     format: int64
                     minimum: 7

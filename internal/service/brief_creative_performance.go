@@ -32,8 +32,8 @@ const opReadCreativePerformance = "read_creative_performance"
 // on beyond a retry or a page to the platform team; the specifics go to the log only.
 const creativePerformanceReadFailed = "the campaign's creative performance could not be read"
 
-// defaultCreativePerformanceDays is the window when the caller names none: the design's Default,
-// repeated for a caller that reaches the service without the generated decoder.
+// defaultCreativePerformanceDays is the window when the caller names none. The design declares no
+// Default (it would make the generated client always send days=0), so the service applies it.
 const defaultCreativePerformanceDays = 30
 
 // ReadCampaignCreativePerformance reads one campaign's per-creative delivery from its ad platform
@@ -70,9 +70,9 @@ func (o *Orchestrator) ReadCampaignCreativePerformance(ctx context.Context, proj
 // A pure read in both directions, like GetCampaignAdStrength: the platform is never written and
 // the result is never persisted, so there is no If-Match, ETag or index event, and no feature flag.
 func (s *BriefService) GetCampaignCreativePerformance(ctx context.Context, p *briefs.GetCampaignCreativePerformancePayload) (*briefs.CampaignCreativePerformance, error) {
-	days := p.Days
-	if days == 0 {
-		days = defaultCreativePerformanceDays
+	days := defaultCreativePerformanceDays
+	if p.Days != nil {
+		days = *p.Days
 	}
 	// The design bounds it; re-checked so the window arithmetic never depends on one caller.
 	if err := validateMonitorDays(days); err != nil {

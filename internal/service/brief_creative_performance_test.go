@@ -38,8 +38,13 @@ func (d *creativePerfDispatcher) ReadCreativePerformance(_ context.Context, _ st
 	return d.read, nil
 }
 
+// creativePerfPayload builds a payload; days 0 leaves Days unset, as a caller naming none does.
 func creativePerfPayload(days int) *briefs.GetCampaignCreativePerformancePayload {
-	return &briefs.GetCampaignCreativePerformancePayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Days: days}
+	p := &briefs.GetCampaignCreativePerformancePayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1"}
+	if days != 0 {
+		p.Days = &days
+	}
+	return p
 }
 
 // #917: the wire body names the window, the currency and every creative; ctr is in percent, an
@@ -91,6 +96,13 @@ func TestGetCampaignCreativePerformance_Days(t *testing.T) {
 		if d.days != want {
 			t.Errorf("days %d reached the dispatcher as %d, want %d", in, d.days, want)
 		}
+	}
+	explicitZero := 0
+	d := &creativePerfDispatcher{read: read}
+	_, err := keywordActionService(t, model.ProviderLinkedInAds, d).GetCampaignCreativePerformance(context.Background(),
+		&briefs.GetCampaignCreativePerformancePayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Days: &explicitZero})
+	if _, ok := err.(*briefs.BadRequestError); !ok || d.reached {
+		t.Errorf("explicit days 0: got %T (reached %v), want 400 without the dispatcher", err, d.reached)
 	}
 	for _, in := range []int{6, 91, -1} {
 		d := &creativePerfDispatcher{read: read}

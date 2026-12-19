@@ -91,10 +91,12 @@ func creativePerformanceMethod() {
 			projectIDAttr()
 			briefIDAttr()
 			campaignIDAttr()
-			Attribute("days", Int, "Trailing days to read, the account monitor's `days`; defaults to 30.", func() {
+			// No Default(): with one, Goa makes the field a non-pointer and its generated client
+			// always sends days, so an unset Days goes out as days=0 and is refused. The service
+			// applies the default instead (design/google_ads_lookups.go's limit).
+			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.", func() {
 				Minimum(monitorDaysMin)
 				Maximum(monitorDaysMax)
-				Default(30)
 				Example(30)
 			})
 			Required("project_id", "brief_id", "campaign_id")

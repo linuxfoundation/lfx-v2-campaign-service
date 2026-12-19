@@ -10706,7 +10706,7 @@ func DecodeGetCampaignCreativePerformanceRequest(mux goahttp.Muxer, decoder func
 			projectID   string
 			briefID     string
 			campaignID  string
-			days        int
+			days        *int
 			bearerToken *string
 			err         error
 
@@ -10719,21 +10719,24 @@ func DecodeGetCampaignCreativePerformanceRequest(mux goahttp.Muxer, decoder func
 		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
 		{
 			daysRaw := r.URL.Query().Get("days")
-			if daysRaw == "" {
-				days = 30
-			} else {
+			if daysRaw != "" {
 				v, err2 := strconv.ParseInt(daysRaw, 10, strconv.IntSize)
 				if err2 != nil {
 					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("days", daysRaw, "integer"))
 				}
-				days = int(v)
+				pv := int(v)
+				days = &pv
 			}
 		}
-		if days < 7 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("days", days, 7, true))
+		if days != nil {
+			if *days < 7 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", *days, 7, true))
+			}
 		}
-		if days > 90 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("days", days, 90, false))
+		if days != nil {
+			if *days > 90 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", *days, 90, false))
+			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {
