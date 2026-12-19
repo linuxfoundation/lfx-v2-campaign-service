@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "Reddit Audience Insights"
-description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets by default, or 1 to 3 requested dimensions (placement, region, DMA and interest behind REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED, a daily date trend behind REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED), from Reddit Ads API v3 report breakdowns (no age, no OS type), scoped to the project's own campaigns on the connection configured for the account they record (its own, else the LF system row) and that bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
+description: "The Reddit sibling of the Meta, X and Microsoft audience reads: gender, country and community buckets by default, or 1 to 3 requested dimensions (placement, region, DMA and interest behind REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED, a daily date trend behind REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED, per-ad-group and per-ad buckets behind REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED), from Reddit Ads API v3 report breakdowns (no age, no OS type), scoped to the project's own campaigns on the connection configured for the account they record (its own, else the LF system row) and that bound account, one filtered report per campaign per breakdown, gated by REDDIT_METRICS_ENABLED and failing closed."
 resource: "internal/platform/reddit/audience.go"
 ---
 
@@ -87,6 +87,20 @@ blocks are Reddit's own.
   from the extra-dimensions flag so either can be turned on without the other; refused, it is the
   same 400 "not supported", before the scope lookup. It counts toward the 3-dimension cap like any
   other, so the report plan below is unchanged.
+- **On request: AD_GROUP_ID and AD_ID, results per ad group or ad (#890).** `dimensions=ad_group`
+  requests `[CAMPAIGN_ID, AD_GROUP_ID]` and `dimensions=ad` requests `[CAMPAIGN_ID, AD_ID]`, each
+  with the breakdown echoed in `fields`; the rows carry the `Metric` properties `ad_group_id`
+  (string) and `ad_id` (string, `^[0-9]+$`). This is what lets the separate ad groups a split create
+  makes (#807: subreddits, keywords) be measured one by one. The value is an id, held to
+  `entityIDValueErr` — letters, digits and underscores, at most 64 bytes, the charset and bound
+  `ValidateCampaignID` holds a campaign id to — and returned verbatim as the bucket `value`. The
+  spec types both ids as plain strings and every delivered row belongs to some ad group and ad, so
+  a missing, `null` or out-of-charset id fails the whole read (503, fixed text) rather than becoming
+  an unattributed bucket (`refuseNull`). Buckets are ordered like any category: impressions
+  descending, then value. The read returns ids only; naming them (for example from the campaign's
+  recorded ad groups) is the caller's job. Behind its own flag, `REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED`
+  (exact `"true"`, chart default `"false"`), independent of the extra and date flags; refused, it is
+  the same 400 "not supported", before the scope lookup. Both count toward the 3-dimension cap.
 - **Why at most 3 dimensions.** Each dimension costs one report per campaign, so the read plans at
   most `reddit.MaxAudienceDimensions` (3) × `reddit.MaxReportCampaigns` (8) = 24 reports — exactly
   the insight sub-budget below. A fourth dimension at 8 campaigns would plan 32 reports, which the
@@ -199,6 +213,6 @@ One live read (#167, 23 Nov 2026), done in the dev cluster against the LF system
 Still unknown: whether Reddit accepts PLACEMENT, REGION, DMA and INTEREST beside `CAMPAIGN_ID`
 and which values it returns for them (hence `REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED`); whether
 it accepts DATE beside `CAMPAIGN_ID` and returns `date` exactly as `YYYY-MM-DD` (hence
-`REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED`; a timestamp form would fail every date read closed); whether a breakdown value is ever actually `null` (none was seen), whether a
+`REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED`; a timestamp form would fail every date read closed); whether it accepts AD_GROUP_ID and AD_ID beside `CAMPAIGN_ID` and returns the ids as strings (hence `REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED`); whether a breakdown value is ever actually `null` (none was seen), whether a
 campaign with no delivery yields an empty `metrics` array or zero rows per value for a broken-down
 report, and whether `ends_at` includes its final hour (the metrics read records the same caveat).

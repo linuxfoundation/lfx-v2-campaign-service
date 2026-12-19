@@ -67,6 +67,10 @@ type reportBreakdown struct {
 	// as the unattributed value, and a day outside the read's window [firstDay, lastDay] fails the
 	// read — a report answering days it was not asked for is not a report of the window.
 	dayInWindow bool
+	// refuseNull marks an id breakdown (AD_GROUP_ID, AD_ID, #890): an explicit null fails the read
+	// rather than being kept as the unattributed value, because every row of one campaign's report
+	// was delivered through some ad group and ad, and the spec types both ids as plain strings.
+	refuseNull bool
 }
 
 // breakdownTotals is one breakdown value's counters within one campaign's report.
@@ -228,6 +232,9 @@ func (c *Client) readBreakdownReport(ctx context.Context, r *breakdownRead, camp
 			value, verr := breakdownValue(rowKeyFold(keys, b.rowKey), b)
 			if verr == nil && b.dayInWindow {
 				verr = dayInReadWindow(value, r, b)
+			}
+			if verr == nil && b.refuseNull && value == "" {
+				verr = fmt.Errorf("breakdown %q is null", b.rowKey)
 			}
 			if verr != nil {
 				return breakdownDecodeError(fmt.Errorf("page %d row %d: %w", page, i, verr))

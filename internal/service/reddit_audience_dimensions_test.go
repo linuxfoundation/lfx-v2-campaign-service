@@ -13,7 +13,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-const redditAudienceDimensionsWant = "dimensions must be 1 to 3 distinct values from: community, country, gender (and date, dma, interest, placement, region where this deployment enables them)"
+const redditAudienceDimensionsWant = "dimensions must be 1 to 3 distinct values from: community, country, gender (and ad, ad_group, date, dma, interest, placement, region where this deployment enables them)"
 
 // A malformed `dimensions` list is one fixed 400, before the dimension gate, any credential lookup
 // or any read.
@@ -32,6 +32,8 @@ func TestGetRedditAdsAudience_InvalidDimensionsAre400BeforeAnything(t *testing.T
 		{"more than three with date", []string{"date", "gender", "country", "community"}},
 		{"date repeated", []string{"date", "date"}},
 		{"upper-case date", []string{"DATE"}},
+		{"breakdown name for ad group", []string{"AD_GROUP_ID"}},
+		{"ad id spelling", []string{"ad_id"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &redditAudienceDispatcher{}
@@ -60,6 +62,7 @@ func TestGetRedditAdsAudience_DimensionsReachTheReadInOrder(t *testing.T) {
 		{"one", []string{"placement"}, "placement"},
 		{"request order kept", []string{"interest", "gender", "dma"}, "interest,gender,dma"},
 		{"date kept in order", []string{"country", "date"}, "country,date"},
+		{"ad and ad group kept in order", []string{"ad", "ad_group"}, "ad,ad_group"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &redditAudienceDispatcher{}

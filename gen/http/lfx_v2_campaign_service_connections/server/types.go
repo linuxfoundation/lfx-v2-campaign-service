@@ -8525,17 +8525,19 @@ type MicrosoftAdsAudienceBucketResponseBody struct {
 type RedditAdsAudienceBucketResponseBody struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
 	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
-	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
-	// one bucket per UTC day of the window that Reddit reported delivery for,
-	// oldest first; days with no rows are absent, not zero)
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) date (DATE, one
+	// bucket per UTC day of the window that Reddit reported delivery for, oldest
+	// first; days with no rows are absent, not zero), ad_group (AD_GROUP_ID, one
+	// bucket per ad group) or ad (AD_ID, one bucket per ad)
 	Dimension string `form:"dimension" json:"dimension" xml:"dimension"`
 	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
 	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
-	// an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT
-	// when Reddit reported an explicit null for this dimension: traffic Reddit did
-	// not attribute to any value, kept so the dimension's buckets still total its
-	// traffic (never for date: a row with no day fails the read). A value outside
-	// a conservative charset fails the read rather than being returned.
+	// an interest such as gaming_v2, for date the day as YYYY-MM-DD, or for
+	// ad_group and ad the Reddit id). ABSENT when Reddit reported an explicit null
+	// for this dimension: traffic Reddit did not attribute to any value, kept so
+	// the dimension's buckets still total its traffic (never for date, ad_group or
+	// ad: a row with no day or id fails the read). A value outside a conservative
+	// charset fails the read rather than being returned.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the
 	// row's `date`), on date buckets only — the same day as `value`, typed as a

@@ -74,6 +74,8 @@ var redditAudienceDimensions = map[string]bool{
 	model.RedditAudienceDimensionDMA:       true,
 	model.RedditAudienceDimensionInterest:  true,
 	model.RedditAudienceDimensionDate:      true,
+	model.RedditAudienceDimensionAdGroup:   true,
+	model.RedditAudienceDimensionAd:        true,
 }
 
 // maxRedditAudienceDimensions caps the dimensions one read names. It IS the Reddit client's cap,
@@ -83,8 +85,9 @@ const maxRedditAudienceDimensions = reddit.MaxAudienceDimensions
 // redditAudienceDimensionsMessage is the fixed 400 text for any malformed dimension list, derived
 // from the map and the cap so it can never advertise a dimension the map does not hold or a count
 // the client refuses. The flag-gated dimensions (model.IsRedditAudienceGatedDimension: the four
-// extra ones and date, the rule the dispatcher's gate applies) are named apart, as available only where the deployment
-// enables them, so a caller is never pointed at a value the next check refuses by default.
+// extra ones, date, ad_group and ad, the rule the dispatcher's gate applies) are named apart, as
+// available only where the deployment enables them, so a caller is never pointed at a value the
+// next check refuses by default.
 var redditAudienceDimensionsMessage = func() string {
 	var core, extra []string
 	for d := range redditAudienceDimensions {

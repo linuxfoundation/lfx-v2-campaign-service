@@ -4743,8 +4743,8 @@ type TwitterAudienceReader interface {
 }
 
 // RedditAudienceReader is an OPTIONAL dispatcher capability: Reddit's report breakdowns (GENDER,
-// COUNTRY and COMMUNITY by default; PLACEMENT, REGION, DMA and INTEREST on request, #863, and DATE,
-// #878) for the
+// COUNTRY and COMMUNITY by default; PLACEMENT, REGION, DMA and INTEREST on request, #863, DATE,
+// #878, and AD_GROUP_ID and AD_ID, #890) for the
 // campaigns a project OWNS. Type-asserted like
 // TwitterAudienceReader, so a dispatcher without it — every platform but Reddit — yields
 // ErrKeywordInsightsUnsupported → 400. Separate from TwitterAudienceReader because the dimensions
@@ -4756,7 +4756,8 @@ type TwitterAudienceReader interface {
 // so a disabled read is the documented 400 for a project with no Reddit campaigns too, not a 200
 // with empty buckets. AudienceDimensionsEnabled is the second gate, on the dimensions requested
 // (the extra four are off unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true", date unless
-// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is), asked at the
+// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is, ad_group and ad unless
+// REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED is), asked at the
 // same point for the same reason. dimensions are already validated (1–3 distinct known tokens, or
 // nil for the default set) and are passed in request order, the order of the buckets returned.
 type RedditAudienceReader interface {

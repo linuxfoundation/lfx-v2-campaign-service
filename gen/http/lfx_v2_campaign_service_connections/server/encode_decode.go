@@ -11139,8 +11139,8 @@ func DecodeGetRedditAdsAudienceRequest(mux goahttp.Muxer, decoder func(*http.Req
 			err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
 		}
 		for _, e := range dimensions {
-			if !(e == "gender" || e == "country" || e == "community" || e == "placement" || e == "region" || e == "dma" || e == "interest" || e == "date") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date"}))
+			if !(e == "gender" || e == "country" || e == "community" || e == "placement" || e == "region" || e == "dma" || e == "interest" || e == "date" || e == "ad_group" || e == "ad") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"gender", "country", "community", "placement", "region", "dma", "interest", "date", "ad_group", "ad"}))
 			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")

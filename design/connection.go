@@ -2113,12 +2113,15 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			"community, placement (PLACEMENT: FEED or COMMENTS_PAGE), region (REGION: a US state or UK country), " +
 			"dma (DMA: a designated market area code), interest (INTEREST) or date (DATE: a daily trend, one " +
 			"bucket per UTC day of the window that Reddit reported delivery for, oldest first; days with no rows are " +
-			"absent, not zero; the day also in the bucket's `date`); omitted means gender, country, " +
+			"absent, not zero; the day also in the bucket's `date`), ad_group (AD_GROUP_ID: one bucket per ad group, " +
+			"its value the ad group id) or ad (AD_ID: one bucket per ad, its value the ad id); omitted means gender, country, " +
 			"community. A repeated, unknown or empty value, or more than 3, is 400 before any credential is " +
 			"looked up; placement, region, dma and interest are 400 (not supported) unless " +
 			"REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\", and date unless " +
-			"REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is \"true\". A date row whose day is missing, null, not " +
-			"YYYY-MM-DD or outside the window fails the read (503). Reddit offers no AGE breakdown, so there is " +
+			"REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is \"true\", and ad_group and ad unless " +
+			"REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED is \"true\". A date row whose day is missing, null, not " +
+			"YYYY-MM-DD or outside the window, or an ad_group or ad row whose id is missing, null or not a Reddit id, " +
+			"fails the read (503). Reddit offers no AGE breakdown, so there is " +
 			"no age dimension, and OS_TYPE is a breakdown Reddit does not echo as a report field, so there is " +
 			"no OS dimension. The credential follows the account monitor's rule (#705), " +
 			"keyed on the ad account the project's campaigns record they were created under: the project's own " +
@@ -2147,8 +2150,8 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			projectIDAttr()
 			Attribute("window", String, "Reporting window; defaults to last_30_days when omitted. yesterday and last_14_days are not available on Reddit.", redditAudienceWindowEnum)
 			Attribute("dimensions", ArrayOf(String, func() {
-				Enum("gender", "country", "community", "placement", "region", "dma", "interest", "date")
-			}), "The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means gender, country, community. placement, region, dma and interest are refused (400 not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\"; date (a daily trend) unless REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is \"true\".", func() {
+				Enum("gender", "country", "community", "placement", "region", "dma", "interest", "date", "ad_group", "ad")
+			}), "The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means gender, country, community. placement, region, dma and interest are refused (400 not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is \"true\"; date (a daily trend) unless REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is \"true\"; ad_group and ad (results per ad group or ad) unless REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED is \"true\".", func() {
 				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
 				// refusing the default read. An empty list is refused by the service instead.
 				MaxLength(3)
