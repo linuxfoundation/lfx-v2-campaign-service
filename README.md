@@ -754,15 +754,18 @@ openssl rand -base64 32
   ad groups are exactly the ones the brief names, its budget amount and its
   campaign and ad-group criteria are all enabled and match the brief by value,
   its geo targeting type, optimized targeting and audience setting match, any
-  ad already in place has the brief's landing page and text (bidding and dates
-  are not compared, and a warning says so), and at least one ad group
+  ad already in place has the brief's landing page and text, the budget is
+  non-shared DAILY and the flight dates are the brief's (bidding is not
+  compared, and a warning says so), and at least one ad group
   with a creative has no ad, the create fetches the images again, creates the
   assets and adds the responsive display ad to each EXISTING ad group missing
   one, and records the ad ids on the campaign row (and a warning naming them on
   the job). Anything else keeps the `campaign_name_taken` refusal, with a step
   saying why. A create reaches this only when it holds the slot's claim at the
   same slot version: after a failed create the row answers "reconciliation
-  required" until its claim is cleared. Off until the reads are probed live.
+  required" until its claim is cleared. Keep it off until BOTH the reads are
+  probed live AND #898 lands (a plain retry that reaches the resume, with the
+  campaign id reserved on the claim before any write).
   Only the exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_RESUME_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.

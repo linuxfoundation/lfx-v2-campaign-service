@@ -4,7 +4,8 @@
 campaign, ad group(s), targeting and images in place, and every retry was refused as
 `campaign_name_taken`. Behind the new `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (default `"false"`),
 a create that meets this brief's own campaign now finishes it when read-only GAQL proves the
-state: the campaign is PAUSED, DISPLAY, on the same budget at the brief's amount and of the found name; its live ad
+state: the campaign is PAUSED, DISPLAY, on the same non-shared DAILY budget at the brief's amount,
+with the brief's flight dates and of the name this create composes; its live ad
 groups are exactly the ones the brief names, matched by name; each group with a creative has no
 ad or one responsive display ad with the brief's landing page and text, and one at least has
 none; the geo targeting type, optimized targeting and audience targeting setting are the brief's;

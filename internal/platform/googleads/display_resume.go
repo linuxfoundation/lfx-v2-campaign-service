@@ -30,7 +30,8 @@ import (
 //   - the campaign refuseIfCampaignExists found is this brief and slot's own (findOwnCampaign:
 //     the name, and with clean names the identity label), and a fresh read says it has that
 //     name, is PAUSED, is a DISPLAY campaign and still has the budget the check reported, at
-//     this brief's daily amount (the resume writes no budget);
+//     this brief's daily amount on a non-shared DAILY budget (the resume writes no budget), with
+//     this brief's flight dates, under the name this create composed;
 //   - the campaign's positive location targeting type is this input's (presence, or presence
 //     or interest);
 //   - its live ad groups are exactly the ones the input names, matched by name one for one,
@@ -44,9 +45,9 @@ import (
 //     sign and VALUE, what this input's targeting plan would create: the location, radius,
 //     language, schedule and device (with their bid adjustments), demographic bracket, list,
 //     audience, interest or placement each targets. A brief whose targeting changed between
-//     the attempts does not match. The bidding strategy, conversion goal and flight dates are
-//     not compared: the resume says so in a warning, and a brief that changed those since the
-//     first attempt is finished with the first attempt's. The criteria steps all
+//     the attempts does not match. The bidding strategy and conversion goal are not compared:
+//     the resume says so in a warning, and a brief that changed those since the first attempt
+//     is finished with the first attempt's. The criteria steps all
 //     run before the first ad and each is one atomic mutate, so a full match is what shows the
 //     earlier attempt reached the ad pass; an ad on a campaign that stopped at, say, its
 //     audience exclusions would make a campaign that can serve to the lists it was meant to
@@ -204,12 +205,14 @@ func scheduleValue(s adScheduleInfo, bid *float64) string {
 func deviceValue(d deviceInfo, bid *float64) string { return d.Type + bidValue(bid) }
 
 // bidValue renders a bid adjustment. None and 1.0 are the same thing to Google (no
-// adjustment), so they render alike; 0 is the opt-out and renders as itself.
+// adjustment), so they render alike; 0 is the opt-out and renders as itself. Google stores
+// bid_modifier as a protobuf float, so both sides are rendered at float32 precision: a
+// requested 1.23456789 reads back as 1.2345679 and is the same adjustment.
 func bidValue(bid *float64) string {
-	if bid == nil || *bid == 1 {
+	if bid == nil || float32(*bid) == 1 {
 		return ""
 	}
-	return " bid " + strconv.FormatFloat(*bid, 'g', -1, 64)
+	return " bid " + strconv.FormatFloat(float64(float32(*bid)), 'g', -1, 32)
 }
 
 func typeValues[T any](items []T, typ func(T) string) []string {
@@ -321,6 +324,7 @@ type resumeAdRow struct {
 			ID                  string                  `json:"id"`
 			Type                string                  `json:"type"`
 			FinalUrls           []string                `json:"finalUrls"`
+			FinalMobileUrls     []string                `json:"finalMobileUrls"`
 			ResponsiveDisplayAd responsiveDisplayAdInfo `json:"responsiveDisplayAd"`
 		} `json:"ad"`
 	} `json:"adGroupAd"`
@@ -423,15 +427,15 @@ func resumeSearch[T any](ctx context.Context, c *Client, what, query string) ([]
 // and the caller asked for a resume. It returns the refusal unchanged, plus one step line
 // saying why, unless every check in planDisplayResume passes; then it adds the missing ads.
 //
-// geoTargetType is the positive geo target type this input's campaign create sends
-// (CampaignInput.positiveGeoTargetType).
-func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, geoTargetType string, multi bool, groupImages [][]fetchedImage, refused *CampaignResult, refusal error) (*CampaignResult, error) {
+// campaignName is the name this create composed, and geoTargetType the positive geo target
+// type its campaign create sends (CampaignInput.positiveGeoTargetType).
+func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, campaignName, geoTargetType string, multi bool, groupImages [][]fetchedImage, refused *CampaignResult, refusal error) (*CampaignResult, error) {
 	var exists *campaignExistsBeforeCreateError
 	if refused == nil || !errors.As(refusal, &exists) {
 		// Not "this brief's campaign exists": a held name, a failed lookup. Nothing to resume.
 		return refused, refusal
 	}
-	plan, why := c.planDisplayResume(ctx, pf, geoTargetType, exists)
+	plan, why := c.planDisplayResume(ctx, pf, campaignName, geoTargetType, exists)
 	if why != "" {
 		refused.Steps = append(refused.Steps, "Resume not attempted: "+why)
 		return refused, refusal
@@ -442,10 +446,15 @@ func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight,
 // planDisplayResume runs the read-only checks the section comment lists, in the order that
 // stops soonest on the commonest mismatch. It returns the plan, or a reason the resume may not
 // run. It never writes.
-func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, geoTargetType string, exists *campaignExistsBeforeCreateError) (*displayResumePlan, string) {
+func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, campaignName, geoTargetType string, exists *campaignExistsBeforeCreateError) (*displayResumePlan, string) {
 	campaignID := exists.campaignID
 	if canonicalCampaignID(campaignID) == "" {
 		return nil, fmt.Sprintf("campaign id %q is not a campaign id", campaignID)
+	}
+	if exists.campaignName != campaignName {
+		// The lookup found this brief's campaign under another name (one composed before clean
+		// names, say). The ad's utm_term is this create's name, so it would not be the campaign's.
+		return nil, fmt.Sprintf("campaign %s is named %q and this create composes %q", campaignID, exists.campaignName, campaignName)
 	}
 
 	// The campaign: name, status, channel and budget, read afresh just before any write.
@@ -463,10 +472,21 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, g
 		return nil, fmt.Sprintf("campaign %s is not a DISPLAY campaign", campaignID)
 	case settings.BudgetID == nil || canonicalBudgetID(*settings.BudgetID) != exists.budgetID:
 		return nil, fmt.Sprintf("campaign %s is no longer on budget %s", campaignID, exists.budgetID)
+	case settings.BudgetExplicitlyShared == nil || *settings.BudgetExplicitlyShared ||
+		settings.BudgetPeriod == nil || *settings.BudgetPeriod != budgetPeriodDaily:
+		// The create makes a non-shared DAILY budget; a shared one funds other campaigns too.
+		// Absent is not read as "not shared", as in the budget-reuse path.
+		return nil, fmt.Sprintf("budget %s is not a non-shared DAILY budget", exists.budgetID)
 	case settings.BudgetAmountMicros == nil || *settings.BudgetAmountMicros != pf.amountMicros:
 		// The resume writes no budget, so a brief whose budget changed since the first attempt
 		// would finish a campaign spending the old amount.
 		return nil, fmt.Sprintf("budget %s's daily amount is not this brief's", exists.budgetID)
+	case pf.startDateTime != "" && (settings.StartDateTime == nil || *settings.StartDateTime != pf.startDateTime),
+		pf.endDateTime != "" && (settings.EndDateTime == nil || *settings.EndDateTime != pf.endDateTime),
+		pf.endDateTime == "" && settings.EndDateTime != nil:
+		// The resume writes no dates, and the brief records the retry's: they must be the
+		// campaign's. An omitted start is Google's own (the create day), so it is not compared.
+		return nil, fmt.Sprintf("campaign %s's flight dates are not this brief's", campaignID)
 	}
 
 	plan := &displayResumePlan{campaignID: campaignID, groups: make([]displayResumeGroup, len(pf.displayGroups))}
@@ -480,6 +500,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, g
 		return nil, err.Error()
 	}
 	byName := make(map[string]resumeAdGroupRow, len(adGroups))
+	seenIDs := make(map[string]struct{}, len(adGroups))
 	for _, row := range adGroups {
 		if row.Campaign.ID != campaignID {
 			return nil, fmt.Sprintf("the ad group read for campaign %s returned a row of campaign %q", campaignID, row.Campaign.ID)
@@ -494,6 +515,11 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, g
 		if _, dup := byName[row.AdGroup.Name]; dup {
 			return nil, fmt.Sprintf("campaign %s has two ad groups named %q", campaignID, row.AdGroup.Name)
 		}
+		if _, dup := seenIDs[row.AdGroup.ID]; dup {
+			// Two planned groups on one resource would put both creatives on it.
+			return nil, fmt.Sprintf("the ad group read for campaign %s returned ad group %s twice", campaignID, row.AdGroup.ID)
+		}
+		seenIDs[row.AdGroup.ID] = struct{}{}
 		byName[row.AdGroup.Name] = row
 	}
 	if len(adGroups) != len(pf.displayGroups) {
@@ -524,7 +550,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, g
 	// The ads: none, or one responsive display ad, on a group with a creative; none on a group
 	// without; and at least one missing.
 	ads, err := resumeSearch[resumeAdRow](ctx, c, "ads of campaign "+campaignID,
-		"SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, "+
+		"SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.final_mobile_urls, "+
 			"ad_group_ad.ad.responsive_display_ad.headlines, ad_group_ad.ad.responsive_display_ad.long_headline, "+
 			"ad_group_ad.ad.responsive_display_ad.descriptions, ad_group_ad.ad.responsive_display_ad.business_name, "+
 			"ad_group_ad.ad.responsive_display_ad.call_to_action_text, ad_group_ad.status "+
@@ -553,7 +579,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, g
 			if ad.Type != adTypeResponsiveDisplay || canonicalCampaignID(ad.ID) == "" {
 				return nil, fmt.Sprintf("ad group %q already has an ad that is not a responsive display ad", g.name)
 			}
-			if why := displayAdDiffers(ad.FinalUrls, ad.ResponsiveDisplayAd, pf.finalURL, g.creative); why != "" {
+			if why := displayAdDiffers(ad.FinalUrls, ad.FinalMobileUrls, ad.ResponsiveDisplayAd, pf.finalURL, g.creative); why != "" {
 				// The ads of one campaign would point at two landing pages, or carry two copies.
 				return nil, fmt.Sprintf("ad group %q's existing ad %s %s", g.name, ad.ID, why)
 			}
@@ -777,7 +803,7 @@ func restrictionsHold(got []targetRestriction, want *targetingSetting) bool {
 // displayAdDiffers says how an existing responsive display ad differs from the one the create
 // would make on its group, "" when its landing page and text are the same. Its images are not
 // compared: they are asset references the create mints anew, not the URLs the input names.
-func displayAdDiffers(finalURLs []string, got responsiveDisplayAdInfo, finalURL string, want displayCreativePlan) string {
+func displayAdDiffers(finalURLs, mobileURLs []string, got responsiveDisplayAdInfo, finalURL string, want displayCreativePlan) string {
 	texts := func(a []adTextAsset) []string {
 		out := make([]string, len(a))
 		for i, t := range a {
@@ -786,7 +812,8 @@ func displayAdDiffers(finalURLs []string, got responsiveDisplayAdInfo, finalURL 
 		return out
 	}
 	switch {
-	case !slices.Equal(finalURLs, []string{finalURL}):
+	case !slices.Equal(finalURLs, []string{finalURL}), len(mobileURLs) > 0 && !slices.Equal(mobileURLs, []string{finalURL}):
+		// The create sets no mobile URL; one added since would send mobile clicks elsewhere.
 		return "points at another landing page"
 	case !slices.Equal(texts(got.Headlines), want.headlines), got.LongHeadline.Text != want.longHeadline,
 		!slices.Equal(texts(got.Descriptions), want.descriptions), got.BusinessName != want.businessName,

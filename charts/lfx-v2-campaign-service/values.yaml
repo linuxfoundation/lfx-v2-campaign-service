@@ -876,7 +876,8 @@ app:
     # its responsive display ad, adds the ad to the EXISTING ad group instead of
     # being refused as campaign_name_taken. Everything is checked by read-only
     # GAQL first; anything that does not match keeps the refusal. Off until
-    # those reads are probed against the live account. Any value other than
+    # those reads are probed against the live account AND #898 (retry reach,
+    # campaign id reserved before the write) lands. Any value other than
     # "true" is treated as off.
     GOOGLE_ADS_DISPLAY_RESUME_ENABLED:
       value: "false"

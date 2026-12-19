@@ -78,6 +78,10 @@ type resumeAccount struct {
 	lookupName, name, status, channel, budget string
 	// geoTargetType is the campaign's positive geo target type.
 	geoTargetType string
+	// startDateTime and endDateTime are the campaign's flight, "" for none.
+	startDateTime, endDateTime string
+	// sharedBudget marks the budget explicitly shared.
+	sharedBudget bool
 	// amountMicros is the budget's daily amount.
 	amountMicros     int64
 	adGroups         []resumeFakeAdGroup
@@ -221,6 +225,8 @@ func stuckAccount(t *testing.T, in func(string) CampaignInput) *resumeAccount {
 	if len(sent["campaigns"]) != 1 {
 		t.Fatalf("the create sent %d campaigns", len(sent["campaigns"]))
 	}
+	acct.startDateTime, _ = sent["campaigns"][0]["startDateTime"].(string)
+	acct.endDateTime, _ = sent["campaigns"][0]["endDateTime"].(string)
 	if gt, ok := sent["campaigns"][0]["geoTargetTypeSetting"].(map[string]any); ok {
 		acct.geoTargetType, _ = gt["positiveGeoTargetType"].(string)
 	}
@@ -378,9 +384,10 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 			}
 			s.mu.Unlock()
 			rows(w, []string{`{"campaign":{"resourceName":"customers/1234567890/campaigns/` + cid + `","id":"` + cid + `",` +
-				`"name":` + jsonQuote(acct.name) + `,"status":"` + acct.status + `","advertisingChannelType":"` + acct.channel + `"},` +
+				`"name":` + jsonQuote(acct.name) + `,"status":"` + acct.status + `","advertisingChannelType":"` + acct.channel + `"` +
+				dateField("startDateTime", acct.startDateTime) + dateField("endDateTime", acct.endDateTime) + `},` +
 				`"campaignBudget":{"id":"` + budget + `","amountMicros":"` + fmt.Sprint(acct.amountMicros) + `","period":"DAILY",` +
-				`"deliveryMethod":"STANDARD","explicitlyShared":false}}`})
+				`"deliveryMethod":"STANDARD","explicitlyShared":` + fmt.Sprint(acct.sharedBudget) + `}}`})
 		case strings.Contains(q.Query, "FROM ad_group WHERE"):
 			var out []string
 			for _, g := range acct.adGroups {
@@ -720,6 +727,21 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 			ad.body["responsiveDisplayAd"] = rda
 			a.ads = []resumeFakeAd{ad}
 		}, why: "existing ad 444 carries other text"},
+		{name: "shared budget", edit: func(t *testing.T, a *resumeAccount) { a.sharedBudget = true }, why: "is not a non-shared DAILY budget"},
+		{name: "end date changed", input: datedResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			if a.endDateTime == "" {
+				t.Fatal("the create sent no end date")
+			}
+			a.endDateTime = "2026-07-31 23:59:59"
+		}, why: "flight dates are not this brief's"},
+		{name: "end date added by hand", edit: func(t *testing.T, a *resumeAccount) { a.endDateTime = "2026-07-31 23:59:59" }, why: "flight dates are not this brief's"},
+		{name: "one ad group id twice", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups[1].id = a.adGroups[0].id }, why: "returned ad group 333 twice"},
+		{name: "existing ad with a mobile landing page", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			ad := a.placedAd(t, "333", "444")
+			ad.body = maps.Clone(ad.body)
+			ad.body["finalMobileUrls"] = []string{"https://example.org/old-mobile"}
+			a.ads = []resumeFakeAd{ad}
+		}, why: "existing ad 444 points at another landing page"},
 		{name: "budget amount changed", edit: func(t *testing.T, a *resumeAccount) { a.amountMicros += 1_000_000 }, why: "daily amount is not this brief's"},
 		{name: "ad group read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
 		{name: "criteria read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
@@ -795,5 +817,44 @@ func editTop(t *testing.T, crs []resumeFakeCriterion, typ, key string, v any) {
 	}
 	if n == 0 {
 		t.Fatalf("no %s criterion", typ)
+	}
+}
+
+func dateField(name, v string) string {
+	if v == "" {
+		return ""
+	}
+	return `,"` + name + `":` + jsonQuote(v)
+}
+
+func datedResumeInput(base string) CampaignInput {
+	in := resumeInput(base)
+	in.StartDate, in.EndDate = "2026-06-17", "2026-06-20"
+	return in
+}
+
+// A dated resume whose flight is the campaign's goes ahead: the dates are compared, not
+// merely present.
+func TestCreateDisplayCampaign_ResumeKeepsAMatchingFlight(t *testing.T) {
+	acct := stuckAccount(t, datedResumeInput)
+	_, c, base := newResumeServer(t, acct, displayImages(t))
+	if _, err := c.CreateDisplayCampaign(context.Background(), datedResumeInput(base)); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+}
+
+// Google stores bid_modifier as a float32: a modifier read back at that precision is the one
+// the create sent.
+func TestBidValueComparesAtFloat32Precision(t *testing.T) {
+	sent, read := 1.23456789, float64(float32(1.23456789))
+	if bidValue(&sent) != bidValue(&read) {
+		t.Errorf("bidValue(%v) = %q, bidValue(%v) = %q, want equal", sent, bidValue(&sent), read, bidValue(&read))
+	}
+	other := 1.2346
+	if bidValue(&sent) == bidValue(&other) {
+		t.Errorf("bidValue must still tell %v from %v", sent, other)
+	}
+	if one, zero := 1.0, 0.0; bidValue(nil) != bidValue(&one) || bidValue(&zero) == bidValue(nil) {
+		t.Error("no modifier and 1.0 must render alike, and the 0 opt-out apart")
 	}
 }
