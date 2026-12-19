@@ -126,6 +126,15 @@ func MetaAdHeldPaused(result json.RawMessage, adID string) bool {
 // entirely when it becomes empty; every other key is preserved verbatim, as in
 // WithMetaUserPausedAdSet.
 func WithMetaUserPausedAd(result json.RawMessage, adID string, paused bool) (json.RawMessage, error) {
+	return withPausedIDList(result, MetaResultUserPausedAdsKey, adID, paused)
+}
+
+// withPausedIDList returns result with id added to (paused) or removed from (!paused) the id list
+// under key. The list keeps its order, holds each id once, and is removed entirely when it becomes
+// empty; every other key is preserved verbatim. Every case variant of key is folded into the one
+// list, since the readers match keys case-insensitively and encoding/json keeps the LAST variant.
+// Shared by the Meta per-ad record and the Reddit per-entity records (cs#900).
+func withPausedIDList(result json.RawMessage, key, id string, paused bool) (json.RawMessage, error) {
 	fields := map[string]json.RawMessage{}
 	if len(result) > 0 {
 		if err := json.Unmarshal(result, &fields); err != nil || fields == nil {
@@ -134,9 +143,7 @@ func WithMetaUserPausedAd(result json.RawMessage, adID string, paused bool) (jso
 	}
 	var ids []string
 	for k, raw := range fields {
-		if strings.EqualFold(k, MetaResultUserPausedAdsKey) {
-			// The readers match case-insensitively and encoding/json keeps the LAST variant, so
-			// every variant is folded into the one list rather than any being left behind.
+		if strings.EqualFold(k, key) {
 			var got []string
 			if json.Unmarshal(raw, &got) == nil {
 				ids = append(ids, got...)
@@ -146,22 +153,22 @@ func WithMetaUserPausedAd(result json.RawMessage, adID string, paused bool) (jso
 	}
 	var out []string
 	seen := map[string]bool{}
-	for _, id := range ids {
-		if id == "" || seen[id] || (!paused && id == adID) {
+	for _, have := range ids {
+		if have == "" || seen[have] || (!paused && have == id) {
 			continue
 		}
-		seen[id] = true
-		out = append(out, id)
+		seen[have] = true
+		out = append(out, have)
 	}
-	if paused && adID != "" && !seen[adID] {
-		out = append(out, adID)
+	if paused && id != "" && !seen[id] {
+		out = append(out, id)
 	}
 	if len(out) > 0 {
 		raw, err := json.Marshal(out)
 		if err != nil {
 			return nil, err
 		}
-		fields[MetaResultUserPausedAdsKey] = raw
+		fields[key] = raw
 	}
 	return json.Marshal(fields)
 }

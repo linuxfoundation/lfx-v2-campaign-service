@@ -166,6 +166,14 @@ type Client struct {
 	// toggle-meta-ad-status endpoint.
 	ToggleMetaAdStatusDoer goahttp.Doer
 
+	// ToggleRedditAdGroupStatus Doer is the HTTP client used to make requests to
+	// the toggle-reddit-ad-group-status endpoint.
+	ToggleRedditAdGroupStatusDoer goahttp.Doer
+
+	// ToggleRedditAdStatus Doer is the HTTP client used to make requests to the
+	// toggle-reddit-ad-status endpoint.
+	ToggleRedditAdStatusDoer goahttp.Doer
+
 	// DeleteCampaign Doer is the HTTP client used to make requests to the
 	// delete-campaign endpoint.
 	DeleteCampaignDoer goahttp.Doer
@@ -287,6 +295,8 @@ func NewClient(
 		ListMetaAdsDoer:                doer,
 		ToggleMetaAdSetStatusDoer:      doer,
 		ToggleMetaAdStatusDoer:         doer,
+		ToggleRedditAdGroupStatusDoer:  doer,
+		ToggleRedditAdStatusDoer:       doer,
 		DeleteCampaignDoer:             doer,
 		AbandonCampaignDoer:            doer,
 		GetJobDoer:                     doer,
@@ -1194,6 +1204,55 @@ func (c *Client) ToggleMetaAdStatus() goa.Endpoint {
 		resp, err := c.ToggleMetaAdStatusDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-meta-ad-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ToggleRedditAdGroupStatus returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service toggle-reddit-ad-group-status
+// server.
+func (c *Client) ToggleRedditAdGroupStatus() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeToggleRedditAdGroupStatusRequest(c.encoder)
+		decodeResponse = DecodeToggleRedditAdGroupStatusResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildToggleRedditAdGroupStatusRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ToggleRedditAdGroupStatusDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ToggleRedditAdStatus returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service toggle-reddit-ad-status server.
+func (c *Client) ToggleRedditAdStatus() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeToggleRedditAdStatusRequest(c.encoder)
+		decodeResponse = DecodeToggleRedditAdStatusResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildToggleRedditAdStatusRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ToggleRedditAdStatusDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
 		}
 		return decodeResponse(resp)
 	}

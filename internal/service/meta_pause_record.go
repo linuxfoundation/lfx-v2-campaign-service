@@ -42,10 +42,25 @@ func adPauseRecord(adID string, paused bool) metaPauseRecord {
 }
 
 // metaLeverNoun names the object a lever addresses in its fixed client messages: one ("ad set",
-// "ad") and the read that lists them (many: "ad sets", "ads").
-type metaLeverNoun struct{ one, many string }
+// "ad"), the read that lists them (many: "ad sets", "ads") and the platform that holds them
+// ("Meta"; "Reddit" for the cs#900 levers, which share this record machinery).
+//
+// noListRead marks a lever whose objects have NO list read reporting deliberately_paused (Reddit's,
+// cs#900): its recovery advice cannot say "read the <many>", so it tells the caller to re-read the
+// campaign for an ETag and repeat the call instead, whose 200 reports the record (and which sends
+// nothing when the object is already in the requested state). Meta's levers leave it false and
+// keep their wording byte for byte.
+type metaLeverNoun struct {
+	one, many, platform string
+	noListRead          bool
+}
 
 var (
-	adSetLeverNoun = metaLeverNoun{one: "ad set", many: "ad sets"}
-	adLeverNoun    = metaLeverNoun{one: "ad", many: "ads"}
+	adSetLeverNoun     = metaLeverNoun{one: "ad set", many: "ad sets", platform: "Meta"}
+	adLeverNoun        = metaLeverNoun{one: "ad", many: "ads", platform: "Meta"}
+	redditAdGroupLever = metaLeverNoun{one: "ad group", many: "ad groups", platform: "Reddit", noListRead: true}
+	redditAdLeverNoun  = metaLeverNoun{one: "ad", many: "ads", platform: "Reddit", noListRead: true}
 )
+
+// repeatCallAdvice is the recovery step of a lever with no list read: the call itself is the read.
+const repeatCallAdvice = "read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing)"

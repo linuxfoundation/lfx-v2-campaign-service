@@ -2487,6 +2487,184 @@ func BuildToggleMetaAdStatusPayload(lfxV2CampaignServiceBriefsToggleMetaAdStatus
 	return v, nil
 }
 
+// BuildToggleRedditAdGroupStatusPayload builds the payload for the
+// lfx-v2-campaign-service-briefs toggle-reddit-ad-group-status endpoint from
+// CLI flags.
+func BuildToggleRedditAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBody *string, lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusProjectID *string, lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBriefID *string, lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusAdGroupID *string, lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusIfMatch *string) (*lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload, error) {
+	var err error
+	var body ToggleRedditAdGroupStatusRequestBody
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+		}
+		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adGroupID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusAdGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-group-id")
+		}
+		adGroupID = *lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusAdGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_group_id", adGroupID, "^[A-Za-z0-9_]+$"))
+		if utf8.RuneCountInString(adGroupID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_group_id", adGroupID, utf8.RuneCountInString(adGroupID), 64, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload{
+		Status: body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
+// BuildToggleRedditAdStatusPayload builds the payload for the
+// lfx-v2-campaign-service-briefs toggle-reddit-ad-status endpoint from CLI
+// flags.
+func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdStatusBody *string, lfxV2CampaignServiceBriefsToggleRedditAdStatusProjectID *string, lfxV2CampaignServiceBriefsToggleRedditAdStatusBriefID *string, lfxV2CampaignServiceBriefsToggleRedditAdStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleRedditAdStatusAdID *string, lfxV2CampaignServiceBriefsToggleRedditAdStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleRedditAdStatusIfMatch *string) (*lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload, error) {
+	var err error
+	var body ToggleRedditAdStatusRequestBody
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdStatusBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdStatusBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+		}
+		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdStatusProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsToggleRedditAdStatusProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdStatusBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsToggleRedditAdStatusBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdStatusCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsToggleRedditAdStatusCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adID string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdStatusAdID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-id")
+		}
+		adID = *lfxV2CampaignServiceBriefsToggleRedditAdStatusAdID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_id", adID, "^[A-Za-z0-9_]+$"))
+		if utf8.RuneCountInString(adID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_id", adID, utf8.RuneCountInString(adID), 64, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdStatusBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsToggleRedditAdStatusBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsToggleRedditAdStatusIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsToggleRedditAdStatusIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload{
+		Status: body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildDeleteCampaignPayload builds the payload for the
 // lfx-v2-campaign-service-briefs delete-campaign endpoint from CLI flags.
 func BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectID *string, lfxV2CampaignServiceBriefsDeleteCampaignBriefID *string, lfxV2CampaignServiceBriefsDeleteCampaignCampaignID *string, lfxV2CampaignServiceBriefsDeleteCampaignBearerToken *string, lfxV2CampaignServiceBriefsDeleteCampaignIfMatch *string, lfxV2CampaignServiceBriefsDeleteCampaignXSync string) (*lfxv2campaignservicebriefs.DeleteCampaignPayload, error) {
