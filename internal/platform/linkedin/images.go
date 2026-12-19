@@ -461,7 +461,13 @@ func (c *Client) mediaRequest(ctx context.Context, method, rawURL, label string,
 		if ce := c.expiredCredentialsError(resp.StatusCode, text, method); ce != nil {
 			return nil, nil, ce
 		}
-		return nil, nil, &apiError{StatusCode: resp.StatusCode, Method: method, Path: label}
+		// raw is kept, as doRequest keeps it, only for apiError.UpstreamReason (#886), which reads
+		// codes and field paths from LinkedIn's envelope and never the body itself.
+		ae := &apiError{StatusCode: resp.StatusCode, Method: method, Path: label}
+		if rerr == nil && int64(buf.Len()) <= maxResponseBytes {
+			ae.raw = append([]byte(nil), buf.Bytes()...)
+		}
+		return nil, nil, ae
 	}
 	if rerr != nil || int64(buf.Len()) > maxResponseBytes {
 		return nil, nil, &transportError{Method: method, Path: label, Err: errors.New("response body could not be read")}

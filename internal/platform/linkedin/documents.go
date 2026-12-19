@@ -58,6 +58,13 @@ import (
 // FormatDocument is a document ad campaign whose one creative carries CampaignInput.Document.
 const FormatDocument = "document"
 
+// GatedDocumentCallToAction is the leadgenCallToAction label of a gated document (#886). LinkedIn's
+// Document Ads getting started guide, "Document Ads Limitations", CTA's: "The CTA 'Unlock full
+// document' is the CTA for Lead Gen campaigns"; Campaign Manager offers a gated document no other
+// button. It is one of LeadGenCallToActionLabels ("Create and Manage Creatives": "Call To Action
+// button on the creative shows 'Unlock Full Document'").
+const GatedDocumentCallToAction = "UNLOCK_FULL_DOCUMENT"
+
 // campaignFormatDocument is the campaign format LinkedIn reports for a document ad campaign. It is
 // never SENT (see the file comment); findCampaignByNameInGroup uses it to tell a document campaign
 // from an image, video or carousel one.
@@ -187,9 +194,9 @@ func (c *Client) uploadDocument(ctx context.Context, accountID string, doc Docum
 	fail := func(urn string, err error) (string, []string, error) {
 		var ie *imageUploadError
 		if errors.As(err, &ie) && ie.unconfirmed {
-			return urn, []string{fmt.Sprintf("Document UNCONFIRMED (an unreferenced document may exist in LinkedIn; it serves nothing): %s", err.Error())}, err
+			return urn, []string{fmt.Sprintf("Document UNCONFIRMED (an unreferenced document may exist in LinkedIn; it serves nothing): %s%s", err.Error(), upstreamReasonSuffix(err))}, err
 		}
-		return urn, []string{fmt.Sprintf("Document NOT uploaded: %s", err.Error())}, err
+		return urn, []string{fmt.Sprintf("Document NOT uploaded: %s%s", err.Error(), upstreamReasonSuffix(err))}, err
 	}
 	if err := ValidateDocument(doc); err != nil {
 		return fail("", &imageUploadError{err: err})
@@ -261,18 +268,22 @@ func (c *Client) createDocumentAd(ctx context.Context, accountID, campaignID, ev
 	shareURN, err := c.createDocumentDarkPost(ctx, accountID, in.DocumentIntroText, in.DocumentTitle, urn)
 	if err != nil {
 		if createOutcomeAmbiguous(err) {
-			steps = append(steps, "Document dark post outcome UNCONFIRMED (timeout, server error, or an in-flight cancellation); it may have been created — verify before recreating (a dark post has no idempotency lookup)")
+			steps = append(steps, fmt.Sprintf("Document dark post outcome UNCONFIRMED (timeout, server error, or an in-flight cancellation); it may have been created — verify before recreating (a dark post has no idempotency lookup): %s%s", err.Error(), upstreamReasonSuffix(err)))
 			return 0, urn, steps, fmt.Errorf("document dark post UNCONFIRMED: %w; the dark post MAY have been created and has no idempotency lookup, so do NOT blindly retry; inspect the returned partial result", err)
 		}
+		// Name the refused call and LinkedIn's reason on the Steps (#886): before this a refused
+		// dark post left no Step at all, so the record could not say which call answered 400.
+		steps = append(steps, fmt.Sprintf("Document dark post NOT created: %s%s", err.Error(), upstreamReasonSuffix(err)))
 		return 0, urn, steps, fmt.Errorf("document dark post failed: %w; inspect the returned partial result", err)
 	}
 	steps = append(steps, fmt.Sprintf("Document dark post: %s", shareURN))
 	creativeID, err := c.createDocumentCreative(ctx, accountID, campaignID, shareURN, fmt.Sprintf("%s | document-1", eventName), in.LeadGen)
 	if err != nil {
 		if createOutcomeAmbiguous(err) {
-			steps = append(steps, fmt.Sprintf("Document creative outcome UNCONFIRMED (timeout, server error, or an in-flight cancellation); it may have been created — verify before recreating (orphaned dark post: %s)", shareURN))
+			steps = append(steps, fmt.Sprintf("Document creative outcome UNCONFIRMED (timeout, server error, or an in-flight cancellation); it may have been created — verify before recreating (orphaned dark post: %s): %s%s", shareURN, err.Error(), upstreamReasonSuffix(err)))
 			return 0, urn, steps, fmt.Errorf("document creative UNCONFIRMED: %w; the dark post %q was already created and the creative MAY have been, and neither has an idempotency lookup, so do NOT blindly retry; inspect the returned partial result", err, shareURN)
 		}
+		steps = append(steps, fmt.Sprintf("Document creative NOT created (orphaned dark post: %s): %s%s", shareURN, err.Error(), upstreamReasonSuffix(err)))
 		return 0, urn, steps, fmt.Errorf("document creative failed: %w; the dark post %q was already created and has no idempotency lookup, so do NOT blindly retry; inspect the returned partial result", err, shareURN)
 	}
 	steps = append(steps, fmt.Sprintf("Document creative (DRAFT): %s", creativeID))

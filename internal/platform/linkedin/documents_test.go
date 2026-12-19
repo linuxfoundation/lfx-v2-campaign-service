@@ -111,6 +111,8 @@ type documentServer struct {
 	statuses   []string // successive GET /documents/{urn} answers; the last repeats
 	statusCall int
 	existing   string // non-empty: the campaign-search answer
+	// refusals maps "init", "post" or "creative" to a 400 body that call answers with (#886).
+	refusals map[string]string
 }
 
 func (s *documentServer) client(t *testing.T) *Client {
@@ -127,6 +129,9 @@ func (s *documentServer) client(t *testing.T) *Client {
 		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/dms-uploads/"):
 			s.put, s.putType = raw, r.Header.Get("Content-Type")
 			w.WriteHeader(http.StatusCreated)
+		case r.Method == http.MethodPost && r.URL.Path == "/documents" && s.refusals["init"] != "":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, s.refusals["init"])
 		case r.Method == http.MethodPost && r.URL.Path == "/documents":
 			s.initBody = body
 			_, _ = io.WriteString(w, `{"value":{"uploadUrlExpiresAt":1,"uploadUrl":"http://`+r.Host+`/dms-uploads/DOC1/0?ut=sig","document":"urn:li:document:DOC1"}}`)
@@ -149,6 +154,12 @@ func (s *documentServer) client(t *testing.T) *Client {
 			s.campaign = body
 			w.Header().Set("x-restli-id", "urn:li:sponsoredCampaign:200")
 			_, _ = io.WriteString(w, `{}`)
+		case strings.Contains(r.URL.Path, "posts") && s.refusals["post"] != "":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, s.refusals["post"])
+		case strings.Contains(r.URL.Path, "creatives") && s.refusals["creative"] != "":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, s.refusals["creative"])
 		case strings.Contains(r.URL.Path, "posts"):
 			s.posts = append(s.posts, body)
 			_, _ = io.WriteString(w, `{"id":"urn:li:share:300"}`)
@@ -405,6 +416,47 @@ func TestFindCampaignByNameInGroup_DocumentIsItsOwnFormat(t *testing.T) {
 			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", "N", "100", "", "", campaignTypeSponsoredUpdates, tc.want)
 			if tc.reuse != (err == nil && id == "555") {
 				t.Fatalf("id %q, err %v; want reuse=%v", id, err, tc.reuse)
+			}
+		})
+	}
+}
+
+// creativeLabelRefusal is a LinkedIn error envelope refusing a creative's lead gen button. Its
+// message echoes a request value, which must never reach a Step.
+const creativeLabelRefusal = `{"status":400,"code":"INVALID_LEADGEN_CTA","serviceErrorCode":100,"message":"label REGISTER https://example.org/?secret=s3cr3t not allowed","errorDetails":{"inputErrors":[{"code":"INVALID_VALUE_FOR_FIELD","input":{"inputPath":{"fieldPath":"/leadgenCallToAction/label"},"value":{"stringValue":"s3cr3t"}}}]}}`
+
+// TestCreateCampaign_DocumentRefusalNamesTheCallAndReason (#886): a gated document whose upload,
+// dark post or creative LinkedIn refuses records a Step naming the refused call and LinkedIn's
+// codes and field paths, never its message or an echoed value, and still returns the partial.
+func TestCreateCampaign_DocumentRefusalNamesTheCallAndReason(t *testing.T) {
+	for _, tc := range []struct {
+		call, wantStep, wantPath string
+	}{
+		{"init", "Document NOT uploaded", "documents?action=initializeUpload -> 400"},
+		{"post", "Document dark post NOT created", "POST posts -> 400"},
+		{"creative", "Document creative NOT created (orphaned dark post: urn:li:share:300)", "POST adAccounts/123456789/creatives -> 400"},
+	} {
+		t.Run(tc.call, func(t *testing.T) {
+			s := &documentServer{refusals: map[string]string{tc.call: creativeLabelRefusal}}
+			in := documentInput()
+			in.Objective = ObjectiveLeadGeneration
+			in.LeadGen = &LeadGen{FormID: "123", CallToAction: "REGISTER"}
+			res, err := s.client(t).CreateCampaign(context.Background(), in)
+			if err == nil || res == nil || res.CampaignID != "200" || res.CreativeCount != 0 {
+				t.Fatalf("res=%+v err=%v; want the partial and an error", res, err)
+			}
+			const reason = "LinkedIn: linkedin error code INVALID_LEADGEN_CTA; serviceErrorCode 100; refused fields: leadgenCallToAction.label INVALID_VALUE_FOR_FIELD"
+			var step string
+			for _, st := range res.Steps {
+				if strings.HasPrefix(st, tc.wantStep) {
+					step = st
+				}
+			}
+			if !strings.Contains(step, tc.wantPath) || !strings.Contains(step, reason) {
+				t.Errorf("step = %q; want %q naming %q and %q (steps %v)", step, tc.wantStep, tc.wantPath, reason, res.Steps)
+			}
+			if all := strings.Join(res.Steps, "\n"); strings.Contains(all, "s3cr3t") || strings.Contains(all, "not allowed") {
+				t.Errorf("a Step carries LinkedIn's message or an echoed value: %v", res.Steps)
 			}
 		})
 	}

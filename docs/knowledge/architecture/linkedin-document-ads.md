@@ -70,6 +70,27 @@ The minted URN is recorded (`documentUrns`); a failure after the campaign exists
 (claim retained), and an ambiguous post or creative failure is UNCONFIRMED. The snapshot keeps the
 canonical `documentAssetId`, which the asset-deletion guard reads (fourth snapshot key).
 
+## Gated document refused with a 400 (#886)
+
+The first prod gated document (LinkedIn campaign 944012926, 18 Dec 2026) failed with HTTP 400 after
+the campaign was created, with no ad. An ungated document (#687) and a video with the same form
+passed. The upload and the dark post are sent byte for byte as an ungated document's, so the
+creative is the one request that differs: `content.documentAd` together with
+`leadgenCallToAction`. It was sent with `label: REGISTER`; LinkedIn's Document Ads getting started
+guide says "The CTA 'Unlock full document' is the CTA for Lead Gen campaigns", and Campaign Manager
+offers a gated document no other button. With `LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED` on, a gated
+document's label is `UNLOCK_FULL_DOCUMENT` whatever `leadGenCallToAction` says. NOT proven: the
+failing step and LinkedIn's error body were not recorded. The same guide's other gated rule, that a
+one-page document cannot be gated ("all creatives must have at least one previewable page"), is a
+second candidate, decided by the PDF rather than the request, and is not checked here.
+
+Every refused document step now records the call and LinkedIn's reason on the Steps: `Document NOT
+uploaded`, `Document dark post NOT created` or `Document creative NOT created (orphaned dark post:
+…)`, followed by `; LinkedIn: <code>; serviceErrorCode <n>; refused fields: <field.path> <CODE>`.
+The reason (`apiError.UpstreamReason`) keeps only LinkedIn's codes and field paths, never its
+message or an echoed value, so it is also what `domain.UpstreamReason` adds to any LinkedIn
+refusal's job failure message.
+
 ## Not yet verified
 
 No live LinkedIn call has been made. Owed before enabling: one paused engagement create and one

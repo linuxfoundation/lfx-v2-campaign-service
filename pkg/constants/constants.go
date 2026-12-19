@@ -1044,6 +1044,14 @@ const (
 	// live account; see docs/knowledge/architecture/linkedin-document-ads.md.
 	EnvLinkedInAdsDocumentEnabled = "LINKEDIN_ADS_DOCUMENT_ENABLED"
 
+	// EnvLinkedInAdsGatedDocumentCTAEnabled opts a deployment IN to sending UNLOCK_FULL_DOCUMENT as
+	// a gated document's leadgenCallToAction label (#886), in place of leadGenCallToAction (REGISTER
+	// by default). LinkedIn's Document Ads guide names "Unlock full document" as THE call to action
+	// of a Lead Gen document campaign; a gated document create sent with REGISTER was refused with a
+	// 400 after its campaign existed. Only the exact value "true" enables it; off, the label is sent
+	// as before. It keeps the new label off the live ad account until the paused probe passes.
+	EnvLinkedInAdsGatedDocumentCTAEnabled = "LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED"
+
 	// EnvLinkedInAdsCallToActionEnabled opts a deployment IN to linkedInConfig.variants[].callToAction
 	// (#588): the dark post's contentCallToActionLabel, sent with contentLandingPage. Only the exact
 	// value "true" enables it; unset or any other value fails closed, and a create naming one is

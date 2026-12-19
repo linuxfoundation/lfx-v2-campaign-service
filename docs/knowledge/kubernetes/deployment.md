@@ -303,6 +303,11 @@ document ad whose Documents API upload and post have not been exercised against 
 account. Only exactly `"true"` enables it; off, a create naming it is refused with a 400 before a
 job exists. Not role-gated beyond what a lead generation create already requires.
 
+`LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED` defaults to `"false"` (#886). On, a gated document's
+creative is sent with `leadgenCallToAction.label` `UNLOCK_FULL_DOCUMENT` (LinkedIn's one gated
+document button) in place of `leadGenCallToAction`; off, the label is sent as before. Only exactly
+`"true"` enables it. It changes nothing for any other format.
+
 `LINKEDIN_ADS_TARGET_COST_ENABLED` defaults to `"false"` (#674) and is the same kind of gate for
 `linkedInConfig.bidding.targetAmount`: automatic bidding with a target, sent as the campaign's
 `unitCost` beside `MAX_CLICK` or `MAX_CONVERSION` with `costType` `CPM`. LinkedIn's documentation
