@@ -35,6 +35,11 @@ const (
 	// AudienceDimensionDate is the DATE breakdown (#878): one bucket per UTC day of the window that
 	// Reddit reported delivery for (days with no rows are absent, not zero), the day read from the row's `date` property (format date, e.g. "2021-01-01" in the spec).
 	AudienceDimensionDate = "date"
+	// AudienceDimensionAdGroup is the AD_GROUP_ID breakdown (#890): one bucket per ad group the
+	// scoped campaigns delivered through, its value the ad group id.
+	AudienceDimensionAdGroup = "ad_group"
+	// AudienceDimensionAd is the AD_ID breakdown (#890): one bucket per ad, its value the ad id.
+	AudienceDimensionAd = "ad"
 )
 
 // MaxAudienceDimensions bounds the breakdowns one audience read requests. With MaxReportCampaigns
@@ -114,6 +119,26 @@ var audienceBreakdowns = map[string]reportBreakdown{
 	// calendar day in YYYY-MM-DD form (dateValueErr) inside the requested window, and an explicit
 	// null is refused rather than kept as unattributed traffic (dayInWindow).
 	AudienceDimensionDate: {dimension: AudienceDimensionDate, breakdown: "DATE", rowKey: "date", valueErr: dateValueErr, dayInWindow: true},
+	// AD_GROUP_ID and AD_ID (#890) are in both enums as well, and the Metric schema carries
+	// `ad_group_id` and `ad_id` as plain strings (not nullable; `ad_id` with pattern ^[0-9]+$). Their
+	// values are ids, held to entityIDValueErr: 1-64 ASCII digits, the spec's `ad_id` pattern. Every row of a campaign's report belongs to some ad group and ad, so
+	// an explicit null is refused rather than kept as unattributed traffic (refuseNull).
+	AudienceDimensionAdGroup: {dimension: AudienceDimensionAdGroup, breakdown: "AD_GROUP_ID", rowKey: "ad_group_id", valueErr: entityIDValueErr, refuseNull: true},
+	AudienceDimensionAd:      {dimension: AudienceDimensionAd, breakdown: "AD_ID", rowKey: "ad_id", valueErr: entityIDValueErr, refuseNull: true},
+}
+
+// entityIDRe is an ad group or ad id: 1-64 ASCII digits. The spec gives `ad_id` the pattern
+// ^[0-9]+$ and documents both ids as numeric strings; the 64-byte bound is maxCampaignIDLen's.
+var entityIDRe = regexp.MustCompile(`^[0-9]{1,64}$`)
+
+// entityIDValueErr accepts an ad group or ad id (entityIDRe), so anything else, letters or an
+// underscore included, fails the read closed. Such a value also fits the API's published bucket
+// `value` pattern (design/brief.go RedditAdsAudienceBucket). It never quotes the value.
+func entityIDValueErr(v string) error {
+	if !entityIDRe.MatchString(v) {
+		return fmt.Errorf("value is not a Reddit id (%d bytes)", len(v))
+	}
+	return nil
 }
 
 // reportDayLayout is the form of a DATE breakdown value: the spec's `format: date`, a full-date.

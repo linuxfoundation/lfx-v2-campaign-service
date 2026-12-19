@@ -168,6 +168,20 @@ const (
 	// whole read.
 	EnvRedditAudienceDateDimensionEnabled = "REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED"
 
+	// EnvRedditAudienceAdDimensionsEnabled opts a deployment IN to the Reddit audience read's
+	// ad_group and ad dimensions (get-reddit-ads-audience `dimensions=ad_group` / `dimensions=ad`,
+	// #890: Reddit's AD_GROUP_ID and AD_ID report breakdowns, one bucket per ad group or ad, its value
+	// the id). Unset or any value other than "true" leaves them off, and a read naming either
+	// answers 400 "not supported" before any credential is resolved or request made; every other
+	// dimension is unaffected. Independent of the extra and date flags. It is read per call and sits
+	// UNDER EnvRedditMetricsEnabled, which still gates the whole read.
+	//
+	// Default-off for the same reason as the others: both are in the `breakdowns` and `fields`
+	// enums of Reddit's published OpenAPI document and the Metric schema carries `ad_group_id` and
+	// `ad_id`, but no live read has confirmed Reddit accepts them beside CAMPAIGN_ID; an id outside
+	// the package's id charset, or a null one, fails the whole read.
+	EnvRedditAudienceAdDimensionsEnabled = "REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED"
+
 	// EnvMicrosoftMetricsEnabled opts a deployment IN to Microsoft Advertising metrics
 	// reads. Unset or any value other than "true" leaves them off, and the metrics
 	// endpoint answers 400 "not supported for this campaign's platform" for Microsoft

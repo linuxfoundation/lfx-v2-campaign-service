@@ -46,13 +46,15 @@ func (d *RedditDispatcher) AudienceEnabled() error { return redditReportsEnabled
 // dimensions the read names. Gender, country and community — the default set — pass whatever the
 // flags; placement, region, dma and interest (#863) only while
 // REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is exactly "true", and date (#878) only while
-// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is exactly "true", each read per call and independent of
-// the other. Refused, a read answers AudienceEnabled's 400 ("not supported"), before any
+// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is exactly "true", and ad_group and ad (#890) only while
+// REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED is exactly "true", each read per call and independent of
+// the others. Refused, a read answers AudienceEnabled's 400 ("not supported"), before any
 // credential is resolved or request made. The orchestrator asks it BEFORE the scope lookup, and
 // ReadRedditAudienceInsights re-checks it.
 func (d *RedditDispatcher) AudienceDimensionsEnabled(dimensions []string) error {
 	extraOn := os.Getenv(constants.EnvRedditAudienceExtraDimensionsEnabled) == "true"
 	dateOn := os.Getenv(constants.EnvRedditAudienceDateDimensionEnabled) == "true"
+	adOn := os.Getenv(constants.EnvRedditAudienceAdDimensionsEnabled) == "true"
 	for _, dim := range dimensions {
 		if !extraOn && model.IsRedditAudienceExtraDimension(dim) {
 			return fmt.Errorf("reddit audience placement, region, dma and interest dimensions are disabled (%s is not \"true\"): %w",
@@ -61,6 +63,10 @@ func (d *RedditDispatcher) AudienceDimensionsEnabled(dimensions []string) error 
 		if !dateOn && dim == model.RedditAudienceDimensionDate {
 			return fmt.Errorf("reddit audience date dimension is disabled (%s is not \"true\"): %w",
 				constants.EnvRedditAudienceDateDimensionEnabled, domain.ErrKeywordInsightsUnsupported)
+		}
+		if !adOn && model.IsRedditAudienceAdDimension(dim) {
+			return fmt.Errorf("reddit audience ad_group and ad dimensions are disabled (%s is not \"true\"): %w",
+				constants.EnvRedditAudienceAdDimensionsEnabled, domain.ErrKeywordInsightsUnsupported)
 		}
 	}
 	return nil

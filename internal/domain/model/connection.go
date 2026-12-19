@@ -608,7 +608,9 @@ type TwitterAudienceInsights struct {
 // RedditAudienceBucket). Each names one Reddit Ads API v3 report breakdown: GENDER, COUNTRY,
 // COMMUNITY, PLACEMENT, REGION, DMA, INTEREST, DATE. Placement, region, dma and interest (#863) are
 // the "extra" dimensions, served only while REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true";
-// date (#878, one bucket per UTC day Reddit reported delivery for; no zero-filled gaps) only while REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true".
+// date (#878, one bucket per UTC day Reddit reported delivery for; no zero-filled gaps) only while REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true";
+// ad_group and ad (#890, AD_GROUP_ID and AD_ID: one bucket per ad group or ad, its value the id) only
+// while REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED is "true".
 const (
 	RedditAudienceDimensionGender    = "gender"
 	RedditAudienceDimensionCountry   = "country"
@@ -618,6 +620,8 @@ const (
 	RedditAudienceDimensionDMA       = "dma"
 	RedditAudienceDimensionInterest  = "interest"
 	RedditAudienceDimensionDate      = "date"
+	RedditAudienceDimensionAdGroup   = "ad_group"
+	RedditAudienceDimensionAd        = "ad"
 )
 
 // RedditAudienceDefaultDimensions is the Reddit audience read's dimension set when the caller names
@@ -636,11 +640,17 @@ func IsRedditAudienceExtraDimension(d string) bool {
 	return false
 }
 
+// IsRedditAudienceAdDimension reports whether d is one of the two id dimensions #890 added
+// (ad_group, ad), the ones REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED gates.
+func IsRedditAudienceAdDimension(d string) bool {
+	return d == RedditAudienceDimensionAdGroup || d == RedditAudienceDimensionAd
+}
+
 // IsRedditAudienceGatedDimension reports whether d is served only where a deployment flag enables
-// it: an extra dimension (IsRedditAudienceExtraDimension) or date (#878). The default three are
-// the only ungated ones.
+// it: an extra dimension (IsRedditAudienceExtraDimension), date (#878) or an id dimension
+// (IsRedditAudienceAdDimension, #890). The default three are the only ungated ones.
 func IsRedditAudienceGatedDimension(d string) bool {
-	return IsRedditAudienceExtraDimension(d) || d == RedditAudienceDimensionDate
+	return IsRedditAudienceExtraDimension(d) || d == RedditAudienceDimensionDate || IsRedditAudienceAdDimension(d)
 }
 
 // RedditAudienceBucket is one Reddit report breakdown value's counters, summed across the calling

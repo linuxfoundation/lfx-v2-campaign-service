@@ -652,39 +652,43 @@ type Service interface {
 	// (REGION: a US state or UK country), dma (DMA: a designated market area
 	// code), interest (INTEREST) or date (DATE: a daily trend, one bucket per UTC
 	// day of the window that Reddit reported delivery for, oldest first; days with
-	// no rows are absent, not zero; the day also in the bucket's `date`); omitted
-	// means gender, country, community. A repeated, unknown or empty value, or
-	// more than 3, is 400 before any credential is looked up; placement, region,
-	// dma and interest are 400 (not supported) unless
-	// REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is "true", and date unless
-	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true". A date row whose day is
-	// missing, null, not YYYY-MM-DD or outside the window fails the read (503).
-	// Reddit offers no AGE breakdown, so there is no age dimension, and OS_TYPE is
-	// a breakdown Reddit does not echo as a report field, so there is no OS
-	// dimension. The credential follows the account monitor's rule (#705), keyed
-	// on the ad account the project's campaigns record they were created under:
-	// the project's own connection when it is configured for that account, else
-	// the LF system connection when THAT is, else the project's own connection
-	// again (its campaigns are then 409 as created under another account); with no
-	// connection of its own and the LF system connection on another account, 404
-	// before Reddit is contacted. Campaigns that record two or more ad accounts
-	// are 409 before any credential is looked up, whatever their order. The read
-	// uses that connection's bound ad account only, scoped to the campaigns this
-	// service holds for the project: one report per campaign per breakdown, each
-	// filtered to that campaign (campaign:id==<id>) with every returned row
-	// checked against it. A campaign that does not record which ad account it was
-	// created under is 409 (re-dispatch it). At most 8 campaigns (more is 409).
-	// Every report request — each page and each 429 retry — first takes a slot in
-	// the ad account's per-process reporting budget (45 per 60 seconds of Reddit's
-	// documented 60, at most 24 of them for this read, shared with the Reddit
-	// metrics read and account monitor); a read that cannot get its slots before
-	// its deadline is 503 with nothing partial. Identical concurrent reads share
-	// one upstream read, and a successful read is reused for 60 seconds within the
-	// same UTC day. A pure read-through; nothing is persisted. A project with no
-	// Reddit campaigns of its own receives an empty `buckets` array and Reddit is
-	// not contacted. Every requested breakdown must load or the request fails
-	// (503): each covers the same traffic independently, and one presented without
-	// the others is a partial picture. A cached read is reused only for the same
+	// no rows are absent, not zero; the day also in the bucket's `date`), ad_group
+	// (AD_GROUP_ID: one bucket per ad group, its value the ad group id) or ad
+	// (AD_ID: one bucket per ad, its value the ad id); omitted means gender,
+	// country, community. A repeated, unknown or empty value, or more than 3, is
+	// 400 before any credential is looked up; placement, region, dma and interest
+	// are 400 (not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED is
+	// "true", and date unless REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true",
+	// and ad_group and ad unless REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED is "true".
+	// A date row whose day is missing, null, not YYYY-MM-DD or outside the window,
+	// or an ad_group or ad row whose id is missing, null or not a Reddit id, fails
+	// the read (503). Reddit offers no AGE breakdown, so there is no age
+	// dimension, and OS_TYPE is a breakdown Reddit does not echo as a report
+	// field, so there is no OS dimension. The credential follows the account
+	// monitor's rule (#705), keyed on the ad account the project's campaigns
+	// record they were created under: the project's own connection when it is
+	// configured for that account, else the LF system connection when THAT is,
+	// else the project's own connection again (its campaigns are then 409 as
+	// created under another account); with no connection of its own and the LF
+	// system connection on another account, 404 before Reddit is contacted.
+	// Campaigns that record two or more ad accounts are 409 before any credential
+	// is looked up, whatever their order. The read uses that connection's bound ad
+	// account only, scoped to the campaigns this service holds for the project:
+	// one report per campaign per breakdown, each filtered to that campaign
+	// (campaign:id==<id>) with every returned row checked against it. A campaign
+	// that does not record which ad account it was created under is 409
+	// (re-dispatch it). At most 8 campaigns (more is 409). Every report request —
+	// each page and each 429 retry — first takes a slot in the ad account's
+	// per-process reporting budget (45 per 60 seconds of Reddit's documented 60,
+	// at most 24 of them for this read, shared with the Reddit metrics read and
+	// account monitor); a read that cannot get its slots before its deadline is
+	// 503 with nothing partial. Identical concurrent reads share one upstream
+	// read, and a successful read is reused for 60 seconds within the same UTC
+	// day. A pure read-through; nothing is persisted. A project with no Reddit
+	// campaigns of its own receives an empty `buckets` array and Reddit is not
+	// contacted. Every requested breakdown must load or the request fails (503):
+	// each covers the same traffic independently, and one presented without the
+	// others is a partial picture. A cached read is reused only for the same
 	// dimensions in the same order. Spend is in the account's own currency; no FX
 	// conversion is performed. There is no conversions counter. Disabled (400 not
 	// supported) unless REDDIT_METRICS_ENABLED is "true", like the Reddit metrics
@@ -1838,7 +1842,8 @@ type GetRedditAdsAudiencePayload struct {
 	// means gender, country, community. placement, region, dma and interest are
 	// refused (400 not supported) unless REDDIT_AUDIENCE_EXTRA_DIMENSIONS_ENABLED
 	// is "true"; date (a daily trend) unless
-	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true".
+	// REDDIT_AUDIENCE_DATE_DIMENSION_ENABLED is "true"; ad_group and ad (results
+	// per ad group or ad) unless REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED is "true".
 	Dimensions []string
 }
 
@@ -3856,17 +3861,19 @@ type RedditAdsAudience struct {
 type RedditAdsAudienceBucket struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
 	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
-	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) or date (DATE,
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST), date (DATE,
 	// one bucket per UTC day of the window that Reddit reported delivery for,
-	// oldest first; days with no rows are absent, not zero)
+	// oldest first; days with no rows are absent, not zero), ad_group
+	// (AD_GROUP_ID, one bucket per ad group) or ad (AD_ID, one bucket per ad)
 	Dimension string
 	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
 	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,
-	// an interest such as gaming_v2, or for date the day as YYYY-MM-DD). ABSENT
-	// when Reddit reported an explicit null for this dimension: traffic Reddit did
-	// not attribute to any value, kept so the dimension's buckets still total its
-	// traffic (never for date: a row with no day fails the read). A value outside
-	// a conservative charset fails the read rather than being returned.
+	// an interest such as gaming_v2, for date the day as YYYY-MM-DD, or for
+	// ad_group and ad the Reddit id). ABSENT when Reddit reported an explicit null
+	// for this dimension: traffic Reddit did not attribute to any value, kept so
+	// the dimension's buckets still total its traffic (never for date, ad_group or
+	// ad: a row with no day or id fails the read). A value outside a conservative
+	// charset fails the read rather than being returned.
 	Value *string
 	// The UTC day this bucket covers, YYYY-MM-DD (Reddit's DATE breakdown, the
 	// row's `date`), on date buckets only — the same day as `value`, typed as a
