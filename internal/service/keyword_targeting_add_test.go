@@ -35,9 +35,9 @@ func kwtAddPayload(keywords ...string) *briefs.AddKeywordTargetingPayload {
 	return &briefs.AddKeywordTargetingPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Keywords: keywords}
 }
 
-// The add is X-only: every other platform, Reddit included, is 400 before the dispatcher.
-func TestAddKeywordTargeting_NonXIs400WithoutContactingTheDispatcher(t *testing.T) {
-	for _, p := range []model.Provider{model.ProviderRedditAds, model.ProviderGoogleAds, model.ProviderMicrosoftAds, model.ProviderMetaAds, model.ProviderLinkedInAds} {
+// The add is X and Reddit only (#891): every other platform is 400 before the dispatcher.
+func TestAddKeywordTargeting_OtherPlatformsAre400WithoutContactingTheDispatcher(t *testing.T) {
+	for _, p := range []model.Provider{model.ProviderGoogleAds, model.ProviderMicrosoftAds, model.ProviderMetaAds, model.ProviderLinkedInAds} {
 		d := &kwtAddDispatcher{}
 		s := keywordActionService(t, p, d)
 		_, err := s.AddKeywordTargeting(context.Background(), kwtAddPayload("kubernetes"))
@@ -127,6 +127,38 @@ func TestAddKeywordTargeting_ClassifiesAdapterErrors(t *testing.T) {
 		_, err := s.AddKeywordTargeting(context.Background(), kwtAddPayload("ebpf"))
 		if got := fmt.Sprintf("%T", err); got != tc.want || !strings.Contains(addErrMessage(err), tc.contains) {
 			t.Errorf("%v: got %s %q, want %s containing %q", tc.err, got, addErrMessage(err), tc.want, tc.contains)
+		}
+	}
+}
+
+// Reddit (#891) reaches its dispatcher, and its refusals name the ad group: the 1000-keyword cap,
+// a campaign with no keyword ad group, and a contended lock are 409.
+func TestAddKeywordTargeting_RedditReachesTheDispatcherAndNamesTheAdGroup(t *testing.T) {
+	d := &kwtAddDispatcher{kwtDispatcher: kwtDispatcher{outcomes: []model.KeywordTargetingOutcome{
+		{Keyword: "ebpf", Outcome: model.KeywordOutcomeApplied},
+	}}}
+	s := keywordActionService(t, model.ProviderRedditAds, d)
+	res, err := s.AddKeywordTargeting(context.Background(), kwtAddPayload("ebpf"))
+	if err != nil || !d.reached {
+		t.Fatalf("AddKeywordTargeting = %v (dispatcher reached: %v)", err, d.reached)
+	}
+	body, _ := json.Marshal(briefsserver.NewAddKeywordTargetingResponseBody(res))
+	if want := `{"campaign_id":"c1","results":[{"keyword":"ebpf","outcome":"APPLIED"}],"applied_count":1}`; string(body) != want {
+		t.Errorf("wire body = %s\nwant       %s", body, want)
+	}
+	for _, tc := range []struct {
+		err      error
+		contains string
+	}{
+		{fmt.Errorf("x: %w", domain.ErrKeywordTargetingLimit), "more than 1000 keywords"},
+		{fmt.Errorf("x: %w: %w", domain.ErrNoKeywordAdGroup, domain.ErrKeywordTargetingUnaddressable), "no keyword-targeted ad group"},
+		{fmt.Errorf("x: %w", domain.ErrKeywordTargetingWriteInProgress), "this ad group"},
+	} {
+		d := &kwtAddDispatcher{kwtDispatcher: kwtDispatcher{err: tc.err}}
+		s := keywordActionService(t, model.ProviderRedditAds, d)
+		_, err := s.AddKeywordTargeting(context.Background(), kwtAddPayload("ebpf"))
+		if _, ok := err.(*briefs.ConflictError); !ok || !strings.Contains(addErrMessage(err), tc.contains) {
+			t.Errorf("%v: got %T %q, want 409 containing %q", tc.err, err, addErrMessage(err), tc.contains)
 		}
 	}
 }

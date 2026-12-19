@@ -534,6 +534,16 @@ const (
 	// environment, in lfx-v2-argocd.
 	EnvTwitterKeywordAddEnabled = "TWITTER_KEYWORD_ADD_ENABLED"
 
+	// EnvRedditKeywordAddEnabled opts a deployment IN to the positive keyword add on an existing
+	// Reddit campaign (#891): POST .../keyword-targeting/additions appends to the `keywords` of the
+	// campaign's keyword ad group, with the same whole-targeting write the removal and the negative
+	// add use. Only the exact value "true" enables it, and EnvRedditKeywordTargetingWritesEnabled
+	// must be "true" as well; otherwise the endpoint answers 400 "not supported or not enabled"
+	// before Reddit is contacted. It is a separate gate because an add WIDENS delivery on a live
+	// paid campaign, which the removal and the negative add never do. Turn it on per environment,
+	// in lfx-v2-argocd.
+	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the

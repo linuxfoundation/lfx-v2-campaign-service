@@ -4838,8 +4838,9 @@ type KeywordTargetingRemover interface {
 	RemoveKeywordTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, removals []model.KeywordTargetingRemoval, revision string) ([]model.KeywordTargetingOutcome, error)
 }
 
-// KeywordTargetingAdder is an OPTIONAL dispatcher capability (#564 gap 12, X only): add POSITIVE
-// keywords to the targeting of the one line item this service created for a campaign — the
+// KeywordTargetingAdder is an OPTIONAL dispatcher capability (#564 gap 12 X, #891 Reddit): add
+// POSITIVE keywords to the targeting of the line item or keyword ad group this service created for
+// a campaign — the
 // counterpart of KeywordTargetingRemover. keywords is already normalized
 // (twitter.NormalizeKeywordAdditions); it returns exactly one outcome per keyword, in
 // order, or an error when no keyword got a definite answer. Type-asserted, so a dispatcher without

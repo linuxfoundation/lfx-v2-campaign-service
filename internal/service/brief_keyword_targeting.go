@@ -125,10 +125,10 @@ func (s *BriefService) RemoveKeywordTargeting(ctx context.Context, p *briefs.Rem
 	return &briefs.KeywordTargetingRemovals{CampaignID: p.CampaignID, Results: results, AppliedCount: applied}, nil
 }
 
-// AddKeywordTargeting adds POSITIVE broad keywords to the keyword targeting of an X campaign's one
-// line item (#564 gap 12): the counterpart of RemoveKeywordTargeting, with its guards and its
+// AddKeywordTargeting adds POSITIVE keywords to the keyword targeting of an X campaign's one line
+// item (#564 gap 12, broad keywords) or a Reddit campaign's keyword ad group (#891): the counterpart of RemoveKeywordTargeting, with its guards and its
 // persistence rule — nothing is persisted, so no campaign write lock, no If-Match, no ETag and no
-// index event (the X dispatcher serializes adds per line item itself). Role gating is the
+// index event (each dispatcher serializes adds per line item or ad group itself). Role gating is the
 // removal's: campaign_manager, at the gateway (the route nests under /briefs/**).
 func (s *BriefService) AddKeywordTargeting(ctx context.Context, p *briefs.AddKeywordTargetingPayload) (*briefs.KeywordTargetingAdditions, error) {
 	_, campaignRepo, _, orch, err := s.ready()
@@ -139,8 +139,8 @@ func (s *BriefService) AddKeywordTargeting(ctx context.Context, p *briefs.AddKey
 	if gerr != nil {
 		return nil, mapBriefErr(gerr)
 	}
-	if existing.Platform != model.ProviderTwitterAds {
-		return nil, &briefs.BadRequestError{Code: "400", Message: "adding keyword targeting applies to X campaigns only"}
+	if existing.Platform != model.ProviderTwitterAds && existing.Platform != model.ProviderRedditAds {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "adding keyword targeting applies to X and Reddit campaigns only"}
 	}
 	// The create-time keyword rules (#574), applied here so the 400 names the problem before
 	// anything is contacted; the adapter applies them again. TargetingError text names the
@@ -211,9 +211,15 @@ func (s *BriefService) classifyKeywordTargetingError(ctx context.Context, verb, 
 			append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.BadRequestError{Code: "400", Message: keywordAdditionsInvalidMessage}
 	case errors.Is(aerr, domain.ErrKeywordTargetingLimit):
-		slog.WarnContext(ctx, "keyword targeting addition refused: the line item's targeting criteria cap",
+		slog.WarnContext(ctx, "keyword targeting addition refused: the platform's targeting cap",
 			append(logFields, "error", safeErrSummary(aerr))...)
+		if platform == model.ProviderRedditAds {
+			return &briefs.ConflictError{Code: "409", Message: "the ad group would hold more than 1000 keywords, counting those it already has — nothing was added; remove keywords first or add fewer"}
+		}
 		return &briefs.ConflictError{Code: "409", Message: "the line item would hold more than 60 targeting criteria, counting those it already has — nothing was added; remove criteria first or add fewer keywords"}
+	case errors.Is(aerr, domain.ErrNoKeywordAdGroup):
+		// Checked BEFORE ErrKeywordTargetingUnaddressable, which it is joined with (#891).
+		return &briefs.ConflictError{Code: "409", Message: "this campaign has no keyword-targeted ad group, so keywords cannot be added to it; nothing was changed"}
 	case verb == "add" && errors.As(aerr, &unconfirmed) && unconfirmed.Unconfirmed():
 		slog.WarnContext(ctx, "keyword targeting addition is UNCONFIRMED (the platform may or may not reflect it)",
 			append(logFields, "error", safeErrSummary(aerr))...)
@@ -236,7 +242,11 @@ func (s *BriefService) classifyKeywordTargetingError(ctx context.Context, verb, 
 		return &briefs.ConflictError{Code: "409", Message: "the ad group's targeting changed since it was read — nothing was removed; read the keyword targeting again and resend with its revision"}
 	case errors.Is(aerr, domain.ErrKeywordTargetingWriteInProgress):
 		if verb == "add" {
-			return &briefs.ConflictError{Code: "409", Message: "another change to this line item's keyword targeting is still in progress — " + nothing + "; read the keyword targeting again and resend"}
+			target := "line item"
+			if platform == model.ProviderRedditAds {
+				target = "ad group"
+			}
+			return &briefs.ConflictError{Code: "409", Message: "another change to this " + target + "'s keyword targeting is still in progress — " + nothing + "; read the keyword targeting again and resend"}
 		}
 		return &briefs.ConflictError{Code: "409", Message: "another change to this ad group's keyword targeting is still in progress — nothing was removed; read the keyword targeting again and resend with its revision"}
 	case errors.Is(aerr, domain.ErrKeywordTargetingWouldEmpty):
