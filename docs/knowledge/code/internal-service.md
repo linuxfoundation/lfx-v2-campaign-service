@@ -3087,7 +3087,10 @@ asked of the repository and the job result is byte for byte what it was. Pinned 
 levers' `writeMetaAdSetRecord` / `settleMetaAdSetRecord` / `withdrawMetaAdSetRecord`. Every entity
 the lever accepts is one the campaign cascade addresses, so every pause is recorded. `metaLeverNoun`
 gained `platform`, so the shared fixed messages say "Reddit" for these levers and still "Meta" for
-Meta's. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
+Meta's. It also gained `noListRead`: Reddit has no ad-group or ad list read, so its
+recovery advice (`recordAdvice`, `errUnconfirmed`, `errClaimLost`, the settle-failure 503) tells the
+caller to re-read the campaign for an ETag and repeat the call (`repeatCallAdvice`), whose 200
+reports `deliberately_paused`; Meta's wording is unchanged. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
 `ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable` 409) and the
 connection errors. The 200 carries `deliberately_paused`, the record after the call.
 `ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409.

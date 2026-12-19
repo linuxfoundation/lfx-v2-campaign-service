@@ -122,7 +122,7 @@ func TestToggleRedditEntityStatus_Record(t *testing.T) {
 			d: &redditEntityDispatcher{sends: true, toggle: applied}, wantEtag: `"3"`},
 		{name: "unconfirmed pause stays on record", row: func(*testing.T) *model.Campaign { return redditEntityRow() }, status: "PAUSED",
 			d:        &redditEntityDispatcher{sends: true, toggleErr: adSetUnconfirmedErr{msg: "reddit 502"}},
-			wantCode: 503, wantMsg: "the ad group status change is unconfirmed — it may or may not have been applied on Reddit; read the ad groups before retrying",
+			wantCode: 503, wantMsg: "the ad group status change is unconfirmed — it may or may not have been applied on Reddit; read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing)",
 			wantHeld: true, wantWrites: 1, wantCool: 1},
 		{name: "unconfirmed resume keeps the record", row: func(t *testing.T) *model.Campaign { return redditHeldRow(t, model.RedditEntityAdGroup, "ag1") }, status: "ACTIVE",
 			d:        &redditEntityDispatcher{sends: true, toggleErr: adSetUnconfirmedErr{msg: "reddit 502"}},
@@ -181,5 +181,22 @@ func TestToggleRedditEntityStatus_OtherPlatformsAre400(t *testing.T) {
 	_, err := s.ToggleRedditAdGroupStatus(context.Background(), redditAdGroupPayload("PAUSED"))
 	if !isStatus(err, 400) || d.reached != 0 {
 		t.Fatalf("err = %T %q, reached %d", err, errMessage(err), d.reached)
+	}
+}
+
+// Reddit has no ad-group or ad list read, so no recovery advice may send the caller to one: every
+// variant names the campaign re-read and the repeated call instead (cs#900).
+func TestRedditLeverAdvice_NamesNoListRead(t *testing.T) {
+	for _, n := range []metaLeverNoun{redditAdGroupLever, redditAdLeverNoun} {
+		msgs := []string{
+			n.recordAdvice("paused"), n.recordAdvice("resumed"),
+			errMessage(n.errClaimLost()), errMessage(n.errUnconfirmed()),
+			errMessage(pauseRecordErr(n, errMetaAdSetRecordUnknown, true, "paused")),
+		}
+		for _, m := range msgs {
+			if strings.Contains(m, "read the "+n.many) || !strings.Contains(m, repeatCallAdvice) || strings.Contains(m, "Meta") {
+				t.Errorf("%s advice %q", n.one, m)
+			}
+		}
 	}
 }

@@ -1235,11 +1235,13 @@ type Service interface {
 	// as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads
 	// and the campaign are still activated) PAUSED while activating the rest, and
 	// only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record
-	// — exactly the Meta ad-set lever's record rules, including its advice after a
-	// 503 that says the record could not be confirmed or that the write lock was
-	// lost: do not assume `deliberately_paused`, and re-read the campaign for a
-	// fresh ETag before retrying (an ERROR response carries no ETag, yet some 503
-	// paths can have bumped the version). The 200 reports the record as
+	// — the Meta ad-set lever's record rules. There is NO Reddit ad-group or ad
+	// list read, so after any 503 or 409 do not assume the record: re-read the
+	// campaign for a fresh ETag (an ERROR response carries no ETag, yet some 503
+	// paths can have bumped the version) and repeat this call — its 200 reports
+	// `deliberately_paused`, and a call that finds the entity already in the
+	// requested state sends nothing to Reddit while still setting (pause) or
+	// clearing (resume) the record. The 200 reports the record as
 	// `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdGroupStatus(context.Context, *ToggleRedditAdGroupStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Pause or resume ONE ad of a Reddit campaign (cs#900), the Reddit counterpart
@@ -1274,13 +1276,15 @@ type Service interface {
 	// outcome, which is treated as paused), toggle-campaign-status ACTIVE then
 	// leaves the ad (its siblings, its ad group and the campaign are still
 	// activated) PAUSED while activating the rest, and only a CONFIRMED resume
-	// here (APPLIED or ALREADY_IN_STATE) clears the record — exactly the Meta
-	// ad-set lever's record rules, including its advice after a 503 that says the
-	// record could not be confirmed or that the write lock was lost: do not assume
-	// `deliberately_paused`, and re-read the campaign for a fresh ETag before
-	// retrying (an ERROR response carries no ETag, yet some 503 paths can have
-	// bumped the version). The 200 reports the record as `deliberately_paused`.
-	// Any platform but Reddit is 400.
+	// here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set
+	// lever's record rules. There is NO Reddit ad-group or ad list read, so after
+	// any 503 or 409 do not assume the record: re-read the campaign for a fresh
+	// ETag (an ERROR response carries no ETag, yet some 503 paths can have bumped
+	// the version) and repeat this call — its 200 reports `deliberately_paused`,
+	// and a call that finds the entity already in the requested state sends
+	// nothing to Reddit while still setting (pause) or clearing (resume) the
+	// record. The 200 reports the record as `deliberately_paused`. Any platform
+	// but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes
 	// the campaign from this service and frees its (brief, platform) slot so the

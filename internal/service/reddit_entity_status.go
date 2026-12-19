@@ -212,7 +212,7 @@ func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, proje
 			slog.ErrorContext(ctx, "reddit pause not sent: recording the deliberate pause on the campaign row failed",
 				append(logFields, "error", intentErr)...)
 			if errors.Is(intentErr, domain.ErrPreconditionFailed) || errors.Is(intentErr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "this campaign was modified or deleted by another request, so the " + noun.one + "'s pause was not sent — nothing was changed on Reddit; read the campaign before retrying"}
+				return nil, &briefs.ConflictError{Code: "409", Message: "this campaign was modified or deleted by another request, so the " + noun.one + "'s pause was not sent — nothing was changed on Reddit; read the campaign for a fresh ETag before retrying"}
 			}
 			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s pause could not be recorded on the campaign, so it was not sent — nothing was changed on Reddit"}
 		}
@@ -266,9 +266,9 @@ func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, proje
 			slog.ErrorContext(ctx, "reddit entity status changed on the platform but the campaign row could not be verified at the claimed version",
 				append(logFields, "error", verr)...)
 			if errors.Is(verr, domain.ErrPreconditionFailed) || errors.Is(verr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "the " + noun.one + "'s status was changed on Reddit, but this campaign was modified or deleted by another request meanwhile; read the campaign before retrying"}
+				return nil, &briefs.ConflictError{Code: "409", Message: "the " + noun.one + "'s status was changed on Reddit, but this campaign was modified or deleted by another request meanwhile; " + repeatCallAdvice}
 			}
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s status was changed on Reddit, but verifying the campaign row failed; read the campaign before retrying"}
+			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s status was changed on Reddit, but verifying the campaign row failed; " + repeatCallAdvice}
 		}
 	}
 	return &briefs.RedditEntityStatusChange{

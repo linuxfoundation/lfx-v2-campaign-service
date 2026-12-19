@@ -32,6 +32,21 @@ type redditEntityStub struct {
 	patchStatus int
 }
 
+// snapshot copies the recorded PATCHes and the GET count under the lock the handler writes them
+// under.
+func (s *redditEntityStub) snapshot() (patches []string, gets int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.patches...), s.gets
+}
+
+// resetPatches forgets the recorded PATCHes, under the handler's lock.
+func (s *redditEntityStub) resetPatches() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.patches = nil
+}
+
 func (s *redditEntityStub) handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -161,14 +176,15 @@ func TestToggleRedditEntityStatus(t *testing.T) {
 					t.Fatalf("want a definite error, got %v", err)
 				}
 			}
-			if tc.wantPatches != nil && strings.Join(stub.patches, ",") != strings.Join(tc.wantPatches, ",") {
-				t.Errorf("patches = %v, want %v", stub.patches, tc.wantPatches)
+			patches, gets := stub.snapshot()
+			if tc.wantPatches != nil && strings.Join(patches, ",") != strings.Join(tc.wantPatches, ",") {
+				t.Errorf("patches = %v, want %v", patches, tc.wantPatches)
 			}
-			if tc.wantPatches == nil && !tc.unconfirmed && len(stub.patches) != 0 {
-				t.Errorf("nothing should have been written, got %v", stub.patches)
+			if tc.wantPatches == nil && !tc.unconfirmed && len(patches) != 0 {
+				t.Errorf("nothing should have been written, got %v", patches)
 			}
-			if stub.gets != tc.wantGets || hook != tc.wantHook {
-				t.Errorf("gets %d hook %d, want %d / %d", stub.gets, hook, tc.wantGets, tc.wantHook)
+			if gets != tc.wantGets || hook != tc.wantHook {
+				t.Errorf("gets %d hook %d, want %d / %d", gets, hook, tc.wantGets, tc.wantHook)
 			}
 		})
 	}
@@ -179,8 +195,9 @@ func TestToggleRedditEntityStatus_HookFailureSendsNothing(t *testing.T) {
 	d := redditEntityDispatcher(t, stub)
 	_, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), model.RedditEntityAdGroup, "ag1", "PAUSED",
 		func(context.Context) error { return errors.New("record failed") })
-	if err == nil || len(stub.patches) != 0 {
-		t.Fatalf("err %v, patches %v", err, stub.patches)
+	patches, _ := stub.snapshot()
+	if err == nil || len(patches) != 0 {
+		t.Fatalf("err %v, patches %v", err, patches)
 	}
 }
 
@@ -192,42 +209,52 @@ func TestRedditToggleStatus_ActivateHoldsTheDeliberatelyPausedEntities(t *testin
 		t.Fatalf("ToggleStatus: %v", err)
 	}
 	want := []string{"ads/ad2 ACTIVE", "ad_groups/ag1 ACTIVE", "campaigns/t3_c ACTIVE"}
-	if strings.Join(stub.patches, ",") != strings.Join(want, ",") {
-		t.Fatalf("patches = %v, want %v", stub.patches, want)
+	patches, _ := stub.snapshot()
+	if strings.Join(patches, ",") != strings.Join(want, ",") {
+		t.Fatalf("patches = %v, want %v", patches, want)
 	}
 
 	// PAUSE still cascades to everything, held or not.
-	stub.patches = nil
+	stub.resetPatches()
 	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, row, model.CampaignRunPaused); err != nil {
 		t.Fatal(err)
 	}
-	if len(stub.patches) != 5 {
-		t.Fatalf("a pause must cascade to every entity, got %v", stub.patches)
+	patches, _ = stub.snapshot()
+	if len(patches) != 5 {
+		t.Fatalf("a pause must cascade to every entity, got %v", patches)
 	}
 }
 
 func TestRedditToggleStatus_ActivateRefusesAHeldEntityThatIsActive(t *testing.T) {
 	cases := []struct {
-		name   string
-		extra  string
-		key    string
-		status string
-		want   error
+		name     string
+		extra    string
+		key      string
+		status   string
+		want     error
+		campaign string
 	}{
 		{name: "held ad group active", extra: `,"userPausedAdGroupIds":["ag2"]`, key: "ad_groups/ag2", status: "ACTIVE", want: domain.ErrRedditHeldAdGroupActive},
 		{name: "held ad active", extra: `,"userPausedAdIds":["ad2"]`, key: "ads/ad2", status: "ACTIVE", want: domain.ErrRedditHeldAdActive},
 		{name: "held ad unrecognised status", extra: `,"userPausedAdIds":["ad2"]`, key: "ads/ad2", status: "PENDING"},
+		// A held entity Reddit reports under another campaign fails closed, whatever its status.
+		{name: "held ad group under another campaign", extra: `,"userPausedAdGroupIds":["ag2"]`, key: "ad_groups/ag2", status: "PAUSED", campaign: "t3_other"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			stub := &redditEntityStub{entities: map[string]map[string]any{tc.key: {"campaign_id": "t3_c", "configured_status": tc.status}}}
+			campaign := tc.campaign
+			if campaign == "" {
+				campaign = "t3_c"
+			}
+			stub := &redditEntityStub{entities: map[string]map[string]any{tc.key: {"campaign_id": campaign, "configured_status": tc.status}}}
 			d := redditEntityDispatcher(t, stub)
 			err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(tc.extra), model.CampaignRunActive)
 			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) {
 				t.Fatalf("want %v, got %v", tc.want, err)
 			}
-			if len(stub.patches) != 0 {
-				t.Fatalf("nothing may be written, got %v", stub.patches)
+			patches, _ := stub.snapshot()
+			if len(patches) != 0 {
+				t.Fatalf("nothing may be written, got %v", patches)
 			}
 		})
 	}
