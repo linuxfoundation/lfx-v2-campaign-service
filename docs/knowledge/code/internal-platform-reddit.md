@@ -953,6 +953,24 @@ byte for byte (`requestNoThrottleRetry`: a 429 is not retried). A 2xx echo namin
 account or keyword list is unconfirmed, like a 429, 5xx or transport failure; another 4xx is
 Reddit's refusal. Pinned by `keyword_add_test.go`. Not exercised against a live ad account.
 
+## Ad-group audience targeting update (`targeting_update.go`, #903)
+
+The client half of `RedditDispatcher.WriteTargeting` (`update-campaign-targeting` with
+`reddit_targeting`). `NormalizeTargetingUpdate` holds the request rules: at least one member;
+`communities` by `NormalizeSubreddits` and the subreddit-name shape, 1 to `MaxResolvedSubreddits`;
+`interests` trimmed, none blank, at most `MaxResolvedInterests`, `[]` clears; `geolocations` (1 or
+more) and `excluded_geolocations` (`[]` clears) trimmed and upper-cased. `CheckGeoPair` applies
+create's geography rules (`NormalizeSubCountryGeoTargets`, `NormalizeTargetingExclusions`,
+`NormalizeExcludedSubCountryGeoTargets`) to an ad group's final pair, with their messages reworded to
+the update's field names. `ReplaceAdGroupTargetingMembers(ctx, adGroupID, base, set)` sends ONE
+whole-targeting PATCH of `/ad_groups/{id}` with the named members replaced, an empty one left out, and
+every other member byte for byte (`requestNoThrottleRetry`: a 429 is not retried); a 2xx echo naming
+another ad group or account, or a member other than the one sent, is unconfirmed. `StringMember`,
+`FingerprintExceptMembers` and `SameMemberValues` (communities and geolocations ignoring case, interest
+ids exactly) serve the dispatcher's plan and confirming re-read. UNVERIFIED: that Reddit reads these
+members back in the form written and clears a member left out; no live write has run, so the
+dispatcher's gate is off by default. Pinned by `targeting_update_test.go`.
+
 ## Ad-group excluded keywords (`excluded_keywords.go`, LFXV2-2665)
 
 The client half of `RedditDispatcher.AddNegativeKeywords` (see [internal/dispatch](internal-dispatch.md),

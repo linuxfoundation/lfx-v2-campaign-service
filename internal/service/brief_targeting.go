@@ -62,8 +62,8 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 	if err != nil {
 		return nil, err
 	}
-	if p.Targeting == nil {
-		return nil, &briefs.BadRequestError{Code: "400", Message: "targeting is required"}
+	if err := targetingPayloadShape(p); err != nil {
+		return nil, err
 	}
 
 	// The ad-segment facets name resources of the ad account: ops-only, before anything is loaded.
@@ -94,6 +94,9 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 	if existing.PlatformCampaignID == "" {
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream targeting to change"}
 	}
+	if p.RedditTargeting != nil && existing.Platform != model.ProviderRedditAds {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "reddit_targeting applies to Reddit campaigns only; send targeting and geo_targets for a LinkedIn campaign"}
+	}
 
 	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version)
 	if cerr != nil {
@@ -106,7 +109,17 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 		}
 	}()
 
-	change := model.TargetingChange{Include: p.Targeting.Include, Exclude: p.Targeting.Exclude, GeoTargets: p.GeoTargets}
+	var change model.TargetingChange
+	if p.RedditTargeting != nil {
+		change.Reddit = &model.RedditTargetingChange{
+			Communities:          p.RedditTargeting.Communities,
+			Interests:            p.RedditTargeting.Interests,
+			Geolocations:         p.RedditTargeting.Geolocations,
+			ExcludedGeolocations: p.RedditTargeting.ExcludedGeolocations,
+		}
+	} else {
+		change = model.TargetingChange{Include: p.Targeting.Include, Exclude: p.Targeting.Exclude, GeoTargets: p.GeoTargets}
+	}
 	// The adapter records what it sent on the row's snapshot; work on a copy so a refusal leaves
 	// the loaded row untouched.
 	row := *existing
@@ -127,8 +140,28 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 	slog.InfoContext(ctx, "campaign targeting replaced on the ad platform and persisted",
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform, "platform_campaign_id", existing.PlatformCampaignID,
-		"include_clauses", len(change.Include), "geo_targets", len(change.GeoTargets))
+		"include_clauses", len(change.Include), "geo_targets", len(change.GeoTargets), "reddit_targeting", change.Reddit != nil)
 	return campaignResult(updated), nil
+}
+
+// targetingPayloadShape refuses (400) a request that names neither platform's targeting or mixes
+// them: a LinkedIn campaign takes targeting and geo_targets, both required; a Reddit campaign
+// takes reddit_targeting (#903). Which one the campaign needs is checked once the row is loaded.
+func targetingPayloadShape(p *briefs.UpdateCampaignTargetingPayload) error {
+	linkedIn := p.Targeting != nil || len(p.GeoTargets) > 0
+	switch {
+	case p.RedditTargeting != nil && linkedIn:
+		return &briefs.BadRequestError{Code: "400", Message: "send targeting and geo_targets (LinkedIn) or reddit_targeting (Reddit), not both"}
+	case p.RedditTargeting != nil:
+		return nil
+	case p.Targeting == nil && len(p.GeoTargets) == 0:
+		return &briefs.BadRequestError{Code: "400", Message: "targeting and geo_targets (LinkedIn), or reddit_targeting (Reddit), is required"}
+	case p.Targeting == nil:
+		return &briefs.BadRequestError{Code: "400", Message: "targeting is required"}
+	case len(p.GeoTargets) == 0:
+		return &briefs.BadRequestError{Code: "400", Message: "geo_targets is required"}
+	}
+	return nil
 }
 
 // targetingWriteError maps a WriteCampaignTargeting failure to the API error, logging each. An
@@ -141,9 +174,14 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 	}
 	var unconfirmed interface{ Unconfirmed() bool }
 	var rejected interface{ TargetingRejectedReason() string }
+	var unwritable interface{ TargetingUnwritableReason() string }
+	manager := "LinkedIn Campaign Manager"
+	if existing.Platform == model.ProviderRedditAds {
+		manager = "Reddit Ads Manager"
+	}
 	switch {
 	case errors.Is(werr, ErrTargetingUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "targeting changes are supported for LinkedIn campaigns only"}
+		return &briefs.BadRequestError{Code: "400", Message: "targeting changes are supported for LinkedIn and Reddit campaigns only"}
 	case errors.Is(werr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream targeting to change"}
 	case errors.As(werr, &rejected):
@@ -160,6 +198,10 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 		slog.WarnContext(ctx, "campaign targeting change blocked: campaign belongs to a different ad account than the current connection",
 			append(logArgs, "error", safeErrSummary(werr))...)
 		return &briefs.ConflictError{Code: "409", Message: "the campaign belongs to a different ad account than this project's current connection — reconnect the original account to change its targeting"}
+	case errors.As(werr, &unwritable):
+		slog.WarnContext(ctx, "campaign targeting change refused: the targeting cannot be replaced here",
+			append(logArgs, "error", safeErrSummary(werr))...)
+		return &briefs.ConflictError{Code: "409", Message: "this campaign's targeting cannot be changed here: " + safeErrSummary(errors.New(unwritable.TargetingUnwritableReason()))}
 	case errors.Is(werr, domain.ErrTargetingLocationFacetUnknown):
 		slog.WarnContext(ctx, "campaign targeting change refused: the row records an unknown location facet",
 			append(logArgs, "error", safeErrSummary(werr))...)
@@ -203,7 +245,7 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 			append(logArgs, "error", werr)...)
 		*releaseNow = false
 		campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
-		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting change is unconfirmed — it may or may not have been applied on LinkedIn; verify the targeting in Campaign Manager before retrying"}
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting change is unconfirmed — it may or may not have been applied (on Reddit, some ad groups may hold the new targeting and others not); verify the targeting in " + manager + " before retrying"}
 	default:
 		slog.WarnContext(ctx, "campaign targeting change failed on the ad platform", append(logArgs, "error", werr)...)
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting could not be changed on the ad platform; the campaign was not modified"}

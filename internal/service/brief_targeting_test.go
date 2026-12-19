@@ -190,7 +190,7 @@ func TestUpdateCampaignTargeting_UnsupportedPlatformIsBadRequest(t *testing.T) {
 	s, camps := budgetService(t, camp, plainDispatcher{})
 	_, err := s.UpdateCampaignTargeting(context.Background(), targetingPayload(skillsClause))
 	var bad *briefs.BadRequestError
-	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "LinkedIn campaigns only") || camps.got != nil {
+	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "LinkedIn and Reddit campaigns only") || camps.got != nil {
 		t.Fatalf("err = %v, written = %v", err, camps.got != nil)
 	}
 }
@@ -246,3 +246,96 @@ func TestUpdateCampaignTargeting_SystemRowDecryptFailureIsAttributedToTheSystemR
 		t.Errorf("the decrypt arm must not log the error text.\nlog: %s", logged)
 	}
 }
+
+// redditTargetingPayload is update-campaign-targeting's Reddit shape (#903).
+func redditTargetingPayload() *briefs.UpdateCampaignTargetingPayload {
+	im := "3"
+	return &briefs.UpdateCampaignTargetingPayload{
+		ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", IfMatch: &im,
+		RedditTargeting: &briefs.RedditTargetingUpdate{Communities: []string{"kubernetes"}, Interests: []string{}},
+	}
+}
+
+// A Reddit campaign forwards reddit_targeting as the change's Reddit member (an empty interests
+// list stays empty, which clears it) and persists the snapshot the adapter recorded.
+func TestUpdateCampaignTargeting_RedditForwardsRedditTargeting(t *testing.T) {
+	camp := targetingCampaign()
+	camp.Platform = model.ProviderRedditAds
+	d := &targetingWriterDispatcher{snapshot: json.RawMessage(`{"subreddits":["kubernetes"]}`)}
+	s, camps := budgetService(t, camp, d)
+	if _, err := s.UpdateCampaignTargeting(context.Background(), redditTargetingPayload()); err != nil {
+		t.Fatalf("UpdateCampaignTargeting: %v", err)
+	}
+	r := d.gotChange.Reddit
+	if d.calls != 1 || r == nil || len(r.Communities) != 1 || r.Interests == nil || len(r.Interests) != 0 || r.Geolocations != nil || d.gotChange.Include != nil {
+		t.Fatalf("dispatcher got %+v (reddit %+v) after %d call(s)", d.gotChange, r, d.calls)
+	}
+	if camps.got == nil || string(camps.got.ConfigSnapshot) != string(d.snapshot) {
+		t.Fatalf("persisted snapshot = %v, want the adapter's", camps.got)
+	}
+}
+
+// The payload shape is refused before the row is loaded, and reddit_targeting on a non-Reddit
+// campaign after; the dispatcher is never reached.
+func TestUpdateCampaignTargeting_PayloadShapeRefusals(t *testing.T) {
+	mixed := redditTargetingPayload()
+	mixed.GeoTargets = []string{"urn:li:geo:103644278"}
+	none := targetingPayload(nil)
+	none.Targeting, none.GeoTargets = nil, nil
+	noGeo := targetingPayload(skillsClause)
+	noGeo.GeoTargets = nil
+	cases := []struct {
+		name     string
+		platform model.Provider
+		p        *briefs.UpdateCampaignTargetingPayload
+		want     string
+	}{
+		{"mixed", model.ProviderRedditAds, mixed, "not both"},
+		{"neither", model.ProviderLinkedInAds, none, "is required"},
+		{"targeting without geo_targets", model.ProviderLinkedInAds, noGeo, "geo_targets is required"},
+		{"reddit_targeting on linkedin", model.ProviderLinkedInAds, redditTargetingPayload(), "Reddit campaigns only"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			camp := targetingCampaign()
+			camp.Platform = tc.platform
+			d := &targetingWriterDispatcher{}
+			s, camps := budgetService(t, camp, d)
+			_, err := s.UpdateCampaignTargeting(context.Background(), tc.p)
+			var bad *briefs.BadRequestError
+			if !errors.As(err, &bad) || !strings.Contains(bad.Message, tc.want) || d.calls != 0 || camps.got != nil {
+				t.Fatalf("err = %v, calls = %d, written = %v", err, d.calls, camps.got != nil)
+			}
+		})
+	}
+}
+
+// A refusal carrying its own reason (the Reddit adapter's) is a 409 with that reason, and an
+// unconfirmed Reddit write names Reddit Ads Manager.
+func TestUpdateCampaignTargeting_RedditRefusalsCarryTheirWording(t *testing.T) {
+	camp := targetingCampaign()
+	camp.Platform = model.ProviderRedditAds
+	d := &targetingWriterDispatcher{err: &reasonUnwritable{reason: "the campaign is archived or deleted on Reddit"}}
+	s, _ := budgetService(t, camp, d)
+	_, err := s.UpdateCampaignTargeting(context.Background(), redditTargetingPayload())
+	var conflict *briefs.ConflictError
+	if !errors.As(err, &conflict) || !strings.Contains(conflict.Message, "archived or deleted on Reddit") || strings.Contains(conflict.Message, "LinkedIn") {
+		t.Fatalf("err = %v", err)
+	}
+
+	camp2 := targetingCampaign()
+	camp2.Platform = model.ProviderRedditAds
+	d2 := &targetingWriterDispatcher{err: unconfirmedErr{}}
+	s2, _ := budgetService(t, camp2, d2)
+	_, err = s2.UpdateCampaignTargeting(context.Background(), redditTargetingPayload())
+	var unavailable *briefs.ConnServiceUnavailableError
+	if !errors.As(err, &unavailable) || !strings.Contains(unavailable.Message, "Reddit Ads Manager") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+type reasonUnwritable struct{ reason string }
+
+func (e *reasonUnwritable) Error() string                     { return "unwritable: " + e.reason }
+func (e *reasonUnwritable) Unwrap() error                     { return domain.ErrTargetingUnwritable }
+func (e *reasonUnwritable) TargetingUnwritableReason() string { return e.reason }

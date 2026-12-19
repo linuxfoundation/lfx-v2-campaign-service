@@ -65,6 +65,14 @@ It takes effect only while `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` is `"true"`
 (`redditKeywordAddEnabled` in `internal/dispatch/reddit_keyword_add.go`); off, the endpoint answers
 400 before Reddit is contacted.
 
+`REDDIT_TARGETING_UPDATE_ENABLED` defaults to `"false"` (#903): it opts a cluster in to the Reddit arm
+of `update-campaign-targeting` (`PATCH .../campaigns/{id}/targeting` with `reddit_targeting`), which
+replaces communities, interests, geolocations and excluded geolocations on the recorded ad groups
+with the whole-targeting write. No such write has been sent to a live Reddit account. Only exactly
+`"true"` enables it, read per call (`redditTargetingUpdateEnabled` in
+`internal/dispatch/reddit_targeting_update.go`); off, the endpoint answers 400 for Reddit campaigns
+before Reddit is contacted.
+
 `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is a plain feature gate, defaulting to `"false"`
 (#459): it opts a cluster in to `googleAdsConfig.demandGenAudience`, one existing Google Ads
 Audience on a Demand Gen ad group. It is a per-deployment opt-in, turned on by setting it to

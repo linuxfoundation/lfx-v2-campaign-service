@@ -561,6 +561,15 @@ const (
 	// in lfx-v2-argocd.
 	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
 
+	// EnvRedditTargetingUpdateEnabled opts a deployment IN to the Reddit arm of
+	// update-campaign-targeting (#903): PATCH .../campaigns/{campaign_id}/targeting with
+	// reddit_targeting replaces the communities, interests, geolocations and excluded
+	// geolocations of the ad groups an existing Reddit campaign's create recorded, with the same
+	// whole-targeting write the keyword levers use. Only the exact value "true" enables it;
+	// otherwise the endpoint answers 400 for Reddit campaigns before Reddit is contacted. No such
+	// write has been sent to a live Reddit account. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditTargetingUpdateEnabled = "REDDIT_TARGETING_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the
