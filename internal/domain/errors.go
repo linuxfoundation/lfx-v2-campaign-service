@@ -709,6 +709,10 @@ var (
 	// Google Ads only). The platform is never contacted; mapped to 400.
 	ErrAdStrengthUnsupported = errors.New("ad strength is not supported for this platform")
 
+	// ErrCreativePerformanceUnsupported indicates the campaign's platform has no per-creative
+	// performance read (#917: LinkedIn only). The platform is never contacted; mapped to 400.
+	ErrCreativePerformanceUnsupported = errors.New("creative performance is not supported for this platform")
+
 	// ErrKeywordTargetingInvalid indicates a keyword-targeting removal was refused as a permanent
 	// input fault: empty or over-long, an item naming the wrong field for the platform, the same
 	// keyword twice, a keyword the current targeting does not contain, or a missing or misplaced

@@ -4833,6 +4833,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	// The natural-language email configuration's methods (get, resolve, validate, approve and stage).
 	// Same reason as wizardMethods: one Service block per name, so a helper call.
 	emailConfigMethods()
+
+	// The per-creative performance read (#917). Same reason: a helper call keeps its contract in
+	// its own file.
+	creativePerformanceMethod()
 })
 
 // ─── shared DSL helpers for briefs ───

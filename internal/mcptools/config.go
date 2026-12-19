@@ -181,6 +181,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.ValidateEmailConfiguration(),
 			brHTTP.ApproveEmailConfiguration(),
 			brHTTP.StageEmailConfiguration(),
+			brHTTP.GetCampaignCreativePerformance(),
 		),
 		token:   token,
 		host:    host,
