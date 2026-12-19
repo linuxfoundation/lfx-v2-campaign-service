@@ -407,8 +407,9 @@ app:
     # whole-targeting PATCH of each. No such write has been sent to a live
     # Reddit account. Set it to exactly "true" in lfx-v2-argocd once a paused
     # probe campaign confirms it. While off, the endpoint answers 400 for
-    # Reddit campaigns before Reddit is contacted. Any value other than "true"
-    # is treated as off.
+    # Reddit campaigns before Reddit is contacted. It also gates the read-only
+    # Reddit arm of get-campaign-targeting (cs#912), 400 while off. Any value
+    # other than "true" is treated as off.
     REDDIT_TARGETING_UPDATE_ENABLED:
       value: "false"
 

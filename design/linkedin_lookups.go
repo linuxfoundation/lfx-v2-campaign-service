@@ -462,10 +462,42 @@ var LinkedInTargetingRead = Type("linkedin-targeting-read", func() {
 	})
 })
 
-// LinkedInCampaignTargeting is get-campaign-targeting's result (#851).
+// RedditTargetingRead is get-campaign-targeting's reddit_targeting (#912): the four members
+// update-campaign-targeting's reddit_targeting writes, as Reddit holds them on the ad groups the
+// create recorded, in the form that member accepts, with what the editor needs to warn and to
+// disable a member the update would refuse.
+var RedditTargetingRead = Type("reddit-targeting-read", func() {
+	Attribute("communities", ArrayOf(String), "Subreddits the subreddit ad group (or the single ad group) targets, as names without r/, in Reddit's order and spelling (case-insensitive duplicates dropped). Empty when there is no such ad group or it targets none.", func() {
+		Example([]string{"kubernetes", "golang"})
+	})
+	Attribute("interests", ArrayOf(String), "Reddit interest ids the subreddit ad group (or the single ad group) targets, in Reddit's order. Empty when there is no such ad group or it targets none.", func() {
+		Example([]string{"technology_v3"})
+	})
+	Attribute("geolocations", ArrayOf(String), "Locations the ad groups target, upper-cased: ISO 3166-1 alpha-2 countries and Reddit region, city or DMA ids. The union over every recorded ad group, in first-seen order; geolocations_differ says whether they disagree.", func() {
+		Example([]string{"US", "CA"})
+	})
+	Attribute("excluded_geolocations", ArrayOf(String), "Locations the ad groups exclude, upper-cased, as geolocations is built. Empty when none is excluded.", func() {
+		Example([]string{"FR"})
+	})
+	Attribute("geolocations_differ", Boolean, "True when the recorded ad groups do not all target the same geolocations: geolocations is their union, and sending it back writes the union to every ad group.")
+	Attribute("excluded_geolocations_differ", Boolean, "True when the recorded ad groups do not all exclude the same geolocations, as for geolocations_differ.")
+	Attribute("communities_editable", Boolean, "Whether update-campaign-targeting would accept communities sent back unchanged (false when the campaign has no subreddit or single ad group, or that ad group targets no community).")
+	Attribute("interests_editable", Boolean, "Whether update-campaign-targeting would accept interests sent back unchanged (false when the campaign has no subreddit or single ad group).")
+	Attribute("geolocations_editable", Boolean, "Whether update-campaign-targeting would accept geolocations sent back unchanged.")
+	Attribute("excluded_geolocations_editable", Boolean, "Whether update-campaign-targeting would accept excluded_geolocations sent back unchanged.")
+	Attribute("not_editable_reasons", MapOf(String, String), "For each member whose *_editable is false, keyed by its name (communities, interests, geolocations, excluded_geolocations), why. Absent when every member is editable.", func() {
+		Example(map[string]string{"communities": "this campaign has only a keyword ad group (its subreddit ad group was not created), so communities and interests have no ad group to go to; change them in Reddit Ads Manager"})
+	})
+	Required("communities", "interests", "geolocations", "excluded_geolocations", "geolocations_differ", "excluded_geolocations_differ",
+		"communities_editable", "interests_editable", "geolocations_editable", "excluded_geolocations_editable")
+})
+
+// LinkedInCampaignTargeting is get-campaign-targeting's result (#851). The type keeps its name;
+// a Reddit row (#912) fills reddit_targeting instead of the LinkedIn members, which is why those
+// are optional (every LinkedIn readback still carries them).
 var LinkedInCampaignTargeting = Type("linkedin-campaign-targeting", func() {
 	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
-	Attribute("platform_campaign_id", String, "The LinkedIn campaign id LinkedIn echoed.", func() { Example("777") })
+	Attribute("platform_campaign_id", String, "The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the Reddit campaign id the row records.", func() { Example("777") })
 	Attribute("version", Int64, "The campaign row's version: send it as If-Match on update-campaign-targeting.", func() { Example(3) })
 	Attribute("etag", String, "ETag header value (mirrors version)")
 	Attribute("geo_targets", ArrayOf(String), "The location clause's urn:li:geo:<id> URNs, in LinkedIn's order: update-campaign-targeting's geo_targets.", func() {
@@ -483,7 +515,8 @@ var LinkedInCampaignTargeting = Type("linkedin-campaign-targeting", func() {
 	Attribute("employer_exclusions", ArrayOf(String), "The staff employer exclusions the create recorded. Every update merges them into exclude.employers, so they are reported here and left out of targeting.exclude. Absent when the row records none (an update then answers 409).", func() {
 		Example([]string{"urn:li:organization:208777"})
 	})
-	Attribute("editable", Boolean, "Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it.")
+	Attribute("editable", Boolean, "Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it. On a Reddit row: whether at least one reddit_targeting member is editable.")
 	Attribute("not_editable_reason", String, "Why it would not, when editable is false.")
-	Required("campaign_id", "platform_campaign_id", "version", "geo_targets", "location_facet", "targeting", "editable")
+	Attribute("reddit_targeting", RedditTargetingRead, "REDDIT ONLY (#912): the Reddit campaign's audience members in update-campaign-targeting's reddit_targeting shape. Present on a Reddit row, which carries none of geo_targets, location_facet, targeting, interface_locales, campaign_locale or employer_exclusions; absent on a LinkedIn row, which always carries geo_targets, location_facet and targeting.")
+	Required("campaign_id", "platform_campaign_id", "version", "editable")
 })

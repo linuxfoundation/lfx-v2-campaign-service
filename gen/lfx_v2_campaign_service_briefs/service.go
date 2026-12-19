@@ -809,9 +809,10 @@ type Service interface {
 	// LinkedIn serves and sends it back with the returned version as If-Match. A
 	// pure read: LinkedIn is only read (one GET of the campaign) and nothing is
 	// written to the row. Requires global_marketing_ops on the project (403
-	// otherwise, 503 when the role cannot be checked), checked before the row is
-	// loaded. LinkedIn only: a campaign on any other platform is refused with 400.
-	// The location clause becomes geo_targets and location_facet; every other
+	// otherwise, 503 when the role cannot be checked) on every row except a Reddit
+	// one, checked after the row is loaded and before any platform is read.
+	// LinkedIn and Reddit only: a campaign on any other platform is refused with
+	// 400. The location clause becomes geo_targets and location_facet; every other
 	// include clause, in LinkedIn's order, becomes targeting.include (an
 	// interfaceLocales clause included, and its values listed in
 	// interface_locales); exclude.or becomes targeting.exclude, without the staff
@@ -831,6 +832,30 @@ type Service interface {
 	// campaign with the stored id, or the project has no connection for the
 	// channel. **500** when the LF system connection is missing or unusable or
 	// credentials cannot be decrypted. **503** when LinkedIn could not be read.
+	// REDDIT (#912): a Reddit row answers reddit_targeting instead of geo_targets,
+	// location_facet and targeting (everything above this sentence is LinkedIn's):
+	// the communities, interests, geolocations and excluded_geolocations
+	// update-campaign-targeting's reddit_targeting writes, in the form it accepts,
+	// read with one GET /ad_groups/{id} per ad group the create recorded (and one
+	// GET of the campaign). communities and interests come from the subreddit ad
+	// group of a split create, or the single ad group; geolocations and
+	// excluded_geolocations from every recorded ad group, as their union, with
+	// geolocations_differ and excluded_geolocations_differ true when the ad groups
+	// disagree. Each member's *_editable says whether the update would accept it
+	// sent back unchanged (not_editable_reasons says why not); editable is true
+	// when at least one is. Nothing is written. No global_marketing_ops check:
+	// update-campaign-targeting applies none to reddit_targeting. Behind
+	// REDDIT_TARGETING_UPDATE_ENABLED, the update's gate: 400 while it is off,
+	// before Reddit is read. 409: the row does not record the ad account it was
+	// created under, records no ad group (adopted) or a campaign or ad group id
+	// that cannot address a Reddit request; another ad account than the
+	// connection's; an ad group gone, reported under another campaign or account,
+	// or with a targeting that cannot be read; the connection has no ad account
+	// selected or is not usable. 404 when Reddit holds no such campaign, or the
+	// project has no Reddit connection. 500 when the LF system connection is
+	// missing or unusable or credentials cannot be decrypted. 503 when Reddit
+	// could not be read. An ARCHIVED or DELETED campaign, or one whose status
+	// Reddit omits, is answered with every member not editable.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
 	// brief row L20; #903, Reddit), then record it on the row (end_date and the
@@ -4091,7 +4116,8 @@ type KeywordTargetingRemovals struct {
 type LinkedinCampaignTargeting struct {
 	// Campaign UUID
 	CampaignID string
-	// The LinkedIn campaign id LinkedIn echoed.
+	// The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the
+	// Reddit campaign id the row records.
 	PlatformCampaignID string
 	// The campaign row's version: send it as If-Match on update-campaign-targeting.
 	Version int64
@@ -4102,7 +4128,7 @@ type LinkedinCampaignTargeting struct {
 	GeoTargets []string
 	// The facet LinkedIn matches the locations by: locations (recent or permanent
 	// location) or profileLocations (permanent location only).
-	LocationFacet string
+	LocationFacet *string
 	// The rest of the targeting: update-campaign-targeting's targeting.
 	Targeting *LinkedinTargetingRead
 	// The interface languages the targeting names (interfaceLocales values in
@@ -4119,10 +4145,17 @@ type LinkedinCampaignTargeting struct {
 	EmployerExclusions []string
 	// Whether update-campaign-targeting would accept geo_targets and targeting
 	// sent back unchanged with the returned version: the deployment gate, the row
-	// and campaign state, and the targeting rules all allow it.
+	// and campaign state, and the targeting rules all allow it. On a Reddit row:
+	// whether at least one reddit_targeting member is editable.
 	Editable bool
 	// Why it would not, when editable is false.
 	NotEditableReason *string
+	// REDDIT ONLY (#912): the Reddit campaign's audience members in
+	// update-campaign-targeting's reddit_targeting shape. Present on a Reddit row,
+	// which carries none of geo_targets, location_facet, targeting,
+	// interface_locales, campaign_locale or employer_exclusions; absent on a
+	// LinkedIn row, which always carries geo_targets, location_facet and targeting.
+	RedditTargeting *RedditTargetingRead
 }
 
 type LinkedinTargetingRead struct {
@@ -4616,6 +4649,47 @@ type RedditEntityStatusChange struct {
 	// when the call records or clears the deliberate pause; otherwise it is
 	// UNCHANGED — the entity's status itself is not stored on the campaign row.
 	Etag *string
+}
+
+type RedditTargetingRead struct {
+	// Subreddits the subreddit ad group (or the single ad group) targets, as names
+	// without r/, in Reddit's order and spelling (case-insensitive duplicates
+	// dropped). Empty when there is no such ad group or it targets none.
+	Communities []string
+	// Reddit interest ids the subreddit ad group (or the single ad group) targets,
+	// in Reddit's order. Empty when there is no such ad group or it targets none.
+	Interests []string
+	// Locations the ad groups target, upper-cased: ISO 3166-1 alpha-2 countries
+	// and Reddit region, city or DMA ids. The union over every recorded ad group,
+	// in first-seen order; geolocations_differ says whether they disagree.
+	Geolocations []string
+	// Locations the ad groups exclude, upper-cased, as geolocations is built.
+	// Empty when none is excluded.
+	ExcludedGeolocations []string
+	// True when the recorded ad groups do not all target the same geolocations:
+	// geolocations is their union, and sending it back writes the union to every
+	// ad group.
+	GeolocationsDiffer bool
+	// True when the recorded ad groups do not all exclude the same geolocations,
+	// as for geolocations_differ.
+	ExcludedGeolocationsDiffer bool
+	// Whether update-campaign-targeting would accept communities sent back
+	// unchanged (false when the campaign has no subreddit or single ad group, or
+	// that ad group targets no community).
+	CommunitiesEditable bool
+	// Whether update-campaign-targeting would accept interests sent back unchanged
+	// (false when the campaign has no subreddit or single ad group).
+	InterestsEditable bool
+	// Whether update-campaign-targeting would accept geolocations sent back
+	// unchanged.
+	GeolocationsEditable bool
+	// Whether update-campaign-targeting would accept excluded_geolocations sent
+	// back unchanged.
+	ExcludedGeolocationsEditable bool
+	// For each member whose *_editable is false, keyed by its name (communities,
+	// interests, geolocations, excluded_geolocations), why. Absent when every
+	// member is editable.
+	NotEditableReasons map[string]string
 }
 
 type RedditTargetingUpdate struct {

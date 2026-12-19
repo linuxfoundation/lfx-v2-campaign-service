@@ -53,7 +53,13 @@ func (e *unwritableTargetingError) Unwrap() error { return e.err }
 func (e *unwritableTargetingError) TargetingUnwritableReason() string { return e.reason }
 
 func redditTargetingUnwritable(reason string, cause error) error {
-	return &unwritableTargetingError{reason: reason, err: fmt.Errorf("%s: %w: %w", opRedditTargetingUpdate, cause, domain.ErrTargetingUnwritable)}
+	return redditTargetingUnwritableOp(opRedditTargetingUpdate, reason, cause)
+}
+
+// redditTargetingUnwritableOp is redditTargetingUnwritable for another operation on the same
+// targeting (the read, #912), so its log line names that operation.
+func redditTargetingUnwritableOp(op, reason string, cause error) error {
+	return &unwritableTargetingError{reason: reason, err: fmt.Errorf("%s: %w: %w", op, cause, domain.ErrTargetingUnwritable)}
 }
 
 // redditTargetingWrite is one ad group's planned write: the read it is built from, the members it
@@ -116,26 +122,9 @@ func (d *RedditDispatcher) WriteTargeting(ctx context.Context, projectID string,
 		return err
 	}
 
-	created := redditCreationAccountID(campaign)
-	if created == "" {
-		return fmt.Errorf("%s: campaign %s does not record which ad account it was created under, so its id cannot be resolved against any account: %w",
-			opRedditTargetingUpdate, campaign.PlatformCampaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
-	}
-	groups := redditAdGroups(campaign)
-	if len(groups) == 0 {
-		return redditTargetingUnwritable("this campaign records no ad group created by this service (it was adopted, or never fully provisioned), so its targeting cannot be changed here; change it in Reddit Ads Manager",
-			fmt.Errorf("campaign %s records no ad group", campaign.PlatformCampaignID))
-	}
-	campaignID := strings.TrimSpace(campaign.PlatformCampaignID)
-	if err := reddit.ValidateCampaignID(campaignID); err != nil {
-		return redditTargetingUnwritable("this campaign's recorded Reddit campaign id cannot address a Reddit request, so its targeting cannot be changed here; change it in Reddit Ads Manager",
-			fmt.Errorf("the campaign row's platform campaign id cannot address a reddit request: %w", err))
-	}
-	for _, g := range groups {
-		if err := reddit.CheckAdGroupID(g.ID); err != nil {
-			return redditTargetingUnwritable("one of this campaign's recorded Reddit ad group ids cannot address a Reddit request, so its targeting cannot be changed here; change it in Reddit Ads Manager",
-				fmt.Errorf("the campaign row's recorded ad group id cannot address a reddit request: %w", err))
-		}
+	created, campaignID, groups, err := redditTargetingRow(opRedditTargetingUpdate, campaign)
+	if err != nil {
+		return err
 	}
 	audienceGroups, err := redditAudienceAdGroups(groups, req)
 	if err != nil {
@@ -149,20 +138,9 @@ func (d *RedditDispatcher) WriteTargeting(ctx context.Context, projectID string,
 	if err := verifyRedditAccountMatch(opRedditTargetingUpdate, campaign, client); err != nil {
 		return err
 	}
-	current, err := client.GetCampaignSettings(ctx, campaignID)
+	current, err := readRedditTargetingCampaign(ctx, client, res, opRedditTargetingUpdate, campaignID)
 	if err != nil {
-		if errors.Is(err, reddit.ErrInvalidAccountID) {
-			return res.systemScoped(fmt.Errorf("%w: %w: %s: the connection's ad account id cannot address a reddit request: %w",
-				domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, opRedditTargetingUpdate, err))
-		}
-		if mismatch := redditForeignAccount(err); mismatch != nil {
-			return fmt.Errorf("%s: campaign %s is reported under ad account %s, not the connection's account %s: %w",
-				opRedditTargetingUpdate, campaignID, mismatch.Reported, client.AccountID(), domain.ErrCampaignAccountMismatch)
-		}
-		return fmt.Errorf("%s: read campaign: %w", opRedditTargetingUpdate, err)
-	}
-	if current == nil {
-		return fmt.Errorf("%w: reddit campaign %s", domain.ErrPlatformCampaignAbsent, campaignID)
+		return err
 	}
 	if current.ConfiguredStatus == nil {
 		return redditTargetingUnwritable("Reddit did not report the campaign's status; change the targeting in Reddit Ads Manager",
@@ -266,6 +244,83 @@ func redditTargetingUpdateGates(req reddit.TargetingUpdateRequest) error {
 	return nil
 }
 
+// redditTargetingRow makes the row checks the targeting update and read share (#903, #912), before
+// any request: the row records the ad account it was created under (else provenance unknown, 409),
+// at least one ad group (else adopted, 409), and a campaign id and ad group ids that can address a
+// Reddit request (409). It returns the creation account, the trimmed campaign id and the ad groups.
+func redditTargetingRow(op string, campaign *model.Campaign) (created, campaignID string, groups []reddit.AdGroupResult, err error) {
+	created = redditCreationAccountID(campaign)
+	if created == "" {
+		return "", "", nil, fmt.Errorf("%s: campaign %s does not record which ad account it was created under, so its id cannot be resolved against any account: %w",
+			op, campaign.PlatformCampaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
+	}
+	groups = redditAdGroups(campaign)
+	if len(groups) == 0 {
+		return "", "", nil, redditTargetingUnwritableOp(op, "this campaign records no ad group created by this service (it was adopted, or never fully provisioned), so its targeting cannot be changed here; change it in Reddit Ads Manager",
+			fmt.Errorf("campaign %s records no ad group", campaign.PlatformCampaignID))
+	}
+	campaignID = strings.TrimSpace(campaign.PlatformCampaignID)
+	if err := reddit.ValidateCampaignID(campaignID); err != nil {
+		return "", "", nil, redditTargetingUnwritableOp(op, "this campaign's recorded Reddit campaign id cannot address a Reddit request, so its targeting cannot be changed here; change it in Reddit Ads Manager",
+			fmt.Errorf("the campaign row's platform campaign id cannot address a reddit request: %w", err))
+	}
+	for _, g := range groups {
+		if err := reddit.CheckAdGroupID(g.ID); err != nil {
+			return "", "", nil, redditTargetingUnwritableOp(op, "one of this campaign's recorded Reddit ad group ids cannot address a Reddit request, so its targeting cannot be changed here; change it in Reddit Ads Manager",
+				fmt.Errorf("the campaign row's recorded ad group id cannot address a reddit request: %w", err))
+		}
+	}
+	return created, campaignID, groups, nil
+}
+
+// readRedditTargetingCampaign reads the campaign for the targeting update and read: an unusable
+// connection account id is the connection's fault, a campaign reported under another account is a
+// mismatch (409), and an absent one is ErrPlatformCampaignAbsent (404). Never nil without error.
+func readRedditTargetingCampaign(ctx context.Context, client *reddit.Client, res *resolved, op, campaignID string) (*reddit.CampaignSettings, error) {
+	current, err := client.GetCampaignSettings(ctx, campaignID)
+	if err != nil {
+		if errors.Is(err, reddit.ErrInvalidAccountID) {
+			return nil, res.systemScoped(fmt.Errorf("%w: %w: %s: the connection's ad account id cannot address a reddit request: %w",
+				domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, op, err))
+		}
+		if mismatch := redditForeignAccount(err); mismatch != nil {
+			return nil, fmt.Errorf("%s: campaign %s is reported under ad account %s, not the connection's account %s: %w",
+				op, campaignID, mismatch.Reported, client.AccountID(), domain.ErrCampaignAccountMismatch)
+		}
+		return nil, fmt.Errorf("%s: read campaign: %w", op, err)
+	}
+	if current == nil {
+		return nil, fmt.Errorf("%w: reddit campaign %s", domain.ErrPlatformCampaignAbsent, campaignID)
+	}
+	return current, nil
+}
+
+// readRedditAdGroupTargeting reads one recorded ad group's targeting for the targeting update and
+// read, and proves it is this campaign's: present, in the connection's account (GetAdGroupTargeting
+// checks it), reported under campaignID, and legible. Each failure but a plain read error is a 409
+// with a Reddit sentence.
+func readRedditAdGroupTargeting(ctx context.Context, client *reddit.Client, op, campaignID, adGroupID string) (*reddit.AdGroupTargeting, error) {
+	t, err := client.GetAdGroupTargeting(ctx, adGroupID)
+	if err != nil {
+		switch {
+		case errors.Is(err, reddit.ErrTargetingUnreadable):
+			return nil, redditTargetingUnwritableOp(op, "Reddit reports one of the campaign's ad groups with a targeting this service cannot read back safely; change the targeting in Reddit Ads Manager", err)
+		case redditForeignAccount(err) != nil:
+			return nil, redditTargetingUnwritableOp(op, "one of the campaign's ad groups is reported under another ad account; change the targeting in Reddit Ads Manager", err)
+		}
+		return nil, fmt.Errorf("%s: read ad group %s targeting: %w", op, adGroupID, err)
+	}
+	if t == nil {
+		return nil, redditTargetingUnwritableOp(op, "Reddit no longer holds one of the ad groups this service created for the campaign (it may have been deleted upstream); change the targeting in Reddit Ads Manager",
+			fmt.Errorf("ad group %s absent", adGroupID))
+	}
+	if t.CampaignID == "" || t.CampaignID != campaignID {
+		return nil, redditTargetingUnwritableOp(op, "one of the recorded ad groups is not reported under this campaign, so it cannot be established that it is this campaign's; change the targeting in Reddit Ads Manager",
+			fmt.Errorf("ad group %s reported under campaign %q, not %s", adGroupID, t.CampaignID, campaignID))
+	}
+	return t, nil
+}
+
 // redditAudienceAdGroups returns the ad groups communities and interests go to: the subreddit ad
 // group of a split create, or an ad group with no targeting type — the single ad group of a create
 // that did not split, which carries interests even when it targets keywords only, as create sends
@@ -333,23 +388,9 @@ func resolveRedditTargetingUpdate(ctx context.Context, client *reddit.Client, re
 // returns the members that differ from the request (none when it already holds them).
 func planRedditTargetingWrite(ctx context.Context, client *reddit.Client, campaignID, adGroupID string, audience bool, req reddit.TargetingUpdateRequest) (redditTargetingWrite, error) {
 	w := redditTargetingWrite{id: adGroupID, set: map[string][]string{}}
-	t, err := client.GetAdGroupTargeting(ctx, adGroupID)
+	t, err := readRedditAdGroupTargeting(ctx, client, opRedditTargetingUpdate, campaignID, adGroupID)
 	if err != nil {
-		switch {
-		case errors.Is(err, reddit.ErrTargetingUnreadable):
-			return w, redditTargetingUnwritable("Reddit reports one of the campaign's ad groups with a targeting this service cannot read back safely; change the targeting in Reddit Ads Manager", err)
-		case redditForeignAccount(err) != nil:
-			return w, redditTargetingUnwritable("one of the campaign's ad groups is reported under another ad account; change the targeting in Reddit Ads Manager", err)
-		}
-		return w, fmt.Errorf("%s: read ad group %s targeting: %w", opRedditTargetingUpdate, adGroupID, err)
-	}
-	if t == nil {
-		return w, redditTargetingUnwritable("Reddit no longer holds one of the ad groups this service created for the campaign (it may have been deleted upstream); change the targeting in Reddit Ads Manager",
-			fmt.Errorf("ad group %s absent", adGroupID))
-	}
-	if t.CampaignID == "" || t.CampaignID != campaignID {
-		return w, redditTargetingUnwritable("one of the recorded ad groups is not reported under this campaign, so it cannot be established that it is this campaign's; change the targeting in Reddit Ads Manager",
-			fmt.Errorf("ad group %s reported under campaign %q, not %s", adGroupID, t.CampaignID, campaignID))
+		return w, err
 	}
 	read := func(member string) ([]string, error) {
 		v, _, merr := t.StringMember(member)

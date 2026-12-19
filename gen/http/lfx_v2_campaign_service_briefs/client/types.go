@@ -1561,7 +1561,8 @@ type UpdateCampaignTargetingResponseBody struct {
 type GetCampaignTargetingResponseBody struct {
 	// Campaign UUID
 	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
-	// The LinkedIn campaign id LinkedIn echoed.
+	// The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the
+	// Reddit campaign id the row records.
 	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
 	// The campaign row's version: send it as If-Match on update-campaign-targeting.
 	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
@@ -1587,10 +1588,17 @@ type GetCampaignTargetingResponseBody struct {
 	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
 	// Whether update-campaign-targeting would accept geo_targets and targeting
 	// sent back unchanged with the returned version: the deployment gate, the row
-	// and campaign state, and the targeting rules all allow it.
+	// and campaign state, and the targeting rules all allow it. On a Reddit row:
+	// whether at least one reddit_targeting member is editable.
 	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
 	// Why it would not, when editable is false.
 	NotEditableReason *string `form:"not_editable_reason,omitempty" json:"not_editable_reason,omitempty" xml:"not_editable_reason,omitempty"`
+	// REDDIT ONLY (#912): the Reddit campaign's audience members in
+	// update-campaign-targeting's reddit_targeting shape. Present on a Reddit row,
+	// which carries none of geo_targets, location_facet, targeting,
+	// interface_locales, campaign_locale or employer_exclusions; absent on a
+	// LinkedIn row, which always carries geo_targets, location_facet and targeting.
+	RedditTargeting *RedditTargetingReadResponseBody `form:"reddit_targeting,omitempty" json:"reddit_targeting,omitempty" xml:"reddit_targeting,omitempty"`
 }
 
 // UpdateCampaignScheduleResponseBody is the type of the
@@ -7356,6 +7364,49 @@ type LinkedinTargetingReadResponseBody struct {
 	Exclude map[string][]string `form:"exclude,omitempty" json:"exclude,omitempty" xml:"exclude,omitempty"`
 }
 
+// RedditTargetingReadResponseBody is used to define fields on response body
+// types.
+type RedditTargetingReadResponseBody struct {
+	// Subreddits the subreddit ad group (or the single ad group) targets, as names
+	// without r/, in Reddit's order and spelling (case-insensitive duplicates
+	// dropped). Empty when there is no such ad group or it targets none.
+	Communities []string `form:"communities,omitempty" json:"communities,omitempty" xml:"communities,omitempty"`
+	// Reddit interest ids the subreddit ad group (or the single ad group) targets,
+	// in Reddit's order. Empty when there is no such ad group or it targets none.
+	Interests []string `form:"interests,omitempty" json:"interests,omitempty" xml:"interests,omitempty"`
+	// Locations the ad groups target, upper-cased: ISO 3166-1 alpha-2 countries
+	// and Reddit region, city or DMA ids. The union over every recorded ad group,
+	// in first-seen order; geolocations_differ says whether they disagree.
+	Geolocations []string `form:"geolocations,omitempty" json:"geolocations,omitempty" xml:"geolocations,omitempty"`
+	// Locations the ad groups exclude, upper-cased, as geolocations is built.
+	// Empty when none is excluded.
+	ExcludedGeolocations []string `form:"excluded_geolocations,omitempty" json:"excluded_geolocations,omitempty" xml:"excluded_geolocations,omitempty"`
+	// True when the recorded ad groups do not all target the same geolocations:
+	// geolocations is their union, and sending it back writes the union to every
+	// ad group.
+	GeolocationsDiffer *bool `form:"geolocations_differ,omitempty" json:"geolocations_differ,omitempty" xml:"geolocations_differ,omitempty"`
+	// True when the recorded ad groups do not all exclude the same geolocations,
+	// as for geolocations_differ.
+	ExcludedGeolocationsDiffer *bool `form:"excluded_geolocations_differ,omitempty" json:"excluded_geolocations_differ,omitempty" xml:"excluded_geolocations_differ,omitempty"`
+	// Whether update-campaign-targeting would accept communities sent back
+	// unchanged (false when the campaign has no subreddit or single ad group, or
+	// that ad group targets no community).
+	CommunitiesEditable *bool `form:"communities_editable,omitempty" json:"communities_editable,omitempty" xml:"communities_editable,omitempty"`
+	// Whether update-campaign-targeting would accept interests sent back unchanged
+	// (false when the campaign has no subreddit or single ad group).
+	InterestsEditable *bool `form:"interests_editable,omitempty" json:"interests_editable,omitempty" xml:"interests_editable,omitempty"`
+	// Whether update-campaign-targeting would accept geolocations sent back
+	// unchanged.
+	GeolocationsEditable *bool `form:"geolocations_editable,omitempty" json:"geolocations_editable,omitempty" xml:"geolocations_editable,omitempty"`
+	// Whether update-campaign-targeting would accept excluded_geolocations sent
+	// back unchanged.
+	ExcludedGeolocationsEditable *bool `form:"excluded_geolocations_editable,omitempty" json:"excluded_geolocations_editable,omitempty" xml:"excluded_geolocations_editable,omitempty"`
+	// For each member whose *_editable is false, keyed by its name (communities,
+	// interests, geolocations, excluded_geolocations), why. Absent when every
+	// member is editable.
+	NotEditableReasons map[string]string `form:"not_editable_reasons,omitempty" json:"not_editable_reasons,omitempty" xml:"not_editable_reasons,omitempty"`
+}
+
 // KeywordActionResultResponseBody is used to define fields on response body
 // types.
 type KeywordActionResultResponseBody struct {
@@ -12517,16 +12568,20 @@ func NewGetCampaignTargetingLinkedinCampaignTargetingOK(body *GetCampaignTargeti
 		CampaignID:         *body.CampaignID,
 		PlatformCampaignID: *body.PlatformCampaignID,
 		Version:            *body.Version,
-		LocationFacet:      *body.LocationFacet,
+		LocationFacet:      body.LocationFacet,
 		CampaignLocale:     body.CampaignLocale,
 		Editable:           *body.Editable,
 		NotEditableReason:  body.NotEditableReason,
 	}
-	v.GeoTargets = make([]string, len(body.GeoTargets))
-	for i, val := range body.GeoTargets {
-		v.GeoTargets[i] = val
+	if body.GeoTargets != nil {
+		v.GeoTargets = make([]string, len(body.GeoTargets))
+		for i, val := range body.GeoTargets {
+			v.GeoTargets[i] = val
+		}
 	}
-	v.Targeting = unmarshalLinkedinTargetingReadResponseBodyToLfxv2campaignservicebriefsLinkedinTargetingRead(body.Targeting)
+	if body.Targeting != nil {
+		v.Targeting = unmarshalLinkedinTargetingReadResponseBodyToLfxv2campaignservicebriefsLinkedinTargetingRead(body.Targeting)
+	}
 	if body.InterfaceLocales != nil {
 		v.InterfaceLocales = make([]string, len(body.InterfaceLocales))
 		for i, val := range body.InterfaceLocales {
@@ -12538,6 +12593,9 @@ func NewGetCampaignTargetingLinkedinCampaignTargetingOK(body *GetCampaignTargeti
 		for i, val := range body.EmployerExclusions {
 			v.EmployerExclusions[i] = val
 		}
+	}
+	if body.RedditTargeting != nil {
+		v.RedditTargeting = unmarshalRedditTargetingReadResponseBodyToLfxv2campaignservicebriefsRedditTargetingRead(body.RedditTargeting)
 	}
 	v.Etag = etag
 
@@ -17027,15 +17085,6 @@ func ValidateGetCampaignTargetingResponseBody(body *GetCampaignTargetingResponse
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}
-	if body.GeoTargets == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
-	}
-	if body.LocationFacet == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("location_facet", "body"))
-	}
-	if body.Targeting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("targeting", "body"))
-	}
 	if body.Editable == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
 	}
@@ -17046,6 +17095,11 @@ func ValidateGetCampaignTargetingResponseBody(body *GetCampaignTargetingResponse
 	}
 	if body.Targeting != nil {
 		if err2 := validateLinkedinTargetingReadResponseBody(body.Targeting, "body.targeting"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RedditTargeting != nil {
+		if err2 := validateRedditTargetingReadResponseBody(body.RedditTargeting, "body.reddit_targeting"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -24386,6 +24440,78 @@ func ValidateLinkedinTargetingReadResponseBody(body *LinkedinTargetingReadRespon
 func validateLinkedinTargetingReadResponseBody(body *LinkedinTargetingReadResponseBody, path string) (err error) {
 	if body.Include == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("include", path))
+	}
+	return
+}
+
+// ValidateRedditTargetingReadResponseBody runs the validations defined on
+// reddit-targeting-read
+func ValidateRedditTargetingReadResponseBody(body *RedditTargetingReadResponseBody) (err error) {
+	if body.Communities == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("communities", "body"))
+	}
+	if body.Interests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("interests", "body"))
+	}
+	if body.Geolocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geolocations", "body"))
+	}
+	if body.ExcludedGeolocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geolocations", "body"))
+	}
+	if body.GeolocationsDiffer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geolocations_differ", "body"))
+	}
+	if body.ExcludedGeolocationsDiffer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geolocations_differ", "body"))
+	}
+	if body.CommunitiesEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("communities_editable", "body"))
+	}
+	if body.InterestsEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("interests_editable", "body"))
+	}
+	if body.GeolocationsEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geolocations_editable", "body"))
+	}
+	if body.ExcludedGeolocationsEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geolocations_editable", "body"))
+	}
+	return
+}
+
+// validateRedditTargetingReadResponseBody checks reddit-targeting-read and
+// reports errors using the path supplied by its caller
+func validateRedditTargetingReadResponseBody(body *RedditTargetingReadResponseBody, path string) (err error) {
+	if body.Communities == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("communities", path))
+	}
+	if body.Interests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("interests", path))
+	}
+	if body.Geolocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geolocations", path))
+	}
+	if body.ExcludedGeolocations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geolocations", path))
+	}
+	if body.GeolocationsDiffer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geolocations_differ", path))
+	}
+	if body.ExcludedGeolocationsDiffer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geolocations_differ", path))
+	}
+	if body.CommunitiesEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("communities_editable", path))
+	}
+	if body.InterestsEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("interests_editable", path))
+	}
+	if body.GeolocationsEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geolocations_editable", path))
+	}
+	if body.ExcludedGeolocationsEditable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geolocations_editable", path))
 	}
 	return
 }

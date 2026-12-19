@@ -2995,10 +2995,22 @@ Since #903 it also takes `reddit_targeting` for Reddit rows (`targetingPayloadSh
 `targeting` plus `geo_targets`, or `reddit_targeting`, never both; `reddit_targeting` on a non-Reddit
 row → 400), passed on as `TargetingChange.Reddit`; an adapter refusal carrying
 `TargetingUnwritableReason` is a 409 in the adapter's own words.
+Since #912 `GetCampaignTargeting` also reads Reddit rows: a readback with `Reddit` set renders through
+`redditTargetingReadbackResult` (`reddit_targeting` only, each member's `*_editable`; `editable` and
+its reason are the dispatcher's, true when any member is; the row-status check
+`rowTargetingNotEditable` makes every member not editable). A Reddit row skips the
+global_marketing_ops check, because `UpdateCampaignTargeting` applies none to `reddit_targeting` (its
+only check is `TargetingUpdateMarketingOpsInputs`, over LinkedIn's `targeting`).
+`geo_targets`, `location_facet` and `targeting` are optional in the schema since then, and a LinkedIn
+response is byte-identical (`TestGetCampaignTargeting_LinkedInResponseBytesUnchanged`).
+`targetingReadError` maps an adapter refusal carrying `TargetingRejectedReason` to 400 and
+`TargetingUnwritableReason` to 409 in the adapter's words, and a Reddit read failure to a 503 naming
+Reddit; LinkedIn's arms are unchanged.
 
 **Targeting readback (#851).** `BriefService.GetCampaignTargeting` (`brief_targeting.go`, backing
-`GET .../campaigns/{id}/targeting`) runs `requireGlobalMarketingOps` on every call before the row is
-loaded (403/503), then `Orchestrator.ReadCampaignTargeting` (optional `TargetingReader`,
+`GET .../campaigns/{id}/targeting`) loads the row, then runs `requireGlobalMarketingOps` (403/503) on
+every row whose platform is not Reddit (deny by default: LinkedIn and unsupported platforms alike),
+before anything resolves credentials or reads the platform, then `Orchestrator.ReadCampaignTargeting` (optional `TargetingReader`,
 `domain.ErrTargetingReadUnsupported` → 400, op `read_targeting`) and returns the readback with the row's
 version and ETag for the update's If-Match; a row the update refuses for its status (provisioning,
 needing reconciliation) is reported not editable. Errors map as `GetCampaignSettings`' do, plus
