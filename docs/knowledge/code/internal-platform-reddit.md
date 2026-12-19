@@ -1477,8 +1477,10 @@ of that day) and `ParseTimestamp` reads a start/end in the `+00:00`, `Z` or frac
 `start_time`, `end_time`; 404 → nil). `UpdateCampaignEndTime` and `UpdateAdGroupEndTime` PATCH
 `/campaigns/{id}` and `/ad_groups/{id}` with `{"data":{"end_time":...}}` only, after the ownership read
 (`verifyEntityAccount`). A 429 is retried (the PATCH converges), and any failure after a retried 429 is
-unconfirmed; a definite 400/422 is `ErrScheduleRefused`; a 2xx echo naming another entity, account or
-end instant is unconfirmed. UNVERIFIED: that Reddit's update endpoints accept `end_time` is inferred
+unconfirmed; a definite 400/422 is `ErrScheduleRefused`; a 2xx body `identityjson.Check` refuses (a
+duplicated `data`, `id` or `end_time` key, checked before the empty-data shortcut), or an echo naming
+another entity, account or end instant, or an explicit `null` or non-string `end_time` (an omitted one
+makes no claim), is unconfirmed. UNVERIFIED: that Reddit's update endpoints accept `end_time` is inferred
 from the create bodies; no live PATCH has run, so the dispatcher's gate is off by default.
 
 ## Community validation and interest resolution (`targeting_resolution.go`, #549 gaps 4 and 8)

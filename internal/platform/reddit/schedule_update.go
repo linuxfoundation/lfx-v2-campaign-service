@@ -4,6 +4,7 @@
 package reddit
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -150,9 +151,10 @@ func (c *Client) UpdateAdGroupEndTime(ctx context.Context, adGroupID string, end
 
 // entityScheduleWire is the part of a PATCH echo the end-time write checks.
 type entityScheduleWire struct {
-	ID          string  `json:"id"`
-	AdAccountID string  `json:"ad_account_id"`
-	EndTime     *string `json:"end_time"`
+	ID          string `json:"id"`
+	AdAccountID string `json:"ad_account_id"`
+	// EndTime stays raw so an omitted member (len 0) is told apart from an explicit null.
+	EndTime json.RawMessage `json:"end_time"`
 }
 
 // updateEntityEndTime is the end_time PATCH both entities share.
@@ -162,8 +164,8 @@ type entityScheduleWire struct {
 //   - A transport failure, 3xx, exhausted 429 or 5xx is UNCONFIRMED (IsOutcomeUnconfirmed), and so
 //     is ANY failure after a retried 429 (retriedUnconfirmedError): the 429'd attempt may have
 //     applied.
-//   - A 2xx echo naming another entity or account, or an end_time at another instant, is
-//     UNCONFIRMED. An echo that names none of them is accepted: the 2xx is the confirmation.
+//   - A 2xx body that declares a key twice, or an echo naming another entity or account, or an
+//     end_time at another instant or explicitly null, is UNCONFIRMED. An echo that names none of them is accepted: the 2xx is the confirmation.
 func (c *Client) updateEntityEndTime(ctx context.Context, path, entity, id string, end time.Time) error {
 	what := singularEntity(entity)
 	ts := toRedditTimestamp(end)
@@ -183,7 +185,16 @@ func (c *Client) updateEntityEndTime(ctx context.Context, path, entity, id strin
 		}
 		return fmt.Errorf("reddit: update %s %s end_time: %w", what, id, err)
 	}
-	if resp == nil || len(resp.Data) == 0 || string(resp.Data) == "null" {
+	if resp == nil {
+		return nil
+	}
+	// The RAW body, before the empty-data shortcut, as the ownership reads check it: a duplicated
+	// "data", id or end_time key would otherwise resolve last-wins and confirm a write the
+	// response contradicts.
+	if err := identityjson.Check(resp.raw); err != nil {
+		return &transportError{Method: http.MethodPatch, Path: what + " end time", Err: fmt.Errorf("end time update response for %s %s: %w", what, id, err)}
+	}
+	if len(resp.Data) == 0 || string(resp.Data) == "null" {
 		return nil
 	}
 	var echo entityScheduleWire
@@ -196,8 +207,13 @@ func (c *Client) updateEntityEndTime(ctx context.Context, path, entity, id strin
 	if got := strings.TrimSpace(echo.AdAccountID); got != "" && got != strings.TrimSpace(c.account.AccountID) {
 		return &transportError{Method: http.MethodPatch, Path: what + " end time", Err: fmt.Errorf("end time update for %s %s was acknowledged under another ad account", what, id)}
 	}
-	if echo.EndTime != nil {
-		if got, ok := ParseTimestamp(*echo.EndTime); !ok || !got.Equal(end) {
+	// Omitted is no claim; an explicit null (or any non-string) contradicts the end just sent.
+	if raw := bytes.TrimSpace(echo.EndTime); len(raw) > 0 {
+		var endTime string
+		if string(raw) == "null" || raw[0] != '"' || json.Unmarshal(raw, &endTime) != nil {
+			return &transportError{Method: http.MethodPatch, Path: what + " end time", Err: fmt.Errorf("end time update for %s %s was acknowledged with an end_time other than the one sent", what, id)}
+		}
+		if got, ok := ParseTimestamp(endTime); !ok || !got.Equal(end) {
 			return &transportError{Method: http.MethodPatch, Path: what + " end time", Err: fmt.Errorf("end time update for %s %s was acknowledged with an end_time other than the one sent", what, id)}
 		}
 	}

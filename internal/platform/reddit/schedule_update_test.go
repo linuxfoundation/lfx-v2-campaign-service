@@ -110,6 +110,11 @@ func TestUpdateEndTime_Outcomes(t *testing.T) {
 		{"5xx", http.StatusBadGateway, `{}`, false, true},
 		{"echo with another end", http.StatusOK, `{"data":{"end_time":"2027-04-01T00:00:00+00:00"}}`, false, true},
 		{"echo with an unreadable end", http.StatusOK, `{"data":{"end_time":"soon"}}`, false, true},
+		{"echo with an explicit null end", http.StatusOK, `{"data":{"end_time":null}}`, false, true},
+		{"echo with a non-string end", http.StatusOK, `{"data":{"end_time":1806451200}}`, false, true},
+		{"duplicated end_time key", http.StatusOK, `{"data":{"end_time":"2027-04-01T00:00:00+00:00","end_time":"2027-03-31T00:00:00+00:00"}}`, false, true},
+		{"duplicated data envelope", http.StatusOK, `{"data":{"id":"t5_other"},"data":{}}`, false, true},
+		{"duplicated id key", http.StatusOK, `{"data":{"id":"t5_other","id":"t5_ag"}}`, false, true},
 		{"echo for another ad group", http.StatusOK, `{"data":{"id":"t5_other"}}`, false, true},
 		{"echo under another account", http.StatusOK, `{"data":{"ad_account_id":"t2_other"}}`, false, true},
 	} {
@@ -123,6 +128,14 @@ func TestUpdateEndTime_Outcomes(t *testing.T) {
 				t.Fatalf("refused=%v unconfirmed=%v: %v", errors.Is(err, ErrScheduleRefused), IsOutcomeUnconfirmed(err), err)
 			}
 		})
+	}
+}
+
+// An echo that omits end_time makes no claim about it: the 2xx is the confirmation.
+func TestUpdateEndTime_OmittedEndInTheEchoIsAccepted(t *testing.T) {
+	c, _ := budgetWriteTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","ad_account_id":"t2_test"}}`)
+	if err := c.UpdateAdGroupEndTime(context.Background(), "t5_ag", scheduleTestEnd); err != nil {
+		t.Fatalf("write: %v", err)
 	}
 }
 

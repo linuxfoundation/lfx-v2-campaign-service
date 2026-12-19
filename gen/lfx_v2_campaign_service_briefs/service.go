@@ -797,9 +797,12 @@ type Service interface {
 	// LIFETIME_SPEND budget the longer flight puts under Reddit's $5-a-day
 	// minimum, or Reddit's definite refusal of the first write. 409: no recorded
 	// ad group (adopted), ARCHIVED or DELETED, ended, campaign budget optimization
-	// off or unreported, Reddit omits the status or start, or an ad group that is
-	// gone or not reported under this campaign. 503: a write unconfirmed, or any
-	// failure after a write was applied (partially applied; verify before
+	// off or unreported, Reddit omits the status or start, an ad group that is
+	// gone or not reported under this campaign, or, for a longer flight, a budget
+	// type that is unreported or not LIFETIME_SPEND/DAILY_SPEND or a lifetime
+	// budget that is unreported or not positive. 503: a write unconfirmed, a 2xx
+	// response that declares a key twice or echoes an explicitly null end_time, or
+	// any failure after a write was applied (partially applied; verify before
 	// retrying). An end every entity already has is recorded without a write. The
 	// rest of this description is LinkedIn's. A MUTATION on a live paid campaign
 	// with update-campaign-bid's ONE-WAY invariant: nothing is recorded before

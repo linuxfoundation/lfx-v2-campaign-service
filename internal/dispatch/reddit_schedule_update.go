@@ -57,7 +57,8 @@ type redditScheduleEntity struct {
 //   - the new end in the future and after the campaign's start (400);
 //   - a LIFETIME_SPEND budget the LONGER flight would put under Reddit's $5-a-day floor (400,
 //     budget_floor.go, measured start_time to end_time as at create); a shorter flight is never
-//     held to it.
+//     held to it. For a LONGER flight, a goal_type that is unreported or neither LIFETIME_SPEND
+//     nor DAILY_SPEND, or a lifetime goal_value that is unreported or not positive, is a 409.
 //
 // An end every entity already has is recorded without a write and without the status, ended and
 // date rules, so a retry after a confirmed change whose row update failed reconciles.
@@ -254,15 +255,36 @@ func redditScheduleGuards(current *reddit.CampaignSettings, campaignID string, c
 		return redditScheduleRefused("the campaign's budget is not held on the campaign (campaign budget optimization is off or unreported), so the daily minimum for a longer flight cannot be checked; change the end date in Reddit Ads Manager",
 			fmt.Errorf("campaign %s CBO not on", campaignID), domain.ErrScheduleUnwritable)
 	}
+	// A LONGER flight must clear the $5-a-day floor, so its budget must be legible: an unreported or
+	// unknown goal_type, or a lifetime budget that is unreported or not positive, is refused before
+	// any write, as WriteBudget refuses a shape it has no mapping for. A shorter flight is never held
+	// to the floor, so it is not refused for these.
 	longer := campaignEnd != nil && newEnd.After(*campaignEnd)
-	if longer && current.GoalType != nil && strings.TrimSpace(*current.GoalType) == reddit.GoalTypeLifetimeSpend {
-		if current.GoalValueMicros == nil {
-			return redditScheduleRefused("Reddit did not report the campaign's lifetime budget, so the daily minimum for the longer flight cannot be checked; change the end date in Reddit Ads Manager",
-				fmt.Errorf("campaign %s reported no goal_value", campaignID), domain.ErrScheduleUnwritable)
-		}
-		if ferr := reddit.ValidateBudgetFloor(float64(*current.GoalValueMicros)/1_000_000, reddit.GoalTypeLifetimeSpend, start, newEnd); ferr != nil {
-			return redditScheduleRefused(ferr.Error(), ferr, domain.ErrScheduleRejected)
-		}
+	if !longer {
+		return nil
+	}
+	goalType := ""
+	if current.GoalType != nil {
+		goalType = strings.TrimSpace(*current.GoalType)
+	}
+	switch goalType {
+	case reddit.GoalTypeDailySpend:
+		return nil
+	case reddit.GoalTypeLifetimeSpend:
+	default:
+		return redditScheduleRefused("Reddit did not report a budget type this service recognizes, so the daily minimum for the longer flight cannot be checked; change the end date in Reddit Ads Manager",
+			fmt.Errorf("campaign %s reported goal_type %q", campaignID, goalType), domain.ErrScheduleUnwritable)
+	}
+	if current.GoalValueMicros == nil {
+		return redditScheduleRefused("Reddit did not report the campaign's lifetime budget, so the daily minimum for the longer flight cannot be checked; change the end date in Reddit Ads Manager",
+			fmt.Errorf("campaign %s reported no goal_value", campaignID), domain.ErrScheduleUnwritable)
+	}
+	if *current.GoalValueMicros <= 0 {
+		return redditScheduleRefused("Reddit reported a lifetime budget that is not positive, so the daily minimum for the longer flight cannot be checked; change the end date in Reddit Ads Manager",
+			fmt.Errorf("campaign %s reported a non-positive goal_value", campaignID), domain.ErrScheduleUnwritable)
+	}
+	if ferr := reddit.ValidateBudgetFloor(float64(*current.GoalValueMicros)/1_000_000, reddit.GoalTypeLifetimeSpend, start, newEnd); ferr != nil {
+		return redditScheduleRefused(ferr.Error(), ferr, domain.ErrScheduleRejected)
 	}
 	return nil
 }

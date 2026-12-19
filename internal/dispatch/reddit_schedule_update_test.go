@@ -202,6 +202,11 @@ func TestReddit_WriteSchedule_RefusalsBeforeAnyWrite(t *testing.T) {
 		{"past", redditSchedGets(redditSchedCampaign(nil)), redditSplitScheduleRow, "2027-01-10", domain.ErrScheduleRejected},
 		{"not after the start", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["start_time"] = "2027-04-01T00:00:00+00:00" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleRejected},
 		{"lifetime under $5 a day for the longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["goal_value"] = 300_000_000 })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleRejected},
+		{"goal_type unreported for a longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["goal_value"] = 300_000_000; delete(c, "goal_type") })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"unknown goal_type for a longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["goal_type"] = "WEEKLY_SPEND" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"zero lifetime budget for a longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["goal_value"] = 0 })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"negative lifetime budget for a longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["goal_value"] = -1_000_000 })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"lifetime budget unreported for a longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { delete(c, "goal_value") })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"archived", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["configured_status"] = "ARCHIVED" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"status unreported", redditSchedGets(redditSchedCampaign(func(c map[string]any) { delete(c, "configured_status") })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"ended", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["end_time"] = "2027-01-10T00:00:00+00:00" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
@@ -236,11 +241,13 @@ func TestReddit_WriteSchedule_RefusalsBeforeAnyWrite(t *testing.T) {
 	}
 }
 
-// A shorter flight is never held to the floor: a campaign already under it can still be shortened.
+// A shorter flight is never held to the floor, so neither an unreported goal_type nor a
+// non-positive budget refuses it: a campaign already under the floor can still be shortened.
 func TestReddit_WriteSchedule_ShorterFlightSkipsTheFloor(t *testing.T) {
 	gets := redditSchedGets(redditSchedCampaign(func(c map[string]any) {
 		c["end_time"] = "2027-06-01T00:00:00+00:00"
-		c["goal_value"] = 10_000_000
+		c["goal_value"] = 0
+		delete(c, "goal_type")
 	}))
 	s := newRedditScheduleStub(t, gets, nil)
 	if err := writeRedditSchedule(s, redditSplitScheduleRow(), "2027-03-31"); err != nil {

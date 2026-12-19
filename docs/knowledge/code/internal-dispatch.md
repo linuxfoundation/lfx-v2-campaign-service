@@ -6390,8 +6390,9 @@ an adopted row records none → 409), addressable ids, and a calendar `end_date`
 (`GetCampaignSettings`) and EVERY recorded ad group (`GetAdGroupSchedule`, each reported under this
 campaign). An end every entity already has is recorded with no write (retry reconciles). Otherwise
 `redditScheduleGuards`: status reported and not ARCHIVED/DELETED, not ended, the end in the future and
-after the start (400), CBO on, and for LIFETIME_SPEND a longer flight held to `ValidateBudgetFloor`'s
-$5 a day (400). A later end PATCHes the campaign then each ad group, an earlier end the ad groups
+after the start (400), CBO on, and for a longer flight a recognized `goal_type` (unreported or other
+than LIFETIME_SPEND/DAILY_SPEND → 409) and, for LIFETIME_SPEND, a reported positive `goal_value` (else
+409) held to `ValidateBudgetFloor`'s $5 a day (400); a shorter flight skips the budget checks. A later end PATCHes the campaign then each ad group, an earlier end the ad groups
 first; entities already at the end are skipped. The first write's failure is classified (unconfirmed
 503, `reddit.ErrScheduleRefused` → 400, else 503 not modified); any failure after a write applied is
 `unconfirmedScheduleWriteError` ("partially applied"). On success `recordRedditEndDate` sets
