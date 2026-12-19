@@ -240,11 +240,14 @@ func refuseNullCounts(body []byte) error {
 		return nil
 	}
 	for i, el := range parsed.Elements {
-		// Keys are matched case-insensitively, as encoding/json matches the decoder's struct fields.
+		// Keys are matched with strings.EqualFold (Unicode case folding, so "clickſ" is clicks too),
+		// as encoding/json matches the decoder's struct fields.
+		// The canonical name is reported, never the upstream key.
 		for key, v := range el {
-			k := strings.ToLower(key)
-			if (k == "impressions" || k == "clicks") && bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
-				return fmt.Errorf("%w: element %d reports a null %s", ErrCreativePerformanceUntrusted, i, k)
+			for _, name := range []string{"impressions", "clicks"} {
+				if strings.EqualFold(key, name) && bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
+					return fmt.Errorf("%w: element %d reports a null %s", ErrCreativePerformanceUntrusted, i, name)
+				}
 			}
 		}
 	}
