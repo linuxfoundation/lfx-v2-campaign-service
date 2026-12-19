@@ -4313,6 +4313,19 @@ displayOptimizedTargeting?:     — OPTIONAL, DISPLAY ONLY (#830). true sends
                                   anything is created; false is accepted anywhere. A value that is
                                   not a JSON boolean fails the config decode, before anything is
                                   created. No deployment flag.
+frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918). At most `impressions` ads
+  {impressions: number,           of this campaign shown to one user per `timeUnit`, sent as the
+   timeUnit: "day"|"week"|        campaign's `frequencyCaps`: one entry keyed level `CAMPAIGN`,
+     "month"}                     eventType `IMPRESSION`, timeLength 1. `impressions` is 1 to 1000;
+                                  `timeUnit` is exactly `day`, `week` or `month`. A step names the
+                                  cap. Omitted sends no field, as before. REFUSED before any request
+                                  on every other `channel` (Demand Gen waits on a validateOnly
+                                  probe: Google's API docs don't document it there), out of range,
+                                  or with another unit. A Display resume (#839) with a cap reads the
+                                  campaign's `frequency_caps` and is refused unless they are this
+                                  cap. REFUSED before any request, `{}` included and on any
+                                  channel, unless the deployment sets
+                                  GOOGLE_ADS_FREQUENCY_CAP_ENABLED to exactly `"true"`.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each
   {adImages?: ImageRef[],         linked to the CAMPAIGN. SEARCH ONLY, and REFUSED on every other
    landscapeAdImages?:            `channel` before any request (the other channels carry their own

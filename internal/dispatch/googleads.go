@@ -751,6 +751,12 @@ type googleAdsConfig struct {
 	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
 	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
 	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
+	// FrequencyCap caps how often one user sees the campaign's ads (G13): {impressions,
+	// timeUnit} with timeUnit day, week or month. DISPLAY ONLY. Any frequencyCap object at all is
+	// refused unless GOOGLE_ADS_FREQUENCY_CAP_ENABLED is "true" (googleAdsFrequencyCapEnabled);
+	// the range, unit and channel refusals are the client's preflight's
+	// (googleads.validateFrequencyCap).
+	FrequencyCap *googleAdsFrequencyCapConfig `json:"frequencyCap"`
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the campaign. SEARCH ONLY, refused on every other channel. Its two image
 	// lists take the same ImageRef entries as the creatives above, so they are resolved,
@@ -1006,6 +1012,29 @@ func googleAdsDemographicTargetingEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDemographicTargetingEnabled) == "true"
 }
 
+// googleAdsFrequencyCapEnabled reports whether this deployment opted in to
+// googleAdsConfig.frequencyCap (G13). Read per call, like the gates above, and like
+// googleAdsDemographicTargetingEnabled it names no account resource: it keeps a request shape
+// no live create has exercised off the shared account until an operator turns it on in
+// lfx-v2-argocd. See constants.EnvGoogleAdsFrequencyCapEnabled.
+func googleAdsFrequencyCapEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsFrequencyCapEnabled) == "true"
+}
+
+// googleAdsFrequencyCapConfig is googleAdsConfig.frequencyCap on the wire (G13).
+type googleAdsFrequencyCapConfig struct {
+	Impressions int    `json:"impressions"`
+	TimeUnit    string `json:"timeUnit"`
+}
+
+// googleAdsFrequencyCap maps the wire cap to the client's; nil stays nil (no cap).
+func googleAdsFrequencyCap(f *googleAdsFrequencyCapConfig) *googleads.FrequencyCap {
+	if f == nil {
+		return nil
+	}
+	return &googleads.FrequencyCap{Impressions: f.Impressions, TimeUnit: f.TimeUnit}
+}
+
 // googleAdsInputDisabled is the refusal for an input a deployment gate keeps off: not-created,
 // so the claim is released, and a domain.PreflightRefusal, so the asynchronous create job
 // copies the sentence verbatim instead of reporting a generic failure. The sentence is
@@ -1218,6 +1247,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled(strings.Join(set, " and ")+verb,
 			constants.EnvGoogleAdsDemandGenAudienceEnabled, strings.Join(set, " and "))
 	}
+	// The frequency cap (G13), on the same terms: any frequencyCap object at all, `{}` included
+	// and on any channel, so the refusal never depends on the client's validation.
+	if cfg.FrequencyCap != nil && !googleAdsFrequencyCapEnabled() {
+		return nil, googleAdsInputDisabled("frequencyCap is",
+			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
 		return nil, notCreated(err)
@@ -1344,6 +1379,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// always "" with the flag off.
 		DisplayResumeOnly:               googleAdsDisplayResumeOnly(ctx, displayResume),
 		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
+		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
+		// are the client's preflight's (validateFrequencyCap).
+		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,

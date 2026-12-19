@@ -80,6 +80,8 @@ type resumeAccount struct {
 	geoTargetType string
 	// startDateTime and endDateTime are the campaign's flight, "" for none.
 	startDateTime, endDateTime string
+	// frequencyCaps is the campaign's frequencyCaps as JSON, "" for none (G13).
+	frequencyCaps string
 	// sharedBudget marks the budget explicitly shared.
 	sharedBudget bool
 	// amountMicros is the budget's daily amount.
@@ -234,6 +236,10 @@ func stuckAccount(t *testing.T, in func(string) CampaignInput) *resumeAccount {
 	}
 	acct.startDateTime, _ = sent["campaigns"][0]["startDateTime"].(string)
 	acct.endDateTime, _ = sent["campaigns"][0]["endDateTime"].(string)
+	if fc, ok := sent["campaigns"][0]["frequencyCaps"]; ok {
+		b, _ := json.Marshal(fc)
+		acct.frequencyCaps = string(b)
+	}
 	if gt, ok := sent["campaigns"][0]["geoTargetTypeSetting"].(map[string]any); ok {
 		acct.geoTargetType, _ = gt["positiveGeoTargetType"].(string)
 	}
@@ -384,6 +390,12 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 			rows(w, nil)
 		case strings.Contains(q.Query, campaignByNameQueryMarker):
 			rows(w, []string{string(lookupRow(cid, acct.lookupName, StatusPaused))})
+		case strings.Contains(q.Query, "campaign.frequency_caps FROM campaign WHERE campaign.id = "+cid):
+			caps := ""
+			if acct.frequencyCaps != "" {
+				caps = `,"frequencyCaps":` + acct.frequencyCaps
+			}
+			rows(w, []string{`{"campaign":{"resourceName":"customers/1234567890/campaigns/` + cid + `","id":"` + cid + `"` + caps + `}}`})
 		case strings.Contains(q.Query, "FROM campaign WHERE campaign.id = "+cid):
 			s.mu.Lock()
 			s.settingsReads++

@@ -825,6 +825,16 @@ openssl rand -base64 32
   Only the exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_RESUME_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
+  `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`
+  or `month`), sent as the Display campaign's `frequencyCaps` (one
+  `CAMPAIGN`-level `IMPRESSION` entry). Display only; refused on every other
+  channel, Demand Gen included until a validateOnly probe shows Google takes
+  it there. While off, a create carrying the field is refused before anything
+  is sent. Only the exact value `true` enables it. The chart sets it to
+  `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
