@@ -850,10 +850,12 @@ type Service interface {
 	// created under, records no ad group (adopted) or a campaign or ad group id
 	// that cannot address a Reddit request; another ad account than the
 	// connection's; an ad group gone, reported under another campaign or account,
-	// or with a targeting that cannot be read. 404 when Reddit holds no such
-	// campaign. 503 when Reddit could not be read. An ARCHIVED or DELETED
-	// campaign, or one whose status Reddit omits, is answered with every member
-	// not editable.
+	// or with a targeting that cannot be read; the connection has no ad account
+	// selected or is not usable. 404 when Reddit holds no such campaign, or the
+	// project has no Reddit connection. 500 when the LF system connection is
+	// missing or unusable or credentials cannot be decrypted. 503 when Reddit
+	// could not be read. An ARCHIVED or DELETED campaign, or one whose status
+	// Reddit omits, is answered with every member not editable.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
 	// brief row L20; #903, Reddit), then record it on the row (end_date and the
