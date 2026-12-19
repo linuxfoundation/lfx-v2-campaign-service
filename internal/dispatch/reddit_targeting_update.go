@@ -52,6 +52,10 @@ func (e *unwritableTargetingError) Unwrap() error { return e.err }
 // TargetingUnwritableReason returns the client-safe explanation of the refusal.
 func (e *unwritableTargetingError) TargetingUnwritableReason() string { return e.reason }
 
+// redditTargetingUnknownStatus is the refusal (and the read's not-editable reason) for a campaign
+// whose configured_status is blank or not one this service recognises (#910).
+const redditTargetingUnknownStatus = "Reddit reported a campaign status this service does not recognise, so whether the campaign is live cannot be established; change the targeting in Reddit Ads Manager"
+
 func redditTargetingUnwritable(reason string, cause error) error {
 	return redditTargetingUnwritableOp(opRedditTargetingUpdate, reason, cause)
 }
@@ -146,10 +150,18 @@ func (d *RedditDispatcher) WriteTargeting(ctx context.Context, projectID string,
 		return redditTargetingUnwritable("Reddit did not report the campaign's status; change the targeting in Reddit Ads Manager",
 			fmt.Errorf("campaign %s reported no configured_status", campaignID))
 	}
-	switch strings.ToUpper(strings.TrimSpace(*current.ConfiguredStatus)) {
+	// Closed, as the campaign lookup's and the end-date lever's status switches are (#910): only
+	// ACTIVE and PAUSED are writable; ARCHIVED and DELETED are refused with their own sentence,
+	// and a blank or unrecognised status is refused too, because whether the campaign is live
+	// cannot be established.
+	switch *current.ConfiguredStatus {
+	case reddit.StatusActive, reddit.StatusPaused:
 	case reddit.StatusArchived, reddit.StatusDeleted:
 		return redditTargetingUnwritable("the campaign is archived or deleted on Reddit, so its targeting cannot be changed",
 			fmt.Errorf("campaign %s is %s", campaignID, *current.ConfiguredStatus))
+	default:
+		return redditTargetingUnwritable(redditTargetingUnknownStatus,
+			fmt.Errorf("campaign %s reported configured_status %q", campaignID, *current.ConfiguredStatus))
 	}
 
 	// Values Reddit must confirm it offers, as at create; read-only, so a failure is definite.

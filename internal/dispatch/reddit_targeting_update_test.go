@@ -334,6 +334,8 @@ func TestReddit_WriteTargeting_RefusesOnWhatRedditReports(t *testing.T) {
 	}{
 		{"archived", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":"ARCHIVED"}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"status unreported", `{"data":{"id":"t3_c","ad_account_id":"t2_acct"}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
+		{"status blank", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":""}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
+		{"status unrecognised", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":"active"}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"ad group gone", rtuCampaignActive, kwtReply{http.StatusNotFound, `{}`}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"ad group under another campaign", rtuCampaignActive, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_other", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"communities on an ad group with none", rtuCampaignActive, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", rtuTargeting(`"geolocations":["US"]`))}, &model.RedditTargetingChange{Communities: []string{"golang"}}, domain.ErrTargetingUnwritable},

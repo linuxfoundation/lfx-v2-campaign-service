@@ -6381,8 +6381,9 @@ ad group (`redditAdGroups`; none → 409, adopted), addressable ids. Communities
 subreddit ad group of a split create (#804) or an untyped single ad group (`redditAudienceAdGroups`;
 none → 409); geolocations and exclusions to every recorded ad group. Campaign-state refusals are
 `unwritableTargetingError` (409 with a service-authored reason, so the service never answers with
-LinkedIn's wording). It reads the campaign (`GetCampaignSettings`: absent → 404, status unreported or
-ARCHIVED/DELETED → 409), resolves communities and interests behind `REDDIT_TARGETING_RESOLUTION_ENABLED`
+LinkedIn's wording). It reads the campaign (`GetCampaignSettings`: absent → 404; the status switch is closed, as the
+campaign lookup's and the end-date lever's are, #910: only exactly ACTIVE or PAUSED goes through, and
+ARCHIVED/DELETED, unreported, blank or unrecognised → 409), resolves communities and interests behind `REDDIT_TARGETING_RESOLUTION_ENABLED`
 and validates sub-country ids (`ValidateGeolocations`) as at create (a value Reddit does not offer →
 400; `redditTargetingFieldNames` renames the refusal's create-path field — `redditConfig.subreddits`,
 `interests`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets` — to the PATCH body's
@@ -6416,7 +6417,8 @@ group, with `GeolocationsDiffer`/`ExcludedGeolocationsDiffer` when the ad groups
 unchanged to its reason (`redditTargetingNotEditable`): no audience ad group, an audience ad group
 with no community, a community also in `excluded_communities`, `NormalizeTargetingUpdate` or the
 create gates (`redditTargetingUpdateGates`), or `reddit.CheckGeoPair` against each ad group's other
-geography member; an ARCHIVED/DELETED or status-less campaign makes every member not editable.
+geography member; any campaign status but exactly ACTIVE or PAUSED (ARCHIVED, DELETED, omitted,
+blank or unrecognised, #910) makes every member not editable, with the update's reason.
 `Editable` is true when any member is.
 
 **LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes

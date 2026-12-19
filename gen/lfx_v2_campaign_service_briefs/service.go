@@ -793,18 +793,19 @@ type Service interface {
 	// campaign or ad group id that cannot address a Reddit request; the campaign
 	// was created under, or Reddit reports it under, another ad account than the
 	// project's connection; the connection has no ad account selected or is not
-	// usable; ARCHIVED/DELETED or status unreported; an ad group gone, under
-	// another campaign or account, or with a targeting that cannot be read;
-	// communities or interests with no subreddit ad group, or communities for a
-	// single ad group that targets none; another targeting write on the ad group
-	// in progress. An empty interests or excluded_geolocations clears it; the
-	// generated Go client sends it as [] and an omitted (nil) one as null, which
-	// is read as absent. 503: a write unconfirmed, or any failure after a write
-	// was applied (partially applied; verify in Reddit Ads Manager before
-	// retrying). Values every ad group already holds are recorded without a write.
-	// On success the row's config snapshot records them in redditConfig's keys
-	// (subreddits, interests, geoTargets and subCountryGeoTargets,
-	// excludedGeoTargets and excludedSubCountryGeoTargets).
+	// usable; a campaign status other than exactly ACTIVE or PAUSED (ARCHIVED,
+	// DELETED, unreported, blank or unrecognised); an ad group gone, under another
+	// campaign or account, or with a targeting that cannot be read; communities or
+	// interests with no subreddit ad group, or communities for a single ad group
+	// that targets none; another targeting write on the ad group in progress. An
+	// empty interests or excluded_geolocations clears it; the generated Go client
+	// sends it as [] and an omitted (nil) one as null, which is read as absent.
+	// 503: a write unconfirmed, or any failure after a write was applied
+	// (partially applied; verify in Reddit Ads Manager before retrying). Values
+	// every ad group already holds are recorded without a write. On success the
+	// row's config snapshot records them in redditConfig's keys (subreddits,
+	// interests, geoTargets and subCountryGeoTargets, excludedGeoTargets and
+	// excludedSubCountryGeoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -856,9 +857,10 @@ type Service interface {
 	// targeting that cannot be read; the connection has no ad account selected or
 	// is not usable. 404 when Reddit holds no such campaign, or the project has no
 	// Reddit connection. 500 when the LF system connection is missing or unusable
-	// or credentials cannot be decrypted. 503 when Reddit could not be read. An
-	// ARCHIVED or DELETED campaign, or one whose status Reddit omits, is answered
-	// with every member not editable.
+	// or credentials cannot be decrypted. 503 when Reddit could not be read. A
+	// campaign whose status is anything but exactly ACTIVE or PAUSED (ARCHIVED,
+	// DELETED, omitted, blank or unrecognised) is answered with every member not
+	// editable.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
 	// brief row L20; #903, Reddit), then record it on the row (end_date and the
@@ -1301,16 +1303,18 @@ type Service interface {
 	// Otherwise the campaign must not be recorded as created under another ad
 	// account than the connection's (409), and each entity is read with the
 	// top-level GET /ad_groups/{id} or /ads/{id}, at most 24 (`truncated` reports
-	// a malformed row recording more). One entity never fails the read: one Reddit
-	// cannot answer for is listed with `read_state` unknown and a `reason`, and
-	// one Reddit reports under another ad account, another campaign or (for an ad)
-	// another ad group than the row records is listed with `read_state` conflict
-	// and nothing Reddit reported about it. The ETag header is the campaign row's
-	// version that `deliberately_paused` was read from: pass it as If-Match to the
-	// levers. No Reddit connection is 404; an unusable connection or one with no
-	// ad account is 409; a problem with the LF system connection,
-	// stored-credential decryption or this service itself is 500. **404 also when
-	// the campaign row does not exist.**
+	// a malformed row recording more). One entity never fails the read (only a
+	// connection whose stored ad account id cannot address a Reddit request
+	// refuses the whole list: 409 for a project connection, 500 for the LF system
+	// connection): one Reddit cannot answer for is listed with `read_state`
+	// unknown and a `reason`, and one Reddit reports under another ad account,
+	// another campaign or (for an ad) another ad group than the row records is
+	// listed with `read_state` conflict and nothing Reddit reported about it. The
+	// ETag header is the campaign row's version that `deliberately_paused` was
+	// read from: pass it as If-Match to the levers. No Reddit connection is 404;
+	// an unusable connection or one with no ad account is 409; a problem with the
+	// LF system connection, stored-credential decryption or this service itself is
+	// 500. **404 also when the campaign row does not exist.**
 	ListRedditCampaignEntities(context.Context, *ListRedditCampaignEntitiesPayload) (res *RedditCampaignEntities, err error)
 	// Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit
 	// counterpart of toggle-meta-ad-set-status. Refused with 400 before anything

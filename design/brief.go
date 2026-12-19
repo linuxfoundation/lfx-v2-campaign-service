@@ -3967,7 +3967,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"guards both platforms share); the row does not record the ad account it was created under (re-dispatch first), records no ad group " +
 			"(adopted), or records a campaign or ad group id that cannot address a Reddit request; the campaign was created " +
 			"under, or Reddit reports it under, another ad account than the project's connection; the connection has no ad " +
-			"account selected or is not usable; ARCHIVED/DELETED or status unreported; an ad group gone, under another " +
+			"account selected or is not usable; a campaign status other than exactly ACTIVE or PAUSED (ARCHIVED, DELETED, " +
+			"unreported, blank or unrecognised); an ad group gone, under another " +
 			"campaign or account, or with a targeting that cannot be read; communities or interests with no subreddit ad " +
 			"group, or communities for a single ad group that targets none; another targeting write on the ad group in " +
 			"progress. An empty interests or excluded_geolocations clears it; the generated Go client sends it as [] and an " +
@@ -4070,8 +4071,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"connection's; an ad group gone, reported under another campaign or account, or with a targeting that cannot be " +
 			"read; the connection has no ad account selected or is not usable. 404 when Reddit holds no such campaign, or " +
 			"the project has no Reddit connection. 500 when the LF system connection is missing or unusable or credentials " +
-			"cannot be decrypted. 503 when Reddit could not be read. An ARCHIVED or DELETED " +
-			"campaign, or one whose status Reddit omits, is answered with every member not editable.")
+			"cannot be decrypted. 503 when Reddit could not be read. A campaign whose status is anything but exactly " +
+			"ACTIVE or PAUSED (ARCHIVED, DELETED, omitted, blank or unrecognised) is answered with every member not editable.")
 		Payload(func() {
 			bearerToken()
 			// Slug-only, like update-campaign-targeting: the global_marketing_ops check is keyed by it.
@@ -4650,7 +4651,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("List the ad groups and ads this service RECORDED for a Reddit campaign when it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status and toggle-reddit-ad-status accept — each with its live configured_status and whether the campaign row holds a deliberate pause of it. STRICTLY READ-ONLY: Reddit is only read and nothing is written. " +
 			"Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly \"true\", the levers' flag. Any platform but Reddit is 400. A campaign with no platform campaign id, or whose stored Reddit campaign id is not valid, is 409. " +
 			"A campaign that records none — an ADOPTED campaign — is 200 with an empty `entities` and a `reason`, and Reddit is not contacted. Otherwise the campaign must not be recorded as created under another ad account than the connection's (409), and each entity is read with the top-level GET /ad_groups/{id} or /ads/{id}, at most 24 (`truncated` reports a malformed row recording more). " +
-			"One entity never fails the read: one Reddit cannot answer for is listed with `read_state` unknown and a `reason`, and one Reddit reports under another ad account, another campaign or (for an ad) another ad group than the row records is listed with `read_state` conflict and nothing Reddit reported about it. " +
+			"One entity never fails the read (only a connection whose stored ad account id cannot address a Reddit request refuses the whole list: 409 for a project connection, 500 for the LF system connection): one Reddit cannot answer for is listed with `read_state` unknown and a `reason`, and one Reddit reports under another ad account, another campaign or (for an ad) another ad group than the row records is listed with `read_state` conflict and nothing Reddit reported about it. " +
 			"The ETag header is the campaign row's version that `deliberately_paused` was read from: pass it as If-Match to the levers. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. **404 also when the campaign row does not exist.**")
 		Payload(func() {
 			bearerToken()

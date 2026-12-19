@@ -7,11 +7,18 @@ stays behind its flag; none of these changes what a confirmed write sends.
   ACTIVE and PAUSED are written; ARCHIVED, DELETED, a blank or an unrecognised status is a 409, as
   the campaign lookup's switch is. An end Reddit already holds everywhere is still recorded with no
   write before this rule runs.
+- **Targeting update and readback (#909, #914).** `WriteTargeting`'s `configured_status` switch is
+  closed the same way, with no case folding or trimming: ACTIVE and PAUSED go through; ARCHIVED and
+  DELETED keep their sentence; a blank or unrecognised status is a 409
+  (`redditTargetingUnknownStatus`). `ReadTargeting` follows it, so such a campaign answers every
+  member not editable with that reason.
 - **Per-entity pause and the reads that share it (#908, #913).** A connection account id that cannot
   address a Reddit request (`reddit.ErrInvalidAccountID`) is `ErrConnectionNotUsable` +
   `ErrProviderConfigInvalid` (409, system-scoped), not a 503, on `ToggleRedditEntityStatus`, on the
   held-entity read before a campaign resume (which now wraps the read error with `%w`), and on
-  `list-reddit-campaign-entities` (the whole read, since every entity would fail the same way).
+  `list-reddit-campaign-entities` (the whole read, since every entity would fail the same way: 409
+  for a project connection, 500 for the LF system connection; its design text and api-catalog row
+  now say so).
 - **Held entity under another campaign (#908).** The campaign-resume 409 now advises recreating the
   campaign: the entity's own status endpoint refuses it for the same reason, so it cannot clear the
   record. Design text updated to match.
