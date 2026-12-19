@@ -42,10 +42,13 @@ func adPauseRecord(adID string, paused bool) metaPauseRecord {
 }
 
 // metaLeverNoun names the object a lever addresses in its fixed client messages: one ("ad set",
-// "ad") and the read that lists them (many: "ad sets", "ads").
-type metaLeverNoun struct{ one, many string }
+// "ad"), the read that lists them (many: "ad sets", "ads") and the platform that holds them
+// ("Meta"; "Reddit" for the cs#900 levers, which share this record machinery).
+type metaLeverNoun struct{ one, many, platform string }
 
 var (
-	adSetLeverNoun = metaLeverNoun{one: "ad set", many: "ad sets"}
-	adLeverNoun    = metaLeverNoun{one: "ad", many: "ads"}
+	adSetLeverNoun     = metaLeverNoun{one: "ad set", many: "ad sets", platform: "Meta"}
+	adLeverNoun        = metaLeverNoun{one: "ad", many: "ads", platform: "Meta"}
+	redditAdGroupLever = metaLeverNoun{one: "ad group", many: "ad groups", platform: "Reddit"}
+	redditAdLeverNoun  = metaLeverNoun{one: "ad", many: "ads", platform: "Reddit"}
 )

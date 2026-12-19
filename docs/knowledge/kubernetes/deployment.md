@@ -120,6 +120,12 @@ while it is off. Block list ids name resources of the shared ad account, so they
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
 resume honours a per-ad deliberate-pause record whatever the flag says.
 
+`REDDIT_ENTITY_STATUS_ENABLED` defaults to `"false"` (cs#900) and opts a cluster in to
+`toggle-reddit-ad-group-status` and `toggle-reddit-ad-status`, which pause or resume one recorded
+ad group or ad of a Reddit campaign; off, both endpoints are a 400. Read per call
+(`redditEntityStatusEnabled` in `internal/service/reddit_entity_status.go`). A campaign resume
+honours a deliberate-pause record whatever the flag says.
+
 `META_AD_SCHEDULE_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.adSchedule` (days and whole hours in the ad account's time zone, lifetime budgets
 only). Only exactly `"true"` enables it; off, a create carrying the field is refused with a 400

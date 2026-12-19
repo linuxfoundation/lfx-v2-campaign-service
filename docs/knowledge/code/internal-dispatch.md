@@ -6442,3 +6442,23 @@ row: `resolveBuiltAudience` refuses, before any HubSpot write, when the brief's 
 HubSpot audience is not that id at that version. The email configuration's stage sends the row its
 attach-existing recorded, so another attach or build between approval and the job cannot change
 the recipients. Unset for every other caller.
+
+## Reddit per-entity pause/resume (`reddit_entity_status.go`, cs#900)
+
+`RedditDispatcher.ToggleRedditEntityStatus` implements `service.RedditEntityStatusToggler`: pause or
+resume ONE ad group or ad. In order, before any write: the kind, id (`reddit.ValidateEntityID`) and
+status are checked (`ErrRedditEntityInvalid`); the id must be one the row RECORDED
+(`redditRecordedParents`: an ad group of `redditAdGroups`, an ad of `redditChildIDs`) or it is
+`ErrRedditEntityNotRecorded` with zero requests — an adopted row records none; provenance
+(`verifyRedditAccountMatch`); then the entity is read (`GetAdGroupStatus` / `GetAdStatus`) and must
+be under the connection's account (`ErrCampaignAccountMismatch`), this campaign and, for an ad, the
+ad group the row records it in (`ErrRedditEntityNotInCampaign`). ARCHIVED/DELETED is
+`ErrRedditEntityUnwritable`; an unknown status is a plain error. A matching status is
+`ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
+the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`.
+
+`ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's
+`userPausedAdGroupIds` / `userPausedAdIds` that are still recorded children, `verifyRedditHeldPaused`
+reads each (PAUSED, ARCHIVED or DELETED may be held; ACTIVE is `ErrRedditHeldAdGroupActive` /
+`ErrRedditHeldAdActive`, 409; anything else a plain error, 503; nothing written), and
+`ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.

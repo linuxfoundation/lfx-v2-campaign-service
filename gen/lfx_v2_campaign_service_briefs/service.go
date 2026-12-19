@@ -556,7 +556,15 @@ type Service interface {
 	// /{ad_id}?fields=id,adset_id,campaign_id,account_id,status), an ad Meta
 	// reports ACTIVE is 409 (pause it, or resume it to clear the record, through
 	// toggle-meta-ad-status first), and an unreadable one is 503 with the campaign
-	// not modified.
+	// not modified. REDDIT (cs#900): ACTIVE cascades to every recorded ad group
+	// and ad EXCEPT those deliberately paused through
+	// toggle-reddit-ad-group-status or toggle-reddit-ad-status, which are left
+	// PAUSED while the rest and the campaign are activated. Each held one is READ
+	// first (GET /ad_groups/{id} or /ads/{id}) and nothing is written unless
+	// Reddit reports it PAUSED (or ARCHIVED/DELETED): one Reddit reports ACTIVE is
+	// 409 (pause it, or resume it to clear the record, through that lever first),
+	// and an unreadable one is 503 with the campaign not modified. PAUSE cascades
+	// to every entity as before.
 	ToggleCampaignStatus(context.Context, *ToggleCampaignStatusPayload) (res *Campaign, err error)
 	// Change how much a campaign may spend, on its ad platform, then persist the
 	// new amount. A MUTATION on a live paid campaign, dispatched to the platform
@@ -1195,6 +1203,85 @@ type Service interface {
 	// ADOPTED campaign, records nothing, since the campaign cascade never
 	// re-activates it. Any platform but Meta is 400.
 	ToggleMetaAdStatus(context.Context, *ToggleMetaAdStatusPayload) (res *MetaAdStatusChange, err error)
+	// Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit
+	// counterpart of toggle-meta-ad-set-status. Refused with 400 before anything
+	// else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly
+	// "true" (off by default until a live pause and resume are verified). A
+	// MUTATION on a live paid campaign, guarded like toggle-campaign-status:
+	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
+	// and the campaign's write lock is held for the call. The id must be one this
+	// service RECORDED for the campaign when it created it (the ad groups and ads
+	// toggle-campaign-status cascades over); any other id, and anything on an
+	// ADOPTED campaign (which records none), is 409 with nothing sent. A campaign
+	// recorded as created under another ad account than the connection's is 409.
+	// The entity is then READ (GET /ad_groups/{id}, the top-level single-entity
+	// form) and must be reported under the connection's ad account and THIS
+	// campaign (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is
+	// 409 — all before anything is written. When the read shows the requested
+	// configured_status already, NOTHING is sent and the outcome is
+	// ALREADY_IN_STATE. Otherwise ONE PATCH /ad_groups/{id} {configured_status} is
+	// sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a
+	// write Reddit definitely refused is 503 saying nothing was changed; a write
+	// whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle)
+	// is 503 saying the change is UNCONFIRMED — read before retrying — and the
+	// campaign's write lock is held for a cooldown. No Reddit connection is 404;
+	// an unusable connection or one with no ad account is 409; a problem with the
+	// LF system connection, stored-credential decryption or this service itself is
+	// 500. If the write was APPLIED but the campaign row changed or was deleted
+	// concurrently, the answer is 409 stating that the status WAS changed on
+	// Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is
+	// recorded on the campaign row BEFORE it is sent (withdrawn if Reddit
+	// definitely refused it; kept after an UNCONFIRMED outcome, which is treated
+	// as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads
+	// and the campaign are still activated) PAUSED while activating the rest, and
+	// only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record
+	// — exactly the Meta ad-set lever's record rules, including its advice after a
+	// 503 that says the record could not be confirmed or that the write lock was
+	// lost: do not assume `deliberately_paused`, and re-read the campaign for a
+	// fresh ETag before retrying (an ERROR response carries no ETag, yet some 503
+	// paths can have bumped the version). The 200 reports the record as
+	// `deliberately_paused`. Any platform but Reddit is 400.
+	ToggleRedditAdGroupStatus(context.Context, *ToggleRedditAdGroupStatusPayload) (res *RedditEntityStatusChange, err error)
+	// Pause or resume ONE ad of a Reddit campaign (cs#900), the Reddit counterpart
+	// of toggle-meta-ad-status. Refused with 400 before anything else unless the
+	// deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly "true" (off by
+	// default until a live pause and resume are verified). A MUTATION on a live
+	// paid campaign, guarded like toggle-campaign-status: If-Match carries the
+	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
+	// write lock is held for the call. The id must be one this service RECORDED
+	// for the campaign when it created it (the ad groups and ads
+	// toggle-campaign-status cascades over); any other id, and anything on an
+	// ADOPTED campaign (which records none), is 409 with nothing sent. A campaign
+	// recorded as created under another ad account than the connection's is 409.
+	// The entity is then READ (GET /ads/{id}, the top-level single-entity form)
+	// and must be reported under the connection's ad account and THIS campaign,
+	// under the ad group the campaign records it in (409 otherwise); an entity
+	// Reddit reports ARCHIVED or DELETED is 409 — all before anything is written.
+	// When the read shows the requested configured_status already, NOTHING is sent
+	// and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ads/{id}
+	// {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed
+	// pre-write read or a write Reddit definitely refused is 503 saying nothing
+	// was changed; a write whose outcome is unknown (a transport failure, a 5xx,
+	// an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before
+	// retrying — and the campaign's write lock is held for a cooldown. No Reddit
+	// connection is 404; an unusable connection or one with no ad account is 409;
+	// a problem with the LF system connection, stored-credential decryption or
+	// this service itself is 500. If the write was APPLIED but the campaign row
+	// changed or was deleted concurrently, the answer is 409 stating that the
+	// status WAS changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN
+	// PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent
+	// (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED
+	// outcome, which is treated as paused), toggle-campaign-status ACTIVE then
+	// leaves the ad (its siblings, its ad group and the campaign are still
+	// activated) PAUSED while activating the rest, and only a CONFIRMED resume
+	// here (APPLIED or ALREADY_IN_STATE) clears the record — exactly the Meta
+	// ad-set lever's record rules, including its advice after a 503 that says the
+	// record could not be confirmed or that the write lock was lost: do not assume
+	// `deliberately_paused`, and re-read the campaign for a fresh ETag before
+	// retrying (an ERROR response carries no ETag, yet some 503 paths can have
+	// bumped the version). The 200 reports the record as `deliberately_paused`.
+	// Any platform but Reddit is 400.
+	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes
 	// the campaign from this service and frees its (brief, platform) slot so the
 	// brief can be re-dispatched to that platform. It does NOT delete, pause, or
@@ -1309,7 +1396,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [53]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
+var MethodNames = [55]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -4417,6 +4504,35 @@ type ReconcileIdentifier struct {
 	Truncated *bool
 }
 
+// RedditEntityStatusChange is the result type of the
+// lfx-v2-campaign-service-briefs service toggle-reddit-ad-group-status method.
+type RedditEntityStatusChange struct {
+	// Campaign UUID
+	CampaignID string
+	// What was addressed: one ad group or one ad
+	Entity string
+	// The Reddit id of the ad group or ad whose status was addressed
+	EntityID string
+	// The status requested
+	RequestedStatus string
+	// The configured_status the pre-write read observed.
+	PreviousStatus *string
+	// APPLIED — Reddit confirmed the change. ALREADY_IN_STATE — the pre-write read
+	// showed the entity already at the requested status, so NOTHING WAS SENT. (A
+	// write whose outcome is unknown is never a 200: it is a 503 saying the change
+	// is unconfirmed.)
+	Outcome string
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad group or ad, so toggle-campaign-status ACTIVE
+	// leaves it PAUSED; false after a confirmed resume. It is this service's
+	// record, not Reddit's.
+	DeliberatelyPaused bool
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// when the call records or clears the deliberate pause; otherwise it is
+	// UNCHANGED — the entity's status itself is not stored on the campaign row.
+	Etag *string
+}
+
 // RemoveKeywordTargetingPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service remove-keyword-targeting method.
 type RemoveKeywordTargetingPayload struct {
@@ -4626,6 +4742,44 @@ type ToggleMetaAdStatusPayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
 	// Desired ad status, in Meta's vocabulary
+	Status string
+}
+
+// ToggleRedditAdGroupStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service toggle-reddit-ad-group-status method.
+type ToggleRedditAdGroupStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Reddit ad group id: letters, digits and underscores, at most 64.
+	AdGroupID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// Desired configured_status, in Reddit's vocabulary
+	Status string
+}
+
+// ToggleRedditAdStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service toggle-reddit-ad-status method.
+type ToggleRedditAdStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Reddit ad id: letters, digits and underscores, at most 64.
+	AdID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// Desired configured_status, in Reddit's vocabulary
 	Status string
 }
 

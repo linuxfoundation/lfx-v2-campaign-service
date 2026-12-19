@@ -680,6 +680,9 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		"held ad set unreadable": {errors.New("verify the held meta ad set: read failed (nothing was changed)"), 503, "the campaign was not modified"},
 		// The per-ad sibling (#550, gap 14).
 		"held ad active": {fmt.Errorf("verify: %w", domain.ErrMetaHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE"},
+		// The Reddit siblings (cs#900), mapped by the same toggle.
+		"reddit held ad group active": {fmt.Errorf("verify: %w", domain.ErrRedditHeldAdGroupActive), 409, "an ad group of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE"},
+		"reddit held ad active":       {fmt.Errorf("verify: %w", domain.ErrRedditHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			row := heldRow(t)

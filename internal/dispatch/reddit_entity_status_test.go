@@ -1,0 +1,234 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package dispatch
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
+)
+
+// cs#900: the Reddit per-entity levers and the campaign resume that honours their record.
+
+// redditEntityStub answers GET /{entity}/{id} from entities (keyed "ad_groups/ag1") and records
+// every PATCH as "path status". A missing entity answers as the connection's own, under t3_c,
+// PAUSED. patchStatus, when non-zero, answers every PATCH with it.
+type redditEntityStub struct {
+	mu          sync.Mutex
+	entities    map[string]map[string]any
+	patches     []string
+	gets        int
+	patchStatus int
+}
+
+func (s *redditEntityStub) handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		key := strings.TrimPrefix(r.URL.Path, "/api/v3/")
+		parts := strings.SplitN(key, "/", 2)
+		if r.Method == http.MethodGet {
+			s.gets++
+			e, ok := s.entities[key]
+			if !ok {
+				e = map[string]any{"campaign_id": "t3_c", "configured_status": "PAUSED"}
+			}
+			body := map[string]any{"id": parts[1], "ad_account_id": "t2_acct"}
+			for k, v := range e {
+				body[k] = v
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": body})
+			return
+		}
+		var b struct {
+			Data struct {
+				ConfiguredStatus string `json:"configured_status"`
+			} `json:"data"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		s.patches = append(s.patches, key+" "+b.Data.ConfiguredStatus)
+		if s.patchStatus != 0 {
+			w.WriteHeader(s.patchStatus)
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"id":"` + parts[1] + `"}}`))
+	})
+}
+
+func redditEntityDispatcher(t *testing.T, stub *redditEntityStub) *RedditDispatcher {
+	t.Helper()
+	api := httptest.NewServer(stub.handler())
+	t.Cleanup(api.Close)
+	tok := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "tok", "expires_in": 3600})
+	}))
+	t.Cleanup(tok.Close)
+	return NewRedditDispatcher(
+		fakeConnReader{conn: activeRedditConn(goodRedditCreds)}, identityEncryptor{},
+		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL(tok.URL),
+		reddit.WithNowFunc(func() time.Time { return time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC) }),
+	)
+}
+
+// splitRedditRow is a split create (#804): two ad groups, each with its own ad.
+func splitRedditRow(extra string) *model.Campaign {
+	return &model.Campaign{
+		PlatformCampaignID: "t3_c",
+		Result: []byte(`{"accountId":"t2_acct","campaignId":"t3_c","adGroupId":"ag1","adId":"ad1",` +
+			`"adGroups":[{"id":"ag1","adIds":["ad1"]},{"id":"ag2","adIds":["ad2"]}],"adIds":["ad1","ad2"]` + extra + `}`),
+	}
+}
+
+func TestToggleRedditEntityStatus(t *testing.T) {
+	cases := []struct {
+		name        string
+		kind, id    string
+		status      string
+		entities    map[string]map[string]any
+		patchStatus int
+		wantErr     error
+		unconfirmed bool
+		wantOutcome string
+		wantPatches []string
+		wantGets    int
+		wantHook    int
+	}{
+		{name: "pause an ad group", kind: model.RedditEntityAdGroup, id: "ag2", status: "PAUSED",
+			entities:    map[string]map[string]any{"ad_groups/ag2": {"campaign_id": "t3_c", "configured_status": "ACTIVE"}},
+			wantOutcome: model.MetaAdSetApplied, wantPatches: []string{"ad_groups/ag2 PAUSED"}, wantGets: 1, wantHook: 1},
+		{name: "resume an ad", kind: model.RedditEntityAd, id: "ad2", status: "ACTIVE",
+			entities:    map[string]map[string]any{"ads/ad2": {"campaign_id": "t3_c", "ad_group_id": "ag2", "configured_status": "PAUSED"}},
+			wantOutcome: model.MetaAdSetApplied, wantPatches: []string{"ads/ad2 ACTIVE"}, wantGets: 1, wantHook: 1},
+		{name: "already paused sends nothing", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED",
+			wantOutcome: model.MetaAdSetAlreadyInState, wantGets: 1},
+		{name: "an id not recorded is refused before any request", kind: model.RedditEntityAdGroup, id: "ag9", status: "PAUSED",
+			wantErr: domain.ErrRedditEntityNotRecorded},
+		{name: "an invalid id", kind: model.RedditEntityAd, id: "ad/1", status: "PAUSED", wantErr: domain.ErrRedditEntityInvalid},
+		{name: "another campaign", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED",
+			entities: map[string]map[string]any{"ad_groups/ag1": {"campaign_id": "t3_other", "configured_status": "ACTIVE"}},
+			wantErr:  domain.ErrRedditEntityNotInCampaign, wantGets: 1},
+		{name: "an ad under another ad group", kind: model.RedditEntityAd, id: "ad1", status: "PAUSED",
+			entities: map[string]map[string]any{"ads/ad1": {"campaign_id": "t3_c", "ad_group_id": "ag2", "configured_status": "ACTIVE"}},
+			wantErr:  domain.ErrRedditEntityNotInCampaign, wantGets: 1},
+		{name: "another account", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED",
+			entities: map[string]map[string]any{"ad_groups/ag1": {"ad_account_id": "t2_other", "campaign_id": "t3_c", "configured_status": "ACTIVE"}},
+			wantErr:  domain.ErrCampaignAccountMismatch, wantGets: 1},
+		{name: "archived", kind: model.RedditEntityAdGroup, id: "ag1", status: "ACTIVE",
+			entities: map[string]map[string]any{"ad_groups/ag1": {"campaign_id": "t3_c", "configured_status": "ARCHIVED"}},
+			wantErr:  domain.ErrRedditEntityUnwritable, wantGets: 1},
+		{name: "a 5xx on the write is unconfirmed", kind: model.RedditEntityAd, id: "ad1", status: "PAUSED", patchStatus: http.StatusBadGateway,
+			entities:    map[string]map[string]any{"ads/ad1": {"campaign_id": "t3_c", "ad_group_id": "ag1", "configured_status": "ACTIVE"}},
+			unconfirmed: true, wantGets: 1, wantHook: 1},
+		{name: "a 400 on the write is a definite refusal", kind: model.RedditEntityAd, id: "ad1", status: "PAUSED", patchStatus: http.StatusBadRequest,
+			entities:    map[string]map[string]any{"ads/ad1": {"campaign_id": "t3_c", "ad_group_id": "ag1", "configured_status": "ACTIVE"}},
+			wantPatches: []string{"ads/ad1 PAUSED"}, wantGets: 1, wantHook: 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &redditEntityStub{entities: tc.entities, patchStatus: tc.patchStatus}
+			d := redditEntityDispatcher(t, stub)
+			hook := 0
+			res, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), tc.kind, tc.id, tc.status,
+				func(context.Context) error { hook++; return nil })
+			var unc interface{ Unconfirmed() bool }
+			isUnc := errors.As(err, &unc) && unc.Unconfirmed()
+			switch {
+			case tc.unconfirmed:
+				if !isUnc {
+					t.Fatalf("want unconfirmed, got %v", err)
+				}
+			case tc.wantErr != nil:
+				if !errors.Is(err, tc.wantErr) || isUnc {
+					t.Fatalf("want %v, got %v", tc.wantErr, err)
+				}
+			case tc.wantOutcome != "":
+				if err != nil || res.Outcome != tc.wantOutcome || res.ID != tc.id {
+					t.Fatalf("got %+v, %v", res, err)
+				}
+			default:
+				if err == nil || isUnc {
+					t.Fatalf("want a definite error, got %v", err)
+				}
+			}
+			if tc.wantPatches != nil && strings.Join(stub.patches, ",") != strings.Join(tc.wantPatches, ",") {
+				t.Errorf("patches = %v, want %v", stub.patches, tc.wantPatches)
+			}
+			if tc.wantPatches == nil && !tc.unconfirmed && len(stub.patches) != 0 {
+				t.Errorf("nothing should have been written, got %v", stub.patches)
+			}
+			if stub.gets != tc.wantGets || hook != tc.wantHook {
+				t.Errorf("gets %d hook %d, want %d / %d", stub.gets, hook, tc.wantGets, tc.wantHook)
+			}
+		})
+	}
+}
+
+func TestToggleRedditEntityStatus_HookFailureSendsNothing(t *testing.T) {
+	stub := &redditEntityStub{entities: map[string]map[string]any{"ad_groups/ag1": {"campaign_id": "t3_c", "configured_status": "ACTIVE"}}}
+	d := redditEntityDispatcher(t, stub)
+	_, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), model.RedditEntityAdGroup, "ag1", "PAUSED",
+		func(context.Context) error { return errors.New("record failed") })
+	if err == nil || len(stub.patches) != 0 {
+		t.Fatalf("err %v, patches %v", err, stub.patches)
+	}
+}
+
+func TestRedditToggleStatus_ActivateHoldsTheDeliberatelyPausedEntities(t *testing.T) {
+	stub := &redditEntityStub{}
+	d := redditEntityDispatcher(t, stub)
+	row := splitRedditRow(`,"userPausedAdGroupIds":["ag2"],"userPausedAdIds":["ad1","gone"]`)
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, row, model.CampaignRunActive); err != nil {
+		t.Fatalf("ToggleStatus: %v", err)
+	}
+	want := []string{"ads/ad2 ACTIVE", "ad_groups/ag1 ACTIVE", "campaigns/t3_c ACTIVE"}
+	if strings.Join(stub.patches, ",") != strings.Join(want, ",") {
+		t.Fatalf("patches = %v, want %v", stub.patches, want)
+	}
+
+	// PAUSE still cascades to everything, held or not.
+	stub.patches = nil
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, row, model.CampaignRunPaused); err != nil {
+		t.Fatal(err)
+	}
+	if len(stub.patches) != 5 {
+		t.Fatalf("a pause must cascade to every entity, got %v", stub.patches)
+	}
+}
+
+func TestRedditToggleStatus_ActivateRefusesAHeldEntityThatIsActive(t *testing.T) {
+	cases := []struct {
+		name   string
+		extra  string
+		key    string
+		status string
+		want   error
+	}{
+		{name: "held ad group active", extra: `,"userPausedAdGroupIds":["ag2"]`, key: "ad_groups/ag2", status: "ACTIVE", want: domain.ErrRedditHeldAdGroupActive},
+		{name: "held ad active", extra: `,"userPausedAdIds":["ad2"]`, key: "ads/ad2", status: "ACTIVE", want: domain.ErrRedditHeldAdActive},
+		{name: "held ad unrecognised status", extra: `,"userPausedAdIds":["ad2"]`, key: "ads/ad2", status: "PENDING"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &redditEntityStub{entities: map[string]map[string]any{tc.key: {"campaign_id": "t3_c", "configured_status": tc.status}}}
+			d := redditEntityDispatcher(t, stub)
+			err := d.ToggleStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(tc.extra), model.CampaignRunActive)
+			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) {
+				t.Fatalf("want %v, got %v", tc.want, err)
+			}
+			if len(stub.patches) != 0 {
+				t.Fatalf("nothing may be written, got %v", stub.patches)
+			}
+		})
+	}
+}

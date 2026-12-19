@@ -620,9 +620,9 @@ func adSetRecordErr(err error, applied bool, verb string) error {
 
 // pauseRecordErr is adSetRecordErr for either lever (n names its object).
 func pauseRecordErr(n metaLeverNoun, err error, applied bool, verb string) error {
-	what := "the " + n.one + " is already " + verb + " on Meta (nothing was sent)"
+	what := "the " + n.one + " is already " + verb + " on " + n.platform + " (nothing was sent)"
 	if applied {
-		what = "the " + n.one + " WAS " + verb + " on Meta"
+		what = "the " + n.one + " WAS " + verb + " on " + n.platform
 	}
 	advice := n.recordAdvice(verb)
 	if errors.Is(err, domain.ErrPreconditionFailed) || errors.Is(err, domain.ErrNotFound) {
@@ -656,7 +656,7 @@ func pauseRecordErr(n metaLeverNoun, err error, applied bool, verb string) error
 // with the old If-Match would be a 412.
 func (n metaLeverNoun) recordAdvice(verb string) string {
 	if verb == "resumed" {
-		return "re-read the " + n.many + " — if deliberately_paused is still true, resume the " + n.one + " here again to clear it; it is ACTIVE on Meta, and until the record is cleared a campaign resume is refused with 409. Re-read the campaign for a fresh ETag before retrying"
+		return "re-read the " + n.many + " — if deliberately_paused is still true, resume the " + n.one + " here again to clear it; it is ACTIVE on " + n.platform + ", and until the record is cleared a campaign resume is refused with 409. Re-read the campaign for a fresh ETag before retrying"
 	}
 	return "re-read the " + n.many + " — if deliberately_paused is false, pause the " + n.one + " here again; until it is recorded, a campaign resume would re-activate it. Re-read the campaign for a fresh ETag before retrying"
 }
@@ -677,14 +677,14 @@ func (s *BriefService) answerUnconfirmedPauseWrite(ctx context.Context, n metaLe
 	var settleErr error
 	if recordUnknown {
 		if _, settleErr = s.settleMetaAdSetRecord(ctx, repo, row, rec, base, lockToken); settleErr != nil {
-			slog.ErrorContext(ctx, "meta "+n.one+" pause is UNCONFIRMED and its deliberate-pause record could not be settled; a campaign resume may re-activate it",
+			slog.ErrorContext(ctx, strings.ToLower(n.platform)+" "+n.one+" pause is UNCONFIRMED and its deliberate-pause record could not be settled; a campaign resume may re-activate it",
 				append(logFields, "error", settleErr)...)
 		}
 	}
 	*releaseNow = false
 	repo.ReleaseCampaignLockAfterCooldown(*lockToken, unconfirmedLockCooldown)
 	if settleErr != nil {
-		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + n.one + " status change is unconfirmed — it may or may not have been applied on Meta — and whether its pause was recorded on the campaign could not be confirmed either: read the " + n.many + " before retrying; if it is not shown as deliberately_paused, pause it here again before resuming the campaign"}
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + n.one + " status change is unconfirmed — it may or may not have been applied on " + n.platform + " — and whether its pause was recorded on the campaign could not be confirmed either: read the " + n.many + " before retrying; if it is not shown as deliberately_paused, pause it here again before resuming the campaign"}
 	}
 	return n.errUnconfirmed()
 }
@@ -694,12 +694,12 @@ func (s *BriefService) answerUnconfirmedPauseWrite(ctx context.Context, n metaLe
 func errAdSetClaimLost() error { return adSetLeverNoun.errClaimLost() }
 
 func (n metaLeverNoun) errClaimLost() error {
-	return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign's write lock was lost while recording the " + n.one + "'s pause, so nothing further was sent to Meta; whether the pause is recorded on the campaign, and the " + n.one + "'s status, are unconfirmed — read the " + n.many + " before retrying (one shown deliberately_paused while it is active is cleared by resuming it here)"}
+	return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign's write lock was lost while recording the " + n.one + "'s pause, so nothing further was sent to " + n.platform + "; whether the pause is recorded on the campaign, and the " + n.one + "'s status, are unconfirmed — read the " + n.many + " before retrying (one shown deliberately_paused while it is active is cleared by resuming it here)"}
 }
 
 // errUnconfirmed is the fixed answer for a write whose outcome is unknown.
 func (n metaLeverNoun) errUnconfirmed() error {
-	return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + n.one + " status change is unconfirmed — it may or may not have been applied on Meta; read the " + n.many + " before retrying"}
+	return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + n.one + " status change is unconfirmed — it may or may not have been applied on " + n.platform + "; read the " + n.many + " before retrying"}
 }
 
 // classifyMetaAdSetError maps an orchestrator failure onto this service's error set. verb is

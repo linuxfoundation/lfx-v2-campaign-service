@@ -3751,42 +3751,7 @@ func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID string
 	}
 
 	if status == StatusActive {
-		// CHILDREN-FIRST, campaign LAST. Nothing is serving until the campaign gate flips at the
-		// end, so a child failure here (before the gate opens) is a plain error — the tree is
-		// still non-servable, safe to report as "not modified" and retry. The activate guard
-		// above guarantees the ad group id and at least one ad id are present.
-		//
-		// EVERY node's ownership is confirmed BEFORE the first PATCH (cs#800): otherwise a
-		// foreign ad group or campaign would be refused after earlier ads were already
-		// activated, and the definite account-mismatch refusal would claim nothing changed.
-		targets := make([]statusTarget, 0, len(ads)+len(adGroups)+1)
-		for _, ad := range ads {
-			targets = append(targets, statusTarget{entityAds, ad})
-		}
-		for _, adGroup := range adGroups {
-			targets = append(targets, statusTarget{entityAdGroups, adGroup})
-		}
-		// The gate: the campaign is flipped ACTIVE last. A failure there leaves the children
-		// ACTIVE but the campaign PAUSED (gating them) — still nothing serving — so it is a plain
-		// error, not a partial that could be serving.
-		targets = append(targets, statusTarget{entityCampaigns, campaignID})
-		paths := make([]string, len(targets))
-		for i, tg := range targets {
-			path, id, err := c.entityStatusPath(tg.entity, tg.id, status)
-			if err != nil {
-				return err
-			}
-			if err := c.verifyEntityAccount(ctx, path, tg.entity, id); err != nil {
-				return fmt.Errorf("reddit: update %s %s status to %s: %w", tg.entity, id, status, err)
-			}
-			paths[i], targets[i].id = path, id
-		}
-		for i, tg := range targets {
-			if err := c.patchEntityStatus(ctx, paths[i], tg.entity, tg.id, status); err != nil {
-				return err
-			}
-		}
-		return nil
+		return c.activateCampaignTree(ctx, campaignID, adGroups, ads, nil, nil)
 	}
 
 	// PAUSE: campaign (gate) FIRST so delivery stops immediately, then the children.
@@ -3807,6 +3772,53 @@ func (c *Client) UpdateCampaignTreeStatus(ctx context.Context, campaignID string
 	for _, ad := range ads {
 		if err := c.updateEntityStatus(ctx, "ads", ad, status); err != nil {
 			return &partialCascadeError{stage: "ad", err: err}
+		}
+	}
+	return nil
+}
+
+// activateCampaignTree is the ACTIVATE half of UpdateCampaignTreeStatus over already trimmed ids,
+// skipping the ad groups in holdAdGroups and the ads in holdAds (nil holds nothing): the
+// deliberate per-entity pauses (cs#900) stay PAUSED.
+func (c *Client) activateCampaignTree(ctx context.Context, campaignID string, adGroups, ads []string, holdAdGroups, holdAds map[string]bool) error {
+	const status = StatusActive
+	// CHILDREN-FIRST, campaign LAST. Nothing is serving until the campaign gate flips at the
+	// end, so a child failure here (before the gate opens) is a plain error — the tree is
+	// still non-servable, safe to report as "not modified" and retry. The activate guard
+	// above guarantees the ad group id and at least one ad id are present.
+	//
+	// EVERY node's ownership is confirmed BEFORE the first PATCH (cs#800): otherwise a
+	// foreign ad group or campaign would be refused after earlier ads were already
+	// activated, and the definite account-mismatch refusal would claim nothing changed.
+	targets := make([]statusTarget, 0, len(ads)+len(adGroups)+1)
+	for _, ad := range ads {
+		if !holdAds[ad] {
+			targets = append(targets, statusTarget{entityAds, ad})
+		}
+	}
+	for _, adGroup := range adGroups {
+		if !holdAdGroups[adGroup] {
+			targets = append(targets, statusTarget{entityAdGroups, adGroup})
+		}
+	}
+	// The gate: the campaign is flipped ACTIVE last. A failure there leaves the children
+	// ACTIVE but the campaign PAUSED (gating them) — still nothing serving — so it is a plain
+	// error, not a partial that could be serving.
+	targets = append(targets, statusTarget{entityCampaigns, campaignID})
+	paths := make([]string, len(targets))
+	for i, tg := range targets {
+		path, id, err := c.entityStatusPath(tg.entity, tg.id, status)
+		if err != nil {
+			return err
+		}
+		if err := c.verifyEntityAccount(ctx, path, tg.entity, id); err != nil {
+			return fmt.Errorf("reddit: update %s %s status to %s: %w", tg.entity, id, status, err)
+		}
+		paths[i], targets[i].id = path, id
+	}
+	for i, tg := range targets {
+		if err := c.patchEntityStatus(ctx, paths[i], tg.entity, tg.id, status); err != nil {
+			return err
 		}
 	}
 	return nil

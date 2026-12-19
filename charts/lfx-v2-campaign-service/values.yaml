@@ -400,6 +400,17 @@ app:
     REDDIT_KEYWORD_ADD_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the per-entity pause/resume levers on a Reddit
+    # campaign (cs#900): POST .../campaigns/{id}/reddit-ad-groups/{adGroupId}/status
+    # and .../reddit-ads/{adId}/status, one configured_status PATCH on ONE ad
+    # group or ad the create recorded. Off, both answer 400. A campaign resume
+    # honours a deliberate-pause record whatever this says, so turning it off
+    # never re-activates an ad group or ad an operator paused. Set exactly "true"
+    # in lfx-v2-argocd once a live pause and resume are verified on staging. Any
+    # value other than "true" is treated as off.
+    REDDIT_ENTITY_STATUS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.conversionEvent (#549): the
     # pixel event (SIGN_UP, LEAD, PURCHASE, ...) a conversions campaign
     # optimizes toward, sent as the campaign's and ad group's

@@ -215,7 +215,9 @@ spec:
           # /removals and, #564 gap 12, /additions) and the
           # Meta ad-set read and pause/resume, /campaigns/{id}/meta-ad-sets[/{adSetId}/status]
           # (LFXV2-2665), the read-only ad listing /campaigns/{id}/meta-ad-sets/{adSetId}/ads and
-          # the per-ad pause/resume /campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status (#550);
+          # the per-ad pause/resume /campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status (#550),
+          # and the Reddit /campaigns/{id}/reddit-ad-groups/{adGroupId}/status and
+          # /campaigns/{id}/reddit-ads/{adId}/status (cs#900);
           # parity_test.go pins each so a narrowing of ** fails loudly.
           # Event-page pre-fill (LFXV2-3043). A campaign_manager read that creates
           # nothing, but it is NOT under /briefs/** — it is a sibling of it, so the

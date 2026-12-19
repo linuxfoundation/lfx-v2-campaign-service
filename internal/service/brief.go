@@ -1882,6 +1882,17 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
 			return nil, &briefs.ConflictError{Code: "409", Message: "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"}
+		case errors.Is(terr, domain.ErrRedditHeldAdGroupActive), errors.Is(terr, domain.ErrRedditHeldAdActive):
+			// The Reddit siblings of the held Meta ad set and ads above (cs#900): decided by pure
+			// reads before any write, so nothing changed.
+			what := "an ad group"
+			if errors.Is(terr, domain.ErrRedditHeldAdActive) {
+				what = "an ad"
+			}
+			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused Reddit ad group or ad is ACTIVE on Reddit",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
+				"platform", existing.Platform, "error", terr)
+			return nil, &briefs.ConflictError{Code: "409", Message: what + " of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause it (or resume it to clear the record) through its status endpoint, then resume the campaign"}
 		case p.Status == model.CampaignRunActive && errors.Is(terr, domain.ErrCampaignLocationTargetingUnconfirmed):
 			// The narrower #812 refusal (r3-f1), matched before the one below: the row may well be
 			// targeted, but its config no longer records its locations and its recorded criteria

@@ -3073,3 +3073,21 @@ row as any success; one that stops again records the new partial. With the flag 
 asked of the repository and the job result is byte for byte what it was. Pinned by
 `orchestrator_resume_retry_test.go` and the live `TestLiveReclaimRetainedPartial` and
 `TestLiveReserveDispatchCampaign`.
+
+## Reddit per-entity levers (`reddit_entity_status.go`, cs#900)
+
+`ToggleRedditAdGroupStatus` and `ToggleRedditAdStatus` serve `toggle-reddit-ad-group-status` and
+`toggle-reddit-ad-status` through the optional `RedditEntityStatusToggler`
+(`Orchestrator.ToggleRedditEntityStatus` under `toggleCallTimeout`, upstream ops
+`toggle_reddit_ad_group_status` / `toggle_reddit_ad_status`). Both answer 400 first unless
+`REDDIT_ENTITY_STATUS_ENABLED` is exactly `"true"`, then follow `ToggleMetaAdStatus` step for step
+(If-Match, claim, cooldown after an UNCONFIRMED write). The record is the row's
+`userPausedAdGroupIds` / `userPausedAdIds` (`model.WithRedditUserPausedEntity`, sharing
+`withPausedIDList` with Meta's per-ad record), driven by `redditEntityPauseRecord` through the Meta
+levers' `writeMetaAdSetRecord` / `settleMetaAdSetRecord` / `withdrawMetaAdSetRecord`. Every entity
+the lever accepts is one the campaign cascade addresses, so every pause is recorded. `metaLeverNoun`
+gained `platform`, so the shared fixed messages say "Reddit" for these levers and still "Meta" for
+Meta's. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
+`ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable` 409) and the
+connection errors. The 200 carries `deliberately_paused`, the record after the call.
+`ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409.

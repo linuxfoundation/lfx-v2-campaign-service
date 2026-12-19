@@ -561,6 +561,15 @@ const (
 	// in lfx-v2-argocd.
 	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
 
+	// EnvRedditEntityStatusEnabled opts a deployment IN to the per-entity pause/resume levers on a
+	// Reddit campaign (cs#900): toggle-reddit-ad-group-status and toggle-reddit-ad-status, one
+	// configured_status PATCH on ONE ad group or ad the create recorded. Only the exact value "true"
+	// enables them; otherwise each answers 400 before anything is read or written. A campaign resume
+	// honours a deliberate-pause record whatever this says, so turning it off never re-activates an
+	// ad group or ad an operator paused. Turn it on per environment, in lfx-v2-argocd, once a live
+	// pause and resume have been verified on a staging account.
+	EnvRedditEntityStatusEnabled = "REDDIT_ENTITY_STATUS_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the
