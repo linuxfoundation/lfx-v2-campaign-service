@@ -1305,6 +1305,14 @@ failed": `google-ads: <fields> is disabled on this deployment (<FLAG> is not "tr
 <fields>; or ask an operator to set <FLAG> to "true"`. The two remedies are split by `;`
 because a Display refusal joins several fields with `, `.
 
+`GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (G13, #918, `googleAdsFrequencyCapEnabled`) gates
+`googleAdsConfig.frequencyCap` the same way: any `frequencyCap` object at all, `{}` included and
+on any channel, is refused through `googleAdsInputDisabled` before the budget unless the value is
+exactly `"true"`. With it on the cap is mapped to `googleads.CampaignInput.FrequencyCap`
+verbatim; the channel, range and unit refusals are the client's `validateFrequencyCap`. It names
+no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
+`TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
+
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
 meets this brief's own stuck campaign add the missing responsive display ad to the existing ad

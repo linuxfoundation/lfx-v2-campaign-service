@@ -3937,6 +3937,21 @@ retry `CampaignInput.DisplayResumeOnly` holds the row's campaign id: a found cam
 id is refused the same way, and finding no campaign of the name returns `(nil, err)` before the
 budget step, so a reclaimed retry never creates a campaign.
 
+**A frequency cap rides on the Display campaign (`frequency_cap.go`, G13, #918).**
+`CampaignInput.FrequencyCap` (`{Impressions, TimeUnit}`, the dispatcher's
+`googleAdsConfig.frequencyCap` behind `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`) is checked by
+`validateFrequencyCap` in the shared preflight: refused on every channel but Display, with
+`Impressions` outside 1..1000 (Google documents only an int32; the ceiling is this service's) or a
+`TimeUnit` other than `day`, `week` or `month`. Accepted, `displayCampaignCreate.FrequencyCaps`
+carries one `{key: {level: CAMPAIGN, eventType: IMPRESSION, timeUnit: DAY|WEEK|MONTH,
+timeLength: 1}, cap}` entry and a `Frequency cap:` step follows the campaign step; with no cap the
+field is omitted and the payload is the one sent before. Demand Gen is refused, not sent: Google's
+Campaign reference names no channels for `frequency_caps`, its Demand Gen guides do not mention it,
+and its help center describes frequency capping for Display and Video only, so it waits on a
+validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.frequency_caps` and
+refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
+an uncapped campaign); without one it reads nothing more.
+
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
 
