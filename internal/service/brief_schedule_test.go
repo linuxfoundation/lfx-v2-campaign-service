@@ -135,7 +135,7 @@ func TestUpdateCampaignSchedule_UnsupportedPlatformIsBadRequest(t *testing.T) {
 	s, camps := budgetService(t, camp, plainDispatcher{})
 	_, err := s.UpdateCampaignSchedule(context.Background(), schedulePayload("2026-08-31"))
 	var bad *briefs.BadRequestError
-	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "LinkedIn and Reddit campaigns only") || camps.got != nil {
+	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "date changes are supported for LinkedIn, Reddit and Google Ads campaigns only") || camps.got != nil {
 		t.Fatalf("err = %v, written = %v", err, camps.got != nil)
 	}
 }
@@ -172,4 +172,34 @@ func TestUpdateCampaignSchedule_RefusedStatesBeforeTheClaim(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A start_date moves only a Google Ads campaign (#925); LinkedIn and Reddit would drop it silently.
+func TestUpdateCampaignSchedule_StartDateIsGoogleAdsOnly(t *testing.T) {
+	start := "2026-08-01"
+	t.Run("refused for LinkedIn before the claim", func(t *testing.T) {
+		d := &scheduleWriterDispatcher{}
+		s, camps := budgetService(t, targetingCampaign(), d)
+		p := schedulePayload("2026-08-31")
+		p.StartDate = &start
+		_, err := s.UpdateCampaignSchedule(context.Background(), p)
+		var bad *briefs.BadRequestError
+		if !errors.As(err, &bad) || !strings.Contains(bad.Message, "Google Ads campaigns only") || d.calls != 0 || camps.got != nil || camps.releases != 0 {
+			t.Fatalf("err = %v, calls = %d, releases = %d", err, d.calls, camps.releases)
+		}
+	})
+	t.Run("forwarded for Google Ads", func(t *testing.T) {
+		d := &scheduleWriterDispatcher{}
+		c := targetingCampaign()
+		c.Platform = model.ProviderGoogleAds
+		s, _ := budgetService(t, c, d)
+		p := schedulePayload("2026-08-31")
+		p.StartDate = &start
+		if _, err := s.UpdateCampaignSchedule(context.Background(), p); err != nil {
+			t.Fatalf("UpdateCampaignSchedule: %v", err)
+		}
+		if d.gotChange != (model.ScheduleChange{StartDate: "2026-08-01", EndDate: "2026-08-31"}) {
+			t.Fatalf("dispatcher got %+v", d.gotChange)
+		}
+	})
 }

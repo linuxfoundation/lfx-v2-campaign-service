@@ -610,6 +610,14 @@ const (
 	// environment, in lfx-v2-argocd, once a paused probe campaign passes.
 	EnvRedditScheduleUpdateEnabled = "REDDIT_SCHEDULE_UPDATE_ENABLED"
 
+	// EnvGoogleAdsScheduleUpdateEnabled opts a deployment IN to the Google Ads arm of the flight-date
+	// lever (#925, Google brief row G26): PATCH .../campaigns/{campaign_id}/schedule moves a live
+	// Google Ads campaign's end_date_time, and its start_date_time while it has not started. Only the
+	// exact value "true" enables it; otherwise the endpoint answers 400 for Google Ads campaigns
+	// before Google is contacted. Off by default: no flight-date mutate has been sent to a live
+	// Google Ads account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
+	EnvGoogleAdsScheduleUpdateEnabled = "GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the

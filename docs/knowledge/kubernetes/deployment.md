@@ -316,6 +316,13 @@ every recorded ad group. No such PATCH has been sent to a live Reddit account. O
 enables it, read per call (`redditScheduleUpdateEnabled` in
 `internal/dispatch/reddit_schedule_update.go`); off, the endpoint answers 400 before Reddit is contacted.
 
+`GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#925) and is the Google Ads counterpart: it
+opts a cluster in to the same endpoint for Google Ads campaigns, which sends one `campaigns:mutate` of
+`end_date_time` (and `start_date_time` when a not-yet-started campaign's start moves). No such mutate has
+been sent to a live Google Ads account. Only exactly `"true"` enables it, read per call
+(`googleAdsScheduleUpdateEnabled` in `internal/dispatch/googleads_schedule_update.go`); off, the endpoint
+answers 400 before Google is contacted.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends
