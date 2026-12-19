@@ -287,3 +287,26 @@ func TestFillCreativeReach(t *testing.T) {
 		t.Errorf("creative 31 had no reach element but reads %+v", e)
 	}
 }
+
+// A count of an unexpected shape costs only that count: the row keeps its other metrics and the
+// read does not fail. A whole double is the same count.
+func TestListAccountCampaigns_OddEngagementValueCostsOnlyThatCount(t *testing.T) {
+	srv, _ := adAccountsServer(t,
+		`{"elements":[{"id":111,"name":"C111","status":"ACTIVE"}],"metadata":{}}`,
+		`{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:111"],"impressions":1000,"clicks":50,"costInLocalCurrency":"40.00",`+
+			`"videoViews":"many","videoCompletions":2.5,"landingPageClicks":45.0,"totalEngagements":{"x":1}}]}`,
+	)
+	c := NewClient(Credentials{AccessToken: "tok"}, RuntimeConfig{}, WithBaseURL(srv.URL), WithClock(fixedClock()))
+	rows, err := c.ListAccountCampaigns(context.Background(), "512345678", 7)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	r := rows[0]
+	if r.Impressions != 1000 || r.Spend != 40 || r.Engagement == nil {
+		t.Fatalf("row = %+v, want its metrics kept", r)
+	}
+	e := r.Engagement
+	if e.VideoViews != nil || e.VideoCompletions != nil || e.TotalEngagements != nil || engI64(e.LandingPageClicks) != int64(45) {
+		t.Errorf("engagement = %+v, want only landing page clicks 45", e)
+	}
+}

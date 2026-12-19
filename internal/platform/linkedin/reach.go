@@ -135,16 +135,17 @@ func decodeReach(body []byte, urnPrefix string) (map[string]int64, error) {
 			return nil, untrusted("element %d repeats a pivot value", i)
 		}
 		seen[id] = struct{}{}
-		if reach, ok := reachCount(el.Reach); ok {
+		if reach, ok := wholeCount(el.Reach); ok {
 			out[id] = reach
 		}
 	}
 	return out, nil
 }
 
-// reachCount reads one approximateMemberReach value. ok is false when it is absent, null, not a
-// number, negative, or not a whole number: none of those is a measured reach.
-func reachCount(raw json.RawMessage) (int64, bool) {
+// wholeCount reads one Ad Analytics count (approximateMemberReach, or an engagement count of
+// #931). ok is false when it is absent, null, not a number, negative, or not a whole number: none
+// of those is a measured count.
+func wholeCount(raw json.RawMessage) (int64, bool) {
 	s := strings.TrimSpace(string(raw))
 	if s == "" || s == "null" {
 		return 0, false
@@ -208,4 +209,13 @@ func (c *Client) FillCreativeReach(ctx context.Context, accountID, campaignID st
 			perf.Creatives[i].Engagement.SetReach(reach, perf.Creatives[i].Impressions)
 		}
 	}
+}
+
+// wholeCountPtr is wholeCount as a pointer: nil when the value is not a measured count.
+func wholeCountPtr(raw json.RawMessage) *int64 {
+	n, ok := wholeCount(raw)
+	if !ok {
+		return nil
+	}
+	return &n
 }

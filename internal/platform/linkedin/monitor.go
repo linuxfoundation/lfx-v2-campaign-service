@@ -642,13 +642,15 @@ func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, e
 			// `long` in the Ads Reporting schema and projected by name above.
 			Leads         *int64 `json:"oneClickLeads"`
 			LeadFormOpens *int64 `json:"oneClickLeadFormOpens"`
-			// The engagement counts (#931), all `long` in the schema. A null decodes as absent.
-			VideoViews                       *int64 `json:"videoViews"`
-			VideoCompletions                 *int64 `json:"videoCompletions"`
-			LandingPageClicks                *int64 `json:"landingPageClicks"`
-			TotalEngagements                 *int64 `json:"totalEngagements"`
-			DocumentFirstQuartileCompletions *int64 `json:"documentFirstQuartileCompletions"`
-			DocumentCompletions              *int64 `json:"documentCompletions"`
+			// The engagement counts (#931), all `long` in the schema. Raw and read by wholeCount, so
+			// a value of an unexpected shape (a string, a fraction) costs only that count, never the
+			// read and its spend, impressions and clicks.
+			VideoViews                       json.RawMessage `json:"videoViews"`
+			VideoCompletions                 json.RawMessage `json:"videoCompletions"`
+			LandingPageClicks                json.RawMessage `json:"landingPageClicks"`
+			TotalEngagements                 json.RawMessage `json:"totalEngagements"`
+			DocumentFirstQuartileCompletions json.RawMessage `json:"documentFirstQuartileCompletions"`
+			DocumentCompletions              json.RawMessage `json:"documentCompletions"`
 		} `json:"elements"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
@@ -692,12 +694,12 @@ func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, e
 		row.Leads = nonNegativeCount(el.Leads)
 		row.LeadFormOpens = nonNegativeCount(el.LeadFormOpens)
 		row.Engagement = model.LinkedInEngagement{
-			VideoViews:                       nonNegativeCount(el.VideoViews),
-			VideoCompletions:                 nonNegativeCount(el.VideoCompletions),
-			LandingPageClicks:                nonNegativeCount(el.LandingPageClicks),
-			TotalEngagements:                 nonNegativeCount(el.TotalEngagements),
-			DocumentFirstQuartileCompletions: nonNegativeCount(el.DocumentFirstQuartileCompletions),
-			DocumentCompletions:              nonNegativeCount(el.DocumentCompletions),
+			VideoViews:                       wholeCountPtr(el.VideoViews),
+			VideoCompletions:                 wholeCountPtr(el.VideoCompletions),
+			LandingPageClicks:                wholeCountPtr(el.LandingPageClicks),
+			TotalEngagements:                 wholeCountPtr(el.TotalEngagements),
+			DocumentFirstQuartileCompletions: wholeCountPtr(el.DocumentFirstQuartileCompletions),
+			DocumentCompletions:              wholeCountPtr(el.DocumentCompletions),
 		}
 		out = append(out, analyticsPivotRow{PivotValue: el.PivotValues[0], PivotValueCount: len(el.PivotValues), CostNull: costNull, monitorMetricsRow: row})
 	}

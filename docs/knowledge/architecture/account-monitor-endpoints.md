@@ -311,7 +311,7 @@ absent-means-not-read terms.
 **LinkedIn engagement (#931).** The same pivot=CAMPAIGN read also projects `videoViews`,
 `videoCompletions`, `landingPageClicks`, `totalEngagements`, `documentFirstQuartileCompletions` and
 `documentCompletions` (13 fields, within the finder's 20-metric limit), published on LinkedIn rows
-as the `engagement` object on the same terms: an omitted, null or negative count is absent, a row
+as the `engagement` object on the same terms: an omitted, null, negative, fractional or non-numeric count is absent (it never fails the read), a row
 LinkedIn left out of the pivot has no `engagement`. LinkedIn's API has no "document opened" metric;
 the 25% read is the nearest. Reach (`approximateMemberReach`) is read by `FillAccountReach` in its
 own best-effort call, over the rows' exact window, only where `LINKEDIN_ADS_REACH_ENABLED` is

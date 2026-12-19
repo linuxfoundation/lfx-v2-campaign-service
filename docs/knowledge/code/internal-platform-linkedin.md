@@ -921,7 +921,13 @@ so `AccountCampaignRow.Spend` and the budgets share one currency on any account.
 `oneClickLeads` and `oneClickLeadFormOpens` (#820) into `AccountCampaignRow.Leads` /
 `LeadFormOpens`, nil when the element omits them, reports a negative, or the campaign had no
 activity; the single-campaign metrics read projects the same two and publishes each total only
-when every element carried it (`leadCounter`). It also
+when every element carried it (`leadCounter`). Since #931 it also projects `videoViews`,
+`videoCompletions`, `landingPageClicks`, `totalEngagements`, `documentFirstQuartileCompletions` and
+`documentCompletions` (13 fields in all, within the finder's 20-metric limit) into
+`AccountCampaignRow.Engagement` (`model.LinkedInEngagement`), each read by `wholeCount`: nil when
+the element omits it or reports a null, a negative, a fraction or a non-number, so an odd value
+costs only that count, never the read. The per-creative read (`creative_performance.go`) shares
+the field list and the decode. It also
 projects `pivotValues` by name: at LinkedIn-Version 202611 the finder returns only projected
 fields, and without it every row arrived with no campaign URN and the whole read failed to decode
 (prod v1.0.38, #580).
@@ -945,6 +951,17 @@ counts as spent (LinkedIn stops a lifetime budget a little short of its total, f
 $999.70 of $1,000), and a spent total gives unknown pacing rather than 0% underspending. The read
 is best-effort: a failure is logged and leaves the field nil, and the rules fall back to the whole
 total.
+
+**Reach (#931, off).** `reach.go`'s `FillAccountReach` (pivot=CAMPAIGN, filtered by the account)
+and `FillCreativeReach` (pivot=CREATIVE, filtered by the campaign and the account) each make ONE
+more Ad Analytics call projecting `approximateMemberReach,pivotValues` over the rows' own window,
+and set `Engagement.Reach` and `Frequency` (impressions / reach, nil when reach is 0) through
+`LinkedInEngagement.SetReach`. The dispatcher calls them only when `LINKEDIN_ADS_REACH_ENABLED` is
+exactly `"true"`. No call is made for a window over LinkedIn's documented 92-day reach limit. A
+response that repeats a key, offers a next page, reaches the 15,000-element ceiling, or has an
+element naming other than one pivot value of the read's type, or one twice, is refused whole.
+Best-effort like the spend before the window: a failure or refusal is logged and leaves reach and
+frequency nil; an element with an absent, null, negative or fractional reach leaves that row's nil.
 
 **Creative counts (#693, off).** `monitor_creatives.go`'s `FillCreativeCounts` sets
 `AccountCampaignRow.CreativeCount` on the ACTIVE, trustworthily read rows from the creatives finder
