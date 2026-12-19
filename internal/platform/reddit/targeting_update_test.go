@@ -4,7 +4,9 @@
 package reddit
 
 import (
+	"context"
 	"errors"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -59,5 +61,34 @@ func TestSameMemberValues(t *testing.T) {
 	}
 	if !SameMemberValues(MemberExcludedGeolocations, []string{}, nil) {
 		t.Error("an absent member equals a cleared one")
+	}
+}
+
+// A 2xx echo that cannot be decoded without a silent substitution (a duplicated key, or two keys
+// encoding/json would fold together) is unconfirmed, never read as confirming the write; a clean
+// echo confirms it.
+func TestReplaceAdGroupTargetingMembers_AmbiguousEchoIsUnconfirmed(t *testing.T) {
+	rc, _ := budgetTestClient(t, http.StatusOK, richAdGroup(richTargeting))
+	base, err := rc.GetAdGroupTargeting(context.Background(), "t5_ag")
+	if err != nil {
+		t.Fatalf("GetAdGroupTargeting: %v", err)
+	}
+	set := map[string][]string{MemberGeolocations: {"CA"}}
+	for name, echo := range map[string]string{
+		"duplicated id":         `{"data":{"id":"t5_other","id":"t5_ag"}}`,
+		"case-folded collision": `{"data":{"ID":"t5_other","id":"t5_ag"}}`,
+		"duplicated member":     `{"data":{"id":"t5_ag","targeting":{"geolocations":["US"],"geolocations":["CA"]}}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := budgetTestClient(t, http.StatusOK, echo)
+			err := c.ReplaceAdGroupTargetingMembers(context.Background(), "t5_ag", base, set)
+			if err == nil || !IsOutcomeUnconfirmed(err) {
+				t.Fatalf("want an unconfirmed outcome, got %v", err)
+			}
+		})
+	}
+	c, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"geolocations":["CA"]}}}`)
+	if err := c.ReplaceAdGroupTargetingMembers(context.Background(), "t5_ag", base, set); err != nil {
+		t.Fatalf("clean echo: %v", err)
 	}
 }

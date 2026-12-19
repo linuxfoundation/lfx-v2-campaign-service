@@ -6389,8 +6389,8 @@ order; in progress → 409) and reads every touched ad group (`GetAdGroupTargeti
 campaign, legible). Communities on a single ad group that targets none, or a community in its
 `excluded_communities`, are refused; the final geography passes `reddit.CheckGeoPair`. Members an ad
 group already holds are not written; none to write records the change with no PATCH. Each changed ad
-group gets one `ReplaceAdGroupTargetingMembers` and a re-read (written members as sent, every other
-member's fingerprint unchanged). The first write's failure is classified (unconfirmed → 503, Reddit's
+group gets one `ReplaceAdGroupTargetingMembers` and a re-read (the same campaign the planning read
+proved, written members as sent, every other member's fingerprint unchanged). The first write's failure is classified (unconfirmed → 503, Reddit's
 4xx → 400, else 503 not modified); any failure after a write applied is `unconfirmedTargetingWriteError`
 ("partially applied"), and an unconfirmed outcome keeps the locks for the cooldown. On success the
 snapshot's `subreddits`, `interests`, `geoTargets`/`subCountryGeoTargets` and

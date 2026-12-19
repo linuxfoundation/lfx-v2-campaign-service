@@ -773,16 +773,23 @@ type Service interface {
 	// refuse, a value Reddit does not offer (with
 	// REDDIT_TARGETING_RESOLUTION_ENABLED or a sub-country id), a community also
 	// in the ad group's excluded_communities, or Reddit's definite refusal of the
-	// first write. 409: no recorded ad group (adopted), ARCHIVED/DELETED or status
-	// unreported, an ad group gone, under another campaign or account, or with a
-	// targeting that cannot be read; communities or interests with no subreddit ad
-	// group, or communities for a single ad group that targets none; another
-	// targeting write on the ad group in progress. 503: a write unconfirmed, or
-	// any failure after a write was applied (partially applied; verify in Reddit
-	// Ads Manager before retrying). Values every ad group already holds are
-	// recorded without a write. On success the row's config snapshot records them
-	// in redditConfig's keys (subreddits, interests, geoTargets and
-	// subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets).
+	// first write. 409: the row does not record the ad account it was created
+	// under (re-dispatch first), records no ad group (adopted), or records a
+	// campaign or ad group id that cannot address a Reddit request; the campaign
+	// was created under, or Reddit reports it under, another ad account than the
+	// project's connection; the connection has no ad account selected or is not
+	// usable; ARCHIVED/DELETED or status unreported; an ad group gone, under
+	// another campaign or account, or with a targeting that cannot be read;
+	// communities or interests with no subreddit ad group, or communities for a
+	// single ad group that targets none; another targeting write on the ad group
+	// in progress. An empty interests or excluded_geolocations clears it; the
+	// generated Go client sends it as [] and an omitted (nil) one as null, which
+	// is read as absent. 503: a write unconfirmed, or any failure after a write
+	// was applied (partially applied; verify in Reddit Ads Manager before
+	// retrying). Values every ad group already holds are recorded without a write.
+	// On success the row's config snapshot records them in redditConfig's keys
+	// (subreddits, interests, geoTargets and subCountryGeoTargets,
+	// excludedGeoTargets and excludedSubCountryGeoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -4454,7 +4461,7 @@ type RedditTargetingUpdate struct {
 	// for the subreddit ad group (or the single ad group), replacing the current
 	// ones. 0 to 200 entries of at most 100 characters each; an empty list clears
 	// them.
-	Interests []string
+	Interests []string `json:"interests"`
 	// Locations every ad group targets, replacing the current ones: ISO 3166-1
 	// alpha-2 countries, and (with REDDIT_SUBCOUNTRY_GEO_ENABLED) Reddit region,
 	// city or DMA ids such as US-CA, CA:6167865, 662. At least one (the service
@@ -4464,7 +4471,7 @@ type RedditTargetingUpdate struct {
 	// (REDDIT_TARGETING_EXCLUSIONS_ENABLED) or region, city or DMA ids inside a
 	// country targeted as a whole (REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED). An empty
 	// list clears them.
-	ExcludedGeolocations []string
+	ExcludedGeolocations []string `json:"excluded_geolocations"`
 }
 
 // RemoveKeywordTargetingPayload is the payload type of the

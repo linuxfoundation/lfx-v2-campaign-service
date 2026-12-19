@@ -280,6 +280,8 @@ func TestUpdateCampaignTargeting_RedditForwardsRedditTargeting(t *testing.T) {
 func TestUpdateCampaignTargeting_PayloadShapeRefusals(t *testing.T) {
 	mixed := redditTargetingPayload()
 	mixed.GeoTargets = []string{"urn:li:geo:103644278"}
+	mixedEmpty := redditTargetingPayload()
+	mixedEmpty.GeoTargets = []string{}
 	none := targetingPayload(nil)
 	none.Targeting, none.GeoTargets = nil, nil
 	noGeo := targetingPayload(skillsClause)
@@ -291,6 +293,7 @@ func TestUpdateCampaignTargeting_PayloadShapeRefusals(t *testing.T) {
 		want     string
 	}{
 		{"mixed", model.ProviderRedditAds, mixed, "not both"},
+		{"mixed with an empty geo_targets", model.ProviderRedditAds, mixedEmpty, "not both"},
 		{"neither", model.ProviderLinkedInAds, none, "is required"},
 		{"targeting without geo_targets", model.ProviderLinkedInAds, noGeo, "geo_targets is required"},
 		{"reddit_targeting on linkedin", model.ProviderLinkedInAds, redditTargetingPayload(), "Reddit campaigns only"},

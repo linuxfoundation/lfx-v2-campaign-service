@@ -4,11 +4,13 @@
 package apivalidation
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	briefsclient "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_briefs/client"
 	briefsserver "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_briefs/server"
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	goahttp "goa.design/goa/v3/http"
@@ -66,5 +68,35 @@ func TestUpdateCampaignTargetingDecoder_LinkedInBodies(t *testing.T) {
 	}
 	if _, err := decodeCampaignTargetingUpdate(t, `{"geo_targets":["not-a-urn"]}`); err == nil {
 		t.Fatal("a malformed geo_targets URN was accepted")
+	}
+}
+
+// The generated Go client keeps a clear apart from an omission (#903): an empty interests or
+// excluded_geolocations goes on the wire as [] and decodes as an empty list, a nil one as null,
+// which decodes as absent.
+func TestUpdateCampaignTargetingClient_SendsAnEmptyListAsAClear(t *testing.T) {
+	im := "3"
+	p := &briefs.UpdateCampaignTargetingPayload{
+		ProjectID: "cncf", BriefID: "6f9619ff-8b86-d011-b42d-00c04fc964ff", CampaignID: "6f9619ff-8b86-d011-b42d-00c04fc964fe", IfMatch: &im,
+		RedditTargeting: &briefs.RedditTargetingUpdate{Geolocations: []string{"US"}, ExcludedGeolocations: []string{}},
+	}
+	req := httptest.NewRequest(http.MethodPatch, "/", nil)
+	if err := briefsclient.EncodeUpdateCampaignTargetingRequest(goahttp.RequestEncoder)(req, p); err != nil {
+		t.Fatalf("encode: %v", err)
+	}
+	raw, err := io.ReadAll(req.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"excluded_geolocations":[]`) || strings.Contains(string(raw), `"interests":[]`) {
+		t.Fatalf("encoded body = %s", raw)
+	}
+	got, err := decodeCampaignTargetingUpdate(t, string(raw))
+	if err != nil {
+		t.Fatalf("decode the client's body: %v", err)
+	}
+	r := got.RedditTargeting
+	if r == nil || r.ExcludedGeolocations == nil || len(r.ExcludedGeolocations) != 0 || r.Interests != nil || r.Communities != nil {
+		t.Fatalf("round trip = %+v", r)
 	}
 }

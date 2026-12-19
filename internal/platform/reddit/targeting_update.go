@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // ---------------------------------------------------------------------------
@@ -396,6 +397,12 @@ func (c *Client) ReplaceAdGroupTargetingMembers(ctx context.Context, adGroupID s
 	}
 	if resp == nil || len(resp.Data) == 0 || string(resp.Data) == "null" {
 		return nil
+	}
+	// The raw echo, before any decode, as GetAdGroupTargeting checks its read: a duplicated key
+	// (the id, or a member inside targeting) would resolve last-wins and could confirm a write
+	// from one of two answers, so an ambiguous echo stays unconfirmed.
+	if err := identityjson.Check(resp.raw); err != nil {
+		return &transportError{Method: http.MethodPatch, Path: "ad group targeting", Err: fmt.Errorf("targeting update response for ad group %s cannot be trusted: %w", adGroupID, err)}
 	}
 	var echo adGroupTargetingWire
 	if jerr := json.Unmarshal(resp.Data, &echo); jerr != nil {

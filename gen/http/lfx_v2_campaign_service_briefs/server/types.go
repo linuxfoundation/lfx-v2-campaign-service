@@ -8597,7 +8597,7 @@ type RedditTargetingUpdateRequestBody struct {
 	// for the subreddit ad group (or the single ad group), replacing the current
 	// ones. 0 to 200 entries of at most 100 characters each; an empty list clears
 	// them.
-	Interests []string `form:"interests,omitempty" json:"interests,omitempty" xml:"interests,omitempty"`
+	Interests []string `json:"interests"`
 	// Locations every ad group targets, replacing the current ones: ISO 3166-1
 	// alpha-2 countries, and (with REDDIT_SUBCOUNTRY_GEO_ENABLED) Reddit region,
 	// city or DMA ids such as US-CA, CA:6167865, 662. At least one (the service
@@ -8607,7 +8607,7 @@ type RedditTargetingUpdateRequestBody struct {
 	// (REDDIT_TARGETING_EXCLUSIONS_ENABLED) or region, city or DMA ids inside a
 	// country targeted as a whole (REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED). An empty
 	// list clears them.
-	ExcludedGeolocations []string `form:"excluded_geolocations,omitempty" json:"excluded_geolocations,omitempty" xml:"excluded_geolocations,omitempty"`
+	ExcludedGeolocations []string `json:"excluded_geolocations"`
 }
 
 // KeywordActionInputRequestBody is used to define fields on request body types.

@@ -3858,10 +3858,14 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"country exclusions and sub-country exclusions also need the flags create gates them behind. 400: the gate off, a " +
 			"member the rules refuse, a value Reddit does not offer (with REDDIT_TARGETING_RESOLUTION_ENABLED or a sub-country " +
 			"id), a community also in the ad group's excluded_communities, or Reddit's definite refusal of the first write. " +
-			"409: no recorded ad group (adopted), ARCHIVED/DELETED or status unreported, an ad group gone, under another " +
+			"409: the row does not record the ad account it was created under (re-dispatch first), records no ad group " +
+			"(adopted), or records a campaign or ad group id that cannot address a Reddit request; the campaign was created " +
+			"under, or Reddit reports it under, another ad account than the project's connection; the connection has no ad " +
+			"account selected or is not usable; ARCHIVED/DELETED or status unreported; an ad group gone, under another " +
 			"campaign or account, or with a targeting that cannot be read; communities or interests with no subreddit ad " +
 			"group, or communities for a single ad group that targets none; another targeting write on the ad group in " +
-			"progress. 503: a write unconfirmed, or any failure after a write was applied (partially applied; verify in Reddit " +
+			"progress. An empty interests or excluded_geolocations clears it; the generated Go client sends it as [] and an " +
+			"omitted (nil) one as null, which is read as absent. 503: a write unconfirmed, or any failure after a write was applied (partially applied; verify in Reddit " +
 			"Ads Manager before retrying). Values every ad group already holds are recorded without a write. On success the " +
 			"row's config snapshot records them in redditConfig's keys (subreddits, interests, geoTargets and " +
 			"subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets).")

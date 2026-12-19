@@ -148,13 +148,14 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 // them: a LinkedIn campaign takes targeting and geo_targets, both required; a Reddit campaign
 // takes reddit_targeting (#903). Which one the campaign needs is checked once the row is loaded.
 func targetingPayloadShape(p *briefs.UpdateCampaignTargetingPayload) error {
-	linkedIn := p.Targeting != nil || len(p.GeoTargets) > 0
+	// By PRESENCE, not length: {"geo_targets":[],"reddit_targeting":{...}} names both shapes.
+	linkedIn := p.Targeting != nil || p.GeoTargets != nil
 	switch {
 	case p.RedditTargeting != nil && linkedIn:
 		return &briefs.BadRequestError{Code: "400", Message: "send targeting and geo_targets (LinkedIn) or reddit_targeting (Reddit), not both"}
 	case p.RedditTargeting != nil:
 		return nil
-	case p.Targeting == nil && len(p.GeoTargets) == 0:
+	case !linkedIn:
 		return &briefs.BadRequestError{Code: "400", Message: "targeting and geo_targets (LinkedIn), or reddit_targeting (Reddit), is required"}
 	case p.Targeting == nil:
 		return &briefs.BadRequestError{Code: "400", Message: "targeting is required"}

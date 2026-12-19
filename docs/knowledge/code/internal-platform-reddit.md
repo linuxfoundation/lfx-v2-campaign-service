@@ -964,8 +964,9 @@ create's geography rules (`NormalizeSubCountryGeoTargets`, `NormalizeTargetingEx
 `NormalizeExcludedSubCountryGeoTargets`) to an ad group's final pair, with their messages reworded to
 the update's field names. `ReplaceAdGroupTargetingMembers(ctx, adGroupID, base, set)` sends ONE
 whole-targeting PATCH of `/ad_groups/{id}` with the named members replaced, an empty one left out, and
-every other member byte for byte (`requestNoThrottleRetry`: a 429 is not retried); a 2xx echo naming
-another ad group or account, or a member other than the one sent, is unconfirmed. `StringMember`,
+every other member byte for byte (`requestNoThrottleRetry`: a 429 is not retried); a 2xx echo that
+`identityjson.Check` refuses (a duplicated or case-folded key), or that names another ad group or
+account or a member other than the one sent, is unconfirmed. `StringMember`,
 `FingerprintExceptMembers` and `SameMemberValues` (communities and geolocations ignoring case, interest
 ids exactly) serve the dispatcher's plan and confirming re-read. UNVERIFIED: that Reddit reads these
 members back in the form written and clears a member left out; no live write has run, so the

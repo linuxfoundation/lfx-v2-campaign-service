@@ -424,6 +424,9 @@ var RedditTargetingUpdate = Type("reddit-targeting-update", func() {
 		MaxLength(100)
 		Example("technology_v3")
 	}), "Reddit interest ids (or, with REDDIT_TARGETING_RESOLUTION_ENABLED, names) for the subreddit ad group (or the single ad group), replacing the current ones. 0 to 200 entries of at most 100 characters each; an empty list clears them.", func() {
+		// No omitempty: a generated client must send an empty list (a clear) as [], and a nil
+		// one goes as null, which the service reads as absent.
+		Meta("struct:tag:json", "interests")
 		MaxLength(200)
 		Example([]string{"technology_v3"})
 	})
@@ -432,6 +435,8 @@ var RedditTargetingUpdate = Type("reddit-targeting-update", func() {
 		Example([]string{"US", "CA"})
 	})
 	Attribute("excluded_geolocations", ArrayOf(String), "Locations every ad group excludes, replacing the current ones: countries (REDDIT_TARGETING_EXCLUSIONS_ENABLED) or region, city or DMA ids inside a country targeted as a whole (REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED). An empty list clears them.", func() {
+		// No omitempty, for interests' reason.
+		Meta("struct:tag:json", "excluded_geolocations")
 		MaxLength(100)
 		Example([]string{"FR"})
 	})

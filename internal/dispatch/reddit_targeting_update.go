@@ -455,6 +455,11 @@ func writeRedditTargeting(ctx context.Context, client *reddit.Client, w redditTa
 		}
 		return unconfirmed("confirm the targeting after the write: %w", err)
 	}
+	// The same parent the planning read proved: an omitted or different campaign on the re-read
+	// cannot confirm the write was this campaign's.
+	if after.CampaignID == "" || after.CampaignID != w.base.CampaignID {
+		return unconfirmed("the re-read reports the ad group under campaign %q, not %s", after.CampaignID, w.base.CampaignID)
+	}
 	names := make([]string, 0, len(w.set))
 	for member, want := range w.set {
 		names = append(names, member)

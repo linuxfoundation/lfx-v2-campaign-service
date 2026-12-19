@@ -357,6 +357,19 @@ func TestReddit_WriteTargeting_WriteOutcomes(t *testing.T) {
 			t.Fatalf("want unconfirmed after one PATCH, got %v after %d", err, len(s.patches()))
 		}
 	})
+	t.Run("re-read reports another or no campaign", func(t *testing.T) {
+		for name, after := range map[string]string{
+			"another campaign": rtuAdGroup("t5_ag", "t3_other", rtuTargeting(`"geolocations":["CA"]`)),
+			"no campaign":      `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","targeting":` + rtuTargeting(`"geolocations":["CA"]`) + `}}`,
+		} {
+			s := newRTUStub(t, map[string][]kwtReply{rtuCampPath: {{http.StatusOK, rtuCampaignActive}},
+				rtuSinglePath: {{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", rtuTargeting(`"geolocations":["US"]`))}, {http.StatusOK, after}}}, nil)
+			err := writeRedditTargetingChange(s, redditBudgetCampaign(), &model.RedditTargetingChange{Geolocations: []string{"CA"}})
+			if !unconfirmed(err) || len(s.patches()) != 1 {
+				t.Fatalf("%s: want unconfirmed after one PATCH, got %v after %d", name, err, len(s.patches()))
+			}
+		}
+	})
 	t.Run("second write fails after the first applied", func(t *testing.T) {
 		s := newRTUStub(t, map[string][]kwtReply{rtuCampPath: {{http.StatusOK, rtuCampaignActive}}, rtuCommPath: {{http.StatusOK, commBefore}, {http.StatusOK, commAfter}}, rtuKwPath: {{http.StatusOK, kwBefore}}},
 			map[string]kwtReply{rtuKwPath: {http.StatusBadRequest, `{}`}})
