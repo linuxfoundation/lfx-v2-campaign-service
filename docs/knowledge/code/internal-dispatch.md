@@ -1305,6 +1305,14 @@ failed": `google-ads: <fields> is disabled on this deployment (<FLAG> is not "tr
 <fields>; or ask an operator to set <FLAG> to "true"`. The two remedies are split by `;`
 because a Display refusal joins several fields with `, `.
 
+`GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
+gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
+meets this brief's own stuck campaign add the missing responsive display ad to the existing ad
+group once read-only checks prove the state (see the googleads package's Display section).
+Anything else keeps the `campaign_name_taken` refusal. `adoptExisting`, when asked for, still
+runs first and adopts without the ad. `TestGoogleAds_DisplayResumeFlagReachesTheCreate` pins
+that the ad groups are read only for exactly `"true"`.
+
 `GOOGLE_ADS_PMAX_AUDIENCE_SIGNAL_ENABLED` is the third gate of the kind, for #461's
 `performanceMaxAudienceSignal` (`googleAdsPMaxAudienceSignalEnabled`): unless it is exactly
 `"true"`, `Dispatch` refuses any non-empty value, whitespace included and on any channel, right

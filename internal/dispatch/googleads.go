@@ -919,6 +919,15 @@ func googleAdsCleanCampaignNamesEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCleanCampaignNamesEnabled) == "true"
 }
 
+// googleAdsDisplayResumeEnabled reports whether this deployment opted in to finishing a stuck
+// Display create (#839, constants.EnvGoogleAdsDisplayResumeEnabled): the client adds the
+// missing responsive display ad to the existing ad group when the account proves the campaign
+// is this brief's, PAUSED, with its ad groups, budget and criteria matching the brief. Read per call, like the
+// flags above. Only the exact value "true" enables it; anything else keeps the refusal.
+func googleAdsDisplayResumeEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayResumeEnabled) == "true"
+}
+
 // googleAdsPMaxAudienceSignalEnabled reports whether this deployment opted in to
 // googleAdsConfig.performanceMaxAudienceSignal (#461). Read per call, like
 // googleAdsDemandGenAudienceEnabled, and a per-deployment opt-in like it; the client checks the
@@ -1286,7 +1295,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DisplayDemographics: googleAdsDisplayDemographics(cfg.DisplayDemographics),
 		// Mapped verbatim; the channel fences are the client's preflight's
 		// (validateGoogleChannelSettings).
-		DisplayOptimizedTargeting:       cfg.DisplayOptimizedTargeting,
+		DisplayOptimizedTargeting: cfg.DisplayOptimizedTargeting,
+		// The deployment's opt-in to finishing a stuck Display create (#839); read by the
+		// Display create alone. Adoption, when the caller asked for it, still runs first.
+		DisplayResume:                   googleAdsDisplayResumeEnabled(),
 		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,

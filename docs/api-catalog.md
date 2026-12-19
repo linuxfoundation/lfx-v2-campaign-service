@@ -4316,6 +4316,15 @@ adoptExisting?: boolean         — OPTIONAL, default FALSE (LFXV2-3042). When t
                                   live campaign of the composed name, sends no write (so no orphan
                                   budget, #540), and the job fails as `campaign_name_taken` carrying the
                                   existing campaign's budget id, requiring reconciliation.
+                                  On `display` with GOOGLE_ADS_DISPLAY_RESUME_ENABLED on (#839), a
+                                  campaign that read-only checks prove is this brief's stuck create
+                                  (PAUSED, its named ad groups, budget and criteria matching, an ad missing)
+                                  is finished instead: the missing responsive display ad is added to
+                                  the existing ad group and the job succeeds with a warning naming it.
+                                  Prerequisite: a plain retry does not reach this. The failed create's
+                                  pending row answers "reconciliation required" until an operator clears
+                                  that claim at the same slot version; `abandon-campaign` (#774) moves
+                                  the slot version on, so the retry no longer matches the campaign.
                                   Since #786 (GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED on), with
                                   `campaignName` set, a campaign of the composed name
                                   is ADOPTED (or reported `campaign_name_taken`) only when it carries this
