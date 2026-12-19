@@ -335,6 +335,23 @@ const (
 	// not role-gated. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditAttributionWindowEnabled = "REDDIT_ATTRIBUTION_WINDOW_ENABLED"
 
+	// EnvRedditAdGroupBudgetsEnabled opts a deployment IN to redditConfig.adGroupBudgets (#902):
+	// campaign budget optimization OFF, the campaign created with no budget and each ad group with
+	// its own goal_type and goal_value. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create that sets the field is refused with a 400 before any job
+	// exists (and again at dispatch, before anything upstream). Off until a paused live create
+	// confirms Reddit accepts ad-group budgets on a CBO-off campaign. Not role-gated. Turn it on
+	// per environment, in lfx-v2-argocd.
+	EnvRedditAdGroupBudgetsEnabled = "REDDIT_ADGROUP_BUDGETS_ENABLED"
+
+	// EnvRedditSpendCapEnabled opts a deployment IN to redditConfig.spendCap (#902), sent as the
+	// campaign's spend_cap in micro-units. The field name is UNVERIFIED: Reddit's reference could
+	// not be fetched, so it stays off until a paused live create confirms it. Only the exact value
+	// "true" enables it; unset or any other value fails closed, and a create that sets the field is
+	// refused with a 400 before any job exists (and again at dispatch). Not role-gated. Turn it on
+	// per environment, in lfx-v2-argocd.
+	EnvRedditSpendCapEnabled = "REDDIT_SPEND_CAP_ENABLED"
+
 	// EnvRedditDisplayURLEnabled opts a deployment IN to redditConfig.displayUrl (#856), sent as the
 	// display_url of every content item of the post this service authors for the ad (image, video
 	// or carousel), which Reddit shows in place of the destination URL. Only the exact value "true"

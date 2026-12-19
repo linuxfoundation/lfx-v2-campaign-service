@@ -506,6 +506,24 @@ app:
     REDDIT_ATTRIBUTION_WINDOW_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.adGroupBudgets (#902): campaign
+    # budget optimization OFF, the campaign created with no budget and each ad
+    # group (the Communities and Keywords ad groups of a split create, or the
+    # single one) with its own goal_type and goal_value. Off until a paused live
+    # create confirms Reddit accepts it. Not role-gated. While off, a create
+    # naming it is refused with a 400 before any job exists. Any value other
+    # than "true" is treated as off.
+    REDDIT_ADGROUP_BUDGETS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.spendCap (#902), sent as the
+    # campaign's spend_cap in micro-units. The field name is UNVERIFIED against
+    # Reddit's reference: keep it off until a paused live create confirms it.
+    # Not role-gated. While off, a create naming it is refused with a 400 before
+    # any job exists. Any value other than "true" is treated as off.
+    REDDIT_SPEND_CAP_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.displayUrl (#856), sent as the
     # display_url of the post the service authors for the ad (image, video or
     # carousel): Reddit shows it in place of the destination URL, and it must

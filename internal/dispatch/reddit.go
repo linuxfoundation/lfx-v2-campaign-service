@@ -145,6 +145,15 @@ type redditConfig struct {
 	// REDDIT_SUBCOUNTRY_GEO_ENABLED (reddit_subcountry_geo.go). omitempty keeps an omitted list
 	// ABSENT in the persisted ConfigSnapshot, so a snapshot replays through the gate.
 	SubCountryGeoTargets []string `json:"subCountryGeoTargets,omitempty"`
+
+	// AdGroupBudgets turns campaign budget optimization off (#902): each ad group gets its own
+	// budget, and budgetUsd must be their total. SpendCap is the campaign's spend_cap. Each is
+	// behind its own flag (REDDIT_ADGROUP_BUDGETS_ENABLED, REDDIT_SPEND_CAP_ENABLED) and checked
+	// on the raw key by checkRedditAdGroupBudgets / checkRedditSpendCap
+	// (reddit_adgroup_budgets.go). omitempty keeps an omitted choice ABSENT in the persisted
+	// ConfigSnapshot, so a snapshot replays through the gate.
+	AdGroupBudgets *reddit.AdGroupBudgets `json:"adGroupBudgets,omitempty"`
+	SpendCap       *float64               `json:"spendCap,omitempty"`
 }
 
 // redditBidPlan resolves redditConfig's bidding choice. Manual bidding creates campaign and ad
@@ -394,6 +403,13 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if berr := checkRedditBudgetType(config); berr != nil {
 			return nil, notCreated(berr)
 		}
+		// Likewise a wrong-typed adGroupBudgets or spendCap (#902).
+		if gerr := checkRedditAdGroupBudgets(config, cfg, time.Now()); gerr != nil {
+			return nil, notCreated(gerr)
+		}
+		if serr := checkRedditSpendCap(config); serr != nil {
+			return nil, notCreated(serr)
+		}
 		return nil, notCreated(err)
 	}
 	// The bidding choice, validated before any upstream call (PreflightCreate normally refused a
@@ -436,6 +452,14 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	}
 	// The budget's pacing (#549 gap 9): the same, for any path that skipped PreflightCreate.
 	if err := checkRedditBudgetType(config); err != nil {
+		return nil, notCreated(err)
+	}
+	// Per-ad-group budgets and the spend cap (#902): the same, for any path that skipped
+	// PreflightCreate.
+	if err := checkRedditAdGroupBudgets(config, cfg, time.Now()); err != nil {
+		return nil, notCreated(err)
+	}
+	if err := checkRedditSpendCap(config); err != nil {
 		return nil, notCreated(err)
 	}
 	// Gender, languages and dayparting (#549 gap 13): the gate and rules, for any path that
@@ -615,6 +639,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		ManualCPCBid:       plan.amount,
 		BidStrategy:        plan.redditBidStrategy,
 		BidValue:           plan.redditBidValue,
+
+		// Gated and checked above (checkRedditAdGroupBudgets, checkRedditSpendCap, #902).
+		AdGroupBudgets: cfg.AdGroupBudgets,
+		SpendCap:       derefFloat(cfg.SpendCap),
 
 		CustomAudienceIDs:         cfg.CustomAudienceIDs,
 		ExcludedCustomAudienceIDs: cfg.ExcludedCustomAudienceIDs,
