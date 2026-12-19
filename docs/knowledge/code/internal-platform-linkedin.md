@@ -924,8 +924,9 @@ activity; the single-campaign metrics read projects the same two and publishes e
 when every element carried it (`leadCounter`). Since #931 it also projects `videoViews`,
 `videoCompletions`, `landingPageClicks`, `totalEngagements`, `documentFirstQuartileCompletions` and
 `documentCompletions` (13 fields in all, within the finder's 20-metric limit) into
-`AccountCampaignRow.Engagement` (`model.LinkedInEngagement`), each read by `wholeCount`: nil when
-the element omits it or reports a null, a negative, a fraction or a non-number, so an odd value
+`AccountCampaignRow.Engagement` (`model.LinkedInEngagement`), each read by `wholeCount`, which matches the number's text
+(digits, optionally `.0…`), so no float rounding can make a fraction a count: nil when
+the element omits it or reports a null, a negative, a fraction, an exponent or a non-number, so an odd value
 costs only that count, never the read. The per-creative read (`creative_performance.go`) shares
 the field list and the decode. It also
 projects `pivotValues` by name: at LinkedIn-Version 202611 the finder returns only projected
@@ -957,7 +958,9 @@ and `FillCreativeReach` (pivot=CREATIVE, filtered by the campaign and the accoun
 more Ad Analytics call projecting `approximateMemberReach,pivotValues` over the rows' own window,
 and set `Engagement.Reach` and `Frequency` (impressions / reach, nil when reach is 0) through
 `LinkedInEngagement.SetReach`. The dispatcher calls them only when `LINKEDIN_ADS_REACH_ENABLED` is
-exactly `"true"`. No call is made for a window over LinkedIn's documented 92-day reach limit. A
+exactly `"true"`, and the creative read calls it last, after the currency. The call has its own
+5-second timeout (`reachTimeout`) inside the caller's deadline, so a slow answer delays only reach.
+No call is made for a window over LinkedIn's documented 92-day reach limit. A
 response that repeats a key, offers a next page, reaches the 15,000-element ceiling, or has an
 element naming other than one pivot value of the read's type, or one twice, is refused whole.
 Best-effort like the spend before the window: a failure or refusal is logged and leaves reach and

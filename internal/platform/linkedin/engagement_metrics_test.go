@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,12 +111,19 @@ func TestDecodeReach(t *testing.T) {
 		`{"pivotValues":["urn:li:sponsoredCampaign:4"],"approximateMemberReach":-5},` +
 		`{"pivotValues":["urn:li:sponsoredCampaign:5"],"approximateMemberReach":12.5},` +
 		`{"pivotValues":["urn:li:sponsoredCampaign:6"]},` +
-		`{"pivotValues":["urn:li:sponsoredCampaign:7"],"approximateMemberReach":0}]}`
+		`{"pivotValues":["urn:li:sponsoredCampaign:7"],"approximateMemberReach":0},` +
+		`{"pivotValues":["urn:li:sponsoredCampaign:8"],"approximateMemberReach":12.0000000000000001},` +
+		`{"pivotValues":["urn:li:sponsoredCampaign:9"],"approximateMemberReach":-1e-400},` +
+		`{"pivotValues":["urn:li:sponsoredCampaign:10"],"approximateMemberReach":9007199254740993.0},` +
+		`{"pivotValues":["urn:li:sponsoredCampaign:11"],"approximateMemberReach":4e3},` +
+		`{"pivotValues":["urn:li:sponsoredCampaign:12"],"approximateMemberReach":99999999999999999999}]}`
 	got, err := decodeReach([]byte(good), p)
 	if err != nil {
 		t.Fatalf("decodeReach: %v", err)
 	}
-	want := map[string]int64{"1": 400, "2": 41000, "7": 0}
+	// 8 (a fraction that rounds to 12), 9 (an underflowing negative), 11 (an exponent) and 12 (past
+	// int64) are not counts; 10 is exactly whole and kept to the unit.
+	want := map[string]int64{"1": 400, "2": 41000, "7": 0, "10": 9007199254740993}
 	if len(got) != len(want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -308,5 +316,38 @@ func TestListAccountCampaigns_OddEngagementValueCostsOnlyThatCount(t *testing.T)
 	e := r.Engagement
 	if e.VideoViews != nil || e.VideoCompletions != nil || e.TotalEngagements != nil || engI64(e.LandingPageClicks) != int64(45) {
 		t.Errorf("engagement = %+v, want only landing page clicks 45", e)
+	}
+}
+
+// A slow reach answer costs only reach: the fill returns at its own timeout, well before the
+// caller's deadline, and leaves reach absent.
+func TestFillCreativeReach_SlowAnswerIsBounded(t *testing.T) {
+	old := reachTimeout
+	reachTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { reachTimeout = old })
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+		_, _ = w.Write([]byte(`{"elements":[]}`))
+	}))
+	t.Cleanup(func() { close(release); srv.Close() })
+	c := creativePerfClient(srv.URL)
+	ws := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	perf := &CreativePerformance{WindowStart: ws, WindowEnd: ws.AddDate(0, 0, 29), Creatives: []CreativePerformanceRow{{CreativeID: "30", Impressions: 10}}}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	began := time.Now()
+	c.FillCreativeReach(ctx, "512345678", "777", perf)
+	if took := time.Since(began); took > 2*time.Second {
+		t.Errorf("FillCreativeReach took %v, want it bounded by its own timeout", took)
+	}
+	if perf.Creatives[0].Engagement.Reach != nil {
+		t.Errorf("reach = %v, want absent after a timeout", *perf.Creatives[0].Engagement.Reach)
+	}
+	if ctx.Err() != nil {
+		t.Error("the caller's context expired; the reach call must not use it up")
 	}
 }

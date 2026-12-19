@@ -63,10 +63,6 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 		}
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
-	if linkedinReachEnabled() {
-		// Best-effort, after the creatives answered: it never fails the read (#931).
-		client.FillCreativeReach(ctx, accountID, campaign.PlatformCampaignID, perf)
-	}
 	out := &model.CampaignCreativePerformance{
 		CampaignID:         campaign.ID,
 		PlatformCampaignID: campaign.PlatformCampaignID,
@@ -93,6 +89,14 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 	// Read only after the creatives answered, and never fails them: a failed read leaves the
 	// currency absent, as on the metrics and audience reads (#821).
 	out.Currency = linkedInCostCurrency(ctx, client, accountID, "creative performance")
+	if linkedinReachEnabled() {
+		// Best-effort and last, after the currency, so its own bounded wait (#931) can delay only
+		// itself: it never fails the read and never leaves the currency an expired context.
+		client.FillCreativeReach(ctx, accountID, campaign.PlatformCampaignID, perf)
+		for i := range perf.Creatives {
+			out.Creatives[i].Engagement = engagementOrNil(perf.Creatives[i].Engagement)
+		}
+	}
 	return out, nil
 }
 

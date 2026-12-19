@@ -80,7 +80,9 @@ func creativePerformanceMethod() {
 			"conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `days` window as the account monitor " +
 			"(UTC days, today included), live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request " +
 			"filtered by this campaign and its ad account, projecting the account monitor's own metrics. A pure " +
-			"read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. " +
+			"read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; " +
+			"engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment " +
+			"sets LINKEDIN_ADS_REACH_ENABLED to \"true\", and are absent otherwise. " +
 			"LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not " +
 			"provisioned, does not record the ad account it was created under, belongs to another ad account than " +
 			"the connection, or the connection has no ad account selected or is not usable. **404** when the " +

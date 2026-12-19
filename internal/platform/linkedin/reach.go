@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +22,11 @@ import (
 // when the number of days in the date range is less than or equal to 92 days" (Ads Reporting
 // schema, li-lms-2026-11). A longer window is not asked for.
 const reachMaxDays = 92
+
+// reachTimeout bounds the reach call on its own, inside whatever is left of the caller's deadline:
+// it is optional, so a slow answer must not hold rows that are already read, or leave the reads that
+// follow it (the creative read's currency) an expired context. A var so tests can shorten it.
+var reachTimeout = 5 * time.Second
 
 // errReachUntrusted marks a reach answer readReach will not report from. It is never returned to
 // a caller: reach is best-effort, so the answer is dropped and logged.
@@ -77,7 +82,9 @@ func (c *Client) readReach(ctx context.Context, q reachQuery) map[string]int64 {
 		"&fields=approximateMemberReach,pivotValues"
 	u.RawQuery = raw
 
-	body, err := c.getAdAnalyticsRaw(ctx, u.String())
+	reachCtx, cancel := context.WithTimeout(ctx, reachTimeout)
+	defer cancel()
+	body, err := c.getAdAnalyticsRaw(reachCtx, u.String())
 	if err != nil {
 		slog.WarnContext(ctx, "linkedin reach: not read; reach and frequency are left absent", "pivot", q.pivot, "error", err)
 		return nil
@@ -142,23 +149,25 @@ func decodeReach(body []byte, urnPrefix string) (map[string]int64, error) {
 	return out, nil
 }
 
+// wholeDecimalRE is a JSON number that is exactly a non-negative whole number: digits, optionally
+// followed by a fractional part of zeros only. Matched on the TEXT, so no float rounding can turn a
+// fraction (1.0000000000000001) or an underflow (-1e-400) into a count; an exponent is refused.
+var wholeDecimalRE = regexp.MustCompile(`^([0-9]+)(?:\.0+)?$`)
+
 // wholeCount reads one Ad Analytics count (approximateMemberReach, or an engagement count of
-// #931). ok is false when it is absent, null, not a number, negative, or not a whole number: none
-// of those is a measured count.
+// #931). ok is false when it is absent, null, not a number, negative, not exactly a whole number,
+// or past int64: none of those is a measured count. A long serialised as a whole double
+// (41000.0) is the same count.
 func wholeCount(raw json.RawMessage) (int64, bool) {
-	s := strings.TrimSpace(string(raw))
-	if s == "" || s == "null" {
+	m := wholeDecimalRE.FindStringSubmatch(strings.TrimSpace(string(raw)))
+	if m == nil {
 		return 0, false
 	}
-	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
-		return n, n >= 0
-	}
-	// A long serialised as a whole double (e.g. 41000.0) is the same count.
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || f < 0 || f != math.Trunc(f) || f > math.MaxInt64/2 {
+	n, err := strconv.ParseInt(m[1], 10, 64)
+	if err != nil {
 		return 0, false
 	}
-	return int64(f), true
+	return n, true
 }
 
 // FillAccountReach sets reach and frequency on the account monitor's rows (#931) with ONE more Ad
