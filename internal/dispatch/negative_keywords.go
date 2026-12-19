@@ -49,8 +49,18 @@ func canonicalNegativeMatchType(in string) (string, bool) {
 //     negative-keyword comparison uses — refused, not de-duplicated, because the
 //     outcomes are positional.
 func validateNegativeKeywordBatch(label string, keywords []model.NegativeKeyword, max int, allowed ...string) ([]model.NegativeKeyword, error) {
+	out, err := checkNegativeKeywordBatch(keywords, max, allowed...)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", domain.ErrNegativeKeywordInvalid, label, err)
+	}
+	return out, nil
+}
+
+// checkNegativeKeywordBatch is validateNegativeKeywordBatch's rules with a bare reason, so a caller
+// that reports the refusal under another sentinel (a create config, #901) keeps the same wording.
+func checkNegativeKeywordBatch(keywords []model.NegativeKeyword, max int, allowed ...string) ([]model.NegativeKeyword, error) {
 	if len(keywords) == 0 || len(keywords) > max {
-		return nil, fmt.Errorf("%w: %s: send 1 to %d negative keywords, got %d", domain.ErrNegativeKeywordInvalid, label, max, len(keywords))
+		return nil, fmt.Errorf("send 1 to %d negative keywords, got %d", max, len(keywords))
 	}
 	ok := make(map[string]bool, len(allowed))
 	for _, a := range allowed {
@@ -61,16 +71,15 @@ func validateNegativeKeywordBatch(label string, keywords []model.NegativeKeyword
 	for i, k := range keywords {
 		text, err := microsoft.NormalizeNegativeKeywordText(k.Text)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s: negative keyword %d %w", domain.ErrNegativeKeywordInvalid, label, i, err)
+			return nil, fmt.Errorf("negative keyword %d %w", i, err)
 		}
 		mt, known := canonicalNegativeMatchType(k.MatchType)
 		if !known || !ok[mt] {
-			return nil, fmt.Errorf("%w: %s: negative keyword %d has a match type the platform does not offer (want one of %s)",
-				domain.ErrNegativeKeywordInvalid, label, i, strings.Join(allowed, ", "))
+			return nil, fmt.Errorf("negative keyword %d has a match type the platform does not offer (want one of %s)", i, strings.Join(allowed, ", "))
 		}
 		key := mt + "\x00" + textfold.Key(text)
 		if seen[key] {
-			return nil, fmt.Errorf("%w: %s: negative keyword %d repeats an earlier entry with the same text and match type", domain.ErrNegativeKeywordInvalid, label, i)
+			return nil, fmt.Errorf("negative keyword %d repeats an earlier entry with the same text and match type", i)
 		}
 		seen[key] = true
 		out = append(out, model.NegativeKeyword{Text: text, MatchType: mt})

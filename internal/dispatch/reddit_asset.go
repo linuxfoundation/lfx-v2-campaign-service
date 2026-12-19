@@ -97,7 +97,8 @@ func (d *RedditDispatcher) checkRedditAssetChoice(cfg redditConfig) (string, err
 // rules (checkRedditAdPerVariant, #549 gap 6), or whose gender, languages or schedule are refused
 // (checkRedditDemographicTargeting, #549 gap 13), or whose subCountryGeoTargets are refused
 // (checkRedditSubCountryGeo, #549 gap 11), or whose excludedSubCountryGeoTargets are refused
-// (checkRedditExcludedSubCountryGeo, #865), or whose video post is gated off or contradictory
+// (checkRedditExcludedSubCountryGeo, #865), or whose negativeKeywords are refused
+// (checkRedditNegativeKeywords, #901), or whose video post is gated off or contradictory
 // (checkRedditVideoChoice, #549 gap 5), or whose carousel post is gated off or breaks its card
 // rules (checkRedditCarouselChoice, #661). It
 // never calls Reddit, so every other outcome is ErrPreflightNotApplicable. Whether the asset belongs to the brief cannot be checked here (the
@@ -123,6 +124,10 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	}
 	// And a wrong-typed, null, empty or case-variant excludedSubCountryGeoTargets (#865).
 	if err := checkRedditExcludedSubCountryGeoShape(config); err != nil {
+		return err
+	}
+	// And a wrong-typed, null, empty or case-variant negativeKeywords (#901).
+	if err := checkRedditNegativeKeywordsShape(config); err != nil {
 		return err
 	}
 	// And a wrong-typed placements, platforms or expandTargeting (#549 gap 7).
@@ -193,6 +198,11 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	// Sub-country exclusions (#865): gate and rules on the best-effort decode, like the
 	// sub-country locations; the raw-key check above already refused a mistyped list.
 	if err := checkRedditExcludedSubCountryGeo(cfg); err != nil {
+		return err
+	}
+	// Negative keywords (#901): gate and rules on the best-effort decode, like the sub-country
+	// exclusions; the raw-key check above already refused a mistyped list.
+	if _, err := checkRedditNegativeKeywords(cfg); err != nil {
 		return err
 	}
 	// Placements, platforms and expansion (#549 gap 7): gate and rules on the best-effort decode,

@@ -60,6 +60,8 @@ var redditUngatedFields = map[string]bool{
 	"subCountryGeoTargets": true,
 	// Sub-country exclusions (#865) are ids from the same public geolocation taxonomy.
 	"excludedSubCountryGeoTargets": true,
+	// Negative keywords (#901) are the caller's own text, like keywords.
+	"negativeKeywords": true,
 	// allowComments (#852) is a setting of the post this service authors for the ad.
 	"allowComments": true,
 	// attributionWindow (#854) is the conversion attribution setting of the campaign itself.

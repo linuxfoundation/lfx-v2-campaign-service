@@ -479,6 +479,17 @@ app:
     REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.negativeKeywords (#901): 1 to 60
+    # Broad negative keywords sent at create time as the
+    # targeting.excluded_keywords of the create's one ad group. They need
+    # keywords and are refused with subreddits (a split create would leave the
+    # subreddit ad group serving on the excluded terms). Default off: no live
+    # create has sent one. Not role-gated. While off, a create naming the field
+    # is refused with a 400 before any job exists. Any value other than "true"
+    # is treated as off.
+    REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.placements, platforms and
     # expandTargeting (#549 gap 7), sent at create time as the ad group's
     # targeting.locations, platforms and expand_targeting instead of the fixed
@@ -1198,6 +1209,16 @@ app:
     # it. While off, the endpoint answers 400 before LinkedIn is contacted.
     # Any value other than "true" is treated as off.
     LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Reddit end-date update lever (#903):
+    # PATCH .../campaigns/{campaign_id}/schedule moves end_time on an existing
+    # Reddit campaign and on every ad group its create recorded (end_time
+    # only). No end_time PATCH has been sent to a live Reddit account. Set it
+    # to exactly "true" in lfx-v2-argocd once a paused probe campaign confirms
+    # it. While off, the endpoint answers 400 for Reddit campaigns before
+    # Reddit is contacted. Any value other than "true" is treated as off.
+    REDDIT_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion

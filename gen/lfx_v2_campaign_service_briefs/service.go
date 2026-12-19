@@ -146,12 +146,15 @@ type Service interface {
 	// REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see
 	// the config attribute). So is a redditConfig.excludedSubCountryGeoTargets
 	// that breaks its rules, or is sent while REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED
-	// is off (#865). So is a redditConfig.placements, platforms or expandTargeting
-	// that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED
-	// is off (#549). So is a redditConfig.allowComments that is not a boolean, is
-	// sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off
-	// (#852). So is a redditConfig.bidding with strategy targetCost or costCap
-	// that has no bidAmount, has objective video_views, or is sent while
+	// is off (#865). So is a redditConfig.negativeKeywords that breaks its rules,
+	// comes without keywords or with subreddits, or is sent while
+	// REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is off (#901). So is a
+	// redditConfig.placements, platforms or expandTargeting that breaks its rules,
+	// or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a
+	// redditConfig.allowComments that is not a boolean, is sent with postUrl, or
+	// is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a
+	// redditConfig.bidding with strategy targetCost or costCap that has no
+	// bidAmount, has objective video_views, or is sent while
 	// REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a
 	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
 	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
@@ -796,13 +799,31 @@ type Service interface {
 	// credentials cannot be decrypted. **503** when LinkedIn could not be read.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
-	// brief row L20), then record it on the row (end_date and the config
-	// snapshot's endDate). LinkedIn only: a campaign on any other platform is
-	// refused with 400. A MUTATION on a live paid campaign with
-	// update-campaign-bid's ONE-WAY invariant: nothing is recorded before LinkedIn
-	// confirms; a failed row write after that answers 500 with LinkedIn holding
-	// the new end, and re-sending the same request reconciles it (a campaign
-	// already ending there is recorded without a write). `end_date` is a
+	// brief row L20; #903, Reddit), then record it on the row (end_date and the
+	// config snapshot's endDate). LinkedIn and Reddit only: a campaign on any
+	// other platform is refused with 400. REDDIT (#903): end_time is moved on the
+	// campaign AND on every ad group the create recorded (both ad groups of a
+	// split create), as 00:00 UTC of end_date exactly as at create (so end_date
+	// itself is not served). Each write is a PATCH carrying end_time only; a later
+	// end is written to the campaign first, an earlier one to the ad groups first,
+	// and entities already at the end are skipped. Behind
+	// REDDIT_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the
+	// gate off, not a calendar date, past, not after the campaign's start, a
+	// LIFETIME_SPEND budget the longer flight puts under Reddit's $5-a-day
+	// minimum, or Reddit's definite refusal of the first write. 409: no recorded
+	// ad group (adopted), ARCHIVED or DELETED, ended, campaign budget optimization
+	// off or unreported, Reddit omits the status or start, an ad group that is
+	// gone or not reported under this campaign, or, for a longer flight, a budget
+	// type that is unreported or not LIFETIME_SPEND/DAILY_SPEND or a lifetime
+	// budget that is unreported or not positive. 503: a write unconfirmed, a 2xx
+	// response that declares a key twice or echoes an explicitly null end_time, or
+	// any failure after a write was applied (partially applied; verify before
+	// retrying). An end every entity already has is recorded without a write. The
+	// rest of this description is LinkedIn's. A MUTATION on a live paid campaign
+	// with update-campaign-bid's ONE-WAY invariant: nothing is recorded before
+	// LinkedIn confirms; a failed row write after that answers 500 with LinkedIn
+	// holding the new end, and re-sending the same request reconciles it (a
+	// campaign already ending there is recorded without a write). `end_date` is a
 	// YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as
 	// at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's
 	// own start, which LinkedIn makes immutable, and the new end; status, budget,
@@ -2126,8 +2147,24 @@ type CampaignCreateInput struct {
 	// Before any write each id is confirmed with POST
 	// /targeting/geolocations_validations, in the same read as
 	// subCountryGeoTargets; an id Reddit marks untargetable fails the create with
-	// nothing created. REDDIT PLACEMENTS (#549): redditConfig takes `placements`
-	// (FEED, COMMENTS_PAGE), `platforms` (DESKTOP, MOBILE_NATIVE, MOBILE_WEB) and
+	// nothing created. REDDIT NEGATIVE KEYWORDS (#901):
+	// redditConfig.negativeKeywords is 1 to 60 {text, matchType} objects,
+	// matchType "Broad" (any casing; Reddit's excluded_keywords has no match type,
+	// so Exact and Phrase are refused), text under the add-negative-keywords rules
+	// (trimmed, inner spaces collapsed, at most 100 characters, letters, digits,
+	// spaces and & ' - . only, no two punctuation characters adjacent, no control
+	// character), no repeat of the same text (case-insensitive) and none also in
+	// keywords. It needs redditConfig.keywords and no redditConfig.subreddits:
+	// with subreddits the create splits into a subreddit and a keyword ad group,
+	// and exclusions are per ad group, so the subreddit one would keep serving on
+	// the excluded terms. The texts are sent as targeting.excluded_keywords of the
+	// create's one ad group, on every attempt of it. It is OFF unless
+	// REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is exactly "true". A rule breach,
+	// no keywords, any subreddits, null, [], not an array of objects, a case
+	// variant of the key, or the field while the flag is off is refused with 400
+	// "invalid campaign config: redditConfig.negativeKeywords: ..." before any job
+	// exists. REDDIT PLACEMENTS (#549): redditConfig takes `placements` (FEED,
+	// COMMENTS_PAGE), `platforms` (DESKTOP, MOBILE_NATIVE, MOBILE_WEB) and
 	// `expandTargeting` (boolean), sent as the ad group's targeting.locations,
 	// targeting.platforms and targeting.expand_targeting on every ad-group
 	// attempt. Values are case-insensitive, de-duplicated and sent upper-case in
@@ -4920,8 +4957,8 @@ type UpdateCampaignSchedulePayload struct {
 	CampaignID string
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
-	// The new end date, YYYY-MM-DD; the campaign runs through the end of that day,
-	// UTC
+	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
+	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
 	EndDate string
 }
 

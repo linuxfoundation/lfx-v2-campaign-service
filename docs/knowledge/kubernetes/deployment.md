@@ -65,6 +65,13 @@ It takes effect only while `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` is `"true"`
 (`redditKeywordAddEnabled` in `internal/dispatch/reddit_keyword_add.go`); off, the endpoint answers
 400 before Reddit is contacted.
 
+`REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` defaults to `"false"` (#901): it opts a cluster in to
+`redditConfig.negativeKeywords`, sent at create time as the `excluded_keywords` of the create's one ad
+group (keywords required, subreddits refused). It is independent of `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` (no
+after-create write is involved), read per call (`redditNegativeKeywordsAtCreateEnabled` in
+`internal/dispatch/reddit_negative_keywords_create.go`); off, a create naming the field is a 400
+before any job exists.
+
 `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is a plain feature gate, defaulting to `"false"`
 (#459): it opts a cluster in to `googleAdsConfig.demandGenAudience`, one existing Google Ads
 Audience on a Demand Gen ad group. It is a per-deployment opt-in, turned on by setting it to
@@ -285,6 +292,12 @@ the endpoint answers 400 before LinkedIn is contacted.
 the end-date update lever (`PATCH .../campaigns/{id}/schedule`): a `runSchedule` PARTIAL_UPDATE has not
 been sent to a live LinkedIn account. Only exactly `"true"` enables it; off, the endpoint answers 400
 before LinkedIn is contacted.
+
+`REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
+cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
+every recorded ad group. No such PATCH has been sent to a live Reddit account. Only exactly `"true"`
+enables it, read per call (`redditScheduleUpdateEnabled` in
+`internal/dispatch/reddit_schedule_update.go`); off, the endpoint answers 400 before Reddit is contacted.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

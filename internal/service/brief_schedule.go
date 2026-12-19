@@ -15,7 +15,8 @@ import (
 )
 
 // UpdateCampaignSchedule changes a campaign's END DATE ON THE AD PLATFORM, then persists the row's
-// end_date and config snapshot as the adapter recorded them (#873, LinkedIn brief row L20). It is
+// end_date and config snapshot as the adapter recorded them (#873, LinkedIn brief row L20; #903,
+// Reddit). It is
 // UpdateCampaignTargeting's twin — the same validation-before-load order, If-Match handling, claim,
 // platform-first-then-persist split and error mapping — with the schedule sentinels. Like the
 // budget and bid levers it needs no role beyond the route's campaign_manager rule: it names no
@@ -104,7 +105,7 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 	hasReason := errors.As(werr, &refused)
 	switch {
 	case errors.Is(werr, ErrScheduleUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "end date changes are supported for LinkedIn campaigns only"}
+		return &briefs.BadRequestError{Code: "400", Message: "end date changes are supported for LinkedIn and Reddit campaigns only"}
 	case errors.Is(werr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream end date to change"}
 	case errors.Is(werr, ErrScheduleRejected):
@@ -128,7 +129,7 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 		if hasReason {
 			return &briefs.ConflictError{Code: "409", Message: "this campaign's end date cannot be changed here: " + safeErrSummary(errors.New(refused.ScheduleRefusalReason()))}
 		}
-		return &briefs.ConflictError{Code: "409", Message: "this campaign's end date cannot be changed here — change it in LinkedIn Campaign Manager"}
+		return &briefs.ConflictError{Code: "409", Message: "this campaign's end date cannot be changed here — change it in the ad platform's own manager"}
 	case errors.Is(werr, domain.ErrPlatformCampaignAbsent):
 		slog.WarnContext(ctx, "campaign end date change refused: the platform holds no such campaign", logArgs...)
 		return &briefs.NotFoundError{Code: "404", Message: "the platform holds no campaign with this id — it may have been deleted upstream"}
@@ -163,7 +164,7 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 			append(logArgs, "error", werr)...)
 		*releaseNow = false
 		campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
-		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign end date change is unconfirmed — it may or may not have been applied on LinkedIn; verify the end date in Campaign Manager before retrying"}
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign end date change is unconfirmed — it may or may not have been applied (on Reddit, possibly to only some of the campaign and its ad groups); verify the end date in the ad platform's own manager before retrying"}
 	default:
 		slog.WarnContext(ctx, "campaign end date change failed on the ad platform", append(logArgs, "error", werr)...)
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign end date could not be changed on the ad platform; the campaign was not modified"}
