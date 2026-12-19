@@ -1622,10 +1622,13 @@ type AddKeywordTargetingPayload struct {
 	CampaignID string
 	// X and Reddit: the keywords to add (broad keywords on X): 1-80 characters
 	// each after trimming, no control character. Required there; refused on Google
-	// Ads, which takes keyword_entries.
+	// Ads, which takes keyword_entries. No schema minimum: the field is absent on
+	// Google Ads, so the 1-20 rule is the service's.
 	Keywords []string
 	// Google Ads only (G28): the keywords to add, each with its match type and
-	// optional CPC bid. Required there; refused on X and Reddit.
+	// optional CPC bid. Required there; refused on X and Reddit. No schema
+	// minimum: the field is absent on X and Reddit, so the 1-20 rule is the
+	// service's.
 	KeywordEntries []*KeywordAdditionInput
 	// Google Ads only (G28): the ad group to add to, one this service created for
 	// the campaign. Optional when the campaign records exactly one ad group.

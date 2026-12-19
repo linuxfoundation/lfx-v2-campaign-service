@@ -2080,10 +2080,7 @@ func BuildAddKeywordTargetingPayload(lfxV2CampaignServiceBriefsAddKeywordTargeti
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddKeywordTargetingBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ad_group_id\": \"158201342877\",\n      \"keyword_entries\": [\n         {\n            \"cpc_bid\": 1.5,\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security\"\n         },\n         {\n            \"cpc_bid\": 1.5,\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security\"\n         }\n      ],\n      \"keywords\": [\n         \"kubernetes\",\n         \"cloud native\"\n      ]\n   }'")
-		}
-		if len(body.Keywords) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords", body.Keywords, len(body.Keywords), 1, true))
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ad_group_id\": \"158201342877\",\n      \"keyword_entries\": [\n         {\n            \"cpc_bid\": 1.5,\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security\"\n         },\n         {\n            \"cpc_bid\": 1.5,\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security\"\n         },\n         {\n            \"cpc_bid\": 1.5,\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security\"\n         }\n      ],\n      \"keywords\": [\n         \"kubernetes\",\n         \"cloud native\"\n      ]\n   }'")
 		}
 		if len(body.Keywords) > 20 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords", body.Keywords, len(body.Keywords), 20, false))
@@ -2095,9 +2092,6 @@ func BuildAddKeywordTargetingPayload(lfxV2CampaignServiceBriefsAddKeywordTargeti
 			if utf8.RuneCountInString(e) > 200 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords[*]", e, utf8.RuneCountInString(e), 200, false))
 			}
-		}
-		if len(body.KeywordEntries) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keyword_entries", body.KeywordEntries, len(body.KeywordEntries), 1, true))
 		}
 		if len(body.KeywordEntries) > 20 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keyword_entries", body.KeywordEntries, len(body.KeywordEntries), 20, false))

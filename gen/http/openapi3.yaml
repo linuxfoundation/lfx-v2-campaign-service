@@ -6250,6 +6250,9 @@ paths:
                                 - cpc_bid: 1.5
                                   match_type: Phrase
                                   text: kubernetes security
+                                - cpc_bid: 1.5
+                                  match_type: Phrase
+                                  text: kubernetes security
                             keywords:
                                 - kubernetes
                                 - cloud native
@@ -24900,7 +24903,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/KeywordAdditionInput'
-                    description: 'Google Ads only (G28): the keywords to add, each with its match type and optional CPC bid. Required there; refused on X and Reddit.'
+                    description: 'Google Ads only (G28): the keywords to add, each with its match type and optional CPC bid. Required there; refused on X and Reddit. No schema minimum: the field is absent on X and Reddit, so the 1-20 rule is the service''s.'
                     example:
                         - cpc_bid: 1.5
                           match_type: Phrase
@@ -24908,7 +24911,9 @@ components:
                         - cpc_bid: 1.5
                           match_type: Phrase
                           text: kubernetes security
-                    minItems: 1
+                        - cpc_bid: 1.5
+                          match_type: Phrase
+                          text: kubernetes security
                     maxItems: 20
                 keywords:
                     type: array
@@ -24917,16 +24922,18 @@ components:
                         example: b
                         minLength: 1
                         maxLength: 200
-                    description: 'X and Reddit: the keywords to add (broad keywords on X): 1-80 characters each after trimming, no control character. Required there; refused on Google Ads, which takes keyword_entries.'
+                    description: 'X and Reddit: the keywords to add (broad keywords on X): 1-80 characters each after trimming, no control character. Required there; refused on Google Ads, which takes keyword_entries. No schema minimum: the field is absent on Google Ads, so the 1-20 rule is the service''s.'
                     example:
                         - kubernetes
                         - cloud native
-                    minItems: 1
                     maxItems: 20
             description: Request body for add-keyword-targeting.
             example:
                 ad_group_id: "158201342877"
                 keyword_entries:
+                    - cpc_bid: 1.5
+                      match_type: Phrase
+                      text: kubernetes security
                     - cpc_bid: 1.5
                       match_type: Phrase
                       text: kubernetes security
