@@ -559,7 +559,9 @@ openssl rand -base64 32
   by one whole-targeting PATCH that sends every other member back as read.
   Only the exact value `true` enables it; otherwise the endpoint answers 400
   for Reddit campaigns before Reddit is contacted. Sub-country locations and
-  exclusions still need the create flags that gate them. The chart sets it to
+  exclusions still need the create flags that gate them. It also gates the
+  Reddit arm of `get-campaign-targeting` (#912), the read the editor opens on
+  (400 while off). The chart sets it to
   `"false"` (`app.environment.REDDIT_TARGETING_UPDATE_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once a paused probe campaign passes.
 

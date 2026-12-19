@@ -580,6 +580,8 @@ const (
 	// whole-targeting write the keyword levers use. Only the exact value "true" enables it;
 	// otherwise the endpoint answers 400 for Reddit campaigns before Reddit is contacted. No such
 	// write has been sent to a live Reddit account. Turn it on per environment, in lfx-v2-argocd.
+	// It also gates get-campaign-targeting's read-only Reddit arm (#912), which exists only to
+	// feed this update: 400 while off.
 	EnvRedditTargetingUpdateEnabled = "REDDIT_TARGETING_UPDATE_ENABLED"
 
 	// EnvRedditEntityStatusEnabled opts a deployment IN to the per-entity pause/resume levers on a

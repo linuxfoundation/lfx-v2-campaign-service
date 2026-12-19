@@ -10925,6 +10925,62 @@ func marshalLfxv2campaignservicebriefsLinkedinTargetingReadToLinkedinTargetingRe
 	return res
 }
 
+// marshalLfxv2campaignservicebriefsRedditTargetingReadToRedditTargetingReadResponseBody
+// builds a value of type *RedditTargetingReadResponseBody from a value of type
+// *lfxv2campaignservicebriefs.RedditTargetingRead.
+func marshalLfxv2campaignservicebriefsRedditTargetingReadToRedditTargetingReadResponseBody(v *lfxv2campaignservicebriefs.RedditTargetingRead) *RedditTargetingReadResponseBody {
+	res := &RedditTargetingReadResponseBody{
+		GeolocationsDiffer:           v.GeolocationsDiffer,
+		ExcludedGeolocationsDiffer:   v.ExcludedGeolocationsDiffer,
+		CommunitiesEditable:          v.CommunitiesEditable,
+		InterestsEditable:            v.InterestsEditable,
+		GeolocationsEditable:         v.GeolocationsEditable,
+		ExcludedGeolocationsEditable: v.ExcludedGeolocationsEditable,
+	}
+	if v.Communities != nil {
+		res.Communities = make([]string, len(v.Communities))
+		for i, val := range v.Communities {
+			res.Communities[i] = val
+		}
+	} else {
+		res.Communities = []string{}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	} else {
+		res.Interests = []string{}
+	}
+	if v.Geolocations != nil {
+		res.Geolocations = make([]string, len(v.Geolocations))
+		for i, val := range v.Geolocations {
+			res.Geolocations[i] = val
+		}
+	} else {
+		res.Geolocations = []string{}
+	}
+	if v.ExcludedGeolocations != nil {
+		res.ExcludedGeolocations = make([]string, len(v.ExcludedGeolocations))
+		for i, val := range v.ExcludedGeolocations {
+			res.ExcludedGeolocations[i] = val
+		}
+	} else {
+		res.ExcludedGeolocations = []string{}
+	}
+	if v.NotEditableReasons != nil {
+		res.NotEditableReasons = make(map[string]string, len(v.NotEditableReasons))
+		for key, val := range v.NotEditableReasons {
+			tk := key
+			tv := val
+			res.NotEditableReasons[tk] = tv
+		}
+	}
+
+	return res
+}
+
 // unmarshalKeywordActionInputRequestBodyToLfxv2campaignservicebriefsKeywordActionInput
 // builds a value of type *lfxv2campaignservicebriefs.KeywordActionInput from a
 // value of type *KeywordActionInputRequestBody.

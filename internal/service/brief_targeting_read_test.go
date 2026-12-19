@@ -55,7 +55,7 @@ func TestGetCampaignTargeting_ReturnsTheReadbackWithTheRowVersion(t *testing.T) 
 	if res.Version != 3 || res.Etag == nil || *res.Etag != `"3"` || res.CampaignID != "c1" || res.PlatformCampaignID != "777" {
 		t.Errorf("identity/version = %+v", res)
 	}
-	if res.LocationFacet != "locations" || res.GeoTargets[0] != "urn:li:geo:1" || res.Targeting.Include[0]["skills"][0] != "urn:li:skill:17" ||
+	if res.LocationFacet == nil || *res.LocationFacet != "locations" || res.GeoTargets[0] != "urn:li:geo:1" || res.Targeting.Include[0]["skills"][0] != "urn:li:skill:17" ||
 		res.Targeting.Exclude["seniorities"][0] != "urn:li:seniority:1" || res.InterfaceLocales[0] != "urn:li:locale:en_US" ||
 		res.CampaignLocale == nil || *res.CampaignLocale != "en_US" || res.EmployerExclusions[0] != "urn:li:organization:208777" ||
 		!res.Editable || res.NotEditableReason != nil {
@@ -163,5 +163,92 @@ func TestGetCampaignTargeting_RowStatusTheUpdateRefusesIsNotEditable(t *testing.
 	}
 	if res.Editable || res.NotEditableReason == nil || !strings.Contains(*res.NotEditableReason, "provisioning") {
 		t.Errorf("readback = %+v", res)
+	}
+}
+
+type fakeTargetingRefusal struct{ reason string }
+
+func (e *fakeTargetingRefusal) Error() string                   { return "dispatch: " + e.reason }
+func (e *fakeTargetingRefusal) TargetingRejectedReason() string { return e.reason }
+
+type fakeTargetingUnwritable struct{ reason string }
+
+func (e *fakeTargetingUnwritable) Error() string                     { return "dispatch: " + e.reason }
+func (e *fakeTargetingUnwritable) TargetingUnwritableReason() string { return e.reason }
+
+func redditTargetingRow() *model.Campaign {
+	row := targetingCampaign()
+	row.Platform = model.ProviderRedditAds
+	return row
+}
+
+// A Reddit readback (#912) answers reddit_targeting with each member's editable flag, and none of
+// LinkedIn's members.
+func TestGetCampaignTargeting_RedditReadback(t *testing.T) {
+	d := &targetingReaderDispatcher{rb: &model.CampaignTargetingReadback{PlatformCampaignID: "t3_c", Editable: true, Reddit: &model.RedditTargetingReadback{
+		Communities: []string{"kubernetes"}, Interests: []string{"technology_v3"}, Geolocations: []string{"US"},
+		NotEditable: map[string]string{"excluded_geolocations": "gate"},
+	}}}
+	s, _ := budgetService(t, redditTargetingRow(), d)
+	s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+	res, err := s.GetCampaignTargeting(opsCtx(), targetingReadPayload())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := res.RedditTargeting
+	if r == nil || res.Targeting != nil || res.GeoTargets != nil || res.LocationFacet != nil || !res.Editable || res.NotEditableReason != nil ||
+		res.Version != 3 || res.Etag == nil || *res.Etag != `"3"` || res.PlatformCampaignID != "t3_c" {
+		t.Fatalf("readback = %+v", res)
+	}
+	if r.Communities[0] != "kubernetes" || r.Interests[0] != "technology_v3" || r.ExcludedGeolocations == nil ||
+		!r.CommunitiesEditable || !r.InterestsEditable || !r.GeolocationsEditable || r.ExcludedGeolocationsEditable ||
+		r.NotEditableReasons["excluded_geolocations"] != "gate" {
+		t.Errorf("reddit_targeting = %+v", r)
+	}
+
+	// A row the update refuses for its status makes every member not editable.
+	row := redditTargetingRow()
+	row.Status = model.CampaignStatusPending
+	s, _ = budgetService(t, row, d)
+	s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+	res, err = s.GetCampaignTargeting(opsCtx(), targetingReadPayload())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r = res.RedditTargeting
+	if res.Editable || res.NotEditableReason == nil || !strings.Contains(*res.NotEditableReason, "provisioning") ||
+		r.CommunitiesEditable || r.InterestsEditable || r.GeolocationsEditable || r.ExcludedGeolocationsEditable || len(r.NotEditableReasons) != 4 {
+		t.Errorf("pending row: %+v / %+v", res, r)
+	}
+}
+
+// Reddit's refusals keep their service-authored sentence: the gate is a 400, an adopted campaign
+// a 409, and a failed read names Reddit.
+func TestGetCampaignTargeting_RedditErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		err   error
+		check func(error) bool
+	}{
+		{"gate off", &fakeTargetingRefusal{reason: "Reddit targeting updates are disabled"}, func(e error) bool {
+			var b *briefs.BadRequestError
+			return errors.As(e, &b) && strings.Contains(b.Message, "Reddit targeting updates are disabled")
+		}},
+		{"adopted", &fakeTargetingUnwritable{reason: "this campaign records no ad group"}, func(e error) bool {
+			var c *briefs.ConflictError
+			return errors.As(e, &c) && c.Message == "this campaign's targeting cannot be changed here: this campaign records no ad group"
+		}},
+		{"read failed", errors.New("reddit: 502"), func(e error) bool {
+			var u *briefs.ConnServiceUnavailableError
+			return errors.As(e, &u) && strings.Contains(u.Message, "from Reddit")
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := budgetService(t, redditTargetingRow(), &targetingReaderDispatcher{err: tc.err})
+			s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+			if _, err := s.GetCampaignTargeting(opsCtx(), targetingReadPayload()); !tc.check(err) {
+				t.Errorf("err = %T %v", err, err)
+			}
+		})
 	}
 }

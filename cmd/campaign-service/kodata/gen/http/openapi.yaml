@@ -5415,7 +5415,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: get-campaign-targeting lfx-v2-campaign-service-briefs
-            description: 'READ a LinkedIn campaign''s CURRENT audience targeting from LinkedIn (#851), in update-campaign-targeting''s request shape, so an editor opens on what LinkedIn serves and sends it back with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked), checked before the row is loaded. LinkedIn only: a campaign on any other platform is refused with 400. The location clause becomes geo_targets and location_facet; every other include clause, in LinkedIn''s order, becomes targeting.include (an interfaceLocales clause included, and its values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff employer_exclusions the row recorded, which every update merges back. `editable` says whether the update would accept the result sent back unchanged; when false, not_editable_reason says why (the update''s deployment gate off, the row provisioning or needing reconciliation, adopted, no recorded employer exclusions or an unknown recorded location facet, LinkedIn omitting the account or status or reporting the campaign terminal, an upstream location facet other than the one an update would send, or a facet or combination the update''s rules refuse). **409** when the campaign is not provisioned, does not record its ad account, belongs to another ad account than the connection, the connection has no ad account selected or is not usable, or LinkedIn reports a targetingCriteria shape the update cannot represent (not the and/or nesting, no location clause or more than one, a location facet beside another facet). **404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read.'
+            description: 'READ a LinkedIn campaign''s CURRENT audience targeting from LinkedIn (#851), in update-campaign-targeting''s request shape, so an editor opens on what LinkedIn serves and sends it back with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked), checked before the row is loaded. LinkedIn and Reddit only: a campaign on any other platform is refused with 400. The location clause becomes geo_targets and location_facet; every other include clause, in LinkedIn''s order, becomes targeting.include (an interfaceLocales clause included, and its values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff employer_exclusions the row recorded, which every update merges back. `editable` says whether the update would accept the result sent back unchanged; when false, not_editable_reason says why (the update''s deployment gate off, the row provisioning or needing reconciliation, adopted, no recorded employer exclusions or an unknown recorded location facet, LinkedIn omitting the account or status or reporting the campaign terminal, an upstream location facet other than the one an update would send, or a facet or combination the update''s rules refuse). **409** when the campaign is not provisioned, does not record its ad account, belongs to another ad account than the connection, the connection has no ad account selected or is not usable, or LinkedIn reports a targetingCriteria shape the update cannot represent (not the and/or nesting, no location clause or more than one, a location facet beside another facet). **404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read. REDDIT (#912): a Reddit row answers reddit_targeting instead of geo_targets, location_facet and targeting (everything above this sentence is LinkedIn''s): the communities, interests, geolocations and excluded_geolocations update-campaign-targeting''s reddit_targeting writes, in the form it accepts, read with one GET /ad_groups/{id} per ad group the create recorded (and one GET of the campaign). communities and interests come from the subreddit ad group of a split create, or the single ad group; geolocations and excluded_geolocations from every recorded ad group, as their union, with geolocations_differ and excluded_geolocations_differ true when the ad groups disagree. Each member''s *_editable says whether the update would accept it sent back unchanged (not_editable_reasons says why not); editable is true when at least one is. Nothing is written. Behind REDDIT_TARGETING_UPDATE_ENABLED, the update''s gate: 400 while it is off, before Reddit is read. 409: the row does not record the ad account it was created under, records no ad group (adopted) or a campaign or ad group id that cannot address a Reddit request; another ad account than the connection''s; an ad group gone, reported under another campaign or account, or with a targeting that cannot be read. 404 when Reddit holds no such campaign. 503 when Reddit could not be read. An ARCHIVED or DELETED campaign, or one whose status Reddit omits, is answered with every member not editable.'
             operationId: lfx-v2-campaign-service-briefs#get-campaign-targeting
             parameters:
                 - name: project_id
@@ -5446,9 +5446,6 @@ paths:
                             - campaign_id
                             - platform_campaign_id
                             - version
-                            - geo_targets
-                            - location_facet
-                            - targeting
                             - editable
                     headers:
                         ETag:
@@ -27633,7 +27630,7 @@ definitions:
                 example: en_US
             editable:
                 type: boolean
-                description: 'Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it.'
+                description: 'Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it. On a Reddit row: whether at least one reddit_targeting member is editable.'
                 example: false
             employer_exclusions:
                 type: array
@@ -27672,8 +27669,10 @@ definitions:
                 example: Voluptas iusto recusandae vero iste.
             platform_campaign_id:
                 type: string
-                description: The LinkedIn campaign id LinkedIn echoed.
+                description: 'The platform''s campaign id: the LinkedIn campaign id LinkedIn echoed, or the Reddit campaign id the row records.'
                 example: "777"
+            reddit_targeting:
+                $ref: '#/definitions/RedditTargetingRead'
             targeting:
                 $ref: '#/definitions/LinkedinTargetingRead'
             version:
@@ -27694,6 +27693,25 @@ definitions:
             location_facet: locations
             not_editable_reason: Voluptas iusto recusandae vero iste.
             platform_campaign_id: "777"
+            reddit_targeting:
+                communities:
+                    - kubernetes
+                    - golang
+                communities_editable: true
+                excluded_geolocations:
+                    - FR
+                excluded_geolocations_differ: true
+                excluded_geolocations_editable: true
+                geolocations:
+                    - US
+                    - CA
+                geolocations_differ: false
+                geolocations_editable: false
+                interests:
+                    - technology_v3
+                interests_editable: false
+                not_editable_reasons:
+                    communities: this campaign has only a keyword ad group (its subreddit ad group was not created), so communities and interests have no ad group to go to; change them in Reddit Ads Manager
             targeting:
                 exclude:
                     seniorities:
@@ -27710,9 +27728,6 @@ definitions:
             - campaign_id
             - platform_campaign_id
             - version
-            - geo_targets
-            - location_facet
-            - targeting
             - editable
     LinkedinCreativeReview:
         title: LinkedinCreativeReview
@@ -31245,6 +31260,106 @@ definitions:
             - requested_status
             - outcome
             - deliberately_paused
+    RedditTargetingRead:
+        title: RedditTargetingRead
+        type: object
+        properties:
+            communities:
+                type: array
+                items:
+                    type: string
+                    example: Rerum sapiente qui.
+                description: Subreddits the subreddit ad group (or the single ad group) targets, as names without r/, in Reddit's order and spelling (case-insensitive duplicates dropped). Empty when there is no such ad group or it targets none.
+                example:
+                    - kubernetes
+                    - golang
+            communities_editable:
+                type: boolean
+                description: Whether update-campaign-targeting would accept communities sent back unchanged (false when the campaign has no subreddit or single ad group, or that ad group targets no community).
+                example: true
+            excluded_geolocations:
+                type: array
+                items:
+                    type: string
+                    example: Optio mollitia.
+                description: Locations the ad groups exclude, upper-cased, as geolocations is built. Empty when none is excluded.
+                example:
+                    - FR
+            excluded_geolocations_differ:
+                type: boolean
+                description: True when the recorded ad groups do not all exclude the same geolocations, as for geolocations_differ.
+                example: true
+            excluded_geolocations_editable:
+                type: boolean
+                description: Whether update-campaign-targeting would accept excluded_geolocations sent back unchanged.
+                example: true
+            geolocations:
+                type: array
+                items:
+                    type: string
+                    example: Nihil doloremque quos dicta.
+                description: 'Locations the ad groups target, upper-cased: ISO 3166-1 alpha-2 countries and Reddit region, city or DMA ids. The union over every recorded ad group, in first-seen order; geolocations_differ says whether they disagree.'
+                example:
+                    - US
+                    - CA
+            geolocations_differ:
+                type: boolean
+                description: 'True when the recorded ad groups do not all target the same geolocations: geolocations is their union, and sending it back writes the union to every ad group.'
+                example: false
+            geolocations_editable:
+                type: boolean
+                description: Whether update-campaign-targeting would accept geolocations sent back unchanged.
+                example: false
+            interests:
+                type: array
+                items:
+                    type: string
+                    example: Distinctio dolorum atque.
+                description: Reddit interest ids the subreddit ad group (or the single ad group) targets, in Reddit's order. Empty when there is no such ad group or it targets none.
+                example:
+                    - technology_v3
+            interests_editable:
+                type: boolean
+                description: Whether update-campaign-targeting would accept interests sent back unchanged (false when the campaign has no subreddit or single ad group).
+                example: false
+            not_editable_reasons:
+                type: object
+                description: For each member whose *_editable is false, keyed by its name (communities, interests, geolocations, excluded_geolocations), why. Absent when every member is editable.
+                example:
+                    communities: this campaign has only a keyword ad group (its subreddit ad group was not created), so communities and interests have no ad group to go to; change them in Reddit Ads Manager
+                additionalProperties:
+                    type: string
+                    example: Dolor suscipit totam deleniti deleniti vitae.
+        example:
+            communities:
+                - kubernetes
+                - golang
+            communities_editable: true
+            excluded_geolocations:
+                - FR
+            excluded_geolocations_differ: true
+            excluded_geolocations_editable: true
+            geolocations:
+                - US
+                - CA
+            geolocations_differ: false
+            geolocations_editable: false
+            interests:
+                - technology_v3
+            interests_editable: false
+            not_editable_reasons:
+                communities: this campaign has only a keyword ad group (its subreddit ad group was not created), so communities and interests have no ad group to go to; change them in Reddit Ads Manager
+        required:
+            - communities
+            - interests
+            - geolocations
+            - excluded_geolocations
+            - geolocations_differ
+            - excluded_geolocations_differ
+            - communities_editable
+            - interests_editable
+            - geolocations_editable
+            - excluded_geolocations_editable
     RedditTargetingUpdate:
         title: RedditTargetingUpdate
         type: object

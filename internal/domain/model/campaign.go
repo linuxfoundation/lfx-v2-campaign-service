@@ -135,6 +135,28 @@ type CampaignTargetingReadback struct {
 	// unchanged; when false, NotEditableReason is a service-authored sentence saying why.
 	Editable          bool
 	NotEditableReason string
+	// Reddit is a Reddit campaign's readback (#912), set instead of every LinkedIn member above;
+	// nil on every LinkedIn readback.
+	Reddit *RedditTargetingReadback
+}
+
+// RedditTargetingReadback is a Reddit campaign's CURRENT audience members as its recorded ad groups
+// hold them (#912), in RedditTargetingChange's shape: what the editor opens on and sends back as
+// update-campaign-targeting's reddit_targeting. An OBSERVATION, never persisted.
+type RedditTargetingReadback struct {
+	// Communities and Interests are the subreddit ad group's (or the single ad group's).
+	Communities []string
+	Interests   []string
+	// Geolocations and ExcludedGeolocations are the union over every recorded ad group; the
+	// *Differ flags report that the ad groups do not all hold the same list.
+	Geolocations               []string
+	ExcludedGeolocations       []string
+	GeolocationsDiffer         bool
+	ExcludedGeolocationsDiffer bool
+	// NotEditable maps each member update-campaign-targeting would refuse sent back unchanged
+	// (communities, interests, geolocations, excluded_geolocations) to a service-authored reason;
+	// a member absent from it is editable.
+	NotEditable map[string]string
 }
 
 // ScheduleChange is a request to change an existing campaign's END DATE on its ad platform: the
