@@ -216,6 +216,7 @@ func TestGoogleAdsWriteSchedule_RefusalsWriteNothing(t *testing.T) {
 		{name: "new start in the past", fake: func(f *gScheduleFake) { f.start = "2027-01-05 00:00:00" },
 			change: model.ScheduleChange{StartDate: "2026-12-18", EndDate: "2027-02-28"}, sentinel: domain.ErrScheduleRejected, reason: "start date is already past"},
 		{name: "start unreported", fake: func(f *gScheduleFake) { f.start = "" }, change: model.ScheduleChange{EndDate: "2027-02-28"}, sentinel: domain.ErrScheduleUnwritable, reason: "start"},
+		{name: "time zone not reported", fake: func(f *gScheduleFake) { f.timeZone = "" }, change: model.ScheduleChange{EndDate: "2027-02-28"}, sentinel: domain.ErrScheduleUnwritable, reason: "time zone"},
 		{name: "unknown time zone", fake: func(f *gScheduleFake) { f.timeZone = "Mars/Olympus_Mons" }, change: model.ScheduleChange{EndDate: "2027-02-28"}, sentinel: domain.ErrScheduleUnwritable, reason: "time zone"},
 	}
 	for _, tc := range cases {
@@ -274,6 +275,16 @@ func TestGoogleAdsWriteSchedule_MutateOutcomes(t *testing.T) {
 		err := d.WriteSchedule(context.Background(), "proj", model.ProviderGoogleAds, c, model.ScheduleChange{EndDate: "2027-02-28"})
 		if !errors.Is(err, domain.ErrScheduleRejected) || !strings.Contains(scheduleReason(err), "refused") || c.EndDate != nil {
 			t.Fatalf("err = %v, end = %v", err, c.EndDate)
+		}
+	})
+	t.Run("a 403 is not a refusal of the dates", func(t *testing.T) {
+		f := liveFake()
+		f.mutateStatus = http.StatusForbidden
+		d, _ := gScheduleDispatcher(t, f)
+		c := gScheduleCampaign()
+		err := d.WriteSchedule(context.Background(), "proj", model.ProviderGoogleAds, c, model.ScheduleChange{EndDate: "2027-02-28"})
+		if err == nil || errors.Is(err, domain.ErrScheduleRejected) || c.EndDate != nil {
+			t.Fatalf("err = %v, end = %v; a permission fault must not blame the dates", err, c.EndDate)
 		}
 	})
 	t.Run("a 2xx naming another campaign is unconfirmed", func(t *testing.T) {

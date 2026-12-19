@@ -11,6 +11,9 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	// The flight-date lever loads the ad account's IANA zone; embed the database so a static
+	// image without /usr/share/zoneinfo can still resolve it.
+	_ "time/tzdata"
 )
 
 // campaignDateTimeLayout is the Go layout of campaign.start_date_time / end_date_time:
@@ -18,9 +21,14 @@ import (
 const campaignDateTimeLayout = "2006-01-02 15:04:05"
 
 // ErrScheduleRefused marks a campaigns:mutate of the flight dates that Google DEFINITELY refused
-// (a 4xx other than 429, not retried): nothing was changed. Its CampaignError codes (for example
+// as a bad request (a 400, not after a retried 429): nothing was changed. A 401, 403 or 404 is a
+// connection or permission fault, not a verdict on the dates, so it is not this. Its CampaignError codes (for example
 // CANNOT_SET_DATE_TO_PAST, CANNOT_MODIFY_START_DATE_IF_ALREADY_STARTED) are not surfaced.
 var ErrScheduleRefused = errors.New("google ads refused the campaign flight dates")
+
+// ErrCustomerTimeZoneNotReported marks a customer.time_zone read that Google answered without a
+// zone: a definite answer, unlike a transport failure, so retrying will not change it.
+var ErrCustomerTimeZoneNotReported = errors.New("google ads did not report the account time zone")
 
 // campaignScheduleUpdate is the update payload for campaigns:mutate when only the flight dates
 // change. StartDateTime is omitted, and left out of the updateMask, when the start is unchanged.
@@ -75,7 +83,7 @@ func (c *Client) GetCustomerTimeZone(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("google-ads customer time zone: %w", err)
 	}
 	if len(rows) != 1 {
-		return "", fmt.Errorf("google-ads customer time zone: got %d rows, want 1", len(rows))
+		return "", fmt.Errorf("google-ads customer time zone: got %d rows, want 1: %w", len(rows), ErrCustomerTimeZoneNotReported)
 	}
 	var row struct {
 		Customer struct {
@@ -86,7 +94,7 @@ func (c *Client) GetCustomerTimeZone(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("google-ads customer time zone: decode: %w", err)
 	}
 	if row.Customer.TimeZone == nil || strings.TrimSpace(*row.Customer.TimeZone) == "" {
-		return "", errors.New("google-ads customer time zone: not reported")
+		return "", fmt.Errorf("google-ads customer time zone: %w", ErrCustomerTimeZoneNotReported)
 	}
 	return strings.TrimSpace(*row.Customer.TimeZone), nil
 }
@@ -131,7 +139,7 @@ func (c *Client) UpdateCampaignSchedule(ctx context.Context, campaignID, startDa
 		err = retriedUnconfirmed("campaign flight dates update", retries,
 			fmt.Errorf("google-ads campaign %s flight dates update failed: %w", id, err))
 		var ae *apiError
-		if !IsOutcomeUnconfirmed(err) && errors.As(err, &ae) && isDefiniteClientError(ae) {
+		if !IsOutcomeUnconfirmed(err) && errors.As(err, &ae) && ae.StatusCode == http.StatusBadRequest {
 			return fmt.Errorf("%w: %w", ErrScheduleRefused, err)
 		}
 		return err

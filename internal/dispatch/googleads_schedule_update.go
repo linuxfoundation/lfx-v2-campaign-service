@@ -45,7 +45,7 @@ func googleAdsScheduleRefused(reason string, cause, sentinel error) error {
 //     dates and a start not after the end (400);
 //   - the connection resolves to the creating customer; the campaign read on it: present (404),
 //     its status reported and not REMOVED, its start reported and readable, not already ended;
-//   - the account's time zone reported and known;
+//   - the account's time zone reported and known (a transport failure reading it stays a 503);
 //   - a new start only while the campaign has not started (Google: CANNOT_MODIFY_START_DATE_IF_
 //     ALREADY_STARTED), and not in the past (400);
 //   - the end not in the past and not before the start, new or current (400).
@@ -110,6 +110,10 @@ func (d *GoogleAdsDispatcher) WriteSchedule(ctx context.Context, projectID strin
 	}
 
 	tzName, err := client.GetCustomerTimeZone(ctx)
+	if errors.Is(err, googleads.ErrCustomerTimeZoneNotReported) {
+		return googleAdsScheduleRefused("Google Ads did not report the ad account's time zone, so which day is today for the campaign cannot be established",
+			err, domain.ErrScheduleUnwritable)
+	}
 	if err != nil {
 		return fmt.Errorf("write google ads campaign schedule: read account time zone: %w", err)
 	}

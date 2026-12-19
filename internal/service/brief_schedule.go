@@ -104,7 +104,7 @@ func (s *BriefService) updateCampaignSchedule(ctx context.Context, p *briefs.Upd
 // scheduleWriteError maps a WriteCampaignSchedule failure to the API error, logging each. An
 // UNCONFIRMED outcome keeps the claim for the cooldown, as the bid and targeting levers do.
 func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePayload, existing *model.Campaign, werr error, campaignRepo domain.CampaignRepository, lockToken domain.CampaignLockToken, releaseNow *bool) error {
-	const failed = "the campaign end date could not be changed"
+	const failed = "the campaign dates could not be changed"
 	logArgs := []any{
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform, "platform_campaign_id", existing.PlatformCampaignID,
@@ -114,16 +114,16 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 	hasReason := errors.As(werr, &refused)
 	switch {
 	case errors.Is(werr, ErrScheduleUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "end date changes are supported for LinkedIn, Reddit and Google Ads campaigns only"}
+		return &briefs.BadRequestError{Code: "400", Message: "date changes are supported for LinkedIn, Reddit and Google Ads campaigns only"}
 	case errors.Is(werr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream end date to change"}
 	case errors.Is(werr, ErrScheduleRejected):
 		slog.InfoContext(ctx, "campaign end date change refused: the requested end date is not accepted",
 			append(logArgs, "error", safeErrSummary(werr))...)
 		if hasReason {
-			return &briefs.BadRequestError{Code: "400", Message: "the requested end date is not accepted: " + safeErrSummary(errors.New(refused.ScheduleRefusalReason()))}
+			return &briefs.BadRequestError{Code: "400", Message: "the requested dates are not accepted: " + safeErrSummary(errors.New(refused.ScheduleRefusalReason()))}
 		}
-		return &briefs.BadRequestError{Code: "400", Message: "the requested end date is not accepted"}
+		return &briefs.BadRequestError{Code: "400", Message: "the requested dates are not accepted"}
 	case errors.Is(werr, domain.ErrCampaignProvenanceUnknown):
 		slog.WarnContext(ctx, "campaign end date change blocked: campaign does not record which ad account it was created under",
 			append(logArgs, "error", safeErrSummary(werr))...)
@@ -136,9 +136,9 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 		slog.WarnContext(ctx, "campaign end date change refused: the end date cannot be changed here",
 			append(logArgs, "error", safeErrSummary(werr))...)
 		if hasReason {
-			return &briefs.ConflictError{Code: "409", Message: "this campaign's end date cannot be changed here: " + safeErrSummary(errors.New(refused.ScheduleRefusalReason()))}
+			return &briefs.ConflictError{Code: "409", Message: "this campaign's dates cannot be changed here: " + safeErrSummary(errors.New(refused.ScheduleRefusalReason()))}
 		}
-		return &briefs.ConflictError{Code: "409", Message: "this campaign's end date cannot be changed here — change it in the ad platform's own manager"}
+		return &briefs.ConflictError{Code: "409", Message: "this campaign's dates cannot be changed here — change them in the ad platform's own manager"}
 	case errors.Is(werr, domain.ErrPlatformCampaignAbsent):
 		slog.WarnContext(ctx, "campaign end date change refused: the platform holds no such campaign", logArgs...)
 		return &briefs.NotFoundError{Code: "404", Message: "the platform holds no campaign with this id — it may have been deleted upstream"}
