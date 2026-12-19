@@ -228,7 +228,7 @@ func (c *Client) uploadDocument(ctx context.Context, accountID string, doc Docum
 	steps := []string{fmt.Sprintf("Document uploaded: %s", urn)}
 	const key = "document"
 	if err := c.awaitMediaAvailable(ctx, documentMedia, c.documentPollInterval, c.documentAvailabilityWait, []string{key}, map[string]string{key: urn}); err != nil {
-		return urn, append(steps, fmt.Sprintf("Document NOT used (no dark post was created): %s", err.Error())), err
+		return urn, append(steps, fmt.Sprintf("Document NOT used (no dark post was created): %s%s", err.Error(), upstreamReasonSuffix(err))), err
 	}
 	return urn, append(steps, "Document AVAILABLE"), nil
 }

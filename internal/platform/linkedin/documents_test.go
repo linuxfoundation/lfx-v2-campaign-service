@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -135,6 +136,9 @@ func (s *documentServer) client(t *testing.T) *Client {
 		case r.Method == http.MethodPost && r.URL.Path == "/documents":
 			s.initBody = body
 			_, _ = io.WriteString(w, `{"value":{"uploadUrlExpiresAt":1,"uploadUrl":"http://`+r.Host+`/dms-uploads/DOC1/0?ut=sig","document":"urn:li:document:DOC1"}}`)
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/documents/") && s.refusals["status"] != "":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, s.refusals["status"])
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/documents/"):
 			st := "AVAILABLE"
 			if len(s.statuses) > 0 {
@@ -433,11 +437,16 @@ func TestCreateCampaign_DocumentRefusalNamesTheCallAndReason(t *testing.T) {
 		call, wantStep, wantPath string
 	}{
 		{"init", "Document NOT uploaded", "documents?action=initializeUpload -> 400"},
+		{"status", "Document NOT used", "-> 403"},
 		{"post", "Document dark post NOT created", "POST posts -> 400"},
 		{"creative", "Document creative NOT created (orphaned dark post: urn:li:share:300)", "POST adAccounts/123456789/creatives -> 400"},
 	} {
 		t.Run(tc.call, func(t *testing.T) {
-			s := &documentServer{refusals: map[string]string{tc.call: creativeLabelRefusal}}
+			body := creativeLabelRefusal
+			if tc.call == "status" {
+				body = strings.Replace(body, `"status":400`, `"status":403`, 1)
+			}
+			s := &documentServer{refusals: map[string]string{tc.call: body}}
 			in := documentInput()
 			in.Objective = ObjectiveLeadGeneration
 			in.LeadGen = &LeadGen{FormID: "123", CallToAction: "REGISTER"}
@@ -486,4 +495,45 @@ func TestCreateCampaign_DocumentTransportFailureKeepsItsCauseOffTheSteps(t *test
 	if strings.Contains(all, "s3cr3t") || !strings.Contains(all, "Document dark post outcome UNCONFIRMED") || !strings.Contains(all, "no readable answer from LinkedIn") {
 		t.Errorf("steps = %v; want the UNCONFIRMED step without the transport's error text", res.Steps)
 	}
+}
+
+// TestCreateCampaign_DocumentRejectedTokenIsAnAnswer: a 401 on the dark post (UNCONFIRMED, as any
+// expiry on a mutating request is) is reported with its method and status, not as a missing
+// answer, and without the response's text.
+func TestCreateCampaign_DocumentRejectedTokenIsAnAnswer(t *testing.T) {
+	s := &documentServer{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "posts") {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"status":401,"serviceErrorCode":65601,"message":"s3cr3t token rejected"}`)
+			return
+		}
+		http.Error(w, "unused", http.StatusTeapot)
+	}))
+	t.Cleanup(srv.Close)
+	c := s.client(t)
+	c.httpClient = &http.Client{Transport: redirectPosts{to: srv.URL, next: http.DefaultTransport}}
+	res, err := c.CreateCampaign(context.Background(), documentInput())
+	if err == nil || res == nil {
+		t.Fatalf("res=%+v err=%v; want the partial and an error", res, err)
+	}
+	all := strings.Join(res.Steps, "\n")
+	if !strings.Contains(all, "Document dark post outcome UNCONFIRMED") || !strings.Contains(all, "LinkedIn answered POST -> 401") || strings.Contains(all, "s3cr3t") {
+		t.Errorf("steps = %v; want the 401 named without its text", res.Steps)
+	}
+}
+
+// redirectPosts sends every posts call to another server.
+type redirectPosts struct {
+	to   string
+	next http.RoundTripper
+}
+
+func (r redirectPosts) RoundTrip(req *http.Request) (*http.Response, error) {
+	if strings.Contains(req.URL.Path, "posts") {
+		u, _ := url.Parse(r.to + req.URL.Path)
+		req = req.Clone(req.Context())
+		req.URL, req.Host = u, u.Host
+	}
+	return r.next.RoundTrip(req)
 }

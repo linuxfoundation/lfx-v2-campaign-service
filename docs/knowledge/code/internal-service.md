@@ -2754,7 +2754,9 @@ calls `DispatchFailureMessage(p, derr, preCreate)`, which says WHY without quoti
   campaign == nil`), computed once and shared by the claim and the message, so the two cannot
   disagree. A retained failure (something may exist) is never reported as a refusal or a
   connection class, even if the chain has one. Its default is **could not be confirmed**, with
-  the upstream HTTP status when the chain carries one — but since the create-outcome carrier
+  the upstream HTTP status when the chain carries one, followed by `; <reason>` when
+  `domain.UpstreamReason` admits one (#886: a LinkedIn creative refused after its campaign exists
+  names LinkedIn's code and field) — but since the create-outcome carrier
   (below) a retained google-ads failure that the dispatcher CLASSIFIED says which state the
   account is in instead, because "something may have been created" is simply wrong for most of
   them: a budget-name collision created nothing at all, and a budget created then a campaign

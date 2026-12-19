@@ -164,6 +164,19 @@ func TestDispatchFailureMessage_Classes(t *testing.T) {
 			want:      "reddit-ads campaign creation could not be confirmed (the platform answered HTTP 502); something may have been created — verify on the platform before retrying",
 		},
 		{
+			// #886: a LinkedIn creative refused after the campaign exists names LinkedIn's reason.
+			name:      "unconfirmed with a status and a reason",
+			err:       fmt.Errorf("partial: %w", &reasonErr{statusErr{status: 400, body: secretCause}, "linkedin error code INVALID_LEADGEN_CTA; refused fields: leadgenCallToAction.label"}),
+			preCreate: false,
+			want:      "reddit-ads campaign creation could not be confirmed (the platform answered HTTP 400; linkedin error code INVALID_LEADGEN_CTA; refused fields: leadgenCallToAction.label); something may have been created — verify on the platform before retrying",
+		},
+		{
+			name:      "unconfirmed drops a reason of the wrong shape",
+			err:       fmt.Errorf("partial: %w", &reasonErr{statusErr{status: 400, body: secretCause}, "refused https://api.example/v1?access_token=SECRET"}),
+			preCreate: false,
+			want:      "reddit-ads campaign creation could not be confirmed (the platform answered HTTP 400); something may have been created — verify on the platform before retrying",
+		},
+		{
 			// The retained verdict outranks everything in the chain, a refusal included: the
 			// dispatcher said something may exist, and "nothing was sent" would be a lie.
 			name:      "unconfirmed never reports a refusal",

@@ -140,8 +140,17 @@ func upstreamReasonSuffix(err error) string {
 // ours to persist.
 func refusedCall(err error) string {
 	var ae *apiError
-	if !errors.As(err, &ae) {
-		return "no readable answer from LinkedIn"
+	if errors.As(err, &ae) {
+		return ae.Error() + upstreamReasonSuffix(err)
 	}
-	return ae.Error() + upstreamReasonSuffix(err)
+	// A rejected token is a credentialsExpiredError, not an apiError, but LinkedIn did answer:
+	// say the method and status it carries, and that the connection needs re-authorizing.
+	var ce *credentialsExpiredError
+	if errors.As(err, &ce) && ce.StatusCode > 0 {
+		return fmt.Sprintf("LinkedIn answered %s -> %d (the connection's token was not accepted; re-authorize it)", ce.Method, ce.StatusCode)
+	}
+	if status, ok := domain.UpstreamStatus(err); ok {
+		return fmt.Sprintf("LinkedIn answered HTTP %d", status)
+	}
+	return "no readable answer from LinkedIn"
 }
