@@ -48,15 +48,16 @@ func readRedditAdReview(ctx context.Context, client redditAdReviewReader, projec
 	review, err := client.ReadAdReview(rctx, accountID)
 	if err != nil {
 		slog.WarnContext(ctx, "reddit monitor: ad review was not read; campaigns get no rejected-ads check",
-			"project_id", projectID, "reason", redditAdReviewFailureReason(ctx, rctx))
+			"project_id", projectID, "reason", adReviewFailureReason(ctx, rctx))
 		return nil
 	}
 	return review
 }
 
-// redditAdReviewFailureReason names a failed ad review read from a fixed vocabulary, so the log
-// line never carries the error, which can quote Reddit's body.
-func redditAdReviewFailureReason(ctx, rctx context.Context) string {
+// adReviewFailureReason names a failed ad review read (Reddit's, and Meta's in
+// meta_ad_review.go) from a fixed vocabulary, so the log line never carries the error, which can
+// quote the platform's body.
+func adReviewFailureReason(ctx, rctx context.Context) string {
 	switch {
 	case ctx.Err() != nil:
 		return "request_canceled"

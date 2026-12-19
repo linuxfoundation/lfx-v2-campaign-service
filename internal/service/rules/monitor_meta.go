@@ -8,6 +8,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
@@ -203,7 +204,7 @@ func metaActionItems(m model.AccountCampaignMetrics, pacingPct float64, label mo
 		if m.AdsRejected != nil && *m.AdsRejected > 0 {
 			issue := fmt.Sprintf("%d ad(s) disapproved by Meta's review", *m.AdsRejected)
 			if len(m.AdRejectionReasons) > 0 {
-				issue += " — " + strings.Join(m.AdRejectionReasons, ", ")
+				issue += " — " + metaIssueList(m.AdRejectionReasons)
 			}
 			add(model.MonitorPriorityHigh, issue,
 				"Edit the ad to meet Meta's advertising standards for the reason given and resubmit it, or request another review, in Meta Ads Manager")
@@ -215,7 +216,7 @@ func metaActionItems(m model.AccountCampaignMetrics, pacingPct float64, label mo
 		}
 		if issues := metaIssueCount(m); issues != "" {
 			if len(m.AdIssueSummaries) > 0 {
-				issues += " — " + strings.Join(m.AdIssueSummaries, "; ")
+				issues += " — " + metaIssueList(m.AdIssueSummaries)
 			}
 			add(model.MonitorPriorityMed, issues,
 				"Open the campaign in Meta Ads Manager and resolve the delivery issue it reports")
@@ -285,4 +286,33 @@ func metaIssueCount(m model.AccountCampaignMetrics) string {
 		return "Meta reports delivery issues on this campaign"
 	}
 	return ""
+}
+
+// metaIssueListShown / metaIssueListMaxBytes bound the reasons or summaries one action item quotes:
+// Meta's texts are free text up to 1000 bytes each, and an item is one line for an operator. The
+// row keeps every one (ad_rejection_reasons, ad_issue_summaries).
+const (
+	metaIssueListShown    = 2
+	metaIssueListMaxBytes = 300
+)
+
+// metaIssueList quotes the first metaIssueListShown texts, "; "-separated (Meta's own texts may
+// hold commas), cut to metaIssueListMaxBytes on a rune boundary, with "and N more" for the rest.
+func metaIssueList(texts []string) string {
+	shown := texts
+	if len(shown) > metaIssueListShown {
+		shown = shown[:metaIssueListShown]
+	}
+	out := strings.Join(shown, "; ")
+	if len(out) > metaIssueListMaxBytes {
+		cut := metaIssueListMaxBytes
+		for cut > 0 && !utf8.RuneStart(out[cut]) {
+			cut--
+		}
+		out = strings.TrimSpace(out[:cut]) + "…"
+	}
+	if more := len(texts) - len(shown); more > 0 {
+		out += fmt.Sprintf(" and %d more", more)
+	}
+	return out
 }

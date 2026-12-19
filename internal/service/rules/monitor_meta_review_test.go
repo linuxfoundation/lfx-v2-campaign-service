@@ -32,7 +32,7 @@ func TestMetaActionItems_AdReview(t *testing.T) {
 		}, nil},
 		{"disapproved with reasons", func(m *model.AccountCampaignMetrics) {
 			m.AdsRejected, m.AdRejectionReasons = &two, []string{"Alcohol", "Misleading claims"}
-		}, []item{{model.MonitorPriorityHigh, "2 ad(s) disapproved by Meta's review — Alcohol, Misleading claims"}}},
+		}, []item{{model.MonitorPriorityHigh, "2 ad(s) disapproved by Meta's review — Alcohol; Misleading claims"}}},
 		{"in review", func(m *model.AccountCampaignMetrics) { m.AdsPendingReview = &one }, []item{{model.MonitorPriorityMed, "1 ad(s) still in Meta's review"}}},
 		{"ads with issues", func(m *model.AccountCampaignMetrics) {
 			m.AdsWithIssues, m.AdIssueSummaries = &one, []string{"Payment issue"}
@@ -67,5 +67,20 @@ func TestMetaActionItems_AdReviewKeepsZeroDelivery(t *testing.T) {
 	got := metaActionItems(m, 0, model.MonitorPacingNormal, 0)
 	if len(got) != 2 || !strings.Contains(got[0].Issue, "disapproved") || !strings.Contains(got[1].Issue, "no delivery") {
 		t.Fatalf("items = %+v", got)
+	}
+}
+
+// The quoted reasons or summaries are bounded: two at most, 300 bytes, and a count of the rest.
+func TestMetaIssueList(t *testing.T) {
+	if got := metaIssueList([]string{"a", "b", "c", "d"}); got != "a; b and 2 more" {
+		t.Errorf("got %q", got)
+	}
+	long := strings.Repeat("é", 1000)
+	got := metaIssueList([]string{long, long, long})
+	if !strings.HasSuffix(got, "… and 1 more") || len(got) > 300+len("… and 1 more") {
+		t.Errorf("got %d bytes: %q", len(got), got[len(got)-20:])
+	}
+	if got := metaIssueList([]string{"only"}); got != "only" {
+		t.Errorf("got %q", got)
 	}
 }

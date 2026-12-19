@@ -46,7 +46,7 @@ func readMetaAdReview(ctx context.Context, client metaAdReviewReader, projectID,
 	review, err := client.ReadAdReview(rctx, accountID)
 	if err != nil {
 		slog.WarnContext(ctx, "meta monitor: ad review was not read; campaigns get no disapproved-ads check",
-			"project_id", projectID, "reason", redditAdReviewFailureReason(ctx, rctx))
+			"project_id", projectID, "reason", adReviewFailureReason(ctx, rctx))
 		return nil
 	}
 	return review
