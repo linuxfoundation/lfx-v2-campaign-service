@@ -1200,6 +1200,16 @@ app:
     LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Reddit end-date update lever (#903):
+    # PATCH .../campaigns/{campaign_id}/schedule moves end_time on an existing
+    # Reddit campaign and on every ad group its create recorded (end_time
+    # only). No end_time PATCH has been sent to a live Reddit account. Set it
+    # to exactly "true" in lfx-v2-argocd once a paused probe campaign confirms
+    # it. While off, the endpoint answers 400 for Reddit campaigns before
+    # Reddit is contacted. Any value other than "true" is treated as off.
+    REDDIT_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
     # rule ids associated with the campaign through a Campaign Conversions PUT
     # once it exists. The PUT has not been exercised against a live LinkedIn

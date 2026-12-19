@@ -573,6 +573,14 @@ const (
 	// in lfx-v2-argocd.
 	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
 
+	// EnvRedditScheduleUpdateEnabled opts a deployment IN to the Reddit end-date update lever
+	// (#903): PATCH .../campaigns/{campaign_id}/schedule moves a live Reddit campaign's end_time on
+	// the campaign and on every ad group the create recorded. Only the exact value "true" enables
+	// it; otherwise the endpoint answers 400 for Reddit campaigns before Reddit is contacted. Off by
+	// default: no end_time PATCH has been sent to a live Reddit account. Turn it on per
+	// environment, in lfx-v2-argocd, once a paused probe campaign passes.
+	EnvRedditScheduleUpdateEnabled = "REDDIT_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the

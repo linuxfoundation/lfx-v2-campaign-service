@@ -789,13 +789,31 @@ type Service interface {
 	// credentials cannot be decrypted. **503** when LinkedIn could not be read.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
-	// brief row L20), then record it on the row (end_date and the config
-	// snapshot's endDate). LinkedIn only: a campaign on any other platform is
-	// refused with 400. A MUTATION on a live paid campaign with
-	// update-campaign-bid's ONE-WAY invariant: nothing is recorded before LinkedIn
-	// confirms; a failed row write after that answers 500 with LinkedIn holding
-	// the new end, and re-sending the same request reconciles it (a campaign
-	// already ending there is recorded without a write). `end_date` is a
+	// brief row L20; #903, Reddit), then record it on the row (end_date and the
+	// config snapshot's endDate). LinkedIn and Reddit only: a campaign on any
+	// other platform is refused with 400. REDDIT (#903): end_time is moved on the
+	// campaign AND on every ad group the create recorded (both ad groups of a
+	// split create), as 00:00 UTC of end_date exactly as at create (so end_date
+	// itself is not served). Each write is a PATCH carrying end_time only; a later
+	// end is written to the campaign first, an earlier one to the ad groups first,
+	// and entities already at the end are skipped. Behind
+	// REDDIT_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the
+	// gate off, not a calendar date, past, not after the campaign's start, a
+	// LIFETIME_SPEND budget the longer flight puts under Reddit's $5-a-day
+	// minimum, or Reddit's definite refusal of the first write. 409: no recorded
+	// ad group (adopted), ARCHIVED or DELETED, ended, campaign budget optimization
+	// off or unreported, Reddit omits the status or start, an ad group that is
+	// gone or not reported under this campaign, or, for a longer flight, a budget
+	// type that is unreported or not LIFETIME_SPEND/DAILY_SPEND or a lifetime
+	// budget that is unreported or not positive. 503: a write unconfirmed, a 2xx
+	// response that declares a key twice or echoes an explicitly null end_time, or
+	// any failure after a write was applied (partially applied; verify before
+	// retrying). An end every entity already has is recorded without a write. The
+	// rest of this description is LinkedIn's. A MUTATION on a live paid campaign
+	// with update-campaign-bid's ONE-WAY invariant: nothing is recorded before
+	// LinkedIn confirms; a failed row write after that answers 500 with LinkedIn
+	// holding the new end, and re-sending the same request reconciles it (a
+	// campaign already ending there is recorded without a write). `end_date` is a
 	// YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as
 	// at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's
 	// own start, which LinkedIn makes immutable, and the new end; status, budget,
@@ -4771,8 +4789,8 @@ type UpdateCampaignSchedulePayload struct {
 	CampaignID string
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
-	// The new end date, YYYY-MM-DD; the campaign runs through the end of that day,
-	// UTC
+	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
+	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
 	EndDate string
 }
 
