@@ -459,6 +459,24 @@ func DispatchCampaignReservation(ctx context.Context) CampaignReservation {
 	return nil
 }
 
+type dispatchResumeCampaignKey struct{}
+
+// WithDispatchResumeCampaign returns ctx marking one platform dispatch as a RECLAIMED retry
+// (#898): it holds the row of an earlier attempt that recorded platformCampaignID, and may only
+// finish that campaign. A dispatcher that honours it must refuse, before any write, to create a
+// new campaign or to write to any other one. The orchestrator sets it only after reclaiming a
+// retained partial.
+func WithDispatchResumeCampaign(ctx context.Context, platformCampaignID string) context.Context {
+	return context.WithValue(ctx, dispatchResumeCampaignKey{}, platformCampaignID)
+}
+
+// DispatchResumeCampaign returns the campaign set by WithDispatchResumeCampaign, or "" for an
+// ordinary dispatch.
+func DispatchResumeCampaign(ctx context.Context) string {
+	id, _ := ctx.Value(dispatchResumeCampaignKey{}).(string)
+	return id
+}
+
 type Campaign struct {
 	ID        string
 	ProjectID string

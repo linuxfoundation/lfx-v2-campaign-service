@@ -8,6 +8,7 @@ failed create's `pending` row at the same slot version once its job has finished
 with the row's campaign id and identity label and the new ad id is saved on that row. Before its
 first write the resume reserves the found campaign on the dispatch's claim
 (`ReserveDispatchCampaign`, adoption's binding rule), so a campaign another brief has adopted is
-refused with nothing sent. A reclaimed row is never released, and is left as it was when the retry
-writes nothing. With the flag off the retry's answer and the row are unchanged. The flag stays off
+refused with nothing sent. A reclaimed retry only finishes the row's own campaign: if the account no
+longer holds it, the create refuses before any write instead of creating a new one. A reclaimed row
+is never released, and is left as it was when the retry writes nothing. With the flag off the retry's answer and the row are unchanged. The flag stays off
 until the resume's GAQL reads are probed live.

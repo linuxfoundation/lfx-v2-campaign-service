@@ -2455,8 +2455,25 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	dispatchCtx = model.WithDispatchCampaignReservation(dispatchCtx, func(rctx context.Context, platformCampaignID string) error {
 		return o.campaigns.ReserveDispatchCampaign(rctx, brief.ProjectID, brief.ID, p, variant, slotVersion, jobID, platformCampaignID)
 	})
+	if reclaimed {
+		// A reclaimed retry may only finish the row's own campaign: the dispatcher refuses,
+		// before any write, to create another or to write to a different one.
+		dispatchCtx = model.WithDispatchResumeCampaign(dispatchCtx, existing.PlatformCampaignID)
+	}
 	campaign, derr := d.Dispatch(dispatchCtx, brief, p, config)
 	if reclaimed && keepReclaimedRow(existing, campaign) {
+		if campaign != nil && campaign.PlatformCampaignID != "" {
+			// Not reachable through the Google Ads dispatcher, which refuses a reclaimed create
+			// that finds no campaign or another one. Should a dispatcher return another campaign
+			// anyway, it exists upstream and nothing tracks it: say so, by id, rather than drop it.
+			slog.ErrorContext(ctx, "reclaimed retry returned a campaign other than the row's; that campaign is untracked, reconciliation required",
+				"platform", p, "job_id", jobID, "row_platform_campaign_id", existing.PlatformCampaignID,
+				"untracked_platform_campaign_id", campaign.PlatformCampaignID)
+			res.CampaignID = existing.PlatformCampaignID
+			identifyRow(&res, existing)
+			res.Error = fmt.Sprintf("a retry of an incomplete campaign returned another campaign (%s) that is not tracked; reconciliation required", campaign.PlatformCampaignID)
+			return res
+		}
 		// The retry failed without a result for the row's own campaign: nothing was added to it
 		// (or nothing this dispatch can vouch for). Recording that result would overwrite the
 		// row's upstream id and the failed attempt's detail, so the row is left as it was and

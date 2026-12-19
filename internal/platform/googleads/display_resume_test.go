@@ -94,6 +94,8 @@ type resumeAccount struct {
 	// budgetOnReread, when set, is the budget the SECOND settings read reports: a campaign
 	// moved to another budget between the existence check and the resume's own read.
 	budgetOnReread string
+	// gone makes the name lookup find no campaign: the one an earlier attempt left was removed.
+	gone bool
 	// failSearch names a FROM clause whose read answers 500.
 	failSearch string
 	// adStatus, when set, answers adGroupAds:mutate with it and no body.
@@ -378,6 +380,8 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 		}
 		cid := resumeCampaignID
 		switch {
+		case strings.Contains(q.Query, campaignByNameQueryMarker) && acct.gone:
+			rows(w, nil)
 		case strings.Contains(q.Query, campaignByNameQueryMarker):
 			rows(w, []string{string(lookupRow(cid, acct.lookupName, StatusPaused))})
 		case strings.Contains(q.Query, "FROM campaign WHERE campaign.id = "+cid):
@@ -811,7 +815,7 @@ func TestCreateDisplayCampaign_ResumeRefusedWhenTheCampaignCannotBeReserved(t *t
 		{name: "no claim", why: "no dispatch claim to reserve campaign " + resumeCampaignID + " on"},
 		{name: "adopted by another brief", reserve: func(context.Context, string) error {
 			return fmt.Errorf("reserve: %w", domain.ErrPlatformCampaignAlreadyBound)
-		}, why: "campaign " + resumeCampaignID + " is bound to another brief"},
+		}, why: "campaign " + resumeCampaignID + " is already bound to another campaign row"},
 		{name: "claim holds another campaign", reserve: func(context.Context, string) error {
 			return fmt.Errorf("reserve: %w", domain.ErrDispatchClaimNotReservable)
 		}, why: "is not the campaign this dispatch's claim holds"},
@@ -828,6 +832,42 @@ func TestCreateDisplayCampaign_ResumeRefusedWhenTheCampaignCannotBeReserved(t *t
 			assertResumeRefused(t, res, err, s, tc.why)
 		})
 	}
+}
+
+// #898: a reclaimed retry may only finish the campaign its row holds. Finding no campaign of the
+// name (it was removed) it creates nothing, and finding another one it resumes nothing.
+func TestCreateDisplayCampaign_ReclaimedRetryOnlyFinishesItsOwnCampaign(t *testing.T) {
+	t.Run("campaign gone", func(t *testing.T) {
+		acct := stuckAccount(t, resumeInput)
+		acct.gone = true
+		s, c, base := newResumeServer(t, acct, displayImages(t))
+		in := resumeInput(base)
+		in.DisplayResumeOnly = resumeCampaignID
+		res, err := c.CreateDisplayCampaign(context.Background(), in)
+		if err == nil || res != nil || !strings.Contains(err.Error(), "no longer in the account") {
+			t.Errorf("CreateDisplayCampaign = %v, %v; want (nil, a refusal naming the missing campaign)", res, err)
+		}
+		if got := s.mutated(); len(got) != 0 {
+			t.Errorf("mutates = %q, want none: a reclaimed retry must not create a campaign", got)
+		}
+	})
+	t.Run("another campaign", func(t *testing.T) {
+		acct := stuckAccount(t, resumeInput)
+		s, c, base := newResumeServer(t, acct, displayImages(t))
+		in := resumeInput(base)
+		in.DisplayResumeOnly = "99999999999"
+		res, err := c.CreateDisplayCampaign(context.Background(), in)
+		assertResumeRefused(t, res, err, s, "this retry holds campaign 99999999999")
+	})
+	t.Run("its own campaign", func(t *testing.T) {
+		acct := stuckAccount(t, resumeInput)
+		_, c, base := newResumeServer(t, acct, displayImages(t))
+		in := resumeInput(base)
+		in.DisplayResumeOnly = resumeCampaignID
+		if _, err := c.CreateDisplayCampaign(context.Background(), in); err != nil {
+			t.Errorf("resume of the row's own campaign: %v", err)
+		}
+	})
 }
 
 // #898: a resume whose checks fail never reserves anything, so a campaign it would not write to

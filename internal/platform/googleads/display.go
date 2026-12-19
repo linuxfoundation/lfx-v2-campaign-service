@@ -182,9 +182,15 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			// This brief's own campaign may be one an earlier attempt left with no ad (#839):
 			// finish it when the account proves that, and refuse exactly as above otherwise.
 			// The images fetched above are the ones the ad is built from.
-			return c.resumeDisplayCreate(ctx, pf, campaignName, in.positiveGeoTargetType(), len(in.DisplayAdGroups) > 0, groupImages, in.ReserveCampaignID, r, err)
+			return c.resumeDisplayCreate(ctx, pf, campaignName, in.positiveGeoTargetType(), len(in.DisplayAdGroups) > 0, groupImages, in.ReserveCampaignID, in.DisplayResumeOnly, r, err)
 		}
 		return r, err
+	}
+	if in.DisplayResume && in.DisplayResumeOnly != "" {
+		// A reclaimed retry (#898) holds the row of campaign DisplayResumeOnly and may only finish
+		// it. That campaign is not in the account under this name any more (removed or renamed),
+		// so creating one now would make a campaign the row cannot record. Nothing was sent.
+		return nil, fmt.Errorf("google-ads display resume not attempted: campaign %s, which this retry holds, is no longer in the account as %q; nothing was created by this attempt, reconciliation required", in.DisplayResumeOnly, campaignName)
 	}
 
 	// Step 1: the budget. Channel-agnostic, and non-shared so its name stays this

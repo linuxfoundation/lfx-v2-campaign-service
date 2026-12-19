@@ -434,10 +434,17 @@ func resumeSearch[T any](ctx context.Context, c *Client, what, query string) ([]
 // CampaignInput.ReserveCampaignID: once every check has passed, the found campaign's id is
 // reserved on the dispatch's claim before the first write (#898), so a campaign another brief has
 // adopted, or one other than the campaign a reclaimed row holds, is refused with nothing sent.
-func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, campaignName, geoTargetType string, multi bool, groupImages [][]fetchedImage, reserve func(context.Context, string) error, refused *CampaignResult, refusal error) (*CampaignResult, error) {
+//
+// only is CampaignInput.DisplayResumeOnly: on a reclaimed retry, the campaign found must be the
+// one the row holds.
+func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, campaignName, geoTargetType string, multi bool, groupImages [][]fetchedImage, reserve func(context.Context, string) error, only string, refused *CampaignResult, refusal error) (*CampaignResult, error) {
 	var exists *campaignExistsBeforeCreateError
 	if refused == nil || !errors.As(refusal, &exists) {
 		// Not "this brief's campaign exists": a held name, a failed lookup. Nothing to resume.
+		return refused, refusal
+	}
+	if only != "" && canonicalCampaignID(exists.campaignID) != canonicalCampaignID(only) {
+		refused.Steps = append(refused.Steps, fmt.Sprintf("Resume not attempted: found campaign %s, and this retry holds campaign %s", exists.campaignID, only))
 		return refused, refusal
 	}
 	plan, why := c.planDisplayResume(ctx, pf, campaignName, geoTargetType, exists)
@@ -463,7 +470,7 @@ func reserveDisplayResume(ctx context.Context, reserve func(context.Context, str
 	case err == nil:
 		return ""
 	case errors.Is(err, domain.ErrPlatformCampaignAlreadyBound):
-		return fmt.Sprintf("campaign %s is bound to another brief", campaignID)
+		return fmt.Sprintf("campaign %s is already bound to another campaign row (of this brief or another)", campaignID)
 	case errors.Is(err, domain.ErrDispatchClaimNotReservable):
 		return fmt.Sprintf("campaign %s is not the campaign this dispatch's claim holds, or the claim is gone", campaignID)
 	default:

@@ -3054,7 +3054,11 @@ Every dispatch context also carries `model.WithDispatchCampaignReservation`, a c
 `ReserveDispatchCampaign` for this job's claim. The Display resume calls it before its first
 write: the campaign it found is bound to the claim under adoption's uniqueness rule, so a campaign
 another brief has adopted is refused with nothing sent, and on a reclaimed row (which already
-holds its id) any other campaign is refused.
+holds its id) any other campaign is refused. A reclaimed dispatch also carries
+`model.WithDispatchResumeCampaign` (the row's campaign id): the Google Ads create then only
+finishes that campaign, refusing before any write when the account no longer holds it (it would
+otherwise create a new campaign the row cannot record) or holds another one. Should a dispatcher
+still return another campaign, the row is kept and the job names that campaign as untracked.
 
 On a reclaimed row the orchestrator never releases the claim (the row is the record of a campaign
 that exists) and records a result only when it names the row's own campaign. A retry that writes

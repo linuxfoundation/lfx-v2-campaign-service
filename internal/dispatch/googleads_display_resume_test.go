@@ -136,3 +136,17 @@ func TestGoogleAds_DisplayResumeReservationOnlyWithTheFlag(t *testing.T) {
 		t.Error("no reservation on the context must stay nil, so the resume refuses")
 	}
 }
+
+// #898: the reclaimed retry's limit reaches the create only with the resume on.
+func TestGoogleAds_DisplayResumeOnlyWithTheFlag(t *testing.T) {
+	ctx := model.WithDispatchResumeCampaign(context.Background(), "24433950855")
+	if got := googleAdsDisplayResumeOnly(ctx, false); got != "" {
+		t.Errorf("resume off: %q, want none", got)
+	}
+	if got := googleAdsDisplayResumeOnly(ctx, true); got != "24433950855" {
+		t.Errorf("resume on: %q, want the row's campaign", got)
+	}
+	if got := googleAdsDisplayResumeOnly(context.Background(), true); got != "" {
+		t.Errorf("ordinary dispatch: %q, want none", got)
+	}
+}

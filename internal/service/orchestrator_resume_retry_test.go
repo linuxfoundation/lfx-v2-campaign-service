@@ -64,6 +64,7 @@ type resumeRetryDispatcher struct {
 	calls       int
 	asked       int
 	slotVersion int
+	resumeOnly  string
 	reserveErr  error
 }
 
@@ -78,6 +79,7 @@ func (d *resumeRetryDispatcher) Dispatch(ctx context.Context, _ *model.CampaignB
 	d.mu.Lock()
 	d.calls++
 	d.slotVersion = model.DispatchSlotVersion(ctx)
+	d.resumeOnly = model.DispatchResumeCampaign(ctx)
 	d.mu.Unlock()
 	if d.found != "" {
 		reserve := model.DispatchCampaignReservation(ctx)
@@ -137,8 +139,9 @@ func TestOrchestrator_PlainRetryResumesARetainedDisplayPartial(t *testing.T) {
 	if j.Status != model.JobSucceeded {
 		t.Fatalf("job = %s %s, want succeeded", j.Status, j.Result)
 	}
-	if d.calls != 1 || d.slotVersion != 1 {
-		t.Errorf("dispatch calls = %d at slot version %d, want one at the row's version 1", d.calls, d.slotVersion)
+	if d.calls != 1 || d.slotVersion != 1 || d.resumeOnly != resumeRetryCampaignID {
+		t.Errorf("dispatch calls = %d at slot version %d resume-only %q, want one at the row's version 1, limited to %s",
+			d.calls, d.slotVersion, d.resumeOnly, resumeRetryCampaignID)
 	}
 	if got := camps.reservations; len(got) != 1 || got[0] != resumeRetryCampaignID {
 		t.Errorf("reservations = %q, want the row's campaign %s", got, resumeRetryCampaignID)
@@ -292,4 +295,32 @@ func TestOrchestrator_DispatchReservationUsesTheClaimAndTheBindingRule(t *testin
 			t.Errorf("job = %s, want a failure", j.Status)
 		}
 	})
+}
+
+// A dispatcher that returns a campaign other than the row's on a reclaimed retry leaves the row as
+// it was and names the other campaign, which nothing tracks, rather than dropping it.
+func TestOrchestrator_ReclaimedRetryNamesAnUntrackedCampaign(t *testing.T) {
+	camps := resumeRetryRepo(retainedDisplayPartial(), resumeRetryPriorJob)
+	d := &resumeRetryDispatcher{resumes: true, result: func() (*model.Campaign, error) {
+		return &model.Campaign{PlatformCampaignID: "77777777777", Status: "created"}, nil
+	}}
+	_, j, jobID := startResumeRetry(t, camps, d)
+	if j.Status == model.JobSucceeded || !strings.Contains(string(j.Result), "77777777777") || !strings.Contains(string(j.Result), "reconciliation required") {
+		t.Errorf("job = %s %s, want a failure naming untracked campaign 77777777777", j.Status, j.Result)
+	}
+	want := retainedDisplayPartial()
+	want.JobID = &jobID
+	if row := camps.displayRow(t); !reflect.DeepEqual(row, want) {
+		t.Errorf("row:\n got %+v\nwant %+v", row, want)
+	}
+}
+
+// A fresh (not reclaimed) dispatch carries no resume-only limit.
+func TestOrchestrator_FreshDispatchIsNotResumeOnly(t *testing.T) {
+	camps := resumeRetryRepo(nil)
+	d := &resumeRetryDispatcher{resumes: true, result: resumedDisplayCampaign}
+	startResumeRetry(t, camps, d)
+	if d.resumeOnly != "" {
+		t.Errorf("resume-only = %q on a fresh claim, want none", d.resumeOnly)
+	}
 }

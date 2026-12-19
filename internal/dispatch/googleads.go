@@ -956,6 +956,15 @@ func googleAdsDisplayResumeReservation(ctx context.Context, resume bool) func(co
 	return model.DispatchCampaignReservation(ctx)
 }
 
+// googleAdsDisplayResumeOnly is the campaign a reclaimed retry may only finish
+// (model.DispatchResumeCampaign), or "" for an ordinary create and whenever the resume is off.
+func googleAdsDisplayResumeOnly(ctx context.Context, resume bool) string {
+	if !resume {
+		return ""
+	}
+	return model.DispatchResumeCampaign(ctx)
+}
+
 // googleAdsPMaxAudienceSignalEnabled reports whether this deployment opted in to
 // googleAdsConfig.performanceMaxAudienceSignal (#461). Read per call, like
 // googleAdsDemandGenAudienceEnabled, and a per-deployment opt-in like it; the client checks the
@@ -1330,7 +1339,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DisplayResume: displayResume,
 		// The claim's reservation (#898): the resume binds the found campaign's id to this
 		// dispatch's claim before its first write. nil with the flag off.
-		ReserveCampaignID:               googleAdsDisplayResumeReservation(ctx, displayResume),
+		ReserveCampaignID: googleAdsDisplayResumeReservation(ctx, displayResume),
+		// A reclaimed retry (#898) may only finish the row's own campaign; "" otherwise, and
+		// always "" with the flag off.
+		DisplayResumeOnly:               googleAdsDisplayResumeOnly(ctx, displayResume),
 		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,

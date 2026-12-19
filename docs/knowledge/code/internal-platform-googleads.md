@@ -3913,7 +3913,10 @@ Once every check has passed and before the first write, `reserveDisplayResume` c
 `CampaignInput.ReserveCampaignID` (the orchestrator's `model.DispatchCampaignReservation`, set by
 the dispatcher only with the flag on) with the found campaign id: a campaign another brief has
 adopted, one other than the campaign a reclaimed row holds, a missing reservation or a failed
-one all return the refusal with a `Resume not attempted` step and nothing sent.
+one all return the refusal with a `Resume not attempted` step and nothing sent. On a reclaimed
+retry `CampaignInput.DisplayResumeOnly` holds the row's campaign id: a found campaign with another
+id is refused the same way, and finding no campaign of the name returns `(nil, err)` before the
+budget step, so a reclaimed retry never creates a campaign.
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
