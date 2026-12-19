@@ -13629,6 +13629,39 @@ func marshalLfxv2campaignservicebriefsLinkedinTargetingUpdateToLinkedinTargeting
 	return res
 }
 
+// marshalLfxv2campaignservicebriefsRedditTargetingUpdateToRedditTargetingUpdateRequestBody
+// builds a value of type *RedditTargetingUpdateRequestBody from a value of
+// type *lfxv2campaignservicebriefs.RedditTargetingUpdate.
+func marshalLfxv2campaignservicebriefsRedditTargetingUpdateToRedditTargetingUpdateRequestBody(v *lfxv2campaignservicebriefs.RedditTargetingUpdate) *RedditTargetingUpdateRequestBody {
+	res := &RedditTargetingUpdateRequestBody{}
+	if v.Communities != nil {
+		res.Communities = make([]string, len(v.Communities))
+		for i, val := range v.Communities {
+			res.Communities[i] = val
+		}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	}
+	if v.Geolocations != nil {
+		res.Geolocations = make([]string, len(v.Geolocations))
+		for i, val := range v.Geolocations {
+			res.Geolocations[i] = val
+		}
+	}
+	if v.ExcludedGeolocations != nil {
+		res.ExcludedGeolocations = make([]string, len(v.ExcludedGeolocations))
+		for i, val := range v.ExcludedGeolocations {
+			res.ExcludedGeolocations[i] = val
+		}
+	}
+
+	return res
+}
+
 // marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLinkedinTargetingUpdate
 // builds a value of type *lfxv2campaignservicebriefs.LinkedinTargetingUpdate
 // from a value of type *LinkedinTargetingUpdateRequestBody.
@@ -13671,6 +13704,39 @@ func marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLinked
 				tv[i] = val
 			}
 			res.Exclude[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// marshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTargetingUpdate
+// builds a value of type *lfxv2campaignservicebriefs.RedditTargetingUpdate
+// from a value of type *RedditTargetingUpdateRequestBody.
+func marshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTargetingUpdate(v *RedditTargetingUpdateRequestBody) *lfxv2campaignservicebriefs.RedditTargetingUpdate {
+	res := &lfxv2campaignservicebriefs.RedditTargetingUpdate{}
+	if v.Communities != nil {
+		res.Communities = make([]string, len(v.Communities))
+		for i, val := range v.Communities {
+			res.Communities[i] = val
+		}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	}
+	if v.Geolocations != nil {
+		res.Geolocations = make([]string, len(v.Geolocations))
+		for i, val := range v.Geolocations {
+			res.Geolocations[i] = val
+		}
+	}
+	if v.ExcludedGeolocations != nil {
+		res.ExcludedGeolocations = make([]string, len(v.ExcludedGeolocations))
+		for i, val := range v.ExcludedGeolocations {
+			res.ExcludedGeolocations[i] = val
 		}
 	}
 

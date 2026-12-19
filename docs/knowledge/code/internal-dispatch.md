@@ -6371,6 +6371,32 @@ service-authored reason, when `WriteTargeting` would refuse the readback sent ba
 adopted, LinkedIn omitting the account or status or reporting the campaign terminal, no recorded exclusions, an unknown recorded location facet, an upstream facet other than the recorded one the
 update sends under, or `PrepareTargetingUpdate` refusing it.
 
+**Reddit targeting update lever (#903).** `reddit_targeting_update.go` makes `RedditDispatcher` a
+`service.TargetingWriter` for `change.Reddit` (`model.RedditTargetingChange`, the request's
+`reddit_targeting`; a LinkedIn-shaped change is 400). `WriteTargeting` refuses (400,
+`rejectedTargetingError`) while `REDDIT_TARGETING_UPDATE_ENABLED` is not exactly `"true"`, then runs
+`reddit.NormalizeTargetingUpdate` (400) and the create flags for sub-country geolocations, country
+exclusions and sub-country exclusions (400), then the row guards: provenance, at least one recorded
+ad group (`redditAdGroups`; none → 409, adopted), addressable ids. Communities and interests go to the
+subreddit ad group of a split create (#804) or an untyped single ad group (`redditAudienceAdGroups`;
+none → 409); geolocations and exclusions to every recorded ad group. Campaign-state refusals are
+`unwritableTargetingError` (409 with a service-authored reason, so the service never answers with
+LinkedIn's wording). It reads the campaign (`GetCampaignSettings`: absent → 404, status unreported or
+ARCHIVED/DELETED → 409), resolves communities and interests behind `REDDIT_TARGETING_RESOLUTION_ENABLED`
+and validates sub-country ids (`ValidateGeolocations`) as at create (a value Reddit does not offer →
+400), then takes the per-ad-group targeting locks the keyword levers use (`lockRedditTargeting`, in id
+order; in progress → 409) and reads every touched ad group (`GetAdGroupTargeting`: present, under this
+campaign, legible). Communities on a single ad group that targets none, or a community in its
+`excluded_communities`, are refused; the final geography passes `reddit.CheckGeoPair`. Members an ad
+group already holds are not written; none to write records the change with no PATCH. Each changed ad
+group gets one `ReplaceAdGroupTargetingMembers` and a re-read (the same campaign the planning read
+proved, written members as sent, every other member's fingerprint unchanged). The first write's failure is classified (unconfirmed → 503, Reddit's
+4xx → 400, else 503 not modified); any failure after a write applied is `unconfirmedTargetingWriteError`
+("partially applied"), and an unconfirmed outcome keeps the locks for the cooldown. On success the
+snapshot's `subreddits`, `interests`, `geoTargets`/`subCountryGeoTargets` and
+`excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent. No Reddit targeting readback
+yet: `get-campaign-targeting` stays LinkedIn-only.
+
 **LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes
 `LinkedInDispatcher` a `service.ScheduleWriter`. `WriteSchedule` refuses (400, `scheduleRefusalError`
 wrapping `domain.ErrScheduleRejected`) while `LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED` is not exactly

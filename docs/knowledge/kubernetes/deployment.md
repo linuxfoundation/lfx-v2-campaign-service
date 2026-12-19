@@ -65,6 +65,14 @@ It takes effect only while `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` is `"true"`
 (`redditKeywordAddEnabled` in `internal/dispatch/reddit_keyword_add.go`); off, the endpoint answers
 400 before Reddit is contacted.
 
+`REDDIT_TARGETING_UPDATE_ENABLED` defaults to `"false"` (#903): it opts a cluster in to the Reddit arm
+of `update-campaign-targeting` (`PATCH .../campaigns/{id}/targeting` with `reddit_targeting`), which
+replaces communities, interests, geolocations and excluded geolocations on the recorded ad groups
+with the whole-targeting write. No such write has been sent to a live Reddit account. Only exactly
+`"true"` enables it, read per call (`redditTargetingUpdateEnabled` in
+`internal/dispatch/reddit_targeting_update.go`); off, the endpoint answers 400 for Reddit campaigns
+before Reddit is contacted.
+
 `REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` defaults to `"false"` (#901): it opts a cluster in to
 `redditConfig.negativeKeywords`, sent at create time as the `excluded_keywords` of the create's one ad
 group (keywords required, subreddits refused). It is independent of `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` (no

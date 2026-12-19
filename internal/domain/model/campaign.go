@@ -89,10 +89,26 @@ type BidChange struct {
 // criteria wholesale, so a caller that wants one facet changed sends the rest as it sees them.
 // The shape is LinkedIn's (the only platform wired): Include is the ANDed list of ORed facet
 // clauses, Exclude the ORed exclusions, GeoTargets the location URNs, each in LinkedIn's URN form.
+//
+// Reddit (#903) is the Reddit shape instead, set when the request names reddit_targeting: the
+// Include/Exclude/GeoTargets members are then empty, and Reddit is nil on every LinkedIn request.
 type TargetingChange struct {
 	Include    []map[string][]string
 	Exclude    map[string][]string
 	GeoTargets []string
+	Reddit     *RedditTargetingChange
+}
+
+// RedditTargetingChange is update-campaign-targeting's reddit_targeting (#903): the audience
+// members of a Reddit campaign's ad groups. A nil member is left as Reddit holds it; a non-nil one
+// replaces it, and an EMPTY Interests or ExcludedGeolocations clears that member. Communities and
+// interests go to the subreddit ad group (or the campaign's single ad group); geolocations and
+// excluded geolocations to every ad group the create recorded.
+type RedditTargetingChange struct {
+	Communities          []string
+	Interests            []string
+	Geolocations         []string
+	ExcludedGeolocations []string
 }
 
 // CampaignTargetingReadback is a campaign's CURRENT audience targeting as its ad platform reports

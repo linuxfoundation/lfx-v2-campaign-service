@@ -550,6 +550,19 @@ openssl rand -base64 32
   400 before Reddit is contacted. A campaign with no keyword ad group
   (subreddits only) is refused with a 409; none is created. The chart sets it
   to `"false"` (`app.environment.REDDIT_KEYWORD_ADD_ENABLED.value`).
+- `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit arm of `update-campaign-targeting` (#903):
+  `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`
+  with `reddit_targeting` replaces the `communities` and `interests` of the
+  subreddit ad group (or the single ad group) and the `geolocations` and
+  `excluded_geolocations` of every ad group the create recorded, each ad group
+  by one whole-targeting PATCH that sends every other member back as read.
+  Only the exact value `true` enables it; otherwise the endpoint answers 400
+  for Reddit campaigns before Reddit is contacted. Sub-country locations and
+  exclusions still need the create flags that gate them. The chart sets it to
+  `"false"` (`app.environment.REDDIT_TARGETING_UPDATE_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once a paused probe campaign passes.
+
 - `REDDIT_ENTITY_STATUS_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to pausing or resuming ONE ad group or ONE ad of a Reddit campaign
   (cs#900): `POST .../campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status`

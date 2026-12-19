@@ -573,6 +573,15 @@ const (
 	// in lfx-v2-argocd.
 	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
 
+	// EnvRedditTargetingUpdateEnabled opts a deployment IN to the Reddit arm of
+	// update-campaign-targeting (#903): PATCH .../campaigns/{campaign_id}/targeting with
+	// reddit_targeting replaces the communities, interests, geolocations and excluded
+	// geolocations of the ad groups an existing Reddit campaign's create recorded, with the same
+	// whole-targeting write the keyword levers use. Only the exact value "true" enables it;
+	// otherwise the endpoint answers 400 for Reddit campaigns before Reddit is contacted. No such
+	// write has been sent to a live Reddit account. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditTargetingUpdateEnabled = "REDDIT_TARGETING_UPDATE_ENABLED"
+
 	// EnvRedditEntityStatusEnabled opts a deployment IN to the per-entity pause/resume levers on a
 	// Reddit campaign (cs#900): toggle-reddit-ad-group-status and toggle-reddit-ad-status, one
 	// configured_status PATCH on ONE ad group or ad the create recorded. Only the exact value "true"
