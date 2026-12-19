@@ -82,6 +82,7 @@ func TestGetAudienceInsights_AdDimensionsRefuseBadIDs(t *testing.T) {
 			{"null", func(id string) string { return audienceRow(id, key, `null`, 1, 1, 1) }},
 			{"empty", func(id string) string { return audienceRow(id, key, `""`, 1, 1, 1) }},
 			{"not a string", func(id string) string { return audienceRow(id, key, `142154364526`, 1, 1, 1) }},
+			{"leading underscore", func(id string) string { return audienceRow(id, key, `"_142154"`, 1, 1, 1) }},
 			{"space", func(id string) string { return audienceRow(id, key, `"1421 54"`, 1, 1, 1) }},
 			{"markup", func(id string) string { return audienceRow(id, key, `"<b>1</b>"`, 1, 1, 1) }},
 			{"filter syntax", func(id string) string { return audienceRow(id, key, `"1,campaign:id==2"`, 1, 1, 1) }},
@@ -96,7 +97,7 @@ func TestGetAudienceInsights_AdDimensionsRefuseBadIDs(t *testing.T) {
 				if te := (*transportError)(nil); !errors.As(err, &te) {
 					t.Errorf("error = %v, want the malformed-answer (transport, 503) class", err)
 				}
-				for _, leak := range []string{"<b>", "1421 54", "campaign:id==2", long} {
+				for _, leak := range []string{"<b>", "1421 54", "campaign:id==2", "_142154", long} {
 					if strings.Contains(err.Error(), leak) {
 						t.Errorf("error quotes the refused value %q: %v", leak, err)
 					}

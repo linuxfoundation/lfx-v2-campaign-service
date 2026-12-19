@@ -129,10 +129,12 @@ var audienceBreakdowns = map[string]reportBreakdown{
 }
 
 // entityIDValueErr accepts an ad group or ad id: the letters, digits and underscores charset and
-// 64-byte bound ValidateCampaignID holds a campaign id to (accountIDRe, maxCampaignIDLen). It never
+// 64-byte bound ValidateCampaignID holds a campaign id to (accountIDRe, maxCampaignIDLen), led by a
+// letter or digit so the value also fits the API's published bucket `value` pattern
+// (design/brief.go RedditAdsAudienceBucket), which a leading underscore would break. It never
 // quotes the value.
 func entityIDValueErr(v string) error {
-	if v == "" || len(v) > maxCampaignIDLen || !accountIDRe.MatchString(v) {
+	if v == "" || len(v) > maxCampaignIDLen || !accountIDRe.MatchString(v) || v[0] == '_' {
 		return fmt.Errorf("value is not a Reddit id (%d bytes)", len(v))
 	}
 	return nil

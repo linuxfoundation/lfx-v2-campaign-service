@@ -107,7 +107,8 @@ var redditAudienceDimensionsMessage = func() string {
 // omitted) is the default set, gender, country, community, in that order. A present list must hold
 // 1 to 3 distinct known values, kept in request order; an empty one, a repeat, an unknown value or
 // more than 3 is a 400 — before any credential is looked up or Reddit is contacted. Whether the
-// extra four are enabled is the dispatcher's gate (AudienceDimensionsEnabled), not checked here.
+// flag-gated ones (the extra four, date, ad_group and ad) are enabled is the dispatcher's gate
+// (AudienceDimensionsEnabled), not checked here.
 func resolveRedditAudienceDimensions(dimensions []string) ([]string, error) {
 	if dimensions == nil {
 		return model.RedditAudienceDefaultDimensions(), nil

@@ -5,8 +5,8 @@ Reddit's `AD_GROUP_ID` and `AD_ID` report breakdowns, requested as `[CAMPAIGN_ID
 `[CAMPAIGN_ID, AD_ID]` with the breakdown echoed in `fields`, one bucket per ad group or ad, summed
 across the project's campaigns and ordered by impressions. The rows carry the `Metric` properties
 `ad_group_id` (string) and `ad_id` (string, `^[0-9]+$`) in Reddit's published Ads API v3 document;
-the id is returned verbatim as the bucket `value` and must be letters, digits and underscores, at
-most 64 bytes. A missing, `null` or out-of-charset id fails the read closed (503, fixed text, no
+the id is returned verbatim as the bucket `value` and must be letters, digits and underscores, led by
+a letter or digit, at most 64 bytes. A missing, `null` or out-of-charset id fails the read closed (503, fixed text, no
 partial buckets). This is the measurement the split ad groups of #807 were made for (D18). Behind
 its own default-off flag, `REDDIT_AUDIENCE_AD_DIMENSIONS_ENABLED` (exact `"true"`, chart default
 `"false"`), independent of the extra and date flags; asked for while it is off, the read is the "not
