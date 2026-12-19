@@ -84,7 +84,7 @@ func creativePerformanceMethod() {
 			"the connection, or the connection has no ad account selected or is not usable. **404** when the " +
 			"project has no connection for the channel. **500** when the LF system connection is missing or " +
 			"unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer " +
-			"could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a negative count or clicks without impressions, a next page, or " +
+			"could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or " +
 			"15,000 elements).")
 		Payload(func() {
 			bearerToken()

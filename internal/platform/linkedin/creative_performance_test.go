@@ -118,6 +118,8 @@ func TestCampaignCreativePerformance_RefusesUntrustedAnswers(t *testing.T) {
 		"negative impressions":   `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"],"impressions":-1}]}`,
 		"negative clicks":        `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"],"impressions":3,"clicks":-1}]}`,
 		"clicks, no impressions": `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"],"clicks":5}]}`,
+		"null impressions":       `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"],"impressions":null}]}`,
+		"null clicks":            `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"],"impressions":100,"clicks":null}]}`,
 		"two pivot values":       `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1","urn:li:sponsoredCreative:2"],"impressions":1}]}`,
 		"duplicate creative":     `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"]},{"pivotValues":["urn:li:sponsoredCreative:1"]}]}`,
 	} {

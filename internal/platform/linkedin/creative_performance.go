@@ -4,6 +4,7 @@
 package linkedin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -126,6 +127,9 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 	if err := refuseNextPage(body); err != nil {
 		return nil, untrusted("%v", err)
 	}
+	if err := refuseNullCounts(body); err != nil {
+		return nil, err
+	}
 	rows, err := decodeAnalyticsPivotRows(body, "creative performance analytics")
 	if err != nil {
 		return nil, err
@@ -218,6 +222,28 @@ func refuseNextPage(body []byte) error {
 		}
 		if strings.EqualFold(strings.TrimSpace(*l.Rel), "next") {
 			return errors.New("the response offers a next page")
+		}
+	}
+	return nil
+}
+
+// refuseNullCounts refuses an element whose impressions or clicks is an explicit null. The shared
+// decoder reads null like an omitted key, as 0; an omitted count is LinkedIn's zero, but an explicit
+// null is no measurement, and publishing it as 0 would show a ctr LinkedIn never supplied
+// (audienceCount's distinction, audience.go). The account monitor's reading is left as it is.
+func refuseNullCounts(body []byte) error {
+	var parsed struct {
+		Elements []map[string]json.RawMessage `json:"elements"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		// Not this check's to judge: decodeAnalyticsPivotRows reports a malformed body.
+		return nil
+	}
+	for i, el := range parsed.Elements {
+		for _, k := range []string{"impressions", "clicks"} {
+			if v, ok := el[k]; ok && bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
+				return fmt.Errorf("%w: element %d reports a null %s", ErrCreativePerformanceUntrusted, i, k)
+			}
 		}
 	}
 	return nil
