@@ -225,6 +225,12 @@ type ToggleMetaAdStatusRequestBody struct {
 type ToggleRedditAdGroupStatusRequestBody struct {
 	// Desired configured_status, in Reddit's vocabulary
 	Status string `form:"status" json:"status" xml:"status"`
+	// Optional precondition (#910): the configured_status the caller last read for
+	// this entity (list-reddit-campaign-entities). When sent, the pre-write read
+	// must report exactly this value, or the call is 409 with NOTHING sent to
+	// Reddit and the deliberate-pause record untouched (no ETag bump). Omitted,
+	// the call is unchanged.
+	ExpectedStatus *string `form:"expected_status,omitempty" json:"expected_status,omitempty" xml:"expected_status,omitempty"`
 }
 
 // ToggleRedditAdStatusRequestBody is the type of the
@@ -233,6 +239,12 @@ type ToggleRedditAdGroupStatusRequestBody struct {
 type ToggleRedditAdStatusRequestBody struct {
 	// Desired configured_status, in Reddit's vocabulary
 	Status string `form:"status" json:"status" xml:"status"`
+	// Optional precondition (#910): the configured_status the caller last read for
+	// this entity (list-reddit-campaign-entities). When sent, the pre-write read
+	// must report exactly this value, or the call is 409 with NOTHING sent to
+	// Reddit and the deliberate-pause record untouched (no ETag bump). Omitted,
+	// the call is unchanged.
+	ExpectedStatus *string `form:"expected_status,omitempty" json:"expected_status,omitempty" xml:"expected_status,omitempty"`
 }
 
 // StartEmailWizardPlanRequestBody is the type of the
@@ -9640,7 +9652,8 @@ func NewToggleMetaAdStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleMetaAd
 // "lfx-v2-campaign-service-briefs" service.
 func NewToggleRedditAdGroupStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload) *ToggleRedditAdGroupStatusRequestBody {
 	body := &ToggleRedditAdGroupStatusRequestBody{
-		Status: p.Status,
+		Status:         p.Status,
+		ExpectedStatus: p.ExpectedStatus,
 	}
 	return body
 }
@@ -9650,7 +9663,8 @@ func NewToggleRedditAdGroupStatusRequestBody(p *lfxv2campaignservicebriefs.Toggl
 // "lfx-v2-campaign-service-briefs" service.
 func NewToggleRedditAdStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload) *ToggleRedditAdStatusRequestBody {
 	body := &ToggleRedditAdStatusRequestBody{
-		Status: p.Status,
+		Status:         p.Status,
+		ExpectedStatus: p.ExpectedStatus,
 	}
 	return body
 }

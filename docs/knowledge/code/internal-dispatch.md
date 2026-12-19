@@ -6550,8 +6550,11 @@ be under the connection's account (`ErrCampaignAccountMismatch`), this campaign 
 ad group the row records it in (`ErrRedditEntityNotInCampaign`). ARCHIVED/DELETED is
 `ErrRedditEntityUnwritable`; an unknown status is a plain error. A connection account id that cannot
 address a request (`reddit.ErrInvalidAccountID`) is mapped by `redditEntityReadAccountUnusable` to
-`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A matching status is
-`ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
+`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A non-empty `expected`
+(the caller's optional `expected_status`, #910) must then equal the read's `configured_status`
+exactly, or the call is `ErrRedditEntityStatusChanged` (409) with nothing sent and `beforeWrite`
+never run; it is checked after those refusals, so an unreadable or unrecognised entity keeps its
+answer, and an empty one skips it. A matching status is `ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
 the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`.
 
 `ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's

@@ -2549,10 +2549,15 @@ func BuildToggleRedditAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleReddi
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"expected_status\": \"ACTIVE\",\n      \"status\": \"ACTIVE\"\n   }'")
 		}
 		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if body.ExpectedStatus != nil {
+			if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -2614,7 +2619,8 @@ func BuildToggleRedditAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleReddi
 		}
 	}
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload{
-		Status: body.Status,
+		Status:         body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -2638,10 +2644,15 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdStatusBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"expected_status\": \"ACTIVE\",\n      \"status\": \"ACTIVE\"\n   }'")
 		}
 		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if body.ExpectedStatus != nil {
+			if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -2703,7 +2714,8 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 		}
 	}
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload{
-		Status: body.Status,
+		Status:         body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID

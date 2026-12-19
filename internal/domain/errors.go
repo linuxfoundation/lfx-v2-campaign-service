@@ -836,6 +836,13 @@ var (
 	// pause/resume cannot address it. Nothing was changed; mapped to 409 (cs#900).
 	ErrRedditEntityUnwritable = errors.New("the ad group's or ad's status cannot be changed")
 
+	// ErrRedditEntityStatusChanged refuses a per-entity Reddit status change whose caller sent
+	// expected_status (#910) when Reddit reports another configured_status: the entity changed
+	// after the caller's read, so a call meant only to set or clear the deliberate-pause record
+	// would become a real write. Decided by the pre-write read, before the record or Reddit is
+	// written; mapped to 409.
+	ErrRedditEntityStatusChanged = errors.New("reddit reports another configured_status than the caller expected")
+
 	// ErrRedditHeldAdGroupActive refuses a Reddit campaign ACTIVATE when an ad group the row holds as
 	// deliberately paused is ACTIVE on Reddit: activating the campaign would let it serve, so nothing
 	// is written; mapped to 409 (cs#900). The operator pauses the ad group, or clears the record by
