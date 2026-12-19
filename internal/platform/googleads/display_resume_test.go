@@ -870,10 +870,10 @@ func TestCreateDisplayCampaign_ReclaimedRetryOnlyFinishesItsOwnCampaign(t *testi
 	})
 }
 
-// #898: a context done between the reservation and the first write still refuses with nothing
-// sent, and the refusal carries the reserved campaign's id, so recording it keeps the binding the
-// reservation wrote instead of clearing it.
-func TestCreateDisplayCampaign_ResumeCancelledAfterTheReservationKeepsItsID(t *testing.T) {
+// #898: a context done between the reservation and the first write still refuses exactly as a
+// failed check does: nothing sent, campaign_name_taken, no campaign id (the orchestrator keeps the
+// reservation itself).
+func TestCreateDisplayCampaign_ResumeCancelledAfterTheReservationWritesNothing(t *testing.T) {
 	acct := stuckAccount(t, resumeInput)
 	s, c, base := newResumeServer(t, acct, displayImages(t))
 	in := resumeInput(base)
@@ -881,15 +881,7 @@ func TestCreateDisplayCampaign_ResumeCancelledAfterTheReservationKeepsItsID(t *t
 	defer cancel()
 	in.ReserveCampaignID = func(context.Context, string) error { cancel(); return nil }
 	res, err := c.CreateDisplayCampaign(ctx, in)
-	if err == nil || res == nil {
-		t.Fatalf("CreateDisplayCampaign = %v, %v; want the refusal", res, err)
-	}
-	if res.CampaignID != resumeCampaignID {
-		t.Errorf("refusal CampaignID = %q, want the reserved %s", res.CampaignID, resumeCampaignID)
-	}
-	if got := s.mutated(); len(got) != 0 {
-		t.Errorf("mutates = %q, want none", got)
-	}
+	assertResumeRefused(t, res, err, s, "the context was done before the first write")
 }
 
 // #898: a resume whose checks fail never reserves anything, so a campaign it would not write to

@@ -3065,9 +3065,10 @@ that exists) and records a result only when it names the row's own campaign. A r
 nothing, fails before any call or returns no campaign leaves the row exactly as it was, with only
 its claim (and `updated_by`) moved; the job names the campaign, keeps the attempt's own failure
 classification (a connection fault is logged by its reason token, not its cause) and carries the
-dispatcher's `Resume not attempted` steps as warnings. A Display resume whose context ends after
-the reservation and before its first write returns the refusal carrying the reserved campaign id,
-so recording it keeps the binding. A resume that adds the ad saves the ad id on the
+dispatcher's `Resume not attempted` steps as warnings. The orchestrator remembers a successful
+reservation: when the dispatch then records an id-less partial on a fresh claim (a Display resume
+whose context ended after the reservation and before its first write), the row keeps the reserved
+id, so the binding holds and a later retry can reclaim it; the outcome stays the dispatcher's. A resume that adds the ad saves the ad id on the
 row as any success; one that stops again records the new partial. With the flag off nothing is
 asked of the repository and the job result is byte for byte what it was. Pinned by
 `orchestrator_resume_retry_test.go` and the live `TestLiveReclaimRetainedPartial` and

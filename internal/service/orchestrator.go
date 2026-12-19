@@ -2452,8 +2452,16 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// The claim's reservation (#898): a dispatcher about to write to a campaign it FOUND binds the
 	// id to this claim first, under adoption's uniqueness rule, so a campaign another brief has
 	// adopted is refused before anything is sent. Only the Display resume calls it.
+	// A successful reservation is remembered: a result that then records nothing upstream (the
+	// resume refused before its first write) carries no campaign id, and recording it as is would
+	// write the claim's id back to empty and drop the binding just reserved.
+	var reserved reservedCampaign
 	dispatchCtx = model.WithDispatchCampaignReservation(dispatchCtx, func(rctx context.Context, platformCampaignID string) error {
-		return o.campaigns.ReserveDispatchCampaign(rctx, brief.ProjectID, brief.ID, p, variant, slotVersion, jobID, platformCampaignID)
+		err := o.campaigns.ReserveDispatchCampaign(rctx, brief.ProjectID, brief.ID, p, variant, slotVersion, jobID, platformCampaignID)
+		if err == nil {
+			reserved.set(platformCampaignID)
+		}
+		return err
 	})
 	if reclaimed {
 		// A reclaimed retry may only finish the row's own campaign: the dispatcher refuses,
@@ -2484,11 +2492,11 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		// the decrypted credential blob.
 		if connectionFault(derr) {
 			slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
-				"platform", p, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID,
+				"platform", p, "job_id", jobID, "project_id", brief.ProjectID, "platform_campaign_id", existing.PlatformCampaignID,
 				"reason", unusableConnectionReason(derr))
 		} else {
 			slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
-				"platform", p, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID, "error", derr)
+				"platform", p, "job_id", jobID, "project_id", brief.ProjectID, "platform_campaign_id", existing.PlatformCampaignID, "error", derr)
 		}
 		res.CampaignID = existing.PlatformCampaignID
 		identifyRow(&res, existing)
@@ -2646,6 +2654,11 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 			// concurrent dispatch. Persist on a context DETACHED from the dispatch ctx
 			// (mirroring the success path) so a shutdown-cancelled dispatch ctx can't
 			// drop the record of a paid campaign that actually exists.
+			if campaign != nil && campaign.PlatformCampaignID == "" && len(campaign.Result) > 0 {
+				// Keep a campaign this claim reserved (#898) on the row, so the binding holds and a
+				// later plain retry can reclaim it. The outcome stays the dispatcher's.
+				campaign.PlatformCampaignID = reserved.get()
+			}
 			if campaign != nil && (campaign.PlatformCampaignID != "" || len(campaign.Result) > 0) {
 				campaign.JobID = &jobID
 				// Stamp the SAME variant the claim used. A dispatcher does not know which
@@ -2873,6 +2886,26 @@ func (o *Orchestrator) reclaimRetainedPartial(ctx context.Context, jobID string,
 		"platform", existing.Platform, "job_id", jobID, "prior_job_id", *existing.JobID,
 		"platform_campaign_id", existing.PlatformCampaignID, "slot_version", row.SlotVersion)
 	return row
+}
+
+// reservedCampaign is the campaign id a dispatch's reservation bound to its claim, if any. Set by
+// the reservation closure, read once the dispatcher has returned; guarded in case a dispatcher
+// reserves from another goroutine.
+type reservedCampaign struct {
+	mu sync.Mutex
+	id string
+}
+
+func (r *reservedCampaign) set(id string) {
+	r.mu.Lock()
+	r.id = id
+	r.mu.Unlock()
+}
+
+func (r *reservedCampaign) get() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.id
 }
 
 // connectionFault reports whether err is one of the connection or service-defect sentinels whose

@@ -359,3 +359,40 @@ func mustJSONString(t *testing.T, s string) string {
 	}
 	return strings.Trim(string(b), `"`)
 }
+
+// A fresh claim whose resume reserved the campaign and then wrote nothing (its context ended before
+// the first write) records the refusal with the reserved id, so the binding holds and a later plain
+// retry can reclaim the row; the outcome stays the dispatcher's.
+func TestOrchestrator_FreshRefusalAfterReservationKeepsTheReservedID(t *testing.T) {
+	camps := resumeRetryRepo(nil)
+	d := &resumeRetryDispatcher{resumes: true, found: resumeRetryCampaignID, result: func() (*model.Campaign, error) {
+		return &model.Campaign{Status: "pending", Result: json.RawMessage(`{"steps":["Resume not attempted: the context was done before the first write"]}`)},
+			errors.New("google-ads display campaign already exists")
+	}}
+	_, j, jobID := startResumeRetry(t, camps, d)
+	if j.Status == model.JobSucceeded {
+		t.Errorf("job = %s, want a failure", j.Status)
+	}
+	row := camps.displayRow(t)
+	if row.PlatformCampaignID != resumeRetryCampaignID || row.Status != "pending" || row.JobID == nil || *row.JobID != jobID {
+		t.Errorf("row = %+v, want this job's pending row still holding the reserved %s", row, resumeRetryCampaignID)
+	}
+}
+
+// On a reclaimed row, the same no-write refusal keeps the row as the earlier attempt left it.
+func TestOrchestrator_ReclaimedRefusalAfterReservationKeepsTheRow(t *testing.T) {
+	camps := resumeRetryRepo(retainedDisplayPartial(), resumeRetryPriorJob)
+	d := &resumeRetryDispatcher{resumes: true, found: resumeRetryCampaignID, result: func() (*model.Campaign, error) {
+		return &model.Campaign{Status: "pending", Result: json.RawMessage(`{"steps":["Resume not attempted: the context was done before the first write"]}`)},
+			errors.New("google-ads display campaign already exists")
+	}}
+	_, j, jobID := startResumeRetry(t, camps, d)
+	want := retainedDisplayPartial()
+	want.JobID = &jobID
+	if row := camps.displayRow(t); !reflect.DeepEqual(row, want) {
+		t.Errorf("row:\n got %+v\nwant %+v", row, want)
+	}
+	if !strings.Contains(string(j.Result), "the context was done before the first write") {
+		t.Errorf("job result %s, want the refusal step", j.Result)
+	}
+}

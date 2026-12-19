@@ -748,10 +748,8 @@ func (c *Client) runDisplayResume(ctx context.Context, pf *campaignPreflight, mu
 	// create would have.
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		refused.Steps = append(refused.Steps, fmt.Sprintf("Resume not attempted: the context was done before the first write: %v", ctxErr))
-		// The campaign is reserved on the claim by now (#898). The refusal carries its id, so
-		// recording it keeps that binding rather than writing the claim's id back to empty,
-		// and a later plain retry can reclaim the row.
-		refused.CampaignID = plan.campaignID
+		// Nothing was written, so the refusal names no campaign and stays campaign_name_taken.
+		// The reservation already made is kept by the orchestrator, which remembers it (#898).
 		return refused, refusal
 	}
 
