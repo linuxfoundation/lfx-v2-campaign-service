@@ -4493,7 +4493,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"`ad_group_id` naming an ad group the campaign row records (optional when it records exactly one; several " +
 			"without one is **409**; one it does not record is **400**). The campaign must be a live SEARCH campaign " +
 			"(otherwise **409**; gone or REMOVED in Google Ads is **404**) and a cpc_bid needs Manual CPC bidding (otherwise **409**). " +
-			"Before Google is contacted, a campaign with no platform campaign id or recorded ad group, one that does not " +
+			"Before Google is contacted, a campaign with no platform campaign id (or one that is not a Google Ads campaign " +
+			"id) or no recorded ad group, one that does not " +
 			"record the customer it was created under, and one whose project connection now resolves to another customer " +
 			"are each **409**. The connection is the project's own, or the LF system one it falls back to: a project " +
 			"connection that cannot be used as configured (including a stored account id that is not digits only) is " +
