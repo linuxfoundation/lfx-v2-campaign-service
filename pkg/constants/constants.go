@@ -306,6 +306,17 @@ const (
 	// exclusion. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditSubCountryExclusionsEnabled = "REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED"
 
+	// EnvRedditNegativeKeywordsAtCreateEnabled opts a deployment IN to
+	// redditConfig.negativeKeywords (#901): negative keywords sent at create time as the
+	// targeting.excluded_keywords of the ad group that carries the create's keywords (the keyword ad
+	// group of a create that splits subreddits and keywords, #804). Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming the field is refused
+	// with a 400 before any job exists (and again at dispatch). It names no account resource, so it
+	// is not role-gated. Default off because no live create has sent excluded_keywords. It is
+	// separate from EnvRedditKeywordTargetingWritesEnabled, which gates the after-create
+	// whole-targeting write. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditNegativeKeywordsAtCreateEnabled = "REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED"
+
 	// EnvRedditPlacementTargetingEnabled opts a deployment IN to redditConfig.placements,
 	// redditConfig.platforms and redditConfig.expandTargeting (#549 gap 7), sent at create time as
 	// the ad group's targeting.locations, targeting.platforms and targeting.expand_targeting in

@@ -146,12 +146,15 @@ type Service interface {
 	// REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see
 	// the config attribute). So is a redditConfig.excludedSubCountryGeoTargets
 	// that breaks its rules, or is sent while REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED
-	// is off (#865). So is a redditConfig.placements, platforms or expandTargeting
-	// that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED
-	// is off (#549). So is a redditConfig.allowComments that is not a boolean, is
-	// sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off
-	// (#852). So is a redditConfig.bidding with strategy targetCost or costCap
-	// that has no bidAmount, has objective video_views, or is sent while
+	// is off (#865). So is a redditConfig.negativeKeywords that breaks its rules,
+	// comes without keywords, or is sent while
+	// REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is off (#901). So is a
+	// redditConfig.placements, platforms or expandTargeting that breaks its rules,
+	// or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a
+	// redditConfig.allowComments that is not a boolean, is sent with postUrl, or
+	// is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a
+	// redditConfig.bidding with strategy targetCost or costCap that has no
+	// bidAmount, has objective video_views, or is sent while
 	// REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a
 	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
 	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
@@ -2023,26 +2026,39 @@ type CampaignCreateInput struct {
 	// Before any write each id is confirmed with POST
 	// /targeting/geolocations_validations, in the same read as
 	// subCountryGeoTargets; an id Reddit marks untargetable fails the create with
-	// nothing created. REDDIT PLACEMENTS (#549): redditConfig takes `placements`
-	// (FEED, COMMENTS_PAGE), `platforms` (DESKTOP, MOBILE_NATIVE, MOBILE_WEB) and
-	// `expandTargeting` (boolean), sent as the ad group's targeting.locations,
-	// targeting.platforms and targeting.expand_targeting on every ad-group
-	// attempt. Values are case-insensitive, de-duplicated and sent upper-case in
-	// that fixed order. Omitted (or an empty list) keeps the long-standing
-	// default: both placements, platforms ALL, expansion true; ALL is not an
-	// accepted entry. All three are OFF unless REDDIT_PLACEMENT_TARGETING_ENABLED
-	// is exactly "true". A blank or unknown entry, a list that is not an array of
-	// strings or an expandTargeting that is not a boolean (null reads as absent),
-	// or any of the three set while the flag is off (expandTargeting: true
-	// included), is refused with 400 "invalid campaign config:
-	// redditConfig.<field>: ..." before any job exists. REDDIT COMMENTS (#852):
-	// redditConfig.allowComments (boolean) is the allow_comments of the post the
-	// service authors for the ad (imageUrl, imageAssetId, a video or a carousel);
-	// omitted keeps false. It is OFF unless REDDIT_ALLOW_COMMENTS_ENABLED is
-	// exactly "true". A value that is not a boolean (null reads as absent), the
-	// field set while the flag is off (false included), or the field beside
-	// postUrl is refused with 400 "invalid campaign config:
-	// redditConfig.allowComments: ..." before any job exists. REDDIT BID
+	// nothing created. REDDIT NEGATIVE KEYWORDS (#901):
+	// redditConfig.negativeKeywords is 1 to 60 {text, matchType} objects,
+	// matchType "Broad" (any casing; Reddit's excluded_keywords has no match type,
+	// so Exact and Phrase are refused), text under the add-negative-keywords rules
+	// (trimmed, inner spaces collapsed, at most 100 characters, letters, digits,
+	// spaces and & ' - . only), no repeat of the same text (case-insensitive) and
+	// none also in keywords. It needs redditConfig.keywords: the texts are sent as
+	// targeting.excluded_keywords of the ad group that carries the keywords (the
+	// keyword ad group when subreddits split the create, else the single ad group,
+	// on every attempt of it). It is OFF unless
+	// REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is exactly "true". A rule breach,
+	// no keywords, null, [], not an array of objects, a case variant of the key,
+	// or the field while the flag is off is refused with 400 "invalid campaign
+	// config: redditConfig.negativeKeywords: ..." before any job exists. REDDIT
+	// PLACEMENTS (#549): redditConfig takes `placements` (FEED, COMMENTS_PAGE),
+	// `platforms` (DESKTOP, MOBILE_NATIVE, MOBILE_WEB) and `expandTargeting`
+	// (boolean), sent as the ad group's targeting.locations, targeting.platforms
+	// and targeting.expand_targeting on every ad-group attempt. Values are
+	// case-insensitive, de-duplicated and sent upper-case in that fixed order.
+	// Omitted (or an empty list) keeps the long-standing default: both placements,
+	// platforms ALL, expansion true; ALL is not an accepted entry. All three are
+	// OFF unless REDDIT_PLACEMENT_TARGETING_ENABLED is exactly "true". A blank or
+	// unknown entry, a list that is not an array of strings or an expandTargeting
+	// that is not a boolean (null reads as absent), or any of the three set while
+	// the flag is off (expandTargeting: true included), is refused with 400
+	// "invalid campaign config: redditConfig.<field>: ..." before any job exists.
+	// REDDIT COMMENTS (#852): redditConfig.allowComments (boolean) is the
+	// allow_comments of the post the service authors for the ad (imageUrl,
+	// imageAssetId, a video or a carousel); omitted keeps false. It is OFF unless
+	// REDDIT_ALLOW_COMMENTS_ENABLED is exactly "true". A value that is not a
+	// boolean (null reads as absent), the field set while the flag is off (false
+	// included), or the field beside postUrl is refused with 400 "invalid campaign
+	// config: redditConfig.allowComments: ..." before any job exists. REDDIT BID
 	// STRATEGIES (#880): redditConfig.bidding.strategy also takes "targetCost"
 	// (Reddit TARGET_CPX) and "costCap" (MAXIMIZE_VOLUME), exact spelling, each
 	// REQUIRING bidAmount: the target cost or the cost cap per result in the ad

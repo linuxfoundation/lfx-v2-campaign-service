@@ -469,6 +469,13 @@ type CampaignInput struct {
 	Subreddits []string
 	Interests  []string
 	Keywords   []string
+	// NegativeKeywords are sent as targeting.excluded_keywords (#901) on the ad group that carries
+	// Keywords: the keyword ad group of a split create (#804), else the single ad group, on every
+	// attempt of it (the communities/interests retry keeps them, as it keeps the keywords). Reddit's
+	// member is a plain string list with no match type. Refused before any upstream call without
+	// Keywords, or over MaxExcludedKeywords. The dispatcher admits them only behind
+	// REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED, after the add-negative-keywords batch rules.
+	NegativeKeywords []string
 	// ExcludedSubreddits and ExcludedGeoTargets are the ad group's excluded_communities and
 	// excluded_geolocations (#549), normalized and refused by NormalizeTargetingExclusions before
 	// any upstream call. Both are sent on EVERY ad-group attempt: the communities/interests retry
@@ -2465,6 +2472,14 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, domain.PreflightRefusalf("%s", err.Error())
 	}
 	excludedGeolocations := append(append([]string(nil), exclusions.Geolocations...), subCountryGeoIDs(excludedSubCountry)...)
+	// Negative keywords (#901) exclude within keyword targeting, so they need keywords: without
+	// them there is no keyword ad group to carry them.
+	if len(in.NegativeKeywords) > 0 && len(in.Keywords) == 0 {
+		return nil, domain.PreflightRefusalf("negative keywords need keywords: reddit excludes keywords on the keyword ad group")
+	}
+	if n := len(in.NegativeKeywords); n > MaxExcludedKeywords {
+		return nil, domain.PreflightRefusalf("%d negative keywords exceed Reddit's %d", n, MaxExcludedKeywords)
+	}
 	// Placements, platforms and expansion (#549 gap 7), refused before any mutating call with the
 	// rule set the dispatcher's PreflightCreate applies.
 	placement, err := NormalizePlacementTargeting(in.Placements, in.Platforms, in.ExpandTargeting)
@@ -2929,6 +2944,11 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(in.Keywords) > 0 {
 		baseTargeting["keywords"] = in.Keywords
 	}
+	// Negative keywords (#901) ride with the keywords: in baseTargeting, so the single ad group's
+	// retry keeps them, and the keyword ad group of a split create (baseTargeting) carries them.
+	if len(in.NegativeKeywords) > 0 {
+		baseTargeting[excludedKeywordsMember] = in.NegativeKeywords
+	}
 	// Custom audiences go in baseTargeting, the retry payload, so the communities/interests retry
 	// keeps them: dropping a retargeting audience would widen the campaign to everyone, and
 	// dropping a suppression list would serve to the people it exists to exclude.
@@ -3027,6 +3047,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if split {
 		firstTargeting = cloneTargeting(optionalTargeting)
 		delete(firstTargeting, "keywords")
+		delete(firstTargeting, excludedKeywordsMember)
 	}
 	communitySkipped := false
 	adGroups = append(adGroups, AdGroupResult{Name: firstAdGroupName, Targeting: firstAdGroupTargeting})
@@ -3173,6 +3194,9 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// A split create's keywords are in the keyword ad group, reported when it is created.
 	if !split {
 		surviving = append(surviving, fmt.Sprintf("%d keywords", len(in.Keywords)))
+		if n := len(in.NegativeKeywords); n > 0 {
+			surviving = append(surviving, fmt.Sprintf("%d negative keywords", n))
+		}
 	}
 	surviving = append(surviving, fmt.Sprintf("%d geos", len(geolocations)))
 	if n := len(in.CustomAudienceIDs); n > 0 {
@@ -3247,7 +3271,11 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return partialResult(), fmt.Errorf("reddit keyword ad group creation UNCONFIRMED: 2xx returned no ad group ID (campaign %s created, PAUSED; ad group %q may exist)", campaignID, keywordName)
 		}
 		adGroups[len(adGroups)-1].ID = keywordID
-		steps = append(steps, fmt.Sprintf("Keyword ad group created: %s (PAUSED, %d keywords)", keywordID, len(in.Keywords)))
+		if n := len(in.NegativeKeywords); n > 0 {
+			steps = append(steps, fmt.Sprintf("Keyword ad group created: %s (PAUSED, %d keywords, %d negative keywords)", keywordID, len(in.Keywords), n))
+		} else {
+			steps = append(steps, fmt.Sprintf("Keyword ad group created: %s (PAUSED, %d keywords)", keywordID, len(in.Keywords)))
+		}
 		if adGroupID == "" {
 			adGroupID = keywordID
 		}

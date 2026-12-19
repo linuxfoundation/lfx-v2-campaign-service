@@ -828,6 +828,24 @@ interests?: string[]            — Interest targeting. Reddit wants opaque inte
                                   ad-group 400 fallback stays as a last resort. Off (the default):
                                   values are sent as given.
 keywords?: string[]             — Keyword targeting attached to the ad group.
+negativeKeywords?: {text, matchType}[] — OPTIONAL negative keywords (#901), 1 to 60, sent as
+                                  `targeting.excluded_keywords` of the ad group that carries
+                                  `keywords`: the keyword ad group when `subreddits` split the
+                                  create (#804), else the single ad group (and its retry).
+                                  `matchType` must be 'Broad' (any casing): Reddit's member is a
+                                  plain string list with no match type. `text` follows the
+                                  add-negative-keywords rules (trimmed, inner whitespace collapsed,
+                                  at most 100 characters of letters, digits,
+                                  spaces and & ' - . only). Refused: no `keywords`, Exact or Phrase,
+                                  a text repeated case-insensitively, a text also in `keywords`,
+                                  null, [], a value that is not an array of objects, a case variant
+                                  of the key, or the field while
+                                  REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is not "true" — a
+                                  synchronous **400** "invalid campaign config:
+                                  redditConfig.negativeKeywords: ..." before any job exists,
+                                  re-checked at dispatch. The config snapshot keeps each text
+                                  sanitized like `keywords`. Not role-gated; no live create has
+                                  sent one yet.
 excludedSubreddits?: string[]   — OPTIONAL brand-safety exclusions (#549), sent as the ad group's
                                   `targeting.excluded_communities`, by NAME like `subreddits` (an
                                   optional 'r/' prefix stripped, case-insensitive duplicates dropped,

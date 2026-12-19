@@ -355,6 +355,16 @@ openssl rand -base64 32
   naming the field is refused with a 400 before any job exists. Not
   role-gated. No live create has sent one yet. The chart sets it to
   `"false"`.
+- `REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `redditConfig.negativeKeywords` (#901): 1 to 60 Broad
+  negative keywords sent at create time as the `targeting.excluded_keywords`
+  of the ad group that carries the create's `keywords` (the keyword ad group
+  of a split create). A create with negative keywords and no keywords is
+  refused. Only the exact value `true` enables it; anything else fails
+  closed, and a create naming the field is refused with a 400 before any job
+  exists. Separate from `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED`, which
+  gates the after-create write. Not role-gated. No live create has sent one
+  yet. The chart sets it to `"false"`.
 - `REDDIT_PLACEMENT_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.placements`, `platforms` and
   `expandTargeting` (#549 gap 7), sent at create time as the ad group's
