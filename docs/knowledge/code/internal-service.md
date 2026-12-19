@@ -3103,10 +3103,29 @@ asked of the repository and the job result is byte for byte what it was. Pinned 
 levers' `writeMetaAdSetRecord` / `settleMetaAdSetRecord` / `withdrawMetaAdSetRecord`. Every entity
 the lever accepts is one the campaign cascade addresses, so every pause is recorded. `metaLeverNoun`
 gained `platform`, so the shared fixed messages say "Reddit" for these levers and still "Meta" for
-Meta's. It also gained `noListRead`: Reddit has no ad-group or ad list read, so its
+Meta's. It also gained `noListRead`: Reddit had no ad-group or ad list read when the levers shipped, so its
 recovery advice (`recordAdvice`, `errUnconfirmed`, `errClaimLost`, the settle-failure 503) tells the
 caller to re-read the campaign for an ETag and repeat the call (`repeatCallAdvice`), whose 200
-reports `deliberately_paused`; Meta's wording is unchanged. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
+reports `deliberately_paused`, and since cs#911 names `list-reddit-campaign-entities` as the
+alternative (kept on purpose: that read is gated); Meta's wording is unchanged. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
 `ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable` 409) and the
 connection errors. The 200 carries `deliberately_paused`, the record after the call.
 `ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409.
+
+## Reddit entity list (`reddit_entity_list.go`, cs#911)
+
+`ListRedditCampaignEntities` serves `list-reddit-campaign-entities` (`GET
+…/campaigns/{id}/reddit-entities`) through the optional `RedditEntityLister`
+(`Orchestrator.ListRedditCampaignEntities` under `metricsCallTimeout`, upstream op
+`list_reddit_entities`). A pure read: no If-Match, no claim, nothing written. It answers 400 first
+unless `REDDIT_ENTITY_STATUS_ENABLED` is exactly `"true"` (the levers' flag), 404 for a missing row,
+400 for a platform whose dispatcher has no lister, then `classifyRedditEntityListError` maps a fault
+of the whole read (stored id, provenance, connection) as the levers do, with read wording and no
+upstream text. The ETag is the row version read before Reddit is contacted, the one its
+`deliberately_paused` values come from, so the UI can pass it to the levers as If-Match.
+`redditCampaignEntity` renders `configured_status` only on a `read` entry and never Reddit's name
+on a `conflict` one, and reports `targeting` only as `communities` or `keywords`.
+`logRedditEntityListFaults` logs every entry that is not `read` (kind, id, read state, reason and a
+`safeErrSummary` of the entry's `Err`; never Reddit's name), and any `unknown` entry records the
+`list_reddit_entities` upstream call as an error, so a Reddit outage that still answers 200 is
+visible; a `conflict` is logged but recorded ok, since Reddit answered.

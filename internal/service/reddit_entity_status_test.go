@@ -122,7 +122,7 @@ func TestToggleRedditEntityStatus_Record(t *testing.T) {
 			d: &redditEntityDispatcher{sends: true, toggle: applied}, wantEtag: `"3"`},
 		{name: "unconfirmed pause stays on record", row: func(*testing.T) *model.Campaign { return redditEntityRow() }, status: "PAUSED",
 			d:        &redditEntityDispatcher{sends: true, toggleErr: adSetUnconfirmedErr{msg: "reddit 502"}},
-			wantCode: 503, wantMsg: "the ad group status change is unconfirmed — it may or may not have been applied on Reddit; read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing)",
+			wantCode: 503, wantMsg: "the ad group status change is unconfirmed — it may or may not have been applied on Reddit; read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing); or read list-reddit-campaign-entities, which reports deliberately_paused with an ETag",
 			wantHeld: true, wantWrites: 1, wantCool: 1},
 		{name: "unconfirmed resume keeps the record", row: func(t *testing.T) *model.Campaign { return redditHeldRow(t, model.RedditEntityAdGroup, "ag1") }, status: "ACTIVE",
 			d:        &redditEntityDispatcher{sends: true, toggleErr: adSetUnconfirmedErr{msg: "reddit 502"}},
@@ -184,8 +184,9 @@ func TestToggleRedditEntityStatus_OtherPlatformsAre400(t *testing.T) {
 	}
 }
 
-// Reddit has no ad-group or ad list read, so no recovery advice may send the caller to one: every
-// variant names the campaign re-read and the repeated call instead (cs#900).
+// Reddit's levers keep the repeat-the-call advice on purpose even though list-reddit-campaign-entities
+// (cs#911) now reports deliberately_paused: every variant names the campaign re-read and the repeated
+// call, names the list read as the alternative, and never says "read the <many>" (cs#900).
 func TestRedditLeverAdvice_NamesNoListRead(t *testing.T) {
 	for _, n := range []metaLeverNoun{redditAdGroupLever, redditAdLeverNoun} {
 		msgs := []string{
@@ -194,7 +195,7 @@ func TestRedditLeverAdvice_NamesNoListRead(t *testing.T) {
 			errMessage(pauseRecordErr(n, errMetaAdSetRecordUnknown, true, "paused")),
 		}
 		for _, m := range msgs {
-			if strings.Contains(m, "read the "+n.many) || !strings.Contains(m, repeatCallAdvice) || strings.Contains(m, "Meta") {
+			if strings.Contains(m, "read the "+n.many) || !strings.Contains(m, repeatCallAdvice) || !strings.Contains(m, "list-reddit-campaign-entities") || strings.Contains(m, "Meta") {
 				t.Errorf("%s advice %q", n.one, m)
 			}
 		}

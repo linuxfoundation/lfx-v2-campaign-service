@@ -7204,6 +7204,170 @@ func EncodeToggleMetaAdStatusError(encoder func(context.Context, http.ResponseWr
 	}
 }
 
+// EncodeListRedditCampaignEntitiesResponse returns an encoder for responses
+// returned by the lfx-v2-campaign-service-briefs list-reddit-campaign-entities
+// endpoint.
+func EncodeListRedditCampaignEntitiesResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignservicebriefs.RedditCampaignEntities)
+		enc := encoder(ctx, w)
+		body := NewListRedditCampaignEntitiesResponseBody(res)
+		if res.Etag != nil {
+			w.Header().Set("Etag", *res.Etag)
+		}
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListRedditCampaignEntitiesRequest returns a decoder for requests sent
+// to the lfx-v2-campaign-service-briefs list-reddit-campaign-entities endpoint.
+func DecodeListRedditCampaignEntitiesRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload, error) {
+		var payload *lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload
+		var (
+			projectID   string
+			briefID     string
+			campaignID  string
+			bearerToken *string
+			err         error
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		briefID = params["brief_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		campaignID = params["campaign_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewListRedditCampaignEntitiesPayload(projectID, briefID, campaignID, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeListRedditCampaignEntitiesError returns an encoder for errors returned
+// by the list-reddit-campaign-entities lfx-v2-campaign-service-briefs endpoint.
+func EncodeListRedditCampaignEntitiesError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignservicebriefs.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRedditCampaignEntitiesBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignservicebriefs.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRedditCampaignEntitiesConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignservicebriefs.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRedditCampaignEntitiesServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignservicebriefs.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRedditCampaignEntitiesInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignservicebriefs.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRedditCampaignEntitiesNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignservicebriefs.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRedditCampaignEntitiesPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignservicebriefs.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListRedditCampaignEntitiesUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeToggleRedditAdGroupStatusResponse returns an encoder for responses
 // returned by the lfx-v2-campaign-service-briefs toggle-reddit-ad-group-status
 // endpoint.
@@ -11172,6 +11336,25 @@ func marshalLfxv2campaignservicebriefsMetaAdToMetaAdResponseBody(v *lfxv2campaig
 		CostMicros:         v.CostMicros,
 		Ctr:                v.Ctr,
 		DeliberatelyPaused: v.DeliberatelyPaused,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsRedditCampaignEntityToRedditCampaignEntityResponseBody
+// builds a value of type *RedditCampaignEntityResponseBody from a value of
+// type *lfxv2campaignservicebriefs.RedditCampaignEntity.
+func marshalLfxv2campaignservicebriefsRedditCampaignEntityToRedditCampaignEntityResponseBody(v *lfxv2campaignservicebriefs.RedditCampaignEntity) *RedditCampaignEntityResponseBody {
+	res := &RedditCampaignEntityResponseBody{
+		ID:                 v.ID,
+		Kind:               v.Kind,
+		Name:               v.Name,
+		ParentAdGroupID:    v.ParentAdGroupID,
+		Targeting:          v.Targeting,
+		ReadState:          v.ReadState,
+		ConfiguredStatus:   v.ConfiguredStatus,
+		DeliberatelyPaused: v.DeliberatelyPaused,
+		Reason:             v.Reason,
 	}
 
 	return res

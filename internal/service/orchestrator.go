@@ -1202,6 +1202,7 @@ const (
 	opToggleMetaAdStatus         = "toggle_meta_ad_status"
 	opToggleRedditAdGroupStatus  = "toggle_reddit_ad_group_status"
 	opToggleRedditAdStatus       = "toggle_reddit_ad_status"
+	opListRedditEntities         = "list_reddit_entities"
 	opVerifyAccountOrg           = "verify_account_org"
 	opProbeConnection            = "probe_connection"
 	opListAccountCampaigns       = "list_account_campaigns"

@@ -416,9 +416,12 @@ app:
     # Opts this deployment IN to the per-entity pause/resume levers on a Reddit
     # campaign (cs#900): POST .../campaigns/{id}/reddit-ad-groups/{adGroupId}/status
     # and .../reddit-ads/{adId}/status, one configured_status PATCH on ONE ad
-    # group or ad the create recorded. Off, both answer 400. A campaign resume
-    # honours a deliberate-pause record whatever this says, so turning it off
-    # never re-activates an ad group or ad an operator paused. Set exactly "true"
+    # group or ad the create recorded, and their read-only list GET
+    # .../campaigns/{id}/reddit-entities (cs#911), which reads each recorded ad group
+    # and ad's configured_status and deliberate-pause record. Off, all three answer
+    # 400. A campaign resume honours a deliberate-pause record whatever this says,
+    # so turning it off never re-activates an ad group or ad an operator paused.
+    # Set exactly "true"
     # in lfx-v2-argocd once a live pause and resume are verified on staging. Any
     # value other than "true" is treated as off.
     REDDIT_ENTITY_STATUS_ENABLED:

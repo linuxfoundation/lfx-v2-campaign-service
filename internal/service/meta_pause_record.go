@@ -45,11 +45,12 @@ func adPauseRecord(adID string, paused bool) metaPauseRecord {
 // "ad"), the read that lists them (many: "ad sets", "ads") and the platform that holds them
 // ("Meta"; "Reddit" for the cs#900 levers, which share this record machinery).
 //
-// noListRead marks a lever whose objects have NO list read reporting deliberately_paused (Reddit's,
-// cs#900): its recovery advice cannot say "read the <many>", so it tells the caller to re-read the
-// campaign for an ETag and repeat the call instead, whose 200 reports the record (and which sends
-// nothing when the object is already in the requested state). Meta's levers leave it false and
-// keep their wording byte for byte.
+// noListRead marks a lever whose recovery advice does not say "read the <many>" (Reddit's, cs#900).
+// Reddit's levers keep the repeat-the-call advice on purpose even though list-reddit-campaign-entities
+// (cs#911) now reports deliberately_paused: that read is gated and may be off, while the repeated
+// call always is the read (its 200 reports the record, and it sends nothing when the object is
+// already in the requested state); repeatCallAdvice names the list as the alternative. Meta's
+// levers leave it false and keep their wording byte for byte.
 type metaLeverNoun struct {
 	one, many, platform string
 	noListRead          bool
@@ -62,5 +63,6 @@ var (
 	redditAdLeverNoun  = metaLeverNoun{one: "ad", many: "ads", platform: "Reddit", noListRead: true}
 )
 
-// repeatCallAdvice is the recovery step of a lever with no list read: the call itself is the read.
-const repeatCallAdvice = "read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing)"
+// repeatCallAdvice is the recovery step of a noListRead lever: the call itself is the read, and
+// list-reddit-campaign-entities (cs#911) reports the record too.
+const repeatCallAdvice = "read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing); or read list-reddit-campaign-entities, which reports deliberately_paused with an ETag"

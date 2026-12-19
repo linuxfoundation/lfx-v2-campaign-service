@@ -34,7 +34,10 @@ func TestGetEntityStatus(t *testing.T) {
 		mismatch           bool
 	}{
 		{name: "ad group", entity: entityAdGroups, status: http.StatusOK,
-			body: `{"data":{"id":"ag1","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","configured_status":"ACTIVE"}}`,
+			body: `{"data":{"id":"ag1","name":" KubeCon — Communities ","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","configured_status":"ACTIVE"}}`,
+			want: EntityStatus{ID: "ag1", Name: "KubeCon — Communities", CampaignID: "t3_c", ConfiguredStatus: "ACTIVE"}},
+		{name: "an over-long name is dropped", entity: entityAdGroups, status: http.StatusOK,
+			body: `{"data":{"id":"ag1","name":"` + strings.Repeat("n", maxEntityNameLen+1) + `","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","configured_status":"ACTIVE"}}`,
 			want: EntityStatus{ID: "ag1", CampaignID: "t3_c", ConfiguredStatus: "ACTIVE"}},
 		{name: "ad", entity: entityAds, status: http.StatusOK,
 			body: `{"data":{"id":"ag1","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","ad_group_id":"g9","configured_status":"PAUSED"}}`,
@@ -75,7 +78,7 @@ func TestGetEntityStatus(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got.ID != tc.want.ID || got.CampaignID != tc.want.CampaignID || got.AdGroupID != tc.want.AdGroupID || got.ConfiguredStatus != tc.want.ConfiguredStatus {
+				if got.ID != tc.want.ID || got.Name != tc.want.Name || got.CampaignID != tc.want.CampaignID || got.AdGroupID != tc.want.AdGroupID || got.ConfiguredStatus != tc.want.ConfiguredStatus {
 					t.Fatalf("got %+v, want %+v", got, tc.want)
 				}
 			}

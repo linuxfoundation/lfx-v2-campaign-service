@@ -735,6 +735,14 @@ func (d upstreamCapableDispatcher) ToggleMetaAdStatus(context.Context, string, m
 	return &model.MetaAdStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// ListRedditCampaignEntities implements the Reddit entity list (cs#911) for the same reason.
+func (d upstreamCapableDispatcher) ListRedditCampaignEntities(context.Context, string, model.Provider, *model.Campaign) (*model.RedditCampaignEntities, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.RedditCampaignEntities{}, nil
+}
+
 // ToggleRedditEntityStatus implements the Reddit per-entity levers (cs#900) for the same reason.
 func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
 	if d.err != nil {
@@ -1082,6 +1090,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opToggleRedditAdStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAd, "ad1", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			// The Reddit entity list (cs#911): one live read per recorded ad group and ad.
+			name: "list reddit campaign entities",
+			op:   opListRedditEntities,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ListRedditCampaignEntities(ctx, "p1", platform, campaign)
 				return err
 			},
 		},

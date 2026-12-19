@@ -571,9 +571,12 @@ openssl rand -base64 32
   (`toggle-reddit-ad-group-status`) and
   `POST .../campaigns/{campaign_id}/reddit-ads/{ad_id}/status`
   (`toggle-reddit-ad-status`), only on the ad groups and ads the create
-  recorded. A deliberate pause is recorded on the campaign row, and a campaign
-  resume leaves it PAUSED, as on Meta. Only the exact value `true` enables the
-  levers; otherwise both answer 400 before Reddit is contacted. A campaign
+  recorded, and their read-only list
+  `GET .../campaigns/{campaign_id}/reddit-entities`
+  (`list-reddit-campaign-entities`, cs#911). A deliberate pause is recorded on
+  the campaign row, and a campaign resume leaves it PAUSED, as on Meta. Only the
+  exact value `true` enables them; otherwise all three answer 400 before Reddit
+  is contacted. A campaign
   resume honours an existing record whatever the flag says. The chart sets it
   to `"false"` (`app.environment.REDDIT_ENTITY_STATUS_ENABLED.value`).
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a

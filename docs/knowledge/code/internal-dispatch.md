@@ -6524,3 +6524,22 @@ reads each (PAUSED, ARCHIVED or DELETED may be held; ACTIVE is `ErrRedditHeldAdG
 `ErrRedditHeldAdActive`, 409; under another campaign `ErrRedditEntityNotInCampaign`, 409;
 anything else a plain error, 503; nothing written), and
 `ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.
+
+## Reddit entity list (`reddit_entity_list.go`, cs#911)
+
+`RedditDispatcher.ListRedditCampaignEntities` implements `service.RedditEntityLister`. The stored
+campaign id must be valid (`ErrStoredPlatformIDInvalid`). `redditListPlanFor` lists exactly the
+entities the levers accept, in creation order: each `redditAdGroups` ad group (with its recorded
+`targeting`), then the ads the row records in it, then any `redditChildIDs` ad listed under no ad
+group; each ad keeps the ad groups `redditRecordedParents` would give as the ones it may be reported
+under, and an ad on a row recording no ad group is left out. The row is decoded once into ad-group,
+recorded-ad, parent and deliberate-pause lookups (no per-entity re-decode), and planning stops at
+`maxRedditListedEntities` + 1 entries. An empty plan (an adopted row) returns an empty list with a
+reason and makes no request. At most `maxRedditListedEntities` (24) are listed and read
+(`Truncated`). Then provenance (`verifyRedditAccountMatch`) refuses the whole read, and
+`readRedditListEntry` reads each entity with the levers' `readRedditEntityStatus` and never fails.
+Each verdict matches the lever's: an invalid recorded id, an expired deadline, a failed read, a
+response naming NO ad account (the lever's 503) or an unrecognised status is `unknown`; another ad
+account (`redditForeignAccount`), another or NO campaign, or (for an ad) NO ad group or one outside
+its recorded parents is `conflict` (the lever's 409 `ErrRedditEntityNotInCampaign` covers a missing
+id as well as a differing one), carrying no field Reddit reported; a missing id has its own reason. `deliberately_paused` is the row's `userPausedAdGroupIds` / `userPausedAdIds`.

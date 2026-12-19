@@ -1882,6 +1882,32 @@ type ToggleMetaAdStatusResponseBody struct {
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
 }
 
+// ListRedditCampaignEntitiesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body.
+type ListRedditCampaignEntitiesResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The Reddit campaign id the entities were checked against.
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// When Reddit was read (RFC3339, UTC); when nothing needed reading, when the
+	// row was examined.
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// Every ad group and ad the create recorded, in creation order: each ad group
+	// followed by the ads the row records in it, then any recorded ad the row
+	// lists under no ad group. Empty when the campaign records none (see `reason`).
+	Entities []*RedditCampaignEntityResponseBody `form:"entities,omitempty" json:"entities,omitempty" xml:"entities,omitempty"`
+	// len(entities).
+	EntityCount *int `form:"entity_count,omitempty" json:"entity_count,omitempty" xml:"entity_count,omitempty"`
+	// true when the campaign row records more ad groups and ads than one read
+	// covers (24, twice what a create can record): `entities` holds the first ones
+	// only. A well-formed row never sets it.
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+	// Set only when `entities` is empty: why there is nothing to list (an adopted
+	// campaign records no ad groups or ads). A fixed sentence.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
 // ToggleRedditAdGroupStatusResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
 // endpoint HTTP response body.
@@ -5488,6 +5514,79 @@ type ToggleMetaAdStatusUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListRedditCampaignEntitiesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "BadRequest" error.
+type ListRedditCampaignEntitiesBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListRedditCampaignEntitiesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "Conflict" error.
+type ListRedditCampaignEntitiesConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListRedditCampaignEntitiesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ListRedditCampaignEntitiesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListRedditCampaignEntitiesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ListRedditCampaignEntitiesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListRedditCampaignEntitiesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "NotFound" error.
+type ListRedditCampaignEntitiesNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListRedditCampaignEntitiesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ListRedditCampaignEntitiesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListRedditCampaignEntitiesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ListRedditCampaignEntitiesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ToggleRedditAdGroupStatusBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -7653,6 +7752,52 @@ type MetaAdResponseBody struct {
 	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
 	// UNCONFIRMED 503.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+}
+
+// RedditCampaignEntityResponseBody is used to define fields on response body
+// types.
+type RedditCampaignEntityResponseBody struct {
+	// The Reddit id of the ad group or ad, as the campaign row records it: the id
+	// toggle-reddit-ad-group-status or toggle-reddit-ad-status takes.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// ad_group or ad
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// The entity's name as Reddit reports it. Absent when Reddit reported none,
+	// and on every entry Reddit was not read for or that is a `conflict`; kept on
+	// an `unknown` entry whose only fault is an unrecognised configured_status.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// For an ad: the ad group the campaign row records it in, or, for an ad the
+	// row lists under no ad group, the recorded ad group Reddit reports it under
+	// once read. Absent on an ad group, and on such an ad when it was not read.
+	ParentAdGroupID *string `form:"parent_ad_group_id,omitempty" json:"parent_ad_group_id,omitempty" xml:"parent_ad_group_id,omitempty"`
+	// For an ad group: the targeting type the create recorded for it — communities
+	// (subreddits and interests) or keywords — on a create that split them into
+	// one ad group each. Absent when the ad group carries every dimension the
+	// create had, on a row written before it was recorded, and on an ad.
+	Targeting *string `form:"targeting,omitempty" json:"targeting,omitempty" xml:"targeting,omitempty"`
+	// read — Reddit was read and reports the entity under the connection's ad
+	// account, this campaign and (for an ad) an ad group the row records it in;
+	// `configured_status` is set. unknown — it was not read (an invalid recorded
+	// id, or the time allowed for the call ran out), the read failed, Reddit named
+	// no ad account for it, or Reddit reported a configured_status this service
+	// does not recognise; `configured_status` is absent. conflict — Reddit reports
+	// it under another ad account, under another or no campaign, or (for an ad)
+	// under another or no ad group; nothing Reddit reported is returned and its
+	// levers will refuse it with a 409.
+	ReadState *string `form:"read_state,omitempty" json:"read_state,omitempty" xml:"read_state,omitempty"`
+	// The entity's CONFIGURED status as Reddit reports it (ACTIVE, PAUSED,
+	// ARCHIVED or DELETED), read live. Present only when `read_state` is `read`.
+	ConfiguredStatus *string `form:"configured_status,omitempty" json:"configured_status,omitempty" xml:"configured_status,omitempty"`
+	// true when the campaign row holds a DELIBERATE pause of this entity made
+	// through toggle-reddit-ad-group-status or toggle-reddit-ad-status: resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves it PAUSED, and only a
+	// confirmed resume through its lever clears this. It is this service's record,
+	// not Reddit's — `configured_status` is what Reddit reports — and it is
+	// reported whatever `read_state` is.
+	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+	// Why `read_state` is not `read`: a fixed sentence, never Reddit's text.
+	// Absent when it is `read`.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // PlatformResultResponseBody is used to define fields on response body types.
@@ -13935,6 +14080,117 @@ func NewToggleMetaAdStatusUnauthorized(body *ToggleMetaAdStatusUnauthorizedRespo
 	return v
 }
 
+// NewListRedditCampaignEntitiesRedditCampaignEntitiesOK builds a
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint result from a HTTP "OK" response.
+func NewListRedditCampaignEntitiesRedditCampaignEntitiesOK(body *ListRedditCampaignEntitiesResponseBody, etag *string) *lfxv2campaignservicebriefs.RedditCampaignEntities {
+	v := &lfxv2campaignservicebriefs.RedditCampaignEntities{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ReadAt:             *body.ReadAt,
+		EntityCount:        *body.EntityCount,
+		Truncated:          *body.Truncated,
+		Reason:             body.Reason,
+	}
+	v.Entities = make([]*lfxv2campaignservicebriefs.RedditCampaignEntity, len(body.Entities))
+	for i, val := range body.Entities {
+		if val == nil {
+			v.Entities[i] = nil
+			continue
+		}
+		v.Entities[i] = unmarshalRedditCampaignEntityResponseBodyToLfxv2campaignservicebriefsRedditCampaignEntity(val)
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesBadRequest builds a
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// endpoint BadRequest error.
+func NewListRedditCampaignEntitiesBadRequest(body *ListRedditCampaignEntitiesBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesConflict builds a
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// endpoint Conflict error.
+func NewListRedditCampaignEntitiesConflict(body *ListRedditCampaignEntitiesConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// endpoint ServiceUnavailable error.
+func NewListRedditCampaignEntitiesServiceUnavailable(body *ListRedditCampaignEntitiesServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesInternalServerError builds a
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// endpoint InternalServerError error.
+func NewListRedditCampaignEntitiesInternalServerError(body *ListRedditCampaignEntitiesInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesNotFound builds a
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// endpoint NotFound error.
+func NewListRedditCampaignEntitiesNotFound(body *ListRedditCampaignEntitiesNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// endpoint PayloadTooLarge error.
+func NewListRedditCampaignEntitiesPayloadTooLarge(body *ListRedditCampaignEntitiesPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesUnauthorized builds a
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// endpoint Unauthorized error.
+func NewListRedditCampaignEntitiesUnauthorized(body *ListRedditCampaignEntitiesUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewToggleRedditAdGroupStatusRedditEntityStatusChangeOK builds a
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
 // endpoint result from a HTTP "OK" response.
@@ -17475,6 +17731,40 @@ func ValidateToggleMetaAdStatusResponseBody(body *ToggleMetaAdStatusResponseBody
 	if body.Outcome != nil {
 		if !(*body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
+		}
+	}
+	return
+}
+
+// ValidateListRedditCampaignEntitiesResponseBody runs the validations defined
+// on ListRedditCampaignEntitiesResponseBody
+func ValidateListRedditCampaignEntitiesResponseBody(body *ListRedditCampaignEntitiesResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Entities == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("entities", "body"))
+	}
+	if body.EntityCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("entity_count", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Entities {
+		if e != nil {
+			if err2 := validateRedditCampaignEntityResponseBody(e, "body.entities[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -21928,6 +22218,97 @@ func ValidateToggleMetaAdStatusUnauthorizedResponseBody(body *ToggleMetaAdStatus
 	return
 }
 
+// ValidateListRedditCampaignEntitiesBadRequestResponseBody runs the
+// validations defined on ListRedditCampaignEntitiesBadRequestResponseBody
+func ValidateListRedditCampaignEntitiesBadRequestResponseBody(body *ListRedditCampaignEntitiesBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListRedditCampaignEntitiesConflictResponseBody runs the validations
+// defined on ListRedditCampaignEntitiesConflictResponseBody
+func ValidateListRedditCampaignEntitiesConflictResponseBody(body *ListRedditCampaignEntitiesConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateListRedditCampaignEntitiesServiceUnavailableResponseBody runs the
+// validations defined on
+// ListRedditCampaignEntitiesServiceUnavailableResponseBody
+func ValidateListRedditCampaignEntitiesServiceUnavailableResponseBody(body *ListRedditCampaignEntitiesServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListRedditCampaignEntitiesInternalServerErrorResponseBody runs the
+// validations defined on
+// ListRedditCampaignEntitiesInternalServerErrorResponseBody
+func ValidateListRedditCampaignEntitiesInternalServerErrorResponseBody(body *ListRedditCampaignEntitiesInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListRedditCampaignEntitiesNotFoundResponseBody runs the validations
+// defined on ListRedditCampaignEntitiesNotFoundResponseBody
+func ValidateListRedditCampaignEntitiesNotFoundResponseBody(body *ListRedditCampaignEntitiesNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListRedditCampaignEntitiesPayloadTooLargeResponseBody runs the
+// validations defined on ListRedditCampaignEntitiesPayloadTooLargeResponseBody
+func ValidateListRedditCampaignEntitiesPayloadTooLargeResponseBody(body *ListRedditCampaignEntitiesPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListRedditCampaignEntitiesUnauthorizedResponseBody runs the
+// validations defined on ListRedditCampaignEntitiesUnauthorizedResponseBody
+func ValidateListRedditCampaignEntitiesUnauthorizedResponseBody(body *ListRedditCampaignEntitiesUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateToggleRedditAdGroupStatusBadRequestResponseBody runs the validations
 // defined on ToggleRedditAdGroupStatusBadRequestResponseBody
 func ValidateToggleRedditAdGroupStatusBadRequestResponseBody(body *ToggleRedditAdGroupStatusBadRequestResponseBody) (err error) {
@@ -24934,6 +25315,82 @@ func validateMetaAdResponseBody(body *MetaAdResponseBody, path string) (err erro
 	}
 	if body.DeliberatelyPaused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", path))
+	}
+	return
+}
+
+// ValidateRedditCampaignEntityResponseBody runs the validations defined on
+// reddit-campaign-entity
+func ValidateRedditCampaignEntityResponseBody(body *RedditCampaignEntityResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.ReadState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_state", "body"))
+	}
+	if body.DeliberatelyPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "ad_group" || *body.Kind == "ad") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"ad_group", "ad"}))
+		}
+	}
+	if body.Targeting != nil {
+		if !(*body.Targeting == "communities" || *body.Targeting == "keywords") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.targeting", *body.Targeting, []any{"communities", "keywords"}))
+		}
+	}
+	if body.ReadState != nil {
+		if !(*body.ReadState == "read" || *body.ReadState == "unknown" || *body.ReadState == "conflict") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.read_state", *body.ReadState, []any{"read", "unknown", "conflict"}))
+		}
+	}
+	if body.ConfiguredStatus != nil {
+		if !(*body.ConfiguredStatus == "ACTIVE" || *body.ConfiguredStatus == "PAUSED" || *body.ConfiguredStatus == "ARCHIVED" || *body.ConfiguredStatus == "DELETED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.configured_status", *body.ConfiguredStatus, []any{"ACTIVE", "PAUSED", "ARCHIVED", "DELETED"}))
+		}
+	}
+	return
+}
+
+// validateRedditCampaignEntityResponseBody checks reddit-campaign-entity and
+// reports errors using the path supplied by its caller
+func validateRedditCampaignEntityResponseBody(body *RedditCampaignEntityResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.ReadState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_state", path))
+	}
+	if body.DeliberatelyPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", path))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "ad_group" || *body.Kind == "ad") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"ad_group", "ad"}))
+		}
+	}
+	if body.Targeting != nil {
+		if !(*body.Targeting == "communities" || *body.Targeting == "keywords") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".targeting", *body.Targeting, []any{"communities", "keywords"}))
+		}
+	}
+	if body.ReadState != nil {
+		if !(*body.ReadState == "read" || *body.ReadState == "unknown" || *body.ReadState == "conflict") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".read_state", *body.ReadState, []any{"read", "unknown", "conflict"}))
+		}
+	}
+	if body.ConfiguredStatus != nil {
+		if !(*body.ConfiguredStatus == "ACTIVE" || *body.ConfiguredStatus == "PAUSED" || *body.ConfiguredStatus == "ARCHIVED" || *body.ConfiguredStatus == "DELETED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".configured_status", *body.ConfiguredStatus, []any{"ACTIVE", "PAUSED", "ARCHIVED", "DELETED"}))
+		}
 	}
 	return
 }

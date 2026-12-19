@@ -2442,6 +2442,74 @@ var RedditEntityStatusChange = Type("reddit-entity-status-change", func() {
 	Required("campaign_id", "entity", "entity_id", "requested_status", "outcome", "deliberately_paused")
 })
 
+// RedditCampaignEntity is one ad group or ad a Reddit campaign's create recorded, as
+// list-reddit-campaign-entities reports it (cs#911). Never persisted.
+var RedditCampaignEntity = Type("reddit-campaign-entity", func() {
+	Attribute("id", String, "The Reddit id of the ad group or ad, as the campaign row records it: the id toggle-reddit-ad-group-status or toggle-reddit-ad-status takes.", func() { Example("2054937812345678901") })
+	Attribute("kind", String, "ad_group or ad", func() {
+		Enum("ad_group", "ad")
+		Example("ad_group")
+	})
+	Attribute("name", String, "The entity's name as Reddit reports it. Absent when Reddit reported none, and on every entry Reddit was not read for or that is a `conflict`; kept on an `unknown` entry whose only fault is an unrecognised configured_status.", func() { Example("KubeCon NA — Communities") })
+	Attribute("parent_ad_group_id", String, "For an ad: the ad group the campaign row records it in, or, for an ad the row lists under no ad group, the recorded ad group Reddit reports it under once read. Absent on an ad group, and on such an ad when it was not read.", func() { Example("2054937812345678901") })
+	Attribute("targeting", String, "For an ad group: the targeting type the create recorded for it — communities (subreddits and interests) or keywords — on a create that split them into one ad group each. Absent when the ad group carries every dimension the create had, on a row written before it was recorded, and on an ad.", func() {
+		Enum("communities", "keywords")
+		Example("communities")
+	})
+	Attribute("read_state", String, "read — Reddit was read and reports the entity under the connection's ad account, this campaign and (for an ad) an ad group the row records it in; `configured_status` is set. unknown — it was not read (an invalid recorded id, or the time allowed for the call ran out), the read failed, Reddit named no ad account for it, or Reddit reported a configured_status this service does not recognise; `configured_status` is absent. conflict — Reddit reports it under another ad account, under another or no campaign, or (for an ad) under another or no ad group; nothing Reddit reported is returned and its levers will refuse it with a 409.", func() {
+		Enum("read", "unknown", "conflict")
+		Example("read")
+	})
+	Attribute("configured_status", String, "The entity's CONFIGURED status as Reddit reports it (ACTIVE, PAUSED, ARCHIVED or DELETED), read live. Present only when `read_state` is `read`.", func() {
+		Enum("ACTIVE", "PAUSED", "ARCHIVED", "DELETED")
+		Example("ACTIVE")
+	})
+	Attribute("deliberately_paused", Boolean, "true when the campaign row holds a DELIBERATE pause of this entity made through toggle-reddit-ad-group-status or toggle-reddit-ad-status: resuming the campaign (toggle-campaign-status ACTIVE) leaves it PAUSED, and only a confirmed resume through its lever clears this. It is this service's record, not Reddit's — `configured_status` is what Reddit reports — and it is reported whatever `read_state` is.", func() { Example(false) })
+	Attribute("reason", String, "Why `read_state` is not `read`: a fixed sentence, never Reddit's text. Absent when it is `read`.", func() {
+		Example("Reddit could not be read for this entity, so its status is unknown; read again later")
+	})
+	Required("id", "kind", "read_state", "deliberately_paused")
+	// An explicit example, so generated samples never pair `read_state: read` with a `reason`
+	// (or an unknown entry with a `configured_status`): each attribute's own example would.
+	Example(map[string]any{
+		"id": "2054937812345678901", "kind": "ad_group", "name": "KubeCon NA — Communities",
+		"targeting": "communities", "read_state": "read", "configured_status": "ACTIVE",
+		"deliberately_paused": false,
+	})
+})
+
+// RedditCampaignEntities is the result of list-reddit-campaign-entities (cs#911).
+var RedditCampaignEntities = Type("reddit-campaign-entities", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("platform_campaign_id", String, "The Reddit campaign id the entities were checked against.", func() { Example("t3_abc123") })
+	Attribute("read_at", String, "When Reddit was read (RFC3339, UTC); when nothing needed reading, when the row was examined.", func() { Format(FormatDateTime) })
+	Attribute("entities", ArrayOf(RedditCampaignEntity), "Every ad group and ad the create recorded, in creation order: each ad group followed by the ads the row records in it, then any recorded ad the row lists under no ad group. Empty when the campaign records none (see `reason`).")
+	Attribute("entity_count", Int, "len(entities).", func() { Example(2) })
+	Attribute("truncated", Boolean, "true when the campaign row records more ad groups and ads than one read covers (24, twice what a create can record): `entities` holds the first ones only. A well-formed row never sets it.", func() { Example(false) })
+	Attribute("reason", String, "Set only when `entities` is empty: why there is nothing to list (an adopted campaign records no ad groups or ads). A fixed sentence.")
+	Attribute("etag", String, "ETag header value: the campaign row's version that `deliberately_paused` was read from. Pass it as If-Match to toggle-reddit-ad-group-status / toggle-reddit-ad-status.")
+	Required("campaign_id", "platform_campaign_id", "read_at", "entities", "entity_count", "truncated")
+	Example(map[string]any{
+		"campaign_id":          "6f9619ff-8b86-d011-b42d-00c04fc964ff",
+		"platform_campaign_id": "t3_abc123",
+		"read_at":              "2026-12-19T09:30:00Z",
+		"entities": []map[string]any{
+			{
+				"id": "2054937812345678901", "kind": "ad_group", "name": "KubeCon NA — Communities",
+				"targeting": "communities", "read_state": "read", "configured_status": "ACTIVE",
+				"deliberately_paused": false,
+			},
+			{
+				"id": "2054937812345678999", "kind": "ad", "name": "KubeCon NA — Ad A",
+				"parent_ad_group_id": "2054937812345678901", "read_state": "read", "configured_status": "PAUSED",
+				"deliberately_paused": true,
+			},
+		},
+		"entity_count": 2,
+		"truncated":    false,
+	})
+})
+
 // EmailCopySection is one ordered block of AI-generated email copy. Replaces a single flat
 // `body` HTML blob with the same rich_text/button/divider decomposition the reference
 // implementation's prompt already asks the model to produce (see
@@ -4558,12 +4626,35 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 	})
 
+	Method("list-reddit-campaign-entities", func() {
+		Description("List the ad groups and ads this service RECORDED for a Reddit campaign when it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status and toggle-reddit-ad-status accept — each with its live configured_status and whether the campaign row holds a deliberate pause of it. STRICTLY READ-ONLY: Reddit is only read and nothing is written. " +
+			"Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly \"true\", the levers' flag. Any platform but Reddit is 400. A campaign with no platform campaign id, or whose stored Reddit campaign id is not valid, is 409. " +
+			"A campaign that records none — an ADOPTED campaign — is 200 with an empty `entities` and a `reason`, and Reddit is not contacted. Otherwise the campaign must not be recorded as created under another ad account than the connection's (409), and each entity is read with the top-level GET /ad_groups/{id} or /ads/{id}, at most 24 (`truncated` reports a malformed row recording more). " +
+			"One entity never fails the read: one Reddit cannot answer for is listed with `read_state` unknown and a `reason`, and one Reddit reports under another ad account, another campaign or (for an ad) another ad group than the row records is listed with `read_state` conflict and nothing Reddit reported about it. " +
+			"The ETag header is the campaign row's version that `deliberately_paused` was read from: pass it as If-Match to the levers. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. **404 also when the campaign row does not exist.**")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			Required("project_id", "brief_id", "campaign_id")
+		})
+		Result(RedditCampaignEntities)
+		commonBriefErrors()
+		HTTP(func() {
+			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-entities")
+			Header("bearer_token:Authorization")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+		})
+	})
+
 	Method("toggle-reddit-ad-group-status", func() {
 		Description("Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit counterpart of toggle-meta-ad-set-status. " +
 			"Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly \"true\" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
 			"The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a 'created_degraded' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection's is 409. The entity is then READ (GET /ad_groups/{id}, the top-level single-entity form) and must be reported under the connection's ad account and THIS campaign (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. " +
 			"When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ad_groups/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign's write lock is held for a cooldown. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. " +
-			"A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever's record rules. There is NO Reddit ad-group or ad list read, so after any 503 or 409 do not assume the record: re-read the campaign for a fresh ETag (an ERROR response carries no ETag, yet some 503 paths can have bumped the version) and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.")
+			"A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever's record rules. After any 503 or 409 do not assume the record: read list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an ERROR response here carries no ETag, yet some 503 paths can have bumped the version), or re-read the campaign for a fresh ETag and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()
@@ -4600,7 +4691,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly \"true\" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
 			"The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a 'created_degraded' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection's is 409. The entity is then READ (GET /ads/{id}, the top-level single-entity form) and must be reported under the connection's ad account and THIS campaign, under the ad group the campaign records it in (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. " +
 			"When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ads/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign's write lock is held for a cooldown. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. " +
-			"A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever's record rules. There is NO Reddit ad-group or ad list read, so after any 503 or 409 do not assume the record: re-read the campaign for a fresh ETag (an ERROR response carries no ETag, yet some 503 paths can have bumped the version) and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.")
+			"A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever's record rules. After any 503 or 409 do not assume the record: read list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an ERROR response here carries no ETag, yet some 503 paths can have bumped the version), or re-read the campaign for a fresh ETag and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()

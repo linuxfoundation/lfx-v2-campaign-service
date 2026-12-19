@@ -162,6 +162,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.ListMetaAds(),
 			brHTTP.ToggleMetaAdSetStatus(),
 			brHTTP.ToggleMetaAdStatus(),
+			brHTTP.ListRedditCampaignEntities(),
 			brHTTP.ToggleRedditAdGroupStatus(),
 			brHTTP.ToggleRedditAdStatus(),
 			brHTTP.DeleteCampaign(),
