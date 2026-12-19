@@ -3115,8 +3115,10 @@ entity reported under another campaign (`ErrRedditEntityNotInCampaign`) to a 409
 the campaign: its status endpoint refuses that entity for the same reason, so it cannot clear the
 record (#910). When recording a deliberate pause before the write fails with `ErrPreconditionFailed` or
 `ErrNotFound` (the row changed or was deleted concurrently), the answer is a 409 and nothing is sent to
-Reddit; any other recording failure is a 503, also with nothing sent — both now documented on the two
-levers' design descriptions (#910).
+Reddit; any other DEFINITE recording failure is a 503, also with nothing sent. When the record write's
+own outcome is unknown (`errMetaAdSetRecordUnknown`), the pause is still sent (pausing never spends) and
+the record is settled after Reddit answers, so a 503 on that path can follow a change Reddit applied:
+read the entity before retrying. All of this is documented on the two levers' design descriptions (#910).
 
 ## Reddit entity list (`reddit_entity_list.go`, cs#911)
 

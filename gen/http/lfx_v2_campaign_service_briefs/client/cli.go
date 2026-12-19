@@ -1622,9 +1622,12 @@ func BuildUpdateCampaignSchedulePayload(lfxV2CampaignServiceBriefsUpdateCampaign
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateCampaignScheduleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"end_date\": \"2027-03-31\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"end_date\": \"2027-03-31\",\n      \"start_date\": \"2027-02-01\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.end_date", body.EndDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+		if body.StartDate != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.start_date", *body.StartDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -1678,7 +1681,8 @@ func BuildUpdateCampaignSchedulePayload(lfxV2CampaignServiceBriefsUpdateCampaign
 		}
 	}
 	v := &lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload{
-		EndDate: body.EndDate,
+		EndDate:   body.EndDate,
+		StartDate: body.StartDate,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID

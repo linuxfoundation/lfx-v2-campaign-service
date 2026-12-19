@@ -4121,8 +4121,22 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 
 	Method("update-campaign-schedule", func() {
 		Description("Change a campaign's END DATE on its ad platform after create (#873, LinkedIn brief row L20; #903, " +
-			"Reddit), then record it on the row (end_date and the config snapshot's endDate). LinkedIn and Reddit only: " +
-			"a campaign on any other platform is refused with 400. " +
+			"Reddit; #925, Google Ads), then record it on the row (end_date and the config snapshot's endDate). LinkedIn, " +
+			"Reddit and Google Ads only: a campaign on any other platform is refused with 400. `start_date` is Google " +
+			"Ads only (400 on any other platform). " +
+			"GOOGLE ADS (#925): one campaigns:mutate of end_date_time, 23:59:59 of end_date in the ad account's time " +
+			"zone (customer.time_zone), as at create; with start_date, also start_date_time (00:00:00 of it), allowed " +
+			"only while the campaign has not started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 " +
+			"while off). 400: the gate off, not a calendar date, an end before the start, an end or new start already " +
+			"past in the account's time zone, or Google's definite 400 refusal. 409: the campaign is unprovisioned or " +
+			"still provisioning, does not record the customer it was created under, belongs to another customer than " +
+			"the connection now resolves to, or its stored id cannot address Google; the project's own connection has " +
+			"no account selected, a malformed stored account id or is otherwise not usable (an LF system connection " +
+			"fault is a 500 instead); REMOVED, already ended, a start change on a campaign that has started, Google " +
+			"omits the status, start or account time zone, or the time zone is unknown. 404: Google holds no such " +
+			"campaign, or the project has no connection for the channel. 503: Google could not be reached or the " +
+			"write is unconfirmed (verify both dates before retrying). Dates the campaign already has are recorded " +
+			"without a write. " +
 			"REDDIT (#903): end_time is moved on the campaign AND on every ad group the create recorded (both ad " +
 			"groups of a split create), as 00:00 UTC of end_date exactly as at create (so end_date itself is not " +
 			"served). Each write is a PATCH carrying end_time only; a later end is written to the campaign first, an " +
@@ -4179,6 +4193,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("end_date", String, "The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)", func() {
 				Pattern(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 				Example("2027-03-31")
+			})
+			Attribute("start_date", String, "Google Ads only: a new start date, YYYY-MM-DD, for a campaign that has not started; the campaign starts at 00:00 of that day in the ad account's time zone (as at create). Omit to keep the start", func() {
+				Pattern(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+				Example("2027-02-01")
 			})
 			Required("project_id", "brief_id", "campaign_id", "end_date")
 		})
