@@ -23,13 +23,15 @@ import (
 
 // redditEntityStub answers GET /{entity}/{id} from entities (keyed "ad_groups/ag1") and records
 // every PATCH as "path status". A missing entity answers as the connection's own, under t3_c,
-// PAUSED. patchStatus, when non-zero, answers every PATCH with it.
+// PAUSED. patchStatus, when non-zero, answers every PATCH with it. onGet, when set, is called with
+// the GET's 1-based count before it is answered.
 type redditEntityStub struct {
 	mu          sync.Mutex
 	entities    map[string]map[string]any
 	patches     []string
 	gets        int
 	patchStatus int
+	onGet       func(n int)
 }
 
 // snapshot copies the recorded PATCHes and the GET count under the lock the handler writes them
@@ -55,6 +57,9 @@ func (s *redditEntityStub) handler() http.Handler {
 		parts := strings.SplitN(key, "/", 2)
 		if r.Method == http.MethodGet {
 			s.gets++
+			if s.onGet != nil {
+				s.onGet(s.gets)
+			}
 			e, ok := s.entities[key]
 			if !ok {
 				e = map[string]any{"campaign_id": "t3_c", "configured_status": "PAUSED"}

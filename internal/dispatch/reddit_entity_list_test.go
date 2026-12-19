@@ -167,3 +167,34 @@ func TestListRedditCampaignEntities(t *testing.T) {
 		})
 	}
 }
+
+// The deadline running out mid-loop: the entity read when it expired and every one after it are
+// unknown with the out-of-time reason, the rest is still returned, and nothing more is requested.
+func TestListRedditCampaignEntities_OutOfTime(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stub := &redditEntityStub{onGet: func(n int) {
+		if n == 2 {
+			cancel()
+		}
+	}}
+	d := redditEntityDispatcher(t, stub)
+	got, err := d.ListRedditCampaignEntities(ctx, "p1", model.ProviderRedditAds, splitRedditRow(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, gets := stub.snapshot(); gets != 2 {
+		t.Fatalf("GETs = %d, want 2", gets)
+	}
+	if len(got.Entities) != 4 || got.Entities[0].ReadState != model.RedditEntityReadOK {
+		t.Fatalf("entities = %+v", got.Entities)
+	}
+	for _, e := range got.Entities[1:] {
+		if e.ReadState != model.RedditEntityReadUnknown || e.Reason != redditListOutOfTime || e.ConfiguredStatus != "" {
+			t.Errorf("%s: %+v", e.ID, e)
+		}
+	}
+	if got.Entities[1].Err == nil {
+		t.Errorf("the read cut short carries no error to log")
+	}
+}

@@ -126,3 +126,52 @@ func TestListRedditCampaignEntities_EmptyCarriesTheReason(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// A full Reddit outage answers 200 with every entry unknown, so the call itself must record an
+// error outcome (and log each entry); a conflict is Reddit answering, so conflict-only stays ok.
+func TestListRedditCampaignEntities_SoftFailuresAreRecorded(t *testing.T) {
+	t.Setenv(constants.EnvRedditEntityStatusEnabled, "true")
+	boom := errors.New("reddit 503")
+	for _, tc := range []struct {
+		name        string
+		entries     []model.RedditEntityListEntry
+		wantOutcome string
+	}{
+		{name: "every read failed", wantOutcome: callOutcomeError, entries: []model.RedditEntityListEntry{
+			{ID: "ag1", Kind: model.RedditEntityAdGroup, ReadState: model.RedditEntityReadUnknown, Reason: "r", Err: boom},
+			{ID: "ad1", Kind: model.RedditEntityAd, ReadState: model.RedditEntityReadUnknown, Reason: "r", Err: boom},
+		}},
+		{name: "conflicts only", wantOutcome: callOutcomeOK, entries: []model.RedditEntityListEntry{
+			{ID: "ag1", Kind: model.RedditEntityAdGroup, ReadState: model.RedditEntityReadConflict, Reason: "r"},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := &redditListDispatcher{out: &model.RedditCampaignEntities{PlatformCampaignID: "t3_c", Entities: tc.entries}}
+			s, _ := adSetService(redditEntityRow(), model.ProviderRedditAds, d)
+			rec := &recordingMetrics{}
+			s.orch.SetMetrics(rec)
+			got, err := s.ListRedditCampaignEntities(context.Background(), redditListPayload())
+			if err != nil {
+				t.Fatalf("a soft failure failed the read: %v", err)
+			}
+			for _, e := range got.Entities {
+				if e.ReadState == model.RedditEntityReadOK || e.ConfiguredStatus != nil {
+					t.Fatalf("entry %+v", e)
+				}
+			}
+			calls := rec.upstreamCalls()
+			if len(calls) != 1 || calls[0].operation != opListRedditEntities || calls[0].outcome != tc.wantOutcome {
+				t.Fatalf("recorded %+v, want one %s %s", calls, opListRedditEntities, tc.wantOutcome)
+			}
+		})
+	}
+}
+
+// An unknown entry whose only fault is an unrecognised status keeps Reddit's name, but no status.
+func TestRedditCampaignEntity_UnknownKeepsTheName(t *testing.T) {
+	got := redditCampaignEntity(model.RedditEntityListEntry{ID: "ad1", Kind: model.RedditEntityAd, Name: "Ad A",
+		ReadState: model.RedditEntityReadUnknown, ConfiguredStatus: "WEIRD", Reason: "unrecognised"})
+	if got.Name == nil || *got.Name != "Ad A" || got.ConfiguredStatus != nil || got.Reason == nil {
+		t.Fatalf("got %+v", got)
+	}
+}

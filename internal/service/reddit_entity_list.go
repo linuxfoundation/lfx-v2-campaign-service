@@ -55,17 +55,45 @@ func (o *Orchestrator) ListRedditCampaignEntities(ctx context.Context, projectID
 	defer cancel()
 	start := time.Now()
 	out, lerr := lister.ListRedditCampaignEntities(callCtx, projectID, platform, campaign)
-	o.recordUpstream(ctx, platform, opListRedditEntities, start, lerr)
+	if lerr == nil && out == nil {
+		lerr = fmt.Errorf("%s entity lister returned a nil result with no error", platform)
+	}
 	if lerr != nil {
+		o.recordUpstream(ctx, platform, opListRedditEntities, start, lerr)
 		return nil, lerr
 	}
-	if out == nil {
-		return nil, fmt.Errorf("%s entity lister returned a nil result with no error", platform)
+	// One entity's failure never fails the read, so it would otherwise leave no trace: a full
+	// Reddit outage would answer 200 with every entry unknown and record the call ok. Each entry
+	// that is not read is logged, and any unknown one records the call as an error.
+	unknown := logRedditEntityListFaults(ctx, projectID, campaign.ID, out.Entities)
+	var outcomeErr error
+	if unknown > 0 {
+		outcomeErr = fmt.Errorf("%d of %d reddit entities could not be read", unknown, len(out.Entities))
 	}
+	o.recordUpstream(ctx, platform, opListRedditEntities, start, outcomeErr)
 	if out.Entities == nil {
 		out.Entities = []model.RedditEntityListEntry{}
 	}
 	return out, nil
+}
+
+// logRedditEntityListFaults logs every entry Reddit was not read for — kind, id, read state and,
+// for a failed read, a bounded error summary; never Reddit's name — and returns how many are
+// unknown. A conflict is logged but is not a failed call: Reddit answered.
+func logRedditEntityListFaults(ctx context.Context, projectID, campaignID string, entries []model.RedditEntityListEntry) int {
+	unknown := 0
+	for _, e := range entries {
+		if e.ReadState == model.RedditEntityReadOK {
+			continue
+		}
+		if e.ReadState == model.RedditEntityReadUnknown {
+			unknown++
+		}
+		slog.WarnContext(ctx, "reddit entity list: an entity was not read",
+			"project_id", projectID, "campaign_id", campaignID, "entity", e.Kind, "entity_id", e.ID,
+			"read_state", e.ReadState, "reason", e.Reason, "error", safeErrSummary(e.Err))
+	}
+	return unknown
 }
 
 // ListRedditCampaignEntities lists a Reddit campaign's recorded ad groups and ads

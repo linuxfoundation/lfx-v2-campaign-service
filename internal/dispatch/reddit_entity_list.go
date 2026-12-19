@@ -129,7 +129,8 @@ func redditListPlanFor(campaign *model.Campaign) []redditListPlan {
 }
 
 // readRedditListEntry reads one planned entity and classifies the answer. It never fails: every
-// fault becomes the entry's read state and a fixed reason.
+// fault becomes the entry's read state and a fixed reason, and a failed read's error rides on the
+// entry (Err) for the service to log.
 func readRedditListEntry(ctx context.Context, client *reddit.Client, campaignID string, p redditListPlan) model.RedditEntityListEntry {
 	e := p.entry
 	unknown := func(reason string) model.RedditEntityListEntry {
@@ -147,6 +148,7 @@ func readRedditListEntry(ctx context.Context, client *reddit.Client, campaignID 
 		return unknown(redditListOutOfTime)
 	}
 	state, err := readRedditEntityStatus(ctx, client, e.Kind, e.ID)
+	e.Err = err
 	switch {
 	case err != nil && errors.Is(err, reddit.ErrEntityAccountMismatch):
 		return conflict(redditListOtherAccount)
