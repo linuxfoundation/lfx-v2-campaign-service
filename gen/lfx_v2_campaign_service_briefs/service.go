@@ -4297,6 +4297,45 @@ type MetaAd struct {
 	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
 	// UNCONFIRMED 503.
 	DeliberatelyPaused bool
+	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
+	// (global first, then per placement, each by key), at most 10. Absent when
+	// Meta reported none.
+	ReviewReasons []*MetaAdReviewReason
+	// Meta brief E4: the ad's issues_info, what Meta says keeps it from
+	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
+	Issues []*MetaDeliveryIssue
+	// Meta brief E5: the ad's quality ranking over the window, verbatim from
+	// Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, BELOW_AVERAGE_20,
+	// BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it has enough
+	// impressions; the value is passed on as Meta sends it, so a renderer must
+	// accept an unknown value. Absent when Meta reported none or the value is not
+	// an enum token.
+	QualityRanking *string
+	// Meta brief E5: the ad's engagement rate ranking over the window, verbatim
+	// from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35,
+	// BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it
+	// has enough impressions; the value is passed on as Meta sends it, so a
+	// renderer must accept an unknown value. Absent when Meta reported none or the
+	// value is not an enum token.
+	EngagementRateRanking *string
+	// Meta brief E5: the ad's conversion rate ranking over the window, verbatim
+	// from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35,
+	// BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it
+	// has enough impressions; the value is passed on as Meta sends it, so a
+	// renderer must accept an unknown value. Absent when Meta reported none or the
+	// value is not an enum token.
+	ConversionRateRanking *string
+}
+
+type MetaAdReviewReason struct {
+	// global for ad_review_feedback.global, or the placement_specific field the
+	// reason applies to (e.g. instagram).
+	Scope string
+	// Meta's reason key, verbatim (free text, bounded to 200 bytes).
+	Key string
+	// Meta's description of the reason (free text, bounded to 1000 bytes). Absent
+	// when Meta sent none.
+	Description *string
 }
 
 type MetaAdSet struct {
@@ -4353,6 +4392,9 @@ type MetaAdSet struct {
 	// campaign; never assume it from the 503 alone. Always false on an adopted
 	// campaign.
 	DeliberatelyPaused bool
+	// Meta brief E4: the ad set's issues_info, what Meta says keeps it from
+	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
+	Issues []*MetaDeliveryIssue
 }
 
 // MetaAdSetStatusChange is the result type of the
@@ -4449,6 +4491,23 @@ type MetaAds struct {
 	Ads []*MetaAd
 	// len(ads).
 	AdCount int
+}
+
+type MetaDeliveryIssue struct {
+	// issues_info error_code. Absent when Meta sent none.
+	ErrorCode *int64
+	// issues_info error_summary: Meta's short text, bounded to 1000 bytes, control
+	// characters removed. Absent when empty.
+	ErrorSummary *string
+	// issues_info error_message: Meta's longer text, on the same terms as
+	// error_summary.
+	ErrorMessage *string
+	// issues_info error_type: HARD_ERROR (the ad or ad set cannot deliver) or
+	// SOFT_ERROR (delivery is limited). Absent when not an enum token.
+	ErrorType *string
+	// issues_info level: where the issue sits (ad, ad set or campaign), as Meta
+	// sent it. Absent when not reported.
+	Level *string
 }
 
 type NegativeKeywordInput struct {

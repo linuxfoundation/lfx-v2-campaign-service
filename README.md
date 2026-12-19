@@ -1244,6 +1244,17 @@ openssl rand -base64 32
   Only the exact value `true` enables it; off, the monitor makes no ad list
   call. The chart sets it to `"false"`; enable it per environment in the
   ArgoCD overlay once one live monitor read passes.
+- `META_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta account monitor's ad review read (Meta brief E4):
+  one read-only `GET /act_{id}/ads?effective_status=["DISAPPROVED","PENDING_REVIEW","WITH_ISSUES"]`
+  per monitor read (every page, at most 20 of 500), reported per campaign as
+  `ads_rejected`, `ads_pending_review`, `ad_rejection_reasons`,
+  `ads_with_issues` and `ad_issue_summaries`, with a HIGH action item for an
+  ACTIVE campaign with disapproved ads and MED ones for ads in review or with
+  issues. A read that fails leaves the fields absent and the monitor never
+  fails on it. Only the exact value `true` enables it; off, the monitor makes
+  no ad list call. The chart sets it to `"false"`; enable it per environment
+  in the ArgoCD overlay once one live monitor read passes.
 - `SURVEY_SEQUENCE_WORKFLOW_ID` (default unset) — the HubSpot workflow
   `POST /projects/{project_id}/send-workflows` copies when a request
   names no `source_workflow_url`. Unset or empty selects the in-code

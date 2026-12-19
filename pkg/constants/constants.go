@@ -118,6 +118,15 @@ const (
 	// been read against a live account.
 	EnvRedditMonitorAdReviewEnabled = "REDDIT_MONITOR_AD_REVIEW_ENABLED"
 
+	// EnvMetaMonitorAdReviewEnabled opts a deployment IN to the Meta account monitor's ad review
+	// read (Meta brief E4): one paged GET /{act}/ads?effective_status=["DISAPPROVED",
+	// "PENDING_REVIEW","WITH_ISSUES"] per monitor read, reported per campaign as ads_rejected,
+	// ads_pending_review, ad_rejection_reasons, ads_with_issues and ad_issue_summaries, with action
+	// items for an ACTIVE campaign. Only the exact value "true" enables it; anything else leaves
+	// those fields absent. Off by default, like Reddit's: the ad list has not been read against a
+	// live account.
+	EnvMetaMonitorAdReviewEnabled = "META_MONITOR_AD_REVIEW_ENABLED"
+
 	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
 	// read (#857): for a campaign created with the conversions objective, the report also requests
 	// CONVERSION_<EVENT>_CLICKS for the event the create recorded on the campaign's result

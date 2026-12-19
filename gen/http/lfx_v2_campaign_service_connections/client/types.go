@@ -8787,20 +8787,38 @@ type AccountMonitorCampaignResponseBody struct {
 	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
-	// Reddit Ads only: how many of the campaign's ads Reddit's review rejected (ad
-	// effective_status REJECTED, #858). Read only where the deployment enables the
-	// ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not
-	// read or the read failed, never a measured 0.
+	// Reddit and Meta Ads only: how many of the campaign's ads the platform's
+	// review rejected (Reddit ad effective_status REJECTED, #858; Meta ad
+	// effective_status DISAPPROVED). Read only where the deployment enables the
+	// platform's ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED,
+	// META_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read
+	// failed, never a measured 0.
 	AdsRejected *int `form:"ads_rejected,omitempty" json:"ads_rejected,omitempty" xml:"ads_rejected,omitempty"`
-	// Reddit Ads only: how many of the campaign's ads Reddit's review still holds
-	// (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as
-	// ads_rejected.
+	// Reddit and Meta Ads only: how many of the campaign's ads the platform's
+	// review still holds (Reddit ad effective_status PENDING_APPROVAL, #858; Meta
+	// PENDING_REVIEW). ABSENT on the same terms as ads_rejected.
 	AdsPendingReview *int `form:"ads_pending_review,omitempty" json:"ads_pending_review,omitempty" xml:"ads_pending_review,omitempty"`
-	// Reddit Ads only: the distinct rejection_reason values of the campaign's
-	// rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is
-	// not an upper-case enum token is reported as OTHER. ABSENT when there are
-	// none or the read did not run.
+	// Reddit and Meta Ads only: the distinct reasons of the campaign's rejected
+	// ads, sorted, at most 10. Reddit (#858): rejection_reason values, e.g.
+	// BROKEN_URL; a value that is not an upper-case enum token is reported as
+	// OTHER. Meta: the reason keys of each disapproved ad's ad_review_feedback
+	// (global and placement_specific), which are Meta's free text, bounded to 200
+	// bytes. ABSENT when there are none or the read did not run.
 	AdRejectionReasons []string `form:"ad_rejection_reasons,omitempty" json:"ad_rejection_reasons,omitempty" xml:"ad_rejection_reasons,omitempty"`
+	// Meta Ads only (Meta brief E4): how many of the campaign's ads Meta reports
+	// with delivery issues (ad effective_status WITH_ISSUES). ABSENT on the same
+	// terms as ads_rejected.
+	AdsWithIssues *int `form:"ads_with_issues,omitempty" json:"ads_with_issues,omitempty" xml:"ads_with_issues,omitempty"`
+	// Meta Ads only (Meta brief E4): the distinct issues_info error_summary values
+	// (error_message where a summary is absent) of the campaign's ads with issues,
+	// sorted, at most 10. Meta's free text, bounded to 1000 bytes. ABSENT when
+	// there are none or the read did not run.
+	AdIssueSummaries []string `form:"ad_issue_summaries,omitempty" json:"ad_issue_summaries,omitempty" xml:"ad_issue_summaries,omitempty"`
+	// Meta Ads only (Meta brief E4): the campaign's effective_status (ACTIVE,
+	// PAUSED, DELETED, ARCHIVED, IN_PROCESS, WITH_ISSUES), verbatim. `status` is
+	// the configured status, which reads ACTIVE for a campaign Meta will not
+	// deliver. ABSENT when Meta did not report one.
+	EffectiveStatus *string `form:"effective_status,omitempty" json:"effective_status,omitempty" xml:"effective_status,omitempty"`
 	// scope=account reads only (#672): the project (the {project_id} it was
 	// created or adopted under) this service records the campaign for; absent when
 	// no project records it, i.e. it was created outside LFX. Never set on a
@@ -30140,6 +30158,11 @@ func ValidateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ads_pending_review", *body.AdsPendingReview, 0, true))
 		}
 	}
+	if body.AdsWithIssues != nil {
+		if *body.AdsWithIssues < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ads_with_issues", *body.AdsWithIssues, 0, true))
+		}
+	}
 	if body.PrimaryStatus != nil {
 		if !(*body.PrimaryStatus == "UNSPECIFIED" || *body.PrimaryStatus == "UNKNOWN" || *body.PrimaryStatus == "ELIGIBLE" || *body.PrimaryStatus == "PAUSED" || *body.PrimaryStatus == "REMOVED" || *body.PrimaryStatus == "ENDED" || *body.PrimaryStatus == "PENDING" || *body.PrimaryStatus == "MISCONFIGURED" || *body.PrimaryStatus == "LIMITED" || *body.PrimaryStatus == "LEARNING" || *body.PrimaryStatus == "NOT_ELIGIBLE") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.primary_status", *body.PrimaryStatus, []any{"UNSPECIFIED", "UNKNOWN", "ELIGIBLE", "PAUSED", "REMOVED", "ENDED", "PENDING", "MISCONFIGURED", "LIMITED", "LEARNING", "NOT_ELIGIBLE"}))
@@ -30256,6 +30279,11 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 	if body.AdsPendingReview != nil {
 		if *body.AdsPendingReview < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".ads_pending_review", *body.AdsPendingReview, 0, true))
+		}
+	}
+	if body.AdsWithIssues != nil {
+		if *body.AdsWithIssues < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".ads_with_issues", *body.AdsWithIssues, 0, true))
 		}
 	}
 	if body.PrimaryStatus != nil {

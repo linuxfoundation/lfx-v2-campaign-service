@@ -1360,18 +1360,28 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 		Minimum(0)
 		Example(52)
 	})
-	// Reddit only (#858). OPTIONAL: absent means not read, which a renderer must keep apart from
-	// a measured 0.
-	Attribute("ads_rejected", Int, "Reddit Ads only: how many of the campaign's ads Reddit's review rejected (ad effective_status REJECTED, #858). Read only where the deployment enables the ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.", func() {
+	// Reddit (#858) and Meta (Meta brief E4). OPTIONAL: absent means not read, which a renderer
+	// must keep apart from a measured 0.
+	Attribute("ads_rejected", Int, "Reddit and Meta Ads only: how many of the campaign's ads the platform's review rejected (Reddit ad effective_status REJECTED, #858; Meta ad effective_status DISAPPROVED). Read only where the deployment enables the platform's ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED, META_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.", func() {
 		Minimum(0)
 		Example(1)
 	})
-	Attribute("ads_pending_review", Int, "Reddit Ads only: how many of the campaign's ads Reddit's review still holds (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as ads_rejected.", func() {
+	Attribute("ads_pending_review", Int, "Reddit and Meta Ads only: how many of the campaign's ads the platform's review still holds (Reddit ad effective_status PENDING_APPROVAL, #858; Meta PENDING_REVIEW). ABSENT on the same terms as ads_rejected.", func() {
 		Minimum(0)
 		Example(2)
 	})
-	Attribute("ad_rejection_reasons", ArrayOf(String), "Reddit Ads only: the distinct rejection_reason values of the campaign's rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is not an upper-case enum token is reported as OTHER. ABSENT when there are none or the read did not run.", func() {
+	Attribute("ad_rejection_reasons", ArrayOf(String), "Reddit and Meta Ads only: the distinct reasons of the campaign's rejected ads, sorted, at most 10. Reddit (#858): rejection_reason values, e.g. BROKEN_URL; a value that is not an upper-case enum token is reported as OTHER. Meta: the reason keys of each disapproved ad's ad_review_feedback (global and placement_specific), which are Meta's free text, bounded to 200 bytes. ABSENT when there are none or the read did not run.", func() {
 		Example([]string{"BROKEN_URL"})
+	})
+	Attribute("ads_with_issues", Int, "Meta Ads only (Meta brief E4): how many of the campaign's ads Meta reports with delivery issues (ad effective_status WITH_ISSUES). ABSENT on the same terms as ads_rejected.", func() {
+		Minimum(0)
+		Example(1)
+	})
+	Attribute("ad_issue_summaries", ArrayOf(String), "Meta Ads only (Meta brief E4): the distinct issues_info error_summary values (error_message where a summary is absent) of the campaign's ads with issues, sorted, at most 10. Meta's free text, bounded to 1000 bytes. ABSENT when there are none or the read did not run.", func() {
+		Example([]string{"Ad account payment issue"})
+	})
+	Attribute("effective_status", String, "Meta Ads only (Meta brief E4): the campaign's effective_status (ACTIVE, PAUSED, DELETED, ARCHIVED, IN_PROCESS, WITH_ISSUES), verbatim. `status` is the configured status, which reads ACTIVE for a campaign Meta will not deliver. ABSENT when Meta did not report one.", func() {
+		Example("WITH_ISSUES")
 	})
 	Attribute("recorded_project_id", String, "scope=account reads only (#672): the project (the {project_id} it was created or adopted under) this service records the campaign for; absent when no project records it, i.e. it was created outside LFX. Never set on a project-scoped read, whose rows are all the requesting project's.", func() { Example("tlf") })
 	// #814/#817/#818: Google Ads only, all Optional — absent means not read (another platform, a
