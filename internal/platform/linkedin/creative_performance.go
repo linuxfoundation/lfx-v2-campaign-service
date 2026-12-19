@@ -151,6 +151,15 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 			return nil, untrusted("element %d repeats a creative", i)
 		}
 		seen[id] = struct{}{}
+		// The campaign metrics read's guards (metrics.go): a negative count is not a
+		// measurement, and clicks without the impressions that carried them is an incomplete
+		// element, which would publish a plausible ctr of 0 beside real clicks.
+		if r.Impressions < 0 || r.Clicks < 0 {
+			return nil, untrusted("element %d reports negative impressions or clicks", i)
+		}
+		if r.Clicks > 0 && r.Impressions == 0 {
+			return nil, untrusted("element %d reports clicks with zero impressions", i)
+		}
 		row := CreativePerformanceRow{
 			CreativeID:  id,
 			Impressions: r.Impressions,

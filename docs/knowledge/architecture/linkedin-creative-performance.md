@@ -38,7 +38,7 @@ One Analytics-finder call, no pagination (the finder documents none):
 
 The answer is refused (503, `ErrCreativePerformanceUntrusted`) rather than reported in part when it
 repeats a key (identityjson), offers a `next` page or a `paging` block of an unexpected shape, reaches LinkedIn's 15,000-element ceiling, or
-has an element with other than one pivot value, or whose pivot value is not `urn:li:sponsoredCreative:<positive long>` or repeats a
+has an element with a negative impressions or clicks count, clicks without impressions, other than one pivot value, or a pivot value that is not `urn:li:sponsoredCreative:<positive long>` or repeats a
 creative. A creative that did not deliver is absent (LinkedIn omits it); clients match rows to the
 campaign's creatives by `creative_id`. An explicit null or unparseable spend is published absent (an omitted one reads as 0, as on the
 account monitor), an unreported conversions, leads or form-opens count absent, never 0; `ctr` is percent, the monitor rows' unit.
