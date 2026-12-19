@@ -49,7 +49,7 @@ func TestGetCampaignCreativePerformance_RendersTheWireBody(t *testing.T) {
 	d := &creativePerfDispatcher{read: &model.CampaignCreativePerformance{
 		CampaignID: "c1", PlatformCampaignID: "777", Platform: model.ProviderLinkedInAds, Days: 30,
 		WindowStart: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), WindowEnd: time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
-		Currency: "EUR",
+		Currency: "EUR", ReadAt: time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC),
 		Creatives: []model.CreativePerformance{
 			{CreativeID: "10", Impressions: 1000, Clicks: 25, Spend: 40.5, SpendMeasured: true, Leads: &three, LeadFormOpens: &nine},
 			{CreativeID: "20", Impressions: 0, Clicks: 0},
@@ -59,7 +59,6 @@ func TestGetCampaignCreativePerformance_RendersTheWireBody(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetCampaignCreativePerformance: %v", err)
 	}
-	res.ReadAt = "2026-12-19T10:00:00Z"
 	body, _ := json.Marshal(briefsserver.NewGetCampaignCreativePerformanceResponseBody(res))
 	want := `{"campaign_id":"c1","platform_campaign_id":"777","platform":"linkedin-ads","days":30,` +
 		`"window_start":"2026-11-20","window_end":"2026-12-19","currency":"EUR","read_at":"2026-12-19T10:00:00Z",` +

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -53,6 +54,7 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 	}
 	client := d.cachedLinkedInClient(projectID, platform, res, creds, accountID)
 
+	readAt := time.Now().UTC()
 	perf, err := client.CampaignCreativePerformance(ctx, accountID, campaign.PlatformCampaignID, days)
 	if err != nil {
 		if linkedinConnectionDefect(err) {
@@ -67,6 +69,7 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 		Days:               days,
 		WindowStart:        perf.WindowStart,
 		WindowEnd:          perf.WindowEnd,
+		ReadAt:             readAt,
 		Creatives:          make([]model.CreativePerformance, 0, len(perf.Creatives)),
 	}
 	for _, c := range perf.Creatives {

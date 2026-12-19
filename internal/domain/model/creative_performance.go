@@ -17,7 +17,8 @@ type CampaignCreativePerformance struct {
 	WindowEnd   time.Time
 	// Currency is the ISO 4217 code Spend is in (the ad account's own), "" when it could not be read.
 	Currency string
-	ReadAt   time.Time
+	// ReadAt is when the platform was read, set by the adapter.
+	ReadAt time.Time
 	// Creatives are the creatives the platform reported activity for in the window; one that did
 	// not deliver is absent.
 	Creatives []CreativePerformance

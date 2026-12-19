@@ -6,6 +6,7 @@ package linkedin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -109,6 +110,8 @@ func TestCampaignCreativePerformance_RefusesUntrustedAnswers(t *testing.T) {
 		"next page":          `{"elements":[],"paging":{"links":[{"rel":"next","href":"/x"}]}}`,
 		"campaign urn":       `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:1"],"impressions":1}]}`,
 		"non-numeric id":     `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:abc"],"impressions":1}]}`,
+		"malformed paging":   `{"elements":[],"paging":{"links":{"rel":"next"}}}`,
+		"element ceiling":    manyCreatives(creativePerformanceMaxElements),
 		"duplicate creative": `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"]},{"pivotValues":["urn:li:sponsoredCreative:1"]}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -156,4 +159,13 @@ func TestCampaignCreativePerformance_ValidationAndUpstreamError(t *testing.T) {
 	if strings.Contains(err.Error(), "secret upstream text") {
 		t.Errorf("error %q quotes the upstream body", err)
 	}
+}
+
+// manyCreatives is an analytics body with n distinct creatives.
+func manyCreatives(n int) string {
+	parts := make([]string, n)
+	for i := range parts {
+		parts[i] = fmt.Sprintf(`{"pivotValues":["urn:li:sponsoredCreative:%d"]}`, i+1)
+	}
+	return `{"elements":[` + strings.Join(parts, ",") + `]}`
 }

@@ -37,6 +37,9 @@ func TestLinkedIn_ReadCreativePerformance_ReadsTheCampaignsCreatives(t *testing.
 	if perf.CampaignID != "camp-1" || perf.PlatformCampaignID != "777" || perf.Days != 30 || perf.Currency != "EUR" {
 		t.Errorf("envelope = %+v", perf)
 	}
+	if perf.ReadAt.IsZero() {
+		t.Error("ReadAt was not set")
+	}
 	if perf.WindowEnd.Sub(perf.WindowStart).Hours() != 29*24 {
 		t.Errorf("window %v..%v is not 30 days inclusive", perf.WindowStart, perf.WindowEnd)
 	}

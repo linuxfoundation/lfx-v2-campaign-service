@@ -96,12 +96,12 @@ func (s *BriefService) GetCampaignCreativePerformance(ctx context.Context, p *br
 	if rerr != nil {
 		return nil, classifyCreativePerformanceError(ctx, p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, rerr)
 	}
-	return creativePerformanceToAPI(perf, time.Now()), nil
+	return creativePerformanceToAPI(perf), nil
 }
 
 // creativePerformanceToAPI converts the read to the wire shape. creatives is always non-nil, so a
 // campaign that delivered nothing serialises as `[]`, never `null`.
-func creativePerformanceToAPI(perf *model.CampaignCreativePerformance, readAt time.Time) *briefs.CampaignCreativePerformance {
+func creativePerformanceToAPI(perf *model.CampaignCreativePerformance) *briefs.CampaignCreativePerformance {
 	out := &briefs.CampaignCreativePerformance{
 		CampaignID:         perf.CampaignID,
 		PlatformCampaignID: perf.PlatformCampaignID,
@@ -110,7 +110,7 @@ func creativePerformanceToAPI(perf *model.CampaignCreativePerformance, readAt ti
 		WindowStart:        perf.WindowStart.UTC().Format(time.DateOnly),
 		WindowEnd:          perf.WindowEnd.UTC().Format(time.DateOnly),
 		Currency:           optionalString(perf.Currency),
-		ReadAt:             readAt.UTC().Format(time.RFC3339),
+		ReadAt:             perf.ReadAt.UTC().Format(time.RFC3339),
 		Creatives:          make([]*briefs.CreativePerformanceRow, 0, len(perf.Creatives)),
 	}
 	for _, c := range perf.Creatives {

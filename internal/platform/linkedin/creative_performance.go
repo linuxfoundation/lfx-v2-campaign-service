@@ -184,8 +184,12 @@ func refuseNextPage(body []byte) error {
 			} `json:"links"`
 		} `json:"paging"`
 	}
-	if json.Unmarshal(body, &parsed) != nil || parsed.Paging == nil {
-		// A body that is not JSON is reported by the decode that follows, with its own error.
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		// Fail closed: a paging block of an unexpected shape (or a body that is not JSON) cannot
+		// be shown to offer no next page, and the elements decode that follows ignores paging.
+		return errors.New("the response's paging block is not of the expected shape")
+	}
+	if parsed.Paging == nil {
 		return nil
 	}
 	for _, l := range parsed.Paging.Links {
