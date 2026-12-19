@@ -254,3 +254,33 @@ func TestGoogleAds_AddKeywords_RefusesBeforeAnyMutate(t *testing.T) {
 		}
 	})
 }
+
+// A keyword the ad group holds PAUSED is not resent and is not reported as targeted.
+func TestGoogleAds_AddKeywords_PausedMatchIsNotTargeted(t *testing.T) {
+	enableGoogleKeywordAdd(t)
+	row := strings.Replace(kwAddRow("11", "ebpf", "EXACT"), `"ENABLED"`, `"PAUSED"`, 1)
+	d, seen := kwAddDispatcher(t, kwAddSettings("SEARCH", "MANUAL_CPC"), `{"results":[`+row+`]}`)
+	_, out, err := addGoogleKeywords(d, bidCampaign(), "", model.KeywordAddition{Text: "EBPF", MatchType: "Exact"})
+	if err != nil || len(out) != 1 || out[0].Outcome != model.KeywordOutcomeFailed || out[0].ErrorCode != model.KeywordTargetingErrPaused {
+		t.Fatalf("AddGoogleKeywords = %+v, %v", out, err)
+	}
+	if m := kwAddMutates(seen()); len(m) != 0 {
+		t.Fatalf("a paused match was resent: %d mutate(s)", len(m))
+	}
+}
+
+// A different customer than the row records, and a failed keyword read, both stop before any mutate.
+func TestGoogleAds_AddKeywords_AccountAndReadFailuresSendNothing(t *testing.T) {
+	enableGoogleKeywordAdd(t)
+	other := bidCampaign()
+	other.Result = []byte(`{"customerId":"9999999999","adGroupId":"654","adGroups":[{"name":"g1","id":"654"}]}`)
+	d, seen := kwAddDispatcher(t, kwAddSettings("SEARCH", "MANUAL_CPC"), `{"results":[]}`)
+	if _, _, err := addGoogleKeywords(d, other, "", model.KeywordAddition{Text: "ebpf", MatchType: "Exact"}); !errors.Is(err, domain.ErrCampaignAccountMismatch) || len(kwAddMutates(seen())) != 0 {
+		t.Fatalf("want ErrCampaignAccountMismatch with no mutate, got %v", err)
+	}
+	foreign := `{"results":[{"campaign":{"id":"778"},"adGroup":{"id":"654"},"adGroupCriterion":{"criterionId":"11","type":"KEYWORD","status":"ENABLED","keyword":{"text":"x","matchType":"EXACT"}}}]}`
+	d, seen = kwAddDispatcher(t, kwAddSettings("SEARCH", "MANUAL_CPC"), foreign)
+	if _, _, err := addGoogleKeywords(d, bidCampaign(), "", model.KeywordAddition{Text: "ebpf", MatchType: "Exact"}); err == nil || len(kwAddMutates(seen())) != 0 {
+		t.Fatalf("an untrustworthy keyword read must fail with no mutate, got %v", err)
+	}
+}

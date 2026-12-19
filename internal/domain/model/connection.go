@@ -882,6 +882,9 @@ const (
 	KeywordTargetingErrNotSent  = "NOT_SENT"
 	KeywordTargetingErrNotFound = "NOT_FOUND"
 	KeywordTargetingErrRejected = "REJECTED"
+	// KeywordTargetingErrPaused: a Google Ads keyword add (G28) found the keyword already in the
+	// ad group with that match type but PAUSED; nothing was sent and it does not serve.
+	KeywordTargetingErrPaused = "PAUSED"
 	// KeywordTargetingErrWouldEmpty: not sent, because a fresh read showed the item is now the
 	// last keyword targeted (another removal landed meanwhile).
 	KeywordTargetingErrWouldEmpty = "WOULD_EMPTY"

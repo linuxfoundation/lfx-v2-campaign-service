@@ -2259,9 +2259,9 @@ var KeywordTargetingRemovals = Type("keyword-targeting-removals", func() {
 // KeywordTargetingAdditionResult is one positive keyword add's outcome (#564 gap 12 X, #891 Reddit).
 var KeywordTargetingAdditionResult = Type("keyword-targeting-addition-result", func() {
 	Attribute("keyword", String, "The keyword this result answers, as normalized: trimmed, first spelling of a case-insensitive duplicate kept.", func() { Example("kubernetes") })
-	Attribute("criterion_id", String, "The X targeting criterion that holds the keyword: the one this request created (APPLIED), or the one the line item already had (ALREADY_PRESENT). Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose keywords have no id.", func() { Example("2kzxf") })
-	Attribute("outcome", String, "APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a broad keyword) or ad group (Reddit) already targets it, so nothing was sent; FAILED — definitely not added (see error_code); UNCONFIRMED — may have been added, read the keyword targeting again before retrying.", negativeKeywordOutcomeEnum)
-	Attribute("error_code", String, "Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent) or REJECTED (the platform refused it). The platform's own text is never returned.", func() { Example("NOT_SENT") })
+	Attribute("criterion_id", String, "The X targeting criterion, or the Google Ads ad group criterion, that holds the keyword: the one this request created (APPLIED), or the one the line item or ad group already had (ALREADY_PRESENT). Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose keywords have no id.", func() { Example("2kzxf") })
+	Attribute("outcome", String, "APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a broad keyword) or ad group (Reddit; Google Ads with the same match type, ENABLED) already targets it, so nothing was sent (on Google Ads a cpc_bid sent with it is not applied); FAILED — definitely not added (see error_code); UNCONFIRMED — may have been added, read the keyword targeting again before retrying.", negativeKeywordOutcomeEnum)
+	Attribute("error_code", String, "Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent), REJECTED (the platform refused it) or, on Google Ads, PAUSED (the ad group already holds it with that match type but PAUSED, so nothing was sent and it does not serve; remove it with apply-keyword-actions and add it again). The platform's own text is never returned.", func() { Example("NOT_SENT") })
 	Attribute("match_type", String, "Google Ads only (G28): the keyword's match type, since one text may be added under two. Absent on X and Reddit.", negativeKeywordMatchTypeEnum)
 	Required("keyword", "outcome")
 })
@@ -2271,6 +2271,7 @@ var KeywordAdditionInput = Type("keyword-addition-input", func() {
 	Attribute("text", String, "The keyword text. Letters, digits, spaces and & ' - . only (the negative add's rule); 1-80 characters after trimming, internal whitespace collapsed.", func() {
 		MinLength(1)
 		MaxLength(200)
+		Pattern(`^[\p{L}\p{M}\p{N}\s&'.\-]+$`)
 		Example("kubernetes security")
 	})
 	Attribute("match_type", String, "Exact, Phrase or Broad.", func() {
@@ -2279,6 +2280,7 @@ var KeywordAdditionInput = Type("keyword-addition-input", func() {
 	})
 	Attribute("cpc_bid", Float64, "Optional: the keyword's own max CPC in whole units of the ad account's currency (the create path's googleAdsConfig.keywords[].cpcBid, #869): 0.01 to 100000, 0 or absent for none (the ad group's bid applies). Only on a Manual CPC campaign; otherwise 409.", func() {
 		Minimum(0)
+		Maximum(100000)
 		Example(1.5)
 	})
 	Required("text", "match_type")
@@ -2289,7 +2291,7 @@ var KeywordTargetingAdditions = Type("keyword-targeting-additions", func() {
 	Attribute("campaign_id", String, "The campaign whose targeting was changed", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
 	Attribute("ad_group_id", String, "Google Ads only (G28): the ad group the keywords were added to. Absent on X and Reddit.", func() { Example("158201342877") })
 	Attribute("results", ArrayOf(KeywordTargetingAdditionResult), "Exactly one entry per DISTINCT requested keyword after normalization (trimmed; a case-insensitive repeat is dropped, first spelling kept; on Google Ads per text and match type), in request order. On X one POST per keyword sent, each with its own outcome; on Reddit one PATCH carries every new keyword, which share its outcome; on Google Ads one mutate per keyword, each with its own outcome.")
-	Attribute("applied_count", Int, "How many requested keywords the line item now targets: results whose outcome is APPLIED or ALREADY_PRESENT.", func() { Example(2) })
+	Attribute("applied_count", Int, "How many requested keywords the line item or ad group now targets: results whose outcome is APPLIED or ALREADY_PRESENT.", func() { Example(2) })
 	Required("campaign_id", "results", "applied_count")
 	// A type-level example, for the reason NegativeKeywords has one: two results, both now
 	// targeted, so applied_count is 2.
@@ -4493,7 +4495,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"(otherwise **409**) and a cpc_bid needs Manual CPC bidding (otherwise **409**). The create path's keyword " +
 			"rules apply (1-80 characters, the negative add's characters, a case-insensitive repeat of text and match " +
 			"type dropped, the same keyword with two bids 400). The ad group's live keywords are read first: one already " +
-			"there with the same match type is ALREADY_PRESENT with its criterion_id and not sent. Each other keyword is " +
+			"there with the same match type is ALREADY_PRESENT with its criterion_id and not sent (a cpc_bid sent with it is not " +
+			"applied), and one there PAUSED is FAILED with error_code PAUSED, also not sent. Each other keyword is " +
 			"its own adGroupCriteria:mutate, sent once, in order: APPLIED (+ criterion_id), FAILED REJECTED (the next " +
 			"keyword is still sent), or UNCONFIRMED, after which the rest are FAILED NOT_SENT. Results carry match_type and " +
 			"the response carries ad_group_id. OFF until GOOGLE_ADS_KEYWORD_ADD_ENABLED is \"true\". " +

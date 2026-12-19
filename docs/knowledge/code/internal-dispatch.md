@@ -6565,7 +6565,8 @@ the first mutate: `GOOGLE_ADS_KEYWORD_ADD_ENABLED` exactly `"true"`; the batch
 (`googleAdsKeywordAdditions` → `googleads.ValidateKeywordAdditions`); provisioning; the ad group
 (`googleAdsKeywordAddAdGroup`: a named one must be recorded on the row, an omitted one is the only
 recorded one); provenance and the account match; the campaign settings read (SEARCH only, a bid
-needs MANUAL_CPC); the ad group's live keywords, whose matches are `ALREADY_PRESENT`. Then one
+needs MANUAL_CPC); the ad group's live keywords, whose ENABLED matches are `ALREADY_PRESENT` and
+PAUSED matches `FAILED` `PAUSED`. Then one
 `AddAdGroupKeyword` per new keyword in order: APPLIED, FAILED REJECTED (continues), FAILED NOT_SENT,
 or UNCONFIRMED (stops; the rest FAILED NOT_SENT). Pinned by `googleads_keyword_add_test.go`. See
 [Google Ads Positive Keyword Add](../architecture/keyword-add-google.md).

@@ -128,9 +128,12 @@ func (s *BriefService) RemoveKeywordTargeting(ctx context.Context, p *briefs.Rem
 }
 
 // AddKeywordTargeting adds POSITIVE keywords to the keyword targeting of an X campaign's one line
-// item (#564 gap 12, broad keywords) or a Reddit campaign's keyword ad group (#891): the counterpart of RemoveKeywordTargeting, with its guards and its
-// persistence rule — nothing is persisted, so no campaign write lock, no If-Match, no ETag and no
-// index event (each dispatcher serializes adds per line item or ad group itself). Role gating is the
+// item (#564 gap 12, broad keywords) or a Reddit campaign's keyword ad group (#891), or keyword
+// criteria to an ad group of a Google Ads Search campaign (G28, addGoogleKeywords): the
+// counterpart of RemoveKeywordTargeting, with its guards and its persistence rule — nothing is
+// persisted, so no campaign write lock, no If-Match, no ETag and no index event. The X and Reddit
+// dispatchers serialize adds per line item or ad group; the Google one takes no lock and relies on
+// Google refusing a duplicate criterion. Role gating is the
 // removal's: campaign_manager, at the gateway (the route nests under /briefs/**).
 func (s *BriefService) AddKeywordTargeting(ctx context.Context, p *briefs.AddKeywordTargetingPayload) (*briefs.KeywordTargetingAdditions, error) {
 	_, campaignRepo, _, orch, err := s.ready()
@@ -295,13 +298,13 @@ func (s *BriefService) classifyKeywordTargetingError(ctx context.Context, verb, 
 			return &briefs.BadRequestError{Code: "400", Message: googleKeywordAdditionsInvalidMessage}
 		}
 		return &briefs.BadRequestError{Code: "400", Message: keywordAdditionsInvalidMessage}
-	case errors.Is(aerr, domain.ErrKeywordAddAdGroupNotOwned):
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrKeywordAddAdGroupNotOwned):
 		return &briefs.BadRequestError{Code: "400", Message: "ad_group_id does not name an ad group this service created for the campaign; nothing was added"}
-	case errors.Is(aerr, domain.ErrKeywordAddNotSearch):
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrKeywordAddNotSearch):
 		return &briefs.ConflictError{Code: "409", Message: "keywords can be added to a Google Ads Search campaign only; nothing was added"}
-	case errors.Is(aerr, domain.ErrKeywordAddBidNotManualCPC):
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrKeywordAddBidNotManualCPC):
 		return &briefs.ConflictError{Code: "409", Message: "this campaign does not bid Manual CPC, so a keyword CPC bid would never be used — nothing was added; send the keywords without cpc_bid"}
-	case errors.Is(aerr, domain.ErrPlatformCampaignAbsent):
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrPlatformCampaignAbsent):
 		return &briefs.NotFoundError{Code: "404", Message: "the campaign no longer exists in the ad platform; nothing was added"}
 	case platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrCampaignSeveralAdGroups):
 		return &briefs.ConflictError{Code: "409", Message: "this campaign has several ad groups — name one with ad_group_id; nothing was added"}

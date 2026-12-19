@@ -1801,8 +1801,8 @@ type AddKeywordTargetingResponseBody struct {
 	// new keyword, which share its outcome; on Google Ads one mutate per keyword,
 	// each with its own outcome.
 	Results []*KeywordTargetingAdditionResultResponseBody `form:"results,omitempty" json:"results,omitempty" xml:"results,omitempty"`
-	// How many requested keywords the line item now targets: results whose outcome
-	// is APPLIED or ALREADY_PRESENT.
+	// How many requested keywords the line item or ad group now targets: results
+	// whose outcome is APPLIED or ALREADY_PRESENT.
 	AppliedCount *int `form:"applied_count,omitempty" json:"applied_count,omitempty" xml:"applied_count,omitempty"`
 }
 
@@ -7757,19 +7757,23 @@ type KeywordTargetingAdditionResultResponseBody struct {
 	// The keyword this result answers, as normalized: trimmed, first spelling of a
 	// case-insensitive duplicate kept.
 	Keyword *string `form:"keyword,omitempty" json:"keyword,omitempty" xml:"keyword,omitempty"`
-	// The X targeting criterion that holds the keyword: the one this request
-	// created (APPLIED), or the one the line item already had (ALREADY_PRESENT).
-	// Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose
-	// keywords have no id.
+	// The X targeting criterion, or the Google Ads ad group criterion, that holds
+	// the keyword: the one this request created (APPLIED), or the one the line
+	// item or ad group already had (ALREADY_PRESENT). Absent for FAILED and
+	// UNCONFIRMED, and always absent on Reddit, whose keywords have no id.
 	CriterionID *string `form:"criterion_id,omitempty" json:"criterion_id,omitempty" xml:"criterion_id,omitempty"`
 	// APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a
-	// broad keyword) or ad group (Reddit) already targets it, so nothing was sent;
-	// FAILED — definitely not added (see error_code); UNCONFIRMED — may have been
-	// added, read the keyword targeting again before retrying.
+	// broad keyword) or ad group (Reddit; Google Ads with the same match type,
+	// ENABLED) already targets it, so nothing was sent (on Google Ads a cpc_bid
+	// sent with it is not applied); FAILED — definitely not added (see
+	// error_code); UNCONFIRMED — may have been added, read the keyword targeting
+	// again before retrying.
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
-	// Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent)
-	// or REJECTED (the platform refused it). The platform's own text is never
-	// returned.
+	// Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent),
+	// REJECTED (the platform refused it) or, on Google Ads, PAUSED (the ad group
+	// already holds it with that match type but PAUSED, so nothing was sent and it
+	// does not serve; remove it with apply-keyword-actions and add it again). The
+	// platform's own text is never returned.
 	ErrorCode *string `form:"error_code,omitempty" json:"error_code,omitempty" xml:"error_code,omitempty"`
 	// Google Ads only (G28): the keyword's match type, since one text may be added
 	// under two. Absent on X and Reddit.
@@ -26999,6 +27003,7 @@ func validateKeywordTargetingRemovalInputRequestBody(body *KeywordTargetingRemov
 // ValidateKeywordAdditionInputRequestBody runs the validations defined on
 // keyword-addition-input
 func ValidateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBody) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body.text", body.Text, "^[\\p{L}\\p{M}\\p{N}\\s&'.\\-]+$"))
 	if utf8.RuneCountInString(body.Text) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", body.Text, utf8.RuneCountInString(body.Text), 1, true))
 	}
@@ -27012,6 +27017,9 @@ func ValidateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBo
 		if *body.CpcBid < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.cpc_bid", *body.CpcBid, 0, true))
 		}
+		if *body.CpcBid > 100000 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.cpc_bid", *body.CpcBid, 100000, false))
+		}
 	}
 	return
 }
@@ -27019,6 +27027,7 @@ func ValidateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBo
 // validateKeywordAdditionInputRequestBody checks keyword-addition-input and
 // reports errors using the path supplied by its caller
 func validateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBody, path string) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern(path+".text", body.Text, "^[\\p{L}\\p{M}\\p{N}\\s&'.\\-]+$"))
 	if utf8.RuneCountInString(body.Text) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", body.Text, utf8.RuneCountInString(body.Text), 1, true))
 	}
@@ -27031,6 +27040,9 @@ func validateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBo
 	if body.CpcBid != nil {
 		if *body.CpcBid < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".cpc_bid", *body.CpcBid, 0, true))
+		}
+		if *body.CpcBid > 100000 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".cpc_bid", *body.CpcBid, 100000, false))
 		}
 	}
 	return

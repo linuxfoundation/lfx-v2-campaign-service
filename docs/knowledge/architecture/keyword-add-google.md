@@ -42,7 +42,9 @@ may be added under two match types.
 - **Already present.** The ad group's live positive keywords are read (`ListAdGroupKeywords`,
   every WHERE filter re-checked per row). A keyword with the same match type and text, compared
   with `googleAdsNegativeKey` (case-folded, whitespace collapsed), is `ALREADY_PRESENT` with its
-  criterion id and not sent: Google refuses a duplicate criterion. A paused one stays paused.
+  criterion id and not sent: Google refuses a duplicate criterion. A `cpc_bid` sent with it is not
+  applied. One there but PAUSED is `FAILED` `PAUSED`: not sent, and not counted as targeted,
+  because it does not serve.
 
 ## One mutate per keyword
 

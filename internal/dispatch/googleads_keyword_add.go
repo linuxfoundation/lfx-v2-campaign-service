@@ -75,7 +75,9 @@ func googleAdsMatchTypeLabel(gmt string) string {
 //     (ErrKeywordAddBidNotManualCPC) — under any other strategy Google stores the bid unused.
 //  5. The ad group's live positive keywords are read. A keyword already there with the same
 //     match type (text compared ignoring case and repeated whitespace, googleAdsNegativeKey) is
-//     ALREADY_PRESENT with that criterion's id and is not sent: Google refuses a duplicate.
+//     ALREADY_PRESENT with that criterion's id and is not sent: Google refuses a duplicate. A
+//     cpc_bid sent with it is not applied. One there but not ENABLED is FAILED PAUSED: not sent,
+//     and not serving, so it must not count as targeted.
 //
 // It returns the ad group written to with the outcomes.
 //
@@ -149,8 +151,14 @@ func (d *GoogleAdsDispatcher) AddGoogleKeywords(ctx context.Context, projectID s
 		return "", nil, fmt.Errorf("%s: read the ad group's keywords: %w", op, err)
 	}
 	present := make(map[string]string, len(existing))
+	paused := make(map[string]bool, len(existing))
 	for _, e := range existing {
-		present[googleAdsNegativeKey(e.MatchType, e.Text)] = e.CriterionID
+		key := googleAdsNegativeKey(e.MatchType, e.Text)
+		present[key] = e.CriterionID
+		// Only an ENABLED criterion is a keyword the ad group targets. A PAUSED one cannot be sent
+		// again (Google refuses the duplicate) and does not serve, so it is reported as such rather
+		// than as ALREADY_PRESENT, which applied_count would count as targeted.
+		paused[key] = e.Status != googleads.StatusEnabled
 	}
 
 	out := make([]model.KeywordTargetingOutcome, len(kws))
@@ -159,6 +167,11 @@ func (d *GoogleAdsDispatcher) AddGoogleKeywords(ctx context.Context, projectID s
 	for i, k := range kws {
 		out[i] = model.KeywordTargetingOutcome{Keyword: k.Text, MatchType: googleAdsMatchTypeLabel(k.MatchType)}
 		if id, ok := present[googleAdsNegativeKey(k.MatchType, k.Text)]; ok {
+			if paused[googleAdsNegativeKey(k.MatchType, k.Text)] {
+				out[i].Outcome, out[i].ErrorCode = model.KeywordOutcomeFailed, model.KeywordTargetingErrPaused
+				definite = true
+				continue
+			}
 			out[i].Outcome, out[i].CriterionID = model.KeywordOutcomeAlreadyPresent, id
 			definite = true
 			continue
