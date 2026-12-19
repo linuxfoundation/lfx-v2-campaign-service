@@ -134,3 +134,27 @@ func TestActivateCampaignTreeHolding_SkipsTheHeldEntities(t *testing.T) {
 		t.Fatal("activating with no ad group must be refused")
 	}
 }
+
+// A refusal that answers a status PATCH retried after a 429 cannot speak for the 429'd attempt,
+// which may have applied: it is UNCONFIRMED. Without a retried 429 the same refusal is definite.
+func TestSetEntityStatus_RefusalAfterARetried429IsUnconfirmed(t *testing.T) {
+	st := &EntityStatus{ID: "ag1", entity: entityAdGroups, path: "/ad_groups/ag1"}
+	c, calls := throttledThenClient(t, http.StatusBadRequest, `{"error":"bad"}`)
+	err := c.SetEntityStatus(context.Background(), st, StatusPaused)
+	if err == nil || !IsOutcomeUnconfirmed(err) {
+		t.Fatalf("want UNCONFIRMED, got %v", err)
+	}
+	if n := calls.Load(); n != 2 {
+		t.Errorf("want the 429 retried once (2 attempts), got %d", n)
+	}
+
+	c2, _ := budgetWriteTestClient(t, http.StatusBadRequest, `{"error":"bad"}`)
+	if err := c2.SetEntityStatus(context.Background(), st, StatusPaused); err == nil || IsOutcomeUnconfirmed(err) {
+		t.Fatalf("a refusal with no retried 429 must be definite, got %v", err)
+	}
+
+	c3, _ := throttledThenClient(t, http.StatusOK, `{"data":{"id":"ag1"}}`)
+	if err := c3.SetEntityStatus(context.Background(), st, StatusPaused); err != nil {
+		t.Fatalf("a success after a retried 429 is a success: %v", err)
+	}
+}

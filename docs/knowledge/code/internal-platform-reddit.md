@@ -1582,7 +1582,9 @@ equal to the connection's (`EntityAccountError` otherwise) — and return an `En
 `CampaignID`, an ad's `AdGroupID`, `ConfiguredStatus`). A pure read: any failure is definite.
 `SetEntityStatus` sends ONE `PATCH {configured_status}` to the path of an `EntityStatus` such a read
 produced; anything else is refused before a request, so the account check always precedes the
-write. Classify its failure with `IsOutcomeUnconfirmed`. `ValidateEntityID` is the transport guard
+write. A 429 is retried through `requestCounted`, and any failure after a retried 429 is
+`retriedUnconfirmedError` (UNCONFIRMED), as in `UpdateAdGroupBid`. Classify its failure with
+`IsOutcomeUnconfirmed`. `ValidateEntityID` is the transport guard
 (letters, digits, underscores, at most 64 bytes, nothing trimmed), pinned to the design's Pattern by
 `internal/apivalidation`.
 

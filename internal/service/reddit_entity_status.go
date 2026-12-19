@@ -183,7 +183,7 @@ func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, proje
 				// As on the Meta levers: the record may have landed, so the pause is sent anyway
 				// (pausing never spends) and the record is settled after Reddit answers.
 				slog.WarnContext(ctx, "reddit pause record write is unconfirmed; sending the pause anyway (fail-safe)",
-					"campaign_id", campaignID, "entity", kind, "entity_id", entityID, "error", perr)
+					"project_id", projectID, "campaign_id", campaignID, "entity", kind, "entity_id", entityID, "error", perr)
 				recordUnknown = true
 				return nil
 			default:

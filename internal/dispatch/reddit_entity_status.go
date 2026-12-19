@@ -166,8 +166,9 @@ func redditHeldEntities(campaign *model.Campaign, adGroupIDs, adIDs []string) (h
 //
 //   - PAUSED, ARCHIVED or DELETED → it may be held;
 //   - ACTIVE → domain.ErrRedditHeldAdGroupActive / ErrRedditHeldAdActive (409), nothing written;
-//   - a failed read, another account or campaign, or an unrecognised status → an ordinary error
-//     (503, the campaign not modified).
+//   - another campaign → domain.ErrRedditEntityNotInCampaign (409), nothing written;
+//   - a failed read, another account, or an unrecognised status → an ordinary error (503, the
+//     campaign not modified).
 func verifyRedditHeldPaused(ctx context.Context, client *reddit.Client, campaign *model.Campaign, heldAdGroups, heldAds []string) error {
 	const op = "verify the held reddit ad groups and ads before activating their campaign"
 	check := func(kind, id string, active error) error {
@@ -176,7 +177,7 @@ func verifyRedditHeldPaused(ctx context.Context, client *reddit.Client, campaign
 			return fmt.Errorf("%s: %v (nothing was changed)", op, err)
 		}
 		if state.CampaignID != campaign.PlatformCampaignID {
-			return fmt.Errorf("%s: %s %s is reported under campaign %q, not %s; nothing was changed", op, kind, id, state.CampaignID, campaign.PlatformCampaignID)
+			return fmt.Errorf("%s: %s %s is reported under campaign %q, not %s; nothing was changed: %w", op, kind, id, state.CampaignID, campaign.PlatformCampaignID, domain.ErrRedditEntityNotInCampaign)
 		}
 		switch state.ConfiguredStatus {
 		case reddit.StatusPaused, reddit.StatusArchived, reddit.StatusDeleted:

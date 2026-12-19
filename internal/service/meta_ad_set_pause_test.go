@@ -681,8 +681,9 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		// The per-ad sibling (#550, gap 14).
 		"held ad active": {fmt.Errorf("verify: %w", domain.ErrMetaHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE"},
 		// The Reddit siblings (cs#900), mapped by the same toggle.
-		"reddit held ad group active": {fmt.Errorf("verify: %w", domain.ErrRedditHeldAdGroupActive), 409, "an ad group of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE"},
-		"reddit held ad active":       {fmt.Errorf("verify: %w", domain.ErrRedditHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE"},
+		"reddit held ad group active":        {fmt.Errorf("verify: %w", domain.ErrRedditHeldAdGroupActive), 409, "an ad group of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE"},
+		"reddit held ad active":              {fmt.Errorf("verify: %w", domain.ErrRedditHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE"},
+		"reddit held under another campaign": {fmt.Errorf("verify: %w", domain.ErrRedditEntityNotInCampaign), 409, "is reported by Reddit under another campaign, so its pause cannot be confirmed; nothing was changed"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			row := heldRow(t)

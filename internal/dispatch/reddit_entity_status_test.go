@@ -238,7 +238,7 @@ func TestRedditToggleStatus_ActivateRefusesAHeldEntityThatIsActive(t *testing.T)
 		{name: "held ad active", extra: `,"userPausedAdIds":["ad2"]`, key: "ads/ad2", status: "ACTIVE", want: domain.ErrRedditHeldAdActive},
 		{name: "held ad unrecognised status", extra: `,"userPausedAdIds":["ad2"]`, key: "ads/ad2", status: "PENDING"},
 		// A held entity Reddit reports under another campaign fails closed, whatever its status.
-		{name: "held ad group under another campaign", extra: `,"userPausedAdGroupIds":["ag2"]`, key: "ad_groups/ag2", status: "PAUSED", campaign: "t3_other"},
+		{name: "held ad group under another campaign", extra: `,"userPausedAdGroupIds":["ag2"]`, key: "ad_groups/ag2", status: "PAUSED", campaign: "t3_other", want: domain.ErrRedditEntityNotInCampaign},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

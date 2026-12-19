@@ -989,7 +989,7 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 			return herr
 		}
 		slog.InfoContext(ctx, "reddit campaign activate leaves its deliberately paused ad groups and ads paused",
-			"platform_campaign_id", campaign.PlatformCampaignID, "held_ad_groups", len(heldAdGroups), "held_ads", len(heldAds))
+			"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ad_groups", len(heldAdGroups), "held_ads", len(heldAds))
 		uerr = client.ActivateCampaignTreeHolding(ctx, campaign.PlatformCampaignID, adGroupIDs, adIDs, heldAdGroups, heldAds)
 	} else {
 		uerr = client.UpdateCampaignTreeStatus(ctx, campaign.PlatformCampaignID, adGroupIDs, adIDs, redditStatus)

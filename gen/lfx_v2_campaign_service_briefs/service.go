@@ -563,8 +563,10 @@ type Service interface {
 	// first (GET /ad_groups/{id} or /ads/{id}) and nothing is written unless
 	// Reddit reports it PAUSED (or ARCHIVED/DELETED): one Reddit reports ACTIVE is
 	// 409 (pause it, or resume it to clear the record, through that lever first),
-	// and an unreadable one is 503 with the campaign not modified. PAUSE cascades
-	// to every entity as before.
+	// one Reddit reports under another campaign is 409 (its pause cannot be
+	// confirmed; resume it through that lever to clear the record), and an
+	// unreadable one is 503 with the campaign not modified. PAUSE cascades to
+	// every entity as before.
 	ToggleCampaignStatus(context.Context, *ToggleCampaignStatusPayload) (res *Campaign, err error)
 	// Change how much a campaign may spend, on its ad platform, then persist the
 	// new amount. A MUTATION on a live paid campaign, dispatched to the platform
@@ -1209,16 +1211,20 @@ type Service interface {
 	// "true" (off by default until a live pause and resume are verified). A
 	// MUTATION on a live paid campaign, guarded like toggle-campaign-status:
 	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
-	// and the campaign's write lock is held for the call. The id must be one this
-	// service RECORDED for the campaign when it created it (the ad groups and ads
-	// toggle-campaign-status cascades over); any other id, and anything on an
-	// ADOPTED campaign (which records none), is 409 with nothing sent. A campaign
-	// recorded as created under another ad account than the connection's is 409.
-	// The entity is then READ (GET /ad_groups/{id}, the top-level single-entity
-	// form) and must be reported under the connection's ad account and THIS
-	// campaign (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is
-	// 409 — all before anything is written. When the read shows the requested
-	// configured_status already, NOTHING is sent and the outcome is
+	// and the campaign's write lock is held for the call. The campaign must be in
+	// a toggleable state (409 while it is still provisioning or needs
+	// reconciliation; a 'created_degraded' campaign may still be PAUSED here,
+	// never ACTIVATED), must have a platform campaign id (409 when it has none
+	// yet), and its stored Reddit campaign id must be valid (409 otherwise). The
+	// id must be one this service RECORDED for the campaign when it created it
+	// (the ad groups and ads toggle-campaign-status cascades over); any other id,
+	// and anything on an ADOPTED campaign (which records none), is 409 with
+	// nothing sent. A campaign recorded as created under another ad account than
+	// the connection's is 409. The entity is then READ (GET /ad_groups/{id}, the
+	// top-level single-entity form) and must be reported under the connection's ad
+	// account and THIS campaign (409 otherwise); an entity Reddit reports ARCHIVED
+	// or DELETED is 409 — all before anything is written. When the read shows the
+	// requested configured_status already, NOTHING is sent and the outcome is
 	// ALREADY_IN_STATE. Otherwise ONE PATCH /ad_groups/{id} {configured_status} is
 	// sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a
 	// write Reddit definitely refused is 503 saying nothing was changed; a write
@@ -1250,8 +1256,12 @@ type Service interface {
 	// default until a live pause and resume are verified). A MUTATION on a live
 	// paid campaign, guarded like toggle-campaign-status: If-Match carries the
 	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
-	// write lock is held for the call. The id must be one this service RECORDED
-	// for the campaign when it created it (the ad groups and ads
+	// write lock is held for the call. The campaign must be in a toggleable state
+	// (409 while it is still provisioning or needs reconciliation; a
+	// 'created_degraded' campaign may still be PAUSED here, never ACTIVATED), must
+	// have a platform campaign id (409 when it has none yet), and its stored
+	// Reddit campaign id must be valid (409 otherwise). The id must be one this
+	// service RECORDED for the campaign when it created it (the ad groups and ads
 	// toggle-campaign-status cascades over); any other id, and anything on an
 	// ADOPTED campaign (which records none), is 409 with nothing sent. A campaign
 	// recorded as created under another ad account than the connection's is 409.

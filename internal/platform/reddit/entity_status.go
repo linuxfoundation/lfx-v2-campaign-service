@@ -122,10 +122,12 @@ func (c *Client) getEntityStatus(ctx context.Context, entity, id string) (*Entit
 var errStatusNotRead = errors.New("reddit: the entity's status must be read before it is written")
 
 // SetEntityStatus sets the configured_status of the ad group or ad that st was read from, with ONE
-// PATCH /{entity}/{id} {"data":{"configured_status": status}} — the cascade's write, so a 429 is
-// retried like every idempotent PATCH. st must come from GetAdGroupStatus or GetAdStatus on this
-// client (its account check is the write's), or nothing is sent. Classify a failure with
-// IsOutcomeUnconfirmed: a transport failure, 3xx or 5xx may have applied.
+// PATCH /{entity}/{id} {"data":{"configured_status": status}}. st must come from GetAdGroupStatus
+// or GetAdStatus on this client (its account check is the write's), or nothing is sent. The PATCH
+// converges when repeated, so a 429 is retried — through requestCounted, because ANY failure after
+// a retried 429 is UNCONFIRMED (retriedUnconfirmedError), as in UpdateAdGroupBid: the 429'd attempt
+// may have applied, so a later refusal cannot prove nothing changed. Classify a failure with
+// IsOutcomeUnconfirmed: a transport failure, 3xx or 5xx may have applied too.
 func (c *Client) SetEntityStatus(ctx context.Context, st *EntityStatus, status string) error {
 	if st == nil || st.path == "" || st.entity == "" {
 		return errStatusNotRead
@@ -133,7 +135,16 @@ func (c *Client) SetEntityStatus(ctx context.Context, st *EntityStatus, status s
 	if status != StatusActive && status != StatusPaused {
 		return fmt.Errorf("reddit: status must be %q or %q, got %q", StatusActive, StatusPaused, status)
 	}
-	return c.patchEntityStatus(ctx, st.path, st.entity, st.ID, status)
+	body := map[string]any{"data": map[string]any{"configured_status": status}}
+	_, retries, err := c.requestCounted(ctx, http.MethodPatch, st.path, body)
+	if err == nil {
+		return nil
+	}
+	err = fmt.Errorf("reddit: update %s %s status to %s: %w", st.entity, st.ID, status, err)
+	if retries > 0 && !IsOutcomeUnconfirmed(err) {
+		return &retriedUnconfirmedError{what: singularEntity(st.entity) + " status", retries: retries, err: err}
+	}
+	return err
 }
 
 // ActivateCampaignTreeHolding is UpdateCampaignTreeStatus(ACTIVE) that leaves the ad groups in

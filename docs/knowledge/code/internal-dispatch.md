@@ -6460,5 +6460,6 @@ the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`
 `ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's
 `userPausedAdGroupIds` / `userPausedAdIds` that are still recorded children, `verifyRedditHeldPaused`
 reads each (PAUSED, ARCHIVED or DELETED may be held; ACTIVE is `ErrRedditHeldAdGroupActive` /
-`ErrRedditHeldAdActive`, 409; anything else a plain error, 503; nothing written), and
+`ErrRedditHeldAdActive`, 409; under another campaign `ErrRedditEntityNotInCampaign`, 409;
+anything else a plain error, 503; nothing written), and
 `ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.
