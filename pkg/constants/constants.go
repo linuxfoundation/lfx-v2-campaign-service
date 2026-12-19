@@ -306,6 +306,18 @@ const (
 	// exclusion. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditSubCountryExclusionsEnabled = "REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED"
 
+	// EnvRedditNegativeKeywordsAtCreateEnabled opts a deployment IN to
+	// redditConfig.negativeKeywords (#901): negative keywords sent at create time as the
+	// targeting.excluded_keywords of the create's one ad group; they need keywords and are refused
+	// with subreddits (a split create, #804, would leave the subreddit ad group serving on the
+	// excluded terms). Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming the field is refused
+	// with a 400 before any job exists (and again at dispatch). It names no account resource, so it
+	// is not role-gated. Default off because no live create has sent excluded_keywords. It is
+	// separate from EnvRedditKeywordTargetingWritesEnabled, which gates the after-create
+	// whole-targeting write. Turn it on per environment, in lfx-v2-argocd.
+	EnvRedditNegativeKeywordsAtCreateEnabled = "REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED"
+
 	// EnvRedditPlacementTargetingEnabled opts a deployment IN to redditConfig.placements,
 	// redditConfig.platforms and redditConfig.expandTargeting (#549 gap 7), sent at create time as
 	// the ad group's targeting.locations, targeting.platforms and targeting.expand_targeting in
@@ -569,6 +581,14 @@ const (
 	// otherwise the endpoint answers 400 for Reddit campaigns before Reddit is contacted. No such
 	// write has been sent to a live Reddit account. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditTargetingUpdateEnabled = "REDDIT_TARGETING_UPDATE_ENABLED"
+
+	// EnvRedditScheduleUpdateEnabled opts a deployment IN to the Reddit end-date update lever
+	// (#903): PATCH .../campaigns/{campaign_id}/schedule moves a live Reddit campaign's end_time on
+	// the campaign and on every ad group the create recorded. Only the exact value "true" enables
+	// it; otherwise the endpoint answers 400 for Reddit campaigns before Reddit is contacted. Off by
+	// default: no end_time PATCH has been sent to a live Reddit account. Turn it on per
+	// environment, in lfx-v2-argocd, once a paused probe campaign passes.
+	EnvRedditScheduleUpdateEnabled = "REDDIT_SCHEDULE_UPDATE_ENABLED"
 
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the

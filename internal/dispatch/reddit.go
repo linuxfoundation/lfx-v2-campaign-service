@@ -55,6 +55,11 @@ type redditConfig struct {
 	Subreddits []string `json:"subreddits"`
 	Interests  []string `json:"interests"`
 	Keywords   []string `json:"keywords"`
+	// NegativeKeywords (#901, behind REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED) are sent as the
+	// excluded_keywords of the ad group that carries Keywords, and need Keywords
+	// (reddit_negative_keywords_create.go). omitempty keeps an omitted list ABSENT in the persisted
+	// ConfigSnapshot, so a snapshot replays through the gate.
+	NegativeKeywords []redditNegativeKeywordConfig `json:"negativeKeywords,omitempty"`
 	// ExcludedSubreddits and ExcludedGeoTargets are the ad group's excluded_communities and
 	// excluded_geolocations (#549), behind REDDIT_TARGETING_EXCLUSIONS_ENABLED
 	// (reddit_targeting_exclusions.go).
@@ -379,6 +384,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	if err := checkRedditExcludedSubCountryGeoShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a mistyped, null, empty or case-variant negativeKeywords (#901).
+	if err := checkRedditNegativeKeywordsShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	var cfg redditConfig
 	if err := unmarshalPlatformConfig(config, "redditConfig", &cfg); err != nil {
 		// A wrong-typed conversionEvent also fails this decode; report it by its own field-specific
@@ -439,6 +448,12 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	}
 	// Sub-country exclusions (#865): the same, for any path that skipped PreflightCreate.
 	if err := checkRedditExcludedSubCountryGeo(cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// Negative keywords (#901): the gate and rules, for any path that skipped PreflightCreate. The
+	// normalized texts are what the client sends.
+	negativeKeywords, err := checkRedditNegativeKeywords(cfg)
+	if err != nil {
 		return nil, notCreated(err)
 	}
 	// Placements, platforms and expansion (#549 gap 7): the same, for any path that skipped
@@ -621,6 +636,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		Subreddits:         subreddits,
 		Interests:          interests,
 		Keywords:           cfg.Keywords,
+		NegativeKeywords:   negativeKeywords,
 		ExcludedSubreddits: cfg.ExcludedSubreddits,
 		ExcludedGeoTargets: cfg.ExcludedGeoTargets,
 		Variants:           cfg.Variants,
@@ -1498,7 +1514,7 @@ func redditRunStatus(status string) (string, error) {
 // reduces any link-shaped run to scheme+host and drops one carrying userinfo. The fields that
 // matter are Variants[].Headline and Body: operator-authored ad copy where a link gets pasted,
 // and a password-reset URL keeps its secret in the PATH as readily as in the query. Keywords
-// (caller-typed targeting terms, exactly as Microsoft's are), GeoTargets, SubCountryGeoTargets, ExcludedSubCountryGeoTargets, Subreddits,
+// (caller-typed targeting terms, exactly as Microsoft's are) and each NegativeKeywords text, GeoTargets, SubCountryGeoTargets, ExcludedSubCountryGeoTargets, Subreddits,
 // Interests, ConversionPixelID, and CallToAction and VideoGoal (each validated only when it is
 // USED — CallToAction is ignored once PostURL is set, VideoGoal unless the objective is
 // video_views — so an unused one reaches the snapshot as typed) get the same treatment; an
@@ -1530,6 +1546,12 @@ func redditSnapshotConfig(cfg redditConfig) redditConfig {
 	snapshot.Subreddits = sanitizeSnapshotTexts(cfg.Subreddits)
 	snapshot.Interests = sanitizeSnapshotTexts(cfg.Interests)
 	snapshot.Keywords = sanitizeSnapshotTexts(cfg.Keywords)
+	if cfg.NegativeKeywords != nil {
+		snapshot.NegativeKeywords = make([]redditNegativeKeywordConfig, len(cfg.NegativeKeywords))
+		for i, k := range cfg.NegativeKeywords {
+			snapshot.NegativeKeywords[i] = redditNegativeKeywordConfig{Text: sanitizeSnapshotText(k.Text), MatchType: k.MatchType}
+		}
+	}
 	snapshot.CallToAction = sanitizeSnapshotText(cfg.CallToAction)
 	snapshot.ConversionPixelID = sanitizeSnapshotText(cfg.ConversionPixelID)
 	snapshot.VideoGoal = sanitizeSnapshotText(cfg.VideoGoal)

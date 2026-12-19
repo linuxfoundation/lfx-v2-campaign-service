@@ -362,6 +362,15 @@ is skipped as above. If an ad fails to author, the runbook step
 names both ad groups and says the same ad goes in each.
 A refused keyword ad group returns the partial result with the subreddit ad group's id.
 
+**Negative keywords at create (#901).** `CampaignInput.NegativeKeywords` are sent as
+`targeting.excluded_keywords` beside the keywords, in `baseTargeting`, so the single ad group and
+its interests retry carry them. A create with negatives and no keywords, with subreddits (it would
+split, and the subreddit ad group would keep serving on the excluded terms), or with more than
+`MaxExcludedKeywords` is a `PreflightRefusal` before any request. The steps report
+"N negative keywords" on the targeting line. The dispatcher (`reddit_negative_keywords_create.go`) gates the field on
+`REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` and applies the add-negative-keywords batch rules
+(Broad only, 1..60). Not verified live: no create has sent `excluded_keywords`.
+
 `CampaignResult.AdGroups` lists each ad group (name, id, targeting type, its ad ids), appended
 before its POST so a partial names it; `AdGroupID`/`AdGroupName` are the first, `AdIDs` every ad
 of a split create, and `VariantAds` the first ad group's variant outcomes. Readers: see the status
@@ -1523,6 +1532,20 @@ location reads, caches the interest list and each country's geolocation listing 
 cached) and is off unless
 `REDDIT_TARGETING_LOOKUP_ENABLED` is `"true"`; see
 [Reddit Targeting Search](../architecture/reddit-targeting-search.md).
+
+## End time update (`schedule_update.go`, #903)
+
+`ScheduleEndTime` turns a `YYYY-MM-DD` end date into the `end_time` the create path sends (00:00 UTC
+of that day) and `ParseTimestamp` reads a start/end in the `+00:00`, `Z` or fractional RFC 3339 forms.
+`GetAdGroupSchedule` is a pure read of `GET /ad_groups/{id}` (id, account, `campaign_id`,
+`start_time`, `end_time`; 404 → nil). `UpdateCampaignEndTime` and `UpdateAdGroupEndTime` PATCH
+`/campaigns/{id}` and `/ad_groups/{id}` with `{"data":{"end_time":...}}` only, after the ownership read
+(`verifyEntityAccount`). A 429 is retried (the PATCH converges), and any failure after a retried 429 is
+unconfirmed; a definite 400/422 is `ErrScheduleRefused`; a 2xx body `identityjson.Check` refuses (a
+duplicated `data`, `id` or `end_time` key, checked before the empty-data shortcut), or an echo naming
+another entity, account or end instant, or an explicit `null` or non-string `end_time` (an omitted one
+makes no claim), is unconfirmed. UNVERIFIED: that Reddit's update endpoints accept `end_time` is inferred
+from the create bodies; no live PATCH has run, so the dispatcher's gate is off by default.
 
 ## Community validation and interest resolution (`targeting_resolution.go`, #549 gaps 4 and 8)
 

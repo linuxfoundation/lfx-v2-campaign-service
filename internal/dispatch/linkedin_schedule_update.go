@@ -151,16 +151,16 @@ func (d *LinkedInDispatcher) WriteSchedule(ctx context.Context, projectID string
 
 	// Confirmed (or already so on LinkedIn): record the new end on the row.
 	campaign.EndDate = parseCampaignDate(change.EndDate)
-	if raw, ok := linkedinSnapshotWithEndDate(campaign.ConfigSnapshot, change.EndDate); ok {
+	if raw, ok := snapshotWithEndDate(campaign.ConfigSnapshot, change.EndDate); ok {
 		campaign.ConfigSnapshot = raw
 	}
 	return nil
 }
 
-// linkedinSnapshotWithEndDate returns the row's config_snapshot with endDate replaced, every other
+// snapshotWithEndDate returns the row's config_snapshot with endDate replaced, every other
 // key kept. A snapshot that is missing or not an object (a caller may have replaced it) is left
 // alone: the end_date column records the change either way.
-func linkedinSnapshotWithEndDate(raw json.RawMessage, endDate string) (json.RawMessage, bool) {
+func snapshotWithEndDate(raw json.RawMessage, endDate string) (json.RawMessage, bool) {
 	var fields map[string]json.RawMessage
 	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil {
 		return nil, false

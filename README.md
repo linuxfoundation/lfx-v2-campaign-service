@@ -355,6 +355,16 @@ openssl rand -base64 32
   naming the field is refused with a 400 before any job exists. Not
   role-gated. No live create has sent one yet. The chart sets it to
   `"false"`.
+- `REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `redditConfig.negativeKeywords` (#901): 1 to 60 Broad
+  negative keywords sent at create time as the `targeting.excluded_keywords`
+  of the create's one ad group. A create with negative keywords and no
+  `keywords`, or with `subreddits` (a split create would leave the subreddit
+  ad group serving on the excluded terms), is refused. Only the exact value `true` enables it; anything else fails
+  closed, and a create naming the field is refused with a 400 before any job
+  exists. Separate from `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED`, which
+  gates the after-create write. Not role-gated. No live create has sent one
+  yet. The chart sets it to `"false"`.
 - `REDDIT_PLACEMENT_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.placements`, `platforms` and
   `expandTargeting` (#549 gap 7), sent at create time as the ad group's
@@ -1108,6 +1118,15 @@ openssl rand -base64 32
   chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit arm of the same end-date lever (#903),
+  `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,
+  which moves `end_time` (00:00 UTC of `end_date`, as at create) on the
+  campaign and on every ad group its create recorded. Only the exact value
+  `true` enables it; anything else fails closed and the endpoint answers 400
+  for Reddit campaigns before Reddit is contacted. The chart sets it to
+  `"false"` (`app.environment.REDDIT_SCHEDULE_UPDATE_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional
