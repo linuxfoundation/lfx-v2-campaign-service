@@ -75,6 +75,10 @@ type displayCampaignCreate struct {
 	// would make the campaigns table claim a date the campaign does not have.
 	StartDateTime string `json:"startDateTime,omitempty"`
 	EndDateTime   string `json:"endDateTime,omitempty"`
+	// FrequencyCaps is the caller's frequency cap (G13), one CAMPAIGN-level IMPRESSION entry.
+	// omitempty keeps a create without one byte-identical to the payload sent before G13. See
+	// validateFrequencyCap.
+	FrequencyCaps []frequencyCapEntry `json:"frequencyCaps,omitempty"`
 }
 
 // displayAdGroupCreate is the ad group a responsive display ad hangs off.
@@ -262,6 +266,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		GeoTargetTypeSetting:           geoTargetTypeSetting{PositiveGeoTargetType: in.positiveGeoTargetType()},
 		StartDateTime:                  pf.startDateTime,
 		EndDateTime:                    pf.endDateTime,
+		FrequencyCaps:                  pf.frequencyCaps,
 		biddingFields:                  pf.bidding.fields(),
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
@@ -283,6 +288,9 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		return budgetPartial(), fmt.Errorf("google-ads display campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, %s, %s, %s)", campaignID, advertisingChannelDisplay, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
+	if line := frequencyCapStep(pf.frequencyCaps); line != "" {
+		steps = append(steps, line)
+	}
 
 	res := budgetPartial()
 	res.CampaignID = campaignID

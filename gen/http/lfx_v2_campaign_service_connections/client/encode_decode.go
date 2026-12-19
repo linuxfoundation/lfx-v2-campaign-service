@@ -20904,6 +20904,8 @@ func unmarshalAccountMonitorCampaignResponseBodyToLfxv2campaignserviceconnection
 		LeadFormOpens:                   v.LeadFormOpens,
 		AdsRejected:                     v.AdsRejected,
 		AdsPendingReview:                v.AdsPendingReview,
+		AdsWithIssues:                   v.AdsWithIssues,
+		EffectiveStatus:                 v.EffectiveStatus,
 		RecordedProjectID:               v.RecordedProjectID,
 		ConversionValue:                 v.ConversionValue,
 		PrimaryStatus:                   v.PrimaryStatus,
@@ -20918,6 +20920,12 @@ func unmarshalAccountMonitorCampaignResponseBodyToLfxv2campaignserviceconnection
 		res.AdRejectionReasons = make([]string, len(v.AdRejectionReasons))
 		for i, val := range v.AdRejectionReasons {
 			res.AdRejectionReasons[i] = val
+		}
+	}
+	if v.AdIssueSummaries != nil {
+		res.AdIssueSummaries = make([]string, len(v.AdIssueSummaries))
+		for i, val := range v.AdIssueSummaries {
+			res.AdIssueSummaries[i] = val
 		}
 	}
 	if v.PrimaryStatusReasons != nil {

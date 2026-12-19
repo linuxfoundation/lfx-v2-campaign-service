@@ -46,12 +46,16 @@ const (
 // buildCampaignMetrics). Numeric fields carry Meta's own raw counters; the
 // internal/service/rules layer computes pacing/action items from them.
 type AccountCampaignRow struct {
-	CampaignID  string
-	Name        string
-	Status      string
-	Impressions int64
-	Clicks      int64
-	Ctr         float64
+	CampaignID string
+	Name       string
+	Status     string
+	// EffectiveStatus is the campaign's effective_status (ACTIVE, PAUSED, DELETED, ARCHIVED,
+	// IN_PROCESS, WITH_ISSUES; Meta brief E4), "" when absent or not an enum token. Status is the
+	// configured status, which stays ACTIVE for a campaign Meta will not deliver.
+	EffectiveStatus string
+	Impressions     int64
+	Clicks          int64
+	Ctr             float64
 	// SpendUSD is Insights' `spend`, which Meta reports in the AD ACCOUNT's currency (the name
 	// predates that being stated). DailyBudget / LifetimeBudget are in the same currency, in
 	// whole units, so the pacing ratio the rules layer computes compares like with like.
@@ -212,12 +216,13 @@ func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID s
 	var needAdSetBudget []int
 	for _, cm := range campaigns {
 		row := AccountCampaignRow{
-			CampaignID:  cm.ID,
-			Name:        cm.Name,
-			Status:      cm.Status,
-			StartDate:   cm.StartDate,
-			EndDate:     cm.EndDate,
-			FetchFailed: cm.FetchFailed,
+			CampaignID:      cm.ID,
+			Name:            cm.Name,
+			Status:          cm.Status,
+			EffectiveStatus: cm.EffectiveStatus,
+			StartDate:       cm.StartDate,
+			EndDate:         cm.EndDate,
+			FetchFailed:     cm.FetchFailed,
 			// Every row, delivered or not: a zero-delivery row's zero spend covers the same days.
 			MetricsSince: window.since,
 			MetricsUntil: window.until,
@@ -383,9 +388,10 @@ func minorToWhole(v *int64, offset int64) float64 {
 }
 
 type metaCampaignListEntry struct {
-	ID     string
-	Name   string
-	Status string
+	ID              string
+	Name            string
+	Status          string
+	EffectiveStatus string
 	// DailyMinor / LifetimeMinor are the CAMPAIGN's budget fields in the account currency's
 	// minor units, nil when not reported. They are converted to whole units only once the
 	// account currency is known (ListAccountCampaigns).
@@ -425,7 +431,7 @@ func (c *Client) fetchAccountCampaignList(ctx context.Context, accountID string)
 	after := ""
 	seen := make(map[string]struct{})
 	for page := 0; page < monitorMaxPages; page++ {
-		path := "/" + accountID + "/campaigns?fields=id,name,status,daily_budget,lifetime_budget,start_time,stop_time,updated_time,created_time&limit=" + strconv.Itoa(monitorPageSize)
+		path := "/" + accountID + "/campaigns?fields=id,name,status,effective_status,daily_budget,lifetime_budget,start_time,stop_time,updated_time,created_time&limit=" + strconv.Itoa(monitorPageSize)
 		if after != "" {
 			path += "&after=" + url.QueryEscape(after)
 		}
@@ -443,6 +449,8 @@ func (c *Client) fetchAccountCampaignList(ctx context.Context, accountID string)
 				ID     string `json:"id"`
 				Name   string `json:"name"`
 				Status string `json:"status"`
+				// Raw: an unreadable effective_status is left "" and never fails the read.
+				EffectiveStatus json.RawMessage `json:"effective_status"`
 				// RAW, so an explicit JSON null (unknown — not zero, not absent) is told apart
 				// from an absent field (no budget at this level). Decoded into a string, null
 				// read as "" and sent the campaign to the ad-set fallback (PR #316 review).
@@ -491,17 +499,18 @@ func (c *Client) fetchAccountCampaignList(ctx context.Context, accountID string)
 				dailyMinor, lifetimeMinor = nil, nil
 			}
 			out = append(out, metaCampaignListEntry{
-				ID:            d.ID,
-				Name:          d.Name,
-				Status:        d.Status,
-				DailyMinor:    dailyMinor,
-				LifetimeMinor: lifetimeMinor,
-				StartDate:     startDate,
-				EndDate:       endDate,
-				FlightUnknown: !startOK || !endOK,
-				FetchFailed:   unparseable,
-				UpdatedAt:     metaTimeField(d.UpdatedTime),
-				CreatedAt:     metaTimeField(d.CreatedTime),
+				ID:              d.ID,
+				Name:            d.Name,
+				Status:          d.Status,
+				EffectiveStatus: campaignEffectiveStatus(d.EffectiveStatus),
+				DailyMinor:      dailyMinor,
+				LifetimeMinor:   lifetimeMinor,
+				StartDate:       startDate,
+				EndDate:         endDate,
+				FlightUnknown:   !startOK || !endOK,
+				FetchFailed:     unparseable,
+				UpdatedAt:       metaTimeField(d.UpdatedTime),
+				CreatedAt:       metaTimeField(d.CreatedTime),
 			})
 		}
 		if resp.Paging.Next == "" {
@@ -1223,4 +1232,13 @@ func adSetBudgetField(raw json.RawMessage) (minor int64, ok bool) {
 		return 0, true
 	}
 	return *v, true
+}
+
+// campaignEffectiveStatus reads a campaign's effective_status: "" when absent, null, not a string
+// or not an enum-shaped token (Meta brief E4).
+func campaignEffectiveStatus(raw json.RawMessage) string {
+	if v := enumToken(raw); v != nil {
+		return *v
+	}
+	return ""
 }

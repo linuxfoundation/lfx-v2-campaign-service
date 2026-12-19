@@ -35,6 +35,9 @@ import (
 //     name, is PAUSED, is a DISPLAY campaign and still has the budget the check reported, at
 //     this brief's daily amount on a non-shared DAILY budget (the resume writes no budget), with
 //     this brief's flight dates, under the name this create composed;
+//   - when the brief sets a frequency cap (G13), the campaign's frequency_caps are exactly the
+//     one CAMPAIGN / IMPRESSION entry this input would send; a brief without a cap reads
+//     nothing more;
 //   - the campaign's positive location targeting type is this input's (presence, or presence
 //     or interest);
 //   - its live ad groups are exactly the ones the input names, matched by name one for one,
@@ -527,6 +530,16 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 		return nil, fmt.Sprintf("campaign %s's flight dates are not this brief's", campaignID)
 	}
 
+	// The frequency cap (G13), read only when this brief asks for one: the resume writes no
+	// campaign field, so finishing a campaign created without the brief's cap would serve it
+	// uncapped. A campaign that carries a cap this brief no longer asks for serves less, not
+	// more, and is left to the settings read like the other campaign fields the brief omits.
+	if pf.frequencyCaps != nil {
+		if reason := c.displayResumeFrequencyCapDiffers(ctx, campaignID, pf.frequencyCaps); reason != "" {
+			return nil, reason
+		}
+	}
+
 	plan := &displayResumePlan{campaignID: campaignID, groups: make([]displayResumeGroup, len(pf.displayGroups))}
 
 	// The ad groups: exactly the ones the input names, one for one by name.
@@ -859,6 +872,37 @@ func displayAdDiffers(finalURLs, mobileURLs []string, got responsiveDisplayAdInf
 		!slices.Equal(texts(got.Descriptions), want.descriptions), got.BusinessName != want.businessName,
 		got.CallToActionText != want.callToActionText:
 		return "carries other text than this brief's creative"
+	}
+	return ""
+}
+
+// resumeFrequencyCapRow is one row of the resume's campaign frequency-cap read (G13).
+type resumeFrequencyCapRow struct {
+	Campaign struct {
+		ID            string              `json:"id"`
+		FrequencyCaps []frequencyCapEntry `json:"frequencyCaps"`
+	} `json:"campaign"`
+}
+
+// displayResumeFrequencyCapDiffers reads the campaign's frequencyCaps and returns why the resume
+// is refused when they are not exactly the ones this brief asks for, "" when they are.
+func (c *Client) displayResumeFrequencyCapDiffers(ctx context.Context, campaignID string, want []frequencyCapEntry) string {
+	rows, err := resumeSearch[resumeFrequencyCapRow](ctx, c, "frequency caps of campaign "+campaignID,
+		"SELECT campaign.id, campaign.frequency_caps FROM campaign WHERE campaign.id = "+campaignID)
+	if err != nil {
+		return err.Error()
+	}
+	if len(rows) != 1 || rows[0].Campaign.ID != campaignID {
+		return fmt.Sprintf("the frequency cap read for campaign %s did not return exactly that campaign", campaignID)
+	}
+	got := rows[0].Campaign.FrequencyCaps
+	if len(got) != len(want) {
+		return fmt.Sprintf("campaign %s's frequency cap is not this brief's", campaignID)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			return fmt.Sprintf("campaign %s's frequency cap is not this brief's", campaignID)
+		}
 	}
 	return ""
 }

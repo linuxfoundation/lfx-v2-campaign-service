@@ -10683,6 +10683,191 @@ func EncodeStageEmailConfigurationError(encoder func(context.Context, http.Respo
 	}
 }
 
+// EncodeGetCampaignCreativePerformanceResponse returns an encoder for
+// responses returned by the lfx-v2-campaign-service-briefs
+// get-campaign-creative-performance endpoint.
+func EncodeGetCampaignCreativePerformanceResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignservicebriefs.CampaignCreativePerformance)
+		enc := encoder(ctx, w)
+		body := NewGetCampaignCreativePerformanceResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetCampaignCreativePerformanceRequest returns a decoder for requests
+// sent to the lfx-v2-campaign-service-briefs get-campaign-creative-performance
+// endpoint.
+func DecodeGetCampaignCreativePerformanceRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload, error) {
+	return func(r *http.Request) (*lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload, error) {
+		var payload *lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload
+		var (
+			projectID   string
+			briefID     string
+			campaignID  string
+			days        *int
+			bearerToken *string
+			err         error
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		briefID = params["brief_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		campaignID = params["campaign_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		{
+			daysRaw := r.URL.Query().Get("days")
+			if daysRaw != "" {
+				v, err2 := strconv.ParseInt(daysRaw, 10, strconv.IntSize)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("days", daysRaw, "integer"))
+				}
+				pv := int(v)
+				days = &pv
+			}
+		}
+		if days != nil {
+			if *days < 7 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", *days, 7, true))
+			}
+		}
+		if days != nil {
+			if *days > 90 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", *days, 90, false))
+			}
+		}
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetCampaignCreativePerformancePayload(projectID, briefID, campaignID, days, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeGetCampaignCreativePerformanceError returns an encoder for errors
+// returned by the get-campaign-creative-performance
+// lfx-v2-campaign-service-briefs endpoint.
+func EncodeGetCampaignCreativePerformanceError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignservicebriefs.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignCreativePerformanceBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignservicebriefs.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignCreativePerformanceConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignservicebriefs.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignCreativePerformanceServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignservicebriefs.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignCreativePerformanceInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignservicebriefs.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignCreativePerformanceNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignservicebriefs.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignCreativePerformancePayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignservicebriefs.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignCreativePerformanceUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // unmarshalBriefInputRequestBodyToLfxv2campaignservicebriefsBriefInput builds
 // a value of type *lfxv2campaignservicebriefs.BriefInput from a value of type
 // *BriefInputRequestBody.
@@ -11315,6 +11500,31 @@ func marshalLfxv2campaignservicebriefsMetaAdSetToMetaAdSetResponseBody(v *lfxv2c
 		Recorded:           v.Recorded,
 		DeliberatelyPaused: v.DeliberatelyPaused,
 	}
+	if v.Issues != nil {
+		res.Issues = make([]*MetaDeliveryIssueResponseBody, len(v.Issues))
+		for i, val := range v.Issues {
+			if val == nil {
+				res.Issues[i] = nil
+				continue
+			}
+			res.Issues[i] = marshalLfxv2campaignservicebriefsMetaDeliveryIssueToMetaDeliveryIssueResponseBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsMetaDeliveryIssueToMetaDeliveryIssueResponseBody
+// builds a value of type *MetaDeliveryIssueResponseBody from a value of type
+// *lfxv2campaignservicebriefs.MetaDeliveryIssue.
+func marshalLfxv2campaignservicebriefsMetaDeliveryIssueToMetaDeliveryIssueResponseBody(v *lfxv2campaignservicebriefs.MetaDeliveryIssue) *MetaDeliveryIssueResponseBody {
+	res := &MetaDeliveryIssueResponseBody{
+		ErrorCode:    v.ErrorCode,
+		ErrorSummary: v.ErrorSummary,
+		ErrorMessage: v.ErrorMessage,
+		ErrorType:    v.ErrorType,
+		Level:        v.Level,
+	}
 
 	return res
 }
@@ -11324,18 +11534,54 @@ func marshalLfxv2campaignservicebriefsMetaAdSetToMetaAdSetResponseBody(v *lfxv2c
 // *lfxv2campaignservicebriefs.MetaAd.
 func marshalLfxv2campaignservicebriefsMetaAdToMetaAdResponseBody(v *lfxv2campaignservicebriefs.MetaAd) *MetaAdResponseBody {
 	res := &MetaAdResponseBody{
-		ID:                 v.ID,
-		Listed:             v.Listed,
-		Name:               v.Name,
-		Status:             v.Status,
-		EffectiveStatus:    v.EffectiveStatus,
-		CreativeID:         v.CreativeID,
-		CreativeName:       v.CreativeName,
-		Impressions:        v.Impressions,
-		Clicks:             v.Clicks,
-		CostMicros:         v.CostMicros,
-		Ctr:                v.Ctr,
-		DeliberatelyPaused: v.DeliberatelyPaused,
+		ID:                    v.ID,
+		Listed:                v.Listed,
+		Name:                  v.Name,
+		Status:                v.Status,
+		EffectiveStatus:       v.EffectiveStatus,
+		CreativeID:            v.CreativeID,
+		CreativeName:          v.CreativeName,
+		Impressions:           v.Impressions,
+		Clicks:                v.Clicks,
+		CostMicros:            v.CostMicros,
+		Ctr:                   v.Ctr,
+		DeliberatelyPaused:    v.DeliberatelyPaused,
+		QualityRanking:        v.QualityRanking,
+		EngagementRateRanking: v.EngagementRateRanking,
+		ConversionRateRanking: v.ConversionRateRanking,
+	}
+	if v.ReviewReasons != nil {
+		res.ReviewReasons = make([]*MetaAdReviewReasonResponseBody, len(v.ReviewReasons))
+		for i, val := range v.ReviewReasons {
+			if val == nil {
+				res.ReviewReasons[i] = nil
+				continue
+			}
+			res.ReviewReasons[i] = marshalLfxv2campaignservicebriefsMetaAdReviewReasonToMetaAdReviewReasonResponseBody(val)
+		}
+	}
+	if v.Issues != nil {
+		res.Issues = make([]*MetaDeliveryIssueResponseBody, len(v.Issues))
+		for i, val := range v.Issues {
+			if val == nil {
+				res.Issues[i] = nil
+				continue
+			}
+			res.Issues[i] = marshalLfxv2campaignservicebriefsMetaDeliveryIssueToMetaDeliveryIssueResponseBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsMetaAdReviewReasonToMetaAdReviewReasonResponseBody
+// builds a value of type *MetaAdReviewReasonResponseBody from a value of type
+// *lfxv2campaignservicebriefs.MetaAdReviewReason.
+func marshalLfxv2campaignservicebriefsMetaAdReviewReasonToMetaAdReviewReasonResponseBody(v *lfxv2campaignservicebriefs.MetaAdReviewReason) *MetaAdReviewReasonResponseBody {
+	res := &MetaAdReviewReasonResponseBody{
+		Scope:       v.Scope,
+		Key:         v.Key,
+		Description: v.Description,
 	}
 
 	return res
@@ -11814,6 +12060,24 @@ func marshalLfxv2campaignservicebriefsEmailConfigurationToEmailConfigurationResp
 		}
 	} else {
 		res.Summary = []string{}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsCreativePerformanceRowToCreativePerformanceRowResponseBody
+// builds a value of type *CreativePerformanceRowResponseBody from a value of
+// type *lfxv2campaignservicebriefs.CreativePerformanceRow.
+func marshalLfxv2campaignservicebriefsCreativePerformanceRowToCreativePerformanceRowResponseBody(v *lfxv2campaignservicebriefs.CreativePerformanceRow) *CreativePerformanceRowResponseBody {
+	res := &CreativePerformanceRowResponseBody{
+		CreativeID:    v.CreativeID,
+		Impressions:   v.Impressions,
+		Clicks:        v.Clicks,
+		Ctr:           v.Ctr,
+		Spend:         v.Spend,
+		Conversions:   v.Conversions,
+		Leads:         v.Leads,
+		LeadFormOpens: v.LeadFormOpens,
 	}
 
 	return res

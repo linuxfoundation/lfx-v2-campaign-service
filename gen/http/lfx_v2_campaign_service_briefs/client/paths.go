@@ -288,3 +288,8 @@ func ApproveEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, b
 func StageEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, briefID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/email-config/stage", projectID, briefID)
 }
+
+// GetCampaignCreativePerformanceLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-creative-performance HTTP endpoint.
+func GetCampaignCreativePerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/creative-performance", projectID, briefID, campaignID)
+}

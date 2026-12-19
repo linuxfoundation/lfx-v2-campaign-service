@@ -43,7 +43,7 @@ const (
 // adSetListFields is the field set the listing asks for. campaign_id and account_id are not
 // displayed: they are the per-row proof that the edge answered about THIS campaign in THIS
 // account, which the caller checks.
-const adSetListFields = "id,name,status,effective_status,daily_budget,lifetime_budget,bid_strategy,campaign_id,account_id"
+const adSetListFields = "id,name,status,effective_status,issues_info,daily_budget,lifetime_budget,bid_strategy,campaign_id,account_id"
 
 // adSetStateFields is the field set the pre-write read asks for.
 const adSetStateFields = "id,campaign_id,account_id,status"
@@ -93,6 +93,9 @@ type AdSetSummary struct {
 	// CostMicros is spend in micros of the account currency (CampaignAdSets.Currency).
 	CostMicros int64
 	Ctr        float64
+	// Issues is the ad set's issues_info (Meta brief E4): what Meta says keeps it from
+	// delivering. nil when Meta reported none or an unreadable shape (ad_review.go).
+	Issues []DeliveryIssue
 }
 
 // CampaignAdSets is the ad-set read for one campaign.
@@ -121,6 +124,8 @@ type adSetListWire struct {
 	BidStrategy     *string `json:"bid_strategy"`
 	CampaignID      *string `json:"campaign_id"`
 	AccountID       *string `json:"account_id"`
+	// Raw: a malformed value drops the issues, never the ad set.
+	IssuesInfo json.RawMessage `json:"issues_info"`
 }
 
 // adSetInsightsWire is one level=adset Insights row. The counters are RAW so an ABSENT counter
@@ -246,6 +251,65 @@ func (c *Client) getChecked(ctx context.Context, path string) (json.RawMessage, 
 	return raw, nil
 }
 
+// getCheckedFeedback is getChecked for a read whose rows carry ad_review_feedback (#919). That
+// object is a map keyed by Meta's free-text review reasons, decoded into Go maps that key exactly,
+// so `{"Alcohol":"…","alcohol":"…"}` there is two reasons, not an ambiguity. Duplicate keys are
+// therefore compared exactly across the whole body, and under the decoder's case fold everywhere
+// OUTSIDE that object, where rows decode into structs. A repeated reason key, or a row field
+// repeated in any letter case, is still refused.
+func (c *Client) getCheckedFeedback(ctx context.Context, path string) (json.RawMessage, error) {
+	var raw json.RawMessage
+	if err := c.doRequest(ctx, http.MethodGet, path, nil, &raw); err != nil {
+		return nil, err
+	}
+	if err := identityjson.CheckExactKeys(raw); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: err}
+	}
+	// UseNumber, so a number past float64 (`1e400`) does not fail this decode; any other failure
+	// refuses the read rather than skipping the case-folded check.
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var doc any
+	if err := dec.Decode(&doc); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: fmt.Errorf("decode the body to check its keys: %w", err)}
+	}
+	if err := foldedKeysOutsideFeedback(doc); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: err}
+	}
+	return raw, nil
+}
+
+// foldedKeysOutsideFeedback applies identityjson.FoldedKeyCollision to every object in doc except
+// the contents of an ad_review_feedback value. CheckExactKeys has already refused exact
+// duplicates, so decoding into map[string]any loses no key.
+func foldedKeysOutsideFeedback(doc any) error {
+	switch v := doc.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(v))
+		for k := range v {
+			keys = append(keys, k)
+		}
+		if err := identityjson.FoldedKeyCollision(keys); err != nil {
+			return err
+		}
+		for k, child := range v {
+			if k == "ad_review_feedback" {
+				continue
+			}
+			if err := foldedKeysOutsideFeedback(child); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if err := foldedKeysOutsideFeedback(child); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // decodePage decodes a checked page envelope and requires a present `data` field.
 func decodePage(raw json.RawMessage, path string) (*pagedWire, error) {
 	var page pagedWire
@@ -351,6 +415,7 @@ func decodeListedAdSet(raw json.RawMessage, campaignID, accountID string) (AdSet
 	as := AdSetSummary{
 		ID: *w.ID, Listed: true, Name: w.Name, Status: w.Status,
 		EffectiveStatus: w.EffectiveStatus, BidStrategy: w.BidStrategy,
+		Issues: decodeIssues(w.IssuesInfo),
 	}
 	var bad bool
 	as.DailyMinor = parseOptionalMinorUnits(w.DailyBudget, &bad)

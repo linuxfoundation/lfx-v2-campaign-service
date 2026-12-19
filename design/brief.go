@@ -2302,6 +2302,7 @@ var MetaAdSet = Type("meta-ad-set", func() {
 	Attribute("ctr", Float64, "clicks/impressions, 0 when impressions is 0.", func() { Example(0.0228) })
 	Attribute("recorded", Boolean, "true for the ONE ad set this service created for the campaign (the id the campaign row recorded at dispatch). Always false on an adopted campaign, which records no ad set.", func() { Example(true) })
 	Attribute("deliberately_paused", Boolean, "true when this is the `recorded` ad set and the campaign row holds a DELIBERATE pause of it made through toggle-meta-ad-set-status: resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad set PAUSED, and only resuming it through toggle-meta-ad-set-status clears this. It is this service's record, not Meta's — `status` is what Meta reports. After a pause whose outcome was UNCONFIRMED it is normally true (unknown is treated as paused), but this is NOT guaranteed: when that 503 said the pause's record could not be confirmed, or that the write lock was lost, it may be false — re-read it, and if it is false pause the ad set again before resuming the campaign; never assume it from the 503 alone. Always false on an adopted campaign.", func() { Example(false) })
+	Attribute("issues", ArrayOf(MetaDeliveryIssue), "Meta brief E4: the ad set's issues_info, what Meta says keeps it from delivering, in Meta's order, at most 10. Absent when Meta reported none.")
 	Required("id", "listed", "impressions", "clicks", "cost_micros", "ctr", "recorded", "deliberately_paused")
 })
 
@@ -2334,6 +2335,26 @@ var MetaAdSets = Type("meta-ad-sets", func() {
 	})
 })
 
+// MetaDeliveryIssue is one issues_info entry of a Meta ad or ad set (Meta brief E4).
+var MetaDeliveryIssue = Type("meta-delivery-issue", func() {
+	Attribute("error_code", Int64, "issues_info error_code. Absent when Meta sent none.", func() { Example(1815869) })
+	Attribute("error_summary", String, "issues_info error_summary: Meta's short text, bounded to 1000 bytes, control characters removed. Absent when empty.", func() { Example("Ad account payment issue") })
+	Attribute("error_message", String, "issues_info error_message: Meta's longer text, on the same terms as error_summary.", func() { Example("Your ads are not running because of a payment issue.") })
+	Attribute("error_type", String, "issues_info error_type: HARD_ERROR (the ad or ad set cannot deliver) or SOFT_ERROR (delivery is limited). Absent when not an enum token.", func() { Example("HARD_ERROR") })
+	Attribute("level", String, "issues_info level: where the issue sits (ad, ad set or campaign), as Meta sent it. Absent when not reported.", func() { Example("AD") })
+})
+
+// MetaAdReviewReason is one ad_review_feedback entry of a Meta ad (Meta brief E4).
+var MetaAdReviewReason = Type("meta-ad-review-reason", func() {
+	Attribute("scope", String, "global for ad_review_feedback.global, or the placement_specific field the reason applies to (e.g. instagram).", func() { Example("global") })
+	Attribute("key", String, "Meta's reason key, verbatim (free text, bounded to 200 bytes).", func() { Example("Unacceptable business practices") })
+	Attribute("description", String, "Meta's description of the reason (free text, bounded to 1000 bytes). Absent when Meta sent none.", func() { Example("Ads must not promote products or services that are deceptive.") })
+	Required("scope", "key")
+})
+
+// metaRankingDoc is the shared description tail of the three Meta ad rankings (Meta brief E5).
+const metaRankingDoc = " over the window, verbatim from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it has enough impressions; the value is passed on as Meta sends it, so a renderer must accept an unknown value. Absent when Meta reported none or the value is not an enum token."
+
 // MetaAd is one ad under a Meta ad set, read live (decision D7 first step). Never persisted.
 var MetaAd = Type("meta-ad", func() {
 	Attribute("id", String, "The Meta ad id", func() { Example("120210000000000999") })
@@ -2348,6 +2369,11 @@ var MetaAd = Type("meta-ad", func() {
 	Attribute("cost_micros", Int64, "Spend over the window in micro-units of `currency`.", func() { Example(6170000) })
 	Attribute("ctr", Float64, "clicks/impressions, 0 when impressions is 0.", func() { Example(0.0228) })
 	Attribute("deliberately_paused", Boolean, "true when this is an ad of the campaign's recorded ad set and the campaign row holds a DELIBERATE pause of it made through toggle-meta-ad-status (#550): resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad PAUSED, and only resuming it through toggle-meta-ad-status clears this. It is this service's record, not Meta's — `status` is what Meta reports. The same caveats as list-meta-ad-sets `deliberately_paused` apply after an UNCONFIRMED 503.", func() { Example(false) })
+	Attribute("review_reasons", ArrayOf(MetaAdReviewReason), "Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it (global first, then per placement, each by key), at most 10. Absent when Meta reported none.")
+	Attribute("issues", ArrayOf(MetaDeliveryIssue), "Meta brief E4: the ad's issues_info, what Meta says keeps it from delivering, in Meta's order, at most 10. Absent when Meta reported none.")
+	Attribute("quality_ranking", String, "Meta brief E5: the ad's quality ranking"+metaRankingDoc, func() { Example("ABOVE_AVERAGE") })
+	Attribute("engagement_rate_ranking", String, "Meta brief E5: the ad's engagement rate ranking"+metaRankingDoc, func() { Example("AVERAGE") })
+	Attribute("conversion_rate_ranking", String, "Meta brief E5: the ad's conversion rate ranking"+metaRankingDoc, func() { Example("BELOW_AVERAGE_35") })
 	Required("id", "listed", "impressions", "clicks", "cost_micros", "ctr", "deliberately_paused")
 })
 
@@ -4828,6 +4854,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	// The natural-language email configuration's methods (get, resolve, validate, approve and stage).
 	// Same reason as wizardMethods: one Service block per name, so a helper call.
 	emailConfigMethods()
+
+	// The per-creative performance read (#917). Same reason: a helper call keeps its contract in
+	// its own file.
+	creativePerformanceMethod()
 })
 
 // ─── shared DSL helpers for briefs ───

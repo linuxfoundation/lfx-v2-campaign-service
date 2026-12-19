@@ -26,8 +26,10 @@ import (
 // The internal/service/rules layer computes pacing/action items from these raw fields.
 //
 // The BFF's per-creative metrics breakdown (a pivot=CREATIVE analytics read per campaign) is not
-// ported. Its one use in the rules, the HIGH "No ad creatives" item, needs only whether an ACTIVE
-// campaign holds any creative, which FillCreativeCounts reads into CreativeCount (#693).
+// part of this read. Its one use in the rules, the HIGH "No ad creatives" item, needs only whether
+// an ACTIVE campaign holds any creative, which FillCreativeCounts reads into CreativeCount (#693);
+// the breakdown itself is read on demand, one campaign at a time, by CampaignCreativePerformance
+// (#917).
 type AccountCampaignRow struct {
 	CampaignID  string
 	Name        string
@@ -538,7 +540,7 @@ func (c *Client) fetchAccountCampaignAnalytics(ctx context.Context, accountID st
 		"&timeGranularity=ALL" +
 		"&dateRange=(start:" + restLiDate(start) + ",end:" + restLiDate(end) + ")" +
 		"&accounts=List(" + url.QueryEscape(accountURN) + ")" +
-		"&fields=impressions,clicks,costInLocalCurrency,externalWebsiteConversions,oneClickLeads,oneClickLeadFormOpens,pivotValues"
+		"&fields=" + monitorAnalyticsFields
 
 	// AdAnalyticsElement/AdAnalyticsResponse (decoded by doAdAnalyticsAttempt) carry no
 	// pivotValue field — they were built for the single-campaign path, which filters by a
@@ -549,50 +551,55 @@ func (c *Client) fetchAccountCampaignAnalytics(ctx context.Context, accountID st
 	return c.fetchAccountCampaignAnalyticsRaw(ctx, u.String())
 }
 
+// monitorAnalyticsFields is the Ad Analytics field set the monitor's reads project: the
+// account-wide pivot=CAMPAIGN read and the per-campaign pivot=CREATIVE read (#917) ask for the
+// same metrics, so a creative's row and its campaign's row measure the same things.
+const monitorAnalyticsFields = "impressions,clicks,costInLocalCurrency,externalWebsiteConversions,oneClickLeads,oneClickLeadFormOpens,pivotValues"
+
 // fetchAccountCampaignAnalyticsRaw performs the actual GET + decode, keeping
 // fetchAccountCampaignAnalytics's doc comment describing the query in one place while this
 // function owns the pivotValue-aware response shape doAdAnalyticsAttempt cannot decode.
+//
+// The GET is getAdAnalyticsRaw, the single-attempt read the audience read shares: redacted
+// transport errors, the +1 size sentinel (a body at exactly maxResponseBytes+1 is rejected, not
+// decoded from its truncated prefix), 401 classification through expiredCredentialsError, and
+// no upstream body kept on a non-2xx apiError.
 func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL string) (map[string]monitorMetricsRow, error) {
-	attemptCtx, cancel, token, err := c.authorizedAttempt(ctx)
+	body, err := c.getAdAnalyticsRaw(ctx, rawURL)
 	if err != nil {
-		cancel()
 		return nil, err
 	}
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, rawURL, nil)
+	rows, err := decodeAnalyticsPivotRows(body, "account monitor analytics")
 	if err != nil {
-		return nil, fmt.Errorf("new request: %w", err)
+		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("LinkedIn-Version", c.apiVersion)
-	req.Header.Set("X-RestLi-Protocol-Version", "2.0.0")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: redactHTTPDoError(err)}
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
-	if err != nil {
-		return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: redactBodyReadError(err)}
-	}
-	// A body at exactly maxResponseBytes+1 must be REJECTED, not decoded from its first
-	// maxResponseBytes bytes: io.LimitReader returns EOF (not an error) at the cap, so an
-	// oversized response whose truncated prefix happens to be valid JSON would otherwise be
-	// silently accepted as a complete read (client.go:1128, metrics.go:626, token.go:412 all
-	// apply this same check).
-	if int64(len(body)) > maxResponseBytes {
-		return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("response exceeds %d bytes", maxResponseBytes)}
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		if ce := c.expiredCredentialsError(resp.StatusCode, string(body), http.MethodGet); ce != nil {
-			return nil, ce
+	out := make(map[string]monitorMetricsRow, len(rows))
+	for _, r := range rows {
+		id := trailingID(r.PivotValue)
+		if id == "" {
+			return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode account monitor analytics: pivotValues did not resolve to a campaign id")}
 		}
-		return nil, &apiError{StatusCode: resp.StatusCode, Method: "GET", Path: "adAnalytics"}
+		out[id] = r.monitorMetricsRow
 	}
+	return out, nil
+}
 
+// analyticsPivotRow is one decoded element of a monitor analytics read: its first pivot value,
+// verbatim, and its metrics.
+type analyticsPivotRow struct {
+	PivotValue string
+	// PivotValueCount is how many values the element's pivotValues held; a single-pivot read
+	// expects exactly one.
+	PivotValueCount int
+	// CostNull records an explicit `"costInLocalCurrency":null`, which the monitor reads as no
+	// spend like an omitted one, and a caller that must tell them apart can refuse.
+	CostNull bool
+	monitorMetricsRow
+}
+
+// decodeAnalyticsPivotRows decodes a monitor analytics response projected with
+// monitorAnalyticsFields, in LinkedIn's order. label names the read in its errors.
+func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, error) {
 	var parsed struct {
 		// Elements is a pointer so `{}`, `"elements":null`, and a missing field are all
 		// distinguishable from a genuine empty array — a value-typed slice decodes all three
@@ -601,7 +608,7 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 		// instead of "the analytics read failed" (round-24 review).
 		Elements *[]struct {
 			// PivotValues is projected by name in this read's `fields`: at 202611 LinkedIn returns
-			// only projected fields (see the RawQuery comment above). Only the legacy SINGULAR
+			// only projected fields (see fetchAccountCampaignAnalytics). Only the legacy SINGULAR
 			// `pivotValue` is unprojectable.
 			PivotValues []string `json:"pivotValues"`
 			Impressions int64    `json:"impressions"`
@@ -609,8 +616,9 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 			// CostInLocalCurrency is spend in the ad account's own currency — the currency its
 			// budgets are in — not costInUsd, which would compare USD spend with a non-USD
 			// account's budgets.
-			CostInLocalCurrency *string `json:"costInLocalCurrency"`
-			Conversions         *int64  `json:"externalWebsiteConversions"`
+			// Raw, so an explicit null can be told from an omitted field (analyticsPivotRow.CostNull).
+			CostInLocalCurrency json.RawMessage `json:"costInLocalCurrency"`
+			Conversions         *int64          `json:"externalWebsiteConversions"`
 			// Leads / LeadFormOpens are lead gen form submissions and opens (#820), both typed
 			// `long` in the Ads Reporting schema and projected by name above.
 			Leads         *int64 `json:"oneClickLeads"`
@@ -618,28 +626,30 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 		} `json:"elements"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
-		return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode account monitor analytics: malformed JSON (%d bytes)", len(body))}
+		return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode %s: malformed JSON (%d bytes)", label, len(body))}
 	}
 	if parsed.Elements == nil {
-		return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode account monitor analytics: response has no elements field")}
+		return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode %s: response has no elements field", label)}
 	}
-	out := make(map[string]monitorMetricsRow, len(*parsed.Elements))
+	out := make([]analyticsPivotRow, 0, len(*parsed.Elements))
 	for _, el := range *parsed.Elements {
-		// A row with no pivot value, or one that doesn't resolve to a campaign id, cannot be
-		// attributed to any campaign — there is no id to key `FetchFailed` on, unlike the
-		// costInLocalCurrency case below. Silently dropping it would let ListAccountCampaigns read the
-		// row's real campaign as a legitimate zero-activity omission (round-31 review), so the
-		// whole read is rejected instead.
+		// A row with no pivot value cannot be attributed to any campaign or creative — there is
+		// no id to key `FetchFailed` on, unlike the costInLocalCurrency case below. Silently
+		// dropping it would let the caller read the row's real owner as a legitimate
+		// zero-activity omission (round-31 review), so the whole read is rejected instead.
 		if len(el.PivotValues) == 0 {
-			return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode account monitor analytics: element has no pivotValues")}
-		}
-		id := trailingID(el.PivotValues[0])
-		if id == "" {
-			return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode account monitor analytics: pivotValues did not resolve to a campaign id")}
+			return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode %s: element has no pivotValues", label)}
 		}
 		row := monitorMetricsRow{Impressions: el.Impressions, Clicks: el.Clicks}
-		if el.CostInLocalCurrency != nil {
-			if micros, err := decimalCostToMicros(*el.CostInLocalCurrency); err == nil {
+		costNull := bytes.Equal(bytes.TrimSpace(el.CostInLocalCurrency), []byte("null"))
+		if len(el.CostInLocalCurrency) > 0 && !costNull {
+			// A value that is not a JSON string fails the whole read as malformed, as the typed
+			// *string field this replaced did.
+			var cost string
+			if err := json.Unmarshal(el.CostInLocalCurrency, &cost); err != nil {
+				return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode %s: malformed JSON (%d bytes)", label, len(body))}
+			}
+			if micros, err := decimalCostToMicros(cost); err == nil {
 				row.Spend = float64(micros) / 1_000_000
 			} else {
 				// A non-empty, unparseable costInLocalCurrency is an upstream-data failure, not a
@@ -655,7 +665,7 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 		}
 		row.Leads = nonNegativeCount(el.Leads)
 		row.LeadFormOpens = nonNegativeCount(el.LeadFormOpens)
-		out[id] = row
+		out = append(out, analyticsPivotRow{PivotValue: el.PivotValues[0], PivotValueCount: len(el.PivotValues), CostNull: costNull, monitorMetricsRow: row})
 	}
 	return out, nil
 }

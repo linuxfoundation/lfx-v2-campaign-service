@@ -1305,6 +1305,14 @@ failed": `google-ads: <fields> is disabled on this deployment (<FLAG> is not "tr
 <fields>; or ask an operator to set <FLAG> to "true"`. The two remedies are split by `;`
 because a Display refusal joins several fields with `, `.
 
+`GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (G13, #918, `googleAdsFrequencyCapEnabled`) gates
+`googleAdsConfig.frequencyCap` the same way: any `frequencyCap` object at all, `{}` included and
+on any channel, is refused through `googleAdsInputDisabled` before the budget unless the value is
+exactly `"true"`. With it on the cap is mapped to `googleads.CampaignInput.FrequencyCap`
+verbatim; the channel, range and unit refusals are the client's `validateFrequencyCap`. It names
+no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
+`TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
+
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
 meets this brief's own stuck campaign add the missing responsive display ad to the existing ad
@@ -1337,7 +1345,13 @@ other three, the gate is a per-deployment opt-in. `searchAssets` is not gated: i
 are the caller's own content, created as new assets. `TestGoogleAds_SharedNegativeListsGate`
 and `TestGoogleAds_SharedNegativeListsGateLeavesSearchAssetsAlone` pin both halves.
 
-The account each of these four flags' inputs is checked against is shared by every foundation,
+`GOOGLE_ADS_COUNTDOWN_ENABLED` gates `headlineCountdown` (G12, #916; `googleAdsCountdownEnabled`):
+unless it is exactly `"true"`, `Dispatch` refuses any `headlineCountdown` object, `{}` included and
+on any channel, right after the shared-list gate, through `googleAdsInputDisabled`. It names no
+account resource; it keeps an unprobed request shape off the shared account.
+`TestGoogleAds_CountdownGate` and `TestGoogleAds_CountdownReachesTheAPI` pin both halves.
+
+The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the
 path project for every field the four gates detect, plus Search's `audienceSegments` and `conversionActions`

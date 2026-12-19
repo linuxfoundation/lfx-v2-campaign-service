@@ -88,6 +88,10 @@ func (d *MetaDispatcher) ReadMetaAds(ctx context.Context, projectID string, plat
 			CreativeID: a.CreativeID, CreativeName: a.CreativeName,
 			Impressions: a.Impressions, Clicks: a.Clicks, CostMicros: a.CostMicros, Ctr: a.Ctr,
 			DeliberatelyPaused: recordedAdSet && model.MetaAdHeldPaused(campaign.Result, a.ID),
+			ReviewReasons:      metaAdReviewReasons(a.ReviewReasons),
+			Issues:             metaDeliveryIssues(a.Issues),
+			QualityRanking:     a.QualityRanking, EngagementRateRanking: a.EngagementRateRanking,
+			ConversionRateRanking: a.ConversionRateRanking,
 		})
 	}
 	return out, nil

@@ -2243,6 +2243,35 @@ type StageEmailConfigurationResponseBody struct {
 	Note *string `form:"note,omitempty" json:"note,omitempty" xml:"note,omitempty"`
 }
 
+// GetCampaignCreativePerformanceResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body.
+type GetCampaignCreativePerformanceResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The trailing days read, as requested
+	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
+	// First UTC day of the window, inclusive
+	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
+	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
+	// account. ABSENT when it could not be read; a failed currency read never
+	// fails the creatives.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// Every creative LinkedIn reported activity for in the window, by spend then
+	// impressions (both descending), then creative id. A creative that did not
+	// deliver in the window is ABSENT (LinkedIn omits it), so match rows to the
+	// campaign's creatives by creative_id and read a missing one as no delivery.
+	Creatives []*CreativePerformanceRowResponseBody `form:"creatives,omitempty" json:"creatives,omitempty" xml:"creatives,omitempty"`
+}
+
 // CreateBriefBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "create-brief" endpoint HTTP
 // response body for the "BadRequest" error.
@@ -7051,6 +7080,81 @@ type StageEmailConfigurationUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignCreativePerformanceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignCreativePerformanceBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignCreativePerformanceConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignCreativePerformanceConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignCreativePerformanceServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-creative-performance" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type GetCampaignCreativePerformanceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignCreativePerformanceInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-creative-performance" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignCreativePerformanceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignCreativePerformanceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignCreativePerformanceNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignCreativePerformancePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignCreativePerformancePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignCreativePerformanceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignCreativePerformanceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // CreativeAssetResponseBody is used to define fields on response body types.
 type CreativeAssetResponseBody struct {
 	// Creative asset UUID
@@ -7712,6 +7816,28 @@ type MetaAdSetResponseBody struct {
 	// campaign; never assume it from the 503 alone. Always false on an adopted
 	// campaign.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+	// Meta brief E4: the ad set's issues_info, what Meta says keeps it from
+	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
+	Issues []*MetaDeliveryIssueResponseBody `form:"issues,omitempty" json:"issues,omitempty" xml:"issues,omitempty"`
+}
+
+// MetaDeliveryIssueResponseBody is used to define fields on response body
+// types.
+type MetaDeliveryIssueResponseBody struct {
+	// issues_info error_code. Absent when Meta sent none.
+	ErrorCode *int64 `form:"error_code,omitempty" json:"error_code,omitempty" xml:"error_code,omitempty"`
+	// issues_info error_summary: Meta's short text, bounded to 1000 bytes, control
+	// characters removed. Absent when empty.
+	ErrorSummary *string `form:"error_summary,omitempty" json:"error_summary,omitempty" xml:"error_summary,omitempty"`
+	// issues_info error_message: Meta's longer text, on the same terms as
+	// error_summary.
+	ErrorMessage *string `form:"error_message,omitempty" json:"error_message,omitempty" xml:"error_message,omitempty"`
+	// issues_info error_type: HARD_ERROR (the ad or ad set cannot deliver) or
+	// SOFT_ERROR (delivery is limited). Absent when not an enum token.
+	ErrorType *string `form:"error_type,omitempty" json:"error_type,omitempty" xml:"error_type,omitempty"`
+	// issues_info level: where the issue sits (ad, ad set or campaign), as Meta
+	// sent it. Absent when not reported.
+	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
 }
 
 // MetaAdResponseBody is used to define fields on response body types.
@@ -7752,6 +7878,47 @@ type MetaAdResponseBody struct {
 	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
 	// UNCONFIRMED 503.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
+	// (global first, then per placement, each by key), at most 10. Absent when
+	// Meta reported none.
+	ReviewReasons []*MetaAdReviewReasonResponseBody `form:"review_reasons,omitempty" json:"review_reasons,omitempty" xml:"review_reasons,omitempty"`
+	// Meta brief E4: the ad's issues_info, what Meta says keeps it from
+	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
+	Issues []*MetaDeliveryIssueResponseBody `form:"issues,omitempty" json:"issues,omitempty" xml:"issues,omitempty"`
+	// Meta brief E5: the ad's quality ranking over the window, verbatim from
+	// Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, BELOW_AVERAGE_20,
+	// BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it has enough
+	// impressions; the value is passed on as Meta sends it, so a renderer must
+	// accept an unknown value. Absent when Meta reported none or the value is not
+	// an enum token.
+	QualityRanking *string `form:"quality_ranking,omitempty" json:"quality_ranking,omitempty" xml:"quality_ranking,omitempty"`
+	// Meta brief E5: the ad's engagement rate ranking over the window, verbatim
+	// from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35,
+	// BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it
+	// has enough impressions; the value is passed on as Meta sends it, so a
+	// renderer must accept an unknown value. Absent when Meta reported none or the
+	// value is not an enum token.
+	EngagementRateRanking *string `form:"engagement_rate_ranking,omitempty" json:"engagement_rate_ranking,omitempty" xml:"engagement_rate_ranking,omitempty"`
+	// Meta brief E5: the ad's conversion rate ranking over the window, verbatim
+	// from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35,
+	// BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it
+	// has enough impressions; the value is passed on as Meta sends it, so a
+	// renderer must accept an unknown value. Absent when Meta reported none or the
+	// value is not an enum token.
+	ConversionRateRanking *string `form:"conversion_rate_ranking,omitempty" json:"conversion_rate_ranking,omitempty" xml:"conversion_rate_ranking,omitempty"`
+}
+
+// MetaAdReviewReasonResponseBody is used to define fields on response body
+// types.
+type MetaAdReviewReasonResponseBody struct {
+	// global for ad_review_feedback.global, or the placement_specific field the
+	// reason applies to (e.g. instagram).
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty" xml:"scope,omitempty"`
+	// Meta's reason key, verbatim (free text, bounded to 200 bytes).
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Meta's description of the reason (free text, bounded to 1000 bytes). Absent
+	// when Meta sent none.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
 // RedditCampaignEntityResponseBody is used to define fields on response body
@@ -8098,6 +8265,35 @@ type EmailConfigurationResponseBody struct {
 	ApprovedBy *string `form:"approved_by,omitempty" json:"approved_by,omitempty" xml:"approved_by,omitempty"`
 	// Campaign-creation job that staged the draft
 	StagedJobID *string `form:"staged_job_id,omitempty" json:"staged_job_id,omitempty" xml:"staged_job_id,omitempty"`
+}
+
+// CreativePerformanceRowResponseBody is used to define fields on response body
+// types.
+type CreativePerformanceRowResponseBody struct {
+	// LinkedIn's numeric creative id, the tail of urn:li:sponsoredCreative:<id> —
+	// the id the account monitor's creative_review.creatives name.
+	CreativeID *string `form:"creative_id,omitempty" json:"creative_id,omitempty" xml:"creative_id,omitempty"`
+	// Impressions over the window
+	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Clicks over the window (LinkedIn's chargeable clicks)
+	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Click-through rate in percent (clicks / impressions × 100), the account
+	// monitor rows' unit; 0 when impressions is 0
+	Ctr *float64 `form:"ctr,omitempty" json:"ctr,omitempty" xml:"ctr,omitempty"`
+	// Spend over the window in the ad account's own currency (LinkedIn's
+	// costInLocalCurrency, named by `currency`), the account monitor's unit.
+	// ABSENT when LinkedIn's value is an explicit null or would not parse: not
+	// measured, never 0 (an omitted value reads as 0, as on the account monitor).
+	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
+	// LinkedIn's externalWebsiteConversions over the window. ABSENT when LinkedIn
+	// did not report it: not measured, never 0.
+	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// Lead gen form submissions (oneClickLeads). ABSENT when LinkedIn did not
+	// report it.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not
+	// report it.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 }
 
 // BriefInputRequestBody is used to define fields on request body types.
@@ -16169,6 +16365,118 @@ func NewStageEmailConfigurationUnauthorized(body *StageEmailConfigurationUnautho
 	return v
 }
 
+// NewGetCampaignCreativePerformanceCampaignCreativePerformanceOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint result from a HTTP "OK" response.
+func NewGetCampaignCreativePerformanceCampaignCreativePerformanceOK(body *GetCampaignCreativePerformanceResponseBody) *lfxv2campaignservicebriefs.CampaignCreativePerformance {
+	v := &lfxv2campaignservicebriefs.CampaignCreativePerformance{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		Days:               *body.Days,
+		WindowStart:        *body.WindowStart,
+		WindowEnd:          *body.WindowEnd,
+		Currency:           body.Currency,
+		ReadAt:             *body.ReadAt,
+	}
+	v.Creatives = make([]*lfxv2campaignservicebriefs.CreativePerformanceRow, len(body.Creatives))
+	for i, val := range body.Creatives {
+		if val == nil {
+			v.Creatives[i] = nil
+			continue
+		}
+		v.Creatives[i] = unmarshalCreativePerformanceRowResponseBodyToLfxv2campaignservicebriefsCreativePerformanceRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignCreativePerformanceBadRequest builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint BadRequest error.
+func NewGetCampaignCreativePerformanceBadRequest(body *GetCampaignCreativePerformanceBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignCreativePerformanceConflict builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint Conflict error.
+func NewGetCampaignCreativePerformanceConflict(body *GetCampaignCreativePerformanceConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignCreativePerformanceServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint ServiceUnavailable error.
+func NewGetCampaignCreativePerformanceServiceUnavailable(body *GetCampaignCreativePerformanceServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignCreativePerformanceInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint InternalServerError error.
+func NewGetCampaignCreativePerformanceInternalServerError(body *GetCampaignCreativePerformanceInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignCreativePerformanceNotFound builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint NotFound error.
+func NewGetCampaignCreativePerformanceNotFound(body *GetCampaignCreativePerformanceNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignCreativePerformancePayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint PayloadTooLarge error.
+func NewGetCampaignCreativePerformancePayloadTooLarge(body *GetCampaignCreativePerformancePayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignCreativePerformanceUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint Unauthorized error.
+func NewGetCampaignCreativePerformanceUnauthorized(body *GetCampaignCreativePerformanceUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // ValidateCreateBriefResponseBody runs the validations defined on
 // CreateBriefResponseBody
 func ValidateCreateBriefResponseBody(body *CreateBriefResponseBody) (err error) {
@@ -18301,6 +18609,60 @@ func ValidateStageEmailConfigurationResponseBody(body *StageEmailConfigurationRe
 	if body.Configuration != nil {
 		if err2 := validateEmailConfigurationResponseBody(body.Configuration, "body.configuration"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignCreativePerformanceResponseBody runs the validations
+// defined on GetCampaignCreativePerformanceResponseBody
+func ValidateGetCampaignCreativePerformanceResponseBody(body *GetCampaignCreativePerformanceResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.Days == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("days", "body"))
+	}
+	if body.WindowStart == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_start", "body"))
+	}
+	if body.WindowEnd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_end", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Creatives == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creatives", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "linkedin-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"linkedin-ads"}))
+		}
+	}
+	if body.WindowStart != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_start", *body.WindowStart, goa.FormatDate))
+	}
+	if body.WindowEnd != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_end", *body.WindowEnd, goa.FormatDate))
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Creatives {
+		if e != nil {
+			if err2 := validateCreativePerformanceRowResponseBody(e, "body.creatives[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -24089,6 +24451,98 @@ func ValidateStageEmailConfigurationUnauthorizedResponseBody(body *StageEmailCon
 	return
 }
 
+// ValidateGetCampaignCreativePerformanceBadRequestResponseBody runs the
+// validations defined on GetCampaignCreativePerformanceBadRequestResponseBody
+func ValidateGetCampaignCreativePerformanceBadRequestResponseBody(body *GetCampaignCreativePerformanceBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignCreativePerformanceConflictResponseBody runs the
+// validations defined on GetCampaignCreativePerformanceConflictResponseBody
+func ValidateGetCampaignCreativePerformanceConflictResponseBody(body *GetCampaignCreativePerformanceConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignCreativePerformanceServiceUnavailableResponseBody runs
+// the validations defined on
+// GetCampaignCreativePerformanceServiceUnavailableResponseBody
+func ValidateGetCampaignCreativePerformanceServiceUnavailableResponseBody(body *GetCampaignCreativePerformanceServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignCreativePerformanceInternalServerErrorResponseBody runs
+// the validations defined on
+// GetCampaignCreativePerformanceInternalServerErrorResponseBody
+func ValidateGetCampaignCreativePerformanceInternalServerErrorResponseBody(body *GetCampaignCreativePerformanceInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignCreativePerformanceNotFoundResponseBody runs the
+// validations defined on GetCampaignCreativePerformanceNotFoundResponseBody
+func ValidateGetCampaignCreativePerformanceNotFoundResponseBody(body *GetCampaignCreativePerformanceNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignCreativePerformancePayloadTooLargeResponseBody runs the
+// validations defined on
+// GetCampaignCreativePerformancePayloadTooLargeResponseBody
+func ValidateGetCampaignCreativePerformancePayloadTooLargeResponseBody(body *GetCampaignCreativePerformancePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignCreativePerformanceUnauthorizedResponseBody runs the
+// validations defined on GetCampaignCreativePerformanceUnauthorizedResponseBody
+func ValidateGetCampaignCreativePerformanceUnauthorizedResponseBody(body *GetCampaignCreativePerformanceUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateCreativeAssetResponseBody runs the validations defined on
 // creative-asset
 func ValidateCreativeAssetResponseBody(body *CreativeAssetResponseBody) (err error) {
@@ -25289,6 +25743,13 @@ func ValidateMetaAdResponseBody(body *MetaAdResponseBody) (err error) {
 	if body.DeliberatelyPaused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", "body"))
 	}
+	for _, e := range body.ReviewReasons {
+		if e != nil {
+			if err2 := validateMetaAdReviewReasonResponseBody(e, "body.review_reasons[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
@@ -25315,6 +25776,37 @@ func validateMetaAdResponseBody(body *MetaAdResponseBody, path string) (err erro
 	}
 	if body.DeliberatelyPaused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", path))
+	}
+	for _, e := range body.ReviewReasons {
+		if e != nil {
+			if err2 := validateMetaAdReviewReasonResponseBody(e, path+".review_reasons[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateMetaAdReviewReasonResponseBody runs the validations defined on
+// meta-ad-review-reason
+func ValidateMetaAdReviewReasonResponseBody(body *MetaAdReviewReasonResponseBody) (err error) {
+	if body.Scope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scope", "body"))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	return
+}
+
+// validateMetaAdReviewReasonResponseBody checks meta-ad-review-reason and
+// reports errors using the path supplied by its caller
+func validateMetaAdReviewReasonResponseBody(body *MetaAdReviewReasonResponseBody, path string) (err error) {
+	if body.Scope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scope", path))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
 	}
 	return
 }
@@ -26057,6 +26549,48 @@ func validateEmailConfigurationResponseBody(body *EmailConfigurationResponseBody
 	}
 	if body.StagedJobID != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".staged_job_id", *body.StagedJobID, goa.FormatUUID))
+	}
+	return
+}
+
+// ValidateCreativePerformanceRowResponseBody runs the validations defined on
+// creative-performance-row
+func ValidateCreativePerformanceRowResponseBody(body *CreativePerformanceRowResponseBody) (err error) {
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", "body"))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", "body"))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", "body"))
+	}
+	if body.Ctr == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", "body"))
+	}
+	if body.CreativeID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.creative_id", *body.CreativeID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// validateCreativePerformanceRowResponseBody checks creative-performance-row
+// and reports errors using the path supplied by its caller
+func validateCreativePerformanceRowResponseBody(body *CreativePerformanceRowResponseBody, path string) (err error) {
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", path))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", path))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", path))
+	}
+	if body.Ctr == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", path))
+	}
+	if body.CreativeID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".creative_id", *body.CreativeID, "^[1-9][0-9]{0,18}$"))
 	}
 	return
 }
