@@ -10,11 +10,12 @@ const (
 	// RedditEntityReadOK: Reddit was read and reported the entity under the connection's ad
 	// account, this campaign and (for an ad) an ad group the row records it in.
 	RedditEntityReadOK = "read"
-	// RedditEntityReadUnknown: the entity was not read, or the read failed or reported a
-	// configured_status this service does not recognise. Its status is unknown.
+	// RedditEntityReadUnknown: the entity was not read, or the read failed, named no ad account
+	// or reported a configured_status this service does not recognise. Its status is unknown.
 	RedditEntityReadUnknown = "unknown"
-	// RedditEntityReadConflict: Reddit reported the entity under another ad account, another
-	// campaign or (for an ad) another ad group. Nothing Reddit reported about it is returned.
+	// RedditEntityReadConflict: Reddit reported the entity under another ad account, another or
+	// no campaign, or (for an ad) another or no ad group: what its lever refuses with a 409.
+	// Nothing Reddit reported about it is returned.
 	RedditEntityReadConflict = "conflict"
 )
 

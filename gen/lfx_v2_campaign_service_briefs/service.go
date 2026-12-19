@@ -4677,11 +4677,12 @@ type RedditCampaignEntity struct {
 	// read — Reddit was read and reports the entity under the connection's ad
 	// account, this campaign and (for an ad) an ad group the row records it in;
 	// `configured_status` is set. unknown — it was not read (an invalid recorded
-	// id, or the time allowed for the call ran out), the read failed, or Reddit
-	// reported a configured_status this service does not recognise;
-	// `configured_status` is absent. conflict — Reddit reports it under another ad
-	// account, another campaign or (for an ad) another ad group; nothing Reddit
-	// reported is returned and its levers will refuse it with a 409.
+	// id, or the time allowed for the call ran out), the read failed, Reddit named
+	// no ad account for it, or Reddit reported a configured_status this service
+	// does not recognise; `configured_status` is absent. conflict — Reddit reports
+	// it under another ad account, under another or no campaign, or (for an ad)
+	// under another or no ad group; nothing Reddit reported is returned and its
+	// levers will refuse it with a 409.
 	ReadState string
 	// The entity's CONFIGURED status as Reddit reports it (ACTIVE, PAUSED,
 	// ARCHIVED or DELETED), read live. Present only when `read_state` is `read`.

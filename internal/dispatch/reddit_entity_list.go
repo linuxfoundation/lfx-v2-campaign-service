@@ -33,6 +33,9 @@ const (
 	redditListOtherAccount  = "Reddit reports this entity under another ad account than the connection's, so nothing it reported is shown"
 	redditListOtherCampaign = "Reddit reports this entity under another campaign than this one, so nothing it reported is shown"
 	redditListOtherAdGroup  = "Reddit reports this ad under an ad group this campaign does not record it in, so nothing it reported is shown"
+	redditListNoAccount     = "Reddit did not report which ad account this entity is in, so it cannot be confirmed to be the connection's and its status is unknown; read again later"
+	redditListNoCampaign    = "Reddit reports no campaign for this entity, so it cannot be confirmed to be this campaign's and nothing it reported is shown"
+	redditListNoAdGroup     = "Reddit reports no ad group for this ad, so it cannot be confirmed to be in one this campaign records it in and nothing it reported is shown"
 )
 
 // redditListPlan is one recorded entity to read: the entry it will become, and for an ad the ad
@@ -52,17 +55,18 @@ type redditListPlan struct {
 //     is made at all.
 //   - At most maxRedditListedEntities are listed and read; Truncated reports the rest.
 //   - Provenance (verifyRedditAccountMatch) refuses the whole read (ErrCampaignAccountMismatch).
-//   - Each entity is then read on its own: a failed read, a timeout or an unrecognised status is
-//     an "unknown" entry; one Reddit reports under another ad account, campaign or (for an ad)
-//     ad group is a "conflict" entry carrying nothing Reddit reported. One entity never fails the
-//     others.
+//   - Each entity is then read on its own: a failed read, a timeout, a response naming no ad
+//     account or an unrecognised status is an "unknown" entry; one Reddit reports under another
+//     ad account, under another or no campaign, or (for an ad) under another or no ad group is a
+//     "conflict" entry carrying nothing Reddit reported — exactly the cases its lever refuses
+//     with a 409. One entity never fails the others.
 func (d *RedditDispatcher) ListRedditCampaignEntities(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.RedditCampaignEntities, error) {
 	const op = "list reddit campaign entities"
 	if campaign == nil || reddit.ValidateCampaignID(campaign.PlatformCampaignID) != nil {
 		return nil, fmt.Errorf("%s: the campaign's stored platform id is not a valid Reddit campaign id: %w", op, domain.ErrStoredPlatformIDInvalid)
 	}
 	out := &model.RedditCampaignEntities{PlatformCampaignID: campaign.PlatformCampaignID, Entities: []model.RedditEntityListEntry{}}
-	plan := redditListPlanFor(campaign)
+	plan := redditListPlanFor(campaign, maxRedditListedEntities)
 	if len(plan) == 0 {
 		out.ReadAt = time.Now().UTC()
 		out.Reason = redditListNoneRecorded
@@ -89,40 +93,79 @@ func (d *RedditDispatcher) ListRedditCampaignEntities(ctx context.Context, proje
 // followed by the ads the row records in it, then any recorded ad the row lists under no ad group.
 // Each id appears once. An ad the levers would refuse as not recorded (a row recording no ad
 // group) is left out, so every entry is one a lever accepts.
-func redditListPlanFor(campaign *model.Campaign) []redditListPlan {
-	var plan []redditListPlan
-	seenGroups, seenAds := map[string]bool{}, map[string]bool{}
-	entry := func(kind, id, parent, targeting string) model.RedditEntityListEntry {
-		return model.RedditEntityListEntry{ID: id, Kind: kind, ParentAdGroupID: parent, Targeting: targeting,
-			DeliberatelyPaused: model.RedditEntityHeldPaused(campaign.Result, kind, id)}
+//
+// The row is decoded ONCE into its ad groups, its recorded ads, each ad's recorded ad group and
+// its deliberate-pause records; each entity is then planned with map lookups giving the same
+// answers as redditRecordedParents and model.RedditEntityHeldPaused. Planning stops at limit+1
+// entries, enough for the caller to report Truncated, so a malformed row costs no more than that.
+func redditListPlanFor(campaign *model.Campaign, limit int) []redditListPlan {
+	groups := redditAdGroups(campaign)
+	_, recordedAds := redditChildIDs(campaign)
+	isRecordedAd := make(map[string]bool, len(recordedAds))
+	for _, id := range recordedAds {
+		isRecordedAd[id] = true
 	}
-	addAd := func(id string) {
-		if id == "" || seenAds[id] {
-			return
+	// An ad's recorded ad group is the first one whose adIds list it; an ad no ad group lists may
+	// be reported under any recorded ad group.
+	adParent := map[string]string{}
+	allGroups := make([]string, 0, len(groups))
+	for _, g := range groups {
+		allGroups = append(allGroups, g.ID)
+		for _, id := range g.AdIDs {
+			if _, ok := adParent[id]; !ok {
+				adParent[id] = g.ID
+			}
 		}
-		want, ok := redditRecordedParents(campaign, model.RedditEntityAd, id)
-		if !ok {
+	}
+	heldGroups, heldAds := map[string]bool{}, map[string]bool{}
+	for _, id := range model.RedditUserPausedAdGroupIDs(campaign.Result) {
+		heldGroups[id] = true
+	}
+	for _, id := range model.RedditUserPausedAdIDs(campaign.Result) {
+		heldAds[id] = true
+	}
+
+	var plan []redditListPlan
+	full := func() bool { return len(plan) > limit }
+	seenGroups, seenAds := map[string]bool{}, map[string]bool{}
+	addAd := func(id string) {
+		if id == "" || seenAds[id] || !isRecordedAd[id] || len(allGroups) == 0 {
 			return
 		}
 		seenAds[id] = true
-		parent := ""
-		if len(want) == 1 {
-			parent = want[0]
+		want, parent := allGroups, ""
+		if g, ok := adParent[id]; ok {
+			want, parent = []string{g}, g
+		} else if len(allGroups) == 1 {
+			parent = allGroups[0]
 		}
-		plan = append(plan, redditListPlan{entry: entry(model.RedditEntityAd, id, parent, ""), wantGroups: want})
+		plan = append(plan, redditListPlan{
+			entry: model.RedditEntityListEntry{ID: id, Kind: model.RedditEntityAd, ParentAdGroupID: parent,
+				DeliberatelyPaused: heldAds[id]},
+			wantGroups: want,
+		})
 	}
-	for _, g := range redditAdGroups(campaign) {
+	for _, g := range groups {
+		if full() {
+			return plan
+		}
 		if seenGroups[g.ID] {
 			continue
 		}
 		seenGroups[g.ID] = true
-		plan = append(plan, redditListPlan{entry: entry(model.RedditEntityAdGroup, g.ID, "", g.Targeting)})
+		plan = append(plan, redditListPlan{entry: model.RedditEntityListEntry{ID: g.ID, Kind: model.RedditEntityAdGroup,
+			Targeting: g.Targeting, DeliberatelyPaused: heldGroups[g.ID]}})
 		for _, id := range g.AdIDs {
+			if full() {
+				return plan
+			}
 			addAd(id)
 		}
 	}
-	_, ads := redditChildIDs(campaign)
-	for _, id := range ads {
+	for _, id := range recordedAds {
+		if full() {
+			return plan
+		}
 		addAd(id)
 	}
 	return plan
@@ -149,15 +192,28 @@ func readRedditListEntry(ctx context.Context, client *reddit.Client, campaignID 
 	}
 	state, err := readRedditEntityStatus(ctx, client, e.Kind, e.ID)
 	e.Err = err
+	// Each verdict is the one the entity's lever (ToggleRedditEntityStatus) gives the same answer,
+	// so the list never promises what the lever then refuses:
+	//   - another ad account is a 409 there (redditForeignAccount), so a conflict here; NO
+	//     ad_account_id is an ordinary 503 there (the account cannot be confirmed), so unknown here;
+	//   - a campaign_id, or an ad's ad_group_id, that is not this campaign's is a 409 there
+	//     (ErrRedditEntityNotInCampaign) whether it differs or is MISSING, so both are conflicts
+	//     here — a missing one with its own reason, since Reddit named no other campaign or ad group.
 	switch {
-	case err != nil && errors.Is(err, reddit.ErrEntityAccountMismatch):
+	case err != nil && redditForeignAccount(err) != nil:
 		return conflict(redditListOtherAccount)
+	case err != nil && errors.Is(err, reddit.ErrEntityAccountMismatch):
+		return unknown(redditListNoAccount)
 	case err != nil && ctx.Err() != nil:
 		return unknown(redditListOutOfTime)
 	case err != nil:
 		return unknown(redditListReadFailed)
+	case state.CampaignID == "":
+		return conflict(redditListNoCampaign)
 	case state.CampaignID != campaignID:
 		return conflict(redditListOtherCampaign)
+	case e.Kind == model.RedditEntityAd && state.AdGroupID == "":
+		return conflict(redditListNoAdGroup)
 	case e.Kind == model.RedditEntityAd && !slices.Contains(p.wantGroups, state.AdGroupID):
 		return conflict(redditListOtherAdGroup)
 	}

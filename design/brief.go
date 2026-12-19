@@ -2456,7 +2456,7 @@ var RedditCampaignEntity = Type("reddit-campaign-entity", func() {
 		Enum("communities", "keywords")
 		Example("communities")
 	})
-	Attribute("read_state", String, "read — Reddit was read and reports the entity under the connection's ad account, this campaign and (for an ad) an ad group the row records it in; `configured_status` is set. unknown — it was not read (an invalid recorded id, or the time allowed for the call ran out), the read failed, or Reddit reported a configured_status this service does not recognise; `configured_status` is absent. conflict — Reddit reports it under another ad account, another campaign or (for an ad) another ad group; nothing Reddit reported is returned and its levers will refuse it with a 409.", func() {
+	Attribute("read_state", String, "read — Reddit was read and reports the entity under the connection's ad account, this campaign and (for an ad) an ad group the row records it in; `configured_status` is set. unknown — it was not read (an invalid recorded id, or the time allowed for the call ran out), the read failed, Reddit named no ad account for it, or Reddit reported a configured_status this service does not recognise; `configured_status` is absent. conflict — Reddit reports it under another ad account, under another or no campaign, or (for an ad) under another or no ad group; nothing Reddit reported is returned and its levers will refuse it with a 409.", func() {
 		Enum("read", "unknown", "conflict")
 		Example("read")
 	})
@@ -2469,6 +2469,13 @@ var RedditCampaignEntity = Type("reddit-campaign-entity", func() {
 		Example("Reddit could not be read for this entity, so its status is unknown; read again later")
 	})
 	Required("id", "kind", "read_state", "deliberately_paused")
+	// An explicit example, so generated samples never pair `read_state: read` with a `reason`
+	// (or an unknown entry with a `configured_status`): each attribute's own example would.
+	Example(map[string]any{
+		"id": "2054937812345678901", "kind": "ad_group", "name": "KubeCon NA — Communities",
+		"targeting": "communities", "read_state": "read", "configured_status": "ACTIVE",
+		"deliberately_paused": false,
+	})
 })
 
 // RedditCampaignEntities is the result of list-reddit-campaign-entities (cs#911).

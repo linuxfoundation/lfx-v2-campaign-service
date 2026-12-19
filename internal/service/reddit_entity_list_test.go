@@ -141,6 +141,10 @@ func TestListRedditCampaignEntities_SoftFailuresAreRecorded(t *testing.T) {
 			{ID: "ag1", Kind: model.RedditEntityAdGroup, ReadState: model.RedditEntityReadUnknown, Reason: "r", Err: boom},
 			{ID: "ad1", Kind: model.RedditEntityAd, ReadState: model.RedditEntityReadUnknown, Reason: "r", Err: boom},
 		}},
+		{name: "one entity naming no ad account is unknown, so the call is an error", wantOutcome: callOutcomeError, entries: []model.RedditEntityListEntry{
+			{ID: "ag1", Kind: model.RedditEntityAdGroup, ReadState: model.RedditEntityReadUnknown, Reason: "no account", Err: boom},
+			{ID: "ad1", Kind: model.RedditEntityAd, ReadState: model.RedditEntityReadConflict, Reason: "no campaign"},
+		}},
 		{name: "conflicts only", wantOutcome: callOutcomeOK, entries: []model.RedditEntityListEntry{
 			{ID: "ag1", Kind: model.RedditEntityAdGroup, ReadState: model.RedditEntityReadConflict, Reason: "r"},
 		}},
