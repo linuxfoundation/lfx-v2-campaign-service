@@ -150,6 +150,14 @@ func (c *Client) ListAdGroupKeywords(ctx context.Context, campaignID, adGroupID 
 		default:
 			return nil, fmt.Errorf("google-ads: ad group %s keyword row %d reports the match type %q; refusing to trust this response", adGroupID, i, crit.Keyword.MatchType)
 		}
+		// Only ENABLED or PAUSED is a status the add acts on: the dispatcher reads anything but
+		// ENABLED as paused, so an omitted or unknown status would be reported as a definite
+		// FAILED/PAUSED with no proof. REMOVED never matches this query's live criteria either.
+		switch crit.Status {
+		case StatusEnabled, StatusPaused:
+		default:
+			return nil, fmt.Errorf("google-ads: ad group %s keyword row %d reports the status %q; refusing to trust this response", adGroupID, i, crit.Status)
+		}
 		out = append(out, AdGroupKeyword{CriterionID: crit.CriterionID, Text: crit.Keyword.Text, MatchType: crit.Keyword.MatchType, Status: crit.Status})
 	}
 	return out, nil
@@ -193,6 +201,12 @@ func (c *Client) AddAdGroupKeyword(ctx context.Context, adGroupID string, kw Key
 			return "", &unconfirmedKeywordError{msg: fmt.Sprintf("google-ads keyword add UNCONFIRMED (ad group %s; the keyword may exist — read the ad group's keywords before retrying)", adGroupID), err: err}
 		}
 		return "", fmt.Errorf("google-ads keyword add refused (ad group %s; the keyword was not added): %w", adGroupID, err)
+	}
+	// A repeated key (results, resourceName, or a case-folded twin) lets Unmarshal keep whichever
+	// value comes last, so an acknowledgement naming this ad group could be picked out of a
+	// contradictory body. That is not a confirmation (hasDuplicateKeys, campaign_lookup.go).
+	if hasDuplicateKeys(resp) {
+		return "", &unconfirmedKeywordError{msg: fmt.Sprintf("google-ads keyword add UNCONFIRMED (ad group %s; 2xx with a mutate response that repeats a key)", adGroupID)}
 	}
 	var mr mutateResponse
 	if uErr := json.Unmarshal(resp, &mr); uErr != nil || len(mr.Results) != 1 {

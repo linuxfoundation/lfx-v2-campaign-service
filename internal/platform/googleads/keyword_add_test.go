@@ -101,6 +101,16 @@ func TestAddAdGroupKeyword(t *testing.T) {
 	if _, err := other.AddAdGroupKeyword(context.Background(), "654", Keyword{Text: "ebpf", MatchType: MatchTypeExact}); !IsOutcomeUnconfirmed(err) {
 		t.Errorf("an acknowledgement naming another ad group must be UNCONFIRMED, got %v", err)
 	}
+	// A repeated key lets Unmarshal keep the last value, which could name this ad group.
+	for _, body := range []string{
+		`{"results":[{"resourceName":"customers/1234567890/adGroupCriteria/655~21","resourceName":"customers/1234567890/adGroupCriteria/654~21"}]}`,
+		`{"results":[{"resourceName":"customers/1234567890/adGroupCriteria/655~21"}],"Results":[{"resourceName":"customers/1234567890/adGroupCriteria/654~21"}]}`,
+	} {
+		dup, _ := negativeKeywordServers(t, func(string) string { return body })
+		if _, err := dup.AddAdGroupKeyword(context.Background(), "654", Keyword{Text: "ebpf", MatchType: MatchTypeExact}); !IsOutcomeUnconfirmed(err) {
+			t.Errorf("an acknowledgement repeating a key must be UNCONFIRMED, got %v (%s)", err, body)
+		}
+	}
 
 	var na interface{ NotAttempted() bool }
 	if _, err := c.AddAdGroupKeyword(context.Background(), "654", Keyword{Text: "ebpf!", MatchType: MatchTypeExact}); !errors.As(err, &na) || !na.NotAttempted() {

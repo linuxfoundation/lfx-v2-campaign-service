@@ -1123,9 +1123,16 @@ type Service interface {
 	// match_type, cpc_bid?}) instead of `keywords`, and `ad_group_id` naming an ad
 	// group the campaign row records (optional when it records exactly one;
 	// several without one is **409**; one it does not record is **400**). The
-	// campaign must be a live SEARCH campaign (otherwise **409**) and a cpc_bid
-	// needs Manual CPC bidding (otherwise **409**). The create path's keyword
-	// rules apply (1-80 characters, the negative add's characters, a
+	// campaign must be a live SEARCH campaign (otherwise **409**; gone or REMOVED
+	// in Google Ads is **404**) and a cpc_bid needs Manual CPC bidding (otherwise
+	// **409**). Before Google is contacted, a campaign with no platform campaign
+	// id or recorded ad group, one that does not record the customer it was
+	// created under, and one whose project connection now resolves to another
+	// customer are each **409**. The connection is the project's own, or the LF
+	// system one it falls back to: a project connection that cannot be used as
+	// configured (including a stored account id that is not digits only) is
+	// **409**, an unusable LF system connection is **500**. The create path's
+	// keyword rules apply (1-80 characters, the negative add's characters, a
 	// case-insensitive repeat of text and match type dropped, the same keyword
 	// with two bids 400). The ad group's live keywords are read first: one already
 	// there with the same match type is ALREADY_PRESENT with its criterion_id and

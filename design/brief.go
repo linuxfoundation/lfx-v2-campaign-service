@@ -4492,7 +4492,12 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"GOOGLE ADS (G28, #926): send `keyword_entries` ({text, match_type, cpc_bid?}) instead of `keywords`, and " +
 			"`ad_group_id` naming an ad group the campaign row records (optional when it records exactly one; several " +
 			"without one is **409**; one it does not record is **400**). The campaign must be a live SEARCH campaign " +
-			"(otherwise **409**) and a cpc_bid needs Manual CPC bidding (otherwise **409**). The create path's keyword " +
+			"(otherwise **409**; gone or REMOVED in Google Ads is **404**) and a cpc_bid needs Manual CPC bidding (otherwise **409**). " +
+			"Before Google is contacted, a campaign with no platform campaign id or recorded ad group, one that does not " +
+			"record the customer it was created under, and one whose project connection now resolves to another customer " +
+			"are each **409**. The connection is the project's own, or the LF system one it falls back to: a project " +
+			"connection that cannot be used as configured (including a stored account id that is not digits only) is " +
+			"**409**, an unusable LF system connection is **500**. The create path's keyword " +
 			"rules apply (1-80 characters, the negative add's characters, a case-insensitive repeat of text and match " +
 			"type dropped, the same keyword with two bids 400). The ad group's live keywords are read first: one already " +
 			"there with the same match type is ALREADY_PRESENT with its criterion_id and not sent (a cpc_bid sent with it is not " +
@@ -4546,6 +4551,17 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 				Example("158201342877")
 			})
 			Required("project_id", "brief_id", "campaign_id")
+			// One example per platform: the two bodies are exclusive, so a generated example that
+			// combined keywords, keyword_entries and ad_group_id would be refused on every platform.
+			Example("X or Reddit", map[string]any{
+				"project_id": "cncf", "brief_id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "campaign_id": "6f9619ff-8b86-d011-b42d-00c04fc964fe",
+				"keywords": []string{"kubernetes", "cloud native"},
+			})
+			Example("Google Ads", map[string]any{
+				"project_id": "cncf", "brief_id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "campaign_id": "6f9619ff-8b86-d011-b42d-00c04fc964fe",
+				"keyword_entries": []map[string]any{{"text": "kubecon", "match_type": "Exact", "cpc_bid": 1.5}},
+				"ad_group_id":     "158201342877",
+			})
 		})
 		Result(KeywordTargetingAdditions)
 		commonBriefErrors()

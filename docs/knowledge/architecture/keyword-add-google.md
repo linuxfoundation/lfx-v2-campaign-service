@@ -35,8 +35,10 @@ may be added under two match types.
 - **Which ad group.** `ad_group_id` must be one the campaign row records creating
   (`googleAdsCampaignAdGroupIDs`, the bound `apply-keyword-actions` uses); omitted, the campaign's
   only recorded ad group. Several without a name is 409; an unrecorded one 400.
-- **Provenance FAILS CLOSED**, then the account must match the connection.
-- **The campaign is read** (`GetCampaignSettings`): gone is 404; anything but `SEARCH` is 409; a
+- **Provenance FAILS CLOSED**, then the connection's stored customer id must be digits only (a
+  connection defect otherwise, as `UpstreamGone` classifies it), then it must match the account
+  the campaign was created under.
+- **The campaign is read** (`GetCampaignSettings`): gone or `REMOVED` is 404; anything but `SEARCH` is 409; a
   `cpc_bid` under any bidding strategy but `MANUAL_CPC` is 409, because Google would store the
   bid and never use it (the create path's #869 rule).
 - **Already present.** The ad group's live positive keywords are read (`ListAdGroupKeywords`,
@@ -44,7 +46,13 @@ may be added under two match types.
   with `googleAdsNegativeKey` (case-folded, whitespace collapsed), is `ALREADY_PRESENT` with its
   criterion id and not sent: Google refuses a duplicate criterion. A `cpc_bid` sent with it is not
   applied. One there but PAUSED is `FAILED` `PAUSED`: not sent, and not counted as targeted,
-  because it does not serve.
+  because it does not serve. A row whose status is neither `ENABLED` nor `PAUSED` fails the read,
+  so an unknown status is never reported as paused.
+- **The acknowledgement** must name this ad group, and a body that repeats a key
+  (`hasDuplicateKeys`, case-folded as the decoder folds) is `UNCONFIRMED`, never `APPLIED`.
+- **Activation is unchanged.** The added criterion ids are not written to the campaign row, so a
+  Search campaign whose create recorded no keywords still cannot be activated through this
+  service after an add (follow-up issue).
 
 ## One mutate per keyword
 

@@ -116,9 +116,19 @@ func (d *GoogleAdsDispatcher) AddGoogleKeywords(ctx context.Context, projectID s
 		return "", nil, fmt.Errorf("%s: campaign %s does not record which ad account it was created under, so it cannot be resolved against any account: %w",
 			op, campaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
 	}
-	client, err := d.resolveGoogleAdsClient(ctx, projectID, platform, campaign)
+	res, err := d.creds.resolveExisting(ctx, projectID, platform, created)
 	if err != nil {
 		return "", nil, err
+	}
+	client, err := d.cachedGoogleAdsClient(projectID, platform, res)
+	if err != nil {
+		return "", nil, err
+	}
+	// A stored id that is not digits only is a connection defect, not an account mismatch, scoped
+	// to the LF system row when the project fell back to it (as UpstreamGone classifies it).
+	if verr := googleads.ValidateCustomerID(client.CustomerID()); verr != nil {
+		return "", nil, res.systemScoped(fmt.Errorf("%w: %w: stored google ads account id: %w",
+			domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, verr))
 	}
 	if created != client.CustomerID() {
 		return "", nil, fmt.Errorf("%s: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
@@ -129,7 +139,8 @@ func (d *GoogleAdsDispatcher) AddGoogleKeywords(ctx context.Context, projectID s
 	if err != nil {
 		return "", nil, fmt.Errorf("%s: read campaign settings: %w", op, err)
 	}
-	if settings == nil {
+	// GetCampaignSettings reports a REMOVED campaign rather than hiding it; to this add it is gone.
+	if settings == nil || (settings.Status != nil && *settings.Status == googleads.StatusRemoved) {
 		return "", nil, fmt.Errorf("%w: google-ads campaign %s", domain.ErrPlatformCampaignAbsent, campaignID)
 	}
 	if settings.AdvertisingChannelType == nil || *settings.AdvertisingChannelType != googleAdsSearchChannel {

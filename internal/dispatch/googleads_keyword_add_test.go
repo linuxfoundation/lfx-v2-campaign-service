@@ -230,6 +230,7 @@ func TestGoogleAds_AddKeywords_RefusesBeforeAnyMutate(t *testing.T) {
 		{"not a search campaign", kwAddSettings("DISPLAY", "MANUAL_CPC"), bidCampaign(), "", exact, domain.ErrKeywordAddNotSearch},
 		{"bid without manual cpc", kwAddSettings("SEARCH", "MAXIMIZE_CONVERSIONS"), bidCampaign(), "", withBid, domain.ErrKeywordAddBidNotManualCPC},
 		{"campaign gone", `{"results":[]}`, bidCampaign(), "", exact, domain.ErrPlatformCampaignAbsent},
+		{"campaign removed", strings.Replace(kwAddSettings("SEARCH", "MANUAL_CPC"), `"status":"PAUSED"`, `"status":"REMOVED"`, 1), bidCampaign(), "", exact, domain.ErrPlatformCampaignAbsent},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, seen := kwAddDispatcher(t, tc.settings, `{"results":[]}`)
@@ -282,5 +283,25 @@ func TestGoogleAds_AddKeywords_AccountAndReadFailuresSendNothing(t *testing.T) {
 	d, seen = kwAddDispatcher(t, kwAddSettings("SEARCH", "MANUAL_CPC"), foreign)
 	if _, _, err := addGoogleKeywords(d, bidCampaign(), "", model.KeywordAddition{Text: "ebpf", MatchType: "Exact"}); err == nil || len(kwAddMutates(seen())) != 0 {
 		t.Fatalf("an untrustworthy keyword read must fail with no mutate, got %v", err)
+	}
+	// A status other than ENABLED or PAUSED is no proof the matching keyword is paused.
+	unknown := strings.Replace(kwAddRow("11", "ebpf", "EXACT"), `"ENABLED"`, `"UNKNOWN"`, 1)
+	d, seen = kwAddDispatcher(t, kwAddSettings("SEARCH", "MANUAL_CPC"), `{"results":[`+unknown+`]}`)
+	if _, out, err := addGoogleKeywords(d, bidCampaign(), "", model.KeywordAddition{Text: "ebpf", MatchType: "Exact"}); err == nil || len(kwAddMutates(seen())) != 0 {
+		t.Fatalf("an unknown keyword status must fail the read with no mutate, got %+v, %v", out, err)
+	}
+}
+
+// A malformed stored customer id is a connection defect, not an account mismatch (as UpstreamGone).
+func TestGoogleAds_AddKeywords_MalformedCustomerIDIsAConnectionDefect(t *testing.T) {
+	enableGoogleKeywordAdd(t)
+	conn := activeGoogleAdsConn(goodGoogleAdsCreds)
+	conn.AccountID = "123-456-7890"
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: conn}, identityEncryptor{})
+	row := bidCampaign()
+	row.Result = []byte(`{"customerId":"123-456-7890","adGroupId":"654","adGroups":[{"name":"g1","id":"654"}]}`)
+	_, _, err := addGoogleKeywords(d, row, "", model.KeywordAddition{Text: "ebpf", MatchType: "Exact"})
+	if !errors.Is(err, domain.ErrConnectionNotUsable) || !errors.Is(err, domain.ErrProviderConfigInvalid) || errors.Is(err, domain.ErrCampaignAccountMismatch) {
+		t.Fatalf("err = %v, want ErrConnectionNotUsable and ErrProviderConfigInvalid, not an account mismatch", err)
 	}
 }
