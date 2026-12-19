@@ -8787,6 +8787,11 @@ type AccountMonitorCampaignResponseBody struct {
 	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// LinkedIn Ads only (#931): video, landing page, document and total engagement
+	// counts, and reach and frequency, over the window. ABSENT when nothing was
+	// measured for the campaign (every other platform, or a LinkedIn campaign with
+	// no activity in the window).
+	Engagement *LinkedinEngagementResponseBody `form:"engagement,omitempty" json:"engagement,omitempty" xml:"engagement,omitempty"`
 	// Reddit and Meta Ads only: how many of the campaign's ads the platform's
 	// review rejected (Reddit ad effective_status REJECTED, #858; Meta ad
 	// effective_status DISAPPROVED). Read only where the deployment enables the
@@ -8929,6 +8934,35 @@ type LinkedinCreativeStatusResponseBody struct {
 	// intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when
 	// LinkedIn did not send it or it was not an enum token.
 	IntendedStatus *string `form:"intended_status,omitempty" json:"intended_status,omitempty" xml:"intended_status,omitempty"`
+}
+
+// LinkedinEngagementResponseBody is used to define fields on response body
+// types.
+type LinkedinEngagementResponseBody struct {
+	// Ad Analytics videoViews.
+	VideoViews *int64 `form:"video_views,omitempty" json:"video_views,omitempty" xml:"video_views,omitempty"`
+	// Ad Analytics videoCompletions: views watched to the end.
+	VideoCompletions *int64 `form:"video_completions,omitempty" json:"video_completions,omitempty" xml:"video_completions,omitempty"`
+	// Ad Analytics landingPageClicks: clicks that took the member to the ad's
+	// landing page.
+	LandingPageClicks *int64 `form:"landing_page_clicks,omitempty" json:"landing_page_clicks,omitempty" xml:"landing_page_clicks,omitempty"`
+	// Ad Analytics totalEngagements: every member interaction with the ad.
+	TotalEngagements *int64 `form:"total_engagements,omitempty" json:"total_engagements,omitempty" xml:"total_engagements,omitempty"`
+	// Ad Analytics documentFirstQuartileCompletions: document ad reads to 25%.
+	// LinkedIn's API has no "document opened" metric; this is the nearest.
+	DocumentFirstQuartileCompletions *int64 `form:"document_first_quartile_completions,omitempty" json:"document_first_quartile_completions,omitempty" xml:"document_first_quartile_completions,omitempty"`
+	// Ad Analytics documentCompletions: document ad reads to the end.
+	DocumentCompletions *int64 `form:"document_completions,omitempty" json:"document_completions,omitempty" xml:"document_completions,omitempty"`
+	// Ad Analytics approximateMemberReach: LinkedIn's estimate of the unique
+	// members with at least one impression, read in a separate best-effort call
+	// made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED).
+	// ABSENT when that call was not made (the flag is off, or the window is over
+	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
+	// reach read never fails the row. Unique members do not add up across rows.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Average impressions per member reached: the row's impressions / reach over
+	// the same window. ABSENT whenever reach is absent or 0.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
 }
 
 // AccountMonitorActionItemResponseBody is used to define fields on response
@@ -30148,6 +30182,11 @@ func ValidateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
 		}
 	}
+	if body.Engagement != nil {
+		if err2 := validateLinkedinEngagementResponseBody(body.Engagement, "body.engagement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.AdsRejected != nil {
 		if *body.AdsRejected < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.ads_rejected", *body.AdsRejected, 0, true))
@@ -30269,6 +30308,11 @@ func validateAccountMonitorCampaignResponseBody(body *AccountMonitorCampaignResp
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.Engagement != nil {
+		if err2 := validateLinkedinEngagementResponseBody(body.Engagement, path+".engagement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.AdsRejected != nil {
@@ -30533,6 +30577,98 @@ func validateLinkedinCreativeStatusResponseBody(body *LinkedinCreativeStatusResp
 	if body.ReviewStatus != nil {
 		if !(*body.ReviewStatus == "pending" || *body.ReviewStatus == "approved" || *body.ReviewStatus == "rejected" || *body.ReviewStatus == "needs_review" || *body.ReviewStatus == "other") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".review_status", *body.ReviewStatus, []any{"pending", "approved", "rejected", "needs_review", "other"}))
+		}
+	}
+	return
+}
+
+// ValidateLinkedinEngagementResponseBody runs the validations defined on
+// linkedin-engagement
+func ValidateLinkedinEngagementResponseBody(body *LinkedinEngagementResponseBody) (err error) {
+	if body.VideoViews != nil {
+		if *body.VideoViews < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_views", *body.VideoViews, 0, true))
+		}
+	}
+	if body.VideoCompletions != nil {
+		if *body.VideoCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_completions", *body.VideoCompletions, 0, true))
+		}
+	}
+	if body.LandingPageClicks != nil {
+		if *body.LandingPageClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.landing_page_clicks", *body.LandingPageClicks, 0, true))
+		}
+	}
+	if body.TotalEngagements != nil {
+		if *body.TotalEngagements < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_engagements", *body.TotalEngagements, 0, true))
+		}
+	}
+	if body.DocumentFirstQuartileCompletions != nil {
+		if *body.DocumentFirstQuartileCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.document_first_quartile_completions", *body.DocumentFirstQuartileCompletions, 0, true))
+		}
+	}
+	if body.DocumentCompletions != nil {
+		if *body.DocumentCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.document_completions", *body.DocumentCompletions, 0, true))
+		}
+	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.frequency", *body.Frequency, 0, true))
+		}
+	}
+	return
+}
+
+// validateLinkedinEngagementResponseBody checks linkedin-engagement and
+// reports errors using the path supplied by its caller
+func validateLinkedinEngagementResponseBody(body *LinkedinEngagementResponseBody, path string) (err error) {
+	if body.VideoViews != nil {
+		if *body.VideoViews < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_views", *body.VideoViews, 0, true))
+		}
+	}
+	if body.VideoCompletions != nil {
+		if *body.VideoCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_completions", *body.VideoCompletions, 0, true))
+		}
+	}
+	if body.LandingPageClicks != nil {
+		if *body.LandingPageClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".landing_page_clicks", *body.LandingPageClicks, 0, true))
+		}
+	}
+	if body.TotalEngagements != nil {
+		if *body.TotalEngagements < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".total_engagements", *body.TotalEngagements, 0, true))
+		}
+	}
+	if body.DocumentFirstQuartileCompletions != nil {
+		if *body.DocumentFirstQuartileCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".document_first_quartile_completions", *body.DocumentFirstQuartileCompletions, 0, true))
+		}
+	}
+	if body.DocumentCompletions != nil {
+		if *body.DocumentCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".document_completions", *body.DocumentCompletions, 0, true))
+		}
+	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".frequency", *body.Frequency, 0, true))
 		}
 	}
 	return

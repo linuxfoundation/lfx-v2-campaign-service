@@ -1426,6 +1426,16 @@ app:
     LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to LinkedIn reach and frequency (#931): one more
+    # read-only Ad Analytics call (approximateMemberReach) on the account
+    # monitor and on the per-creative read, after the main read succeeds. A
+    # failed or untrusted reach read leaves reach and frequency absent and never
+    # fails the read. Set it to exactly "true" in lfx-v2-argocd once one live
+    # read shows LinkedIn answering the call on both pivots. Any value other
+    # than "true" is treated as off.
+    LINKEDIN_ADS_REACH_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to naming the LinkedIn audience read's industry
     # and country values (#887): after the read succeeds, one
     # read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each

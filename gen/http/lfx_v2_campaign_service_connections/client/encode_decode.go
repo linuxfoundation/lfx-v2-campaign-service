@@ -20916,6 +20916,9 @@ func unmarshalAccountMonitorCampaignResponseBodyToLfxv2campaignserviceconnection
 	if v.CreativeReview != nil {
 		res.CreativeReview = unmarshalLinkedinCreativeReviewResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeReview(v.CreativeReview)
 	}
+	if v.Engagement != nil {
+		res.Engagement = unmarshalLinkedinEngagementResponseBodyToLfxv2campaignserviceconnectionsLinkedinEngagement(v.Engagement)
+	}
 	if v.AdRejectionReasons != nil {
 		res.AdRejectionReasons = make([]string, len(v.AdRejectionReasons))
 		for i, val := range v.AdRejectionReasons {
@@ -20999,6 +21002,24 @@ func unmarshalLinkedinCreativeStatusResponseBodyToLfxv2campaignserviceconnection
 		for i, val := range v.ServingHoldReasonsRaw {
 			res.ServingHoldReasonsRaw[i] = val
 		}
+	}
+
+	return res
+}
+
+// unmarshalLinkedinEngagementResponseBodyToLfxv2campaignserviceconnectionsLinkedinEngagement
+// builds a value of type *lfxv2campaignserviceconnections.LinkedinEngagement
+// from a value of type *LinkedinEngagementResponseBody.
+func unmarshalLinkedinEngagementResponseBodyToLfxv2campaignserviceconnectionsLinkedinEngagement(v *LinkedinEngagementResponseBody) *lfxv2campaignserviceconnections.LinkedinEngagement {
+	res := &lfxv2campaignserviceconnections.LinkedinEngagement{
+		VideoViews:                       v.VideoViews,
+		VideoCompletions:                 v.VideoCompletions,
+		LandingPageClicks:                v.LandingPageClicks,
+		TotalEngagements:                 v.TotalEngagements,
+		DocumentFirstQuartileCompletions: v.DocumentFirstQuartileCompletions,
+		DocumentCompletions:              v.DocumentCompletions,
+		Reach:                            v.Reach,
+		Frequency:                        v.Frequency,
 	}
 
 	return res

@@ -24,7 +24,8 @@ var _ service.CreativePerformanceReader = (*LinkedInDispatcher)(nil)
 // the cost currency read the way the campaign metrics and audience reads name theirs.
 //
 // STRICTLY READ-ONLY: nothing is sent to LinkedIn but the read, nothing is written to the row. No
-// deployment gate, like the account monitor and metrics reads it sits beside.
+// deployment gate on the read itself, like the account monitor and metrics reads it sits beside;
+// only the extra reach call (#931) waits for LINKEDIN_ADS_REACH_ENABLED, as on the monitor.
 //
 // PROVENANCE is ReadTargeting's: the stored id is validated verbatim, a row that does not record
 // its creation account is refused (it could name another foundation's campaign on the shared LF
@@ -62,6 +63,10 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 		}
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
+	if linkedinReachEnabled() {
+		// Best-effort, after the creatives answered: it never fails the read (#931).
+		client.FillCreativeReach(ctx, accountID, campaign.PlatformCampaignID, perf)
+	}
 	out := &model.CampaignCreativePerformance{
 		CampaignID:         campaign.ID,
 		PlatformCampaignID: campaign.PlatformCampaignID,
@@ -82,10 +87,19 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 			Conversions:   c.Conversions,
 			Leads:         c.Leads,
 			LeadFormOpens: c.LeadFormOpens,
+			Engagement:    engagementOrNil(c.Engagement),
 		})
 	}
 	// Read only after the creatives answered, and never fails them: a failed read leaves the
 	// currency absent, as on the metrics and audience reads (#821).
 	out.Currency = linkedInCostCurrency(ctx, client, accountID, "creative performance")
 	return out, nil
+}
+
+// engagementOrNil returns a copy of e, or nil when nothing in it was measured (#931).
+func engagementOrNil(e model.LinkedInEngagement) *model.LinkedInEngagement {
+	if e.IsZero() {
+		return nil
+	}
+	return &e
 }

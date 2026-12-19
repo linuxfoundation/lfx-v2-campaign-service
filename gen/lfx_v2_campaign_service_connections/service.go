@@ -1383,6 +1383,11 @@ type AccountMonitorCampaign struct {
 	// LinkedIn Ads only: lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens, #820). ABSENT on the same terms as leads.
 	LeadFormOpens *int64
+	// LinkedIn Ads only (#931): video, landing page, document and total engagement
+	// counts, and reach and frequency, over the window. ABSENT when nothing was
+	// measured for the campaign (every other platform, or a LinkedIn campaign with
+	// no activity in the window).
+	Engagement *LinkedinEngagement
 	// Reddit and Meta Ads only: how many of the campaign's ads the platform's
 	// review rejected (Reddit ad effective_status REJECTED, #858; Meta ad
 	// effective_status DISAPPROVED). Read only where the deployment enables the
@@ -2870,6 +2875,40 @@ type LinkedinCreativeStatus struct {
 	// intendedStatus as LinkedIn sent it (ACTIVE, PAUSED, DRAFT, ...). ABSENT when
 	// LinkedIn did not send it or it was not an enum token.
 	IntendedStatus *string
+}
+
+// LinkedIn Ads only (#931): engagement over the window, from the same Ad
+// Analytics read as the row's other metrics, except reach, which is read in
+// its own call where the deployment enables it. Every field is ABSENT when
+// LinkedIn did not report it (or reported a negative count): not measured,
+// never 0. Which fields mean anything depends on the ad's format — the video
+// counts on a video ad, the document counts on a document ad — and LinkedIn
+// may report 0 for the others, so pick the columns by format.
+type LinkedinEngagement struct {
+	// Ad Analytics videoViews.
+	VideoViews *int64
+	// Ad Analytics videoCompletions: views watched to the end.
+	VideoCompletions *int64
+	// Ad Analytics landingPageClicks: clicks that took the member to the ad's
+	// landing page.
+	LandingPageClicks *int64
+	// Ad Analytics totalEngagements: every member interaction with the ad.
+	TotalEngagements *int64
+	// Ad Analytics documentFirstQuartileCompletions: document ad reads to 25%.
+	// LinkedIn's API has no "document opened" metric; this is the nearest.
+	DocumentFirstQuartileCompletions *int64
+	// Ad Analytics documentCompletions: document ad reads to the end.
+	DocumentCompletions *int64
+	// Ad Analytics approximateMemberReach: LinkedIn's estimate of the unique
+	// members with at least one impression, read in a separate best-effort call
+	// made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED).
+	// ABSENT when that call was not made (the flag is off, or the window is over
+	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
+	// reach read never fails the row. Unique members do not add up across rows.
+	Reach *int64
+	// Average impressions per member reached: the row's impressions / reach over
+	// the same window. ABSENT whenever reach is absent or 0.
+	Frequency *float64
 }
 
 // ListGoogleAdsAccountsPayload is the payload type of the

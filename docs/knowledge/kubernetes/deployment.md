@@ -358,6 +358,12 @@ item. It stays off until one live monitor read shows the finder attributing each
 campaign; a listing that does not is unknown and raises nothing. Only exactly `"true"` enables it;
 off, the monitor makes no creatives call.
 
+`LINKEDIN_ADS_REACH_ENABLED` defaults to `"false"` (#931) and gates LinkedIn reach and frequency:
+one more read-only Ad Analytics call (`approximateMemberReach`) on the account monitor and the
+per-creative read, after the main read succeeds. A failed or untrusted answer leaves reach and
+frequency absent and never fails the read. Only exactly `"true"` enables it; off, no reach call is
+made. The engagement counts (video, landing page, document, total engagements) are not gated.
+
 `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` defaults to `"false"` (#887) and gates naming the
 LinkedIn audience read's industry and country values: after the read succeeds, one read-only
 `adTargetingEntities?q=urns` call per 50 uncached URNs fills each bucket's `value_name` (names

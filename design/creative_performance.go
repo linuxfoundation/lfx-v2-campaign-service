@@ -17,6 +17,7 @@ import (
 var creativePerformanceRowExample = map[string]any{
 	"creative_id": "1234567", "impressions": 9000, "clicks": 270, "ctr": 3.0,
 	"spend": 412.5, "conversions": 4, "leads": 12, "lead_form_opens": 30,
+	"engagement": linkedInEngagementExample,
 }
 
 // CreativePerformanceRow is one creative's delivery over the window.
@@ -32,6 +33,7 @@ var CreativePerformanceRow = Type("creative-performance-row", func() {
 	Attribute("conversions", Int64, "LinkedIn's externalWebsiteConversions over the window. ABSENT when LinkedIn did not report it: not measured, never 0.", func() { Example(4) })
 	Attribute("leads", Int64, "Lead gen form submissions (oneClickLeads). ABSENT when LinkedIn did not report it.", func() { Example(12) })
 	Attribute("lead_form_opens", Int64, "Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not report it.", func() { Example(30) })
+	Attribute("engagement", LinkedInEngagement, "The creative's engagement counts, reach and frequency (#931). ABSENT when nothing was measured.")
 	Required("creative_id", "impressions", "clicks", "ctr")
 	Example(creativePerformanceRowExample)
 })
@@ -75,7 +77,7 @@ var CampaignCreativePerformance = Type("campaign-creative-performance", func() {
 func creativePerformanceMethod() {
 	Method("get-campaign-creative-performance", func() {
 		Description("Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, " +
-			"conversions, leads and lead form opens, over the same trailing `days` window as the account monitor " +
+			"conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `days` window as the account monitor " +
 			"(UTC days, today included), live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request " +
 			"filtered by this campaign and its ad account, projecting the account monitor's own metrics. A pure " +
 			"read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. " +
