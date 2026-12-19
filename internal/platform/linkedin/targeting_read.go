@@ -153,7 +153,9 @@ func ParseTargetingCriteria(raw json.RawMessage) (*CurrentTargeting, error) {
 				return nil, targetingUnreadable("include.and holds more than one location clause")
 			}
 			out.LocationFacet = loc
-			out.GeoURNs = facets[loc]
+			// De-duplicated in order: the update drops duplicates too, but its HTTP contract caps
+			// the raw geo_targets array, so a repeated URN could push a readback past it.
+			out.GeoURNs = dedupe(facets[loc])
 			continue
 		}
 		for key := range facets {
@@ -215,9 +217,13 @@ func WithoutEmployerExclusions(t *Targeting, employerExclusions []string) *Targe
 	if len(t.Exclude) == 0 {
 		return out
 	}
+	// Trimmed as the write trims them (validFacets): a create accepts a padded exclusion, sends it
+	// trimmed, and records it as given.
 	drop := make(map[string]struct{}, len(employerExclusions))
 	for _, v := range employerExclusions {
-		drop[employerKey(v)] = struct{}{}
+		if v = strings.TrimSpace(v); v != "" {
+			drop[employerKey(v)] = struct{}{}
+		}
 	}
 	excl := make(map[string][]string, len(t.Exclude))
 	for k, vs := range t.Exclude {
@@ -237,6 +243,20 @@ func WithoutEmployerExclusions(t *Targeting, employerExclusions []string) *Targe
 	}
 	if len(excl) > 0 {
 		out.Exclude = excl
+	}
+	return out
+}
+
+// dedupe returns values without repeats, keeping the first of each in order.
+func dedupe(values []string) []string {
+	out := make([]string, 0, len(values))
+	seen := make(map[string]struct{}, len(values))
+	for _, v := range values {
+		if _, dup := seen[v]; dup {
+			continue
+		}
+		seen[v] = struct{}{}
+		out = append(out, v)
 	}
 	return out
 }

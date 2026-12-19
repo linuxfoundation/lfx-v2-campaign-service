@@ -93,7 +93,12 @@ func linkedinTargetingReadback(campaign *model.Campaign, settings *linkedin.Camp
 	targeting := current.Targeting
 	exclusions, exclErr := linkedinRecordedEmployerExclusions(campaign)
 	if exclErr == nil {
-		rb.EmployerExclusions = append([]string{}, exclusions...)
+		rb.EmployerExclusions = make([]string, 0, len(exclusions))
+		for _, v := range exclusions {
+			if v = strings.TrimSpace(v); v != "" {
+				rb.EmployerExclusions = append(rb.EmployerExclusions, v)
+			}
+		}
 		targeting = linkedin.WithoutEmployerExclusions(targeting, exclusions)
 	}
 	rb.Include = targeting.Include

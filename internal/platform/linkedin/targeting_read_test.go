@@ -209,3 +209,26 @@ func TestParseTargetingCriteria_RefusesShapesTheUpdateCannotHold(t *testing.T) {
 		})
 	}
 }
+
+// The location clause is de-duplicated, so a readback never holds more geo_targets than the
+// PATCH's array cap for fewer distinct locations (cs#896 review).
+func TestParseTargetingCriteria_DeduplicatesLocations(t *testing.T) {
+	raw := `{"include":{"and":[{"or":{"urn:li:adTargetingFacet:locations":["urn:li:geo:1","urn:li:geo:2","urn:li:geo:1"]}},
+	 {"or":{"urn:li:adTargetingFacet:skills":["urn:li:skill:1"]}}]}}`
+	cur, err := ParseTargetingCriteria(json.RawMessage(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(cur.GeoURNs, []string{"urn:li:geo:1", "urn:li:geo:2"}) {
+		t.Errorf("GeoURNs = %v", cur.GeoURNs)
+	}
+}
+
+// A padded recorded exclusion still matches the trimmed employer LinkedIn holds (cs#896 review).
+func TestWithoutEmployerExclusions_TrimsRecordedValues(t *testing.T) {
+	in := &Targeting{Exclude: map[string][]string{"employers": {"urn:li:organization:1111", "urn:li:organization:5"}}}
+	got := WithoutEmployerExclusions(in, []string{" urn:li:company:1111 ", "  "})
+	if !reflect.DeepEqual(got.Exclude, map[string][]string{"employers": {"urn:li:organization:5"}}) {
+		t.Errorf("Exclude = %v", got.Exclude)
+	}
+}
