@@ -461,3 +461,29 @@ func TestCreateCampaign_DocumentRefusalNamesTheCallAndReason(t *testing.T) {
 		})
 	}
 }
+
+// failingTransport fails every posts and creatives call in flight with an error carrying a secret.
+type failingTransport struct{ next http.RoundTripper }
+
+func (f failingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.Contains(r.URL.Path, "posts") {
+		return nil, errors.New("proxy said token=s3cr3t-token")
+	}
+	return f.next.RoundTrip(r)
+}
+
+// TestCreateCampaign_DocumentTransportFailureKeepsItsCauseOffTheSteps (#886): an in-flight dark
+// post failure is UNCONFIRMED on the Steps without the transport's own error text.
+func TestCreateCampaign_DocumentTransportFailureKeepsItsCauseOffTheSteps(t *testing.T) {
+	s := &documentServer{}
+	c := s.client(t)
+	c.httpClient = &http.Client{Transport: failingTransport{next: http.DefaultTransport}}
+	res, err := c.CreateCampaign(context.Background(), documentInput())
+	if err == nil || res == nil {
+		t.Fatalf("res=%+v err=%v; want the partial and an error", res, err)
+	}
+	all := strings.Join(res.Steps, "\n")
+	if strings.Contains(all, "s3cr3t") || !strings.Contains(all, "Document dark post outcome UNCONFIRMED") || !strings.Contains(all, "no readable answer from LinkedIn") {
+		t.Errorf("steps = %v; want the UNCONFIRMED step without the transport's error text", res.Steps)
+	}
+}

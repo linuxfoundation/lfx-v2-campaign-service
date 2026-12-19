@@ -90,6 +90,8 @@ uploaded`, `Document dark post NOT created` or `Document creative NOT created (o
 The reason (`apiError.UpstreamReason`) keeps only LinkedIn's codes and field paths, never its
 message or an echoed value, so it is also what `domain.UpstreamReason` adds to any LinkedIn
 refusal's job failure message.
+A dark post or creative Step names only LinkedIn's answer (method, path, status) and that reason;
+a call with no readable answer reads `no readable answer from LinkedIn`, never the transport's error.
 
 ## Not yet verified
 

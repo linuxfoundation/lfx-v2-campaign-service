@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -124,14 +125,23 @@ func upstreamInputError(ie reasonInputError) string {
 }
 
 // upstreamReasonSuffix renders err's LinkedIn reason as "; LinkedIn: <reason>" for a Step, or
-// nothing when the chain carries none.
+// nothing when the chain carries none. It goes through domain.UpstreamReason so a Step gets the
+// same backstop shape check as the job failure message.
 func upstreamReasonSuffix(err error) string {
-	var ae *apiError
-	if !errors.As(err, &ae) {
-		return ""
-	}
-	if r := ae.UpstreamReason(); r != "" {
+	if r, ok := domain.UpstreamReason(err); ok {
 		return "; LinkedIn: " + r
 	}
 	return ""
+}
+
+// refusedCall describes a failed dark post or creative call for a Step from parts this code owns:
+// the method, path and status of LinkedIn's answer, then its reason. Nothing else from err is
+// rendered, because a transport failure's cause (a RoundTripper's error, a 2xx's echoed id) is not
+// ours to persist.
+func refusedCall(err error) string {
+	var ae *apiError
+	if !errors.As(err, &ae) {
+		return "no readable answer from LinkedIn"
+	}
+	return ae.Error() + upstreamReasonSuffix(err)
 }

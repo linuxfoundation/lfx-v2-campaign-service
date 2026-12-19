@@ -2059,6 +2059,9 @@ leadGenForm: string            — REQUIRED with "lead_generation". The Lead Gen
 leadGenCallToAction?: string   — OPTIONAL button label, default REGISTER: APPLY, DOWNLOAD,
                                  VIEW_QUOTE, LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, REQUEST_DEMO,
                                  JOIN, ATTEND, UNLOCK_FULL_DOCUMENT, SHOP_NOW, BUY_NOW, SEE_MORE.
+                                 On a format "document" create with
+                                 LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED exactly "true" (#886) the
+                                 button is always UNLOCK_FULL_DOCUMENT and this label is not sent.
 ```
 
 Every creative is created DRAFT with `leadgenCallToAction: {destination: "urn:li:adForm:<id>",
