@@ -3110,7 +3110,13 @@ reports `deliberately_paused`, and since cs#911 names `list-reddit-campaign-enti
 alternative (kept on purpose: that read is gated); Meta's wording is unchanged. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
 `ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable` 409) and the
 connection errors. The 200 carries `deliberately_paused`, the record after the call.
-`ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409.
+`ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409, and a held
+entity reported under another campaign (`ErrRedditEntityNotInCampaign`) to a 409 advising to recreate
+the campaign: its status endpoint refuses that entity for the same reason, so it cannot clear the
+record (#910). When recording a deliberate pause before the write fails with `ErrPreconditionFailed` or
+`ErrNotFound` (the row changed or was deleted concurrently), the answer is a 409 and nothing is sent to
+Reddit; any other recording failure is a 503, also with nothing sent — both now documented on the two
+levers' design descriptions (#910).
 
 ## Reddit entity list (`reddit_entity_list.go`, cs#911)
 

@@ -342,6 +342,17 @@ func redditAudienceAdGroups(groups []reddit.AdGroupResult, req reddit.TargetingU
 	return out, nil
 }
 
+// redditTargetingFieldNames renames the create-path fields a shared refusal names to the PATCH
+// body's: a resolution refusal names redditConfig's subreddits or interests, and a sub-country
+// validation refusal its subCountryGeoTargets or excludedSubCountryGeoTargets (#910), none of
+// which is in the update's request.
+var redditTargetingFieldNames = strings.NewReplacer(
+	"redditConfig.subreddits", "reddit_targeting.communities",
+	"redditConfig.interests", "reddit_targeting.interests",
+	"redditConfig."+reddit.FieldSubCountryGeoTargets, "reddit_targeting.geolocations",
+	"redditConfig."+reddit.FieldExcludedSubCountryGeoTargets, "reddit_targeting.excluded_geolocations",
+)
+
 // resolveRedditTargetingUpdate confirms the request's values the way create does: communities in
 // Reddit's spelling and interests as ids behind REDDIT_TARGETING_RESOLUTION_ENABLED, and
 // sub-country geolocation ids (already gated) with one validations read. A value Reddit does not
@@ -350,7 +361,7 @@ func resolveRedditTargetingUpdate(ctx context.Context, client *reddit.Client, re
 	refused := func(err error) error {
 		var refusal *domain.PreflightRefusal
 		if errors.As(err, &refusal) {
-			msg := strings.NewReplacer("redditConfig.subreddits", "reddit_targeting.communities", "redditConfig.interests", "reddit_targeting.interests").Replace(refusal.OperatorMessage())
+			msg := redditTargetingFieldNames.Replace(refusal.OperatorMessage())
 			return redditTargetingRejected(msg, err)
 		}
 		return fmt.Errorf("%s: targeting lookup: %w", opRedditTargetingUpdate, err)
@@ -527,11 +538,13 @@ func upperAll(in []string) []string {
 // redditSnapshotWithTargeting returns the row's config_snapshot (redditConfig) with the members
 // the request named recorded in create's keys: subreddits, interests, geoTargets and
 // subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets. Every other key is
-// kept; a snapshot that is missing or not an object is left alone.
+// kept. A snapshot that is missing or not an object (a caller may have replaced it) starts from an
+// empty object, as linkedinTargetingSnapshot does (#910), so a confirmed update is never left
+// unrecorded; false only when a value cannot be encoded.
 func redditSnapshotWithTargeting(raw json.RawMessage, req reddit.TargetingUpdateRequest) (json.RawMessage, bool) {
-	fields, ok := snapshotFields(raw)
-	if !ok {
-		return nil, false
+	var fields map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil {
+		fields = map[string]json.RawMessage{}
 	}
 	put := func(key string, v []string) bool {
 		if v == nil {
@@ -592,16 +605,6 @@ func redditSnapshotWithTargeting(raw json.RawMessage, req reddit.TargetingUpdate
 		return nil, false
 	}
 	return out, true
-}
-
-// snapshotFields decodes a config snapshot that is a JSON object; false when it is missing or not
-// one (a caller may have replaced it).
-func snapshotFields(raw json.RawMessage) (map[string]json.RawMessage, bool) {
-	var fields map[string]json.RawMessage
-	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil {
-		return nil, false
-	}
-	return fields, true
 }
 
 // jsonMarshalNoEscape is json.Marshal without HTML escaping or the Encoder's trailing newline, so
