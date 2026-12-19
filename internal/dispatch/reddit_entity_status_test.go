@@ -236,6 +236,12 @@ func TestToggleRedditEntityStatus_ExpectedStatus(t *testing.T) {
 			entities: adActive, wantChanged: true},
 		{name: "ad resume that matches is sent", kind: model.RedditEntityAd, id: "ad1", status: "ACTIVE", expected: "PAUSED",
 			entities: adPaused, wantOutcome: model.MetaAdSetApplied, wantPatches: []string{"ads/ad1 ACTIVE"}, wantHook: 1},
+		// The requested status already matches Reddit but expected does not: only a check that runs
+		// BEFORE the ALREADY_IN_STATE short-circuit refuses these, so they pin that ordering.
+		{name: "ad group pause, expected ACTIVE, already PAUSED", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "ACTIVE",
+			entities: agPaused, wantChanged: true},
+		{name: "ad resume, expected PAUSED, already ACTIVE", kind: model.RedditEntityAd, id: "ad1", status: "ACTIVE", expected: "PAUSED",
+			entities: adActive, wantChanged: true},
 		{name: "absent: a real write as today", kind: model.RedditEntityAd, id: "ad1", status: "PAUSED",
 			entities: adActive, wantOutcome: model.MetaAdSetApplied, wantPatches: []string{"ads/ad1 PAUSED"}, wantHook: 1},
 		{name: "unreadable keeps its answer", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "PAUSED",
