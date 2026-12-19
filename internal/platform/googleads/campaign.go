@@ -106,6 +106,14 @@ type CampaignInput struct {
 	// They go on the campaign-level ad only: an AdSpec carries its own.
 	HeadlinePins    []TextPin
 	DescriptionPins []TextPin
+	// HeadlineCountdown adds one headline counting down to the event (G12, #916) to every
+	// responsive search ad this create builds, the campaign-level ad and each AdSpec's alike,
+	// unpinned and on top of the ad's own lines. Optional; nil adds none, as before. SEARCH ONLY,
+	// refused on every other channel. See resolveHeadlineCountdown.
+	HeadlineCountdown *HeadlineCountdown
+	// countdownHeadline is HeadlineCountdown resolved once by preflightCampaignInput: the
+	// headline text with Google's customizer tag in it, "" when none was asked for.
+	countdownHeadline string
 	// Path1/Path2 are the responsive search ad's display paths (#473), the segments Google
 	// renders after the final URL's domain ("example.com/kubecon"). Optional, each at most 15
 	// of Google's display-width units, path2 only with path1 — see validateSearchAdPaths.
@@ -1888,6 +1896,18 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// responsive search ad, so a pin anywhere else would be validated and never sent.
 	if (len(in.HeadlinePins) > 0 || len(in.DescriptionPins) > 0) && kind != campaignKindSearch {
 		return nil, fmt.Errorf("google-ads: responsive search ad pins are not supported on %s (only the Search cascade builds a responsive search ad); omit HeadlinePins and DescriptionPins, or create a Search campaign", kind)
+	}
+	// The countdown headline (G12) is refused off Search for the same reason, and resolved once
+	// here, before the budget mutate, so every ad below adds the same line.
+	if in.HeadlineCountdown != nil && kind != campaignKindSearch {
+		return nil, fmt.Errorf("google-ads: the countdown headline is not supported on %s (only the Search cascade builds a responsive search ad); omit HeadlineCountdown, or create a Search campaign", kind)
+	}
+	now := time.Now
+	if c.now != nil {
+		now = c.now
+	}
+	if in.countdownHeadline, err = resolveHeadlineCountdown(in.HeadlineCountdown, now()); err != nil {
+		return nil, err
 	}
 	adIn := in
 	if kind != campaignKindSearch || everyAdGroupBringsAds(in.AdGroups) {
