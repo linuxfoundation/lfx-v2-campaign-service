@@ -52,6 +52,8 @@ type Client struct {
 	ListMetaAdsEndpoint                goa.Endpoint
 	ToggleMetaAdSetStatusEndpoint      goa.Endpoint
 	ToggleMetaAdStatusEndpoint         goa.Endpoint
+	ToggleRedditAdGroupStatusEndpoint  goa.Endpoint
+	ToggleRedditAdStatusEndpoint       goa.Endpoint
 	DeleteCampaignEndpoint             goa.Endpoint
 	AbandonCampaignEndpoint            goa.Endpoint
 	GetJobEndpoint                     goa.Endpoint
@@ -72,7 +74,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, toggleRedditAdGroupStatus, toggleRedditAdStatus, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                createBrief,
 		FindBriefEndpoint:                  findBrief,
@@ -111,6 +113,8 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		ListMetaAdsEndpoint:                listMetaAds,
 		ToggleMetaAdSetStatusEndpoint:      toggleMetaAdSetStatus,
 		ToggleMetaAdStatusEndpoint:         toggleMetaAdStatus,
+		ToggleRedditAdGroupStatusEndpoint:  toggleRedditAdGroupStatus,
+		ToggleRedditAdStatusEndpoint:       toggleRedditAdStatus,
 		DeleteCampaignEndpoint:             deleteCampaign,
 		AbandonCampaignEndpoint:            abandonCampaign,
 		GetJobEndpoint:                     getJob,
@@ -906,6 +910,50 @@ func (c *Client) ToggleMetaAdStatus(ctx context.Context, p *ToggleMetaAdStatusPa
 		return
 	}
 	return ires.(*MetaAdStatusChange), nil
+}
+
+// ToggleRedditAdGroupStatus calls the "toggle-reddit-ad-group-status" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+// ToggleRedditAdGroupStatus may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) ToggleRedditAdGroupStatus(ctx context.Context, p *ToggleRedditAdGroupStatusPayload) (res *RedditEntityStatusChange, err error) {
+	var ires any
+	ires, err = c.ToggleRedditAdGroupStatusEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RedditEntityStatusChange), nil
+}
+
+// ToggleRedditAdStatus calls the "toggle-reddit-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// ToggleRedditAdStatus may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) ToggleRedditAdStatus(ctx context.Context, p *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error) {
+	var ires any
+	ires, err = c.ToggleRedditAdStatusEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RedditEntityStatusChange), nil
 }
 
 // DeleteCampaign calls the "delete-campaign" endpoint of the

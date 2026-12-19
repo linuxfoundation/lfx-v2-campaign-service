@@ -582,6 +582,15 @@ const (
 	// write has been sent to a live Reddit account. Turn it on per environment, in lfx-v2-argocd.
 	EnvRedditTargetingUpdateEnabled = "REDDIT_TARGETING_UPDATE_ENABLED"
 
+	// EnvRedditEntityStatusEnabled opts a deployment IN to the per-entity pause/resume levers on a
+	// Reddit campaign (cs#900): toggle-reddit-ad-group-status and toggle-reddit-ad-status, one
+	// configured_status PATCH on ONE ad group or ad the create recorded. Only the exact value "true"
+	// enables them; otherwise each answers 400 before anything is read or written. A campaign resume
+	// honours a deliberate-pause record whatever this says, so turning it off never re-activates an
+	// ad group or ad an operator paused. Turn it on per environment, in lfx-v2-argocd, once a live
+	// pause and resume have been verified on a staging account.
+	EnvRedditEntityStatusEnabled = "REDDIT_ENTITY_STATUS_ENABLED"
+
 	// EnvRedditScheduleUpdateEnabled opts a deployment IN to the Reddit end-date update lever
 	// (#903): PATCH .../campaigns/{campaign_id}/schedule moves a live Reddit campaign's end_time on
 	// the campaign and on every ad group the create recorded. Only the exact value "true" enables

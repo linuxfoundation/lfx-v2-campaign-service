@@ -9044,6 +9044,536 @@ func DecodeToggleMetaAdStatusResponse(decoder func(*http.Response) goahttp.Decod
 	}
 }
 
+// BuildToggleRedditAdGroupStatusRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "toggle-reddit-ad-group-status" endpoint
+func (c *Client) BuildToggleRedditAdGroupStatusRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adGroupID  string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", "*lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adGroupID = p.AdGroupID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToggleRedditAdGroupStatusLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adGroupID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeToggleRedditAdGroupStatusRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs toggle-reddit-ad-group-status server.
+func EncodeToggleRedditAdGroupStatusRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", "*lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewToggleRedditAdGroupStatusRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+		}
+		return nil
+	}
+}
+
+// DecodeToggleRedditAdGroupStatusResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs toggle-reddit-ad-group-status
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeToggleRedditAdGroupStatusResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeToggleRedditAdGroupStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ToggleRedditAdGroupStatusResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewToggleRedditAdGroupStatusRedditEntityStatusChangeOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ToggleRedditAdGroupStatusBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ToggleRedditAdGroupStatusConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ToggleRedditAdGroupStatusServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ToggleRedditAdGroupStatusInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ToggleRedditAdGroupStatusNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ToggleRedditAdGroupStatusPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ToggleRedditAdGroupStatusPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ToggleRedditAdGroupStatusPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ToggleRedditAdGroupStatusUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			err = ValidateToggleRedditAdGroupStatusUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, NewToggleRedditAdGroupStatusUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-group-status", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildToggleRedditAdStatusRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "toggle-reddit-ad-status" endpoint
+func (c *Client) BuildToggleRedditAdStatusRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adID       string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", "*lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adID = p.AdID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToggleRedditAdStatusLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeToggleRedditAdStatusRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs toggle-reddit-ad-status server.
+func EncodeToggleRedditAdStatusRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", "*lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewToggleRedditAdStatusRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+		}
+		return nil
+	}
+}
+
+// DecodeToggleRedditAdStatusResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs toggle-reddit-ad-status endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeToggleRedditAdStatusResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeToggleRedditAdStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ToggleRedditAdStatusResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewToggleRedditAdStatusRedditEntityStatusChangeOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ToggleRedditAdStatusBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ToggleRedditAdStatusConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ToggleRedditAdStatusServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ToggleRedditAdStatusInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ToggleRedditAdStatusNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ToggleRedditAdStatusPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ToggleRedditAdStatusPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ToggleRedditAdStatusPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ToggleRedditAdStatusUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			err = ValidateToggleRedditAdStatusUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, NewToggleRedditAdStatusUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildDeleteCampaignRequest instantiates a HTTP request object with method
 // and path set to call the "lfx-v2-campaign-service-briefs" service
 // "delete-campaign" endpoint

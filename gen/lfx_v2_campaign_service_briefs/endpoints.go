@@ -53,6 +53,8 @@ type Endpoints struct {
 	ListMetaAds                goa.Endpoint
 	ToggleMetaAdSetStatus      goa.Endpoint
 	ToggleMetaAdStatus         goa.Endpoint
+	ToggleRedditAdGroupStatus  goa.Endpoint
+	ToggleRedditAdStatus       goa.Endpoint
 	DeleteCampaign             goa.Endpoint
 	AbandonCampaign            goa.Endpoint
 	GetJob                     goa.Endpoint
@@ -114,6 +116,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ListMetaAds:                NewListMetaAdsEndpoint(s, a.JWTAuth),
 		ToggleMetaAdSetStatus:      NewToggleMetaAdSetStatusEndpoint(s, a.JWTAuth),
 		ToggleMetaAdStatus:         NewToggleMetaAdStatusEndpoint(s, a.JWTAuth),
+		ToggleRedditAdGroupStatus:  NewToggleRedditAdGroupStatusEndpoint(s, a.JWTAuth),
+		ToggleRedditAdStatus:       NewToggleRedditAdStatusEndpoint(s, a.JWTAuth),
 		DeleteCampaign:             NewDeleteCampaignEndpoint(s, a.JWTAuth),
 		AbandonCampaign:            NewAbandonCampaignEndpoint(s, a.JWTAuth),
 		GetJob:                     NewGetJobEndpoint(s, a.JWTAuth),
@@ -173,6 +177,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListMetaAds = m(e.ListMetaAds)
 	e.ToggleMetaAdSetStatus = m(e.ToggleMetaAdSetStatus)
 	e.ToggleMetaAdStatus = m(e.ToggleMetaAdStatus)
+	e.ToggleRedditAdGroupStatus = m(e.ToggleRedditAdGroupStatus)
+	e.ToggleRedditAdStatus = m(e.ToggleRedditAdStatus)
 	e.DeleteCampaign = m(e.DeleteCampaign)
 	e.AbandonCampaign = m(e.AbandonCampaign)
 	e.GetJob = m(e.GetJob)
@@ -1044,6 +1050,53 @@ func NewToggleMetaAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) go
 			return nil, err
 		}
 		return s.ToggleMetaAdStatus(ctx, p)
+	}
+}
+
+// NewToggleRedditAdGroupStatusEndpoint returns an endpoint function that calls
+// the method "toggle-reddit-ad-group-status" of service
+// "lfx-v2-campaign-service-briefs".
+func NewToggleRedditAdGroupStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ToggleRedditAdGroupStatusPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ToggleRedditAdGroupStatus(ctx, p)
+	}
+}
+
+// NewToggleRedditAdStatusEndpoint returns an endpoint function that calls the
+// method "toggle-reddit-ad-status" of service "lfx-v2-campaign-service-briefs".
+func NewToggleRedditAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ToggleRedditAdStatusPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ToggleRedditAdStatus(ctx, p)
 	}
 }
 

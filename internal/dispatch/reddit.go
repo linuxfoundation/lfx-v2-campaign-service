@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"sync"
@@ -990,7 +991,26 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 	if redditStatus == reddit.StatusActive && (len(adGroupIDs) == 0 || len(adIDs) == 0) {
 		return fmt.Errorf("%w: reddit campaign %s cannot be activated because this service has no record of a fully-created ad group + ad — either they were never fully provisioned, or the campaign was ADOPTED, which records no serving resources and leaves un-pausing to Reddit Ads Manager", domain.ErrCampaignNotProvisioned, campaign.PlatformCampaignID)
 	}
-	if uerr := client.UpdateCampaignTreeStatus(ctx, campaign.PlatformCampaignID, adGroupIDs, adIDs, redditStatus); uerr != nil {
+	// Deliberate per-entity pauses made through toggle-reddit-ad-group-status and
+	// toggle-reddit-ad-status (cs#900) survive a campaign resume, as Meta's do: ACTIVATE leaves each
+	// held ad group and ad PAUSED, after reading Reddit to prove it is (fail closed). A PAUSE
+	// cascades to every entity as always.
+	var heldAdGroups, heldAds []string
+	if redditStatus == reddit.StatusActive {
+		heldAdGroups, heldAds = redditHeldEntities(campaign, adGroupIDs, adIDs)
+	}
+	var uerr error
+	if len(heldAdGroups) > 0 || len(heldAds) > 0 {
+		if herr := verifyRedditHeldPaused(ctx, client, campaign, heldAdGroups, heldAds); herr != nil {
+			return herr
+		}
+		slog.InfoContext(ctx, "reddit campaign activate leaves its deliberately paused ad groups and ads paused",
+			"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ad_groups", len(heldAdGroups), "held_ads", len(heldAds))
+		uerr = client.ActivateCampaignTreeHolding(ctx, campaign.PlatformCampaignID, adGroupIDs, adIDs, heldAdGroups, heldAds)
+	} else {
+		uerr = client.UpdateCampaignTreeStatus(ctx, campaign.PlatformCampaignID, adGroupIDs, adIDs, redditStatus)
+	}
+	if uerr != nil {
 		// An UNCONFIRMED outcome (transport/5xx/3xx-mutating) means the PATCH MAY have
 		// applied upstream — wrap it in an error that reports Unconfirmed() so the caller
 		// (across the package boundary, via errors.As on the behavioral interface — same

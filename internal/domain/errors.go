@@ -810,6 +810,38 @@ var (
 	// pauses the ad, or clears the record by resuming it, through toggle-meta-ad-status first.
 	ErrMetaHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Meta")
 
+	// ErrRedditEntityStatusUnsupported indicates a per-entity Reddit status change (cs#900) on a
+	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrRedditEntityStatusUnsupported = errors.New("ad group and ad status changes are supported for Reddit campaigns only")
+
+	// ErrRedditEntityInvalid indicates an ad group or ad id that cannot name a Reddit entity.
+	// Refused before any connection work; mapped to 400 (cs#900).
+	ErrRedditEntityInvalid = errors.New("not a valid reddit ad group or ad id")
+
+	// ErrRedditEntityNotRecorded indicates an ad group or ad this service did not record for the
+	// campaign at create: the per-entity levers address only those, the same ones the campaign
+	// toggle cascades over. Decided before any request; mapped to 409 (cs#900).
+	ErrRedditEntityNotRecorded = errors.New("the ad group or ad is not one this service created for the campaign")
+
+	// ErrRedditEntityNotInCampaign indicates Reddit reports the ad group or ad under another
+	// campaign (or an ad under another ad group) than the row records. Decided by a read BEFORE any
+	// write, so nothing was changed; mapped to 409 (cs#900).
+	ErrRedditEntityNotInCampaign = errors.New("reddit does not report the ad group or ad under this campaign")
+
+	// ErrRedditEntityUnwritable indicates the ad group or ad is ARCHIVED or DELETED on Reddit, so a
+	// pause/resume cannot address it. Nothing was changed; mapped to 409 (cs#900).
+	ErrRedditEntityUnwritable = errors.New("the ad group's or ad's status cannot be changed")
+
+	// ErrRedditHeldAdGroupActive refuses a Reddit campaign ACTIVATE when an ad group the row holds as
+	// deliberately paused is ACTIVE on Reddit: activating the campaign would let it serve, so nothing
+	// is written; mapped to 409 (cs#900). The operator pauses the ad group, or clears the record by
+	// resuming it, through toggle-reddit-ad-group-status first.
+	ErrRedditHeldAdGroupActive = errors.New("a deliberately paused ad group of the campaign is ACTIVE on Reddit")
+
+	// ErrRedditHeldAdActive is ErrRedditHeldAdGroupActive for an ad held through
+	// toggle-reddit-ad-status (cs#900).
+	ErrRedditHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Reddit")
+
 	// ErrStoredPlatformIDInvalid indicates the campaign row's stored platform campaign id is not a
 	// valid id for its platform, so nothing under it can be addressed. Decided locally — the
 	// platform is never contacted; mapped to 409.

@@ -1614,3 +1614,24 @@ request; `resolveCarouselCards` mints every card URL late, in order. Outcomes ar
 including the partial result after a campaign refusal; the success step reads "Authored promoted
 carousel post". The dispatcher keeps it behind `REDDIT_CAROUSEL_ENABLED`: see
 [Reddit Carousel Posts](../architecture/reddit-carousel-posts.md).
+
+## One ad group's or one ad's status (`entity_status.go`, cs#900)
+
+The per-entity pause/resume levers read before they write. `GetAdGroupStatus` and `GetAdStatus` read
+`GET /ad_groups/{id}` and `GET /ads/{id}` (the top-level single-entity form, cs#800) with the
+ownership read's checks — the raw body through `identityjson.Check`, the id echoed, `ad_account_id`
+equal to the connection's (`EntityAccountError` otherwise) — and return an `EntityStatus` (`ID`,
+`CampaignID`, an ad's `AdGroupID`, `ConfiguredStatus`). A pure read: any failure is definite.
+`SetEntityStatus` sends ONE `PATCH {configured_status}` to the path of an `EntityStatus` such a read
+produced; anything else is refused before a request, so the account check always precedes the
+write. A 429 is retried through `requestCounted`, and any failure after a retried 429 is
+`retriedUnconfirmedError` (UNCONFIRMED), as in `UpdateAdGroupBid`. Classify its failure with
+`IsOutcomeUnconfirmed`. `ValidateEntityID` is the transport guard
+(letters, digits, underscores, at most 64 bytes, nothing trimmed), pinned to the design's Pattern by
+`internal/apivalidation`.
+
+`ActivateCampaignTreeHolding` is the campaign ACTIVATE that leaves the held ad groups and ads
+PAUSED: the activate guard runs on the full lists, then `activateCampaignTree` (the ACTIVATE half
+`UpdateCampaignTreeStatus` now shares) skips the held ids, account-checks every node it sends before
+the first PATCH, and keeps the order ads, ad groups, campaign last. It reads nothing about the held
+entities; the dispatcher proves them paused first.

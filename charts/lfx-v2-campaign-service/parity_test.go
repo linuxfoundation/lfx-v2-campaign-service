@@ -976,6 +976,10 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// the deepest spend-affecting mutation in this set. Like the ad-set toggle it inherits the
 		// briefs match and the campaign_manager rule; this row fails if a narrowing drops it.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ad-sets/120210000000000888/ads/120210000000000999/status", true},
+		// The Reddit per-ad-group and per-ad pause/resume (cs#900) inherit the same briefs match and
+		// campaign_manager rule; these rows fail if a narrowing drops them.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ad-groups/2054937812345678901/status", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ads/2054937812345678999/status", true},
 		// campaign_audiences (LFXV2-2783) is subordinate to a brief, so it inherits both
 		// the HTTPRoute `briefs(/.*)?` match and the Heimdall `/briefs/**` campaign_manager
 		// rule — no separate route/rule entry. These rows pin that coverage so a future

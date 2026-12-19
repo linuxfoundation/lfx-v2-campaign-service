@@ -562,6 +562,18 @@ openssl rand -base64 32
   exclusions still need the create flags that gate them. The chart sets it to
   `"false"` (`app.environment.REDDIT_TARGETING_UPDATE_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once a paused probe campaign passes.
+
+- `REDDIT_ENTITY_STATUS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to pausing or resuming ONE ad group or ONE ad of a Reddit campaign
+  (cs#900): `POST .../campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status`
+  (`toggle-reddit-ad-group-status`) and
+  `POST .../campaigns/{campaign_id}/reddit-ads/{ad_id}/status`
+  (`toggle-reddit-ad-status`), only on the ad groups and ads the create
+  recorded. A deliberate pause is recorded on the campaign row, and a campaign
+  resume leaves it PAUSED, as on Meta. Only the exact value `true` enables the
+  levers; otherwise both answer 400 before Reddit is contacted. A campaign
+  resume honours an existing record whatever the flag says. The chart sets it
+  to `"false"` (`app.environment.REDDIT_ENTITY_STATUS_ENABLED.value`).
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Reddit metrics read (#857): for a
   campaign this service created with the conversions objective, the report

@@ -2419,6 +2419,29 @@ var MetaAdStatusChange = Type("meta-ad-status-change", func() {
 	Required("campaign_id", "ad_set_id", "ad_id", "requested_status", "outcome")
 })
 
+// RedditEntityStatusChange is the outcome of toggle-reddit-ad-group-status and
+// toggle-reddit-ad-status (cs#900).
+var RedditEntityStatusChange = Type("reddit-entity-status-change", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("entity", String, "What was addressed: one ad group or one ad", func() {
+		Enum("ad_group", "ad")
+		Example("ad_group")
+	})
+	Attribute("entity_id", String, "The Reddit id of the ad group or ad whose status was addressed", func() { Example("2054937812345678901") })
+	Attribute("requested_status", String, "The status requested", func() {
+		Enum("ACTIVE", "PAUSED")
+		Example("PAUSED")
+	})
+	Attribute("previous_status", String, "The configured_status the pre-write read observed.", func() { Example("ACTIVE") })
+	Attribute("outcome", String, "APPLIED — Reddit confirmed the change. ALREADY_IN_STATE — the pre-write read showed the entity already at the requested status, so NOTHING WAS SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying the change is unconfirmed.)", func() {
+		Enum("APPLIED", "ALREADY_IN_STATE")
+		Example("APPLIED")
+	})
+	Attribute("deliberately_paused", Boolean, "This service's record after the call: true when the campaign row now holds a DELIBERATE pause of this ad group or ad, so toggle-campaign-status ACTIVE leaves it PAUSED; false after a confirmed resume. It is this service's record, not Reddit's.", func() { Example(true) })
+	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES when the call records or clears the deliberate pause; otherwise it is UNCHANGED — the entity's status itself is not stored on the campaign row.")
+	Required("campaign_id", "entity", "entity_id", "requested_status", "outcome", "deliberately_paused")
+})
+
 // EmailCopySection is one ordered block of AI-generated email copy. Replaces a single flat
 // `body` HTML blob with the same rich_text/button/divider decomposition the reference
 // implementation's prompt already asks the model to produce (see
@@ -3551,7 +3574,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	})
 
 	Method("toggle-campaign-status", func() {
-		Description("Pause or resume a campaign on its ad platform (ACTIVE↔PAUSED), then persist the new status. Unlike update-campaign (which only writes the DB row), this dispatches the status change to the platform and updates the row only after the platform confirms. Support is per-platform: a campaign whose platform has no status-toggle dispatcher wired returns 400. Reddit, LinkedIn, Meta, X, Google Ads and Microsoft Ads are wired; HubSpot is not, because an email send has no run state to pause. ONE EXCEPTION to the persist: pausing a campaign in 'created_degraded' pauses it upstream and returns 200 with the status and ETag UNCHANGED. 'created_degraded' records that the campaign's wiring was never verified, and this schema has one status column, so writing 'paused' would spend the reconciliation marker to record a run state the platform already holds authoritatively. Resuming such a campaign is refused outright (409). ADOPTED campaigns (campaign `adopted: true`) can be paused but not resumed here: a resume is refused 409 with reason=campaign_adopted, distinct from the reason-less 409 for a campaign that is not fully provisioned, and the campaign is resumed in the ad platform's own UI. On google-ads `display` and `demand-gen` campaigns a resume ALSO needs location targeting (#812), decided in this order and refused with a reason-less 409 that names the missing location targeting: (1) when the create recorded which of its location criteria bound where the campaign serves (targeted locations and radius targets, as opposed to exclusions; every create since #812 records it, as an empty list when no geo was asked), that record decides alone: at least one resumes, none (no geo, or exclusions only) is refused, whatever the config now says; (2) otherwise (a row created before #812, or one whose geo step failed), a config that does not record its geo (no usable `geoTargets` array, e.g. after update-campaign) resumes on a row created before geo was recorded (2026-09-01), and on a newer row is refused whatever criteria were recorded, since those include exclusions, with a 409 saying the targeting cannot be confirmed rather than that there is none (check and save the campaign's locations again so its config records geoTargets, and step 3 decides); (3) otherwise the config decides: no positive geo or proximity target asked (exclusions alone do not count) is refused, and one asked resumes if any location criterion was recorded and is refused if none was. Step 3 counts any recorded location criterion, an exclusion included, since those rows do not record which is which. Locations added later in the Google Ads UI do not lift the refusal; such a campaign is resumed there. Pausing is never refused for this. Read the pause's effect from the ad platform, not from this row. META: ACTIVE cascades to the campaign's recorded ad set and its ads, EXCEPT that a recorded ad set deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the campaign are still activated. That record is this service's, not Meta's, so the held ad set is READ first (GET /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-set-status first), and an unreadable one is 503 with the campaign not modified. Likewise every ad deliberately paused through toggle-meta-ad-status (list-meta-ads `deliberately_paused`) is left PAUSED while its siblings, the ad set and the campaign are activated; each held ad is READ first (GET /{ad_id}?fields=id,adset_id,campaign_id,account_id,status), an ad Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-status first), and an unreadable one is 503 with the campaign not modified.")
+		Description("Pause or resume a campaign on its ad platform (ACTIVE↔PAUSED), then persist the new status. Unlike update-campaign (which only writes the DB row), this dispatches the status change to the platform and updates the row only after the platform confirms. Support is per-platform: a campaign whose platform has no status-toggle dispatcher wired returns 400. Reddit, LinkedIn, Meta, X, Google Ads and Microsoft Ads are wired; HubSpot is not, because an email send has no run state to pause. ONE EXCEPTION to the persist: pausing a campaign in 'created_degraded' pauses it upstream and returns 200 with the status and ETag UNCHANGED. 'created_degraded' records that the campaign's wiring was never verified, and this schema has one status column, so writing 'paused' would spend the reconciliation marker to record a run state the platform already holds authoritatively. Resuming such a campaign is refused outright (409). ADOPTED campaigns (campaign `adopted: true`) can be paused but not resumed here: a resume is refused 409 with reason=campaign_adopted, distinct from the reason-less 409 for a campaign that is not fully provisioned, and the campaign is resumed in the ad platform's own UI. On google-ads `display` and `demand-gen` campaigns a resume ALSO needs location targeting (#812), decided in this order and refused with a reason-less 409 that names the missing location targeting: (1) when the create recorded which of its location criteria bound where the campaign serves (targeted locations and radius targets, as opposed to exclusions; every create since #812 records it, as an empty list when no geo was asked), that record decides alone: at least one resumes, none (no geo, or exclusions only) is refused, whatever the config now says; (2) otherwise (a row created before #812, or one whose geo step failed), a config that does not record its geo (no usable `geoTargets` array, e.g. after update-campaign) resumes on a row created before geo was recorded (2026-09-01), and on a newer row is refused whatever criteria were recorded, since those include exclusions, with a 409 saying the targeting cannot be confirmed rather than that there is none (check and save the campaign's locations again so its config records geoTargets, and step 3 decides); (3) otherwise the config decides: no positive geo or proximity target asked (exclusions alone do not count) is refused, and one asked resumes if any location criterion was recorded and is refused if none was. Step 3 counts any recorded location criterion, an exclusion included, since those rows do not record which is which. Locations added later in the Google Ads UI do not lift the refusal; such a campaign is resumed there. Pausing is never refused for this. Read the pause's effect from the ad platform, not from this row. META: ACTIVE cascades to the campaign's recorded ad set and its ads, EXCEPT that a recorded ad set deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the campaign are still activated. That record is this service's, not Meta's, so the held ad set is READ first (GET /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-set-status first), and an unreadable one is 503 with the campaign not modified. Likewise every ad deliberately paused through toggle-meta-ad-status (list-meta-ads `deliberately_paused`) is left PAUSED while its siblings, the ad set and the campaign are activated; each held ad is READ first (GET /{ad_id}?fields=id,adset_id,campaign_id,account_id,status), an ad Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-status first), and an unreadable one is 503 with the campaign not modified. REDDIT (cs#900): ACTIVE cascades to every recorded ad group and ad EXCEPT those deliberately paused through toggle-reddit-ad-group-status or toggle-reddit-ad-status, which are left PAUSED while the rest and the campaign are activated. Each held one is READ first (GET /ad_groups/{id} or /ads/{id}) and nothing is written unless Reddit reports it PAUSED (or ARCHIVED/DELETED): one Reddit reports ACTIVE is 409 (pause it, or resume it to clear the record, through that lever first), one Reddit reports under another campaign is 409 (its pause cannot be confirmed; resume it through that lever to clear the record), and an unreadable one is 503 with the campaign not modified. PAUSE cascades to every entity as before.")
 		Payload(func() {
 			bearerToken()
 			xSyncAttr()
@@ -4508,6 +4531,80 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/status")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("toggle-reddit-ad-group-status", func() {
+		Description("Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit counterpart of toggle-meta-ad-set-status. " +
+			"Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly \"true\" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a 'created_degraded' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection's is 409. The entity is then READ (GET /ad_groups/{id}, the top-level single-entity form) and must be reported under the connection's ad account and THIS campaign (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. " +
+			"When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ad_groups/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign's write lock is held for a cooldown. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. " +
+			"A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever's record rules. There is NO Reddit ad-group or ad list read, so after any 503 or 409 do not assume the record: re-read the campaign for a fresh ETag (an ERROR response carries no ETag, yet some 503 paths can have bumped the version) and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			// Interpolated into the Reddit path, so the Pattern is the transport's half of the
+			// path-injection guard reddit.ValidateEntityID repeats (TestRedditEntityIDPattern_MatchesPlatformValidator).
+			Attribute("ad_group_id", String, "The Reddit ad group id: letters, digits and underscores, at most 64.", func() {
+				Pattern(`^[A-Za-z0-9_]+$`)
+				MaxLength(64)
+				Example("2054937812345678901")
+			})
+			ifMatchAttr()
+			Attribute("status", String, "Desired configured_status, in Reddit's vocabulary", func() { Enum("ACTIVE", "PAUSED") })
+			Required("project_id", "brief_id", "campaign_id", "ad_group_id", "status")
+		})
+		Result(RedditEntityStatusChange)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("toggle-reddit-ad-status", func() {
+		Description("Pause or resume ONE ad of a Reddit campaign (cs#900), the Reddit counterpart of toggle-meta-ad-status. " +
+			"Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly \"true\" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a 'created_degraded' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection's is 409. The entity is then READ (GET /ads/{id}, the top-level single-entity form) and must be reported under the connection's ad account and THIS campaign, under the ad group the campaign records it in (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. " +
+			"When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ads/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign's write lock is held for a cooldown. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. " +
+			"A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever's record rules. There is NO Reddit ad-group or ad list read, so after any 503 or 409 do not assume the record: re-read the campaign for a fresh ETag (an ERROR response carries no ETag, yet some 503 paths can have bumped the version) and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			// Interpolated into the Reddit path, so the Pattern is the transport's half of the
+			// path-injection guard reddit.ValidateEntityID repeats (TestRedditEntityIDPattern_MatchesPlatformValidator).
+			Attribute("ad_id", String, "The Reddit ad id: letters, digits and underscores, at most 64.", func() {
+				Pattern(`^[A-Za-z0-9_]+$`)
+				MaxLength(64)
+				Example("2054937812345678999")
+			})
+			ifMatchAttr()
+			Attribute("status", String, "Desired configured_status, in Reddit's vocabulary", func() { Enum("ACTIVE", "PAUSED") })
+			Required("project_id", "brief_id", "campaign_id", "ad_id", "status")
+		})
+		Result(RedditEntityStatusChange)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status")
 			Header("bearer_token:Authorization")
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })

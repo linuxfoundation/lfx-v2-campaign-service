@@ -215,6 +215,22 @@ type ToggleMetaAdStatusRequestBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// ToggleRedditAdGroupStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP request body.
+type ToggleRedditAdGroupStatusRequestBody struct {
+	// Desired configured_status, in Reddit's vocabulary
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// ToggleRedditAdStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP request body.
+type ToggleRedditAdStatusRequestBody struct {
+	// Desired configured_status, in Reddit's vocabulary
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
 // StartEmailWizardPlanRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "start-email-wizard-plan" endpoint
 // HTTP request body.
@@ -1856,6 +1872,58 @@ type ToggleMetaAdStatusResponseBody struct {
 	// whose outcome is unknown is never a 200: it is a 503 saying the change is
 	// unconfirmed.)
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+}
+
+// ToggleRedditAdGroupStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body.
+type ToggleRedditAdGroupStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// What was addressed: one ad group or one ad
+	Entity string `form:"entity" json:"entity" xml:"entity"`
+	// The Reddit id of the ad group or ad whose status was addressed
+	EntityID string `form:"entity_id" json:"entity_id" xml:"entity_id"`
+	// The status requested
+	RequestedStatus string `form:"requested_status" json:"requested_status" xml:"requested_status"`
+	// The configured_status the pre-write read observed.
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// APPLIED — Reddit confirmed the change. ALREADY_IN_STATE — the pre-write read
+	// showed the entity already at the requested status, so NOTHING WAS SENT. (A
+	// write whose outcome is unknown is never a 200: it is a 503 saying the change
+	// is unconfirmed.)
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad group or ad, so toggle-campaign-status ACTIVE
+	// leaves it PAUSED; false after a confirmed resume. It is this service's
+	// record, not Reddit's.
+	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
+}
+
+// ToggleRedditAdStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body.
+type ToggleRedditAdStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// What was addressed: one ad group or one ad
+	Entity string `form:"entity" json:"entity" xml:"entity"`
+	// The Reddit id of the ad group or ad whose status was addressed
+	EntityID string `form:"entity_id" json:"entity_id" xml:"entity_id"`
+	// The status requested
+	RequestedStatus string `form:"requested_status" json:"requested_status" xml:"requested_status"`
+	// The configured_status the pre-write read observed.
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// APPLIED — Reddit confirmed the change. ALREADY_IN_STATE — the pre-write read
+	// showed the entity already at the requested status, so NOTHING WAS SENT. (A
+	// write whose outcome is unknown is never a 200: it is a 503 saying the change
+	// is unconfirmed.)
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad group or ad, so toggle-campaign-status ACTIVE
+	// leaves it PAUSED; false after a confirmed resume. It is this service's
+	// record, not Reddit's.
+	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 }
 
 // GetJobResponseBody is the type of the "lfx-v2-campaign-service-briefs"
@@ -5406,6 +5474,192 @@ type ToggleMetaAdStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-status" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ToggleMetaAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "BadRequest" error.
+type ToggleRedditAdGroupStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "Conflict" error.
+type ToggleRedditAdGroupStatusConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ToggleRedditAdGroupStatusServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ToggleRedditAdGroupStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ToggleRedditAdGroupStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "NotFound" error.
+type ToggleRedditAdGroupStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ToggleRedditAdGroupStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "PreconditionFailed" error.
+type ToggleRedditAdGroupStatusPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "PreconditionRequired" error.
+type ToggleRedditAdGroupStatusPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdGroupStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ToggleRedditAdGroupStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "BadRequest" error.
+type ToggleRedditAdStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "Conflict" error.
+type ToggleRedditAdStatusConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ToggleRedditAdStatusServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ToggleRedditAdStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ToggleRedditAdStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "NotFound" error.
+type ToggleRedditAdStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ToggleRedditAdStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "PreconditionFailed" error.
+type ToggleRedditAdStatusPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "PreconditionRequired" error.
+type ToggleRedditAdStatusPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleRedditAdStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ToggleRedditAdStatusUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -9691,6 +9945,38 @@ func NewToggleMetaAdStatusResponseBody(res *lfxv2campaignservicebriefs.MetaAdSta
 	return body
 }
 
+// NewToggleRedditAdGroupStatusResponseBody builds the HTTP response body from
+// the result of the "toggle-reddit-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusResponseBody(res *lfxv2campaignservicebriefs.RedditEntityStatusChange) *ToggleRedditAdGroupStatusResponseBody {
+	body := &ToggleRedditAdGroupStatusResponseBody{
+		CampaignID:         res.CampaignID,
+		Entity:             res.Entity,
+		EntityID:           res.EntityID,
+		RequestedStatus:    res.RequestedStatus,
+		PreviousStatus:     res.PreviousStatus,
+		Outcome:            res.Outcome,
+		DeliberatelyPaused: res.DeliberatelyPaused,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusResponseBody builds the HTTP response body from the
+// result of the "toggle-reddit-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusResponseBody(res *lfxv2campaignservicebriefs.RedditEntityStatusChange) *ToggleRedditAdStatusResponseBody {
+	body := &ToggleRedditAdStatusResponseBody{
+		CampaignID:         res.CampaignID,
+		Entity:             res.Entity,
+		EntityID:           res.EntityID,
+		RequestedStatus:    res.RequestedStatus,
+		PreviousStatus:     res.PreviousStatus,
+		Outcome:            res.Outcome,
+		DeliberatelyPaused: res.DeliberatelyPaused,
+	}
+	return body
+}
+
 // NewGetJobResponseBody builds the HTTP response body from the result of the
 // "get-job" endpoint of the "lfx-v2-campaign-service-briefs" service.
 func NewGetJobResponseBody(res *lfxv2campaignservicebriefs.JobPollResponse) *GetJobResponseBody {
@@ -13488,6 +13774,206 @@ func NewToggleMetaAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebrie
 	return body
 }
 
+// NewToggleRedditAdGroupStatusBadRequestResponseBody builds the HTTP response
+// body from the result of the "toggle-reddit-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ToggleRedditAdGroupStatusBadRequestResponseBody {
+	body := &ToggleRedditAdGroupStatusBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusConflictResponseBody builds the HTTP response
+// body from the result of the "toggle-reddit-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ToggleRedditAdGroupStatusConflictResponseBody {
+	body := &ToggleRedditAdGroupStatusConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ToggleRedditAdGroupStatusServiceUnavailableResponseBody {
+	body := &ToggleRedditAdGroupStatusServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ToggleRedditAdGroupStatusInternalServerErrorResponseBody {
+	body := &ToggleRedditAdGroupStatusInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusNotFoundResponseBody builds the HTTP response
+// body from the result of the "toggle-reddit-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ToggleRedditAdGroupStatusNotFoundResponseBody {
+	body := &ToggleRedditAdGroupStatusNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ToggleRedditAdGroupStatusPayloadTooLargeResponseBody {
+	body := &ToggleRedditAdGroupStatusPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusPreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *ToggleRedditAdGroupStatusPreconditionFailedResponseBody {
+	body := &ToggleRedditAdGroupStatusPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusPreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *ToggleRedditAdGroupStatusPreconditionRequiredResponseBody {
+	body := &ToggleRedditAdGroupStatusPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdGroupStatusUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdGroupStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ToggleRedditAdGroupStatusUnauthorizedResponseBody {
+	body := &ToggleRedditAdGroupStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusBadRequestResponseBody builds the HTTP response body
+// from the result of the "toggle-reddit-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ToggleRedditAdStatusBadRequestResponseBody {
+	body := &ToggleRedditAdStatusBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusConflictResponseBody builds the HTTP response body
+// from the result of the "toggle-reddit-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ToggleRedditAdStatusConflictResponseBody {
+	body := &ToggleRedditAdStatusConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ToggleRedditAdStatusServiceUnavailableResponseBody {
+	body := &ToggleRedditAdStatusServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ToggleRedditAdStatusInternalServerErrorResponseBody {
+	body := &ToggleRedditAdStatusInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusNotFoundResponseBody builds the HTTP response body
+// from the result of the "toggle-reddit-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ToggleRedditAdStatusNotFoundResponseBody {
+	body := &ToggleRedditAdStatusNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "toggle-reddit-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ToggleRedditAdStatusPayloadTooLargeResponseBody {
+	body := &ToggleRedditAdStatusPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusPreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *ToggleRedditAdStatusPreconditionFailedResponseBody {
+	body := &ToggleRedditAdStatusPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusPreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "toggle-reddit-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *ToggleRedditAdStatusPreconditionRequiredResponseBody {
+	body := &ToggleRedditAdStatusPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleRedditAdStatusUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "toggle-reddit-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleRedditAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ToggleRedditAdStatusUnauthorizedResponseBody {
+	body := &ToggleRedditAdStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewDeleteCampaignBadRequestResponseBody builds the HTTP response body from
 // the result of the "delete-campaign" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -15375,6 +15861,38 @@ func NewToggleMetaAdStatusPayload(body *ToggleMetaAdStatusRequestBody, projectID
 	return v
 }
 
+// NewToggleRedditAdGroupStatusPayload builds a lfx-v2-campaign-service-briefs
+// service toggle-reddit-ad-group-status endpoint payload.
+func NewToggleRedditAdGroupStatusPayload(body *ToggleRedditAdGroupStatusRequestBody, projectID string, briefID string, campaignID string, adGroupID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload {
+	v := &lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload{
+		Status: *body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
+// NewToggleRedditAdStatusPayload builds a lfx-v2-campaign-service-briefs
+// service toggle-reddit-ad-status endpoint payload.
+func NewToggleRedditAdStatusPayload(body *ToggleRedditAdStatusRequestBody, projectID string, briefID string, campaignID string, adID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload {
+	v := &lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload{
+		Status: *body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
 // NewDeleteCampaignPayload builds a lfx-v2-campaign-service-briefs service
 // delete-campaign endpoint payload.
 func NewDeleteCampaignPayload(projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.DeleteCampaignPayload {
@@ -15983,6 +16501,34 @@ func ValidateToggleMetaAdSetStatusRequestBody(body *ToggleMetaAdSetStatusRequest
 // ValidateToggleMetaAdStatusRequestBody runs the validations defined on
 // ToggleMetaAdStatusRequestBody
 func ValidateToggleMetaAdStatusRequestBody(body *ToggleMetaAdStatusRequestBody) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	return
+}
+
+// ValidateToggleRedditAdGroupStatusRequestBody runs the validations defined on
+// ToggleRedditAdGroupStatusRequestBody
+func ValidateToggleRedditAdGroupStatusRequestBody(body *ToggleRedditAdGroupStatusRequestBody) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	return
+}
+
+// ValidateToggleRedditAdStatusRequestBody runs the validations defined on
+// ToggleRedditAdStatusRequestBody
+func ValidateToggleRedditAdStatusRequestBody(body *ToggleRedditAdStatusRequestBody) (err error) {
 	if body.Status == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
 	}
