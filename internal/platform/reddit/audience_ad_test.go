@@ -83,6 +83,8 @@ func TestGetAudienceInsights_AdDimensionsRefuseBadIDs(t *testing.T) {
 			{"empty", func(id string) string { return audienceRow(id, key, `""`, 1, 1, 1) }},
 			{"not a string", func(id string) string { return audienceRow(id, key, `142154364526`, 1, 1, 1) }},
 			{"leading underscore", func(id string) string { return audienceRow(id, key, `"_142154"`, 1, 1, 1) }},
+			{"letters", func(id string) string { return audienceRow(id, key, `"abc"`, 1, 1, 1) }},
+			{"embedded underscore", func(id string) string { return audienceRow(id, key, `"1_2"`, 1, 1, 1) }},
 			{"space", func(id string) string { return audienceRow(id, key, `"1421 54"`, 1, 1, 1) }},
 			{"markup", func(id string) string { return audienceRow(id, key, `"<b>1</b>"`, 1, 1, 1) }},
 			{"filter syntax", func(id string) string { return audienceRow(id, key, `"1,campaign:id==2"`, 1, 1, 1) }},

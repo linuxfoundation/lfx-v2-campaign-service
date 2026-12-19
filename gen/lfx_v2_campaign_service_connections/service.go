@@ -3861,10 +3861,10 @@ type RedditAdsAudience struct {
 type RedditAdsAudienceBucket struct {
 	// Which Reddit report breakdown this bucket belongs to: gender (GENDER),
 	// country (COUNTRY), community (COMMUNITY, the subreddit), placement
-	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST) date (DATE, one
-	// bucket per UTC day of the window that Reddit reported delivery for, oldest
-	// first; days with no rows are absent, not zero), ad_group (AD_GROUP_ID, one
-	// bucket per ad group) or ad (AD_ID, one bucket per ad)
+	// (PLACEMENT), region (REGION), dma (DMA), interest (INTEREST), date (DATE,
+	// one bucket per UTC day of the window that Reddit reported delivery for,
+	// oldest first; days with no rows are absent, not zero), ad_group
+	// (AD_GROUP_ID, one bucket per ad group) or ad (AD_ID, one bucket per ad)
 	Dimension string
 	// Reddit's breakdown value, verbatim (a gender, a country code, a subreddit
 	// name, a placement such as FEED, a region such as CA, a DMA code such as 641,

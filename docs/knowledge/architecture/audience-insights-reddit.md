@@ -92,8 +92,7 @@ blocks are Reddit's own.
   with the breakdown echoed in `fields`; the rows carry the `Metric` properties `ad_group_id`
   (string) and `ad_id` (string, `^[0-9]+$`). This is what lets the separate ad groups a split create
   makes (#807: subreddits, keywords) be measured one by one. The value is an id, held to
-  `entityIDValueErr` — letters, digits and underscores, led by a letter or digit, at most 64 bytes, the charset and
-  bound `ValidateCampaignID` holds a campaign id to — and returned verbatim as the bucket `value`. The
+  `entityIDValueErr` — 1 to 64 ASCII digits, the spec's `ad_id` pattern — and returned verbatim as the bucket `value`. The
   spec types both ids as plain strings and every delivered row belongs to some ad group and ad, so
   a missing, `null` or out-of-charset id fails the whole read (503, fixed text) rather than becoming
   an unattributed bucket (`refuseNull`). Buckets are ordered like any category: impressions

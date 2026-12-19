@@ -121,20 +121,21 @@ var audienceBreakdowns = map[string]reportBreakdown{
 	AudienceDimensionDate: {dimension: AudienceDimensionDate, breakdown: "DATE", rowKey: "date", valueErr: dateValueErr, dayInWindow: true},
 	// AD_GROUP_ID and AD_ID (#890) are in both enums as well, and the Metric schema carries
 	// `ad_group_id` and `ad_id` as plain strings (not nullable; `ad_id` with pattern ^[0-9]+$). Their
-	// values are ids, held to entityIDValueErr: the charset and bound this package uses for every
-	// Reddit id it interpolates. Every row of a campaign's report belongs to some ad group and ad, so
+	// values are ids, held to entityIDValueErr: 1-64 ASCII digits, the spec's `ad_id` pattern. Every row of a campaign's report belongs to some ad group and ad, so
 	// an explicit null is refused rather than kept as unattributed traffic (refuseNull).
 	AudienceDimensionAdGroup: {dimension: AudienceDimensionAdGroup, breakdown: "AD_GROUP_ID", rowKey: "ad_group_id", valueErr: entityIDValueErr, refuseNull: true},
 	AudienceDimensionAd:      {dimension: AudienceDimensionAd, breakdown: "AD_ID", rowKey: "ad_id", valueErr: entityIDValueErr, refuseNull: true},
 }
 
-// entityIDValueErr accepts an ad group or ad id: the letters, digits and underscores charset and
-// 64-byte bound ValidateCampaignID holds a campaign id to (accountIDRe, maxCampaignIDLen), led by a
-// letter or digit so the value also fits the API's published bucket `value` pattern
-// (design/brief.go RedditAdsAudienceBucket), which a leading underscore would break. It never
-// quotes the value.
+// entityIDRe is an ad group or ad id: 1-64 ASCII digits. The spec gives `ad_id` the pattern
+// ^[0-9]+$ and documents both ids as numeric strings; the 64-byte bound is maxCampaignIDLen's.
+var entityIDRe = regexp.MustCompile(`^[0-9]{1,64}$`)
+
+// entityIDValueErr accepts an ad group or ad id (entityIDRe), so anything else, letters or an
+// underscore included, fails the read closed. Such a value also fits the API's published bucket
+// `value` pattern (design/brief.go RedditAdsAudienceBucket). It never quotes the value.
 func entityIDValueErr(v string) error {
-	if v == "" || len(v) > maxCampaignIDLen || !accountIDRe.MatchString(v) || v[0] == '_' {
+	if !entityIDRe.MatchString(v) {
 		return fmt.Errorf("value is not a Reddit id (%d bytes)", len(v))
 	}
 	return nil
