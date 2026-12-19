@@ -182,6 +182,7 @@ func (s *BriefService) ListMetaAdSets(ctx context.Context, p *briefs.ListMetaAdS
 			Ctr:                a.Ctr,
 			Recorded:           a.Recorded,
 			DeliberatelyPaused: a.DeliberatelyPaused,
+			Issues:             toBriefsMetaDeliveryIssues(a.Issues),
 		})
 	}
 	out.AdSetCount = len(out.AdSets)

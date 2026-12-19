@@ -43,7 +43,7 @@ const (
 // adSetListFields is the field set the listing asks for. campaign_id and account_id are not
 // displayed: they are the per-row proof that the edge answered about THIS campaign in THIS
 // account, which the caller checks.
-const adSetListFields = "id,name,status,effective_status,daily_budget,lifetime_budget,bid_strategy,campaign_id,account_id"
+const adSetListFields = "id,name,status,effective_status,issues_info,daily_budget,lifetime_budget,bid_strategy,campaign_id,account_id"
 
 // adSetStateFields is the field set the pre-write read asks for.
 const adSetStateFields = "id,campaign_id,account_id,status"
@@ -93,6 +93,9 @@ type AdSetSummary struct {
 	// CostMicros is spend in micros of the account currency (CampaignAdSets.Currency).
 	CostMicros int64
 	Ctr        float64
+	// Issues is the ad set's issues_info (Meta brief E4): what Meta says keeps it from
+	// delivering. nil when Meta reported none or an unreadable shape (ad_review.go).
+	Issues []DeliveryIssue
 }
 
 // CampaignAdSets is the ad-set read for one campaign.
@@ -121,6 +124,8 @@ type adSetListWire struct {
 	BidStrategy     *string `json:"bid_strategy"`
 	CampaignID      *string `json:"campaign_id"`
 	AccountID       *string `json:"account_id"`
+	// Raw: a malformed value drops the issues, never the ad set.
+	IssuesInfo json.RawMessage `json:"issues_info"`
 }
 
 // adSetInsightsWire is one level=adset Insights row. The counters are RAW so an ABSENT counter
@@ -351,6 +356,7 @@ func decodeListedAdSet(raw json.RawMessage, campaignID, accountID string) (AdSet
 	as := AdSetSummary{
 		ID: *w.ID, Listed: true, Name: w.Name, Status: w.Status,
 		EffectiveStatus: w.EffectiveStatus, BidStrategy: w.BidStrategy,
+		Issues: decodeIssues(w.IssuesInfo),
 	}
 	var bad bool
 	as.DailyMinor = parseOptionalMinorUnits(w.DailyBudget, &bad)

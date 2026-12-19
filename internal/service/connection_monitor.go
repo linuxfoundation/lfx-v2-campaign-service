@@ -199,6 +199,18 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 	if len(m.AdRejectionReasons) > 0 {
 		c.AdRejectionReasons = append([]string(nil), m.AdRejectionReasons...)
 	}
+	// Meta only (Meta brief E4), absent rather than 0 when not read.
+	if m.AdsWithIssues != nil {
+		n := *m.AdsWithIssues
+		c.AdsWithIssues = &n
+	}
+	if len(m.AdIssueSummaries) > 0 {
+		c.AdIssueSummaries = append([]string(nil), m.AdIssueSummaries...)
+	}
+	if m.EffectiveStatus != "" {
+		es := m.EffectiveStatus
+		c.EffectiveStatus = &es
+	}
 	// #814/#817/#818: Google Ads only, each absent when not read.
 	c.ConversionValue = copyFloatPtr(m.ConversionValue)
 	c.SearchImpressionShare = copyFloatPtr(m.SearchImpressionShare)

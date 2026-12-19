@@ -35,6 +35,27 @@ type MetaAdSet struct {
 	// of it made through toggle-meta-ad-set-status (model.MetaAdSetHeldPaused): a campaign ACTIVATE
 	// leaves it PAUSED until it is resumed through that lever. The row's record, not Meta's.
 	DeliberatelyPaused bool
+	// Issues is the ad set's issues_info (Meta brief E4), nil when Meta reported none.
+	Issues []MetaDeliveryIssue
+}
+
+// MetaAdReviewReason is one entry of a Meta ad's ad_review_feedback (Meta brief E4): Scope is
+// "global" or the placement it applies to (e.g. instagram), Key Meta's reason key, Description its
+// text. Free text from Meta, bounded and stripped of control characters.
+type MetaAdReviewReason struct {
+	Scope       string
+	Key         string
+	Description string
+}
+
+// MetaDeliveryIssue is one entry of a Meta ad's or ad set's issues_info (Meta brief E4). Code is
+// nil when Meta sent none; Type is HARD_ERROR or SOFT_ERROR, "" when absent.
+type MetaDeliveryIssue struct {
+	Code    *int64
+	Summary string
+	Message string
+	Type    string
+	Level   string
 }
 
 // MetaAdSets is the ad-set read for one campaign.
@@ -97,6 +118,15 @@ type MetaAd struct {
 	// leaves it PAUSED until it is resumed through that lever (#550, gap 14). The row's record, not
 	// Meta's.
 	DeliberatelyPaused bool
+	// ReviewReasons and Issues say why Meta disapproved the ad or is not delivering it (Meta
+	// brief E4); nil when Meta reported none.
+	ReviewReasons []MetaAdReviewReason
+	Issues        []MetaDeliveryIssue
+	// QualityRanking, EngagementRateRanking and ConversionRateRanking are the ad's Insights
+	// rankings over the window, verbatim (Meta brief E5); nil when Meta reported none.
+	QualityRanking        *string
+	EngagementRateRanking *string
+	ConversionRateRanking *string
 }
 
 // MetaAdStatusResult is a toggle-meta-ad-status outcome that is not a definite failure (#550,

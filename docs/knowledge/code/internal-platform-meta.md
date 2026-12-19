@@ -1033,6 +1033,27 @@ fields are still copied for throttle detection and logging) with a non-zero code
 not code 1/2, not a 408 and not a throttle; every other `*APIError` is UNCONFIRMED. `ValidateAdSetID` is `ValidateCampaignID`'s rule and
 returns the existing `ErrInvalidAdSetID`. Tests: `ad_sets_test.go`.
 
+## Ad review, delivery issues and rankings (`ad_review.go`, Meta brief E4/E5)
+
+Read-only additions to reads that already exist. The ad-set listing also asks for `issues_info`
+(`AdSetSummary.Issues`); the ad listing under one ad set (`ListAdSetAds`, `ads.go`) also asks for
+`ad_review_feedback` and `issues_info` (`AdSummary.ReviewReasons`, `Issues`), and its level=ad
+Insights read for `quality_ranking`, `engagement_rate_ranking` and `conversion_rate_ranking`. The
+account monitor's campaign list also asks for `effective_status` (`AccountCampaignRow.EffectiveStatus`;
+`Status` stays the configured status, which reads ACTIVE for a campaign Meta will not deliver).
+Review reason keys, descriptions and issue texts are Meta's free text: `cleanText` strips control
+characters and bounds them (200 bytes for a key, 1000 for a text), at most 10 per ad or ad set. A
+malformed `ad_review_feedback`, `issues_info` or ranking value is dropped, never failing the read it
+rides on; a ranking or effective_status is kept only when it is an enum-shaped token.
+
+`ReadAdReview(ctx, accountID)` is the account monitor's optional read (dispatch
+`readMetaAdReview`, behind `META_MONITOR_AD_REVIEW_ENABLED`, 5 s, skipped with less than 8 s of the
+call left): `GET /act_{id}/ads?fields=id,campaign_id,account_id,effective_status,ad_review_feedback,issues_info&effective_status=["DISAPPROVED","PENDING_REVIEW","WITH_ISSUES"]`,
+≤20 pages of 500, all or nothing — a row under another account, a repeated ad, a missing
+effective_status or one outside the filter fails it, so a campaign absent from the answer is a
+measured zero. Per campaign it counts DISAPPROVED, PENDING_REVIEW and WITH_ISSUES ads and keeps the
+distinct review reason keys and issue summaries (sorted, at most 10). Tests: `ad_review_test.go`.
+
 ## Create-time bidding (`CampaignInput.BidCap`, LFXV2-2665)
 
 `BidCap` zero is AUTOMATIC: the ad set is created exactly as before (`LOWEST_COST_WITHOUT_CAP`,

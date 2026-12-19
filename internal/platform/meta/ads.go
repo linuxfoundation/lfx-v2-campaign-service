@@ -42,11 +42,13 @@ const (
 // adListFields is the field set the ad listing asks for. adset_id, campaign_id and account_id are
 // not displayed: they are the per-row proof that the edge answered about THIS ad set of THIS
 // campaign in THIS account, which ListAdSetAds checks. creative{id,name} is a field expansion on
-// the same request — no extra call.
-const adListFields = "id,name,status,effective_status,creative{id,name},adset_id,campaign_id,account_id"
+// the same request — no extra call. ad_review_feedback and issues_info (Meta brief E4) say why an
+// ad is disapproved or not delivering (ad_review.go).
+const adListFields = "id,name,status,effective_status,ad_review_feedback,issues_info,creative{id,name},adset_id,campaign_id,account_id"
 
-// adInsightsFields is the level=ad Insights field set.
-const adInsightsFields = "ad_id,adset_id,campaign_id,impressions,clicks,spend,account_currency"
+// adInsightsFields is the level=ad Insights field set. The three rankings (Meta brief E5) are
+// ad-level relevance diagnostics, read on the same request.
+const adInsightsFields = "ad_id,adset_id,campaign_id,impressions,clicks,spend,account_currency,quality_ranking,engagement_rate_ranking,conversion_rate_ranking"
 
 // ErrAdAccountMismatch marks an ad Meta reports under a different ad account than the one the
 // caller is scoped to. The /{ad_set}/ads edge is not account-scoped, so this is the read's own
@@ -77,6 +79,17 @@ type AdSummary struct {
 	// CostMicros is spend in micros of the account currency (AdSetAds.Currency).
 	CostMicros int64
 	Ctr        float64
+	// ReviewReasons is the ad's ad_review_feedback (global, then per placement), nil when Meta
+	// reported none or an unreadable shape.
+	ReviewReasons []AdReviewReason
+	// Issues is the ad's issues_info, nil when Meta reported none.
+	Issues []DeliveryIssue
+	// QualityRanking, EngagementRateRanking and ConversionRateRanking are the ad's Insights
+	// rankings over the window, verbatim (e.g. ABOVE_AVERAGE, UNKNOWN); nil when not reported or
+	// not an enum-shaped token. Meta reports them for an ad with enough impressions only.
+	QualityRanking        *string
+	EngagementRateRanking *string
+	ConversionRateRanking *string
 }
 
 // AdSetAds is the ad read for one ad set.
@@ -106,6 +119,9 @@ type adListWire struct {
 	AdSetID    *string `json:"adset_id"`
 	CampaignID *string `json:"campaign_id"`
 	AccountID  *string `json:"account_id"`
+	// Raw: a malformed value drops the review or issues, never the ad (ad_review.go).
+	AdReviewFeedback json.RawMessage `json:"ad_review_feedback"`
+	IssuesInfo       json.RawMessage `json:"issues_info"`
 }
 
 // adInsightsWire is one level=ad Insights row; counters are RAW for rawCounter's absent-vs-null
@@ -118,6 +134,16 @@ type adInsightsWire struct {
 	Impressions     json.RawMessage `json:"impressions"`
 	Clicks          json.RawMessage `json:"clicks"`
 	Spend           json.RawMessage `json:"spend"`
+	// Rankings are raw: an unreadable one is left absent and never fails the delivery read.
+	QualityRanking        json.RawMessage `json:"quality_ranking"`
+	EngagementRateRanking json.RawMessage `json:"engagement_rate_ranking"`
+	ConversionRateRanking json.RawMessage `json:"conversion_rate_ranking"`
+}
+
+// adCounters is one ad's delivery and rankings over the window.
+type adCounters struct {
+	adSetCounters
+	quality, engagement, conversion *string
 }
 
 // ListAdSetAds reads the ads under adSetID — which the caller has already proven belongs to
@@ -172,6 +198,7 @@ func (c *Client) ListAdSetAds(ctx context.Context, adSetID, campaignID, accountI
 	for _, ad := range listed {
 		if m, ok := counters[ad.ID]; ok {
 			ad.Impressions, ad.Clicks, ad.CostMicros = m.impressions, m.clicks, m.cost
+			ad.QualityRanking, ad.EngagementRateRanking, ad.ConversionRateRanking = m.quality, m.engagement, m.conversion
 		}
 		ad.Ctr = ctrOf(ad.Clicks, ad.Impressions)
 		seen[ad.ID] = struct{}{}
@@ -190,7 +217,8 @@ func (c *Client) ListAdSetAds(ctx context.Context, adSetID, campaignID, accountI
 		m := counters[id]
 		out.Ads = append(out.Ads, AdSummary{
 			ID: id, Impressions: m.impressions, Clicks: m.clicks, CostMicros: m.cost,
-			Ctr: ctrOf(m.clicks, m.impressions),
+			Ctr:            ctrOf(m.clicks, m.impressions),
+			QualityRanking: m.quality, EngagementRateRanking: m.engagement, ConversionRateRanking: m.conversion,
 		})
 	}
 	return out, nil
@@ -273,7 +301,8 @@ func decodeListedAd(raw json.RawMessage, adSetID, campaignID, accountID string) 
 	if w.Name != nil && len(*w.Name) > maxAdNameBytes {
 		return AdSummary{}, fmt.Errorf("name exceeds %d bytes", maxAdNameBytes)
 	}
-	ad := AdSummary{ID: *w.ID, Listed: true, Name: w.Name, Status: w.Status, EffectiveStatus: w.EffectiveStatus}
+	ad := AdSummary{ID: *w.ID, Listed: true, Name: w.Name, Status: w.Status, EffectiveStatus: w.EffectiveStatus,
+		ReviewReasons: decodeReviewFeedback(w.AdReviewFeedback), Issues: decodeIssues(w.IssuesInfo)}
 	if w.Creative != nil {
 		if w.Creative.ID == nil || validateGraphObjectID(*w.Creative.ID) != nil {
 			return AdSummary{}, errors.New("creative has no canonical id")
@@ -287,12 +316,12 @@ func decodeListedAd(raw json.RawMessage, adSetID, campaignID, accountID string) 
 }
 
 // adInsights walks level=ad Insights for the ad set and returns counters per ad id.
-func (c *Client) adInsights(ctx context.Context, adSetID, campaignID, accountID, preset, currency string) (map[string]adSetCounters, error) {
+func (c *Client) adInsights(ctx context.Context, adSetID, campaignID, accountID, preset, currency string) (map[string]adCounters, error) {
 	filter, err := json.Marshal([]map[string]any{{"field": "adset.id", "operator": "EQUAL", "value": adSetID}})
 	if err != nil {
 		return nil, fmt.Errorf("encode filtering: %w", err)
 	}
-	out := map[string]adSetCounters{}
+	out := map[string]adCounters{}
 	cursors := map[string]struct{}{}
 	after := ""
 	for page := 0; page < adInsightsMaxPages; page++ {
@@ -345,7 +374,12 @@ func (c *Client) adInsights(ctx context.Context, adSetID, campaignID, accountID,
 			if errS != nil {
 				return nil, malformed("page %d row %d: spend %v", page, i, errS)
 			}
-			out[*row.AdID] = adSetCounters{impressions: impressions, clicks: clicks, cost: cost}
+			out[*row.AdID] = adCounters{
+				adSetCounters: adSetCounters{impressions: impressions, clicks: clicks, cost: cost},
+				quality:       enumToken(row.QualityRanking),
+				engagement:    enumToken(row.EngagementRateRanking),
+				conversion:    enumToken(row.ConversionRateRanking),
+			}
 		}
 		next, done, cerr := nextCursor(p, cursors)
 		if cerr != nil {

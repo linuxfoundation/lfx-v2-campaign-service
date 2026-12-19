@@ -7712,6 +7712,28 @@ type MetaAdSetResponseBody struct {
 	// campaign; never assume it from the 503 alone. Always false on an adopted
 	// campaign.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+	// Meta brief E4: the ad set's issues_info, what Meta says keeps it from
+	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
+	Issues []*MetaDeliveryIssueResponseBody `form:"issues,omitempty" json:"issues,omitempty" xml:"issues,omitempty"`
+}
+
+// MetaDeliveryIssueResponseBody is used to define fields on response body
+// types.
+type MetaDeliveryIssueResponseBody struct {
+	// issues_info error_code. Absent when Meta sent none.
+	ErrorCode *int64 `form:"error_code,omitempty" json:"error_code,omitempty" xml:"error_code,omitempty"`
+	// issues_info error_summary: Meta's short text, bounded to 1000 bytes, control
+	// characters removed. Absent when empty.
+	ErrorSummary *string `form:"error_summary,omitempty" json:"error_summary,omitempty" xml:"error_summary,omitempty"`
+	// issues_info error_message: Meta's longer text, on the same terms as
+	// error_summary.
+	ErrorMessage *string `form:"error_message,omitempty" json:"error_message,omitempty" xml:"error_message,omitempty"`
+	// issues_info error_type: HARD_ERROR (the ad or ad set cannot deliver) or
+	// SOFT_ERROR (delivery is limited). Absent when not an enum token.
+	ErrorType *string `form:"error_type,omitempty" json:"error_type,omitempty" xml:"error_type,omitempty"`
+	// issues_info level: where the issue sits (ad, ad set or campaign), as Meta
+	// sent it. Absent when not reported.
+	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
 }
 
 // MetaAdResponseBody is used to define fields on response body types.
@@ -7752,6 +7774,47 @@ type MetaAdResponseBody struct {
 	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
 	// UNCONFIRMED 503.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
+	// (global first, then per placement, each by key), at most 10. Absent when
+	// Meta reported none.
+	ReviewReasons []*MetaAdReviewReasonResponseBody `form:"review_reasons,omitempty" json:"review_reasons,omitempty" xml:"review_reasons,omitempty"`
+	// Meta brief E4: the ad's issues_info, what Meta says keeps it from
+	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
+	Issues []*MetaDeliveryIssueResponseBody `form:"issues,omitempty" json:"issues,omitempty" xml:"issues,omitempty"`
+	// Meta brief E5: the ad's quality ranking over the window, verbatim from
+	// Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, BELOW_AVERAGE_20,
+	// BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it has enough
+	// impressions; the value is passed on as Meta sends it, so a renderer must
+	// accept an unknown value. Absent when Meta reported none or the value is not
+	// an enum token.
+	QualityRanking *string `form:"quality_ranking,omitempty" json:"quality_ranking,omitempty" xml:"quality_ranking,omitempty"`
+	// Meta brief E5: the ad's engagement rate ranking over the window, verbatim
+	// from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35,
+	// BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it
+	// has enough impressions; the value is passed on as Meta sends it, so a
+	// renderer must accept an unknown value. Absent when Meta reported none or the
+	// value is not an enum token.
+	EngagementRateRanking *string `form:"engagement_rate_ranking,omitempty" json:"engagement_rate_ranking,omitempty" xml:"engagement_rate_ranking,omitempty"`
+	// Meta brief E5: the ad's conversion rate ranking over the window, verbatim
+	// from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35,
+	// BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it
+	// has enough impressions; the value is passed on as Meta sends it, so a
+	// renderer must accept an unknown value. Absent when Meta reported none or the
+	// value is not an enum token.
+	ConversionRateRanking *string `form:"conversion_rate_ranking,omitempty" json:"conversion_rate_ranking,omitempty" xml:"conversion_rate_ranking,omitempty"`
+}
+
+// MetaAdReviewReasonResponseBody is used to define fields on response body
+// types.
+type MetaAdReviewReasonResponseBody struct {
+	// global for ad_review_feedback.global, or the placement_specific field the
+	// reason applies to (e.g. instagram).
+	Scope *string `form:"scope,omitempty" json:"scope,omitempty" xml:"scope,omitempty"`
+	// Meta's reason key, verbatim (free text, bounded to 200 bytes).
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Meta's description of the reason (free text, bounded to 1000 bytes). Absent
+	// when Meta sent none.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 }
 
 // RedditCampaignEntityResponseBody is used to define fields on response body
@@ -25289,6 +25352,13 @@ func ValidateMetaAdResponseBody(body *MetaAdResponseBody) (err error) {
 	if body.DeliberatelyPaused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", "body"))
 	}
+	for _, e := range body.ReviewReasons {
+		if e != nil {
+			if err2 := validateMetaAdReviewReasonResponseBody(e, "body.review_reasons[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
@@ -25315,6 +25385,37 @@ func validateMetaAdResponseBody(body *MetaAdResponseBody, path string) (err erro
 	}
 	if body.DeliberatelyPaused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", path))
+	}
+	for _, e := range body.ReviewReasons {
+		if e != nil {
+			if err2 := validateMetaAdReviewReasonResponseBody(e, path+".review_reasons[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateMetaAdReviewReasonResponseBody runs the validations defined on
+// meta-ad-review-reason
+func ValidateMetaAdReviewReasonResponseBody(body *MetaAdReviewReasonResponseBody) (err error) {
+	if body.Scope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scope", "body"))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	return
+}
+
+// validateMetaAdReviewReasonResponseBody checks meta-ad-review-reason and
+// reports errors using the path supplied by its caller
+func validateMetaAdReviewReasonResponseBody(body *MetaAdReviewReasonResponseBody, path string) (err error) {
+	if body.Scope == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scope", path))
+	}
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
 	}
 	return
 }

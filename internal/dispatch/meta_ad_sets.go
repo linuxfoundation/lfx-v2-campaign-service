@@ -101,6 +101,7 @@ func (d *MetaDispatcher) ReadMetaAdSets(ctx context.Context, projectID string, p
 			EffectiveStatus: as.EffectiveStatus, BidStrategy: as.BidStrategy,
 			Impressions: as.Impressions, Clicks: as.Clicks, CostMicros: as.CostMicros, Ctr: as.Ctr,
 			Recorded: recorded != "" && as.ID == recorded,
+			Issues:   metaDeliveryIssues(as.Issues),
 		}
 		// The row's record, not Meta's: the recorded ad set a pause through the ad-set lever is on
 		// record for, which a campaign ACTIVATE leaves PAUSED (see ToggleStatus).

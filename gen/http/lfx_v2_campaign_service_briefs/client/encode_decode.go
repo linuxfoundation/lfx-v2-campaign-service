@@ -14257,6 +14257,31 @@ func unmarshalMetaAdSetResponseBodyToLfxv2campaignservicebriefsMetaAdSet(v *Meta
 		Recorded:           *v.Recorded,
 		DeliberatelyPaused: *v.DeliberatelyPaused,
 	}
+	if v.Issues != nil {
+		res.Issues = make([]*lfxv2campaignservicebriefs.MetaDeliveryIssue, len(v.Issues))
+		for i, val := range v.Issues {
+			if val == nil {
+				res.Issues[i] = nil
+				continue
+			}
+			res.Issues[i] = unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliveryIssue(val)
+		}
+	}
+
+	return res
+}
+
+// unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliveryIssue
+// builds a value of type *lfxv2campaignservicebriefs.MetaDeliveryIssue from a
+// value of type *MetaDeliveryIssueResponseBody.
+func unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliveryIssue(v *MetaDeliveryIssueResponseBody) *lfxv2campaignservicebriefs.MetaDeliveryIssue {
+	res := &lfxv2campaignservicebriefs.MetaDeliveryIssue{
+		ErrorCode:    v.ErrorCode,
+		ErrorSummary: v.ErrorSummary,
+		ErrorMessage: v.ErrorMessage,
+		ErrorType:    v.ErrorType,
+		Level:        v.Level,
+	}
 
 	return res
 }
@@ -14266,18 +14291,54 @@ func unmarshalMetaAdSetResponseBodyToLfxv2campaignservicebriefsMetaAdSet(v *Meta
 // *MetaAdResponseBody.
 func unmarshalMetaAdResponseBodyToLfxv2campaignservicebriefsMetaAd(v *MetaAdResponseBody) *lfxv2campaignservicebriefs.MetaAd {
 	res := &lfxv2campaignservicebriefs.MetaAd{
-		ID:                 *v.ID,
-		Listed:             *v.Listed,
-		Name:               v.Name,
-		Status:             v.Status,
-		EffectiveStatus:    v.EffectiveStatus,
-		CreativeID:         v.CreativeID,
-		CreativeName:       v.CreativeName,
-		Impressions:        *v.Impressions,
-		Clicks:             *v.Clicks,
-		CostMicros:         *v.CostMicros,
-		Ctr:                *v.Ctr,
-		DeliberatelyPaused: *v.DeliberatelyPaused,
+		ID:                    *v.ID,
+		Listed:                *v.Listed,
+		Name:                  v.Name,
+		Status:                v.Status,
+		EffectiveStatus:       v.EffectiveStatus,
+		CreativeID:            v.CreativeID,
+		CreativeName:          v.CreativeName,
+		Impressions:           *v.Impressions,
+		Clicks:                *v.Clicks,
+		CostMicros:            *v.CostMicros,
+		Ctr:                   *v.Ctr,
+		DeliberatelyPaused:    *v.DeliberatelyPaused,
+		QualityRanking:        v.QualityRanking,
+		EngagementRateRanking: v.EngagementRateRanking,
+		ConversionRateRanking: v.ConversionRateRanking,
+	}
+	if v.ReviewReasons != nil {
+		res.ReviewReasons = make([]*lfxv2campaignservicebriefs.MetaAdReviewReason, len(v.ReviewReasons))
+		for i, val := range v.ReviewReasons {
+			if val == nil {
+				res.ReviewReasons[i] = nil
+				continue
+			}
+			res.ReviewReasons[i] = unmarshalMetaAdReviewReasonResponseBodyToLfxv2campaignservicebriefsMetaAdReviewReason(val)
+		}
+	}
+	if v.Issues != nil {
+		res.Issues = make([]*lfxv2campaignservicebriefs.MetaDeliveryIssue, len(v.Issues))
+		for i, val := range v.Issues {
+			if val == nil {
+				res.Issues[i] = nil
+				continue
+			}
+			res.Issues[i] = unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliveryIssue(val)
+		}
+	}
+
+	return res
+}
+
+// unmarshalMetaAdReviewReasonResponseBodyToLfxv2campaignservicebriefsMetaAdReviewReason
+// builds a value of type *lfxv2campaignservicebriefs.MetaAdReviewReason from a
+// value of type *MetaAdReviewReasonResponseBody.
+func unmarshalMetaAdReviewReasonResponseBodyToLfxv2campaignservicebriefsMetaAdReviewReason(v *MetaAdReviewReasonResponseBody) *lfxv2campaignservicebriefs.MetaAdReviewReason {
+	res := &lfxv2campaignservicebriefs.MetaAdReviewReason{
+		Scope:       *v.Scope,
+		Key:         *v.Key,
+		Description: v.Description,
 	}
 
 	return res
