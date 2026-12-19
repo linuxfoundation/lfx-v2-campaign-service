@@ -58,6 +58,13 @@ has been added to a live line item yet. Only exactly `"true"` enables it, read p
 (`twitterKeywordAddEnabled` in `internal/dispatch/twitter_keyword_add.go`); off, the endpoint
 answers 400 before X is contacted. The X removal and negative add are not behind it.
 
+`REDDIT_KEYWORD_ADD_ENABLED` is the Reddit counterpart, defaulting to `"false"` (#891): it opts a
+cluster in to the positive keyword add on an existing Reddit campaign (`add-keyword-targeting`),
+which appends to the `keywords` of the campaign's keyword ad group with the whole-targeting write.
+It takes effect only while `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` is `"true"` too, read per call
+(`redditKeywordAddEnabled` in `internal/dispatch/reddit_keyword_add.go`); off, the endpoint answers
+400 before Reddit is contacted.
+
 `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is a plain feature gate, defaulting to `"false"`
 (#459): it opts a cluster in to `googleAdsConfig.demandGenAudience`, one existing Google Ads
 Audience on a Demand Gen ad group. It is a per-deployment opt-in, turned on by setting it to

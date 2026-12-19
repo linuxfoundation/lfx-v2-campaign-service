@@ -719,6 +719,13 @@ var (
 	// sentinel, which sets the status; the service checks it first to say why. Mapped to 409.
 	ErrCampaignSeveralAdGroups = errors.New("the campaign has several ad groups and this change addresses one")
 
+	// ErrNoKeywordAdGroup indicates a positive keyword add (#891, Reddit) refused because the
+	// campaign has no KEYWORD ad group: its one ad group targets subreddits and no keyword, so an
+	// add would turn it into a keyword ad group, which no create makes. Always joined with
+	// ErrKeywordTargetingUnaddressable, which sets the status; the service checks it first to say
+	// why. Mapped to 409 with nothing changed.
+	ErrNoKeywordAdGroup = errors.New("the campaign has no keyword ad group")
+
 	// ErrKeywordTargetingChanged indicates a Reddit removal whose revision no longer matches the
 	// ad group's targeting: someone changed it since the caller read it. Nothing was written;
 	// mapped to 409 — read the targeting again and decide afresh.
@@ -732,7 +739,8 @@ var (
 	// ErrKeywordTargetingLimit indicates a positive or negative keyword add (#564 gap 12, X) that would leave
 	// the line item holding more targeting criteria than this service puts on one line item
 	// (twitter.MaxCreateTargetingCriteria, the create-time cap), counting the criteria it already
-	// holds. Decided from a READ before any write, so nothing was changed; a state fault, not a
+	// holds — or a Reddit positive add (#891) that would leave the ad group's `keywords` over
+	// Reddit's reddit.MaxKeywords elements. Decided from a READ before any write, so nothing was changed; a state fault, not a
 	// malformed request, so mapped to 409.
 	ErrKeywordTargetingLimit = errors.New("the keyword additions would exceed the line item's targeting criteria cap")
 

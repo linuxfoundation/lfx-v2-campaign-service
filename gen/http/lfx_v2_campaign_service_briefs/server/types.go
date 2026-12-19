@@ -188,8 +188,8 @@ type RemoveKeywordTargetingRequestBody struct {
 // "lfx-v2-campaign-service-briefs" service "add-keyword-targeting" endpoint
 // HTTP request body.
 type AddKeywordTargetingRequestBody struct {
-	// The keywords to add, as broad keywords: 1-80 characters each after trimming,
-	// no control character.
+	// The keywords to add (broad keywords on X): 1-80 characters each after
+	// trimming, no control character.
 	Keywords []string `form:"keywords,omitempty" json:"keywords,omitempty" xml:"keywords,omitempty"`
 }
 
@@ -1718,7 +1718,8 @@ type AddKeywordTargetingResponseBody struct {
 	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
 	// Exactly one entry per DISTINCT requested keyword after normalization
 	// (trimmed; a case-insensitive repeat is dropped, first spelling kept), in
-	// request order. One POST per keyword sent, each with its own outcome.
+	// request order. On X one POST per keyword sent, each with its own outcome; on
+	// Reddit one PATCH carries every new keyword, which share its outcome.
 	Results []*KeywordTargetingAdditionResultResponseBody `form:"results" json:"results" xml:"results"`
 	// How many requested keywords the line item now targets: results whose outcome
 	// is APPLIED or ALREADY_PRESENT.
@@ -7098,15 +7099,17 @@ type KeywordTargetingAdditionResultResponseBody struct {
 	Keyword string `form:"keyword" json:"keyword" xml:"keyword"`
 	// The X targeting criterion that holds the keyword: the one this request
 	// created (APPLIED), or the one the line item already had (ALREADY_PRESENT).
-	// Absent for FAILED and UNCONFIRMED.
+	// Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose
+	// keywords have no id.
 	CriterionID *string `form:"criterion_id,omitempty" json:"criterion_id,omitempty" xml:"criterion_id,omitempty"`
-	// APPLIED — added by this request; ALREADY_PRESENT — the line item already
-	// targets it as a broad keyword, so nothing was sent; FAILED — definitely not
-	// added (see error_code); UNCONFIRMED — may have been added, read the keyword
-	// targeting again before retrying.
+	// APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a
+	// broad keyword) or ad group (Reddit) already targets it, so nothing was sent;
+	// FAILED — definitely not added (see error_code); UNCONFIRMED — may have been
+	// added, read the keyword targeting again before retrying.
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 	// Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent)
-	// or REJECTED (X refused it). X's own text is never returned.
+	// or REJECTED (the platform refused it). The platform's own text is never
+	// returned.
 	ErrorCode *string `form:"error_code,omitempty" json:"error_code,omitempty" xml:"error_code,omitempty"`
 }
 

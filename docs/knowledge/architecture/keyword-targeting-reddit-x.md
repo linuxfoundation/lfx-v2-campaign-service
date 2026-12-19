@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "Keyword Targeting on Reddit and X"
-description: "The keyword levers for Reddit and X, where a keyword is an entry in the ad group's or line item's targeting rather than a pausable criterion: a live read, a reduce-only removal, a negative-keyword add and, on X only, a default-off positive keyword add serialized per line item and capped at 60 criteria, with ownership proven before any write, a compare-and-set revision on Reddit's whole-object write, and per-criterion outcomes on X; per-keyword metrics are a separate read-only Reddit read (keyword performance), and none on X."
+description: "The keyword levers for Reddit and X, where a keyword is an entry in the ad group's or line item's targeting rather than a pausable criterion: a live read, a reduce-only removal, a negative-keyword add and a default-off positive keyword add (X: serialized per line item and capped at 60 criteria; Reddit: appended to the keyword ad group by the whole-object write and capped at 1000 keywords), with ownership proven before any write, a compare-and-set revision on Reddit's removal and negative add, and per-criterion outcomes on X; per-keyword metrics are a separate read-only Reddit read (keyword performance), and none on X."
 resource: "internal/service/brief_keyword_targeting.go"
 ---
 
@@ -162,8 +162,8 @@ this concept.
 ## Positive keyword add on X (`add-keyword-targeting`, #564 gap 12)
 
 `POST …/campaigns/{campaign_id}/keyword-targeting/additions`, `campaign_manager` (it nests under
-`/briefs/**` like the removal). The design note above ("there is no positive-keyword add") still
-holds for Reddit; on X the removal now has a counterpart. Body `{"keywords": [...]}`; response
+`/briefs/**` like the removal). On X the removal has a counterpart; Reddit's followed in #891 (next
+section). Body `{"keywords": [...]}`; response
 `{campaign_id, results: [{keyword, criterion_id?, outcome, error_code?}], applied_count}`.
 
 - **What is sent.** One `BROAD_KEYWORD` criterion with `operator_type` `EQ` per keyword on the
@@ -198,7 +198,7 @@ holds for Reddit; on X the removal now has a counterpart. Body `{"keywords": [..
   criteria a positive and a negative add could each read 59, each pass the cap and end at 61.
 - **Gate.** `TWITTER_KEYWORD_ADD_ENABLED`, exact `"true"`, off by default (chart `"false"`): no
   positive criterion has been added to a live line item. Off is
-  `ErrKeywordTargetingUnsupported` (400) before X is contacted. Any platform but X is 400.
+  `ErrKeywordTargetingUnsupported` (400) before X is contacted. Any platform but X and Reddit is 400.
 - **Guard order:** the gate; the batch; provisioning; provenance FAILS CLOSED; the account; the
   line item live and THIS campaign's; the lock; a complete criteria list; the cap.
 
@@ -206,6 +206,43 @@ Tests: `internal/dispatch/twitter_keyword_add_test.go`, `internal/platform/twitt
 `internal/service/keyword_targeting_add_test.go`, the metrics roster and lock rows in
 `orchestrator_metrics_test.go`, and the `/keyword-targeting/additions` parity row. **Unverified
 live.**
+
+## Positive keyword add on Reddit (`add-keyword-targeting`, #891)
+
+The same endpoint and response as X's, for a Reddit campaign: the keywords are appended to the
+`keywords` member of the campaign's KEYWORD ad group. `RedditDispatcher.AddKeywordTargeting` is
+`RemoveKeywordTargeting`'s write in the other direction (`reddit.Client.AddAdGroupKeywords`): one
+PATCH of the whole targeting object, every other member and every existing keyword element sent
+back exactly as read, the new strings appended.
+
+- **Which ad group.** `redditTargetingAdGroup`: the keyword ad group of a create that split
+  subreddits and keywords (#804), else the one ad group. That one ad group must target at least one
+  keyword when read; a campaign whose one recorded ad group is the subreddit one, or targets no
+  keyword, is `ErrNoKeywordAdGroup` joined with `ErrKeywordTargetingUnaddressable` (409, "no keyword
+  ad group"). Adding there would turn a subreddit ad group into a keyword one, which no create
+  makes, and nothing creates an ad group here.
+- **Text rules** are X's (`twitter.NormalizeKeywordAdditions`: trimmed, 1–80 characters, no control
+  character, folded and whitespace-collapsed duplicates dropped, 1–20 per request).
+- **Idempotent.** A keyword the ad group already targets, compared under `redditKeywordKey` (the X
+  add's fold and whitespace collapse), is `ALREADY_PRESENT` and not sent. Nothing new to add sends
+  no PATCH. Reddit keywords have no id, so no result carries `criterion_id`.
+- **Cap.** `reddit.MaxKeywords` (1000, Reddit's `maxItems` for `targeting.keywords`), counted in
+  ELEMENTS as read plus the keywords to send (`ErrKeywordTargetingLimit`, 409, nothing sent).
+- **No revision.** Unlike the removal and the negative add, the add takes no compare-and-set
+  revision: its result does not depend on what the caller saw, and the read under the ad group's
+  lock is the fresh one a revision would be compared with. The outside-edit window stated above
+  applies as for every Reddit targeting write.
+- **Outcomes.** New keywords share the PATCH's outcome (APPLIED, FAILED REJECTED/NOT_SENT,
+  UNCONFIRMED), confirmed by a re-read that must show exactly the keywords written and no other
+  member moved; `ALREADY_PRESENT` ones keep theirs. It errors (503 UNCONFIRMED) only when every item
+  rode on a doubtful write. The lock is the removal's and the negative add's (`lockRedditTargeting`),
+  kept for the cooldown after an UNCONFIRMED write.
+- **Gate.** `REDDIT_KEYWORD_ADD_ENABLED` AND `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED`, each exact
+  `"true"`; off is 400 before Reddit is contacted. Its own gate because an add widens delivery on a
+  live paid campaign. **Unverified live.**
+
+Tests: `internal/dispatch/reddit_keyword_add_test.go`, `internal/platform/reddit/keyword_add_test.go`
+and the Reddit rows in `internal/service/keyword_targeting_add_test.go`.
 
 ## Code
 
