@@ -329,7 +329,19 @@ func TestUpdateCampaignTargeting_RedditRefusalsCarryTheirWording(t *testing.T) {
 	s2, _ := budgetService(t, camp2, d2)
 	_, err = s2.UpdateCampaignTargeting(context.Background(), redditTargetingPayload())
 	var unavailable *briefs.ConnServiceUnavailableError
-	if !errors.As(err, &unavailable) || !strings.Contains(unavailable.Message, "Reddit Ads Manager") {
+	if !errors.As(err, &unavailable) || !strings.Contains(unavailable.Message, "Reddit Ads Manager") || !strings.Contains(unavailable.Message, "some ad groups") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// LinkedIn's unconfirmed 503 is unchanged by the Reddit arm.
+func TestUpdateCampaignTargeting_LinkedInUnconfirmedWordingUnchanged(t *testing.T) {
+	d := &targetingWriterDispatcher{err: unconfirmedErr{}}
+	s, _ := budgetService(t, targetingCampaign(), d)
+	_, err := s.UpdateCampaignTargeting(context.Background(), targetingPayload(skillsClause))
+	const want = "the campaign targeting change is unconfirmed — it may or may not have been applied on LinkedIn; verify the targeting in Campaign Manager before retrying"
+	var unavailable *briefs.ConnServiceUnavailableError
+	if !errors.As(err, &unavailable) || unavailable.Message != want {
 		t.Fatalf("err = %v", err)
 	}
 }

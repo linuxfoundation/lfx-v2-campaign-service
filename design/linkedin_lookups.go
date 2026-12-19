@@ -416,17 +416,18 @@ var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
 // RedditTargetingUpdate is update-campaign-targeting's reddit_targeting (#903). A nil member is
 // left as Reddit holds it; the service applies reddit.NormalizeTargetingUpdate's rules.
 var RedditTargetingUpdate = Type("reddit-targeting-update", func() {
-	Attribute("communities", ArrayOf(String), "Subreddits the subreddit ad group (or the single ad group) targets, replacing the current ones: names, an optional r/ prefix stripped, case-insensitive duplicates dropped. 1 to 100; cannot be cleared.", func() {
-		MinLength(1)
+	Attribute("communities", ArrayOf(String), "Subreddits the subreddit ad group (or the single ad group) targets, replacing the current ones: names, an optional r/ prefix stripped, case-insensitive duplicates dropped. 1 to 100 (the service enforces at least one); cannot be cleared.", func() {
 		MaxLength(100)
 		Example([]string{"kubernetes", "golang"})
 	})
-	Attribute("interests", ArrayOf(String), "Reddit interest ids (or, with REDDIT_TARGETING_RESOLUTION_ENABLED, names) for the subreddit ad group (or the single ad group), replacing the current ones. 0 to 200; an empty list clears them.", func() {
+	Attribute("interests", ArrayOf(String, func() {
+		MaxLength(100)
+		Example("technology_v3")
+	}), "Reddit interest ids (or, with REDDIT_TARGETING_RESOLUTION_ENABLED, names) for the subreddit ad group (or the single ad group), replacing the current ones. 0 to 200 entries of at most 100 characters each; an empty list clears them.", func() {
 		MaxLength(200)
 		Example([]string{"technology_v3"})
 	})
-	Attribute("geolocations", ArrayOf(String), "Locations every ad group targets, replacing the current ones: ISO 3166-1 alpha-2 countries, and (with REDDIT_SUBCOUNTRY_GEO_ENABLED) Reddit region, city or DMA ids such as US-CA, CA:6167865, 662. At least one.", func() {
-		MinLength(1)
+	Attribute("geolocations", ArrayOf(String), "Locations every ad group targets, replacing the current ones: ISO 3166-1 alpha-2 countries, and (with REDDIT_SUBCOUNTRY_GEO_ENABLED) Reddit region, city or DMA ids such as US-CA, CA:6167865, 662. At least one (the service enforces it).", func() {
 		MaxLength(300)
 		Example([]string{"US", "CA"})
 	})

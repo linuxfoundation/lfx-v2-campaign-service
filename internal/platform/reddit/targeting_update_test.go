@@ -22,6 +22,8 @@ func TestNormalizeTargetingUpdate(t *testing.T) {
 			want: TargetingUpdateRequest{Communities: []string{"golang", "kubernetes"}}},
 		{name: "communities cannot be cleared", in: TargetingUpdateRequest{Communities: []string{}}, wantErr: "communities: at least one"},
 		{name: "interests cleared", in: TargetingUpdateRequest{Interests: []string{}}, want: TargetingUpdateRequest{Interests: []string{}}},
+		{name: "interest too long", in: TargetingUpdateRequest{Interests: []string{strings.Repeat("x", 101)}}, wantErr: "interests: entry 1 is 101 characters"},
+		{name: "interest name accepted", in: TargetingUpdateRequest{Interests: []string{" Machine Learning ", "technology_v3"}}, want: TargetingUpdateRequest{Interests: []string{"Machine Learning", "technology_v3"}}},
 		{name: "blank interest", in: TargetingUpdateRequest{Interests: []string{"a", " "}}, wantErr: "interests: entry 2 is blank"},
 		{name: "geos upper-cased, countries first", in: TargetingUpdateRequest{Geolocations: []string{"us-ny", "ca", "CA"}},
 			want: TargetingUpdateRequest{Geolocations: []string{"CA", "US-NY"}}},

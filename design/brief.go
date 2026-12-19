@@ -3878,8 +3878,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("geo_targets", ArrayOf(String, func() {
 				Pattern(`^urn:li:geo:[1-9][0-9]{0,18}$`)
 				Example("urn:li:geo:103644278")
-			}), "LINKEDIN ONLY: the complete locations, 1 to 100 urn:li:geo:<id> URNs (duplicates dropped). They form the first ANDed clause, as at create. Required with targeting for a LinkedIn campaign.", func() {
-				MinLength(1)
+			}), "LINKEDIN ONLY: the complete locations, 1 to 100 urn:li:geo:<id> URNs (duplicates dropped). They form the first ANDed clause, as at create. Required with targeting for a LinkedIn campaign (the service enforces at least one).", func() {
 				MaxLength(100)
 				Example([]string{"urn:li:geo:103644278", "urn:li:geo:101282230"})
 			})

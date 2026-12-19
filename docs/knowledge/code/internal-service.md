@@ -2991,6 +2991,10 @@ found. `TargetingUpdateMarketingOpsInputs` names segment facets (`audienceMatchi
 `dynamicSegments`) in any clause or in exclude; any of them takes `requireGlobalMarketingOps`
 before the row is loaded (403/503). A credential-decrypt failure is logged against `credentialOwnerProject` with
 `requested_by_project_id` beside it and no error text, as the bid and budget handlers log it.
+Since #903 it also takes `reddit_targeting` for Reddit rows (`targetingPayloadShape`: LinkedIn's
+`targeting` plus `geo_targets`, or `reddit_targeting`, never both; `reddit_targeting` on a non-Reddit
+row → 400), passed on as `TargetingChange.Reddit`; an adapter refusal carrying
+`TargetingUnwritableReason` is a 409 in the adapter's own words.
 
 **Targeting readback (#851).** `BriefService.GetCampaignTargeting` (`brief_targeting.go`, backing
 `GET .../campaigns/{id}/targeting`) runs `requireGlobalMarketingOps` on every call before the row is

@@ -146,6 +146,10 @@ func sentMembers(t *testing.T, body string) map[string]json.RawMessage {
 func TestReddit_WriteTargeting_RefusesBeforeAnyRequest(t *testing.T) {
 	adopted := redditBudgetCampaign()
 	adopted.Result = []byte(`{"accountId":"t2_acct"}`)
+	badCampaignID := redditBudgetCampaign()
+	badCampaignID.PlatformCampaignID = "t3/../c"
+	badAdGroupID := redditBudgetCampaign()
+	badAdGroupID.Result = []byte(`{"accountId":"t2_acct","adGroups":[{"id":"t5/../x"}]}`)
 	keywordOnly := redditBudgetCampaign()
 	keywordOnly.Result = []byte(`{"accountId":"t2_acct","adGroups":[{"id":"t5_k","targeting":"keywords"}]}`)
 	cases := []struct {
@@ -167,6 +171,8 @@ func TestReddit_WriteTargeting_RefusesBeforeAnyRequest(t *testing.T) {
 		{"sub-country gate off", "true", redditBudgetCampaign(), &model.RedditTargetingChange{Geolocations: []string{"US-CA"}}, domain.ErrTargetingRejected},
 		{"exclusions gate off", "true", redditBudgetCampaign(), &model.RedditTargetingChange{ExcludedGeolocations: []string{"FR"}}, domain.ErrTargetingRejected},
 		{"adopted", "true", adopted, &model.RedditTargetingChange{Geolocations: []string{"US"}}, domain.ErrTargetingUnwritable},
+		{"unaddressable campaign id", "true", badCampaignID, &model.RedditTargetingChange{Geolocations: []string{"US"}}, domain.ErrTargetingUnwritable},
+		{"unaddressable ad group id", "true", badAdGroupID, &model.RedditTargetingChange{Geolocations: []string{"US"}}, domain.ErrTargetingUnwritable},
 		{"keyword ad group only", "true", keywordOnly, &model.RedditTargetingChange{Interests: []string{"technology_v3"}}, domain.ErrTargetingUnwritable},
 	}
 	for _, tc := range cases {
@@ -179,7 +185,12 @@ func TestReddit_WriteTargeting_RefusesBeforeAnyRequest(t *testing.T) {
 			}
 			var reason interface{ TargetingRejectedReason() string }
 			var unwritable interface{ TargetingUnwritableReason() string }
-			if !errors.As(err, &reason) && !errors.As(err, &unwritable) {
+			switch {
+			case errors.As(err, &unwritable):
+				if r := unwritable.TargetingUnwritableReason(); !strings.Contains(r, "Reddit") || strings.Contains(r, "LinkedIn") {
+					t.Errorf("409 reason is not Reddit's: %q", r)
+				}
+			case !errors.As(err, &reason):
 				t.Errorf("refusal carries no service-authored reason: %v", err)
 			}
 		})

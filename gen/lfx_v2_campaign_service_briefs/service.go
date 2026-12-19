@@ -4447,15 +4447,18 @@ type ReconcileIdentifier struct {
 type RedditTargetingUpdate struct {
 	// Subreddits the subreddit ad group (or the single ad group) targets,
 	// replacing the current ones: names, an optional r/ prefix stripped,
-	// case-insensitive duplicates dropped. 1 to 100; cannot be cleared.
+	// case-insensitive duplicates dropped. 1 to 100 (the service enforces at least
+	// one); cannot be cleared.
 	Communities []string
 	// Reddit interest ids (or, with REDDIT_TARGETING_RESOLUTION_ENABLED, names)
 	// for the subreddit ad group (or the single ad group), replacing the current
-	// ones. 0 to 200; an empty list clears them.
+	// ones. 0 to 200 entries of at most 100 characters each; an empty list clears
+	// them.
 	Interests []string
 	// Locations every ad group targets, replacing the current ones: ISO 3166-1
 	// alpha-2 countries, and (with REDDIT_SUBCOUNTRY_GEO_ENABLED) Reddit region,
-	// city or DMA ids such as US-CA, CA:6167865, 662. At least one.
+	// city or DMA ids such as US-CA, CA:6167865, 662. At least one (the service
+	// enforces it).
 	Geolocations []string
 	// Locations every ad group excludes, replacing the current ones: countries
 	// (REDDIT_TARGETING_EXCLUSIONS_ENABLED) or region, city or DMA ids inside a
@@ -4827,7 +4830,8 @@ type UpdateCampaignTargetingPayload struct {
 	Targeting *LinkedinTargetingUpdate
 	// LINKEDIN ONLY: the complete locations, 1 to 100 urn:li:geo:<id> URNs
 	// (duplicates dropped). They form the first ANDed clause, as at create.
-	// Required with targeting for a LinkedIn campaign.
+	// Required with targeting for a LinkedIn campaign (the service enforces at
+	// least one).
 	GeoTargets []string
 	// REDDIT ONLY (#903): the audience members to replace on a Reddit campaign's
 	// ad groups. Send it INSTEAD of targeting and geo_targets.

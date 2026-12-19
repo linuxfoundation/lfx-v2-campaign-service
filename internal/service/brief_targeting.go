@@ -175,10 +175,6 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 	var unconfirmed interface{ Unconfirmed() bool }
 	var rejected interface{ TargetingRejectedReason() string }
 	var unwritable interface{ TargetingUnwritableReason() string }
-	manager := "LinkedIn Campaign Manager"
-	if existing.Platform == model.ProviderRedditAds {
-		manager = "Reddit Ads Manager"
-	}
 	switch {
 	case errors.Is(werr, ErrTargetingUnsupported):
 		return &briefs.BadRequestError{Code: "400", Message: "targeting changes are supported for LinkedIn and Reddit campaigns only"}
@@ -245,7 +241,10 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 			append(logArgs, "error", werr)...)
 		*releaseNow = false
 		campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
-		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting change is unconfirmed — it may or may not have been applied (on Reddit, some ad groups may hold the new targeting and others not); verify the targeting in " + manager + " before retrying"}
+		if existing.Platform == model.ProviderRedditAds {
+			return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting change is unconfirmed — it may or may not have been applied on Reddit, and some ad groups may hold the new targeting while others do not; verify the targeting in Reddit Ads Manager before retrying"}
+		}
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting change is unconfirmed — it may or may not have been applied on LinkedIn; verify the targeting in Campaign Manager before retrying"}
 	default:
 		slog.WarnContext(ctx, "campaign targeting change failed on the ad platform", append(logArgs, "error", werr)...)
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting could not be changed on the ad platform; the campaign was not modified"}

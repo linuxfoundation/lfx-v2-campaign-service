@@ -128,11 +128,13 @@ func (d *RedditDispatcher) WriteTargeting(ctx context.Context, projectID string,
 	}
 	campaignID := strings.TrimSpace(campaign.PlatformCampaignID)
 	if err := reddit.ValidateCampaignID(campaignID); err != nil {
-		return fmt.Errorf("%s: the campaign row's platform campaign id cannot address a reddit request: %w: %w", opRedditTargetingUpdate, err, domain.ErrTargetingUnwritable)
+		return redditTargetingUnwritable("this campaign's recorded Reddit campaign id cannot address a Reddit request, so its targeting cannot be changed here; change it in Reddit Ads Manager",
+			fmt.Errorf("the campaign row's platform campaign id cannot address a reddit request: %w", err))
 	}
 	for _, g := range groups {
 		if err := reddit.CheckAdGroupID(g.ID); err != nil {
-			return fmt.Errorf("%s: the campaign row's recorded ad group id cannot address a reddit request: %w: %w", opRedditTargetingUpdate, err, domain.ErrTargetingUnwritable)
+			return redditTargetingUnwritable("one of this campaign's recorded Reddit ad group ids cannot address a Reddit request, so its targeting cannot be changed here; change it in Reddit Ads Manager",
+				fmt.Errorf("the campaign row's recorded ad group id cannot address a reddit request: %w", err))
 		}
 	}
 	audienceGroups, err := redditAudienceAdGroups(groups, req)
@@ -265,9 +267,12 @@ func redditTargetingUpdateGates(req reddit.TargetingUpdateRequest) error {
 }
 
 // redditAudienceAdGroups returns the ad groups communities and interests go to: the subreddit ad
-// group of a split create, or an ad group with no targeting type (the single ad group of a create
-// that did not split). When the request names communities or interests and no such ad group is
-// recorded it is refused (409).
+// group of a split create, or an ad group with no targeting type — the single ad group of a create
+// that did not split, which carries interests even when it targets keywords only, as create sends
+// them there. Only a "keywords"-typed ad group (a split create whose subreddit ad group was not
+// created) never takes them: when the request names communities or interests and the campaign
+// records no other ad group it is refused (409). Communities additionally need the ad group to
+// target communities already (planRedditTargetingWrite).
 func redditAudienceAdGroups(groups []reddit.AdGroupResult, req reddit.TargetingUpdateRequest) ([]reddit.AdGroupResult, error) {
 	var out []reddit.AdGroupResult
 	for _, g := range groups {

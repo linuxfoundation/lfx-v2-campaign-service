@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
@@ -39,6 +40,9 @@ const (
 	MemberGeolocations         = "geolocations"
 	MemberExcludedGeolocations = "excluded_geolocations"
 	memberExcludedCommunities  = "excluded_communities"
+
+	// MaxInterestEntryRunes bounds one reddit_targeting.interests entry, as the API schema does.
+	MaxInterestEntryRunes = 100
 )
 
 // TargetingUpdateRequest is the reddit_targeting of update-campaign-targeting. A nil member is
@@ -109,7 +113,8 @@ func geoRuleError(field string, err error) error {
 //   - communities: CreateCampaign's subreddit rules (trim, optional r/, blanks and
 //     case-insensitive duplicates dropped), each a 2-21 character subreddit name, 1 to
 //     MaxResolvedSubreddits after normalizing;
-//   - interests: trimmed, none blank, exact duplicates dropped, at most MaxResolvedInterests;
+//   - interests: trimmed, none blank or over MaxInterestEntryRunes, exact duplicates dropped, at
+//     most MaxResolvedInterests;
 //     empty clears them;
 //   - geolocations: 1 or more, trimmed and upper-cased, each an ISO 3166-1 alpha-2 country or a
 //     Reddit region, city or DMA id (subcountry_geo.go), with create's overlap rules;
@@ -146,6 +151,11 @@ func NormalizeTargetingUpdate(r TargetingUpdateRequest) (TargetingUpdateRequest,
 			v := strings.TrimSpace(raw)
 			if v == "" {
 				return out, &TargetingUpdateError{Field: MemberInterests, Msg: fmt.Sprintf("entry %d is blank", i+1)}
+			}
+			// Length only: an entry is an interest id ("technology_v3") or, with resolution on, a
+			// name ("Machine Learning"), so no id pattern would admit both.
+			if n := utf8.RuneCountInString(v); n > MaxInterestEntryRunes {
+				return out, &TargetingUpdateError{Field: MemberInterests, Msg: fmt.Sprintf("entry %d is %d characters; at most %d are accepted", i+1, n, MaxInterestEntryRunes)}
 			}
 			if _, dup := seen[v]; dup {
 				continue

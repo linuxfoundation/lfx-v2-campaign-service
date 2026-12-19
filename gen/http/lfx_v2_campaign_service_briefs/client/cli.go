@@ -1461,9 +1461,6 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 				err = goa.MergeErrors(err, err2)
 			}
 		}
-		if len(body.GeoTargets) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 1, true))
-		}
 		if len(body.GeoTargets) > 100 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 100, false))
 		}
