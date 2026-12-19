@@ -281,14 +281,25 @@ type AccountCampaignMetrics struct {
 	// CreativeCount is counted from (#874). Set exactly when CreativeCount is set and above zero;
 	// nil when it was not read or the read failed: unknown, never "serving".
 	CreativeReview *LinkedInCreativeReview
-	// AdsRejected and AdsPendingReview are Reddit only: how many of the campaign's ads Reddit's
-	// review rejected (effective_status REJECTED) or still holds (PENDING_APPROVAL), and
-	// AdRejectionReasons the distinct rejection_reason values of the rejected ones (#858). Read
-	// only when the deployment opts in (REDDIT_MONITOR_AD_REVIEW_ENABLED). nil when it was not
-	// read or the read failed: unknown, never zero.
+	// AdsRejected and AdsPendingReview are Reddit and Meta: how many of the campaign's ads the
+	// platform's review rejected (Reddit effective_status REJECTED, #858; Meta DISAPPROVED) or
+	// still holds (Reddit PENDING_APPROVAL; Meta PENDING_REVIEW), and AdRejectionReasons the
+	// distinct reasons of the rejected ones (Reddit rejection_reason; Meta ad_review_feedback
+	// reason keys). Read only when the deployment opts in (REDDIT_MONITOR_AD_REVIEW_ENABLED,
+	// META_MONITOR_AD_REVIEW_ENABLED). nil when it was not read or the read failed: unknown, never
+	// zero.
 	AdsRejected        *int
 	AdsPendingReview   *int
 	AdRejectionReasons []string
+	// AdsWithIssues is Meta only: how many of the campaign's ads Meta reports WITH_ISSUES, and
+	// AdIssueSummaries the distinct issues_info summaries of those ads (Meta brief E4). nil/empty
+	// on the same terms as AdsRejected.
+	AdsWithIssues    *int
+	AdIssueSummaries []string
+	// EffectiveStatus is Meta only: the campaign's effective_status (ACTIVE, PAUSED, DELETED,
+	// ARCHIVED, IN_PROCESS, WITH_ISSUES; Meta brief E4). Status is the configured status, which
+	// reads ACTIVE for a campaign Meta will not deliver. "" when not read.
+	EffectiveStatus string
 	// FlightRanges is X only: the days the campaign is actually scheduled on, as the union of its
 	// line items' flights — sorted, disjoint, non-adjacent ranges of account-local calendar days.
 	// StartDate/EndDate above are only the envelope of these (earliest start, latest end), which

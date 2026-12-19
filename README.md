@@ -825,6 +825,16 @@ openssl rand -base64 32
   Only the exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_RESUME_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
+  `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`
+  or `month`), sent as the Display campaign's `frequencyCaps` (one
+  `CAMPAIGN`-level `IMPRESSION` entry). Display only; refused on every other
+  channel, Demand Gen included until a validateOnly probe shows Google takes
+  it there. While off, a create carrying the field is refused before anything
+  is sent. Only the exact value `true` enables it. The chart sets it to
+  `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
@@ -998,6 +1008,15 @@ openssl rand -base64 32
   (`app.environment.GOOGLE_ADS_SHARED_NEGATIVE_LISTS_ENABLED.value`);
   enable it per-environment by setting it to `"true"` in the ArgoCD
   overlay.
+- `GOOGLE_ADS_COUNTDOWN_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.headlineCountdown` (G12, #916), a
+  responsive search ad headline counting down to the event start date with
+  Google's `{COUNTDOWN(...)}` ad customizer. Search only. Only the exact
+  value `true` enables it; anything else fails closed, and a create naming
+  one, on any channel, is refused before the budget. It names no account
+  resource; it keeps an unprobed shape off the shared account. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_COUNTDOWN_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:
@@ -1225,6 +1244,17 @@ openssl rand -base64 32
   Only the exact value `true` enables it; off, the monitor makes no ad list
   call. The chart sets it to `"false"`; enable it per environment in the
   ArgoCD overlay once one live monitor read passes.
+- `META_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta account monitor's ad review read (Meta brief E4):
+  one read-only `GET /act_{id}/ads?effective_status=["DISAPPROVED","PENDING_REVIEW","WITH_ISSUES"]`
+  per monitor read (every page, at most 20 of 500), reported per campaign as
+  `ads_rejected`, `ads_pending_review`, `ad_rejection_reasons`,
+  `ads_with_issues` and `ad_issue_summaries`, with a HIGH action item for an
+  ACTIVE campaign with disapproved ads and MED ones for ads in review or with
+  issues. A read that fails leaves the fields absent and the monitor never
+  fails on it. Only the exact value `true` enables it; off, the monitor makes
+  no ad list call. The chart sets it to `"false"`; enable it per environment
+  in the ArgoCD overlay once one live monitor read passes.
 - `SURVEY_SEQUENCE_WORKFLOW_ID` (default unset) — the HubSpot workflow
   `POST /projects/{project_id}/send-workflows` copies when a request
   names no `source_workflow_url`. Unset or empty selects the in-code

@@ -938,6 +938,14 @@ app:
     GOOGLE_ADS_DISPLAY_RESUME_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.frequencyCap (G13, #918):
+    # impressions per user per day, week or month, sent as a Display
+    # campaign's frequencyCaps. Off until a paused live create has exercised
+    # it. While off, a create carrying the field is refused before anything is
+    # sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
     # ad, e.g. SIGN_UP or BUY_TICKETS instead of LEARN_MORE) and
     # metaConfig.conversionEvent (the conversions objective's custom_event_type,
@@ -1176,6 +1184,15 @@ app:
     # searchAssets (images, logo, business name) is unaffected. Any value
     # other than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_SHARED_NEGATIVE_LISTS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to googleAdsConfig.headlineCountdown (G12, #916):
+    # one responsive search ad headline that counts down to the event start
+    # date with Google's {COUNTDOWN(...)} ad customizer. Search only. Off until
+    # a validateOnly probe shows Google accepting the tag; while off, a create
+    # naming one is refused before anything upstream exists. Any value other
+    # than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_COUNTDOWN_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Google Ads demographic inputs not yet
@@ -1428,6 +1445,17 @@ app:
     # to exactly "true" in lfx-v2-argocd once one live monitor read passes.
     # Any value other than "true" is treated as off.
     REDDIT_MONITOR_AD_REVIEW_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Meta account monitor's ad review read
+    # (Meta brief E4): one read-only, paged GET /{act}/ads?effective_status=
+    # ["DISAPPROVED","PENDING_REVIEW","WITH_ISSUES"] per monitor read, reported
+    # per campaign as ads_rejected, ads_pending_review, ad_rejection_reasons,
+    # ads_with_issues and ad_issue_summaries, with action items for an ACTIVE
+    # campaign. A read that fails leaves them absent. Set it to exactly "true"
+    # in lfx-v2-argocd once one live monitor read passes. Any value other than
+    # "true" is treated as off.
+    META_MONITOR_AD_REVIEW_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the X (Twitter) Ads ACCOUNT MONITOR

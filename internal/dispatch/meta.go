@@ -1974,6 +1974,11 @@ func (d *MetaDispatcher) ReadAccountMonitor(ctx context.Context, projectID strin
 		}
 		return nil, lerr
 	}
+	// The ad review read (Meta brief E4) runs only when there is a row to report it on.
+	var review map[string]meta.AdReview
+	if len(rows) > 0 {
+		review = readMetaAdReview(ctx, client, projectID, scopedAccountID)
+	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {
 		var conv *float64
@@ -1981,6 +1986,7 @@ func (d *MetaDispatcher) ReadAccountMonitor(ctx context.Context, projectID strin
 			PlatformCampaignID: r.CampaignID,
 			Name:               r.Name,
 			Status:             r.Status,
+			EffectiveStatus:    r.EffectiveStatus,
 			Spend:              r.SpendUSD,
 			Impressions:        r.Impressions,
 			Clicks:             r.Clicks,
@@ -1995,6 +2001,7 @@ func (d *MetaDispatcher) ReadAccountMonitor(ctx context.Context, projectID strin
 			FetchFailed:        r.FetchFailed,
 			FailureClass:       r.FailureClass,
 		})
+		applyMetaAdReview(&out[len(out)-1], review)
 	}
 	// totals is every Insights row of the window, campaigns the list or the status filter leave
 	// out included (#784); the orchestrator publishes it on the account-wide read only.

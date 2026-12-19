@@ -377,6 +377,9 @@ func validateAdSpecs(adGroupName string, specs []AdSpec, in CampaignInput, inher
 		if err := applyAdPins(&ad, spec.HeadlinePins, spec.DescriptionPins); err != nil {
 			return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %q ad %d has invalid pins): %w", adGroupName, i+1, err)
 		}
+		if err := applyHeadlineCountdown(&ad, in.countdownHeadline); err != nil {
+			return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %q ad %d): %w", adGroupName, i+1, err)
+		}
 		ad.path1, ad.path2 = inherit.path1, inherit.path2
 		if strings.TrimSpace(spec.Path1) != "" || strings.TrimSpace(spec.Path2) != "" {
 			ad.path1, ad.path2, err = validateSearchAdPaths(spec.Path1, spec.Path2)

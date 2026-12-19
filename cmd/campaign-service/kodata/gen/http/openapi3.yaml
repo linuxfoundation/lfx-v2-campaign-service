@@ -24438,23 +24438,37 @@ components:
         AccountMonitorCampaign:
             type: object
             properties:
+                ad_issue_summaries:
+                    type: array
+                    items:
+                        type: string
+                        example: Dolor modi aut.
+                    description: 'Meta Ads only (Meta brief E4): the distinct issues_info error_summary values (error_message where a summary is absent) of the campaign''s ads with issues, sorted, at most 10. Meta''s free text, bounded to 1000 bytes. ABSENT when there are none or the read did not run.'
+                    example:
+                        - Ad account payment issue
                 ad_rejection_reasons:
                     type: array
                     items:
                         type: string
                         example: Vero aut dolorem.
-                    description: 'Reddit Ads only: the distinct rejection_reason values of the campaign''s rejected ads, sorted, at most 10 (#858), e.g. BROKEN_URL. A value that is not an upper-case enum token is reported as OTHER. ABSENT when there are none or the read did not run.'
+                    description: 'Reddit and Meta Ads only: the distinct reasons of the campaign''s rejected ads, sorted, at most 10. Reddit (#858): rejection_reason values, e.g. BROKEN_URL; a value that is not an upper-case enum token is reported as OTHER. Meta: the reason keys of each disapproved ad''s ad_review_feedback (global and placement_specific), which are Meta''s free text, bounded to 200 bytes. ABSENT when there are none or the read did not run.'
                     example:
                         - BROKEN_URL
                 ads_pending_review:
                     type: integer
-                    description: 'Reddit Ads only: how many of the campaign''s ads Reddit''s review still holds (ad effective_status PENDING_APPROVAL, #858). ABSENT on the same terms as ads_rejected.'
+                    description: 'Reddit and Meta Ads only: how many of the campaign''s ads the platform''s review still holds (Reddit ad effective_status PENDING_APPROVAL, #858; Meta PENDING_REVIEW). ABSENT on the same terms as ads_rejected.'
                     example: 2
                     format: int64
                     minimum: 0
                 ads_rejected:
                     type: integer
-                    description: 'Reddit Ads only: how many of the campaign''s ads Reddit''s review rejected (ad effective_status REJECTED, #858). Read only where the deployment enables the ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.'
+                    description: 'Reddit and Meta Ads only: how many of the campaign''s ads the platform''s review rejected (Reddit ad effective_status REJECTED, #858; Meta ad effective_status DISAPPROVED). Read only where the deployment enables the platform''s ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED, META_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.'
+                    example: 1
+                    format: int64
+                    minimum: 0
+                ads_with_issues:
+                    type: integer
+                    description: 'Meta Ads only (Meta brief E4): how many of the campaign''s ads Meta reports with delivery issues (ad effective_status WITH_ISSUES). ABSENT on the same terms as ads_rejected.'
                     example: 1
                     format: int64
                     minimum: 0
@@ -24495,6 +24509,10 @@ components:
                     description: Clicks/Impressions * 100, 0 when Impressions is 0.
                     example: 6.45
                     format: double
+                effective_status:
+                    type: string
+                    description: 'Meta Ads only (Meta brief E4): the campaign''s effective_status (ACTIVE, PAUSED, DELETED, ARCHIVED, IN_PROCESS, WITH_ISSUES), verbatim. `status` is the configured status, which reads ACTIVE for a campaign Meta will not deliver. ABSENT when Meta did not report one.'
+                    example: WITH_ISSUES
                 end_date:
                     type: string
                     description: The campaign's flight end date, RFC 3339 date-only (YYYY-MM-DD). Empty when the platform did not report one.
@@ -35684,6 +35702,10 @@ components:
                     description: Clicks over the window.
                     example: 21
                     format: int64
+                conversion_rate_ranking:
+                    type: string
+                    description: 'Meta brief E5: the ad''s conversion rate ranking over the window, verbatim from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it has enough impressions; the value is passed on as Meta sends it, so a renderer must accept an unknown value. Absent when Meta reported none or the value is not an enum token.'
+                    example: BELOW_AVERAGE_35
                 cost_micros:
                     type: integer
                     description: Spend over the window in micro-units of `currency`.
@@ -35710,6 +35732,10 @@ components:
                     type: string
                     description: The ad's EFFECTIVE status as Meta reports it (e.g. ADSET_PAUSED, PENDING_REVIEW, DISAPPROVED). Reported verbatim; Meta grows this set without notice. Absent when not reported.
                     example: ACTIVE
+                engagement_rate_ranking:
+                    type: string
+                    description: 'Meta brief E5: the ad''s engagement rate ranking over the window, verbatim from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it has enough impressions; the value is passed on as Meta sends it, so a renderer must accept an unknown value. Absent when Meta reported none or the value is not an enum token.'
+                    example: AVERAGE
                 id:
                     type: string
                     description: The Meta ad id
@@ -35719,6 +35745,32 @@ components:
                     description: Impressions over the window. 0 when Meta reported no delivery for this ad.
                     example: 920
                     format: int64
+                issues:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaDeliveryIssue'
+                    description: 'Meta brief E4: the ad''s issues_info, what Meta says keeps it from delivering, in Meta''s order, at most 10. Absent when Meta reported none.'
+                    example:
+                        - error_code: 1815869
+                          error_message: Your ads are not running because of a payment issue.
+                          error_summary: Ad account payment issue
+                          error_type: HARD_ERROR
+                          level: AD
+                        - error_code: 1815869
+                          error_message: Your ads are not running because of a payment issue.
+                          error_summary: Ad account payment issue
+                          error_type: HARD_ERROR
+                          level: AD
+                        - error_code: 1815869
+                          error_message: Your ads are not running because of a payment issue.
+                          error_summary: Ad account payment issue
+                          error_type: HARD_ERROR
+                          level: AD
+                        - error_code: 1815869
+                          error_message: Your ads are not running because of a payment issue.
+                          error_summary: Ad account payment issue
+                          error_type: HARD_ERROR
+                          level: AD
                 listed:
                     type: boolean
                     description: 'false for an ad that DELIVERED in the window but that Meta''s ad listing did not return (typically deleted or archived since, or beyond the listing cap when `truncated` is true): its counters are this ad set''s spend, so they are reported, but every descriptive field is absent.'
@@ -35727,22 +35779,81 @@ components:
                     type: string
                     description: The ad's name as Meta holds it. Absent when not reported.
                     example: KubeCon NA — Leads — Image A
+                quality_ranking:
+                    type: string
+                    description: 'Meta brief E5: the ad''s quality ranking over the window, verbatim from Insights (e.g. ABOVE_AVERAGE, AVERAGE, BELOW_AVERAGE_35, BELOW_AVERAGE_20, BELOW_AVERAGE_10, UNKNOWN). Meta ranks an ad only once it has enough impressions; the value is passed on as Meta sends it, so a renderer must accept an unknown value. Absent when Meta reported none or the value is not an enum token.'
+                    example: ABOVE_AVERAGE
+                review_reasons:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaAdReviewReason'
+                    description: 'Meta brief E4: the ad''s ad_review_feedback, why Meta''s review disapproved it (global first, then per placement, each by key), at most 10. Absent when Meta reported none.'
+                    example:
+                        - description: Ads must not promote products or services that are deceptive.
+                          key: Unacceptable business practices
+                          scope: global
+                        - description: Ads must not promote products or services that are deceptive.
+                          key: Unacceptable business practices
+                          scope: global
+                        - description: Ads must not promote products or services that are deceptive.
+                          key: Unacceptable business practices
+                          scope: global
+                        - description: Ads must not promote products or services that are deceptive.
+                          key: Unacceptable business practices
+                          scope: global
                 status:
                     type: string
                     description: The ad's CONFIGURED status as Meta reports it (ACTIVE, PAUSED, DELETED, ARCHIVED). Absent when not reported.
                     example: ACTIVE
             example:
                 clicks: 21
+                conversion_rate_ranking: BELOW_AVERAGE_35
                 cost_micros: 6170000
                 creative_id: "120210000000000777"
                 creative_name: KubeCon NA — Image A
                 ctr: 0.0228
                 deliberately_paused: false
                 effective_status: ACTIVE
+                engagement_rate_ranking: AVERAGE
                 id: "120210000000000999"
                 impressions: 920
+                issues:
+                    - error_code: 1815869
+                      error_message: Your ads are not running because of a payment issue.
+                      error_summary: Ad account payment issue
+                      error_type: HARD_ERROR
+                      level: AD
+                    - error_code: 1815869
+                      error_message: Your ads are not running because of a payment issue.
+                      error_summary: Ad account payment issue
+                      error_type: HARD_ERROR
+                      level: AD
+                    - error_code: 1815869
+                      error_message: Your ads are not running because of a payment issue.
+                      error_summary: Ad account payment issue
+                      error_type: HARD_ERROR
+                      level: AD
+                    - error_code: 1815869
+                      error_message: Your ads are not running because of a payment issue.
+                      error_summary: Ad account payment issue
+                      error_type: HARD_ERROR
+                      level: AD
                 listed: true
                 name: KubeCon NA — Leads — Image A
+                quality_ranking: ABOVE_AVERAGE
+                review_reasons:
+                    - description: Ads must not promote products or services that are deceptive.
+                      key: Unacceptable business practices
+                      scope: global
+                    - description: Ads must not promote products or services that are deceptive.
+                      key: Unacceptable business practices
+                      scope: global
+                    - description: Ads must not promote products or services that are deceptive.
+                      key: Unacceptable business practices
+                      scope: global
+                    - description: Ads must not promote products or services that are deceptive.
+                      key: Unacceptable business practices
+                      scope: global
                 status: ACTIVE
             required:
                 - id
@@ -35752,6 +35863,28 @@ components:
                 - cost_micros
                 - ctr
                 - deliberately_paused
+        MetaAdReviewReason:
+            type: object
+            properties:
+                description:
+                    type: string
+                    description: Meta's description of the reason (free text, bounded to 1000 bytes). Absent when Meta sent none.
+                    example: Ads must not promote products or services that are deceptive.
+                key:
+                    type: string
+                    description: Meta's reason key, verbatim (free text, bounded to 200 bytes).
+                    example: Unacceptable business practices
+                scope:
+                    type: string
+                    description: global for ad_review_feedback.global, or the placement_specific field the reason applies to (e.g. instagram).
+                    example: global
+            example:
+                description: Ads must not promote products or services that are deceptive.
+                key: Unacceptable business practices
+                scope: global
+            required:
+                - scope
+                - key
         MetaAdSet:
             type: object
             properties:
@@ -35802,6 +35935,27 @@ components:
                     description: Impressions over the window. 0 when Meta reported no delivery for this ad set.
                     example: 1840
                     format: int64
+                issues:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/MetaDeliveryIssue'
+                    description: 'Meta brief E4: the ad set''s issues_info, what Meta says keeps it from delivering, in Meta''s order, at most 10. Absent when Meta reported none.'
+                    example:
+                        - error_code: 1815869
+                          error_message: Your ads are not running because of a payment issue.
+                          error_summary: Ad account payment issue
+                          error_type: HARD_ERROR
+                          level: AD
+                        - error_code: 1815869
+                          error_message: Your ads are not running because of a payment issue.
+                          error_summary: Ad account payment issue
+                          error_type: HARD_ERROR
+                          level: AD
+                        - error_code: 1815869
+                          error_message: Your ads are not running because of a payment issue.
+                          error_summary: Ad account payment issue
+                          error_type: HARD_ERROR
+                          level: AD
                 listed:
                     type: boolean
                     description: 'false for an ad set that DELIVERED in the window but that Meta''s ad-set listing did not return (typically deleted or archived since): its counters are this campaign''s spend, so they are reported, but every descriptive field is absent.'
@@ -35829,6 +35983,22 @@ components:
                 effective_status: CAMPAIGN_PAUSED
                 id: "120210000000000888"
                 impressions: 1840
+                issues:
+                    - error_code: 1815869
+                      error_message: Your ads are not running because of a payment issue.
+                      error_summary: Ad account payment issue
+                      error_type: HARD_ERROR
+                      level: AD
+                    - error_code: 1815869
+                      error_message: Your ads are not running because of a payment issue.
+                      error_summary: Ad account payment issue
+                      error_type: HARD_ERROR
+                      level: AD
+                    - error_code: 1815869
+                      error_message: Your ads are not running because of a payment issue.
+                      error_summary: Ad account payment issue
+                      error_type: HARD_ERROR
+                      level: AD
                 listed: true
                 name: KubeCon NA — Leads — US
                 recorded: true
@@ -35906,6 +36076,22 @@ components:
                           effective_status: CAMPAIGN_PAUSED
                           id: "120210000000000888"
                           impressions: 1840
+                          issues:
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
                           listed: true
                           name: KubeCon NA — Leads — US
                           recorded: true
@@ -35920,6 +36106,22 @@ components:
                           effective_status: CAMPAIGN_PAUSED
                           id: "120210000000000888"
                           impressions: 1840
+                          issues:
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
                           listed: true
                           name: KubeCon NA — Leads — US
                           recorded: true
@@ -35934,6 +36136,22 @@ components:
                           effective_status: CAMPAIGN_PAUSED
                           id: "120210000000000888"
                           impressions: 1840
+                          issues:
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
                           listed: true
                           name: KubeCon NA — Leads — US
                           recorded: true
@@ -35948,6 +36166,22 @@ components:
                           effective_status: CAMPAIGN_PAUSED
                           id: "120210000000000888"
                           impressions: 1840
+                          issues:
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
                           listed: true
                           name: KubeCon NA — Leads — US
                           recorded: true
@@ -36076,40 +36310,151 @@ components:
                     description: Every ad the listing returned, in Meta's order, then any unlisted ad that delivered in the window, by id. Empty when the ad set has none.
                     example:
                         - clicks: 21
+                          conversion_rate_ranking: BELOW_AVERAGE_35
                           cost_micros: 6170000
                           creative_id: "120210000000000777"
                           creative_name: KubeCon NA — Image A
                           ctr: 0.0228
                           deliberately_paused: false
                           effective_status: ACTIVE
+                          engagement_rate_ranking: AVERAGE
                           id: "120210000000000999"
                           impressions: 920
+                          issues:
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
                           listed: true
                           name: KubeCon NA — Leads — Image A
+                          quality_ranking: ABOVE_AVERAGE
+                          review_reasons:
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
                           status: ACTIVE
                         - clicks: 21
+                          conversion_rate_ranking: BELOW_AVERAGE_35
                           cost_micros: 6170000
                           creative_id: "120210000000000777"
                           creative_name: KubeCon NA — Image A
                           ctr: 0.0228
                           deliberately_paused: false
                           effective_status: ACTIVE
+                          engagement_rate_ranking: AVERAGE
                           id: "120210000000000999"
                           impressions: 920
+                          issues:
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
                           listed: true
                           name: KubeCon NA — Leads — Image A
+                          quality_ranking: ABOVE_AVERAGE
+                          review_reasons:
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
                           status: ACTIVE
                         - clicks: 21
+                          conversion_rate_ranking: BELOW_AVERAGE_35
                           cost_micros: 6170000
                           creative_id: "120210000000000777"
                           creative_name: KubeCon NA — Image A
                           ctr: 0.0228
                           deliberately_paused: false
                           effective_status: ACTIVE
+                          engagement_rate_ranking: AVERAGE
                           id: "120210000000000999"
                           impressions: 920
+                          issues:
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
+                            - error_code: 1815869
+                              error_message: Your ads are not running because of a payment issue.
+                              error_summary: Ad account payment issue
+                              error_type: HARD_ERROR
+                              level: AD
                           listed: true
                           name: KubeCon NA — Leads — Image A
+                          quality_ranking: ABOVE_AVERAGE
+                          review_reasons:
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
+                            - description: Ads must not promote products or services that are deceptive.
+                              key: Unacceptable business practices
+                              scope: global
                           status: ACTIVE
                 campaign_id:
                     type: string
@@ -36587,6 +36932,36 @@ components:
                 - audiences
                 - audience_count
                 - truncated
+        MetaDeliveryIssue:
+            type: object
+            properties:
+                error_code:
+                    type: integer
+                    description: issues_info error_code. Absent when Meta sent none.
+                    example: 1815869
+                    format: int64
+                error_message:
+                    type: string
+                    description: 'issues_info error_message: Meta''s longer text, on the same terms as error_summary.'
+                    example: Your ads are not running because of a payment issue.
+                error_summary:
+                    type: string
+                    description: 'issues_info error_summary: Meta''s short text, bounded to 1000 bytes, control characters removed. Absent when empty.'
+                    example: Ad account payment issue
+                error_type:
+                    type: string
+                    description: 'issues_info error_type: HARD_ERROR (the ad or ad set cannot deliver) or SOFT_ERROR (delivery is limited). Absent when not an enum token.'
+                    example: HARD_ERROR
+                level:
+                    type: string
+                    description: 'issues_info level: where the issue sits (ad, ad set or campaign), as Meta sent it. Absent when not reported.'
+                    example: AD
+            example:
+                error_code: 1815869
+                error_message: Your ads are not running because of a payment issue.
+                error_summary: Ad account payment issue
+                error_type: HARD_ERROR
+                level: AD
         MetaLeadForm:
             type: object
             properties:

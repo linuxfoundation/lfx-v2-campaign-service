@@ -1309,6 +1309,25 @@ unfillable set is refused before the budget mutate. Each `AdTextAsset` carries `
 other channel are refused; campaign-level pins are dropped with the campaign-level copy when every
 ad group brings its own ads. Not yet run with `validateOnly`; the probe cases are listed in the PR.
 
+## Countdown headline (G12, #916)
+
+`CampaignInput.HeadlineCountdown` (`ad_countdown.go`) adds one headline counting down to the event
+to every responsive search ad a Search create builds. `resolveHeadlineCountdown` runs once in
+`preflightCampaignInput`, on the client clock (`c.now`), and stores the result in the unexported
+`countdownHeadline`; `applyHeadlineCountdown` appends it to the campaign-level ad
+(`precomputeAdGroupAdInputs`) and to each `AdSpec` ad (`validateAdSpecs`), after pins are
+resolved, so it is never pinned and never fills a pinned position. The tag is Google's
+`{COUNTDOWN(yyyy-MM-dd HH:mm:ss,daysBefore)}` (or `GLOBAL_COUNTDOWN`), to 00:00:00 of the event
+start date, `daysBefore` defaulting to Google's 5. Length follows Google's help page: the
+countdown renders as up to 8 characters, so the text around the `{COUNTDOWN}` marker plus 8 must
+fit `maxHeadlineWeight`; the tag's own characters do not count. Refused before the budget: a
+missing, malformed or not-future date, a marker not present exactly once, any other brace, over
+the limit, an ad already at 15 headlines, an ad whose pins fill `HEADLINE_1..3` (Google serves
+only pinned lines in a pinned position, so the countdown could never show), and any channel but
+Search. Google's two pages disagree
+on which of COUNTDOWN and GLOBAL_COUNTDOWN uses the searcher's timezone, so the field is named by
+the tag (`Global`). Not yet run with `validateOnly`; the probe request is in the PR.
+
 ## Campaign settings readback (LFXV2-3067)
 
 `GetCampaignSettings` (in `campaign_settings.go`) reads a campaign's CURRENT
@@ -3917,6 +3936,21 @@ one all return the refusal with a `Resume not attempted` step and nothing sent. 
 retry `CampaignInput.DisplayResumeOnly` holds the row's campaign id: a found campaign with another
 id is refused the same way, and finding no campaign of the name returns `(nil, err)` before the
 budget step, so a reclaimed retry never creates a campaign.
+
+**A frequency cap rides on the Display campaign (`frequency_cap.go`, G13, #918).**
+`CampaignInput.FrequencyCap` (`{Impressions, TimeUnit}`, the dispatcher's
+`googleAdsConfig.frequencyCap` behind `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`) is checked by
+`validateFrequencyCap` in the shared preflight: refused on every channel but Display, with
+`Impressions` outside 1..1000 (Google documents only an int32; the ceiling is this service's) or a
+`TimeUnit` other than `day`, `week` or `month`. Accepted, `displayCampaignCreate.FrequencyCaps`
+carries one `{key: {level: CAMPAIGN, eventType: IMPRESSION, timeUnit: DAY|WEEK|MONTH,
+timeLength: 1}, cap}` entry and a `Frequency cap:` step follows the campaign step; with no cap the
+field is omitted and the payload is the one sent before. Demand Gen is refused, not sent: Google's
+Campaign reference names no channels for `frequency_caps`, its Demand Gen guides do not mention it,
+and its help center describes frequency capping for Display and Video only, so it waits on a
+validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.frequency_caps` and
+refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
+an uncapped campaign); without one it reads nothing more.
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)

@@ -97,20 +97,58 @@ func (s *BriefService) ListMetaAds(ctx context.Context, p *briefs.ListMetaAdsPay
 	}
 	for _, a := range rb.Ads {
 		out.Ads = append(out.Ads, &briefs.MetaAd{
-			ID:                 a.ID,
-			Listed:             a.Listed,
-			Name:               a.Name,
-			Status:             a.Status,
-			EffectiveStatus:    a.EffectiveStatus,
-			CreativeID:         a.CreativeID,
-			CreativeName:       a.CreativeName,
-			Impressions:        a.Impressions,
-			Clicks:             a.Clicks,
-			CostMicros:         a.CostMicros,
-			Ctr:                a.Ctr,
-			DeliberatelyPaused: a.DeliberatelyPaused,
+			ID:                    a.ID,
+			Listed:                a.Listed,
+			Name:                  a.Name,
+			Status:                a.Status,
+			EffectiveStatus:       a.EffectiveStatus,
+			CreativeID:            a.CreativeID,
+			CreativeName:          a.CreativeName,
+			Impressions:           a.Impressions,
+			Clicks:                a.Clicks,
+			CostMicros:            a.CostMicros,
+			Ctr:                   a.Ctr,
+			DeliberatelyPaused:    a.DeliberatelyPaused,
+			ReviewReasons:         toBriefsMetaAdReviewReasons(a.ReviewReasons),
+			Issues:                toBriefsMetaDeliveryIssues(a.Issues),
+			QualityRanking:        a.QualityRanking,
+			EngagementRateRanking: a.EngagementRateRanking,
+			ConversionRateRanking: a.ConversionRateRanking,
 		})
 	}
 	out.AdCount = len(out.Ads)
 	return out, nil
+}
+
+// toBriefsMetaAdReviewReasons converts an ad's review reasons (Meta brief E4); nil stays absent.
+func toBriefsMetaAdReviewReasons(in []model.MetaAdReviewReason) []*briefs.MetaAdReviewReason {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]*briefs.MetaAdReviewReason, 0, len(in))
+	for _, r := range in {
+		out = append(out, &briefs.MetaAdReviewReason{Scope: r.Scope, Key: r.Key, Description: optionalString(r.Description)})
+	}
+	return out
+}
+
+// toBriefsMetaDeliveryIssues converts an ad's or ad set's issues_info (Meta brief E4); nil stays
+// absent, and so does an empty text field.
+func toBriefsMetaDeliveryIssues(in []model.MetaDeliveryIssue) []*briefs.MetaDeliveryIssue {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]*briefs.MetaDeliveryIssue, 0, len(in))
+	for _, is := range in {
+		var code *int64
+		if is.Code != nil {
+			n := *is.Code
+			code = &n
+		}
+		out = append(out, &briefs.MetaDeliveryIssue{
+			ErrorCode: code, ErrorSummary: optionalString(is.Summary), ErrorMessage: optionalString(is.Message),
+			ErrorType: optionalString(is.Type), Level: optionalString(is.Level),
+		})
+	}
+	return out
 }

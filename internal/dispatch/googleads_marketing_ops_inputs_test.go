@@ -187,8 +187,12 @@ var sharedAccountUngatedFields = map[string]bool{
 	"searchAssets": true, "adoptExisting": true, "observedDemographics": true,
 	// G11 (#869): pins of the caller's own ad copy.
 	"headlinePins": true, "descriptionPins": true,
+	// G12 (#916): a countdown headline built from the caller's own text and event date.
+	"headlineCountdown": true,
 	// #830: two booleans that name no account resource.
 	"displayOptimizedTargeting": true, "performanceMaxFinalUrlExpansion": true,
+	// G13: a number and a time unit, naming no account resource.
+	"frequencyCap": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are
 	// gated above.
 	"displayDemographics":                    true,

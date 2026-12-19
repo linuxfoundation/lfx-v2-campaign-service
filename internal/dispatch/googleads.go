@@ -72,6 +72,15 @@ type googleAdsTextPinConfig struct {
 	PinnedField string `json:"pinnedField"`
 }
 
+// googleAdsHeadlineCountdownConfig asks for a responsive search ad headline that counts down to
+// the event (G12, #916). Maps 1:1 to googleads.HeadlineCountdown, whose preflight judges it.
+type googleAdsHeadlineCountdownConfig struct {
+	EventStartDate string `json:"eventStartDate"`
+	Text           string `json:"text"`
+	DaysBefore     int    `json:"daysBefore"`
+	Global         bool   `json:"global"`
+}
+
 // The wire shapes for the targeting, extension and ad-group inputs the Search path
 // gained with LFXV2-2665. Each maps 1:1 to its googleads counterpart and is kept as
 // its own JSON-tagged type for the same reason googleAdsKeywordConfig is: the wire
@@ -356,6 +365,10 @@ type googleAdsConfig struct {
 	// googleads.CampaignInput.HeadlinePins.
 	HeadlinePins    []googleAdsTextPinConfig `json:"headlinePins"`
 	DescriptionPins []googleAdsTextPinConfig `json:"descriptionPins"`
+	// HeadlineCountdown adds one headline counting down to the event to every responsive search
+	// ad (G12, #916). SEARCH ONLY. Refused outright unless GOOGLE_ADS_COUNTDOWN_ENABLED is "true"
+	// — see googleAdsCountdownEnabled. See googleads.CampaignInput.HeadlineCountdown.
+	HeadlineCountdown *googleAdsHeadlineCountdownConfig `json:"headlineCountdown"`
 	// Path1/Path2 are the responsive search ad's optional display paths (#473), each at
 	// most 15 display-width units, path2 only with path1. SEARCH ONLY, refused on every
 	// other channel. See googleads.CampaignInput.Path1.
@@ -751,6 +764,12 @@ type googleAdsConfig struct {
 	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
 	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
 	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
+	// FrequencyCap caps how often one user sees the campaign's ads (G13): {impressions,
+	// timeUnit} with timeUnit day, week or month. DISPLAY ONLY. Any frequencyCap object at all is
+	// refused unless GOOGLE_ADS_FREQUENCY_CAP_ENABLED is "true" (googleAdsFrequencyCapEnabled);
+	// the range, unit and channel refusals are the client's preflight's
+	// (googleads.validateFrequencyCap).
+	FrequencyCap *googleAdsFrequencyCapConfig `json:"frequencyCap"`
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the campaign. SEARCH ONLY, refused on every other channel. Its two image
 	// lists take the same ImageRef entries as the creatives above, so they are resolved,
@@ -1006,6 +1025,39 @@ func googleAdsDemographicTargetingEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDemographicTargetingEnabled) == "true"
 }
 
+// googleAdsCountdownEnabled reports whether this deployment opted in to
+// googleAdsConfig.headlineCountdown (G12, #916). Read per call, like the gates above. It keeps an
+// UNVERIFIED request shape off the shared account, as GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED
+// does: no validateOnly probe has yet shown Google accepting the countdown tag in a headline, nor
+// how it counts the tag against the 30-character limit, and a refusal would land at the ad
+// create, after the budget, campaign and ad group exist.
+func googleAdsCountdownEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
+}
+
+// googleAdsFrequencyCapEnabled reports whether this deployment opted in to
+// googleAdsConfig.frequencyCap (G13). Read per call, like the gates above, and like
+// googleAdsDemographicTargetingEnabled it names no account resource: it keeps a request shape
+// no live create has exercised off the shared account until an operator turns it on in
+// lfx-v2-argocd. See constants.EnvGoogleAdsFrequencyCapEnabled.
+func googleAdsFrequencyCapEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsFrequencyCapEnabled) == "true"
+}
+
+// googleAdsFrequencyCapConfig is googleAdsConfig.frequencyCap on the wire (G13).
+type googleAdsFrequencyCapConfig struct {
+	Impressions int    `json:"impressions"`
+	TimeUnit    string `json:"timeUnit"`
+}
+
+// googleAdsFrequencyCap maps the wire cap to the client's; nil stays nil (no cap).
+func googleAdsFrequencyCap(f *googleAdsFrequencyCapConfig) *googleads.FrequencyCap {
+	if f == nil {
+		return nil
+	}
+	return &googleads.FrequencyCap{Impressions: f.Impressions, TimeUnit: f.TimeUnit}
+}
+
 // googleAdsInputDisabled is the refusal for an input a deployment gate keeps off: not-created,
 // so the claim is released, and a domain.PreflightRefusal, so the asynchronous create job
 // copies the sentence verbatim instead of reporting a generic failure. The sentence is
@@ -1179,6 +1231,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 			constants.EnvGoogleAdsSharedNegativeListsEnabled,
 			"sharedNegativeKeywordLists")
 	}
+	// The countdown headline (G12), on the same terms: any headlineCountdown object at all, `{}`
+	// included, on any channel, so the refusal never depends on the client's validation.
+	if cfg.HeadlineCountdown != nil && !googleAdsCountdownEnabled() {
+		return nil, googleAdsInputDisabled("headlineCountdown is",
+			constants.EnvGoogleAdsCountdownEnabled, "headlineCountdown")
+	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
 	// validation of the values.
@@ -1217,6 +1275,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		}
 		return nil, googleAdsInputDisabled(strings.Join(set, " and ")+verb,
 			constants.EnvGoogleAdsDemandGenAudienceEnabled, strings.Join(set, " and "))
+	}
+	// The frequency cap (G13), on the same terms: any frequencyCap object at all, `{}` included
+	// and on any channel, so the refusal never depends on the client's validation.
+	if cfg.FrequencyCap != nil && !googleAdsFrequencyCapEnabled() {
+		return nil, googleAdsInputDisabled("frequencyCap is",
+			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")
 	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
@@ -1260,19 +1324,22 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// never from caller JSON — the Project name segment is the data pipeline's
 		// attribution join key (docs/api-catalog.md), so it must be the canonical LFX
 		// slug (matches reddit/meta/twitter).
-		Project:          brief.ProjectID,
-		Budget:           cfg.Budget,
-		RegistrationURL:  bf.RegistrationURL,
-		Headlines:        cfg.Headlines,
-		Descriptions:     cfg.Descriptions,
-		HeadlinePins:     googleAdsTextPins(cfg.HeadlinePins),
-		DescriptionPins:  googleAdsTextPins(cfg.DescriptionPins),
-		Path1:            cfg.Path1,
-		Path2:            cfg.Path2,
-		Keywords:         googleAdsKeywords(cfg.Keywords),
-		NegativeKeywords: googleAdsKeywords(cfg.NegativeKeywords),
-		SearchPartners:   cfg.SearchPartners,
-		AudienceSegments: cfg.AudienceSegments,
+		Project:         brief.ProjectID,
+		Budget:          cfg.Budget,
+		RegistrationURL: bf.RegistrationURL,
+		Headlines:       cfg.Headlines,
+		Descriptions:    cfg.Descriptions,
+		HeadlinePins:    googleAdsTextPins(cfg.HeadlinePins),
+		DescriptionPins: googleAdsTextPins(cfg.DescriptionPins),
+		// Mapped verbatim once the deployment gate above has passed; the channel fence and every
+		// rule are the client's preflight's (resolveHeadlineCountdown).
+		HeadlineCountdown: googleAdsHeadlineCountdown(cfg.HeadlineCountdown),
+		Path1:             cfg.Path1,
+		Path2:             cfg.Path2,
+		Keywords:          googleAdsKeywords(cfg.Keywords),
+		NegativeKeywords:  googleAdsKeywords(cfg.NegativeKeywords),
+		SearchPartners:    cfg.SearchPartners,
+		AudienceSegments:  cfg.AudienceSegments,
 		// Mapped verbatim once the deployment gate above has passed, as AudienceSegments and
 		// GeoTargets are: the channel fence and the account check are the client's preflight's.
 		DemandGenAudience: cfg.DemandGenAudience,
@@ -1344,6 +1411,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// always "" with the flag off.
 		DisplayResumeOnly:               googleAdsDisplayResumeOnly(ctx, displayResume),
 		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
+		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
+		// are the client's preflight's (validateFrequencyCap).
+		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,
@@ -1644,6 +1714,14 @@ func googleAdsTextPins(in []googleAdsTextPinConfig) []googleads.TextPin {
 		out[i] = googleads.TextPin{Text: p.Text, PinnedField: p.PinnedField}
 	}
 	return out
+}
+
+// googleAdsHeadlineCountdown maps the wire countdown to the client's; nil stays nil.
+func googleAdsHeadlineCountdown(in *googleAdsHeadlineCountdownConfig) *googleads.HeadlineCountdown {
+	if in == nil {
+		return nil
+	}
+	return &googleads.HeadlineCountdown{EventStartDate: in.EventStartDate, Text: in.Text, DaysBefore: in.DaysBefore, Global: in.Global}
 }
 
 // The LFXV2-2665 wire→client mappers. Each follows googleAdsKeywords exactly: a nil

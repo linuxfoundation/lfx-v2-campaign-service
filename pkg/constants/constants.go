@@ -118,6 +118,15 @@ const (
 	// been read against a live account.
 	EnvRedditMonitorAdReviewEnabled = "REDDIT_MONITOR_AD_REVIEW_ENABLED"
 
+	// EnvMetaMonitorAdReviewEnabled opts a deployment IN to the Meta account monitor's ad review
+	// read (Meta brief E4): one paged GET /{act}/ads?effective_status=["DISAPPROVED",
+	// "PENDING_REVIEW","WITH_ISSUES"] per monitor read, reported per campaign as ads_rejected,
+	// ads_pending_review, ad_rejection_reasons, ads_with_issues and ad_issue_summaries, with action
+	// items for an ACTIVE campaign. Only the exact value "true" enables it; anything else leaves
+	// those fields absent. Off by default, like Reddit's: the ad list has not been read against a
+	// live account.
+	EnvMetaMonitorAdReviewEnabled = "META_MONITOR_AD_REVIEW_ENABLED"
+
 	// EnvRedditConversionsMetricsEnabled opts a deployment IN to conversions in the Reddit metrics
 	// read (#857): for a campaign created with the conversions objective, the report also requests
 	// CONVERSION_<EVENT>_CLICKS for the event the create recorded on the campaign's result
@@ -797,6 +806,14 @@ const (
 	// refusal.
 	EnvGoogleAdsDisplayResumeEnabled = "GOOGLE_ADS_DISPLAY_RESUME_ENABLED"
 
+	// EnvGoogleAdsFrequencyCapEnabled opts a deployment IN to googleAdsConfig.frequencyCap (G13):
+	// impressions per user per day, week or month, sent as a Display campaign's frequencyCaps.
+	// Only the exact value "true" enables it; unset or any other value fails closed, and a create
+	// naming one is refused before anything upstream exists. Like
+	// EnvGoogleAdsDemographicTargetingEnabled it keeps a request shape no live create has
+	// exercised off the shared account; turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsFrequencyCapEnabled = "GOOGLE_ADS_FREQUENCY_CAP_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying
@@ -986,6 +1003,14 @@ const (
 	// shared list (service.GoogleAdsMarketingOpsInputs). searchAssets (the caller's own
 	// images and text, created as new assets) names no account resource and is not gated.
 	EnvGoogleAdsSharedNegativeListsEnabled = "GOOGLE_ADS_SHARED_NEGATIVE_LISTS_ENABLED"
+
+	// EnvGoogleAdsCountdownEnabled opts a deployment IN to googleAdsConfig.headlineCountdown
+	// (G12, #916): one responsive search ad headline carrying Google's {COUNTDOWN(...)} ad
+	// customizer, counting down to the event start date. Only the exact value "true" enables it;
+	// unset or any other value fails closed, and a create naming one is refused before anything
+	// upstream exists. Like EnvGoogleAdsDemographicTargetingEnabled it keeps an unverified request
+	// shape off the shared account until a validateOnly probe has accepted it.
+	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
