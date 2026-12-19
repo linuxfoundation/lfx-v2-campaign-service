@@ -182,7 +182,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			// This brief's own campaign may be one an earlier attempt left with no ad (#839):
 			// finish it when the account proves that, and refuse exactly as above otherwise.
 			// The images fetched above are the ones the ad is built from.
-			return c.resumeDisplayCreate(ctx, pf, len(in.DisplayAdGroups) > 0, groupImages, r, err)
+			return c.resumeDisplayCreate(ctx, pf, in.positiveGeoTargetType(), len(in.DisplayAdGroups) > 0, groupImages, r, err)
 		}
 		return r, err
 	}

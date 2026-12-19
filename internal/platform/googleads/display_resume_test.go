@@ -7,8 +7,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -27,37 +29,64 @@ import (
 
 const resumeCampaignID = "24433950855"
 
-type resumeFakeAdGroup struct{ id, name, typ string }
-type resumeFakeAd struct{ adGroupID, id, typ string }
-type resumeFakeCriterion struct {
-	adGroupID, typ, value string
-	negative              bool
+type resumeFakeAdGroup struct {
+	id, name, typ string
+	optimized     bool
+	restrictions  []targetRestriction
 }
 
-// valueJSON renders the criterion's value under the field Google Ads REST reports it in.
-func (cr resumeFakeCriterion) valueJSON() string {
-	field := map[string]string{
-		"LOCATION": `"location":{"geoTargetConstant":%s}`, "LANGUAGE": `"language":{"languageConstant":%s}`,
-		"PLACEMENT": `"placement":{"url":%s}`, "USER_LIST": `"userList":{"userList":%s}`,
-		"CUSTOM_AUDIENCE": `"customAudience":{"customAudience":%s}`, "CUSTOM_AFFINITY": `"customAffinity":{"customAffinity":%s}`,
-		"USER_INTEREST": `"userInterest":{"userInterestCategory":%s}`,
-	}[cr.typ]
-	if field == "" || cr.value == "" {
-		return ""
+// resumeFakeAd is an ad on a group; body is its "ad" object as the create sent it (final URLs
+// and responsive display ad), which a read of ad_group_ad.ad renders the same way.
+type resumeFakeAd struct {
+	adGroupID, id, typ string
+	body               map[string]any
+}
+
+// resumeFakeCriterion is one live criterion. fields is its create operation as the create sent
+// it, less the campaign or ad group it names: a GAQL row renders those fields under the same
+// names, so the fake serves back what the create wrote rather than what the resume expects.
+type resumeFakeCriterion struct {
+	adGroupID, typ, status string
+	fields                 map[string]any
+}
+
+// criterionTypeByField is the CriterionType each create field makes.
+var criterionTypeByField = map[string]string{
+	"location": "LOCATION", "proximity": "PROXIMITY", "language": "LANGUAGE", "adSchedule": "AD_SCHEDULE",
+	"device": "DEVICE", "ageRange": "AGE_RANGE", "gender": "GENDER", "incomeRange": "INCOME_RANGE",
+	"parentalStatus": "PARENTAL_STATUS", "placement": "PLACEMENT", "userList": "USER_LIST",
+	"customAudience": "CUSTOM_AUDIENCE", "customAffinity": "CUSTOM_AFFINITY", "userInterest": "USER_INTEREST",
+}
+
+func (cr resumeFakeCriterion) rowJSON(id int) string {
+	m := map[string]any{"criterionId": fmt.Sprint(id), "type": cr.typ, "status": cr.status}
+	for k, v := range cr.fields {
+		m[k] = v
 	}
-	return "," + fmt.Sprintf(field, jsonQuote(cr.value))
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
+// setValue replaces the criterion's value object, the one field naming what it targets.
+func (cr *resumeFakeCriterion) setValue(field string, v map[string]any) {
+	cr.fields[field] = v
 }
 
 // resumeAccount is the account state the fake serves: the campaign the lookup finds, its ad
 // groups, ads and criteria.
 type resumeAccount struct {
 	lookupName, name, status, channel, budget string
+	// geoTargetType is the campaign's positive geo target type.
+	geoTargetType string
 	// amountMicros is the budget's daily amount.
 	amountMicros     int64
 	adGroups         []resumeFakeAdGroup
 	ads              []resumeFakeAd
 	campaignCriteria []resumeFakeCriterion
 	adGroupCriteria  []resumeFakeCriterion
+	// sentAds are the ads the full create sent, by ad group id, for a test that puts one in
+	// place.
+	sentAds map[string]map[string]any
 	// budgetOnReread, when set, is the budget the SECOND settings read reports: a campaign
 	// moved to another budget between the existence check and the resume's own read.
 	budgetOnReread string
@@ -65,6 +94,18 @@ type resumeAccount struct {
 	failSearch string
 	// adStatus, when set, answers adGroupAds:mutate with it and no body.
 	adStatus int
+	// adStatusAfter is how many ad mutates succeed before adStatus applies.
+	adStatusAfter int
+}
+
+// placedAd is the ad the full create sent to ad group id, as an existing ad.
+func (a *resumeAccount) placedAd(t *testing.T, adGroupID, adID string) resumeFakeAd {
+	t.Helper()
+	body, ok := a.sentAds[adGroupID]
+	if !ok {
+		t.Fatalf("the create sent no ad to ad group %s", adGroupID)
+	}
+	return resumeFakeAd{adGroupID: adGroupID, id: adID, typ: adTypeResponsiveDisplay, body: body}
 }
 
 // resumeInput is a Display input whose targeting reaches every criteria step the check counts:
@@ -80,32 +121,156 @@ func resumeInput(base string) CampaignInput {
 	return in
 }
 
-// stuckAccount is what a create whose ad mutate was refused leaves: every criterion the plan
-// creates, every ad group the input names, and no ad.
-func stuckAccount(t *testing.T, in CampaignInput) *resumeAccount {
+// richResumeInput adds every other criterion a Display create sends: a proximity, a
+// language, an ad schedule, a device opt-out, the
+// ad-group demographic exclusions and targeting, and presence-or-interest location targeting.
+func richResumeInput(base string) CampaignInput {
+	in := resumeInput(base)
+	in.GeoTargetType = GeoTargetTypePresenceOrInterest
+	in.ProximityTargets = []ProximityTarget{{Latitude: 40.7, Longitude: -74, Radius: 10, RadiusUnit: "MILES"}}
+	in.Languages = []string{"en"}
+	in.AdSchedules = []AdSchedule{{DayOfWeek: "MONDAY", StartHour: 9, EndHour: 17}}
+	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}}
+	in.ExcludedAgeRanges = []string{"65+"}
+	in.ExcludedIncomeRanges = []string{"INCOME_RANGE_0_50"}
+	in.DisplayDemographics = DisplayDemographics{AgeRanges: []string{"25-34", "35-44"}}
+	return in
+}
+
+// sentMutates are the create operations a full create sent, by collection.
+type sentMutates map[string][]map[string]any
+
+// captureDisplayCreate runs a whole create of in against a fake that accepts every write, and
+// returns the create operations it sent. The resume tests build the stuck account from these,
+// not from the expected-criteria builders the resume checks against, so a criterion the create
+// writes and the check leaves out fails the success tests.
+func captureDisplayCreate(t *testing.T, in func(string) CampaignInput) sentMutates {
 	t.Helper()
+	var mu sync.Mutex
+	sent := sentMutates{}
+	images := displayImages(t)
+	for path, body := range twoDisplayGroupImages(t) {
+		images[path] = body
+	}
+	srv := demandGenTLSServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if body, ok := images[r.URL.Path]; ok {
+			_, _ = w.Write(body)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "googleAds:search") {
+			_, _ = io.WriteString(w, `{"results":[]}`)
+			return
+		}
+		coll := strings.TrimSuffix(r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:], ":mutate")
+		var req struct {
+			Operations []struct {
+				Create map[string]any `json:"create"`
+			} `json:"operations"`
+		}
+		body, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(body, &req); err != nil {
+			t.Errorf("%s: %v", coll, err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		parts := make([]string, len(req.Operations))
+		for i, op := range req.Operations {
+			if op.Create == nil {
+				t.Errorf("%s: only creates are expected: %s", coll, body)
+				continue
+			}
+			n := len(sent[coll])
+			sent[coll] = append(sent[coll], op.Create)
+			id := fmt.Sprint(map[string]int{"campaignBudgets": 111, "campaigns": 222, "adGroups": 333, "assets": 900, "labels": 55}[coll] + n)
+			switch coll {
+			case "campaignCriteria", "campaignLabels":
+				id = "222~" + fmt.Sprint(7000+n)
+			case "adGroupCriteria", "adGroupAds":
+				ag, _ := op.Create["adGroup"].(string)
+				id = ag[strings.LastIndex(ag, "/")+1:] + "~" + fmt.Sprint(8000+n)
+			}
+			parts[i] = `{"resourceName":"customers/1234567890/` + coll + `/` + id + `"}`
+		}
+		_, _ = io.WriteString(w, `{"results":[`+strings.Join(parts, ",")+`]}`)
+	})
+	c := demandGenClient(t, srv)
+	if _, err := c.CreateDisplayCampaign(context.Background(), in(srv.URL)); err != nil {
+		t.Fatalf("capturing the full create: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	return sent
+}
+
+// stuckAccount is what a create whose ad mutate was refused leaves: every criterion and ad
+// group the full create of in writes, and no ad.
+func stuckAccount(t *testing.T, in func(string) CampaignInput) *resumeAccount {
+	t.Helper()
+	sent := captureDisplayCreate(t, in)
 	c := NewClient(testCreds(), testAccount())
-	pf, err := c.preflightCampaignKind(CampaignKindDisplay, in)
+	pf, err := c.preflightCampaignKind(CampaignKindDisplay, in("https://unused.invalid"))
 	if err != nil {
 		t.Fatalf("preflight: %v", err)
 	}
+	name := ComposeName(CampaignKindDisplay, in("https://unused.invalid"))
 	acct := &resumeAccount{
-		lookupName: ComposeName(CampaignKindDisplay, in), name: ComposeName(CampaignKindDisplay, in), status: StatusPaused,
+		lookupName: name, name: name, status: StatusPaused,
 		channel: advertisingChannelDisplay, budget: existingCampaignBudgetID, amountMicros: pf.amountMicros,
+		sentAds: map[string]map[string]any{},
 	}
-	for key, n := range displayResumeCampaignCriteria(pf) {
-		for range n {
-			acct.campaignCriteria = append(acct.campaignCriteria, resumeFakeCriterion{typ: key.typ, negative: key.negative, value: key.value})
+	if len(sent["campaigns"]) != 1 {
+		t.Fatalf("the create sent %d campaigns", len(sent["campaigns"]))
+	}
+	if gt, ok := sent["campaigns"][0]["geoTargetTypeSetting"].(map[string]any); ok {
+		acct.geoTargetType, _ = gt["positiveGeoTargetType"].(string)
+	}
+	idOf := func(resource any) string {
+		s, _ := resource.(string)
+		return s[strings.LastIndex(s, "/")+1:]
+	}
+	for k, g := range sent["adGroups"] {
+		fg := resumeFakeAdGroup{id: fmt.Sprint(333 + k)}
+		fg.name, _ = g["name"].(string)
+		fg.typ, _ = g["type"].(string)
+		fg.optimized, _ = g["optimizedTargetingEnabled"].(bool)
+		if ts, ok := g["targetingSetting"]; ok {
+			b, _ := json.Marshal(ts)
+			var setting targetingSetting
+			if err := json.Unmarshal(b, &setting); err != nil {
+				t.Fatalf("targeting setting: %v", err)
+			}
+			fg.restrictions = setting.TargetRestrictions
 		}
+		acct.adGroups = append(acct.adGroups, fg)
 	}
-	for k, g := range pf.displayGroups {
-		id := fmt.Sprint(333 + k)
-		acct.adGroups = append(acct.adGroups, resumeFakeAdGroup{id: id, name: g.name, typ: adGroupTypeDisplayStandard})
-		for key, n := range displayResumeAdGroupCriteria(pf, g) {
-			for range n {
-				acct.adGroupCriteria = append(acct.adGroupCriteria, resumeFakeCriterion{adGroupID: id, typ: key.typ, negative: key.negative, value: key.value})
+	criterion := func(op map[string]any) resumeFakeCriterion {
+		cr := resumeFakeCriterion{status: StatusEnabled, fields: map[string]any{}}
+		for k, v := range op {
+			switch k {
+			case "campaign", "status":
+			case "adGroup":
+				cr.adGroupID = idOf(v)
+			default:
+				cr.fields[k] = v
+				if typ, ok := criterionTypeByField[k]; ok {
+					cr.typ = typ
+				}
 			}
 		}
+		if cr.typ == "" {
+			t.Fatalf("a criterion of no known type was sent: %v", op)
+		}
+		return cr
+	}
+	for _, op := range sent["campaignCriteria"] {
+		acct.campaignCriteria = append(acct.campaignCriteria, criterion(op))
+	}
+	for _, op := range sent["adGroupCriteria"] {
+		acct.adGroupCriteria = append(acct.adGroupCriteria, criterion(op))
+	}
+	for _, op := range sent["adGroupAds"] {
+		ad, _ := op["ad"].(map[string]any)
+		acct.sentAds[idOf(op["adGroup"])] = ad
 	}
 	return acct
 }
@@ -170,7 +335,10 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 				}
 				_, _ = io.WriteString(w, `{"results":[`+strings.Join(parts, ",")+`]}`)
 			case "adGroupAds:mutate":
-				if acct.adStatus != 0 {
+				s.mu.Lock()
+				adCalls := len(s.adBodies)
+				s.mu.Unlock()
+				if acct.adStatus != 0 && adCalls > acct.adStatusAfter {
 					w.WriteHeader(acct.adStatus)
 					_, _ = io.WriteString(w, `{"error":{"code":400,"message":"refused","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure","errors":[{"errorCode":{"policyFindingError":"POLICY_FINDING"},"message":"refused"}]}]}}`)
 					return
@@ -216,26 +384,34 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 		case strings.Contains(q.Query, "FROM ad_group WHERE"):
 			var out []string
 			for _, g := range acct.adGroups {
-				out = append(out, `{"campaign":{"id":"`+cid+`"},"adGroup":{"id":"`+g.id+`","resourceName":"customers/1234567890/adGroups/`+g.id+
-					`","name":`+jsonQuote(g.name)+`,"status":"PAUSED","type":"`+g.typ+`"}}`)
+				restrictions, _ := json.Marshal(g.restrictions)
+				out = append(out, `{"campaign":{"id":"`+cid+`","geoTargetTypeSetting":{"positiveGeoTargetType":"`+acct.geoTargetType+`"}},`+
+					`"adGroup":{"id":"`+g.id+`","resourceName":"customers/1234567890/adGroups/`+g.id+
+					`","name":`+jsonQuote(g.name)+`,"status":"PAUSED","type":"`+g.typ+`","optimizedTargetingEnabled":`+fmt.Sprint(g.optimized)+
+					`,"targetingSetting":{"targetRestrictions":`+string(restrictions)+`}}}`)
 			}
 			rows(w, out)
 		case strings.Contains(q.Query, "FROM ad_group_ad WHERE"):
 			var out []string
 			for _, a := range acct.ads {
-				out = append(out, `{"campaign":{"id":"`+cid+`"},"adGroup":{"id":"`+a.adGroupID+`"},"adGroupAd":{"ad":{"id":"`+a.id+`","type":"`+a.typ+`"},"status":"PAUSED"}}`)
+				ad := map[string]any{"id": a.id, "type": a.typ}
+				for k, v := range a.body {
+					ad[k] = v
+				}
+				b, _ := json.Marshal(ad)
+				out = append(out, `{"campaign":{"id":"`+cid+`"},"adGroup":{"id":"`+a.adGroupID+`"},"adGroupAd":{"ad":`+string(b)+`,"status":"PAUSED"}}`)
 			}
 			rows(w, out)
 		case strings.Contains(q.Query, "FROM campaign_criterion WHERE"):
 			var out []string
 			for i, cr := range acct.campaignCriteria {
-				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"campaignCriterion":{"criterionId":"%d","type":"%s","negative":%v%s}}`, cid, 7000+i, cr.typ, cr.negative, cr.valueJSON()))
+				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"campaignCriterion":%s}`, cid, cr.rowJSON(7000+i)))
 			}
 			rows(w, out)
 		case strings.Contains(q.Query, "FROM ad_group_criterion WHERE"):
 			var out []string
 			for i, cr := range acct.adGroupCriteria {
-				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"adGroup":{"id":"%s"},"adGroupCriterion":{"criterionId":"%d","type":"%s","negative":%v%s}}`, cid, cr.adGroupID, 8000+i, cr.typ, cr.negative, cr.valueJSON()))
+				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"adGroup":{"id":"%s"},"adGroupCriterion":%s}`, cid, cr.adGroupID, cr.rowJSON(8000+i)))
 			}
 			rows(w, out)
 		default:
@@ -262,7 +438,7 @@ func assertResumeRefused(t *testing.T, res *CampaignResult, err error, s *resume
 }
 
 func TestCreateDisplayCampaign_ResumeAddsTheAdToTheExistingAdGroup(t *testing.T) {
-	acct := stuckAccount(t, resumeInput("https://unused.invalid"))
+	acct := stuckAccount(t, resumeInput)
 	s, c, base := newResumeServer(t, acct, displayImages(t))
 	res, err := c.CreateDisplayCampaign(context.Background(), resumeInput(base))
 	if err != nil {
@@ -308,9 +484,9 @@ func TestCreateDisplayCampaign_ResumeAddsOnlyTheMissingGroupsAd(t *testing.T) {
 		in.DisplayResume = true
 		return in
 	}
-	acct := stuckAccount(t, input("https://unused.invalid"))
+	acct := stuckAccount(t, input)
 	// The ad pass stopped at the second group: the first has its ad.
-	acct.ads = []resumeFakeAd{{adGroupID: "333", id: "444", typ: adTypeResponsiveDisplay}}
+	acct.ads = []resumeFakeAd{acct.placedAd(t, "333", "444")}
 	s, c, base := newResumeServer(t, acct, twoDisplayGroupImages(t))
 	res, err := c.CreateDisplayCampaign(context.Background(), input(base))
 	if err != nil {
@@ -333,6 +509,73 @@ func TestCreateDisplayCampaign_ResumeAddsOnlyTheMissingGroupsAd(t *testing.T) {
 	}
 }
 
+// Every criterion type the create sends, read back as the create wrote it, matches: the check
+// and the create agree on schedules, devices, proximity and demographics, not only on the
+// types the other tests exercise.
+func TestCreateDisplayCampaign_ResumeMatchesEveryCriterionTheCreateWrites(t *testing.T) {
+	acct := stuckAccount(t, richResumeInput)
+	want := map[string]bool{"PROXIMITY": false, "LANGUAGE": false, "AD_SCHEDULE": false, "DEVICE": false, "AGE_RANGE": false, "INCOME_RANGE": false}
+	for _, cr := range append(slices.Clone(acct.campaignCriteria), acct.adGroupCriteria...) {
+		if _, ok := want[cr.typ]; ok {
+			want[cr.typ] = true
+		}
+	}
+	for typ, seen := range want {
+		if !seen {
+			t.Fatalf("the create of richResumeInput sent no %s criterion; the fixture no longer covers it", typ)
+		}
+	}
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	res, err := c.CreateDisplayCampaign(context.Background(), richResumeInput(base))
+	if err != nil {
+		t.Fatalf("resume: %v (steps %q)", err, res.Steps)
+	}
+	if got := strings.Join(s.mutated(), ","); got != "assets:mutate,adGroupAds:mutate" {
+		t.Errorf("mutates = %s", got)
+	}
+	if res.AdID != "555" {
+		t.Errorf("AdID = %q, want 555", res.AdID)
+	}
+	if !slices.ContainsFunc(res.Warnings, func(w string) bool { return strings.Contains(w, "did not check or change") }) {
+		t.Errorf("warnings = %q, want the bidding and conversion goals named as unchecked", res.Warnings)
+	}
+}
+
+// A multi-group resume whose first ad is refused stops there, keeps the campaign partial and
+// names the later group that still has no ad.
+func TestCreateDisplayCampaign_ResumeStopsAtARefusedGroup(t *testing.T) {
+	input := func(base string) CampaignInput {
+		in := twoDisplayGroupInput(base)
+		in.DisplayResume = true
+		return in
+	}
+	acct := stuckAccount(t, input)
+	acct.adStatus = http.StatusBadRequest
+	s, c, base := newResumeServer(t, acct, twoDisplayGroupImages(t))
+	res, err := c.CreateDisplayCampaign(context.Background(), input(base))
+	if err == nil || res == nil {
+		t.Fatalf("res %v err %v, want a partial and an error", res, err)
+	}
+	if got := strings.Join(s.mutated(), ","); got != "assets:mutate,adGroupAds:mutate" {
+		t.Errorf("mutates = %s, want the first group's attempt alone", got)
+	}
+	for _, frag := range []string{`Retargeting" of campaign ` + resumeCampaignID, `Prospecting" still have NO ad`} {
+		if !strings.Contains(err.Error(), frag) {
+			t.Errorf("error %q does not say %q", err, frag)
+		}
+	}
+	var groupErr *adGroupPolicyError
+	if !errors.As(err, &groupErr) || groupErr.group != 1 || groupErr.groups != 2 {
+		t.Errorf("error %v does not name the refused group by position (1 of 2)", err)
+	}
+	if res.CampaignID != resumeCampaignID || len(res.AdGroups) != 2 || len(res.AdGroups[0].AdIDs) != 0 || len(res.AdGroups[1].AdIDs) != 0 {
+		t.Errorf("partial = campaign %q groups %+v, want the campaign and both groups with no ad", res.CampaignID, res.AdGroups)
+	}
+	if got, ok := CreateOutcome(res, err); !ok || got != domain.CreateOutcomeCampaignCreatedSetupIncomplete {
+		t.Errorf("CreateOutcome = %q, want %q", got, domain.CreateOutcomeCampaignCreatedSetupIncomplete)
+	}
+}
+
 // From the first write on the create's own contract holds: the campaign id is on the partial,
 // so the claim is kept, and the outcome is the campaign-exists-setup-incomplete one.
 func TestCreateDisplayCampaign_ResumeAdRefusalKeepsTheCampaignPartial(t *testing.T) {
@@ -345,7 +588,7 @@ func TestCreateDisplayCampaign_ResumeAdRefusalKeepsTheCampaignPartial(t *testing
 		{"ambiguous", http.StatusInternalServerError, "UNCONFIRMED"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			acct := stuckAccount(t, resumeInput("https://unused.invalid"))
+			acct := stuckAccount(t, resumeInput)
 			acct.adStatus = tc.status
 			_, c, base := newResumeServer(t, acct, displayImages(t))
 			res, err := c.CreateDisplayCampaign(context.Background(), resumeInput(base))
@@ -369,66 +612,118 @@ func TestCreateDisplayCampaign_ResumeAdRefusalKeepsTheCampaignPartial(t *testing
 func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		edit  func(*resumeAccount)
+		edit  func(*testing.T, *resumeAccount)
 		input func(string) CampaignInput
 		why   string
 	}{
-		{name: "enabled campaign", edit: func(a *resumeAccount) { a.status = StatusEnabled }, why: "is not PAUSED"},
-		{name: "not a Display campaign", edit: func(a *resumeAccount) { a.channel = "DEMAND_GEN" }, why: "is not a DISPLAY campaign"},
-		{name: "renamed since the lookup", edit: func(a *resumeAccount) { a.name += " (copy)" }, why: "is no longer named"},
-		{name: "budget changed", edit: func(a *resumeAccount) { a.budgetOnReread = "999" }, why: "is no longer on budget"},
-		{name: "ad group renamed", edit: func(a *resumeAccount) { a.adGroups[0].name = "Other" }, why: "has no ad group named"},
-		{name: "extra ad group", edit: func(a *resumeAccount) {
+		{name: "enabled campaign", edit: func(t *testing.T, a *resumeAccount) { a.status = StatusEnabled }, why: "is not PAUSED"},
+		{name: "not a Display campaign", edit: func(t *testing.T, a *resumeAccount) { a.channel = "DEMAND_GEN" }, why: "is not a DISPLAY campaign"},
+		{name: "renamed since the lookup", edit: func(t *testing.T, a *resumeAccount) { a.name += " (copy)" }, why: "is no longer named"},
+		{name: "budget changed", edit: func(t *testing.T, a *resumeAccount) { a.budgetOnReread = "999" }, why: "is no longer on budget"},
+		{name: "ad group renamed", edit: func(t *testing.T, a *resumeAccount) { a.adGroups[0].name = "Other" }, why: "has no ad group named"},
+		{name: "extra ad group", edit: func(t *testing.T, a *resumeAccount) {
 			a.adGroups = append(a.adGroups, resumeFakeAdGroup{id: "999", name: "Hand made", typ: adGroupTypeDisplayStandard})
 		}, why: "has 2 ad group(s) and this brief names 1"},
-		{name: "ad group not DISPLAY_STANDARD", edit: func(a *resumeAccount) { a.adGroups[0].typ = "SEARCH_STANDARD" }, why: "is not DISPLAY_STANDARD"},
-		{name: "ad already in place", edit: func(a *resumeAccount) {
-			a.ads = []resumeFakeAd{{adGroupID: "333", id: "444", typ: adTypeResponsiveDisplay}}
+		{name: "ad group not DISPLAY_STANDARD", edit: func(t *testing.T, a *resumeAccount) { a.adGroups[0].typ = "SEARCH_STANDARD" }, why: "is not DISPLAY_STANDARD"},
+		{name: "ad already in place", edit: func(t *testing.T, a *resumeAccount) {
+			a.ads = []resumeFakeAd{a.placedAd(t, "333", "444")}
 		}, why: "already has its ad"},
-		{name: "another kind of ad", edit: func(a *resumeAccount) {
-			a.ads = []resumeFakeAd{{adGroupID: "333", id: "444", typ: "IMAGE_AD"}}
+		{name: "another kind of ad", edit: func(t *testing.T, a *resumeAccount) {
+			ad := a.placedAd(t, "333", "444")
+			ad.typ = "IMAGE_AD"
+			a.ads = []resumeFakeAd{ad}
 		}, why: "not a responsive display ad"},
-		{name: "two ads", edit: func(a *resumeAccount) {
-			a.ads = []resumeFakeAd{{adGroupID: "333", id: "444", typ: adTypeResponsiveDisplay}, {adGroupID: "333", id: "445", typ: adTypeResponsiveDisplay}}
+		{name: "two ads", edit: func(t *testing.T, a *resumeAccount) {
+			a.ads = []resumeFakeAd{a.placedAd(t, "333", "444"), a.placedAd(t, "333", "445")}
 		}, why: "already has 2 ads"},
-		{name: "stopped before the campaign exclusions", edit: func(a *resumeAccount) {
+		{name: "stopped before the campaign exclusions", edit: func(t *testing.T, a *resumeAccount) {
 			a.campaignCriteria = slices.DeleteFunc(a.campaignCriteria, func(cr resumeFakeCriterion) bool { return cr.typ == "USER_LIST" })
 		}, why: "criteria (-PLACEMENT example.com 1, LOCATION geoTargetConstants/2840 1) are not what this brief's targeting creates"},
-		{name: "stopped before the ad group audiences", edit: func(a *resumeAccount) { a.adGroupCriteria = nil }, why: "ad group \"KubeCon Europe 2026 - Display Network\"'s criteria (none)"},
-		{name: "a hand-added criterion", edit: func(a *resumeAccount) {
-			a.campaignCriteria = append(a.campaignCriteria, resumeFakeCriterion{typ: "LANGUAGE", value: "languageConstants/1000"})
+		{name: "stopped before the ad group audiences", edit: func(t *testing.T, a *resumeAccount) { a.adGroupCriteria = nil }, why: "ad group \"KubeCon Europe 2026 - Display Network\"'s criteria (none)"},
+		{name: "a hand-added criterion", edit: func(t *testing.T, a *resumeAccount) {
+			a.campaignCriteria = append(a.campaignCriteria, resumeFakeCriterion{typ: "LANGUAGE", status: StatusEnabled,
+				fields: map[string]any{"language": map[string]any{"languageConstant": "languageConstants/1000"}}})
 		}, why: "are not what this brief's targeting creates"},
 		// The same count of a different value: the brief's targeting changed between the two
 		// attempts, so the campaign the first one built is not this brief's.
-		{name: "geo target changed", edit: func(a *resumeAccount) {
+		{name: "geo target changed", edit: func(t *testing.T, a *resumeAccount) {
 			for i := range a.campaignCriteria {
 				if a.campaignCriteria[i].typ == "LOCATION" {
-					a.campaignCriteria[i].value = "geoTargetConstants/2826"
+					a.campaignCriteria[i].setValue("location", map[string]any{"geoTargetConstant": "geoTargetConstants/2826"})
 				}
 			}
 		}, why: "LOCATION geoTargetConstants/2826 1"},
-		{name: "excluded list changed", edit: func(a *resumeAccount) {
+		{name: "excluded list changed", edit: func(t *testing.T, a *resumeAccount) {
 			for i := range a.campaignCriteria {
 				if a.campaignCriteria[i].typ == "USER_LIST" {
-					a.campaignCriteria[i].value = "customers/1234567890/userLists/71"
+					a.campaignCriteria[i].setValue("userList", map[string]any{"userList": "customers/1234567890/userLists/71"})
 				}
 			}
 		}, why: "-USER_LIST customers/1234567890/userLists/71 1"},
-		{name: "ad group interest changed", edit: func(a *resumeAccount) {
+		{name: "ad group interest changed", edit: func(t *testing.T, a *resumeAccount) {
 			for i := range a.adGroupCriteria {
 				if a.adGroupCriteria[i].typ == "USER_INTEREST" {
-					a.adGroupCriteria[i].value = "customers/1234567890/userInterests/45"
+					a.adGroupCriteria[i].setValue("userInterest", map[string]any{"userInterestCategory": "customers/1234567890/userInterests/45"})
 				}
 			}
 		}, why: "USER_INTEREST customers/1234567890/userInterests/45 1"},
-		{name: "budget amount changed", edit: func(a *resumeAccount) { a.amountMicros += 1_000_000 }, why: "daily amount is not this brief's"},
-		{name: "ad group read fails", edit: func(a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
-		{name: "criteria read fails", edit: func(a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
-		{name: "a named group missing", input: func(base string) CampaignInput {
-			in := twoDisplayGroupInput(base)
-			in.DisplayResume = true
-			return in
-		}, edit: func(a *resumeAccount) { a.adGroups = a.adGroups[:1] }, why: "has 1 ad group(s) and this brief names 2"},
+		{name: "proximity radius changed", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			editField(t, a.campaignCriteria, "proximity", "radius", 25)
+		}, why: "PROXIMITY 40700000,-74000000 r25 MILES 1"},
+		{name: "schedule bid added", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			editTop(t, a.campaignCriteria, "AD_SCHEDULE", "bidModifier", 1.5)
+		}, why: "AD_SCHEDULE MONDAY 9:ZERO-17:ZERO bid 1.5 1"},
+		{name: "device opt-out lifted", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			for i := range a.campaignCriteria {
+				if d, _ := a.campaignCriteria[i].fields["device"].(map[string]any); d != nil && d["type"] == "TABLET" {
+					a.campaignCriteria[i].fields["bidModifier"] = 1.0
+				}
+			}
+		}, why: "DEVICE TABLET 1"},
+		{name: "demographic bracket changed", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			editField(t, a.adGroupCriteria, "incomeRange", "type", "INCOME_RANGE_50_60")
+		}, why: "-INCOME_RANGE INCOME_RANGE_50_60 1"},
+		{name: "a paused location", edit: func(t *testing.T, a *resumeAccount) {
+			for i := range a.campaignCriteria {
+				if a.campaignCriteria[i].typ == "LOCATION" {
+					a.campaignCriteria[i].status = StatusPaused
+				}
+			}
+		}, why: "has a LOCATION criterion (7000) that is not ENABLED"},
+		{name: "a paused audience", edit: func(t *testing.T, a *resumeAccount) {
+			for i := range a.adGroupCriteria {
+				a.adGroupCriteria[i].status = StatusPaused
+			}
+		}, why: "that is not ENABLED"},
+		{name: "presence or interest on a presence brief", edit: func(t *testing.T, a *resumeAccount) {
+			a.geoTargetType = geoTargetPresenceOrInterest
+		}, why: "location targeting type is \"PRESENCE_OR_INTEREST\""},
+		{name: "optimized targeting on", edit: func(t *testing.T, a *resumeAccount) { a.adGroups[0].optimized = true }, why: "has optimized targeting on and this brief asks for it off"},
+		{name: "audiences only observed", edit: func(t *testing.T, a *resumeAccount) {
+			for i, r := range a.adGroups[0].restrictions {
+				if r.TargetingDimension == "AUDIENCE" {
+					a.adGroups[0].restrictions[i].BidOnly = true
+				}
+			}
+		}, why: "targeting setting is not the one this brief's audiences need"},
+		{name: "existing ad on another landing page", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			ad := a.placedAd(t, "333", "444")
+			ad.body = maps.Clone(ad.body)
+			ad.body["finalUrls"] = []string{"https://example.org/old"}
+			a.ads = []resumeFakeAd{ad}
+		}, why: "existing ad 444 points at another landing page"},
+		{name: "existing ad with other text", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			ad := a.placedAd(t, "333", "444")
+			ad.body = maps.Clone(ad.body)
+			rda := maps.Clone(ad.body["responsiveDisplayAd"].(map[string]any))
+			rda["businessName"] = "Someone else"
+			ad.body["responsiveDisplayAd"] = rda
+			a.ads = []resumeFakeAd{ad}
+		}, why: "existing ad 444 carries other text"},
+		{name: "budget amount changed", edit: func(t *testing.T, a *resumeAccount) { a.amountMicros += 1_000_000 }, why: "daily amount is not this brief's"},
+		{name: "ad group read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
+		{name: "criteria read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
+		{name: "a named group missing", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups = a.adGroups[:1] }, why: "has 1 ad group(s) and this brief names 2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := tc.input
@@ -436,11 +731,11 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 				input = resumeInput
 			}
 			images := displayImages(t)
-			if tc.input != nil {
+			if len(input("x").DisplayAdGroups) > 0 {
 				images = twoDisplayGroupImages(t)
 			}
-			acct := stuckAccount(t, input("https://unused.invalid"))
-			tc.edit(acct)
+			acct := stuckAccount(t, input)
+			tc.edit(t, acct)
 			s, c, base := newResumeServer(t, acct, images)
 			res, err := c.CreateDisplayCampaign(context.Background(), input(base))
 			assertResumeRefused(t, res, err, s, tc.why)
@@ -451,7 +746,7 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 // Off, the default, the create is refused exactly as before #839 and the account is not read
 // past the check that found the campaign.
 func TestCreateDisplayCampaign_ResumeOffKeepsTheRefusal(t *testing.T) {
-	acct := stuckAccount(t, resumeInput("https://unused.invalid"))
+	acct := stuckAccount(t, resumeInput)
 	s, c, base := newResumeServer(t, acct, displayImages(t))
 	in := resumeInput(base)
 	in.DisplayResume = false
@@ -462,5 +757,43 @@ func TestCreateDisplayCampaign_ResumeOffKeepsTheRefusal(t *testing.T) {
 	}
 	if res != nil && slices.ContainsFunc(res.Steps, func(step string) bool { return strings.HasPrefix(step, "Resume") }) {
 		t.Errorf("steps = %q, want no resume step with the resume off", res.Steps)
+	}
+}
+
+func twoGroupResumeInput(base string) CampaignInput {
+	in := twoDisplayGroupInput(base)
+	in.DisplayResume = true
+	return in
+}
+
+// editField sets key in the value object field of every criterion that has one.
+func editField(t *testing.T, crs []resumeFakeCriterion, field, key string, v any) {
+	t.Helper()
+	n := 0
+	for i := range crs {
+		if obj, ok := crs[i].fields[field].(map[string]any); ok {
+			obj = maps.Clone(obj)
+			obj[key] = v
+			crs[i].fields[field] = obj
+			n++
+		}
+	}
+	if n == 0 {
+		t.Fatalf("no criterion carries %s", field)
+	}
+}
+
+// editTop sets a top-level field of every criterion of the type.
+func editTop(t *testing.T, crs []resumeFakeCriterion, typ, key string, v any) {
+	t.Helper()
+	n := 0
+	for i := range crs {
+		if crs[i].typ == typ {
+			crs[i].fields[key] = v
+			n++
+		}
+	}
+	if n == 0 {
+		t.Fatalf("no %s criterion", typ)
 	}
 }

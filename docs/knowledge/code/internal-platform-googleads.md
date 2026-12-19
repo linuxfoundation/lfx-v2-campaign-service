@@ -3876,16 +3876,19 @@ off by default), a Display create whose `refuseIfCampaignExists` found this brie
 own campaign (`campaignExistsBeforeCreateError`) does not stop there. Read-only GAQL then has to
 prove the state a refused ad mutate leaves: a fresh `GetCampaignSettings` says the campaign has
 the found name, is `PAUSED`, is `DISPLAY` and is still on the budget the check reported, at this brief's daily
-amount; its
+amount, with this input's positive geo target type; its
 live ad groups are exactly the ones the input names, one for one by name, each
-`DISPLAY_STANDARD`; every group with a creative has no ad or exactly one
-`RESPONSIVE_DISPLAY_AD` (a `DisplayAdGroups` ad pass that stopped at group k), a group without a
-creative has none, and at least one ad is missing; and the campaign's and every ad group's live
-criteria match, by type and sign, what this input's plan creates
-(`displayResumeCampaignCriteria`, `displayResumeAdGroupCriteria`), by value for locations,
-languages, user lists, custom audiences and affinities, user interests and placements, and by
-count for proximity, schedules, devices and demographic brackets. Bidding, the conversion goal,
-flight dates and ad group settings are not compared. Every criteria step runs
+`DISPLAY_STANDARD`, with this input's optimized-targeting choice and, on a group with audiences,
+the targeting setting that makes them restrict delivery (`AUDIENCE` not bid-only); every group
+with a creative has no ad or exactly one `RESPONSIVE_DISPLAY_AD` with this input's landing page
+and text (a `DisplayAdGroups` ad pass that stopped at group k), a group without a creative has
+none, and at least one ad is missing; and the campaign's and every ad group's live criteria are
+all `ENABLED` and match, by type, sign and value, what this input's plan creates
+(`displayResumeCampaignCriteria`, `displayResumeAdGroupCriteria`): location, proximity point and
+radius, language, schedule and device with their bid adjustments, demographic bracket, list,
+audience, interest and placement. Bidding, the conversion goal and flight dates are not compared;
+a warning says the bidding and goals were left as the first attempt set them. The resume tests
+build the stuck account from the operations a full create sends, not from those builders. Every criteria step runs
 before the first ad as one atomic mutate, so a full match is what shows the earlier attempt
 reached the ad pass rather than stopping at, say, its audience exclusions. Any mismatch, or a
 read that fails, returns the `campaign_name_taken` refusal unchanged, nothing written, plus one
@@ -3901,7 +3904,10 @@ the claim as `campaign_created_setup_incomplete`. The GAQL shapes are unprobed, 
 Google answers differently fails a check and falls back to the refusal. A create reaches this
 only while it holds the slot's claim at the same slot version: the failed create's row answers
 "reconciliation required" until that claim is cleared, and `abandon-campaign` (#774) numbers
-the retry past the version, whose identity label then differs.
+the retry past the version, whose identity label then differs. Nothing reserves the campaign id
+before the ad is added, so a campaign another brief has since adopted is only caught by the
+binding check when the result is recorded; a plain-retry path that reclaims the attempt and
+reserves the id first is a follow-up.
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)

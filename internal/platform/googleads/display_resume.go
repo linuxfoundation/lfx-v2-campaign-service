@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -29,19 +31,22 @@ import (
 //     the name, and with clean names the identity label), and a fresh read says it has that
 //     name, is PAUSED, is a DISPLAY campaign and still has the budget the check reported, at
 //     this brief's daily amount (the resume writes no budget);
+//   - the campaign's positive location targeting type is this input's (presence, or presence
+//     or interest);
 //   - its live ad groups are exactly the ones the input names, matched by name one for one,
-//     each DISPLAY_STANDARD;
-//   - every ad group with a creative has no ad, or exactly one responsive display ad (a
-//     DisplayAdGroups create that stopped at group k left groups 1..k-1 with theirs), a group
-//     without a creative has none, and at least one ad is missing;
-//   - the campaign's and each ad group's live criteria match, by type and sign, what this
-//     input's targeting plan would create, and by VALUE for the types that name a resource or
-//     URL (locations, languages, user lists, custom audiences and affinities, user interests,
-//     placements), so a brief whose targeting changed between the attempts does not match.
-//     Proximity, ad schedules, devices and the demographic brackets are compared by count. The
-//     bidding strategy, conversion goal, flight dates and the ad group settings are not
-//     compared: a brief that changed those since the first attempt is finished with the
-//     first attempt's. The criteria steps all
+//     each DISPLAY_STANDARD, with this input's optimized-targeting choice and, where the group
+//     has audiences, the targeting setting that makes them restrict delivery;
+//   - every ad group with a creative has no ad, or exactly one responsive display ad with this
+//     input's landing page and text (a DisplayAdGroups create that stopped at group k left
+//     groups 1..k-1 with theirs), a group without a creative has none, and at least one ad is
+//     missing;
+//   - the campaign's and each ad group's live criteria are all ENABLED and match, by type,
+//     sign and VALUE, what this input's targeting plan would create: the location, radius,
+//     language, schedule and device (with their bid adjustments), demographic bracket, list,
+//     audience, interest or placement each targets. A brief whose targeting changed between
+//     the attempts does not match. The bidding strategy, conversion goal and flight dates are
+//     not compared: the resume says so in a warning, and a brief that changed those since the
+//     first attempt is finished with the first attempt's. The criteria steps all
 //     run before the first ad and each is one atomic mutate, so a full match is what shows the
 //     earlier attempt reached the ad pass; an ad on a campaign that stopped at, say, its
 //     audience exclusions would make a campaign that can serve to the lists it was meant to
@@ -122,25 +127,19 @@ func (p *displayResumePlan) recordCampaignCriterion(cr resumeCriterion) {
 	}
 }
 
-// criterionKey is a criterion's type, sign and, for the types whose value this check reads
-// back (resumeCriterion.value), that value: the unit the criteria checks compare. A type whose
-// value is not read (proximity, ad schedule, device and the demographic brackets) is compared
-// by type and sign alone.
+// criterionKey is a criterion's type, sign and value: the unit the criteria checks compare.
+// The value is what the criterion targets (resumeCriterion.key), and for an ad schedule or a
+// device its bid adjustment too, so a brief whose targeting changed between the two attempts
+// does not match the campaign the first one built.
 type criterionKey struct {
 	typ      string
 	negative bool
 	value    string
 }
 
-// criterionCounts counts criteria by type and sign. Zero counts are never stored, so two
-// counts compare equal exactly when they hold the same entries.
+// criterionCounts counts criteria by key. Zero counts are never stored, so two counts compare
+// equal exactly when they hold the same entries.
 type criterionCounts map[criterionKey]int
-
-func (m criterionCounts) add(typ string, negative bool, n int) {
-	if n > 0 {
-		m[criterionKey{typ: typ, negative: negative}] += n
-	}
-}
 
 // addValues counts one criterion of the type and sign per value.
 func (m criterionCounts) addValues(typ string, negative bool, values []string) {
@@ -190,6 +189,43 @@ func (m criterionCounts) String() string {
 	return strings.Join(parts, ", ")
 }
 
+// The value renderings criterionKey compares, one per criterion type the create sends that
+// carries more than a resource name. Each is built from the same struct for the plan and for
+// the read row, so the two render alike exactly when the fields agree.
+func proximityValue(p proximityInfo) string {
+	return fmt.Sprintf("%d,%d r%s %s", p.GeoPoint.LatitudeInMicroDegrees, p.GeoPoint.LongitudeInMicroDegrees,
+		strconv.FormatFloat(p.Radius, 'g', -1, 64), p.RadiusUnits)
+}
+
+func scheduleValue(s adScheduleInfo, bid *float64) string {
+	return fmt.Sprintf("%s %d:%s-%d:%s", s.DayOfWeek, s.StartHour, s.StartMinute, s.EndHour, s.EndMinute) + bidValue(bid)
+}
+
+func deviceValue(d deviceInfo, bid *float64) string { return d.Type + bidValue(bid) }
+
+// bidValue renders a bid adjustment. None and 1.0 are the same thing to Google (no
+// adjustment), so they render alike; 0 is the opt-out and renders as itself.
+func bidValue(bid *float64) string {
+	if bid == nil || *bid == 1 {
+		return ""
+	}
+	return " bid " + strconv.FormatFloat(*bid, 'g', -1, 64)
+}
+
+func typeValues[T any](items []T, typ func(T) string) []string {
+	out := make([]string, len(items))
+	for i, it := range items {
+		out[i] = typ(it)
+	}
+	return out
+}
+
+func ageValue(a ageRangeInfo) string            { return a.Type }
+func genderValue(g genderInfo) string           { return g.Type }
+func incomeValue(r incomeRangeInfo) string      { return r.Type }
+func parentalValue(p parentalStatusInfo) string { return p.Type }
+func languageValue(l languageInfo) string       { return l.LanguageConstant }
+
 // displayResumeCampaignCriteria is what the create's campaign-level criteria steps send for
 // this plan: geo, the remaining campaign criteria, the placement exclusions and the
 // campaign-level user-list exclusions, in the shapes createCampaignGeoTargeting,
@@ -199,16 +235,24 @@ func displayResumeCampaignCriteria(pf *campaignPreflight) criterionCounts {
 	m := criterionCounts{}
 	m.addValues("LOCATION", false, geoResources(pf.geo.included))
 	m.addValues("LOCATION", true, geoResources(pf.geo.excluded))
-	m.add("PROXIMITY", false, len(pf.geo.proximity))
-	languages := make([]string, len(pf.criteria.languages))
-	for i, l := range pf.criteria.languages {
-		languages[i] = l.LanguageConstant
+	m.addValues("PROXIMITY", false, typeValues(pf.geo.proximity, proximityValue))
+	m.addValues("LANGUAGE", false, typeValues(pf.criteria.languages, languageValue))
+	for i, s := range pf.criteria.schedules {
+		var bid *float64
+		if i < len(pf.criteria.scheduleMod) {
+			bid = pf.criteria.scheduleMod[i]
+		}
+		m.addValues("AD_SCHEDULE", false, []string{scheduleValue(s, bid)})
 	}
-	m.addValues("LANGUAGE", false, languages)
-	m.add("AD_SCHEDULE", false, len(pf.criteria.schedules))
-	m.add("DEVICE", false, len(pf.criteria.devices))
-	m.add("AGE_RANGE", true, len(pf.criteria.ageRanges))
-	m.add("GENDER", true, len(pf.criteria.genders))
+	for i, d := range pf.criteria.devices {
+		var bid *float64
+		if i < len(pf.criteria.deviceMod) {
+			bid = &pf.criteria.deviceMod[i]
+		}
+		m.addValues("DEVICE", false, []string{deviceValue(d, bid)})
+	}
+	m.addValues("AGE_RANGE", true, typeValues(pf.criteria.ageRanges, ageValue))
+	m.addValues("GENDER", true, typeValues(pf.criteria.genders, genderValue))
 	m.addValues("PLACEMENT", true, pf.displayTargeting.excludedPlacements)
 	m.addValues("USER_LIST", true, pf.displayTargeting.excludedUserLists)
 	return m
@@ -230,14 +274,14 @@ func geoResources(ids []string) []string {
 func displayResumeAdGroupCriteria(pf *campaignPreflight, g displayGroupPlan) criterionCounts {
 	m := criterionCounts{}
 	ex, tg := pf.adGroupDemographics, pf.displayDemographics
-	m.add("AGE_RANGE", true, len(ex.ageRanges)+len(tg.negAgeRanges))
-	m.add("GENDER", true, len(ex.genders)+len(tg.negGenders))
-	m.add("INCOME_RANGE", true, len(ex.incomeRanges)+len(tg.negIncomeRanges))
-	m.add("PARENTAL_STATUS", true, len(ex.parentalStatuses)+len(tg.negParentalStatuses))
-	m.add("AGE_RANGE", false, len(tg.ageRanges))
-	m.add("GENDER", false, len(tg.genders))
-	m.add("INCOME_RANGE", false, len(tg.incomeRanges))
-	m.add("PARENTAL_STATUS", false, len(tg.parentalStatuses))
+	m.addValues("AGE_RANGE", true, typeValues(append(slices.Clone(ex.ageRanges), tg.negAgeRanges...), ageValue))
+	m.addValues("GENDER", true, typeValues(append(slices.Clone(ex.genders), tg.negGenders...), genderValue))
+	m.addValues("INCOME_RANGE", true, typeValues(append(slices.Clone(ex.incomeRanges), tg.negIncomeRanges...), incomeValue))
+	m.addValues("PARENTAL_STATUS", true, typeValues(append(slices.Clone(ex.parentalStatuses), tg.negParentalStatuses...), parentalValue))
+	m.addValues("AGE_RANGE", false, typeValues(tg.ageRanges, ageValue))
+	m.addValues("GENDER", false, typeValues(tg.genders, genderValue))
+	m.addValues("INCOME_RANGE", false, typeValues(tg.incomeRanges, incomeValue))
+	m.addValues("PARENTAL_STATUS", false, typeValues(tg.parentalStatuses, parentalValue))
 	m.addValues("USER_LIST", false, g.targeting.userLists)
 	m.addValues("CUSTOM_AUDIENCE", false, g.targeting.customAudiences)
 	m.addValues("CUSTOM_AFFINITY", false, g.targeting.customAffinities)
@@ -250,13 +294,18 @@ func displayResumeAdGroupCriteria(pf *campaignPreflight, g displayGroupPlan) cri
 // bool, so `negative` absent decodes as positive.
 type resumeAdGroupRow struct {
 	Campaign struct {
-		ID string `json:"id"`
+		ID                   string               `json:"id"`
+		GeoTargetTypeSetting geoTargetTypeSetting `json:"geoTargetTypeSetting"`
 	} `json:"campaign"`
 	AdGroup struct {
-		ID           string `json:"id"`
-		ResourceName string `json:"resourceName"`
-		Name         string `json:"name"`
-		Type         string `json:"type"`
+		ID                        string `json:"id"`
+		ResourceName              string `json:"resourceName"`
+		Name                      string `json:"name"`
+		Type                      string `json:"type"`
+		OptimizedTargetingEnabled bool   `json:"optimizedTargetingEnabled"`
+		TargetingSetting          struct {
+			TargetRestrictions []targetRestriction `json:"targetRestrictions"`
+		} `json:"targetingSetting"`
 	} `json:"adGroup"`
 }
 
@@ -269,8 +318,10 @@ type resumeAdRow struct {
 	} `json:"adGroup"`
 	AdGroupAd struct {
 		Ad struct {
-			ID   string `json:"id"`
-			Type string `json:"type"`
+			ID                  string                  `json:"id"`
+			Type                string                  `json:"type"`
+			FinalUrls           []string                `json:"finalUrls"`
+			ResponsiveDisplayAd responsiveDisplayAdInfo `json:"responsiveDisplayAd"`
 		} `json:"ad"`
 	} `json:"adGroupAd"`
 }
@@ -278,9 +329,18 @@ type resumeAdRow struct {
 type resumeCriterion struct {
 	CriterionID    string             `json:"criterionId"`
 	Type           string             `json:"type"`
+	Status         string             `json:"status"`
 	Negative       bool               `json:"negative"`
+	BidModifier    *float64           `json:"bidModifier"`
 	Location       locationInfo       `json:"location"`
+	Proximity      proximityInfo      `json:"proximity"`
 	Language       languageInfo       `json:"language"`
+	AdSchedule     adScheduleInfo     `json:"adSchedule"`
+	Device         deviceInfo         `json:"device"`
+	AgeRange       ageRangeInfo       `json:"ageRange"`
+	Gender         genderInfo         `json:"gender"`
+	IncomeRange    incomeRangeInfo    `json:"incomeRange"`
+	ParentalStatus parentalStatusInfo `json:"parentalStatus"`
 	Placement      placementInfo      `json:"placement"`
 	UserList       userListInfo       `json:"userList"`
 	CustomAudience customAudienceInfo `json:"customAudience"`
@@ -288,16 +348,30 @@ type resumeCriterion struct {
 	UserInterest   userInterestInfo   `json:"userInterest"`
 }
 
-// key is the criterion's comparison key: its value is read for the types the create names a
-// resource or URL for, so a brief whose geo, language, lists, interests or placements changed
-// between the two attempts does not match the campaign the first one built.
+// key is the criterion's comparison key, its value rendered as the expected-criteria builders
+// render the plan's. A type the create never sends keys on type and sign alone, and so never
+// matches.
 func (cr resumeCriterion) key() criterionKey {
 	k := criterionKey{typ: cr.Type, negative: cr.Negative}
 	switch cr.Type {
 	case "LOCATION":
 		k.value = cr.Location.GeoTargetConstant
+	case "PROXIMITY":
+		k.value = proximityValue(cr.Proximity)
 	case "LANGUAGE":
-		k.value = cr.Language.LanguageConstant
+		k.value = languageValue(cr.Language)
+	case "AD_SCHEDULE":
+		k.value = scheduleValue(cr.AdSchedule, cr.BidModifier)
+	case "DEVICE":
+		k.value = deviceValue(cr.Device, cr.BidModifier)
+	case "AGE_RANGE":
+		k.value = ageValue(cr.AgeRange)
+	case "GENDER":
+		k.value = genderValue(cr.Gender)
+	case "INCOME_RANGE":
+		k.value = incomeValue(cr.IncomeRange)
+	case "PARENTAL_STATUS":
+		k.value = parentalValue(cr.ParentalStatus)
 	case "PLACEMENT":
 		k.value = cr.Placement.URL
 	case "USER_LIST":
@@ -348,13 +422,16 @@ func resumeSearch[T any](ctx context.Context, c *Client, what, query string) ([]
 // resumeDisplayCreate is the create's answer when refuseIfCampaignExists found the campaign
 // and the caller asked for a resume. It returns the refusal unchanged, plus one step line
 // saying why, unless every check in planDisplayResume passes; then it adds the missing ads.
-func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, multi bool, groupImages [][]fetchedImage, refused *CampaignResult, refusal error) (*CampaignResult, error) {
+//
+// geoTargetType is the positive geo target type this input's campaign create sends
+// (CampaignInput.positiveGeoTargetType).
+func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, geoTargetType string, multi bool, groupImages [][]fetchedImage, refused *CampaignResult, refusal error) (*CampaignResult, error) {
 	var exists *campaignExistsBeforeCreateError
 	if refused == nil || !errors.As(refusal, &exists) {
 		// Not "this brief's campaign exists": a held name, a failed lookup. Nothing to resume.
 		return refused, refusal
 	}
-	plan, why := c.planDisplayResume(ctx, pf, exists)
+	plan, why := c.planDisplayResume(ctx, pf, geoTargetType, exists)
 	if why != "" {
 		refused.Steps = append(refused.Steps, "Resume not attempted: "+why)
 		return refused, refusal
@@ -365,7 +442,7 @@ func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight,
 // planDisplayResume runs the read-only checks the section comment lists, in the order that
 // stops soonest on the commonest mismatch. It returns the plan, or a reason the resume may not
 // run. It never writes.
-func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, exists *campaignExistsBeforeCreateError) (*displayResumePlan, string) {
+func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, geoTargetType string, exists *campaignExistsBeforeCreateError) (*displayResumePlan, string) {
 	campaignID := exists.campaignID
 	if canonicalCampaignID(campaignID) == "" {
 		return nil, fmt.Sprintf("campaign id %q is not a campaign id", campaignID)
@@ -396,7 +473,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 
 	// The ad groups: exactly the ones the input names, one for one by name.
 	adGroups, err := resumeSearch[resumeAdGroupRow](ctx, c, "ad groups of campaign "+campaignID,
-		"SELECT campaign.id, ad_group.id, ad_group.resource_name, ad_group.name, ad_group.status, ad_group.type "+
+		"SELECT campaign.id, campaign.geo_target_type_setting.positive_geo_target_type, ad_group.id, ad_group.resource_name, "+
+			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.targeting_setting.target_restrictions "+
 			"FROM ad_group WHERE campaign.id = "+campaignID+" AND ad_group.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -408,6 +486,10 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 		}
 		if err := c.validateResourceKind("adGroups", row.AdGroup.ResourceName, true); err != nil || resourceID(row.AdGroup.ResourceName) != row.AdGroup.ID {
 			return nil, fmt.Sprintf("ad group %q of campaign %s has a malformed or other-account resource name", row.AdGroup.Name, campaignID)
+		}
+		if got := row.Campaign.GeoTargetTypeSetting.PositiveGeoTargetType; got != geoTargetType {
+			// Presence-or-interest serves outside the locations a presence-only brief names.
+			return nil, fmt.Sprintf("campaign %s's location targeting type is %q and this brief's is %q", campaignID, got, geoTargetType)
 		}
 		if _, dup := byName[row.AdGroup.Name]; dup {
 			return nil, fmt.Sprintf("campaign %s has two ad groups named %q", campaignID, row.AdGroup.Name)
@@ -426,6 +508,15 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 		if row.AdGroup.Type != adGroupTypeDisplayStandard {
 			return nil, fmt.Sprintf("ad group %q is not %s", g.name, adGroupTypeDisplayStandard)
 		}
+		if row.AdGroup.OptimizedTargetingEnabled != pf.displayOptimizedTargeting {
+			// On, optimized targeting reaches people outside the named audiences.
+			return nil, fmt.Sprintf("ad group %q has optimized targeting %s and this brief asks for it %s", g.name, onOff(row.AdGroup.OptimizedTargetingEnabled), onOff(pf.displayOptimizedTargeting))
+		}
+		if !restrictionsHold(row.AdGroup.TargetingSetting.TargetRestrictions, displayAdGroupTargetingSetting(g.targeting.audienceCount() > 0)) {
+			// An AUDIENCE restriction left bid-only only observes the audiences, so the ad would
+			// serve to everyone the rest of the targeting allows.
+			return nil, fmt.Sprintf("ad group %q's targeting setting is not the one this brief's audiences need", g.name)
+		}
 		plan.groups[k] = displayResumeGroup{resource: row.AdGroup.ResourceName, id: row.AdGroup.ID}
 		groupIndex[row.AdGroup.ID] = k
 	}
@@ -433,7 +524,10 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 	// The ads: none, or one responsive display ad, on a group with a creative; none on a group
 	// without; and at least one missing.
 	ads, err := resumeSearch[resumeAdRow](ctx, c, "ads of campaign "+campaignID,
-		"SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.status "+
+		"SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, "+
+			"ad_group_ad.ad.responsive_display_ad.headlines, ad_group_ad.ad.responsive_display_ad.long_headline, "+
+			"ad_group_ad.ad.responsive_display_ad.descriptions, ad_group_ad.ad.responsive_display_ad.business_name, "+
+			"ad_group_ad.ad.responsive_display_ad.call_to_action_text, ad_group_ad.status "+
 			"FROM ad_group_ad WHERE campaign.id = "+campaignID+" AND ad_group_ad.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -459,6 +553,10 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 			if ad.Type != adTypeResponsiveDisplay || canonicalCampaignID(ad.ID) == "" {
 				return nil, fmt.Sprintf("ad group %q already has an ad that is not a responsive display ad", g.name)
 			}
+			if why := displayAdDiffers(ad.FinalUrls, ad.ResponsiveDisplayAd, pf.finalURL, g.creative); why != "" {
+				// The ads of one campaign would point at two landing pages, or carry two copies.
+				return nil, fmt.Sprintf("ad group %q's existing ad %s %s", g.name, ad.ID, why)
+			}
 			plan.groups[k].adID = ad.ID
 		case g.creative.present:
 			missing++
@@ -470,9 +568,15 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 
 	// The campaign's criteria, type by type, against what the create sends.
 	campRows, err := resumeSearch[resumeCriterionRow](ctx, c, "criteria of campaign "+campaignID,
-		"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.type, campaign_criterion.negative, "+
-			"campaign_criterion.location.geo_target_constant, campaign_criterion.language.language_constant, "+
-			"campaign_criterion.placement.url, campaign_criterion.user_list.user_list "+
+		"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.type, campaign_criterion.status, "+
+			"campaign_criterion.negative, campaign_criterion.bid_modifier, "+
+			"campaign_criterion.location.geo_target_constant, campaign_criterion.proximity.geo_point.latitude_in_micro_degrees, "+
+			"campaign_criterion.proximity.geo_point.longitude_in_micro_degrees, campaign_criterion.proximity.radius, "+
+			"campaign_criterion.proximity.radius_units, campaign_criterion.language.language_constant, "+
+			"campaign_criterion.ad_schedule.day_of_week, campaign_criterion.ad_schedule.start_hour, "+
+			"campaign_criterion.ad_schedule.start_minute, campaign_criterion.ad_schedule.end_hour, "+
+			"campaign_criterion.ad_schedule.end_minute, campaign_criterion.device.type, campaign_criterion.age_range.type, "+
+			"campaign_criterion.gender.type, campaign_criterion.placement.url, campaign_criterion.user_list.user_list "+
 			"FROM campaign_criterion WHERE campaign.id = "+campaignID+" AND campaign_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -484,6 +588,10 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 		if row.Campaign.ID != campaignID || canonicalCampaignID(cr.CriterionID) == "" || cr.Type == "" {
 			return nil, fmt.Sprintf("the criteria read for campaign %s returned a row it cannot vouch for", campaignID)
 		}
+		if cr.Status != StatusEnabled {
+			// A paused location bounds nothing, and a paused exclusion excludes nothing.
+			return nil, fmt.Sprintf("campaign %s has a %s criterion (%s) that is not ENABLED", campaignID, cr.Type, cr.CriterionID)
+		}
 		gotCampaign[cr.key()]++
 		plan.recordCampaignCriterion(cr)
 	}
@@ -494,7 +602,9 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 
 	// Each ad group's criteria, the same way.
 	agRows, err := resumeSearch[resumeCriterionRow](ctx, c, "ad group criteria of campaign "+campaignID,
-		"SELECT campaign.id, ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.type, ad_group_criterion.negative, "+
+		"SELECT campaign.id, ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.type, ad_group_criterion.status, "+
+			"ad_group_criterion.negative, ad_group_criterion.age_range.type, ad_group_criterion.gender.type, "+
+			"ad_group_criterion.income_range.type, ad_group_criterion.parental_status.type, "+
 			"ad_group_criterion.user_list.user_list, ad_group_criterion.custom_audience.custom_audience, "+
 			"ad_group_criterion.custom_affinity.custom_affinity, ad_group_criterion.user_interest.user_interest_category "+
 			"FROM ad_group_criterion WHERE campaign.id = "+campaignID+" AND ad_group_criterion.status != '"+StatusRemoved+"'")
@@ -510,6 +620,9 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 		k, ok := groupIndex[row.AdGroup.ID]
 		if row.Campaign.ID != campaignID || !ok || canonicalCampaignID(cr.CriterionID) == "" || cr.Type == "" {
 			return nil, fmt.Sprintf("the ad group criteria read for campaign %s returned a row it cannot vouch for", campaignID)
+		}
+		if cr.Status != StatusEnabled {
+			return nil, fmt.Sprintf("ad group %q has a %s criterion (%s) that is not ENABLED", pf.displayGroups[k].name, cr.Type, cr.CriterionID)
 		}
 		gotGroups[k][cr.key()]++
 		plan.groups[k].recordCriterion(cr)
@@ -613,10 +726,11 @@ func (c *Client) runDisplayResume(ctx context.Context, pf *campaignPreflight, mu
 		res.Steps = steps
 	}
 
-	if warn := displayAccountGoalsStep(pf.bidding); warn != "" {
-		steps = append(steps, warn)
-		res.Warnings = append(res.Warnings, warn)
-	}
+	// The resume neither reads nor writes the campaign's bidding: it keeps whatever the first
+	// attempt set, which a retry's bidding plan cannot vouch for, so the warning is unconditional.
+	goals := fmt.Sprintf("Warning: the resume did not check or change campaign %s's bidding strategy or conversion goals; they are what the first attempt set — check them in Google Ads before enabling it", plan.campaignID)
+	steps = append(steps, goals)
+	res.Warnings = append(res.Warnings, goals)
 	// The job result carries the result's warnings, so this is where the job says the create
 	// finished a campaign an earlier attempt left, and which ads it added.
 	resumed := fmt.Sprintf("Resumed an earlier create of campaign %s: added responsive display ad(s) %s to its existing ad group(s); no budget, campaign, ad group or targeting was created",
@@ -637,4 +751,47 @@ func displayResumeStillMissing(pf *campaignPreflight, plan *displayResumePlan, f
 		}
 	}
 	return out
+}
+
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}
+
+// restrictionsHold reports whether every restriction the create would set is on the ad group
+// with the same bid-only flag. A nil want (no audiences) holds for any setting.
+func restrictionsHold(got []targetRestriction, want *targetingSetting) bool {
+	if want == nil {
+		return true
+	}
+	for _, w := range want.TargetRestrictions {
+		if !slices.Contains(got, w) {
+			return false
+		}
+	}
+	return true
+}
+
+// displayAdDiffers says how an existing responsive display ad differs from the one the create
+// would make on its group, "" when its landing page and text are the same. Its images are not
+// compared: they are asset references the create mints anew, not the URLs the input names.
+func displayAdDiffers(finalURLs []string, got responsiveDisplayAdInfo, finalURL string, want displayCreativePlan) string {
+	texts := func(a []adTextAsset) []string {
+		out := make([]string, len(a))
+		for i, t := range a {
+			out[i] = t.Text
+		}
+		return out
+	}
+	switch {
+	case !slices.Equal(finalURLs, []string{finalURL}):
+		return "points at another landing page"
+	case !slices.Equal(texts(got.Headlines), want.headlines), got.LongHeadline.Text != want.longHeadline,
+		!slices.Equal(texts(got.Descriptions), want.descriptions), got.BusinessName != want.businessName,
+		got.CallToActionText != want.callToActionText:
+		return "carries other text than this brief's creative"
+	}
+	return ""
 }
