@@ -267,7 +267,12 @@ func targetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadb
 	if rb.CampaignLocale != "" {
 		out.CampaignLocale = optStr(rb.CampaignLocale)
 	}
-	if !rb.Editable {
+	// The row check update-campaign-targeting makes before anything else: a campaign still
+	// provisioning or needing reconciliation is refused 409 there, so it is not editable here.
+	if !model.CampaignStatusToggleable(c.Status) && c.Status != model.CampaignStatusCreatedDegraded {
+		out.Editable = false
+		out.NotEditableReason = optStr("this campaign is still provisioning or needs reconciliation; resolve its status before changing its targeting")
+	} else if !rb.Editable {
 		out.NotEditableReason = optStr(rb.NotEditableReason)
 	}
 	return out

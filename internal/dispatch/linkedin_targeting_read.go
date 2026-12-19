@@ -29,9 +29,10 @@ import (
 // ROUND TRIP. The row's recorded employer exclusions (the staff exclusions every update merges
 // back) are removed from exclude.employers and reported on their own, so the editor does not offer
 // a removal that cannot take effect. Editable then says whether the update would accept the
-// result sent back unchanged: the same row checks WriteTargeting makes (adopted, exclusions and
-// location facet recorded), the upstream facet matching the recorded one the update would send
-// under, and PrepareTargetingUpdate's rules. A targeting LinkedIn reports in a shape the request
+// result sent back unchanged: the deployment gate, the same row and campaign checks WriteTargeting
+// makes (adopted, exclusions and location facet recorded; account and status reported, not
+// terminal), the upstream facet matching the recorded one the update would send under, and
+// PrepareTargetingUpdate's rules. A targeting LinkedIn reports in a shape the request
 // cannot hold at all is ErrTargetingUnreadable (409).
 func (d *LinkedInDispatcher) ReadTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignTargetingReadback, error) {
 	const op = "read linkedin campaign targeting"
@@ -97,19 +98,32 @@ func linkedinTargetingReadback(campaign *model.Campaign, settings *linkedin.Camp
 	}
 	rb.Include = targeting.Include
 	rb.Exclude = targeting.Exclude
-	rb.NotEditableReason = linkedinTargetingNotEditable(campaign, targeting, current, exclusions, exclErr)
+	rb.NotEditableReason = linkedinTargetingNotEditable(campaign, settings, targeting, current, exclusions, exclErr)
 	rb.Editable = rb.NotEditableReason == ""
 	return rb
 }
 
 // linkedinTargetingNotEditable returns why update-campaign-targeting would refuse the readback
 // sent back unchanged, or "" when it would accept it. Every sentence is service-authored.
-func linkedinTargetingNotEditable(campaign *model.Campaign, targeting *linkedin.Targeting, current *linkedin.CurrentTargeting, exclusions []string, exclErr error) string {
+func linkedinTargetingNotEditable(campaign *model.Campaign, settings *linkedin.CampaignSettings, targeting *linkedin.Targeting, current *linkedin.CurrentTargeting, exclusions []string, exclErr error) string {
+	if !linkedinTargetingUpdateEnabled() {
+		return errLinkedInTargetingUpdateDisabled
+	}
 	if linkedInAdopted(campaign) {
 		return "this campaign was adopted, so its targeting can only be changed in LinkedIn Campaign Manager"
 	}
 	if exclErr != nil {
 		return "this campaign's row does not record the employer exclusions it was created with, so its targeting can only be changed in LinkedIn Campaign Manager"
+	}
+	// The campaign checks WriteTargeting makes on the same read, after its row checks.
+	if settings.AccountID == "" {
+		return "LinkedIn did not report this campaign's ad account, so an update would be refused; change its targeting in LinkedIn Campaign Manager"
+	}
+	if settings.Status == nil {
+		return "LinkedIn did not report this campaign's status, so an update would be refused; change its targeting in LinkedIn Campaign Manager"
+	}
+	if settings.Terminal() {
+		return "this campaign is " + *settings.Status + " on LinkedIn and can never serve again, so its targeting cannot be changed"
 	}
 	recorded, err := linkedinRecordedLocationFacet(campaign)
 	if err != nil {

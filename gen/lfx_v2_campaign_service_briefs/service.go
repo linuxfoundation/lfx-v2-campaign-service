@@ -768,16 +768,19 @@ type Service interface {
 	// interface_locales); exclude.or becomes targeting.exclude, without the staff
 	// employer_exclusions the row recorded, which every update merges back.
 	// `editable` says whether the update would accept the result sent back
-	// unchanged; when false, not_editable_reason says why (adopted, no recorded
-	// employer exclusions or an unknown recorded location facet, an upstream
-	// location facet other than the one an update would send, or a facet or
-	// combination the update's rules refuse). **409** when the campaign is not
+	// unchanged; when false, not_editable_reason says why (the update's deployment
+	// gate off, the row provisioning or needing reconciliation, adopted, no
+	// recorded employer exclusions or an unknown recorded location facet, LinkedIn
+	// omitting the account or status or reporting the campaign terminal, an
+	// upstream location facet other than the one an update would send, or a facet
+	// or combination the update's rules refuse). **409** when the campaign is not
 	// provisioned, does not record its ad account, belongs to another ad account
-	// than the connection, or LinkedIn reports a targetingCriteria shape the
-	// update cannot represent (not the and/or nesting, no location clause or more
-	// than one, a location facet beside another facet). **404** when LinkedIn
-	// holds no campaign with the stored id, or the project has no connection for
-	// the channel. **500** when the LF system connection is missing or unusable or
+	// than the connection, the connection has no ad account selected or is not
+	// usable, or LinkedIn reports a targetingCriteria shape the update cannot
+	// represent (not the and/or nesting, no location clause or more than one, a
+	// location facet beside another facet). **404** when LinkedIn holds no
+	// campaign with the stored id, or the project has no connection for the
+	// channel. **500** when the LF system connection is missing or unusable or
 	// credentials cannot be decrypted. **503** when LinkedIn could not be read.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
@@ -3917,7 +3920,8 @@ type LinkedinCampaignTargeting struct {
 	// 409).
 	EmployerExclusions []string
 	// Whether update-campaign-targeting would accept geo_targets and targeting
-	// sent back unchanged.
+	// sent back unchanged with the returned version: the deployment gate, the row
+	// and campaign state, and the targeting rules all allow it.
 	Editable bool
 	// Why it would not, when editable is false.
 	NotEditableReason *string

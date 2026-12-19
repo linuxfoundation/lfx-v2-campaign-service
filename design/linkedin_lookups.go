@@ -450,7 +450,7 @@ var LinkedInCampaignTargeting = Type("linkedin-campaign-targeting", func() {
 	Attribute("employer_exclusions", ArrayOf(String), "The staff employer exclusions the create recorded. Every update merges them into exclude.employers, so they are reported here and left out of targeting.exclude. Absent when the row records none (an update then answers 409).", func() {
 		Example([]string{"urn:li:organization:208777"})
 	})
-	Attribute("editable", Boolean, "Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged.")
+	Attribute("editable", Boolean, "Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it.")
 	Attribute("not_editable_reason", String, "Why it would not, when editable is false.")
 	Required("campaign_id", "platform_campaign_id", "version", "geo_targets", "location_facet", "targeting", "editable")
 })

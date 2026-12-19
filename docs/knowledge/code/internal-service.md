@@ -2990,7 +2990,8 @@ before the row is loaded (403/503). A credential-decrypt failure is logged again
 `GET .../campaigns/{id}/targeting`) runs `requireGlobalMarketingOps` on every call before the row is
 loaded (403/503), then `Orchestrator.ReadCampaignTargeting` (optional `TargetingReader`,
 `domain.ErrTargetingReadUnsupported` → 400, op `read_targeting`) and returns the readback with the row's
-version and ETag for the update's If-Match. Errors map as `GetCampaignSettings`' do, plus
+version and ETag for the update's If-Match; a row the update refuses for its status (provisioning,
+needing reconciliation) is reported not editable. Errors map as `GetCampaignSettings`' do, plus
 `domain.ErrTargetingUnreadable` → 409. Nothing is written.
 
 **End-date update (#873).** `BriefService.UpdateCampaignSchedule` (`brief_schedule.go`, backing

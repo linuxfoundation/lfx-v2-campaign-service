@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
@@ -146,5 +147,21 @@ func TestGetCampaignTargeting_ErrorsMapToStatuses(t *testing.T) {
 	s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
 	if _, err := s.GetCampaignTargeting(opsCtx(), targetingReadPayload()); !errors.As(err, &conflict) || d.calls != 0 {
 		t.Errorf("unprovisioned: err = %T %v, calls = %d", err, err, d.calls)
+	}
+}
+
+// A row the update would refuse for its own status is not editable, whatever the platform says.
+func TestGetCampaignTargeting_RowStatusTheUpdateRefusesIsNotEditable(t *testing.T) {
+	row := targetingCampaign()
+	row.Status = model.CampaignStatusPending
+	d := &targetingReaderDispatcher{rb: &model.CampaignTargetingReadback{LocationFacet: "locations", Editable: true}}
+	s, _ := budgetService(t, row, d)
+	s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+	res, err := s.GetCampaignTargeting(opsCtx(), targetingReadPayload())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Editable || res.NotEditableReason == nil || !strings.Contains(*res.NotEditableReason, "provisioning") {
+		t.Errorf("readback = %+v", res)
 	}
 }

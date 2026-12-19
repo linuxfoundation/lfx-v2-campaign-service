@@ -3876,11 +3876,13 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"clause, in LinkedIn's order, becomes targeting.include (an interfaceLocales clause included, and its " +
 			"values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff " +
 			"employer_exclusions the row recorded, which every update merges back. `editable` says whether the update " +
-			"would accept the result sent back unchanged; when false, not_editable_reason says why (adopted, no " +
-			"recorded employer exclusions or an unknown recorded location facet, an upstream location facet other than " +
-			"the one an update would send, or a facet or combination the update's rules refuse). " +
+			"would accept the result sent back unchanged; when false, not_editable_reason says why (the update's " +
+			"deployment gate off, the row provisioning or needing reconciliation, adopted, no recorded employer " +
+			"exclusions or an unknown recorded location facet, LinkedIn omitting the account or status or reporting " +
+			"the campaign terminal, an upstream location facet other than the one an update would send, or a facet " +
+			"or combination the update's rules refuse). " +
 			"**409** when the campaign is not provisioned, does not record its ad account, belongs to another ad " +
-			"account than the connection, or LinkedIn reports a targetingCriteria shape the update cannot represent " +
+			"account than the connection, the connection has no ad account selected or is not usable, or LinkedIn reports a targetingCriteria shape the update cannot represent " +
 			"(not the and/or nesting, no location clause or more than one, a location facet beside another facet). " +
 			"**404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the " +
 			"channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. " +

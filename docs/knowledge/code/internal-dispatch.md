@@ -6354,8 +6354,8 @@ the one `GetCampaignSettings` GET (no deployment gate: it writes nothing), and p
 `targetingCriteria` with `linkedin.ParseTargetingCriteria` (a shape the update cannot hold →
 `domain.ErrTargetingUnreadable`, 409). The row's recorded `employerExclusions` are removed from
 `exclude.employers` and reported apart, since every update merges them back. `Editable` is false, with a
-service-authored reason, when `WriteTargeting` would refuse the readback sent back unchanged: adopted, no
-recorded exclusions, an unknown recorded location facet, an upstream facet other than the recorded one the
+service-authored reason, when `WriteTargeting` would refuse the readback sent back unchanged: gate off,
+adopted, LinkedIn omitting the account or status or reporting the campaign terminal, no recorded exclusions, an unknown recorded location facet, an upstream facet other than the recorded one the
 update sends under, or `PrepareTargetingUpdate` refusing it.
 
 **LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes

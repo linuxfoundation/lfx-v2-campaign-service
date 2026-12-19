@@ -1564,7 +1564,8 @@ type GetCampaignTargetingResponseBody struct {
 	// 409).
 	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
 	// Whether update-campaign-targeting would accept geo_targets and targeting
-	// sent back unchanged.
+	// sent back unchanged with the returned version: the deployment gate, the row
+	// and campaign state, and the targeting rules all allow it.
 	Editable bool `form:"editable" json:"editable" xml:"editable"`
 	// Why it would not, when editable is false.
 	NotEditableReason *string `form:"not_editable_reason,omitempty" json:"not_editable_reason,omitempty" xml:"not_editable_reason,omitempty"`

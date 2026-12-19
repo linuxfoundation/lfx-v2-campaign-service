@@ -15,6 +15,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // ─── targeting readback (#851) ───
@@ -40,6 +41,7 @@ func readLITargeting(t *testing.T, row *model.Campaign, body string) (*model.Cam
 }
 
 func TestLinkedIn_ReadTargeting_ReturnsTheUpdateShapeWithOneGET(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsTargetingUpdateEnabled, "true")
 	rb, reqs, err := readLITargeting(t, liTargetingRow(), liCampaignWithTargeting(liTargetingCriteriaJSON))
 	if err != nil {
 		t.Fatalf("ReadTargeting: %v", err)
@@ -66,7 +68,7 @@ func TestLinkedIn_ReadTargeting_ReturnsTheUpdateShapeWithOneGET(t *testing.T) {
 // The readback is what WriteTargeting accepts: sent back unchanged, the write carries the same
 // criteria LinkedIn already holds.
 func TestLinkedIn_ReadTargeting_RoundTripsThroughWriteTargeting(t *testing.T) {
-	t.Setenv("LINKEDIN_ADS_TARGETING_UPDATE_ENABLED", "true")
+	t.Setenv(constants.EnvLinkedInAdsTargetingUpdateEnabled, "true")
 	body := liCampaignWithTargeting(liTargetingCriteriaJSON)
 	rb, _, err := readLITargeting(t, liTargetingRow(), body)
 	if err != nil {
@@ -103,6 +105,7 @@ func TestLinkedIn_ReadTargeting_RoundTripsThroughWriteTargeting(t *testing.T) {
 }
 
 func TestLinkedIn_ReadTargeting_SaysWhyItIsNotEditable(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsTargetingUpdateEnabled, "true")
 	adopted := liTargetingRow()
 	adopted.Result = []byte(`{"accountId":"123456789","adopted":true,"employerExclusions":[]}`)
 	unrecorded := liTargetingRow()
@@ -113,18 +116,31 @@ func TestLinkedIn_ReadTargeting_SaysWhyItIsNotEditable(t *testing.T) {
 	badFacet.Result = []byte(`{"accountId":"123456789","employerExclusions":["urn:li:organization:208777"],"locationFacet":"everywhere"}`)
 	refused := strings.Replace(liTargetingCriteriaJSON, `"urn:li:adTargetingFacet:skills":["urn:li:skill:17"]`,
 		`"urn:li:adTargetingFacet:titles":["urn:li:title:1"],"urn:li:adTargetingFacet:seniorities":["urn:li:seniority:3"]`, 1)
+	canceled := func(s string) string { return strings.Replace(s, `"status":"ACTIVE"`, `"status":"CANCELED"`, 1) }
+	noStatus := func(s string) string { return strings.Replace(s, `"status":"ACTIVE",`, ``, 1) }
+	noAccount := func(s string) string {
+		return strings.Replace(s, `"account":"urn:li:sponsoredAccount:123456789",`, ``, 1)
+	}
 	for _, tc := range []struct {
 		name, body, reason string
 		row                *model.Campaign
+		mutate             func(string) string
 	}{
-		{"adopted", liTargetingCriteriaJSON, "adopted", adopted},
-		{"no recorded exclusions", liTargetingCriteriaJSON, "employer exclusions", unrecorded},
-		{"facet differs from recorded", liTargetingCriteriaJSON, "by locations, but an update would send them as profileLocations", permanent},
-		{"unknown recorded facet", liTargetingCriteriaJSON, "location facet this service does not send", badFacet},
-		{"combination the update refuses", refused, "an update would refuse this targeting as read: LinkedIn does not accept included titles", liTargetingRow()},
+		{"terminal", liTargetingCriteriaJSON, "CANCELED on LinkedIn", liTargetingRow(), canceled},
+		{"status unreported", liTargetingCriteriaJSON, "did not report this campaign's status", liTargetingRow(), noStatus},
+		{"account unreported", liTargetingCriteriaJSON, "did not report this campaign's ad account", liTargetingRow(), noAccount},
+		{"adopted", liTargetingCriteriaJSON, "adopted", adopted, nil},
+		{"no recorded exclusions", liTargetingCriteriaJSON, "employer exclusions", unrecorded, nil},
+		{"facet differs from recorded", liTargetingCriteriaJSON, "by locations, but an update would send them as profileLocations", permanent, nil},
+		{"unknown recorded facet", liTargetingCriteriaJSON, "location facet this service does not send", badFacet, nil},
+		{"combination the update refuses", refused, "an update would refuse this targeting as read: LinkedIn does not accept included titles", liTargetingRow(), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rb, _, err := readLITargeting(t, tc.row, liCampaignWithTargeting(tc.body))
+			body := liCampaignWithTargeting(tc.body)
+			if tc.mutate != nil {
+				body = tc.mutate(body)
+			}
+			rb, _, err := readLITargeting(t, tc.row, body)
 			if err != nil {
 				t.Fatalf("ReadTargeting: %v", err)
 			}
@@ -133,8 +149,14 @@ func TestLinkedIn_ReadTargeting_SaysWhyItIsNotEditable(t *testing.T) {
 			}
 		})
 	}
+	// The deployment gate off: the update would answer 400, so the readback is not editable.
+	t.Setenv(constants.EnvLinkedInAdsTargetingUpdateEnabled, "")
+	rb, _, err := readLITargeting(t, liTargetingRow(), liCampaignWithTargeting(liTargetingCriteriaJSON))
+	if err != nil || rb.Editable || !strings.Contains(rb.NotEditableReason, constants.EnvLinkedInAdsTargetingUpdateEnabled) {
+		t.Errorf("gate off: err = %v, editable = %v, reason = %q", err, rb.Editable, rb.NotEditableReason)
+	}
 	// Without recorded exclusions nothing is stripped: the exclude is reported as LinkedIn holds it.
-	rb, _, err := readLITargeting(t, unrecorded, liCampaignWithTargeting(liTargetingCriteriaJSON))
+	rb, _, err = readLITargeting(t, unrecorded, liCampaignWithTargeting(liTargetingCriteriaJSON))
 	if err != nil || len(rb.Exclude["employers"]) != 2 || rb.EmployerExclusions != nil {
 		t.Errorf("unrecorded row: err = %v, exclude = %v, exclusions = %v", err, rb.Exclude, rb.EmployerExclusions)
 	}
