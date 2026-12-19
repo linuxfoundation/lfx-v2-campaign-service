@@ -829,14 +829,18 @@ interests?: string[]            — Interest targeting. Reddit wants opaque inte
                                   values are sent as given.
 keywords?: string[]             — Keyword targeting attached to the ad group.
 negativeKeywords?: {text, matchType}[] — OPTIONAL negative keywords (#901), 1 to 60, sent as
-                                  `targeting.excluded_keywords` of the ad group that carries
-                                  `keywords`: the keyword ad group when `subreddits` split the
-                                  create (#804), else the single ad group (and its retry).
+                                  `targeting.excluded_keywords` of the create's one ad group (and
+                                  its retry). Needs `keywords` and NO `subreddits`: with subreddits
+                                  the create splits into a subreddit and a keyword ad group (#804),
+                                  and exclusions are per ad group, so the subreddit one would keep
+                                  serving on the excluded terms.
                                   `matchType` must be 'Broad' (any casing): Reddit's member is a
                                   plain string list with no match type. `text` follows the
                                   add-negative-keywords rules (trimmed, inner whitespace collapsed,
                                   at most 100 characters of letters, digits,
-                                  spaces and & ' - . only). Refused: no `keywords`, Exact or Phrase,
+                                  spaces and & ' - . only, no two punctuation characters adjacent,
+                                  no control character). Refused: no `keywords`, any `subreddits`,
+                                  Exact or Phrase,
                                   a text repeated case-insensitively, a text also in `keywords`,
                                   null, [], a value that is not an array of objects, a case variant
                                   of the key, or the field while

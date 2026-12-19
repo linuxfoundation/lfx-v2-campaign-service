@@ -7,23 +7,25 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // Reddit negative keywords at create (#901): redditConfig.negativeKeywords, sent as the
-// targeting.excluded_keywords of the ad group that carries the create's keywords — the keyword ad
-// group of a create that splits subreddits and keywords (#804), else the single ad group. The batch
-// rules are the after-create add's (validateNegativeKeywordBatch: 1..60 entries, the shared text
+// targeting.excluded_keywords of the create's one ad group, which carries its keywords. The batch
+// rules are the after-create add's (checkNegativeKeywordBatch: 1..60 entries, the shared text
 // rules, match type Broad only, no duplicates); this file adds the deployment gate, the raw-key
-// check and the two create-only rules:
+// check and the create-only rules:
 //
 //   - keywords are required. Reddit's excluded_keywords is a member of keyword targeting, and a
 //     create without keywords has no keyword ad group; sending exclusions to a subreddit-only ad
 //     group would promise a narrowing no one has seen Reddit apply, so it is refused.
+//   - subreddits are refused. With keywords they split the create into two ad groups (#804), and
+//     exclusions are per ad group: the subreddit one would keep serving on the excluded terms. The
+//     after-create add refuses a split campaign for the same reason.
 //   - a negative keyword may not also be a positive one (compared with redditKeywordKey), which
 //     would cancel the targeting it was meant to refine.
 
@@ -89,15 +91,17 @@ func checkRedditNegativeKeywords(cfg redditConfig) ([]string, error) {
 	if len(positives) == 0 {
 		return nil, redditNegativeKeywordsInvalid("needs keywords: Reddit excludes keywords on the keyword ad group, and a create without keywords has none")
 	}
+	if len(reddit.NormalizeSubreddits(cfg.Subreddits)) > 0 {
+		return nil, redditNegativeKeywordsInvalid("cannot be set with subreddits: the create would split into a subreddit and a keyword ad group, and exclusions are per ad group, so the subreddit one would keep serving on the excluded terms")
+	}
 	batch := make([]model.NegativeKeyword, len(cfg.NegativeKeywords))
 	for i, k := range cfg.NegativeKeywords {
 		batch[i] = model.NegativeKeyword{Text: k.Text, MatchType: k.MatchType}
 	}
-	validated, err := validateNegativeKeywordBatch("reddit", batch, maxNegativeKeywordsPerRequest, negativeMatchBroad)
+	// The after-create add's rules, with the bare reason: at create the refusal is the config's.
+	validated, err := checkNegativeKeywordBatch(batch, maxNegativeKeywordsPerRequest, negativeMatchBroad)
 	if err != nil {
-		// The batch check's sentinel is the after-create endpoint's; at create the refusal is the
-		// config's, so only its reason is kept.
-		return nil, redditNegativeKeywordsInvalid("%s", strings.TrimPrefix(strings.TrimPrefix(err.Error(), domain.ErrNegativeKeywordInvalid.Error()), ": reddit: "))
+		return nil, redditNegativeKeywordsInvalid("%s", err.Error())
 	}
 	out := make([]string, len(validated))
 	for i, k := range validated {

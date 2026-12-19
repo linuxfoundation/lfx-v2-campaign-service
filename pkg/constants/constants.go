@@ -308,8 +308,9 @@ const (
 
 	// EnvRedditNegativeKeywordsAtCreateEnabled opts a deployment IN to
 	// redditConfig.negativeKeywords (#901): negative keywords sent at create time as the
-	// targeting.excluded_keywords of the ad group that carries the create's keywords (the keyword ad
-	// group of a create that splits subreddits and keywords, #804). Only the exact value "true"
+	// targeting.excluded_keywords of the create's one ad group; they need keywords and are refused
+	// with subreddits (a split create, #804, would leave the subreddit ad group serving on the
+	// excluded terms). Only the exact value "true"
 	// enables it; unset or any other value fails closed, and a create naming the field is refused
 	// with a 400 before any job exists (and again at dispatch). It names no account resource, so it
 	// is not role-gated. Default off because no live create has sent excluded_keywords. It is

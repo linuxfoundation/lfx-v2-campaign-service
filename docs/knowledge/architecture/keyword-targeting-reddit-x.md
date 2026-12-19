@@ -55,8 +55,9 @@ exact `targeting_criteria` list envelope are taken from the SDK and docs, not ob
   write to one would leave the other serving on the excluded terms.
 - **Reddit negatives can also be set at create** (`redditConfig.negativeKeywords`, #901, behind
   `REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED`): the same batch rules, sent as `excluded_keywords`
-  of the ad group that carries the keywords. They need keywords. On a split create only the keyword
-  ad group carries them, so the subreddit ad group is not narrowed by them.
+  of the create's one ad group. They need keywords, and are refused with subreddits (400) for the
+  reason above: the create would split, and the subreddit ad group would keep serving on the
+  excluded terms.
 - **Ownership is proven before any mutation.** The row must record the ad group (Reddit
   `adGroupId`, or the `keywords` ad group in `adGroups` of a create that split subreddits and
   keywords, #804 — refused when several are recorded and none is it) or line item (X `LineItemID`);

@@ -59,6 +59,7 @@ func TestReddit_NegativeKeywordsAtCreate_Refusals(t *testing.T) {
 		`,"keywords":["k8s"],"negativeKeywords":[{"text":"free"}]`:                                                         "has a match type the platform does not offer",
 		`,"keywords":["k8s"],"negativeKeywords":[{"text":" ","matchType":"Broad"}]`:                                        "redditConfig.negativeKeywords: negative keyword 0",
 		`,"keywords":["k8s"],"negativeKeywords":[{"text":"Free","matchType":"Broad"},{"text":"free","matchType":"broad"}]`: "negative keyword 1 repeats an earlier entry",
+		`,"keywords":["k8s"],"subreddits":["r/linux"],"negativeKeywords":[{"text":"free","matchType":"Broad"}]`:            "redditConfig.negativeKeywords: cannot be set with subreddits",
 		`,"keywords":["Cloud  Native"],"negativeKeywords":[{"text":"cloud native","matchType":"Broad"}]`:                   "negative keyword 0 is also in keywords",
 	}
 	var many []string

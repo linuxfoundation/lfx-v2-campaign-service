@@ -470,8 +470,9 @@ app:
 
     # Opts this deployment IN to redditConfig.negativeKeywords (#901): 1 to 60
     # Broad negative keywords sent at create time as the
-    # targeting.excluded_keywords of the ad group that carries the create's
-    # keywords (the keyword ad group of a split create). Default off: no live
+    # targeting.excluded_keywords of the create's one ad group. They need
+    # keywords and are refused with subreddits (a split create would leave the
+    # subreddit ad group serving on the excluded terms). Default off: no live
     # create has sent one. Not role-gated. While off, a create naming the field
     # is refused with a 400 before any job exists. Any value other than "true"
     # is treated as off.

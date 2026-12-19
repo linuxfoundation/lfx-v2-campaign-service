@@ -66,8 +66,8 @@ It takes effect only while `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` is `"true"`
 400 before Reddit is contacted.
 
 `REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` defaults to `"false"` (#901): it opts a cluster in to
-`redditConfig.negativeKeywords`, sent at create time as the `excluded_keywords` of the ad group that
-carries the create's keywords. It is independent of `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` (no
+`redditConfig.negativeKeywords`, sent at create time as the `excluded_keywords` of the create's one ad
+group (keywords required, subreddits refused). It is independent of `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` (no
 after-create write is involved), read per call (`redditNegativeKeywordsAtCreateEnabled` in
 `internal/dispatch/reddit_negative_keywords_create.go`); off, a create naming the field is a 400
 before any job exists.

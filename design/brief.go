@@ -438,11 +438,13 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"REDDIT NEGATIVE KEYWORDS (#901): redditConfig.negativeKeywords is 1 to 60 {text, matchType} objects, "+
 		"matchType \"Broad\" (any casing; Reddit's excluded_keywords has no match type, so Exact and Phrase are "+
 		"refused), text under the add-negative-keywords rules (trimmed, inner spaces collapsed, at most 100 "+
-		"characters, letters, digits, spaces and & ' - . only), no repeat of the same text (case-insensitive) and none also in keywords. It needs "+
-		"redditConfig.keywords: the texts are sent as targeting.excluded_keywords of the ad group that carries the "+
-		"keywords (the keyword ad group when subreddits split the create, else the single ad group, on every "+
-		"attempt of it). It is OFF unless REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is exactly \"true\". A rule "+
-		"breach, no keywords, null, [], not an array of objects, a case variant of the key, or the field while the "+
+		"characters, letters, digits, spaces and & ' - . only, no two punctuation characters adjacent, no control "+
+		"character), no repeat of the same text (case-insensitive) and none also in keywords. It needs "+
+		"redditConfig.keywords and no redditConfig.subreddits: with subreddits the create splits into a subreddit "+
+		"and a keyword ad group, and exclusions are per ad group, so the subreddit one would keep serving on the "+
+		"excluded terms. The texts are sent as targeting.excluded_keywords of the create's one ad group, on every "+
+		"attempt of it. It is OFF unless REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is exactly \"true\". A rule "+
+		"breach, no keywords, any subreddits, null, [], not an array of objects, a case variant of the key, or the field while the "+
 		"flag is off is refused with 400 \"invalid campaign config: redditConfig.negativeKeywords: ...\" before "+
 		"any job exists. "+
 		"REDDIT PLACEMENTS (#549): redditConfig takes `placements` (FEED, COMMENTS_PAGE), `platforms` "+
@@ -3090,7 +3092,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see the config attribute). " +
 			"So is a redditConfig.excludedSubCountryGeoTargets that breaks its rules, or is sent while " +
 			"REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is off (#865). " +
-			"So is a redditConfig.negativeKeywords that breaks its rules, comes without keywords, or is sent " +
+			"So is a redditConfig.negativeKeywords that breaks its rules, comes without keywords or with subreddits, or is sent " +
 			"while REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is off (#901). " +
 			"So is a redditConfig.placements, platforms or expandTargeting that breaks its rules, or is sent " +
 			"while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). " +

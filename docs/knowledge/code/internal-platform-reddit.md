@@ -363,12 +363,11 @@ names both ad groups and says the same ad goes in each.
 A refused keyword ad group returns the partial result with the subreddit ad group's id.
 
 **Negative keywords at create (#901).** `CampaignInput.NegativeKeywords` are sent as
-`targeting.excluded_keywords` beside the keywords, in `baseTargeting`: so the single ad group (and
-its communities/interests retry) carries them, and of a split create only the keyword ad group does
-(the subreddit ad group's targeting drops `excluded_keywords` with `keywords`). A create with
-negatives and no keywords, or more than `MaxExcludedKeywords`, is a `PreflightRefusal` before any
-request. The steps report "N negative keywords" on the targeting line, or on the keyword ad group's
-line of a split create. The dispatcher (`reddit_negative_keywords_create.go`) gates the field on
+`targeting.excluded_keywords` beside the keywords, in `baseTargeting`, so the single ad group and
+its interests retry carry them. A create with negatives and no keywords, with subreddits (it would
+split, and the subreddit ad group would keep serving on the excluded terms), or with more than
+`MaxExcludedKeywords` is a `PreflightRefusal` before any request. The steps report
+"N negative keywords" on the targeting line. The dispatcher (`reddit_negative_keywords_create.go`) gates the field on
 `REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` and applies the add-negative-keywords batch rules
 (Broad only, 1..60). Not verified live: no create has sent `excluded_keywords`.
 

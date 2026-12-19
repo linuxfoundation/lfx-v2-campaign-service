@@ -469,11 +469,11 @@ type CampaignInput struct {
 	Subreddits []string
 	Interests  []string
 	Keywords   []string
-	// NegativeKeywords are sent as targeting.excluded_keywords (#901) on the ad group that carries
-	// Keywords: the keyword ad group of a split create (#804), else the single ad group, on every
-	// attempt of it (the communities/interests retry keeps them, as it keeps the keywords). Reddit's
+	// NegativeKeywords are sent as targeting.excluded_keywords (#901) on the single ad group, on
+	// every attempt of it (the interests retry keeps them, as it keeps the keywords). Reddit's
 	// member is a plain string list with no match type. Refused before any upstream call without
-	// Keywords, or over MaxExcludedKeywords. The dispatcher admits them only behind
+	// Keywords, with Subreddits (a split create, #804, would leave the subreddit ad group serving
+	// on the excluded terms), or over MaxExcludedKeywords. The dispatcher admits them only behind
 	// REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED, after the add-negative-keywords batch rules.
 	NegativeKeywords []string
 	// ExcludedSubreddits and ExcludedGeoTargets are the ad group's excluded_communities and
@@ -2477,6 +2477,12 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(in.NegativeKeywords) > 0 && len(in.Keywords) == 0 {
 		return nil, domain.PreflightRefusalf("negative keywords need keywords: reddit excludes keywords on the keyword ad group")
 	}
+	// With subreddits too, the create splits into a subreddit and a keyword ad group (#804), and
+	// exclusions are per ad group: the subreddit one would keep serving on the excluded terms. The
+	// after-create add refuses a split campaign for the same reason.
+	if len(in.NegativeKeywords) > 0 && len(NormalizeSubreddits(in.Subreddits)) > 0 {
+		return nil, domain.PreflightRefusalf("negative keywords cannot be set with subreddits: the subreddit ad group would keep serving on the excluded terms")
+	}
 	if n := len(in.NegativeKeywords); n > MaxExcludedKeywords {
 		return nil, domain.PreflightRefusalf("%d negative keywords exceed Reddit's %d", n, MaxExcludedKeywords)
 	}
@@ -2945,7 +2951,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		baseTargeting["keywords"] = in.Keywords
 	}
 	// Negative keywords (#901) ride with the keywords: in baseTargeting, so the single ad group's
-	// retry keeps them, and the keyword ad group of a split create (baseTargeting) carries them.
+	// interests retry keeps them. A create with them never splits (refused above).
 	if len(in.NegativeKeywords) > 0 {
 		baseTargeting[excludedKeywordsMember] = in.NegativeKeywords
 	}
@@ -3047,7 +3053,6 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if split {
 		firstTargeting = cloneTargeting(optionalTargeting)
 		delete(firstTargeting, "keywords")
-		delete(firstTargeting, excludedKeywordsMember)
 	}
 	communitySkipped := false
 	adGroups = append(adGroups, AdGroupResult{Name: firstAdGroupName, Targeting: firstAdGroupTargeting})
@@ -3271,11 +3276,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return partialResult(), fmt.Errorf("reddit keyword ad group creation UNCONFIRMED: 2xx returned no ad group ID (campaign %s created, PAUSED; ad group %q may exist)", campaignID, keywordName)
 		}
 		adGroups[len(adGroups)-1].ID = keywordID
-		if n := len(in.NegativeKeywords); n > 0 {
-			steps = append(steps, fmt.Sprintf("Keyword ad group created: %s (PAUSED, %d keywords, %d negative keywords)", keywordID, len(in.Keywords), n))
-		} else {
-			steps = append(steps, fmt.Sprintf("Keyword ad group created: %s (PAUSED, %d keywords)", keywordID, len(in.Keywords)))
-		}
+		steps = append(steps, fmt.Sprintf("Keyword ad group created: %s (PAUSED, %d keywords)", keywordID, len(in.Keywords)))
 		if adGroupID == "" {
 			adGroupID = keywordID
 		}
