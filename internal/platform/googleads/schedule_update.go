@@ -153,6 +153,12 @@ func (c *Client) UpdateCampaignSchedule(ctx context.Context, campaignID, startDa
 	if hasDuplicateKeys(body) {
 		return &unconfirmedScheduleMutateError{err: fmt.Errorf("google-ads campaign %s flight dates update was acknowledged with a response that declares a key twice", id)}
 	}
+	// One operation was sent, so exactly one result confirms it; any other count is a response
+	// that does not say what was applied.
+	var mr mutateResponse
+	if uErr := json.Unmarshal(body, &mr); uErr != nil || len(mr.Results) != 1 {
+		return &unconfirmedScheduleMutateError{err: fmt.Errorf("google-ads campaign %s flight dates update was acknowledged with %d results for one operation", id, len(mr.Results))}
+	}
 	rn, rid, err := firstResourceName(body)
 	if err != nil {
 		return &unconfirmedScheduleMutateError{err: fmt.Errorf("google-ads campaign %s flight dates update returned an unusable response: %w", id, err)}

@@ -298,6 +298,17 @@ func TestGoogleAdsWriteSchedule_MutateOutcomes(t *testing.T) {
 			t.Fatalf("err = %v, end = %v", err, c.EndDate)
 		}
 	})
+	t.Run("a 2xx with a second result is unconfirmed", func(t *testing.T) {
+		f := liveFake()
+		f.mutateBody = `{"results":[{"resourceName":"customers/1234567890/campaigns/777"},{"resourceName":"customers/1234567890/campaigns/778"}]}`
+		d, _ := gScheduleDispatcher(t, f)
+		c := gScheduleCampaign()
+		err := d.WriteSchedule(context.Background(), "proj", model.ProviderGoogleAds, c, model.ScheduleChange{EndDate: "2027-02-28"})
+		var u interface{ Unconfirmed() bool }
+		if !errors.As(err, &u) || !u.Unconfirmed() || c.EndDate != nil {
+			t.Fatalf("err = %v, end = %v", err, c.EndDate)
+		}
+	})
 	t.Run("a 2xx naming another campaign is unconfirmed", func(t *testing.T) {
 		f := liveFake()
 		f.mutateBody = `{"results":[{"resourceName":"customers/1234567890/campaigns/778"}]}`
