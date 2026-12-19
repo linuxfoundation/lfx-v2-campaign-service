@@ -135,7 +135,7 @@ func TestUpdateCampaignSchedule_UnsupportedPlatformIsBadRequest(t *testing.T) {
 	s, camps := budgetService(t, camp, plainDispatcher{})
 	_, err := s.UpdateCampaignSchedule(context.Background(), schedulePayload("2026-08-31"))
 	var bad *briefs.BadRequestError
-	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "LinkedIn campaigns only") || camps.got != nil {
+	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "LinkedIn and Reddit campaigns only") || camps.got != nil {
 		t.Fatalf("err = %v, written = %v", err, camps.got != nil)
 	}
 }

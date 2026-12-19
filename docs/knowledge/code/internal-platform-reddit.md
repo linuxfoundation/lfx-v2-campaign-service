@@ -1469,6 +1469,18 @@ cached) and is off unless
 `REDDIT_TARGETING_LOOKUP_ENABLED` is `"true"`; see
 [Reddit Targeting Search](../architecture/reddit-targeting-search.md).
 
+## End time update (`schedule_update.go`, #903)
+
+`ScheduleEndTime` turns a `YYYY-MM-DD` end date into the `end_time` the create path sends (00:00 UTC
+of that day) and `ParseTimestamp` reads a start/end in the `+00:00`, `Z` or fractional RFC 3339 forms.
+`GetAdGroupSchedule` is a pure read of `GET /ad_groups/{id}` (id, account, `campaign_id`,
+`start_time`, `end_time`; 404 → nil). `UpdateCampaignEndTime` and `UpdateAdGroupEndTime` PATCH
+`/campaigns/{id}` and `/ad_groups/{id}` with `{"data":{"end_time":...}}` only, after the ownership read
+(`verifyEntityAccount`). A 429 is retried (the PATCH converges), and any failure after a retried 429 is
+unconfirmed; a definite 400/422 is `ErrScheduleRefused`; a 2xx echo naming another entity, account or
+end instant is unconfirmed. UNVERIFIED: that Reddit's update endpoints accept `end_time` is inferred
+from the create bodies; no live PATCH has run, so the dispatcher's gate is off by default.
+
 ## Community validation and interest resolution (`targeting_resolution.go`, #549 gaps 4 and 8)
 
 `NormalizeSubreddits` now holds the subreddit rules `CreateCampaign` applied inline (trim, strip

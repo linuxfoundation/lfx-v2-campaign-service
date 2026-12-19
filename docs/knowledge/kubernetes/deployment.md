@@ -280,6 +280,12 @@ the end-date update lever (`PATCH .../campaigns/{id}/schedule`): a `runSchedule`
 been sent to a live LinkedIn account. Only exactly `"true"` enables it; off, the endpoint answers 400
 before LinkedIn is contacted.
 
+`REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
+cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
+every recorded ad group. No such PATCH has been sent to a live Reddit account. Only exactly `"true"`
+enables it, read per call (`redditScheduleUpdateEnabled` in
+`internal/dispatch/reddit_schedule_update.go`); off, the endpoint answers 400 before Reddit is contacted.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends

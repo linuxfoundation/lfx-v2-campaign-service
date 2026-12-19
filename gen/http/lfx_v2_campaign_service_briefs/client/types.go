@@ -143,8 +143,8 @@ type UpdateCampaignTargetingRequestBody struct {
 // "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
 // HTTP request body.
 type UpdateCampaignScheduleRequestBody struct {
-	// The new end date, YYYY-MM-DD; the campaign runs through the end of that day,
-	// UTC
+	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
+	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
 	EndDate string `form:"end_date" json:"end_date" xml:"end_date"`
 }
 

@@ -6382,6 +6382,22 @@ LinkedIn's definite 400/422 → 400, each with the platform package's sentence. 
 `campaign.EndDate` and the snapshot's `endDate` (other keys untouched; a non-object snapshot left
 alone) record the new end, which the service persists.
 
+**Reddit end-date update lever (#903).** `reddit_schedule_update.go` makes `RedditDispatcher` a
+`service.ScheduleWriter`. `WriteSchedule` refuses (400) while `REDDIT_SCHEDULE_UPDATE_ENABLED` is not
+exactly `"true"`, then the row guards: provenance, at least one recorded ad group (`redditAdGroups`;
+an adopted row records none → 409), addressable ids, and a calendar `end_date`
+(`reddit.ScheduleEndTime`, 00:00 UTC of the day as at create). It reads the campaign
+(`GetCampaignSettings`) and EVERY recorded ad group (`GetAdGroupSchedule`, each reported under this
+campaign). An end every entity already has is recorded with no write (retry reconciles). Otherwise
+`redditScheduleGuards`: status reported and not ARCHIVED/DELETED, not ended, the end in the future and
+after the start (400), CBO on, and for LIFETIME_SPEND a longer flight held to `ValidateBudgetFloor`'s
+$5 a day (400). A later end PATCHes the campaign then each ad group, an earlier end the ad groups
+first; entities already at the end are skipped. The first write's failure is classified (unconfirmed
+503, `reddit.ErrScheduleRefused` → 400, else 503 not modified); any failure after a write applied is
+`unconfirmedScheduleWriteError` ("partially applied"). On success `recordRedditEndDate` sets
+`EndDate` and the snapshot's `endDate` via the shared `snapshotWithEndDate` (renamed from
+`linkedinSnapshotWithEndDate`).
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
