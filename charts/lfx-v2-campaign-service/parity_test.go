@@ -980,6 +980,9 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// campaign_manager rule; these rows fail if a narrowing drops them.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ad-groups/2054937812345678901/status", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ads/2054937812345678999/status", true},
+		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment
+		// below the campaign, inherits the same briefs match and campaign_manager rule as the levers.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-entities", true},
 		// campaign_audiences (LFXV2-2783) is subordinate to a brief, so it inherits both
 		// the HTTPRoute `briefs(/.*)?` match and the Heimdall `/briefs/**` campaign_manager
 		// rule — no separate route/rule entry. These rows pin that coverage so a future

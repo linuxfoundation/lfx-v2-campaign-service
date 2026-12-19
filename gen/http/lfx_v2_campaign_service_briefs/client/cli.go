@@ -2484,6 +2484,55 @@ func BuildToggleMetaAdStatusPayload(lfxV2CampaignServiceBriefsToggleMetaAdStatus
 	return v, nil
 }
 
+// BuildListRedditCampaignEntitiesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs list-reddit-campaign-entities endpoint from
+// CLI flags.
+func BuildListRedditCampaignEntitiesPayload(lfxV2CampaignServiceBriefsListRedditCampaignEntitiesProjectID *string, lfxV2CampaignServiceBriefsListRedditCampaignEntitiesBriefID *string, lfxV2CampaignServiceBriefsListRedditCampaignEntitiesCampaignID *string, lfxV2CampaignServiceBriefsListRedditCampaignEntitiesBearerToken *string) (*lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsListRedditCampaignEntitiesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsListRedditCampaignEntitiesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsListRedditCampaignEntitiesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsListRedditCampaignEntitiesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsListRedditCampaignEntitiesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsListRedditCampaignEntitiesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsListRedditCampaignEntitiesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsListRedditCampaignEntitiesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildToggleRedditAdGroupStatusPayload builds the payload for the
 // lfx-v2-campaign-service-briefs toggle-reddit-ad-group-status endpoint from
 // CLI flags.

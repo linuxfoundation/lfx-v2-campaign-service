@@ -1260,6 +1260,30 @@ type Service interface {
 	// ADOPTED campaign, records nothing, since the campaign cascade never
 	// re-activates it. Any platform but Meta is 400.
 	ToggleMetaAdStatus(context.Context, *ToggleMetaAdStatusPayload) (res *MetaAdStatusChange, err error)
+	// List the ad groups and ads this service RECORDED for a Reddit campaign when
+	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status
+	// and toggle-reddit-ad-status accept — each with its live configured_status
+	// and whether the campaign row holds a deliberate pause of it. STRICTLY
+	// READ-ONLY: Reddit is only read and nothing is written. Refused with 400
+	// before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED
+	// to exactly "true", the levers' flag. Any platform but Reddit is 400. A
+	// campaign with no platform campaign id, or whose stored Reddit campaign id is
+	// not valid, is 409. A campaign that records none — an ADOPTED campaign — is
+	// 200 with an empty `entities` and a `reason`, and Reddit is not contacted.
+	// Otherwise the campaign must not be recorded as created under another ad
+	// account than the connection's (409), and each entity is read with the
+	// top-level GET /ad_groups/{id} or /ads/{id}, at most 24 (`truncated` reports
+	// a malformed row recording more). One entity never fails the read: one Reddit
+	// cannot answer for is listed with `read_state` unknown and a `reason`, and
+	// one Reddit reports under another ad account, another campaign or (for an ad)
+	// another ad group than the row records is listed with `read_state` conflict
+	// and nothing Reddit reported about it. The ETag header is the campaign row's
+	// version that `deliberately_paused` was read from: pass it as If-Match to the
+	// levers. No Reddit connection is 404; an unusable connection or one with no
+	// ad account is 409; a problem with the LF system connection,
+	// stored-credential decryption or this service itself is 500. **404 also when
+	// the campaign row does not exist.**
+	ListRedditCampaignEntities(context.Context, *ListRedditCampaignEntitiesPayload) (res *RedditCampaignEntities, err error)
 	// Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit
 	// counterpart of toggle-meta-ad-set-status. Refused with 400 before anything
 	// else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly
@@ -1296,14 +1320,14 @@ type Service interface {
 	// as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads
 	// and the campaign are still activated) PAUSED while activating the rest, and
 	// only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record
-	// — the Meta ad-set lever's record rules. There is NO Reddit ad-group or ad
-	// list read, so after any 503 or 409 do not assume the record: re-read the
-	// campaign for a fresh ETag (an ERROR response carries no ETag, yet some 503
-	// paths can have bumped the version) and repeat this call — its 200 reports
-	// `deliberately_paused`, and a call that finds the entity already in the
-	// requested state sends nothing to Reddit while still setting (pause) or
-	// clearing (resume) the record. The 200 reports the record as
-	// `deliberately_paused`. Any platform but Reddit is 400.
+	// — the Meta ad-set lever's record rules. After any 503 or 409 do not assume
+	// the record: read list-reddit-campaign-entities (its `deliberately_paused`
+	// and its ETag; an ERROR response here carries no ETag, yet some 503 paths can
+	// have bumped the version), or re-read the campaign for a fresh ETag and
+	// repeat this call — its 200 reports `deliberately_paused`, and a call that
+	// finds the entity already in the requested state sends nothing to Reddit
+	// while still setting (pause) or clearing (resume) the record. The 200 reports
+	// the record as `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdGroupStatus(context.Context, *ToggleRedditAdGroupStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Pause or resume ONE ad of a Reddit campaign (cs#900), the Reddit counterpart
 	// of toggle-meta-ad-status. Refused with 400 before anything else unless the
@@ -1342,14 +1366,14 @@ type Service interface {
 	// leaves the ad (its siblings, its ad group and the campaign are still
 	// activated) PAUSED while activating the rest, and only a CONFIRMED resume
 	// here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set
-	// lever's record rules. There is NO Reddit ad-group or ad list read, so after
-	// any 503 or 409 do not assume the record: re-read the campaign for a fresh
-	// ETag (an ERROR response carries no ETag, yet some 503 paths can have bumped
-	// the version) and repeat this call — its 200 reports `deliberately_paused`,
-	// and a call that finds the entity already in the requested state sends
-	// nothing to Reddit while still setting (pause) or clearing (resume) the
-	// record. The 200 reports the record as `deliberately_paused`. Any platform
-	// but Reddit is 400.
+	// lever's record rules. After any 503 or 409 do not assume the record: read
+	// list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an
+	// ERROR response here carries no ETag, yet some 503 paths can have bumped the
+	// version), or re-read the campaign for a fresh ETag and repeat this call —
+	// its 200 reports `deliberately_paused`, and a call that finds the entity
+	// already in the requested state sends nothing to Reddit while still setting
+	// (pause) or clearing (resume) the record. The 200 reports the record as
+	// `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes
 	// the campaign from this service and frees its (brief, platform) slot so the
@@ -1465,7 +1489,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [55]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
+var MethodNames = [56]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -4190,6 +4214,19 @@ type ListMetaAdsPayload struct {
 	Window *string
 }
 
+// ListRedditCampaignEntitiesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities method.
+type ListRedditCampaignEntitiesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 type MetaAd struct {
 	// The Meta ad id
 	ID string
@@ -4587,6 +4624,78 @@ type ReconcileIdentifier struct {
 	Entries map[string]string
 	// True when a value was longer than the 1024-character cap and was cut
 	Truncated *bool
+}
+
+// RedditCampaignEntities is the result type of the
+// lfx-v2-campaign-service-briefs service list-reddit-campaign-entities method.
+type RedditCampaignEntities struct {
+	// Campaign UUID
+	CampaignID string
+	// The Reddit campaign id the entities were checked against.
+	PlatformCampaignID string
+	// When Reddit was read (RFC3339, UTC); when nothing needed reading, when the
+	// row was examined.
+	ReadAt string
+	// Every ad group and ad the create recorded, in creation order: each ad group
+	// followed by the ads the row records in it, then any recorded ad the row
+	// lists under no ad group. Empty when the campaign records none (see `reason`).
+	Entities []*RedditCampaignEntity
+	// len(entities).
+	EntityCount int
+	// true when the campaign row records more ad groups and ads than one read
+	// covers (24, twice what a create can record): `entities` holds the first ones
+	// only. A well-formed row never sets it.
+	Truncated bool
+	// Set only when `entities` is empty: why there is nothing to list (an adopted
+	// campaign records no ad groups or ads). A fixed sentence.
+	Reason *string
+	// ETag header value: the campaign row's version that `deliberately_paused` was
+	// read from. Pass it as If-Match to toggle-reddit-ad-group-status /
+	// toggle-reddit-ad-status.
+	Etag *string
+}
+
+type RedditCampaignEntity struct {
+	// The Reddit id of the ad group or ad, as the campaign row records it: the id
+	// toggle-reddit-ad-group-status or toggle-reddit-ad-status takes.
+	ID string
+	// ad_group or ad
+	Kind string
+	// The entity's name as Reddit reports it. Absent when Reddit reported none,
+	// and on every entry Reddit was not read for or that is a `conflict`; kept on
+	// an `unknown` entry whose only fault is an unrecognised configured_status.
+	Name *string
+	// For an ad: the ad group the campaign row records it in, or, for an ad the
+	// row lists under no ad group, the recorded ad group Reddit reports it under
+	// once read. Absent on an ad group, and on such an ad when it was not read.
+	ParentAdGroupID *string
+	// For an ad group: the targeting type the create recorded for it — communities
+	// (subreddits and interests) or keywords — on a create that split them into
+	// one ad group each. Absent when the ad group carries every dimension the
+	// create had, on a row written before it was recorded, and on an ad.
+	Targeting *string
+	// read — Reddit was read and reports the entity under the connection's ad
+	// account, this campaign and (for an ad) an ad group the row records it in;
+	// `configured_status` is set. unknown — it was not read (an invalid recorded
+	// id, or the time allowed for the call ran out), the read failed, or Reddit
+	// reported a configured_status this service does not recognise;
+	// `configured_status` is absent. conflict — Reddit reports it under another ad
+	// account, another campaign or (for an ad) another ad group; nothing Reddit
+	// reported is returned and its levers will refuse it with a 409.
+	ReadState string
+	// The entity's CONFIGURED status as Reddit reports it (ACTIVE, PAUSED,
+	// ARCHIVED or DELETED), read live. Present only when `read_state` is `read`.
+	ConfiguredStatus *string
+	// true when the campaign row holds a DELIBERATE pause of this entity made
+	// through toggle-reddit-ad-group-status or toggle-reddit-ad-status: resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves it PAUSED, and only a
+	// confirmed resume through its lever clears this. It is this service's record,
+	// not Reddit's — `configured_status` is what Reddit reports — and it is
+	// reported whatever `read_state` is.
+	DeliberatelyPaused bool
+	// Why `read_state` is not `read`: a fixed sentence, never Reddit's text.
+	// Absent when it is `read`.
+	Reason *string
 }
 
 // RedditEntityStatusChange is the result type of the

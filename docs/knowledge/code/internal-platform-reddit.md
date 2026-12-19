@@ -1635,3 +1635,6 @@ PAUSED: the activate guard runs on the full lists, then `activateCampaignTree` (
 `UpdateCampaignTreeStatus` now shares) skips the held ids, account-checks every node it sends before
 the first PATCH, and keeps the order ads, ad groups, campaign last. It reads nothing about the held
 entities; the dispatcher proves them paused first.
+
+`EntityStatus` also carries Reddit's `name` (cs#911), trimmed, for `list-reddit-campaign-entities`;
+a name longer than `maxEntityNameLen` (512 bytes) is dropped rather than cut.

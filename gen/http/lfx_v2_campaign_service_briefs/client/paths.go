@@ -194,6 +194,11 @@ func ToggleMetaAdStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID 
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/meta-ad-sets/%v/ads/%v/status", projectID, briefID, campaignID, adSetID, adID)
 }
 
+// ListRedditCampaignEntitiesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service list-reddit-campaign-entities HTTP endpoint.
+func ListRedditCampaignEntitiesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-entities", projectID, briefID, campaignID)
+}
+
 // ToggleRedditAdGroupStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service toggle-reddit-ad-group-status HTTP endpoint.
 func ToggleRedditAdGroupStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adGroupID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ad-groups/%v/status", projectID, briefID, campaignID, adGroupID)

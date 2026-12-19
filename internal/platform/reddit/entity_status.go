@@ -28,6 +28,10 @@ import (
 // ValidateCampaignID applies, since Reddit publishes no width for its ids.
 const maxEntityIDLen = 64
 
+// maxEntityNameLen bounds the name EntityStatus carries: a longer one is dropped rather than cut,
+// so a reader never shows a truncated name as Reddit's (cs#911).
+const maxEntityNameLen = 512
+
 // ValidateEntityID reports whether id can name a Reddit ad group or ad: the letters, digits and
 // underscores charset every single-entity path in this package interpolates, at most 64 bytes.
 // Nothing is trimmed; the id is compared verbatim against the ids the create recorded.
@@ -42,8 +46,11 @@ func ValidateEntityID(id string) error {
 // reported it after the account check passed. CampaignID and AdGroupID are Reddit's values,
 // trimmed; AdGroupID is empty on an ad group. ConfiguredStatus is the advertiser-set state
 // (ACTIVE, PAUSED, ARCHIVED, DELETED or a value this package does not know), not effective_status.
+// Name is Reddit's name for the entity, trimmed, or empty when it reported none or one longer than
+// maxEntityNameLen (cs#911); only a caller that has proven the entity is the campaign's shows it.
 type EntityStatus struct {
 	ID               string
+	Name             string
 	CampaignID       string
 	AdGroupID        string
 	ConfiguredStatus string
@@ -56,6 +63,7 @@ type EntityStatus struct {
 // decode error names a JSON kind and this struct's field, never an upstream value.
 type entityStatusWire struct {
 	ID               string `json:"id"`
+	Name             string `json:"name"`
 	AdAccountID      string `json:"ad_account_id"`
 	CampaignID       string `json:"campaign_id"`
 	AdGroupID        string `json:"ad_group_id"`
@@ -110,6 +118,9 @@ func (c *Client) getEntityStatus(ctx context.Context, entity, id string) (*Entit
 		ConfiguredStatus: strings.TrimSpace(wire.ConfiguredStatus),
 		entity:           entity,
 		path:             path,
+	}
+	if name := strings.TrimSpace(wire.Name); len(name) <= maxEntityNameLen {
+		out.Name = name
 	}
 	if entity == entityAds {
 		out.AdGroupID = strings.TrimSpace(wire.AdGroupID)

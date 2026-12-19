@@ -1,0 +1,169 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package dispatch
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+)
+
+// cs#911: the list of a Reddit campaign's recorded ad groups and ads.
+
+// listed renders an entry as "kind id parent targeting state status name paused" for comparison.
+func listed(e model.RedditEntityListEntry) string {
+	return fmt.Sprintf("%s %s p=%s t=%s %s %s n=%s held=%v", e.Kind, e.ID, e.ParentAdGroupID, e.Targeting, e.ReadState, e.ConfiguredStatus, e.Name, e.DeliberatelyPaused)
+}
+
+func TestListRedditCampaignEntities(t *testing.T) {
+	ad := func(group, status string) map[string]any {
+		return map[string]any{"campaign_id": "t3_c", "ad_group_id": group, "configured_status": status}
+	}
+	cases := []struct {
+		name       string
+		row        *model.Campaign
+		entities   map[string]map[string]any
+		want       []string
+		wantReason map[string]string
+		wantGets   int
+		wantErr    error
+		wantEmpty  bool
+		truncated  bool
+	}{
+		{name: "a split create, in creation order, with a deliberate pause",
+			row: splitRedditRow(`,"adGroups":[{"id":"ag1","targeting":"communities","adIds":["ad1"]},{"id":"ag2","targeting":"keywords","adIds":["ad2"]}],"userPausedAdIds":["ad2"]`),
+			entities: map[string]map[string]any{
+				"ad_groups/ag1": {"campaign_id": "t3_c", "configured_status": "ACTIVE", "name": "Communities"},
+				"ads/ad1":       ad("ag1", "ACTIVE"),
+				"ad_groups/ag2": {"campaign_id": "t3_c", "configured_status": "ACTIVE"},
+				"ads/ad2":       {"campaign_id": "t3_c", "ad_group_id": "ag2", "configured_status": "PAUSED", "name": "Ad B"},
+			},
+			want: []string{
+				"ad_group ag1 p= t=communities read ACTIVE n=Communities held=false",
+				"ad ad1 p=ag1 t= read ACTIVE n= held=false",
+				"ad_group ag2 p= t=keywords read ACTIVE n= held=false",
+				"ad ad2 p=ag2 t= read PAUSED n=Ad B held=true",
+			},
+			wantGets: 4},
+		{name: "an adopted campaign records none and nothing is read",
+			row:       &model.Campaign{PlatformCampaignID: "t3_c", Result: []byte(`{"accountId":"t2_acct","campaignId":"t3_c","adopted":true}`)},
+			wantEmpty: true},
+		{name: "another campaign, another ad group and another account are conflicts with nothing reported",
+			row: splitRedditRow(""),
+			entities: map[string]map[string]any{
+				"ad_groups/ag1": {"campaign_id": "t3_other", "configured_status": "ACTIVE", "name": "leak"},
+				"ads/ad1":       {"campaign_id": "t3_c", "ad_group_id": "ag2", "configured_status": "ACTIVE", "name": "leak"},
+				"ad_groups/ag2": {"ad_account_id": "t2_other", "campaign_id": "t3_c", "configured_status": "ACTIVE", "name": "leak"},
+				"ads/ad2":       ad("ag2", "ARCHIVED"),
+			},
+			want: []string{
+				"ad_group ag1 p= t= conflict  n= held=false",
+				"ad ad1 p=ag1 t= conflict  n= held=false",
+				"ad_group ag2 p= t= conflict  n= held=false",
+				"ad ad2 p=ag2 t= read ARCHIVED n= held=false",
+			},
+			wantReason: map[string]string{"ag1": "another campaign", "ad1": "an ad group this campaign does not record", "ag2": "another ad account"},
+			wantGets:   4},
+		{name: "a failed read and an unrecognised status are unknown, the rest still read",
+			row: splitRedditRow(""),
+			entities: map[string]map[string]any{
+				"ad_groups/ag1": {"id": "zz", "campaign_id": "t3_c", "configured_status": "ACTIVE"},
+				"ads/ad1":       {"campaign_id": "t3_c", "ad_group_id": "ag1", "configured_status": "WEIRD", "name": "Ad A"},
+				"ad_groups/ag2": {"campaign_id": "t3_c", "configured_status": "PAUSED"},
+				"ads/ad2":       ad("ag2", "ACTIVE"),
+			},
+			want: []string{
+				"ad_group ag1 p= t= unknown  n= held=false",
+				"ad ad1 p=ag1 t= unknown  n=Ad A held=false",
+				"ad_group ag2 p= t= read PAUSED n= held=false",
+				"ad ad2 p=ag2 t= read ACTIVE n= held=false",
+			},
+			wantReason: map[string]string{"ag1": "could not be read", "ad1": "does not recognise"},
+			wantGets:   4},
+		{name: "an ad listed under no ad group takes the parent Reddit reports once it is a recorded one",
+			row: &model.Campaign{PlatformCampaignID: "t3_c",
+				Result: []byte(`{"accountId":"t2_acct","campaignId":"t3_c","adGroups":[{"id":"ag1"},{"id":"ag2"}],"adIds":["ad1","bad/id"]}`)},
+			entities: map[string]map[string]any{"ads/ad1": ad("ag2", "PAUSED")},
+			want: []string{
+				"ad_group ag1 p= t= read PAUSED n= held=false",
+				"ad_group ag2 p= t= read PAUSED n= held=false",
+				"ad ad1 p=ag2 t= read PAUSED n= held=false",
+				"ad bad/id p= t= unknown  n= held=false",
+			},
+			wantReason: map[string]string{"bad/id": "not a valid Reddit id"},
+			wantGets:   3},
+		{name: "a campaign created under another account is refused before any read",
+			row:     &model.Campaign{PlatformCampaignID: "t3_c", Result: []byte(`{"accountId":"t2_elsewhere","adGroups":[{"id":"ag1"}]}`)},
+			wantErr: domain.ErrCampaignAccountMismatch},
+		{name: "an invalid stored campaign id",
+			row:     &model.Campaign{PlatformCampaignID: "t3/c", Result: []byte(`{"adGroups":[{"id":"ag1"}]}`)},
+			wantErr: domain.ErrStoredPlatformIDInvalid},
+		{name: "a malformed row is capped",
+			row: func() *model.Campaign {
+				ids := make([]string, 40)
+				for i := range ids {
+					ids[i] = fmt.Sprintf(`"ad%d"`, i)
+				}
+				return &model.Campaign{PlatformCampaignID: "t3_c",
+					Result: []byte(`{"accountId":"t2_acct","adGroups":[{"id":"ag1","adIds":[` + strings.Join(ids, ",") + `]}]}`)}
+			}(),
+			truncated: true, wantGets: maxRedditListedEntities},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stub := &redditEntityStub{entities: tc.entities}
+			d := redditEntityDispatcher(t, stub)
+			got, err := d.ListRedditCampaignEntities(context.Background(), "p1", model.ProviderRedditAds, tc.row)
+			if _, gets := stub.snapshot(); gets != tc.wantGets {
+				t.Errorf("GETs = %d, want %d", gets, tc.wantGets)
+			}
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if patches, _ := stub.snapshot(); len(patches) != 0 {
+				t.Fatalf("a read sent writes: %v", patches)
+			}
+			if got.Truncated != tc.truncated || got.ReadAt.IsZero() {
+				t.Fatalf("truncated = %v, read_at = %v", got.Truncated, got.ReadAt)
+			}
+			if tc.wantEmpty {
+				if len(got.Entities) != 0 || !strings.Contains(got.Reason, "adopted") {
+					t.Fatalf("want an empty list with a reason, got %+v", got)
+				}
+				return
+			}
+			if tc.truncated {
+				if len(got.Entities) != maxRedditListedEntities {
+					t.Fatalf("listed %d, want %d", len(got.Entities), maxRedditListedEntities)
+				}
+				return
+			}
+			var lines []string
+			for _, e := range got.Entities {
+				lines = append(lines, listed(e))
+				want, needReason := tc.wantReason[e.ID]
+				switch {
+				case needReason && !strings.Contains(e.Reason, want):
+					t.Errorf("%s reason = %q, want it to contain %q", e.ID, e.Reason, want)
+				case !needReason && e.Reason != "":
+					t.Errorf("%s has an unexpected reason %q", e.ID, e.Reason)
+				}
+			}
+			if strings.Join(lines, "\n") != strings.Join(tc.want, "\n") {
+				t.Fatalf("entities:\n%s\nwant:\n%s", strings.Join(lines, "\n"), strings.Join(tc.want, "\n"))
+			}
+		})
+	}
+}

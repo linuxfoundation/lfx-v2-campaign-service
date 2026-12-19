@@ -166,6 +166,10 @@ type Client struct {
 	// toggle-meta-ad-status endpoint.
 	ToggleMetaAdStatusDoer goahttp.Doer
 
+	// ListRedditCampaignEntities Doer is the HTTP client used to make requests to
+	// the list-reddit-campaign-entities endpoint.
+	ListRedditCampaignEntitiesDoer goahttp.Doer
+
 	// ToggleRedditAdGroupStatus Doer is the HTTP client used to make requests to
 	// the toggle-reddit-ad-group-status endpoint.
 	ToggleRedditAdGroupStatusDoer goahttp.Doer
@@ -295,6 +299,7 @@ func NewClient(
 		ListMetaAdsDoer:                doer,
 		ToggleMetaAdSetStatusDoer:      doer,
 		ToggleMetaAdStatusDoer:         doer,
+		ListRedditCampaignEntitiesDoer: doer,
 		ToggleRedditAdGroupStatusDoer:  doer,
 		ToggleRedditAdStatusDoer:       doer,
 		DeleteCampaignDoer:             doer,
@@ -1204,6 +1209,31 @@ func (c *Client) ToggleMetaAdStatus() goa.Endpoint {
 		resp, err := c.ToggleMetaAdStatusDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-meta-ad-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListRedditCampaignEntities returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service list-reddit-campaign-entities
+// server.
+func (c *Client) ListRedditCampaignEntities() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListRedditCampaignEntitiesRequest(c.encoder)
+		decodeResponse = DecodeListRedditCampaignEntitiesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListRedditCampaignEntitiesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListRedditCampaignEntitiesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "list-reddit-campaign-entities", err)
 		}
 		return decodeResponse(resp)
 	}

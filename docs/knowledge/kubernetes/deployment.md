@@ -137,7 +137,8 @@ resume honours a per-ad deliberate-pause record whatever the flag says.
 
 `REDDIT_ENTITY_STATUS_ENABLED` defaults to `"false"` (cs#900) and opts a cluster in to
 `toggle-reddit-ad-group-status` and `toggle-reddit-ad-status`, which pause or resume one recorded
-ad group or ad of a Reddit campaign; off, both endpoints are a 400. Read per call
+ad group or ad of a Reddit campaign, and to their read-only list `list-reddit-campaign-entities`
+(cs#911); off, all three endpoints are a 400. Read per call
 (`redditEntityStatusEnabled` in `internal/service/reddit_entity_status.go`). A campaign resume
 honours a deliberate-pause record whatever the flag says.
 

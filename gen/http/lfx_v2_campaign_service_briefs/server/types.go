@@ -1874,6 +1874,32 @@ type ToggleMetaAdStatusResponseBody struct {
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 }
 
+// ListRedditCampaignEntitiesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body.
+type ListRedditCampaignEntitiesResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The Reddit campaign id the entities were checked against.
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// When Reddit was read (RFC3339, UTC); when nothing needed reading, when the
+	// row was examined.
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// Every ad group and ad the create recorded, in creation order: each ad group
+	// followed by the ads the row records in it, then any recorded ad the row
+	// lists under no ad group. Empty when the campaign records none (see `reason`).
+	Entities []*RedditCampaignEntityResponseBody `form:"entities" json:"entities" xml:"entities"`
+	// len(entities).
+	EntityCount int `form:"entity_count" json:"entity_count" xml:"entity_count"`
+	// true when the campaign row records more ad groups and ads than one read
+	// covers (24, twice what a create can record): `entities` holds the first ones
+	// only. A well-formed row never sets it.
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+	// Set only when `entities` is empty: why there is nothing to list (an adopted
+	// campaign records no ad groups or ads). A fixed sentence.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
 // ToggleRedditAdGroupStatusResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
 // endpoint HTTP response body.
@@ -5480,6 +5506,79 @@ type ToggleMetaAdStatusUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListRedditCampaignEntitiesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "BadRequest" error.
+type ListRedditCampaignEntitiesBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListRedditCampaignEntitiesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "Conflict" error.
+type ListRedditCampaignEntitiesConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListRedditCampaignEntitiesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ListRedditCampaignEntitiesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListRedditCampaignEntitiesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ListRedditCampaignEntitiesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListRedditCampaignEntitiesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "NotFound" error.
+type ListRedditCampaignEntitiesNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListRedditCampaignEntitiesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ListRedditCampaignEntitiesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListRedditCampaignEntitiesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-reddit-campaign-entities"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ListRedditCampaignEntitiesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ToggleRedditAdGroupStatusBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -7602,6 +7701,51 @@ type MetaAdResponseBody struct {
 	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
 	// UNCONFIRMED 503.
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
+}
+
+// RedditCampaignEntityResponseBody is used to define fields on response body
+// types.
+type RedditCampaignEntityResponseBody struct {
+	// The Reddit id of the ad group or ad, as the campaign row records it: the id
+	// toggle-reddit-ad-group-status or toggle-reddit-ad-status takes.
+	ID string `form:"id" json:"id" xml:"id"`
+	// ad_group or ad
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// The entity's name as Reddit reports it. Absent when Reddit reported none,
+	// and on every entry Reddit was not read for or that is a `conflict`; kept on
+	// an `unknown` entry whose only fault is an unrecognised configured_status.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// For an ad: the ad group the campaign row records it in, or, for an ad the
+	// row lists under no ad group, the recorded ad group Reddit reports it under
+	// once read. Absent on an ad group, and on such an ad when it was not read.
+	ParentAdGroupID *string `form:"parent_ad_group_id,omitempty" json:"parent_ad_group_id,omitempty" xml:"parent_ad_group_id,omitempty"`
+	// For an ad group: the targeting type the create recorded for it — communities
+	// (subreddits and interests) or keywords — on a create that split them into
+	// one ad group each. Absent when the ad group carries every dimension the
+	// create had, on a row written before it was recorded, and on an ad.
+	Targeting *string `form:"targeting,omitempty" json:"targeting,omitempty" xml:"targeting,omitempty"`
+	// read — Reddit was read and reports the entity under the connection's ad
+	// account, this campaign and (for an ad) an ad group the row records it in;
+	// `configured_status` is set. unknown — it was not read (an invalid recorded
+	// id, or the time allowed for the call ran out), the read failed, or Reddit
+	// reported a configured_status this service does not recognise;
+	// `configured_status` is absent. conflict — Reddit reports it under another ad
+	// account, another campaign or (for an ad) another ad group; nothing Reddit
+	// reported is returned and its levers will refuse it with a 409.
+	ReadState string `form:"read_state" json:"read_state" xml:"read_state"`
+	// The entity's CONFIGURED status as Reddit reports it (ACTIVE, PAUSED,
+	// ARCHIVED or DELETED), read live. Present only when `read_state` is `read`.
+	ConfiguredStatus *string `form:"configured_status,omitempty" json:"configured_status,omitempty" xml:"configured_status,omitempty"`
+	// true when the campaign row holds a DELIBERATE pause of this entity made
+	// through toggle-reddit-ad-group-status or toggle-reddit-ad-status: resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves it PAUSED, and only a
+	// confirmed resume through its lever clears this. It is this service's record,
+	// not Reddit's — `configured_status` is what Reddit reports — and it is
+	// reported whatever `read_state` is.
+	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
+	// Why `read_state` is not `read`: a fixed sentence, never Reddit's text.
+	// Absent when it is `read`.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // PlatformResultResponseBody is used to define fields on response body types.
@@ -9941,6 +10085,33 @@ func NewToggleMetaAdStatusResponseBody(res *lfxv2campaignservicebriefs.MetaAdSta
 		RequestedStatus: res.RequestedStatus,
 		PreviousStatus:  res.PreviousStatus,
 		Outcome:         res.Outcome,
+	}
+	return body
+}
+
+// NewListRedditCampaignEntitiesResponseBody builds the HTTP response body from
+// the result of the "list-reddit-campaign-entities" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesResponseBody(res *lfxv2campaignservicebriefs.RedditCampaignEntities) *ListRedditCampaignEntitiesResponseBody {
+	body := &ListRedditCampaignEntitiesResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		ReadAt:             res.ReadAt,
+		EntityCount:        res.EntityCount,
+		Truncated:          res.Truncated,
+		Reason:             res.Reason,
+	}
+	if res.Entities != nil {
+		body.Entities = make([]*RedditCampaignEntityResponseBody, len(res.Entities))
+		for i, val := range res.Entities {
+			if val == nil {
+				body.Entities[i] = nil
+				continue
+			}
+			body.Entities[i] = marshalLfxv2campaignservicebriefsRedditCampaignEntityToRedditCampaignEntityResponseBody(val)
+		}
+	} else {
+		body.Entities = []*RedditCampaignEntityResponseBody{}
 	}
 	return body
 }
@@ -13774,6 +13945,84 @@ func NewToggleMetaAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebrie
 	return body
 }
 
+// NewListRedditCampaignEntitiesBadRequestResponseBody builds the HTTP response
+// body from the result of the "list-reddit-campaign-entities" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ListRedditCampaignEntitiesBadRequestResponseBody {
+	body := &ListRedditCampaignEntitiesBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListRedditCampaignEntitiesConflictResponseBody builds the HTTP response
+// body from the result of the "list-reddit-campaign-entities" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ListRedditCampaignEntitiesConflictResponseBody {
+	body := &ListRedditCampaignEntitiesConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewListRedditCampaignEntitiesServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "list-reddit-campaign-entities"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ListRedditCampaignEntitiesServiceUnavailableResponseBody {
+	body := &ListRedditCampaignEntitiesServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListRedditCampaignEntitiesInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "list-reddit-campaign-entities"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ListRedditCampaignEntitiesInternalServerErrorResponseBody {
+	body := &ListRedditCampaignEntitiesInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListRedditCampaignEntitiesNotFoundResponseBody builds the HTTP response
+// body from the result of the "list-reddit-campaign-entities" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ListRedditCampaignEntitiesNotFoundResponseBody {
+	body := &ListRedditCampaignEntitiesNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListRedditCampaignEntitiesPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-reddit-campaign-entities"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ListRedditCampaignEntitiesPayloadTooLargeResponseBody {
+	body := &ListRedditCampaignEntitiesPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListRedditCampaignEntitiesUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "list-reddit-campaign-entities"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewListRedditCampaignEntitiesUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ListRedditCampaignEntitiesUnauthorizedResponseBody {
+	body := &ListRedditCampaignEntitiesUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewToggleRedditAdGroupStatusBadRequestResponseBody builds the HTTP response
 // body from the result of the "toggle-reddit-ad-group-status" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -15857,6 +16106,18 @@ func NewToggleMetaAdStatusPayload(body *ToggleMetaAdStatusRequestBody, projectID
 	v.AdID = adID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
+
+	return v
+}
+
+// NewListRedditCampaignEntitiesPayload builds a lfx-v2-campaign-service-briefs
+// service list-reddit-campaign-entities endpoint payload.
+func NewListRedditCampaignEntitiesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload {
+	v := &lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
 
 	return v
 }

@@ -6506,3 +6506,18 @@ reads each (PAUSED, ARCHIVED or DELETED may be held; ACTIVE is `ErrRedditHeldAdG
 `ErrRedditHeldAdActive`, 409; under another campaign `ErrRedditEntityNotInCampaign`, 409;
 anything else a plain error, 503; nothing written), and
 `ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.
+
+## Reddit entity list (`reddit_entity_list.go`, cs#911)
+
+`RedditDispatcher.ListRedditCampaignEntities` implements `service.RedditEntityLister`. The stored
+campaign id must be valid (`ErrStoredPlatformIDInvalid`). `redditListPlanFor` lists exactly the
+entities the levers accept, in creation order: each `redditAdGroups` ad group (with its recorded
+`targeting`), then the ads the row records in it, then any `redditChildIDs` ad listed under no ad
+group; each ad keeps `redditRecordedParents` as the ad groups it may be reported under, and an ad on
+a row recording no ad group is left out. An empty plan (an adopted row) returns an empty list with a
+reason and makes no request. At most `maxRedditListedEntities` (24) are listed (`Truncated`). Then
+provenance (`verifyRedditAccountMatch`) refuses the whole read, and `readRedditListEntry` reads each
+entity with the levers' `readRedditEntityStatus` and never fails: an invalid recorded id, an expired
+deadline, a failed read or an unrecognised status is `unknown`; `ErrEntityAccountMismatch`, another
+campaign, or (for an ad) an ad group outside its recorded parents is `conflict`, carrying no field
+Reddit reported. `deliberately_paused` is the row's `userPausedAdGroupIds` / `userPausedAdIds`.
