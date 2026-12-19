@@ -68,6 +68,8 @@ var redditUngatedFields = map[string]bool{
 	"displayUrl": true,
 	// eventTrackers (#861) are measurement URLs on the ads this service creates.
 	"eventTrackers": true,
+	// adGroupBudgets and spendCap (#902) are the caller's own money, like budgetUsd.
+	"adGroupBudgets": true, "spendCap": true,
 }
 
 // TestEveryRedditConfigFieldIsClassifiedForTheMarketingOpsGate fails when a redditConfig field is

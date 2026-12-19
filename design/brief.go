@@ -470,6 +470,24 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
 		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
 		"config: redditConfig.attributionWindow: ...\" before any job exists. "+
+		"REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget optimization OFF: "+
+		"the campaign is created with is_campaign_budget_optimization false and no goal_type, goal_value, "+
+		"bid_strategy or bid_type, and each ad group carries its own goal_type (budgetType's pacing) and "+
+		"goal_value (micro-units). It is an object of amounts in the ad account's currency: "+
+		"{\"communities\": n, \"keywords\": n} when the create has both subreddits and keywords (the two split "+
+		"ad groups), else {\"adGroup\": n}; budgetUsd must equal their total, and each ad group must clear "+
+		"Reddit's $5 daily minimum for the flight. It cannot be combined with attributionWindow, schedule or a "+
+		"targetCost/costCap bidding (Reddit documents those only under campaign budget optimization); a manual "+
+		"bid stays on the ad groups. update-campaign-budget answers 409 for such a campaign. It is OFF unless "+
+		"REDDIT_ADGROUP_BUDGETS_ENABLED is exactly \"true\". null, a non-object, an unknown or case-variant "+
+		"key, a non-number, keys that do not match the ad groups, a total other than budgetUsd, an amount "+
+		"below the floor, a forbidden combination, or the field while the flag is off is refused with 400 "+
+		"\"invalid campaign config: redditConfig.adGroupBudgets: ...\" before any job exists. "+
+		"REDDIT SPEND CAP (#902): redditConfig.spendCap (number, the ad account's currency) is sent as the "+
+		"campaign's spend_cap in micro-units, with or without adGroupBudgets. It must be above zero, at most "+
+		"1,000,000,000 and a whole number of micro-units. It is OFF unless REDDIT_SPEND_CAP_ENABLED is exactly "+
+		"\"true\"; a bad value, null, a case variant of the key, or the field while the flag is off is refused "+
+		"with 400 \"invalid campaign config: redditConfig.spendCap: ...\" before any job exists. "+
 		"REDDIT DISPLAY URL (#856): redditConfig.displayUrl (string) is the display_url of every content item "+
 		"of the post the service authors for the ad (imageUrl, imageAssetId, a video or a carousel), which "+
 		"Reddit shows in place of the destination URL; omitted sends none. It is OFF unless "+
@@ -3089,6 +3107,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, " +
 			"is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED " +
 			"is off (#854). " +
+			"So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while " +
+			"REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). " +
 			"So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent " +
 			"while REDDIT_DISPLAY_URL_ENABLED is off (#856). " +
 			"So is a redditConfig.eventTrackers that is not a non-empty array of CLICK or VIEW trackers with https " +
