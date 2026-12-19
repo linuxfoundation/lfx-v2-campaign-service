@@ -121,6 +121,7 @@ func creativePerformanceToAPI(perf *model.CampaignCreativePerformance) *briefs.C
 			Conversions:   copyInt64(c.Conversions),
 			Leads:         copyInt64(c.Leads),
 			LeadFormOpens: copyInt64(c.LeadFormOpens),
+			Engagement:    engagementToAPI(c.Engagement),
 		}
 		if c.Impressions > 0 {
 			row.Ctr = float64(c.Clicks) / float64(c.Impressions) * 100
@@ -132,6 +133,32 @@ func creativePerformanceToAPI(perf *model.CampaignCreativePerformance) *briefs.C
 		out.Creatives = append(out.Creatives, row)
 	}
 	return out
+}
+
+// engagementToAPI converts a creative's engagement (#931), nil when nothing was measured.
+func engagementToAPI(e *model.LinkedInEngagement) *briefs.LinkedinEngagement {
+	if e.IsZero() {
+		return nil
+	}
+	return &briefs.LinkedinEngagement{
+		VideoViews:                       copyInt64(e.VideoViews),
+		VideoCompletions:                 copyInt64(e.VideoCompletions),
+		LandingPageClicks:                copyInt64(e.LandingPageClicks),
+		TotalEngagements:                 copyInt64(e.TotalEngagements),
+		DocumentFirstQuartileCompletions: copyInt64(e.DocumentFirstQuartileCompletions),
+		DocumentCompletions:              copyInt64(e.DocumentCompletions),
+		Reach:                            copyInt64(e.Reach),
+		Frequency:                        copyFloat64(e.Frequency),
+	}
+}
+
+// copyFloat64 returns a copy of f, nil when f is nil.
+func copyFloat64(f *float64) *float64 {
+	if f == nil {
+		return nil
+	}
+	v := *f
+	return &v
 }
 
 // copyInt64 returns a copy of n, nil when n is nil, so the wire value never aliases the model's.

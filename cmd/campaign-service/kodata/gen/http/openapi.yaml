@@ -3678,7 +3678,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: get-campaign-creative-performance lfx-v2-campaign-service-briefs
-            description: 'Read a LinkedIn campaign''s delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads and lead form opens, over the same trailing `days` window as the account monitor (UTC days, today included), live from LinkedIn''s Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor''s own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements).'
+            description: 'Read a LinkedIn campaign''s delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `days` window as the account monitor (UTC days, today included), live from LinkedIn''s Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor''s own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment sets LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements).'
             operationId: lfx-v2-campaign-service-briefs#get-campaign-creative-performance
             parameters:
                 - name: days
@@ -16158,6 +16158,8 @@ definitions:
                 type: string
                 description: The campaign's flight end date, RFC 3339 date-only (YYYY-MM-DD). Empty when the platform did not report one.
                 example: "2026-11-30"
+            engagement:
+                $ref: '#/definitions/LinkedinEngagement'
             fetch_failed:
                 type: boolean
                 description: 'True when some part of this row''s upstream data could not be trusted. WHICH part is not conveyed, and it is NOT always the metrics. The shapes it takes include: a per-campaign metrics read that failed or could not be parsed, leaving that read''s delivery metrics (spend, impressions, clicks, ctr) either at their zero value or partial — real but incomplete, where a platform sums several upstream rows per campaign and keeps what the rows that did parse contributed — while fields sourced from a different call — a budget read from the campaign list, say — may still be real; zero or partial, those metrics are unsuitable for pacing or action-item evaluation; a budget or flight value that was present but unparseable alongside metrics that were read fine; and a spend that could not be parsed while impressions and clicks are real. Read those as examples rather than a closed set — every platform sets this flag and each has its own partial cases. A renderer MUST NOT treat ANY of this row''s fields, zero or not, as a fully trusted reading.'
@@ -19864,6 +19866,13 @@ definitions:
                       conversions: 4
                       creative_id: "1234567"
                       ctr: 3
+                      engagement:
+                        frequency: 2.2
+                        landing_page_clicks: 240
+                        reach: 4100
+                        total_engagements: 610
+                        video_completions: 1800
+                        video_views: 5200
                       impressions: 9000
                       lead_form_opens: 30
                       leads: 12
@@ -19872,6 +19881,13 @@ definitions:
                       conversions: 4
                       creative_id: "1234567"
                       ctr: 3
+                      engagement:
+                        frequency: 2.2
+                        landing_page_clicks: 240
+                        reach: 4100
+                        total_engagements: 610
+                        video_completions: 1800
+                        video_views: 5200
                       impressions: 9000
                       lead_form_opens: 30
                       leads: 12
@@ -19880,6 +19896,13 @@ definitions:
                       conversions: 4
                       creative_id: "1234567"
                       ctr: 3
+                      engagement:
+                        frequency: 2.2
+                        landing_page_clicks: 240
+                        reach: 4100
+                        total_engagements: 610
+                        video_completions: 1800
+                        video_views: 5200
                       impressions: 9000
                       lead_form_opens: 30
                       leads: 12
@@ -19926,6 +19949,13 @@ definitions:
                   conversions: 4
                   creative_id: "1234567"
                   ctr: 3
+                  engagement:
+                    frequency: 2.2
+                    landing_page_clicks: 240
+                    reach: 4100
+                    total_engagements: 610
+                    video_completions: 1800
+                    video_views: 5200
                   impressions: 9000
                   lead_form_opens: 30
                   leads: 12
@@ -20814,6 +20844,8 @@ definitions:
                 description: Click-through rate in percent (clicks / impressions × 100), the account monitor rows' unit; 0 when impressions is 0
                 example: 3
                 format: double
+            engagement:
+                $ref: '#/definitions/LinkedinEngagement'
             impressions:
                 type: integer
                 description: Impressions over the window
@@ -20839,6 +20871,13 @@ definitions:
             conversions: 4
             creative_id: "1234567"
             ctr: 3
+            engagement:
+                frequency: 2.2
+                landing_page_clicks: 240
+                reach: 4100
+                total_engagements: 610
+                video_completions: 1800
+                video_views: 5200
             impressions: 9000
             lead_form_opens: 30
             leads: 12
@@ -28377,6 +28416,66 @@ definitions:
         required:
             - creative_id
             - state
+    LinkedinEngagement:
+        title: LinkedinEngagement
+        type: object
+        properties:
+            document_completions:
+                type: integer
+                description: 'Ad Analytics documentCompletions: document ad reads to the end.'
+                example: 30
+                format: int64
+                minimum: 0
+            document_first_quartile_completions:
+                type: integer
+                description: 'Ad Analytics documentFirstQuartileCompletions: document ad reads to 25%. LinkedIn''s API has no "document opened" metric; this is the nearest.'
+                example: 90
+                format: int64
+                minimum: 0
+            frequency:
+                type: number
+                description: 'Average impressions per member reached: the row''s impressions / reach over the same window. ABSENT whenever reach is absent or 0.'
+                example: 2.2
+                format: double
+                minimum: 0
+            landing_page_clicks:
+                type: integer
+                description: 'Ad Analytics landingPageClicks: clicks that took the member to the ad''s landing page.'
+                example: 240
+                format: int64
+                minimum: 0
+            reach:
+                type: integer
+                description: 'Ad Analytics approximateMemberReach: LinkedIn''s estimate of the unique members with at least one impression, read in a separate best-effort call made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED). ABSENT when that call was not made (the flag is off, or the window is over LinkedIn''s 92-day reach limit), failed, or could not be trusted; a failed reach read never fails the row. Unique members do not add up across rows.'
+                example: 4100
+                format: int64
+                minimum: 0
+            total_engagements:
+                type: integer
+                description: 'Ad Analytics totalEngagements: every member interaction with the ad.'
+                example: 610
+                format: int64
+                minimum: 0
+            video_completions:
+                type: integer
+                description: 'Ad Analytics videoCompletions: views watched to the end.'
+                example: 1800
+                format: int64
+                minimum: 0
+            video_views:
+                type: integer
+                description: Ad Analytics videoViews.
+                example: 5200
+                format: int64
+                minimum: 0
+        description: 'LinkedIn Ads only (#931): engagement over the window, from the same Ad Analytics read as the row''s other metrics, except reach, which is read in its own call where the deployment enables it. Every field is ABSENT when LinkedIn did not report it (or reported a negative count): not measured, never 0. Which fields mean anything depends on the ad''s format — the video counts on a video ad, the document counts on a document ad — and LinkedIn may report 0 for the others, so pick the columns by format.'
+        example:
+            frequency: 2.2
+            landing_page_clicks: 240
+            reach: 4100
+            total_engagements: 610
+            video_completions: 1800
+            video_views: 5200
     LinkedinTargetingRead:
         title: LinkedinTargetingRead
         type: object

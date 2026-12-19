@@ -12079,6 +12079,27 @@ func marshalLfxv2campaignservicebriefsCreativePerformanceRowToCreativePerformanc
 		Leads:         v.Leads,
 		LeadFormOpens: v.LeadFormOpens,
 	}
+	if v.Engagement != nil {
+		res.Engagement = marshalLfxv2campaignservicebriefsLinkedinEngagementToLinkedinEngagementResponseBody(v.Engagement)
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsLinkedinEngagementToLinkedinEngagementResponseBody
+// builds a value of type *LinkedinEngagementResponseBody from a value of type
+// *lfxv2campaignservicebriefs.LinkedinEngagement.
+func marshalLfxv2campaignservicebriefsLinkedinEngagementToLinkedinEngagementResponseBody(v *lfxv2campaignservicebriefs.LinkedinEngagement) *LinkedinEngagementResponseBody {
+	res := &LinkedinEngagementResponseBody{
+		VideoViews:                       v.VideoViews,
+		VideoCompletions:                 v.VideoCompletions,
+		LandingPageClicks:                v.LandingPageClicks,
+		TotalEngagements:                 v.TotalEngagements,
+		DocumentFirstQuartileCompletions: v.DocumentFirstQuartileCompletions,
+		DocumentCompletions:              v.DocumentCompletions,
+		Reach:                            v.Reach,
+		Frequency:                        v.Frequency,
+	}
 
 	return res
 }

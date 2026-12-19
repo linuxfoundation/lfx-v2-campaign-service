@@ -26,7 +26,8 @@ One Analytics-finder call, no pagination (the finder documents none):
   (`ListAccountCampaignsWithTotals`), `days` 7..90, default 30.
 - **Fields:** `monitorAnalyticsFields`, the constant the account monitor's pivot=CAMPAIGN read
   projects (impressions, clicks, costInLocalCurrency, externalWebsiteConversions, oneClickLeads,
-  oneClickLeadFormOpens, pivotValues), decoded by the same `decodeAnalyticsPivotRows`. So a
+  oneClickLeadFormOpens, the engagement counts of #931, pivotValues), decoded by the same
+  `decodeAnalyticsPivotRows`. So a
   creative's row and its campaign's monitor row measure the same things in the same units.
 - **Scope:** both facets, as the audience read's per-campaign requests: on a shared account the
   campaign facet is what confines the answer to this one campaign.
@@ -42,6 +43,15 @@ has an element with a null or negative impressions or clicks count, clicks witho
 creative. A creative that did not deliver is absent (LinkedIn omits it); clients match rows to the
 campaign's creatives by `creative_id`. An explicit null or unparseable spend is published absent (an omitted one reads as 0, as on the
 account monitor), an unreported conversions, leads or form-opens count absent, never 0; `ctr` is percent, the monitor rows' unit.
+
+## Engagement, reach and frequency (#931)
+
+Each row carries `engagement` (video views and completions, landing page clicks, total
+engagements, document 25% reads and completions) on the account monitor's terms, absent when
+nothing was measured. Where `LINKEDIN_ADS_REACH_ENABLED` is `"true"`, `FillCreativeReach` makes one
+more pivot=CREATIVE call with the same facets and window projecting `approximateMemberReach`, and
+sets `reach` and `frequency` (impressions / reach). It is best-effort on the account monitor's
+rules (see [Account Monitor Endpoints](account-monitor-endpoints.md)): it never fails the read.
 
 ## Guards
 

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -45,6 +46,10 @@ type CreativePerformanceRow struct {
 	Conversions     *int64
 	Leads           *int64
 	LeadFormOpens   *int64
+	// Engagement is the creative's engagement counts, reach and frequency (#931), each nil on
+	// Leads' terms; reach and frequency are also nil when the separate reach read was not made,
+	// failed or was refused.
+	Engagement model.LinkedInEngagement
 }
 
 // CreativePerformance is a campaign's per-creative delivery over [WindowStart, WindowEnd], UTC
@@ -173,6 +178,7 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 			SpendUnmeasured: r.FetchFailed || r.CostNull,
 			Leads:           r.Leads,
 			LeadFormOpens:   r.LeadFormOpens,
+			Engagement:      r.Engagement,
 		}
 		if r.Conversions != nil && *r.Conversions >= 0 {
 			n := int64(*r.Conversions)

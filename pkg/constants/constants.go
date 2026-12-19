@@ -1195,6 +1195,14 @@ const (
 	// listing that does not is treated as unknown, never as no creatives.
 	EnvLinkedInAdsMonitorCreativesEnabled = "LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED"
 
+	// EnvLinkedInAdsReachEnabled opts a deployment IN to LinkedIn reach and frequency (#931): one
+	// more read-only Ad Analytics call (approximateMemberReach) on the account monitor and on the
+	// per-creative read, after the main read succeeds. A failed or untrusted reach read leaves
+	// reach and frequency absent and never fails the read. Only the exact value "true" enables it;
+	// unset or any other value makes no reach call. It stays off until one live read shows
+	// LinkedIn answering the call on both pivots.
+	EnvLinkedInAdsReachEnabled = "LINKEDIN_ADS_REACH_ENABLED"
+
 	// EnvLinkedInAdsAudienceValueNamesEnabled opts a deployment IN to naming the LinkedIn audience
 	// read's industry and country values (#887): after the read succeeds, one
 	// read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each bucket's
