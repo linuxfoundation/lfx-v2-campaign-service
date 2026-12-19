@@ -153,7 +153,7 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		add(model.MonitorPriorityHigh, googleDisapprovedAdsIssue, googleDisapprovedAdsAction)
 	}
 	// MED, not HIGH (#826): Google marks campaigns LIMITED often and most still serve; HIGH is
-	// kept for items where the campaign cannot deliver.
+	// kept for items where something does not serve at all — the campaign, or a disapproved ad.
 	if m.PrimaryStatus == googlePrimaryStatusLimited && !googleLimitedOnlyByBudgetAndPaced(m, label, status) &&
 		!googleLimitedOnlyByDisapprovedAds(m) {
 		add(model.MonitorPriorityMed,

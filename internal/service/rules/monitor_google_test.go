@@ -453,8 +453,12 @@ func TestGoogleActionItems_DisapprovedAds(t *testing.T) {
 				got[0].Action != googleDisapprovedAdsAction {
 				t.Errorf("disapproved items = %+v, want one HIGH item for c1 with the fix-and-resubmit action", got)
 			}
-			if limited := find(items, "limited by Google"); (len(limited) == 1) != tc.wantLimited {
-				t.Errorf("limited items = %+v, want present = %v", limited, tc.wantLimited)
+			wantLimited := 0
+			if tc.wantLimited {
+				wantLimited = 1
+			}
+			if limited := find(items, "limited by Google"); len(limited) != wantLimited {
+				t.Errorf("limited items = %+v, want %d", limited, wantLimited)
 			}
 		})
 	}
