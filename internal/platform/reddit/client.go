@@ -640,6 +640,17 @@ type CampaignInput struct {
 	Gender    *string
 	Languages []string
 	Schedule  []ScheduleWindow
+	// AdGroupBudgets, when non-nil, turns campaign budget optimization OFF (#902,
+	// adgroup_budgets.go): the campaign carries no budget and each ad group its own goal_type
+	// (BudgetType's pacing) and goal_value. Communities and Keywords on a split create, AdGroup
+	// otherwise; BudgetUSD must be their total. Refused with an attribution window, a schedule or a
+	// campaign bid strategy, all before any upstream call. nil keeps CBO on, byte for byte. The
+	// dispatcher admits it only behind REDDIT_ADGROUP_BUDGETS_ENABLED.
+	AdGroupBudgets *AdGroupBudgets
+	// SpendCap is the campaign's spend_cap (#902) in the ad account's currency (major units), sent
+	// in micro-units; zero sends none. The field name is UNVERIFIED (see adgroup_budgets.go). The
+	// dispatcher admits it only behind REDDIT_SPEND_CAP_ENABLED.
+	SpendCap float64
 }
 
 // ManualCPCBidSupported reports whether a campaign with this objective can be created with a
@@ -2251,6 +2262,31 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		bidStrategy, campaignBidMicros = strategy, micros
 	}
 
+	// Per-ad-group budgets (#902): campaign budget optimization off. Their amounts, their keys
+	// against the ad groups this create makes, and what CBO off cannot carry are all checked
+	// before any upstream call; the daily floor is applied with the campaign's below.
+	cboOff := in.AdGroupBudgets != nil
+	var adGroupBudgetMicros adGroupBudgetPlan
+	if cboOff {
+		if err := CheckAdGroupBudgetsCompatible(strings.TrimSpace(in.AttributionWindow), len(in.Schedule), in.BidStrategy); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		plan, err := resolveAdGroupBudgets(*in.AdGroupBudgets, SplitsAdGroups(in.Subreddits, in.Keywords), in.BudgetUSD)
+		if err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		adGroupBudgetMicros = plan
+	}
+	// The campaign spend cap (#902), before any upstream call.
+	var spendCapMicros int64
+	if in.SpendCap != 0 {
+		micros, err := SpendCapMicros(in.SpendCap)
+		if err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		spendCapMicros = micros
+	}
+
 	// Validate/resolve the conversion pixel before any mutating call. A missing pixel would
 	// otherwise create the campaign in Step 2 and then fail at ad-group creation, orphaning a
 	// PAUSED campaign — so it is rejected up front and nothing is created.
@@ -2546,6 +2582,12 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			if err := ValidateBudgetFloor(in.BudgetUSD, goalType, sMs, eMs); err != nil {
 				return nil, domain.PreflightRefusalf("invalid budget: %s", err.Error())
 			}
+			// Under CBO off (#902) each ad group paces its own budget, so each clears the floor.
+			if cboOff {
+				if err := ValidateAdGroupBudgetFloors(*in.AdGroupBudgets, goalType, sMs, eMs); err != nil {
+					return nil, domain.PreflightRefusalf("invalid budget: %s", err.Error())
+				}
+			}
 		}
 	}
 
@@ -2753,8 +2795,22 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"start_time":                      effectiveStart,
 		"end_time":                        campaignEndTime,
 	}
+	// Campaign budget optimization off (#902): the campaign carries no budget and no campaign
+	// bidding (the spec requires bid_strategy only under CBO), and no view_through_conversion_type,
+	// which Reddit documents as needing CBO; each ad group carries its own budget and bidding.
+	if cboOff {
+		campaignData["is_campaign_budget_optimization"] = false
+		for _, k := range []string{"goal_type", "goal_value", "bid_strategy", "bid_type"} {
+			delete(campaignData, k)
+		}
+		viewThroughConversionType = ""
+	}
 	if viewThroughConversionType != "" {
 		campaignData["view_through_conversion_type"] = viewThroughConversionType
+	}
+	// The campaign spend cap (#902), in micro-units like goal_value. The field name is UNVERIFIED.
+	if spendCapMicros > 0 {
+		campaignData["spend_cap"] = spendCapMicros
 	}
 	// A target cost or cost cap (#880) is the campaign's bid_value: Reddit's spec reads it there
 	// under campaign budget optimization and refuses it on an ad group once the campaign has one.
@@ -2864,7 +2920,19 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	// Use %g (not %.2f) so a sub-cent accepted budget isn't misreported as $0.00 —
 	// the step reflects the value actually sent, preserving its precision.
-	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, $%g %s)", campaignID, in.BudgetUSD, pacing))
+	created := fmt.Sprintf("Campaign created: %s (PAUSED, $%g %s", campaignID, in.BudgetUSD, pacing)
+	if cboOff {
+		b := in.AdGroupBudgets
+		if SplitsAdGroups(in.Subreddits, in.Keywords) {
+			created += fmt.Sprintf(", campaign budget optimization off: communities ad group $%g, keywords ad group $%g", b.Communities, b.Keywords)
+		} else {
+			created += ", campaign budget optimization off: budget on the ad group"
+		}
+	}
+	if spendCapMicros > 0 {
+		created += fmt.Sprintf(", spend cap $%g", in.SpendCap)
+	}
+	steps = append(steps, created+")")
 
 	// campaignName / adGroupName were composed and length-validated up front (before
 	// the campaign POST). The ad-group name is deterministic so partialResult can
@@ -2975,7 +3043,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	buildAdGroupBody := func(name string, targeting map[string]any) map[string]any {
+	buildAdGroupBody := func(name, role string, targeting map[string]any) map[string]any {
 		data := map[string]any{
 			"name":              name,
 			"campaign_id":       campaignID,
@@ -2999,6 +3067,12 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// the ad-group create fails and orphans the PAUSED campaign.
 		if conversionPixelID != "" {
 			data["conversion_pixel_id"] = conversionPixelID
+		}
+		// Campaign budget optimization off (#902): this ad group's own budget, by its split role,
+		// with the create's pacing.
+		if cboOff {
+			data["goal_type"] = goalType
+			data["goal_value"] = adGroupBudgetMicros.forTargeting(role)
 		}
 		return map[string]any{"data": data}
 	}
@@ -3030,7 +3104,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	communitySkipped := false
 	adGroups = append(adGroups, AdGroupResult{Name: firstAdGroupName, Targeting: firstAdGroupTargeting})
-	adGroupResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, firstTargeting))
+	adGroupResp, err := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, firstAdGroupTargeting, firstTargeting))
 	// adGroupErr words an ad-group failure as UNCONFIRMED when the outcome is
 	// ambiguous (transportError / 5xx / mutating 3xx — the ad group MAY exist, and partialResult
 	// carries its deterministic name for reconciliation) vs a flat "failed" for a
@@ -3082,7 +3156,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			rejectedInterestsByReddit = true
 			retry := cloneTargeting(firstTargeting)
 			delete(retry, "interests")
-			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, retry))
+			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, firstAdGroupTargeting, retry))
 			if err != nil {
 				// A definite refusal of the communities on the retry is skipped like one in the
 				// first answer; anything else (ambiguous or unrelated) still aborts.
@@ -3130,7 +3204,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			// Carry the rejected-vs-collateral distinction to the persisted summary.
 			rejectedCommunitiesByReddit = rejectedCommunities
 			rejectedInterestsByReddit = rejectedInterests
-			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, baseTargeting))
+			adGroupResp, err = c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(firstAdGroupName, firstAdGroupTargeting, baseTargeting))
 			if err != nil {
 				return partialResult(), adGroupErr(err)
 			}
@@ -3235,7 +3309,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if split {
 		keywordName := splitAdGroupName(adGroupName, AdGroupTargetingKeywords)
 		adGroups = append(adGroups, AdGroupResult{Name: keywordName, Targeting: AdGroupTargetingKeywords})
-		keywordResp, kerr := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(keywordName, baseTargeting))
+		keywordResp, kerr := c.requestNoThrottleRetry(ctx, http.MethodPost, "/ad_accounts/"+accountID+"/ad_groups", buildAdGroupBody(keywordName, AdGroupTargetingKeywords, baseTargeting))
 		if kerr != nil {
 			if createOutcomeAmbiguous(kerr) {
 				return partialResult(), fmt.Errorf("reddit keyword ad group creation UNCONFIRMED (campaign %s created, PAUSED; the ad group %q may exist — verify before recreating): %w", campaignID, keywordName, kerr)

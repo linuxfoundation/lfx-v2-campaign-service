@@ -220,6 +220,14 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	if err := checkRedditBudgetFloor(cfg, time.Now()); err != nil {
 		return err
 	}
+	// Per-ad-group budgets and the spend cap (#902), on the raw keys like budgetType, so a wrong
+	// type is the synchronous 400 even when it made the decode fail.
+	if err := checkRedditAdGroupBudgets(config, cfg, time.Now()); err != nil {
+		return err
+	}
+	if err := checkRedditSpendCap(config); err != nil {
+		return err
+	}
 	// The video post's gate and config rules (#549) run on the best-effort decode too, so a gated
 	// or contradictory video config is the synchronous 400 even beside an unrelated broken field
 	// (checkRedditVideoShape above already refused a mistyped video field).

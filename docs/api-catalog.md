@@ -913,6 +913,39 @@ attributionWindow?: string      — OPTIONAL (#854), objective "conversions" onl
                                   (either value) is a synchronous **400** "invalid campaign config:
                                   redditConfig.attributionWindow: ..." before any job exists,
                                   re-checked at dispatch before any Reddit call.
+adGroupBudgets?: object         — OPTIONAL (#902), turns campaign budget optimization OFF. Amounts in
+                                  the ad account's currency (like budgetUsd), keys exact:
+                                  {"communities": n, "keywords": n} when the create has BOTH
+                                  subreddits and keywords (the split "| Communities" and
+                                  "| Keywords" ad groups), else {"adGroup": n}. budgetUsd must equal
+                                  their total (to the micro-unit) and stays the row's budget. The
+                                  campaign is sent is_campaign_budget_optimization false and NO
+                                  goal_type, goal_value, bid_strategy, bid_type or
+                                  view_through_conversion_type; each ad group gets goal_type (from
+                                  budgetType) and goal_value (micro-units). Each amount: > 0, at most
+                                  1,000,000,000, rounds to >= 1 micro-unit, and clears Reddit's $5
+                                  daily minimum for the flight on its own. Refused with
+                                  attributionWindow, schedule or bidding targetCost/costCap (Reddit
+                                  documents those only under CBO); a manual bid stays on the ad
+                                  groups. PATCH .../budget answers 409 for such a campaign (it will
+                                  not split an amount across ad groups). If Reddit refuses a split
+                                  create's communities, that ad group is skipped as before and its
+                                  budget is not spent. null, not an object, {}, an unknown or
+                                  case-variant key, a non-number, keys that do not match the ad
+                                  groups, a total other than budgetUsd, an amount under the floor, a
+                                  forbidden combination, or the field set while
+                                  REDDIT_ADGROUP_BUDGETS_ENABLED is not "true" is a synchronous
+                                  **400** "invalid campaign config: redditConfig.adGroupBudgets: ..."
+                                  before any job exists, re-checked at dispatch before any Reddit call.
+spendCap?: number               — OPTIONAL (#902), the campaign's spend cap in the ad account's
+                                  currency, sent as the campaign's `spend_cap` in micro-units (the
+                                  Reddit field name is UNVERIFIED pending a paused live create). > 0,
+                                  at most 1,000,000,000, a whole number of micro-units (never
+                                  rounded); with or without adGroupBudgets. null, not a number, a bad
+                                  amount, a case variant of the key, or the field set while
+                                  REDDIT_SPEND_CAP_ENABLED is not "true" is a synchronous **400**
+                                  "invalid campaign config: redditConfig.spendCap: ..." before any
+                                  job exists, re-checked at dispatch before any Reddit call.
 displayUrl?: string             — OPTIONAL (#856), sent as the `display_url` of every content item of
                                   the post this service authors for the ad (imageUrl, imageAssetId, a
                                   video or a carousel); Reddit shows it in place of the destination URL.
