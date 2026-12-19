@@ -938,6 +938,14 @@ app:
     GOOGLE_ADS_DISPLAY_RESUME_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.frequencyCap (G13, #918):
+    # impressions per user per day, week or month, sent as a Display
+    # campaign's frequencyCaps. Off until a paused live create has exercised
+    # it. While off, a create carrying the field is refused before anything is
+    # sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
     # ad, e.g. SIGN_UP or BUY_TICKETS instead of LEARN_MORE) and
     # metaConfig.conversionEvent (the conversions objective's custom_event_type,

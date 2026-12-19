@@ -797,6 +797,14 @@ const (
 	// refusal.
 	EnvGoogleAdsDisplayResumeEnabled = "GOOGLE_ADS_DISPLAY_RESUME_ENABLED"
 
+	// EnvGoogleAdsFrequencyCapEnabled opts a deployment IN to googleAdsConfig.frequencyCap (G13):
+	// impressions per user per day, week or month, sent as a Display campaign's frequencyCaps.
+	// Only the exact value "true" enables it; unset or any other value fails closed, and a create
+	// naming one is refused before anything upstream exists. Like
+	// EnvGoogleAdsDemographicTargetingEnabled it keeps a request shape no live create has
+	// exercised off the shared account; turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsFrequencyCapEnabled = "GOOGLE_ADS_FREQUENCY_CAP_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying

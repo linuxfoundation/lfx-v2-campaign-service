@@ -567,6 +567,11 @@ type CampaignInput struct {
 	// groups created that way showed optimized targeting off. DISPLAY ONLY: true on any other
 	// channel is refused at preflight.
 	DisplayOptimizedTargeting bool
+	// FrequencyCap caps how often one user sees this campaign's ads (G13): impressions per day,
+	// week or month, sent as the Display campaign's frequencyCaps. nil, the default, sends
+	// nothing, exactly as before G13. DISPLAY ONLY: set on any other channel it is refused at
+	// preflight. See validateFrequencyCap.
+	FrequencyCap *FrequencyCap
 	// DisplayResume lets a Display create whose campaign already exists finish it (#839): when
 	// the campaign is this brief's own, PAUSED, every ad group the input names is there and the
 	// budget and criteria match the brief, the responsive display ad goes on each ad group that has none.
@@ -1533,6 +1538,9 @@ type campaignPreflight struct {
 	// validateGoogleChannelSettings.
 	displayOptimizedTargeting bool
 	pmaxFinalURLExpansion     bool
+	// frequencyCaps is the Display campaign's frequencyCaps (G13), nil for no cap and off
+	// Display. See validateFrequencyCap.
+	frequencyCaps []frequencyCapEntry
 	// searchAssets are the validated Search campaign assets (#477); their image bytes are
 	// fetched by the Search cascade before the budget mutate. sharedNegativeLists are the
 	// validated shared set resource names to attach. See search_assets.go and
@@ -2175,6 +2183,10 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err := validateGoogleChannelSettings(kind, in); err != nil {
 		return nil, err
 	}
+	frequencyCaps, err := validateFrequencyCap(kind, in.FrequencyCap)
+	if err != nil {
+		return nil, err
+	}
 	displayGroups, err := validateDisplayAdGroups(kind, c.account.CustomerID, in, displayGroupPlan{
 		name: displayGroupName,
 		targeting: displayTargetingPlan{
@@ -2217,6 +2229,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		displayGroups:             displayGroups,
 		displayOptimizedTargeting: in.DisplayOptimizedTargeting,
 		pmaxFinalURLExpansion:     in.PerformanceMaxFinalURLExpansion,
+		frequencyCaps:             frequencyCaps,
 		searchAssets:              searchAssets,
 		sharedNegativeLists:       sharedNegativeLists,
 		adGroups:                  adGroups,

@@ -189,6 +189,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"headlinePins": true, "descriptionPins": true,
 	// #830: two booleans that name no account resource.
 	"displayOptimizedTargeting": true, "performanceMaxFinalUrlExpansion": true,
+	// G13: a number and a time unit, naming no account resource.
+	"frequencyCap": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are
 	// gated above.
 	"displayDemographics":                    true,
