@@ -179,7 +179,7 @@ func (d *RedditDispatcher) WriteSchedule(ctx context.Context, projectID string, 
 	// A later end goes to the campaign first; an earlier one (or a first end) to the ad groups first.
 	order := append([]redditScheduleEntity{campaignEntity}, entities...)
 	if campaignEnd == nil || !newEnd.After(*campaignEnd) {
-		order = append(entities, campaignEntity)
+		order = append(append(make([]redditScheduleEntity, 0, len(entities)+1), entities...), campaignEntity)
 	}
 	applied := 0
 	for _, e := range order {
