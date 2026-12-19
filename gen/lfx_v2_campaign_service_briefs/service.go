@@ -1351,20 +1351,23 @@ type Service interface {
 	// recorded on the campaign row BEFORE it is sent (if recording it fails
 	// because the campaign row was modified or deleted by another request, the
 	// answer is 409 and NOTHING is sent to Reddit — read the campaign for a fresh
-	// ETag before retrying; any other recording failure is 503, also with nothing
-	// sent; withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED
-	// outcome, which is treated as paused), toggle-campaign-status ACTIVE then
-	// leaves the ad group (its ads and the campaign are still activated) PAUSED
-	// while activating the rest, and only a CONFIRMED resume here (APPLIED or
-	// ALREADY_IN_STATE) clears the record — the Meta ad-set lever's record rules.
-	// After any 503 or 409 do not assume the record: read
-	// list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an
-	// ERROR response here carries no ETag, yet some 503 paths can have bumped the
-	// version), or re-read the campaign for a fresh ETag and repeat this call —
-	// its 200 reports `deliberately_paused`, and a call that finds the entity
-	// already in the requested state sends nothing to Reddit while still setting
-	// (pause) or clearing (resume) the record. The 200 reports the record as
-	// `deliberately_paused`. Any platform but Reddit is 400.
+	// ETag before retrying; any other DEFINITE recording failure is 503, also with
+	// nothing sent; when the record write's own outcome is unknown, the pause is
+	// still sent (pausing never spends) and the record is settled after Reddit
+	// answers, so a 503 on that path can follow a change Reddit applied — read the
+	// entity before retrying; withdrawn if Reddit definitely refused it; kept
+	// after an UNCONFIRMED outcome, which is treated as paused),
+	// toggle-campaign-status ACTIVE then leaves the ad group (its ads and the
+	// campaign are still activated) PAUSED while activating the rest, and only a
+	// CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the
+	// Meta ad-set lever's record rules. After any 503 or 409 do not assume the
+	// record: read list-reddit-campaign-entities (its `deliberately_paused` and
+	// its ETag; an ERROR response here carries no ETag, yet some 503 paths can
+	// have bumped the version), or re-read the campaign for a fresh ETag and
+	// repeat this call — its 200 reports `deliberately_paused`, and a call that
+	// finds the entity already in the requested state sends nothing to Reddit
+	// while still setting (pause) or clearing (resume) the record. The 200 reports
+	// the record as `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdGroupStatus(context.Context, *ToggleRedditAdGroupStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Pause or resume ONE ad of a Reddit campaign (cs#900), the Reddit counterpart
 	// of toggle-meta-ad-status. Refused with 400 before anything else unless the
@@ -1401,20 +1404,23 @@ type Service interface {
 	// pause is recorded on the campaign row BEFORE it is sent (if recording it
 	// fails because the campaign row was modified or deleted by another request,
 	// the answer is 409 and NOTHING is sent to Reddit — read the campaign for a
-	// fresh ETag before retrying; any other recording failure is 503, also with
-	// nothing sent; withdrawn if Reddit definitely refused it; kept after an
-	// UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status
-	// ACTIVE then leaves the ad (its siblings, its ad group and the campaign are
-	// still activated) PAUSED while activating the rest, and only a CONFIRMED
-	// resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta
-	// ad-set lever's record rules. After any 503 or 409 do not assume the record:
-	// read list-reddit-campaign-entities (its `deliberately_paused` and its ETag;
-	// an ERROR response here carries no ETag, yet some 503 paths can have bumped
-	// the version), or re-read the campaign for a fresh ETag and repeat this call
-	// — its 200 reports `deliberately_paused`, and a call that finds the entity
-	// already in the requested state sends nothing to Reddit while still setting
-	// (pause) or clearing (resume) the record. The 200 reports the record as
-	// `deliberately_paused`. Any platform but Reddit is 400.
+	// fresh ETag before retrying; any other DEFINITE recording failure is 503,
+	// also with nothing sent; when the record write's own outcome is unknown, the
+	// pause is still sent (pausing never spends) and the record is settled after
+	// Reddit answers, so a 503 on that path can follow a change Reddit applied —
+	// read the entity before retrying; withdrawn if Reddit definitely refused it;
+	// kept after an UNCONFIRMED outcome, which is treated as paused),
+	// toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group
+	// and the campaign are still activated) PAUSED while activating the rest, and
+	// only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record
+	// — the Meta ad-set lever's record rules. After any 503 or 409 do not assume
+	// the record: read list-reddit-campaign-entities (its `deliberately_paused`
+	// and its ETag; an ERROR response here carries no ETag, yet some 503 paths can
+	// have bumped the version), or re-read the campaign for a fresh ETag and
+	// repeat this call — its 200 reports `deliberately_paused`, and a call that
+	// finds the entity already in the requested state sends nothing to Reddit
+	// while still setting (pause) or clearing (resume) the record. The 200 reports
+	// the record as `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes
 	// the campaign from this service and frees its (brief, platform) slot so the
