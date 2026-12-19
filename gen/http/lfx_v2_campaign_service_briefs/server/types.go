@@ -2243,6 +2243,35 @@ type StageEmailConfigurationResponseBody struct {
 	Note string `form:"note" json:"note" xml:"note"`
 }
 
+// GetCampaignCreativePerformanceResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body.
+type GetCampaignCreativePerformanceResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The trailing days read, as requested
+	Days int `form:"days" json:"days" xml:"days"`
+	// First UTC day of the window, inclusive
+	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
+	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
+	// account. ABSENT when it could not be read; a failed currency read never
+	// fails the creatives.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// Every creative LinkedIn reported activity for in the window, by spend then
+	// impressions (both descending), then creative id. A creative that did not
+	// deliver in the window is ABSENT (LinkedIn omits it), so match rows to the
+	// campaign's creatives by creative_id and read a missing one as no delivery.
+	Creatives []*CreativePerformanceRowResponseBody `form:"creatives" json:"creatives" xml:"creatives"`
+}
+
 // CreateBriefBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "create-brief" endpoint HTTP
 // response body for the "BadRequest" error.
@@ -7051,6 +7080,81 @@ type StageEmailConfigurationUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignCreativePerformanceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignCreativePerformanceBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignCreativePerformanceConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignCreativePerformanceConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignCreativePerformanceServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-creative-performance" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type GetCampaignCreativePerformanceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignCreativePerformanceInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-creative-performance" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignCreativePerformanceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignCreativePerformanceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignCreativePerformanceNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignCreativePerformancePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignCreativePerformancePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignCreativePerformanceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-creative-performance"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignCreativePerformanceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // CreativeAssetResponseBody is used to define fields on response body types.
 type CreativeAssetResponseBody struct {
 	// Creative asset UUID
@@ -8098,6 +8202,34 @@ type EmailConfigurationResponseBody struct {
 	ApprovedBy *string `form:"approved_by,omitempty" json:"approved_by,omitempty" xml:"approved_by,omitempty"`
 	// Campaign-creation job that staged the draft
 	StagedJobID *string `form:"staged_job_id,omitempty" json:"staged_job_id,omitempty" xml:"staged_job_id,omitempty"`
+}
+
+// CreativePerformanceRowResponseBody is used to define fields on response body
+// types.
+type CreativePerformanceRowResponseBody struct {
+	// LinkedIn's numeric creative id, the tail of urn:li:sponsoredCreative:<id> —
+	// the id the account monitor's creative_review.creatives name.
+	CreativeID string `form:"creative_id" json:"creative_id" xml:"creative_id"`
+	// Impressions over the window
+	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
+	// Clicks over the window (LinkedIn's chargeable clicks)
+	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
+	// Click-through rate in percent (clicks / impressions × 100), the account
+	// monitor rows' unit; 0 when impressions is 0
+	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
+	// Spend over the window in the ad account's own currency (LinkedIn's
+	// costInLocalCurrency, named by `currency`), the account monitor's unit.
+	// ABSENT when LinkedIn's value would not parse: not measured, never 0.
+	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
+	// LinkedIn's externalWebsiteConversions over the window. ABSENT when LinkedIn
+	// did not report it: not measured, never 0.
+	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// Lead gen form submissions (oneClickLeads). ABSENT when LinkedIn did not
+	// report it.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not
+	// report it.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 }
 
 // BriefInputRequestBody is used to define fields on request body types.
@@ -10558,6 +10690,35 @@ func NewStageEmailConfigurationResponseBody(res *lfxv2campaignservicebriefs.Emai
 	}
 	if res.Configuration != nil {
 		body.Configuration = marshalLfxv2campaignservicebriefsEmailConfigurationToEmailConfigurationResponseBody(res.Configuration)
+	}
+	return body
+}
+
+// NewGetCampaignCreativePerformanceResponseBody builds the HTTP response body
+// from the result of the "get-campaign-creative-performance" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformanceResponseBody(res *lfxv2campaignservicebriefs.CampaignCreativePerformance) *GetCampaignCreativePerformanceResponseBody {
+	body := &GetCampaignCreativePerformanceResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Platform:           res.Platform,
+		Days:               res.Days,
+		WindowStart:        res.WindowStart,
+		WindowEnd:          res.WindowEnd,
+		Currency:           res.Currency,
+		ReadAt:             res.ReadAt,
+	}
+	if res.Creatives != nil {
+		body.Creatives = make([]*CreativePerformanceRowResponseBody, len(res.Creatives))
+		for i, val := range res.Creatives {
+			if val == nil {
+				body.Creatives[i] = nil
+				continue
+			}
+			body.Creatives[i] = marshalLfxv2campaignservicebriefsCreativePerformanceRowToCreativePerformanceRowResponseBody(val)
+		}
+	} else {
+		body.Creatives = []*CreativePerformanceRowResponseBody{}
 	}
 	return body
 }
@@ -15629,6 +15790,86 @@ func NewStageEmailConfigurationUnauthorizedResponseBody(res *lfxv2campaignservic
 	return body
 }
 
+// NewGetCampaignCreativePerformanceBadRequestResponseBody builds the HTTP
+// response body from the result of the "get-campaign-creative-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformanceBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignCreativePerformanceBadRequestResponseBody {
+	body := &GetCampaignCreativePerformanceBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignCreativePerformanceConflictResponseBody builds the HTTP
+// response body from the result of the "get-campaign-creative-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformanceConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignCreativePerformanceConflictResponseBody {
+	body := &GetCampaignCreativePerformanceConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignCreativePerformanceServiceUnavailableResponseBody builds the
+// HTTP response body from the result of the
+// "get-campaign-creative-performance" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformanceServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignCreativePerformanceServiceUnavailableResponseBody {
+	body := &GetCampaignCreativePerformanceServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignCreativePerformanceInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the
+// "get-campaign-creative-performance" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformanceInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignCreativePerformanceInternalServerErrorResponseBody {
+	body := &GetCampaignCreativePerformanceInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignCreativePerformanceNotFoundResponseBody builds the HTTP
+// response body from the result of the "get-campaign-creative-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformanceNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignCreativePerformanceNotFoundResponseBody {
+	body := &GetCampaignCreativePerformanceNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignCreativePerformancePayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-campaign-creative-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformancePayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignCreativePerformancePayloadTooLargeResponseBody {
+	body := &GetCampaignCreativePerformancePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignCreativePerformanceUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-campaign-creative-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignCreativePerformanceUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignCreativePerformanceUnauthorizedResponseBody {
+	body := &GetCampaignCreativePerformanceUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewCreateBriefPayload builds a lfx-v2-campaign-service-briefs service
 // create-brief endpoint payload.
 func NewCreateBriefPayload(body *CreateBriefRequestBody, projectID string, bearerToken *string, xSync bool) *lfxv2campaignservicebriefs.CreateBriefPayload {
@@ -16464,6 +16705,20 @@ func NewStageEmailConfigurationPayload(body *StageEmailConfigurationRequestBody,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignCreativePerformancePayload builds a
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// endpoint payload.
+func NewGetCampaignCreativePerformancePayload(projectID string, briefID string, campaignID string, days int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
 	v.BearerToken = bearerToken
 
 	return v

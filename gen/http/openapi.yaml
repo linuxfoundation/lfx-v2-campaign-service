@@ -3673,6 +3673,110 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-creative-performance lfx-v2-campaign-service-briefs
+            description: 'Read a LinkedIn campaign''s delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads and lead form opens, over the same trailing `days` window as the account monitor (UTC days, today included), live from LinkedIn''s Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor''s own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative or one twice, a next page, or 15,000 elements).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-creative-performance
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read, the account monitor's `days`; defaults to 30.
+                  required: false
+                  type: integer
+                  default: 30
+                  maximum: 90
+                  minimum: 7
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/CampaignCreativePerformance'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - platform
+                            - days
+                            - window_start
+                            - window_end
+                            - read_at
+                            - creatives
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-actions:
         post:
             tags:
@@ -19725,6 +19829,106 @@ definitions:
             tactic: keyword
         required:
             - platforms
+    CampaignCreativePerformance:
+        title: CampaignCreativePerformance
+        type: object
+        properties:
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            creatives:
+                type: array
+                items:
+                    $ref: '#/definitions/CreativePerformanceRow'
+                description: Every creative LinkedIn reported activity for in the window, by spend then impressions (both descending), then creative id. A creative that did not deliver in the window is ABSENT (LinkedIn omits it), so match rows to the campaign's creatives by creative_id and read a missing one as no delivery.
+                example:
+                    - clicks: 270
+                      conversions: 4
+                      creative_id: "1234567"
+                      ctr: 3
+                      impressions: 9000
+                      lead_form_opens: 30
+                      leads: 12
+                      spend: 412.5
+                    - clicks: 270
+                      conversions: 4
+                      creative_id: "1234567"
+                      ctr: 3
+                      impressions: 9000
+                      lead_form_opens: 30
+                      leads: 12
+                      spend: 412.5
+                    - clicks: 270
+                      conversions: 4
+                      creative_id: "1234567"
+                      ctr: 3
+                      impressions: 9000
+                      lead_form_opens: 30
+                      leads: 12
+                      spend: 412.5
+            currency:
+                type: string
+                description: ISO 4217 currency of `spend`, the ad account's own, read from the ad account. ABSENT when it could not be read; a failed currency read never fails the creatives.
+                example: USD
+                pattern: ^[A-Z]{3}$
+            days:
+                type: integer
+                description: The trailing days read, as requested
+                example: 30
+                format: int64
+            platform:
+                type: string
+                description: The campaign's platform
+                example: linkedin-ads
+                enum:
+                    - linkedin-ads
+            platform_campaign_id:
+                type: string
+                description: LinkedIn's campaign id that was read
+                example: "312345678"
+            read_at:
+                type: string
+                description: When LinkedIn was read (RFC 3339, UTC)
+                example: "2026-12-19T10:00:00Z"
+                format: date-time
+            window_end:
+                type: string
+                description: Last UTC day of the window (today), inclusive
+                example: "2026-12-19"
+                format: date
+            window_start:
+                type: string
+                description: First UTC day of the window, inclusive
+                example: "2026-11-20"
+                format: date
+        example:
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            creatives:
+                - clicks: 270
+                  conversions: 4
+                  creative_id: "1234567"
+                  ctr: 3
+                  impressions: 9000
+                  lead_form_opens: 30
+                  leads: 12
+                  spend: 412.5
+            currency: USD
+            days: 30
+            platform: linkedin-ads
+            platform_campaign_id: "312345678"
+            read_at: "2026-12-19T10:00:00Z"
+            window_end: "2026-12-19"
+            window_start: "2026-11-20"
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - platform
+            - days
+            - window_start
+            - window_end
+            - read_at
+            - creatives
     CampaignMetrics:
         title: CampaignMetrics
         type: object
@@ -20569,6 +20773,64 @@ definitions:
             - gaps
             - unclassified
             - unused
+    CreativePerformanceRow:
+        title: CreativePerformanceRow
+        type: object
+        properties:
+            clicks:
+                type: integer
+                description: Clicks over the window (LinkedIn's chargeable clicks)
+                example: 270
+                format: int64
+            conversions:
+                type: integer
+                description: 'LinkedIn''s externalWebsiteConversions over the window. ABSENT when LinkedIn did not report it: not measured, never 0.'
+                example: 4
+                format: int64
+            creative_id:
+                type: string
+                description: LinkedIn's numeric creative id, the tail of urn:li:sponsoredCreative:<id> — the id the account monitor's creative_review.creatives name.
+                example: "1234567"
+                pattern: ^[1-9][0-9]{0,18}$
+            ctr:
+                type: number
+                description: Click-through rate in percent (clicks / impressions × 100), the account monitor rows' unit; 0 when impressions is 0
+                example: 3
+                format: double
+            impressions:
+                type: integer
+                description: Impressions over the window
+                example: 9000
+                format: int64
+            lead_form_opens:
+                type: integer
+                description: Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not report it.
+                example: 30
+                format: int64
+            leads:
+                type: integer
+                description: Lead gen form submissions (oneClickLeads). ABSENT when LinkedIn did not report it.
+                example: 12
+                format: int64
+            spend:
+                type: number
+                description: 'Spend over the window in the ad account''s own currency (LinkedIn''s costInLocalCurrency, named by `currency`), the account monitor''s unit. ABSENT when LinkedIn''s value would not parse: not measured, never 0.'
+                example: 412.5
+                format: double
+        example:
+            clicks: 270
+            conversions: 4
+            creative_id: "1234567"
+            ctr: 3
+            impressions: 9000
+            lead_form_opens: 30
+            leads: 12
+            spend: 412.5
+        required:
+            - creative_id
+            - impressions
+            - clicks
+            - ctr
     CreativeSlotAssignment:
         title: CreativeSlotAssignment
         type: object

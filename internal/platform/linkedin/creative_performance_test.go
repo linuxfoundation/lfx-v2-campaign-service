@@ -1,0 +1,159 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package linkedin
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// creativePerfServer answers every request with body and records the request URLs.
+func creativePerfServer(t *testing.T, status int, body string) (*httptest.Server, func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var urls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		urls = append(urls, r.URL.String())
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), urls...)
+	}
+}
+
+func creativePerfClient(srvURL string) *Client {
+	now := time.Date(2026, 12, 19, 15, 4, 5, 0, time.UTC)
+	return NewClient(Credentials{AccessToken: "tok-secret-abc"}, RuntimeConfig{},
+		WithBaseURL(srvURL), WithClock(func() time.Time { return now }))
+}
+
+// #917: one pivot=CREATIVE request filtered by the account and the campaign, over the monitor's
+// trailing-days window, projecting the monitor's field set; rows carry the monitor's rules (an
+// absent metric is nil, a negative count nil, an unparseable spend unmeasured) and are ordered by
+// spend, impressions, then id.
+func TestCampaignCreativePerformance_RequestAndRows(t *testing.T) {
+	srv, urls := creativePerfServer(t, http.StatusOK, `{"elements":[`+
+		`{"pivotValues":["urn:li:sponsoredCreative:30"],"impressions":500,"clicks":5,"costInLocalCurrency":"12.50","externalWebsiteConversions":2,"oneClickLeads":3,"oneClickLeadFormOpens":9},`+
+		`{"pivotValues":["urn:li:sponsoredCreative:10"],"impressions":900,"clicks":30,"costInLocalCurrency":"40.00"},`+
+		`{"pivotValues":["urn:li:sponsoredCreative:20"],"impressions":700,"clicks":7,"costInLocalCurrency":"not-a-number","oneClickLeads":-1}`+
+		`],"paging":{"count":10,"start":0,"links":[]}}`)
+	perf, err := creativePerfClient(srv.URL).CampaignCreativePerformance(context.Background(), "512345678", "777", 30)
+	if err != nil {
+		t.Fatalf("CampaignCreativePerformance: %v", err)
+	}
+	got := urls()
+	if len(got) != 1 {
+		t.Fatalf("requests = %d, want exactly 1", len(got))
+	}
+	for _, want := range []string{
+		"/adAnalytics?q=analytics&pivot=CREATIVE&timeGranularity=ALL",
+		"dateRange=(start:(day:20,month:11,year:2026),end:(day:19,month:12,year:2026))",
+		"campaigns=List(urn%3Ali%3AsponsoredCampaign%3A777)",
+		"accounts=List(urn%3Ali%3AsponsoredAccount%3A512345678)",
+		"fields=" + monitorAnalyticsFields,
+	} {
+		if !strings.Contains(got[0], want) {
+			t.Errorf("request %s\nlacks %s", got[0], want)
+		}
+	}
+	if !perf.WindowStart.Equal(time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)) || !perf.WindowEnd.Equal(time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("window = %v..%v, want 2026-11-20..2026-12-19", perf.WindowStart, perf.WindowEnd)
+	}
+	if len(perf.Creatives) != 3 {
+		t.Fatalf("creatives = %d, want 3", len(perf.Creatives))
+	}
+	ids := []string{perf.Creatives[0].CreativeID, perf.Creatives[1].CreativeID, perf.Creatives[2].CreativeID}
+	if strings.Join(ids, ",") != "10,30,20" {
+		t.Errorf("order = %v, want 10,30,20 (spend desc; the unmeasured spend last)", ids)
+	}
+	c10, c30, c20 := perf.Creatives[0], perf.Creatives[1], perf.Creatives[2]
+	if c10.Spend != 40 || c10.Conversions != nil || c10.Leads != nil || c10.LeadFormOpens != nil || c10.SpendUnmeasured {
+		t.Errorf("creative 10 = %+v, want spend 40 and nil metrics", c10)
+	}
+	if c30.Spend != 12.5 || c30.Conversions == nil || *c30.Conversions != 2 || c30.Leads == nil || *c30.Leads != 3 || c30.LeadFormOpens == nil || *c30.LeadFormOpens != 9 {
+		t.Errorf("creative 30 = %+v, want spend 12.5, 2 conversions, 3 leads, 9 opens", c30)
+	}
+	if !c20.SpendUnmeasured || c20.Spend != 0 || c20.Leads != nil || c20.Impressions != 700 {
+		t.Errorf("creative 20 = %+v, want unmeasured spend, nil leads (negative), 700 impressions", c20)
+	}
+}
+
+// An empty elements array is LinkedIn's authoritative "no creative delivered": an empty list, not
+// an error.
+func TestCampaignCreativePerformance_EmptyIsEmpty(t *testing.T) {
+	srv, _ := creativePerfServer(t, http.StatusOK, `{"elements":[]}`)
+	perf, err := creativePerfClient(srv.URL).CampaignCreativePerformance(context.Background(), "512345678", "777", 7)
+	if err != nil || perf == nil || len(perf.Creatives) != 0 {
+		t.Fatalf("got %+v, %v; want an empty list and no error", perf, err)
+	}
+}
+
+// Every answer that could let a partial or ambiguous list read as whole is refused.
+func TestCampaignCreativePerformance_RefusesUntrustedAnswers(t *testing.T) {
+	for name, body := range map[string]string{
+		"repeated key":       `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"],"impressions":1,"impressions":2}]}`,
+		"next page":          `{"elements":[],"paging":{"links":[{"rel":"next","href":"/x"}]}}`,
+		"campaign urn":       `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:1"],"impressions":1}]}`,
+		"non-numeric id":     `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:abc"],"impressions":1}]}`,
+		"duplicate creative": `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"]},{"pivotValues":["urn:li:sponsoredCreative:1"]}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := creativePerfServer(t, http.StatusOK, body)
+			_, err := creativePerfClient(srv.URL).CampaignCreativePerformance(context.Background(), "512345678", "777", 7)
+			if !errors.Is(err, ErrCreativePerformanceUntrusted) {
+				t.Fatalf("err = %v, want ErrCreativePerformanceUntrusted", err)
+			}
+		})
+	}
+	for name, body := range map[string]string{
+		"no elements": `{}`,
+		"no pivot":    `{"elements":[{"impressions":1}]}`,
+		"not json":    `<html>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := creativePerfServer(t, http.StatusOK, body)
+			if _, err := creativePerfClient(srv.URL).CampaignCreativePerformance(context.Background(), "512345678", "777", 7); err == nil {
+				t.Fatal("want an error")
+			}
+		})
+	}
+}
+
+// Ids are validated before anything is sent; an upstream error carries no body text.
+func TestCampaignCreativePerformance_ValidationAndUpstreamError(t *testing.T) {
+	srv, urls := creativePerfServer(t, http.StatusInternalServerError, `{"message":"secret upstream text"}`)
+	c := creativePerfClient(srv.URL)
+	for _, tc := range []struct{ account, campaign string }{{"abc", "777"}, {"512345678", "07"}, {"512345678", ""}} {
+		if _, err := c.CampaignCreativePerformance(context.Background(), tc.account, tc.campaign, 7); err == nil {
+			t.Errorf("account %q campaign %q: want a validation error", tc.account, tc.campaign)
+		}
+	}
+	if _, err := c.CampaignCreativePerformance(context.Background(), "512345678", "777", 0); err == nil {
+		t.Error("days 0: want an error")
+	}
+	if n := len(urls()); n != 0 {
+		t.Fatalf("requests before validation passed = %d, want 0", n)
+	}
+	_, err := c.CampaignCreativePerformance(context.Background(), "512345678", "777", 7)
+	var ae *apiError
+	if !errors.As(err, &ae) || ae.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("err = %v, want an apiError 500", err)
+	}
+	if strings.Contains(err.Error(), "secret upstream text") {
+		t.Errorf("error %q quotes the upstream body", err)
+	}
+}

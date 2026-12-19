@@ -31,7 +31,7 @@ func UsageCommands() []string {
 		"lfx-v2-campaign-service-audiences (create-audience|get-audience|list-audiences|update-audience|build-audience)",
 		"lfx-v2-campaign-service-audience-builder (get-audience-builder-capabilities|list-audience-upcoming-events|discover-audience-lists|search-audience-lists|get-audience-suppression-lists|get-audience-last-sent|get-audience-newsletter-brands|get-audience-brand-newsletters|get-existing-audience-master-lists|preview-audience-count|describe-audience-lists|compose-audience-master|attach-existing-audience|run-audience-qa|interpret-custom-audience|preview-custom-audience|create-custom-audience)",
 		"lfx-v2-campaign-service-svc (readyz|livez)",
-		"lfx-v2-campaign-service-briefs (create-brief|find-brief|get-brief|update-brief|approve-brief|delete-brief|fetch-event-url|upload-creative-asset|list-creative-assets|get-creative-asset|get-asset-plan|delete-creative-asset|create-campaigns|create-send-workflow|adopt-campaign|get-campaign|get-campaign-metrics|get-campaign-settings|get-brief-metrics|generate-email-copy|update-campaign|toggle-campaign-status|update-campaign-budget|update-campaign-bid|update-campaign-targeting|get-campaign-targeting|update-campaign-schedule|apply-keyword-actions|add-negative-keywords|get-keyword-targeting|get-campaign-ad-strength|remove-keyword-targeting|add-keyword-targeting|list-meta-ad-sets|list-meta-ads|toggle-meta-ad-set-status|toggle-meta-ad-status|list-reddit-campaign-entities|toggle-reddit-ad-group-status|toggle-reddit-ad-status|delete-campaign|abandon-campaign|get-job|start-email-wizard-plan|plan-email-wizard|generate-wizard-content|update-wizard-sections|clone-wizard-email|set-wizard-send-list|chat-wizard-turn|get-wizard-session|get-email-configuration|resolve-email-configuration|validate-email-configuration|approve-email-configuration|stage-email-configuration)",
+		"lfx-v2-campaign-service-briefs (create-brief|find-brief|get-brief|update-brief|approve-brief|delete-brief|fetch-event-url|upload-creative-asset|list-creative-assets|get-creative-asset|get-asset-plan|delete-creative-asset|create-campaigns|create-send-workflow|adopt-campaign|get-campaign|get-campaign-metrics|get-campaign-settings|get-brief-metrics|generate-email-copy|update-campaign|toggle-campaign-status|update-campaign-budget|update-campaign-bid|update-campaign-targeting|get-campaign-targeting|update-campaign-schedule|apply-keyword-actions|add-negative-keywords|get-keyword-targeting|get-campaign-ad-strength|remove-keyword-targeting|add-keyword-targeting|list-meta-ad-sets|list-meta-ads|toggle-meta-ad-set-status|toggle-meta-ad-status|list-reddit-campaign-entities|toggle-reddit-ad-group-status|toggle-reddit-ad-status|delete-campaign|abandon-campaign|get-job|start-email-wizard-plan|plan-email-wizard|generate-wizard-content|update-wizard-sections|clone-wizard-email|set-wizard-send-list|chat-wizard-turn|get-wizard-session|get-email-configuration|resolve-email-configuration|validate-email-configuration|approve-email-configuration|stage-email-configuration|get-campaign-creative-performance)",
 		"lfx-v2-campaign-service-signed-assets get-signed-creative-asset",
 		"lfx-v2-campaign-service-connections (create-google-ads|get-google-ads|update-google-ads|delete-google-ads|test-google-ads|set-credential-google-ads|create-linkedin-ads|get-linkedin-ads|update-linkedin-ads|delete-linkedin-ads|test-linkedin-ads|set-credential-linkedin-ads|create-meta-ads|get-meta-ads|update-meta-ads|delete-meta-ads|test-meta-ads|set-credential-meta-ads|create-reddit-ads|get-reddit-ads|update-reddit-ads|delete-reddit-ads|test-reddit-ads|set-credential-reddit-ads|create-twitter-ads|get-twitter-ads|update-twitter-ads|delete-twitter-ads|test-twitter-ads|set-credential-twitter-ads|create-microsoft-ads|get-microsoft-ads|update-microsoft-ads|delete-microsoft-ads|test-microsoft-ads|set-credential-microsoft-ads|create-hubspot|get-hubspot|update-hubspot|delete-hubspot|test-hubspot|set-credential-hubspot|list-google-ads-accounts|get-google-ads-keywords|get-google-ads-audience|suggest-google-ads-geo-targets|list-google-ads-user-lists|list-google-ads-conversion-actions|list-google-ads-shared-negative-keyword-lists|list-google-ads-audiences|list-meta-custom-audiences|search-meta-targeting-options|list-meta-lead-forms|list-meta-publisher-block-lists|list-meta-pixels|list-reddit-ads-custom-audiences|list-reddit-ads-pixels|search-reddit-ads-targeting|list-twitter-ads-custom-audiences|list-microsoft-ads-remarketing-lists|list-microsoft-ads-conversion-goals|get-meta-ads-audience|get-twitter-ads-audience|get-linkedin-ads-audience|list-linkedin-ads-audiences|list-linkedin-ads-conversions|list-linkedin-ads-lead-forms|list-linkedin-ads-adoptable-campaigns|get-linkedin-ads-create-account|search-linkedin-ads-targeting-entities|get-microsoft-ads-keywords|get-microsoft-ads-audience|get-reddit-ads-audience|get-reddit-ads-keywords|resolve-google-ads-campaign|resolve-microsoft-ads-campaign|resolve-meta-ads-campaign|resolve-reddit-ads-campaign|resolve-twitter-ads-campaign|resolve-linkedin-ads-campaign|list-meta-ads-accounts|list-linkedin-ads-accounts|list-microsoft-ads-accounts|list-twitter-ads-accounts|list-reddit-ads-accounts|list-hubspot-emails|search-hubspot-campaigns|create-hubspot-campaign|upload-hubspot-image|monitor-google-ads-account|monitor-linkedin-ads-account|monitor-meta-ads-account|monitor-reddit-ads-account|monitor-microsoft-ads-account|monitor-twitter-ads-account|monitor-hubspot-account)",
 	}
@@ -584,6 +584,13 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsStageEmailConfigurationProjectIDFlag   = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsStageEmailConfigurationBriefIDFlag     = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsStageEmailConfigurationBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags           = flag.NewFlagSet("get-campaign-creative-performance", flag.ExitOnError)
+		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefIDFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignIDFlag  = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDaysFlag        = lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.String("days", "30", "")
+		lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerTokenFlag = new(cliStringFlag)
 
 		lfxV2CampaignServiceSignedAssetsFlags = flag.NewFlagSet("lfx-v2-campaign-service-signed-assets", flag.ContinueOnError)
 
@@ -1393,6 +1400,10 @@ func ParseEndpoint(
 	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationProjectIDFlag, "project-id", "Canonical LFX project slug (NOT a UUID) that scopes the resource")
 	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Var(lfxV2CampaignServiceBriefsStageEmailConfigurationBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefIDFlag, "brief-id", "Brief UUID")
+	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignIDFlag, "campaign-id", "Campaign UUID")
+	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetProjectIDFlag, "project-id", "Project slug or UUID the asset belongs to")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetAssetIDFlag, "asset-id", "Creative asset UUID")
@@ -1767,6 +1778,7 @@ func ParseEndpoint(
 	lfxV2CampaignServiceBriefsValidateEmailConfigurationFlags.Usage = lfxV2CampaignServiceBriefsValidateEmailConfigurationUsage
 	lfxV2CampaignServiceBriefsApproveEmailConfigurationFlags.Usage = lfxV2CampaignServiceBriefsApproveEmailConfigurationUsage
 	lfxV2CampaignServiceBriefsStageEmailConfigurationFlags.Usage = lfxV2CampaignServiceBriefsStageEmailConfigurationUsage
+	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Usage = lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceUsage
 
 	lfxV2CampaignServiceSignedAssetsFlags.Usage = lfxV2CampaignServiceSignedAssetsUsage
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Usage = lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetUsage
@@ -2164,6 +2176,9 @@ func ParseEndpoint(
 
 			case "stage-email-configuration":
 				epf = lfxV2CampaignServiceBriefsStageEmailConfigurationFlags
+
+			case "get-campaign-creative-performance":
+				epf = lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags
 
 			}
 
@@ -2739,6 +2754,9 @@ func ParseEndpoint(
 			case "stage-email-configuration":
 				endpoint = c.StageEmailConfiguration()
 				data, err = lfxv2campaignservicebriefsc.BuildStageEmailConfigurationPayload(lfxV2CampaignServiceBriefsStageEmailConfigurationBodyFlag.value, lfxV2CampaignServiceBriefsStageEmailConfigurationProjectIDFlag.value, lfxV2CampaignServiceBriefsStageEmailConfigurationBriefIDFlag.value, lfxV2CampaignServiceBriefsStageEmailConfigurationBearerTokenFlag.value)
+			case "get-campaign-creative-performance":
+				endpoint = c.GetCampaignCreativePerformance()
+				data, err = lfxv2campaignservicebriefsc.BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignIDFlag.value, *lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDaysFlag, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerTokenFlag.value)
 			}
 		case "lfx-v2-campaign-service-signed-assets":
 			c := lfxv2campaignservicesignedassetsc.NewClient(scheme, host, doer, enc, dec, restore)
@@ -3696,6 +3714,7 @@ func lfxV2CampaignServiceBriefsUsage() {
 	fmt.Fprintln(os.Stderr, `    validate-email-configuration: Check a brief's email configuration without writing HubSpot: open questions, the brief's approval, the template and every list readable, no list both sent to and suppressed, the mandatory suppressions current, and the same pre-create checks staging runs. Also returns the recipient count and an advisory audience QA. Passing moves it to validated.`)
 	fmt.Fprintln(os.Stderr, `    approve-email-configuration: Approve the validated configuration at exactly config_version. The approver is the caller's token, never a payload field. 409 when the configuration is not validated or has moved on, the brief is not approved, or the brief's details changed since resolve.`)
 	fmt.Fprintln(os.Stderr, `    stage-email-configuration: Stage the approved configuration as a HubSpot DRAFT: record the audience (creating the standing suppression and registrants lists when needed), then clone the template and apply the sender, subject, copy, footer and lists. Never sends and never schedules: the schedule is recorded only, and a human sends in HubSpot. 409 unless approved at config_version.`)
+	fmt.Fprintln(os.Stderr, `    get-campaign-creative-performance: Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads and lead form opens, over the same trailing `+"`"+`days`+"`"+` window as the account monitor (UTC days, today included), live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor's own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative or one twice, a next page, or 15,000 elements).`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s lfx-v2-campaign-service-briefs COMMAND --help\n", os.Args[0])
@@ -5128,6 +5147,32 @@ func lfxV2CampaignServiceBriefsStageEmailConfigurationUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs stage-email-configuration --body '{\n      \"config_version\": 889319542101893599\n   }' --project-id \"cncf\" --brief-id \"f68922d7-c741-411d-a81f-01f4b40484f9\" --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-briefs get-campaign-creative-performance", os.Args[0])
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -brief-id STRING")
+	fmt.Fprint(os.Stderr, " -campaign-id STRING")
+	fmt.Fprint(os.Stderr, " -days INT")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads and lead form opens, over the same trailing `+"`"+`days`+"`"+` window as the account monitor (UTC days, today included), live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor's own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative or one twice, a next page, or 15,000 elements).`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
+	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
+	fmt.Fprintln(os.Stderr, `    -days INT: `)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs get-campaign-creative-performance --project-id \"cncf\" --brief-id \"ddfe1f57-30d8-4a45-93c8-e180bc9a9f13\" --campaign-id \"bb4540a2-7b6b-461f-9587-376d2b260b92\" --days 30 --bearer-token \"eyJhbGci...\"")
 }
 
 // lfxV2CampaignServiceSignedAssetsUsage displays the usage of the

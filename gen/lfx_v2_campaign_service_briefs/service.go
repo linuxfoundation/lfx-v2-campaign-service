@@ -1492,6 +1492,22 @@ type Service interface {
 	// Never sends and never schedules: the schedule is recorded only, and a human
 	// sends in HubSpot. 409 unless approved at config_version.
 	StageEmailConfiguration(context.Context, *StageEmailConfigurationPayload) (res *EmailConfigStaged, err error)
+	// Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions,
+	// clicks, CTR, spend, conversions, leads and lead form opens, over the same
+	// trailing `days` window as the account monitor (UTC days, today included),
+	// live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request
+	// filtered by this campaign and its ad account, projecting the account
+	// monitor's own metrics. A pure read: nothing is persisted and nothing but the
+	// read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a
+	// campaign on any other platform is **400**. **409** when the campaign is not
+	// provisioned, does not record the ad account it was created under, belongs to
+	// another ad account than the connection, or the connection has no ad account
+	// selected or is not usable. **404** when the project has no connection for
+	// the channel. **500** when the LF system connection is missing or unusable or
+	// credentials cannot be decrypted. **503** when LinkedIn could not be read or
+	// its answer could not be trusted (a repeated key, an element naming no
+	// creative or one twice, a next page, or 15,000 elements).
+	GetCampaignCreativePerformance(context.Context, *GetCampaignCreativePerformancePayload) (res *CampaignCreativePerformance, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1514,7 +1530,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [56]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
+var MethodNames = [57]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2808,6 +2824,35 @@ type CampaignCreateInput struct {
 	ExpectedSlotVersions map[string]int
 }
 
+// CampaignCreativePerformance is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// method.
+type CampaignCreativePerformance struct {
+	// This service's campaign id
+	CampaignID string
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
+	// account. ABSENT when it could not be read; a failed currency read never
+	// fails the creatives.
+	Currency *string
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt string
+	// Every creative LinkedIn reported activity for in the window, by spend then
+	// impressions (both descending), then creative id. A creative that did not
+	// deliver in the window is ABSENT (LinkedIn omits it), so match rows to the
+	// campaign's creatives by creative_id and read a missing one as no delivery.
+	Creatives []*CreativePerformanceRow
+}
+
 // CampaignMetrics is the result type of the lfx-v2-campaign-service-briefs
 // service get-campaign-metrics method.
 type CampaignMetrics struct {
@@ -3258,6 +3303,32 @@ type CreativeAssetPlan struct {
 	// this plan not using" — with no gaps reported, what is listed here is surplus
 	// rather than unusable.
 	Unused []string
+}
+
+type CreativePerformanceRow struct {
+	// LinkedIn's numeric creative id, the tail of urn:li:sponsoredCreative:<id> —
+	// the id the account monitor's creative_review.creatives name.
+	CreativeID string
+	// Impressions over the window
+	Impressions int64
+	// Clicks over the window (LinkedIn's chargeable clicks)
+	Clicks int64
+	// Click-through rate in percent (clicks / impressions × 100), the account
+	// monitor rows' unit; 0 when impressions is 0
+	Ctr float64
+	// Spend over the window in the ad account's own currency (LinkedIn's
+	// costInLocalCurrency, named by `currency`), the account monitor's unit.
+	// ABSENT when LinkedIn's value would not parse: not measured, never 0.
+	Spend *float64
+	// LinkedIn's externalWebsiteConversions over the window. ABSENT when LinkedIn
+	// did not report it: not measured, never 0.
+	Conversions *int64
+	// Lead gen form submissions (oneClickLeads). ABSENT when LinkedIn did not
+	// report it.
+	Leads *int64
+	// Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not
+	// report it.
+	LeadFormOpens *int64
 }
 
 type CreativeSlotAssignment struct {
@@ -3799,6 +3870,22 @@ type GetCampaignAdStrengthPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
+}
+
+// GetCampaignCreativePerformancePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-creative-performance
+// method.
+type GetCampaignCreativePerformancePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read, the account monitor's `days`; defaults to 30.
+	Days int
 }
 
 // GetCampaignMetricsPayload is the payload type of the
