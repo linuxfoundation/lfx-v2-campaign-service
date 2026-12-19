@@ -5182,6 +5182,22 @@ table pinning that every settled outcome releases at once). X's
 deletes one criterion at a time with per-item outcomes, re-listing the targeting before each DELETE so a concurrent removal cannot combine with it to empty the line item (`WOULD_EMPTY`). See
 [Keyword Targeting on Reddit and X](../architecture/keyword-targeting-reddit-x.md).
 
+## Reddit positive keyword add (`reddit_keyword_add.go`, #891)
+
+`RedditDispatcher.AddKeywordTargeting` implements `service.KeywordTargetingAdder` for Reddit, next
+to X's `twitter_keyword_add.go`. Guards, all before the write: `REDDIT_KEYWORD_ADD_ENABLED` and
+`REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` both exactly `"true"`; X's batch rules
+(`twitter.NormalizeKeywordAdditions`); a campaign whose one recorded ad group is the subreddit one
+is `ErrNoKeywordAdGroup` before any request; `redditTargetingAdGroup` picks the keyword ad group of
+a split create; provenance, the account match, the per-ad-group lock and the owned read are the
+removal's; a read with no keyword is `ErrNoKeywordAdGroup` too (nothing creates an ad group). A
+keyword already targeted, ignoring case and repeated whitespace, is `ALREADY_PRESENT`; when nothing
+is left no PATCH is sent. The 1,000-element cap is `ErrKeywordTargetingLimit`. The write's outcome
+lands on every new keyword: a refusal is `FAILED`/`REJECTED`, an unconfirmed write `UNCONFIRMED`
+(an error when every keyword rode on it). A confirming re-read must show exactly the list written
+and an unchanged fingerprint of the other members, else `UNCONFIRMED`. Logs carry ids and outcomes
+only, never keywords or the client's error text. Pinned by `reddit_keyword_add_test.go`.
+
 ## Reddit, X and Microsoft negative-keyword adapters (LFXV2-2665)
 
 Four dispatchers implement `service.NegativeKeywordAdder` (`add-negative-keywords`): Google Ads

@@ -380,6 +380,16 @@ app:
     REDDIT_KEYWORD_TARGETING_WRITES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the positive keyword add on an existing Reddit
+    # campaign (#891): POST .../keyword-targeting/additions appends keywords to
+    # the campaign's keyword ad group with the whole-targeting write above, so
+    # REDDIT_KEYWORD_TARGETING_WRITES_ENABLED must be "true" too. A separate gate
+    # because an add WIDENS delivery on a live paid campaign and no live add has
+    # run yet. While off, the endpoint answers 400 for Reddit campaigns before
+    # Reddit is contacted. Any value other than "true" is treated as off.
+    REDDIT_KEYWORD_ADD_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.conversionEvent (#549): the
     # pixel event (SIGN_UP, LEAD, PURCHASE, ...) a conversions campaign
     # optimizes toward, sent as the campaign's and ad group's

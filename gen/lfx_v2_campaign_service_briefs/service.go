@@ -988,9 +988,20 @@ type Service interface {
 	// 12) — the counterpart of remove-keyword-targeting. Each keyword becomes one
 	// BROAD_KEYWORD targeting criterion (operator_type EQ) on the ONE line item
 	// this service created for the campaign, the criterion an X create sends for
-	// twitterConfig.keywords. Any platform but X is **400** (Reddit's positive add
-	// is not built). A MUTATION on a live paid campaign that can WIDEN delivery,
-	// guarded like the removal, all before X is mutated: the batch, the campaign's
+	// twitterConfig.keywords. REDDIT (#891): the keywords are appended to the
+	// `keywords` of the campaign's KEYWORD ad group (the keyword ad group of a
+	// create that split subreddits and keywords, or its one ad group when that one
+	// targets keywords), with the removal's whole-targeting write: the ad group's
+	// lock, a read that must report THIS campaign, ONE PATCH sent once (never
+	// retried on a 429) and a confirming re-read; keywords it already targets
+	// (ignoring case and repeated whitespace) are ALREADY_PRESENT and not sent,
+	// the rest share the PATCH's outcome, and no result carries a criterion_id. A
+	// campaign with no keyword-targeted ad group is **409** — none is created;
+	// over Reddit's 1000 keywords on the ad group is **409**. OFF until
+	// REDDIT_KEYWORD_ADD_ENABLED and REDDIT_KEYWORD_TARGETING_WRITES_ENABLED are
+	// both "true". Any other platform is **400**. The rest of this description is
+	// X's. A MUTATION on a live paid campaign that can WIDEN delivery, guarded
+	// like the removal, all before X is mutated: the batch, the campaign's
 	// provisioning, its recorded ad account (a row that records none is refused,
 	// never assumed) and the account's match with the project's connection; then
 	// the line item is read and must report THIS campaign, and its targeting
@@ -1341,8 +1352,8 @@ type AddKeywordTargetingPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
-	// The keywords to add, as broad keywords: 1-80 characters each after trimming,
-	// no control character.
+	// The keywords to add (broad keywords on X): 1-80 characters each after
+	// trimming, no control character.
 	Keywords []string
 }
 
@@ -3753,15 +3764,17 @@ type KeywordTargetingAdditionResult struct {
 	Keyword string
 	// The X targeting criterion that holds the keyword: the one this request
 	// created (APPLIED), or the one the line item already had (ALREADY_PRESENT).
-	// Absent for FAILED and UNCONFIRMED.
+	// Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose
+	// keywords have no id.
 	CriterionID *string
-	// APPLIED — added by this request; ALREADY_PRESENT — the line item already
-	// targets it as a broad keyword, so nothing was sent; FAILED — definitely not
-	// added (see error_code); UNCONFIRMED — may have been added, read the keyword
-	// targeting again before retrying.
+	// APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a
+	// broad keyword) or ad group (Reddit) already targets it, so nothing was sent;
+	// FAILED — definitely not added (see error_code); UNCONFIRMED — may have been
+	// added, read the keyword targeting again before retrying.
 	Outcome string
 	// Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent)
-	// or REJECTED (X refused it). X's own text is never returned.
+	// or REJECTED (the platform refused it). The platform's own text is never
+	// returned.
 	ErrorCode *string
 }
 
@@ -3772,7 +3785,8 @@ type KeywordTargetingAdditions struct {
 	CampaignID string
 	// Exactly one entry per DISTINCT requested keyword after normalization
 	// (trimmed; a case-insensitive repeat is dropped, first spelling kept), in
-	// request order. One POST per keyword sent, each with its own outcome.
+	// request order. On X one POST per keyword sent, each with its own outcome; on
+	// Reddit one PATCH carries every new keyword, which share its outcome.
 	Results []*KeywordTargetingAdditionResult
 	// How many requested keywords the line item now targets: results whose outcome
 	// is APPLIED or ALREADY_PRESENT.

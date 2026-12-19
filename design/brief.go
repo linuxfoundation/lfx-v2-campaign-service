@@ -2225,19 +2225,19 @@ var KeywordTargetingRemovals = Type("keyword-targeting-removals", func() {
 	})
 })
 
-// KeywordTargetingAdditionResult is one positive keyword add's outcome (#564 gap 12, X).
+// KeywordTargetingAdditionResult is one positive keyword add's outcome (#564 gap 12 X, #891 Reddit).
 var KeywordTargetingAdditionResult = Type("keyword-targeting-addition-result", func() {
 	Attribute("keyword", String, "The keyword this result answers, as normalized: trimmed, first spelling of a case-insensitive duplicate kept.", func() { Example("kubernetes") })
-	Attribute("criterion_id", String, "The X targeting criterion that holds the keyword: the one this request created (APPLIED), or the one the line item already had (ALREADY_PRESENT). Absent for FAILED and UNCONFIRMED.", func() { Example("2kzxf") })
-	Attribute("outcome", String, "APPLIED — added by this request; ALREADY_PRESENT — the line item already targets it as a broad keyword, so nothing was sent; FAILED — definitely not added (see error_code); UNCONFIRMED — may have been added, read the keyword targeting again before retrying.", negativeKeywordOutcomeEnum)
-	Attribute("error_code", String, "Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent) or REJECTED (X refused it). X's own text is never returned.", func() { Example("NOT_SENT") })
+	Attribute("criterion_id", String, "The X targeting criterion that holds the keyword: the one this request created (APPLIED), or the one the line item already had (ALREADY_PRESENT). Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose keywords have no id.", func() { Example("2kzxf") })
+	Attribute("outcome", String, "APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a broad keyword) or ad group (Reddit) already targets it, so nothing was sent; FAILED — definitely not added (see error_code); UNCONFIRMED — may have been added, read the keyword targeting again before retrying.", negativeKeywordOutcomeEnum)
+	Attribute("error_code", String, "Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent) or REJECTED (the platform refused it). The platform's own text is never returned.", func() { Example("NOT_SENT") })
 	Required("keyword", "outcome")
 })
 
 // KeywordTargetingAdditions is the outcome of an add-keyword-targeting request.
 var KeywordTargetingAdditions = Type("keyword-targeting-additions", func() {
 	Attribute("campaign_id", String, "The campaign whose targeting was changed", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
-	Attribute("results", ArrayOf(KeywordTargetingAdditionResult), "Exactly one entry per DISTINCT requested keyword after normalization (trimmed; a case-insensitive repeat is dropped, first spelling kept), in request order. One POST per keyword sent, each with its own outcome.")
+	Attribute("results", ArrayOf(KeywordTargetingAdditionResult), "Exactly one entry per DISTINCT requested keyword after normalization (trimmed; a case-insensitive repeat is dropped, first spelling kept), in request order. On X one POST per keyword sent, each with its own outcome; on Reddit one PATCH carries every new keyword, which share its outcome.")
 	Attribute("applied_count", Int, "How many requested keywords the line item now targets: results whose outcome is APPLIED or ALREADY_PRESENT.", func() { Example(2) })
 	Required("campaign_id", "results", "applied_count")
 	// A type-level example, for the reason NegativeKeywords has one: two results, both now
@@ -4212,7 +4212,15 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Description("Add POSITIVE keywords to the keyword TARGETING of an X campaign (#564 gap 12) — the counterpart of " +
 			"remove-keyword-targeting. Each keyword becomes one BROAD_KEYWORD targeting criterion (operator_type EQ) on the ONE " +
 			"line item this service created for the campaign, the criterion an X create sends for twitterConfig.keywords. " +
-			"Any platform but X is **400** (Reddit's positive add is not built). " +
+			"REDDIT (#891): the keywords are appended to the `keywords` of the campaign's KEYWORD ad group (the keyword ad group " +
+			"of a create that split subreddits and keywords, or its one ad group when that one targets keywords), with the " +
+			"removal's whole-targeting write: the ad group's lock, a read that must report THIS campaign, ONE PATCH sent once " +
+			"(never retried on a 429) and a confirming re-read; keywords it already targets (ignoring case and repeated " +
+			"whitespace) are ALREADY_PRESENT and not sent, the rest share the PATCH's outcome, and no result carries a " +
+			"criterion_id. A campaign with no keyword-targeted ad group is **409** — none is created; over Reddit's " +
+			"1000 keywords on the ad group is **409**. OFF until REDDIT_KEYWORD_ADD_ENABLED and " +
+			"REDDIT_KEYWORD_TARGETING_WRITES_ENABLED are both \"true\". Any other platform is **400**. The rest of this " +
+			"description is X's. " +
 			"A MUTATION on a live paid campaign that can WIDEN delivery, guarded like the removal, all before X is mutated: the " +
 			"batch, the campaign's provisioning, its recorded ad account (a row that records none is refused, never assumed) " +
 			"and the account's match with the project's connection; then the line item is read and must report THIS campaign, " +
@@ -4245,7 +4253,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("keywords", ArrayOf(String, func() {
 				MinLength(1)
 				MaxLength(200)
-			}), "The keywords to add, as broad keywords: 1-80 characters each after trimming, no control character.", func() {
+			}), "The keywords to add (broad keywords on X): 1-80 characters each after trimming, no control character.", func() {
 				MinLength(1)
 				MaxLength(20)
 				Example([]string{"kubernetes", "cloud native"})

@@ -501,6 +501,16 @@ openssl rand -base64 32
   (role gating is the removal's: `campaign_manager`); it keeps a write no live
   call has made off the shared ad account. The chart sets it to `"false"`
   (`app.environment.TWITTER_KEYWORD_ADD_ENABLED.value`).
+- `REDDIT_KEYWORD_ADD_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to the positive keyword add on an existing Reddit campaign (#891):
+  `POST .../campaigns/{campaign_id}/keyword-targeting/additions`
+  (`add-keyword-targeting`) appends the keywords to the `keywords` of the
+  campaign's keyword ad group, with the whole-targeting write
+  `REDDIT_KEYWORD_TARGETING_WRITES_ENABLED` gates, which must be `true` as
+  well. Only the exact value `true` enables it; otherwise the endpoint answers
+  400 before Reddit is contacted. A campaign with no keyword ad group
+  (subreddits only) is refused with a 409; none is created. The chart sets it
+  to `"false"` (`app.environment.REDDIT_KEYWORD_ADD_ENABLED.value`).
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Reddit metrics read (#857): for a
   campaign this service created with the conversions objective, the report
