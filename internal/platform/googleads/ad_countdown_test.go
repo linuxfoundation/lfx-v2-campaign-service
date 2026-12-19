@@ -91,6 +91,11 @@ func TestApplyHeadlineCountdown(t *testing.T) {
 	if err := applyHeadlineCountdown(&full, "In {COUNTDOWN(2027-03-10 00:00:00,5)}"); err == nil || !strings.Contains(err.Error(), "does not fit") {
 		t.Errorf("err = %v, want the full-ad refusal", err)
 	}
+	// Every headline position pinned: Google serves only pinned lines there, so the countdown never shows.
+	pinned := adPlan{headlines: []string{"A", "B", "C", "D"}, headlinePins: []string{"HEADLINE_1", "HEADLINE_2", "HEADLINE_3", ""}}
+	if err := applyHeadlineCountdown(&pinned, "In {COUNTDOWN(2027-03-10 00:00:00,5)}"); err == nil || !strings.Contains(err.Error(), "would never show") {
+		t.Errorf("err = %v, want the every-position-pinned refusal", err)
+	}
 	untouched := adPlan{headlines: []string{"A"}}
 	if err := applyHeadlineCountdown(&untouched, ""); err != nil || len(untouched.headlines) != 1 || untouched.headlinePins != nil {
 		t.Errorf("no countdown changed the ad: %+v, %v", untouched, err)
@@ -192,6 +197,27 @@ func TestCreateDemandGenCampaign_RefusesCountdown(t *testing.T) {
 	_, err := newParityClient(t, s).CreateDemandGenCampaign(context.Background(), in)
 	if err == nil || !strings.Contains(err.Error(), "countdown headline is not supported") {
 		t.Fatalf("err = %v, want the off-Search refusal", err)
+	}
+	if paths, _, _ := s.snapshot(); len(paths) != 0 {
+		t.Errorf("requests sent before the refusal: %v", paths)
+	}
+}
+
+// An AdSpec whose pins fill every headline position is refused before any request.
+func TestCreateCampaign_CountdownWithEveryPositionPinnedRefusedBeforeAnyRequest(t *testing.T) {
+	s := &parityServer{}
+	in := sampleInput()
+	in.HeadlineCountdown = &HeadlineCountdown{EventStartDate: "2026-11-10"}
+	in.AdGroups = []AdGroupSpec{{
+		Name: "Training",
+		Ads: []AdSpec{{
+			Headlines:    []string{"Train with us", "Hands-on labs", "Certify"},
+			HeadlinePins: []TextPin{{Text: "Train with us", PinnedField: "HEADLINE_1"}, {Text: "Hands-on labs", PinnedField: "HEADLINE_2"}, {Text: "Certify", PinnedField: "HEADLINE_3"}},
+		}},
+	}}
+	_, err := newParityClient(t, s).CreateCampaign(context.Background(), in)
+	if err == nil || !strings.Contains(err.Error(), "would never show") {
+		t.Fatalf("err = %v, want the every-position-pinned refusal", err)
 	}
 	if paths, _, _ := s.snapshot(); len(paths) != 0 {
 		t.Errorf("requests sent before the refusal: %v", paths)

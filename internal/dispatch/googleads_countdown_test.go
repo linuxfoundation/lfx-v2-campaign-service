@@ -33,7 +33,7 @@ func TestGoogleAds_CountdownGate(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			setGateEnv(t, constants.EnvGoogleAdsCountdownEnabled, tc.env)
-			opts, cap := servingServers(t)
+			opts, cap := targetingServers(t)
 			d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
 			camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, json.RawMessage(tc.cfg))
 			if err == nil || !strings.Contains(err.Error(), "headlineCountdown is disabled on this deployment") {
@@ -48,8 +48,8 @@ func TestGoogleAds_CountdownGate(t *testing.T) {
 			}
 			cap.mu.Lock()
 			defer cap.mu.Unlock()
-			if len(cap.adGroupAd) != 0 {
-				t.Error("the refusal must happen before any request")
+			if cap.sawBudget || len(cap.campaigns) != 0 {
+				t.Error("the refusal must happen before any request, the budget included")
 			}
 		})
 	}

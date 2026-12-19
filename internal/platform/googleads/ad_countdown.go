@@ -5,6 +5,7 @@ package googleads
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -124,10 +125,17 @@ func resolveHeadlineCountdown(c *HeadlineCountdown, today time.Time) (string, er
 // are resolved, so it is never pinned and never counts toward filling a pinned position. That is
 // Google's rule: "add at least three headlines without a countdown" so the ad keeps serving once
 // the date passes and the countdown line drops out. composeAdCopy already gives every ad three
-// such headlines. "" leaves the ad unchanged.
+// such headlines. An ad whose pins fill every headline position is refused: Google serves only
+// pinned lines in a pinned position, so the unpinned countdown could never show. "" leaves the ad
+// unchanged.
 func applyHeadlineCountdown(ad *adPlan, headline string) error {
 	if headline == "" {
 		return nil
+	}
+	// Google serves only pinned lines in a pinned position, so with every headline position pinned an
+	// unpinned line never shows: the countdown would be sent and never seen.
+	if pinsCoverEveryHeadlinePosition(ad.headlinePins) {
+		return fmt.Errorf("google-ads: the ad pins a headline to each of %s, so an unpinned countdown headline would never show; unpin a position or turn the countdown off", strings.Join(headlinePinFields, ", "))
 	}
 	if len(ad.headlines) >= maxHeadlines {
 		return fmt.Errorf("google-ads: the ad already has %d headlines, Google's limit, so the countdown headline does not fit; remove a headline or turn the countdown off", len(ad.headlines))
@@ -138,4 +146,15 @@ func applyHeadlineCountdown(ad *adPlan, headline string) error {
 	}
 	ad.copyNotes = append(ad.copyNotes, fmt.Sprintf("added countdown headline %q", headline))
 	return nil
+}
+
+// pinsCoverEveryHeadlinePosition reports whether pins, parallel to an ad's headlines, name each of
+// HEADLINE_1..3 at least once.
+func pinsCoverEveryHeadlinePosition(pins []string) bool {
+	for _, f := range headlinePinFields {
+		if !slices.Contains(pins, f) {
+			return false
+		}
+	}
+	return true
 }

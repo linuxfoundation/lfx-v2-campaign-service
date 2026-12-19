@@ -2660,7 +2660,9 @@ headlineCountdown?:             — OPTIONAL headline counting down to the event
                                   characters. The line is ADDED, unpinned, to every responsive
                                   search ad of the create (campaign-level and each `adGroups[].ads[]`
                                   entry), so each ad keeps its own 3+ headlines without a countdown
-                                  (Google's rule); an ad already at 15 headlines is refused. Every
+                                  (Google's rule); an ad already at 15 headlines is refused, and so is
+                                  an ad whose pins fill HEADLINE_1..3 (Google serves only pinned lines
+                                  in a pinned position, so the countdown could never show). Every
                                   refusal is before anything is created. SEARCH ONLY. Refused
                                   outright, `{}` included, unless the deployment sets
                                   GOOGLE_ADS_COUNTDOWN_ENABLED to exactly "true".

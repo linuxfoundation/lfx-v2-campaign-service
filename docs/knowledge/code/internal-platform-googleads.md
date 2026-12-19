@@ -1322,7 +1322,9 @@ start date, `daysBefore` defaulting to Google's 5. Length follows Google's help 
 countdown renders as up to 8 characters, so the text around the `{COUNTDOWN}` marker plus 8 must
 fit `maxHeadlineWeight`; the tag's own characters do not count. Refused before the budget: a
 missing, malformed or not-future date, a marker not present exactly once, any other brace, over
-the limit, an ad already at 15 headlines, and any channel but Search. Google's two pages disagree
+the limit, an ad already at 15 headlines, an ad whose pins fill `HEADLINE_1..3` (Google serves
+only pinned lines in a pinned position, so the countdown could never show), and any channel but
+Search. Google's two pages disagree
 on which of COUNTDOWN and GLOBAL_COUNTDOWN uses the searcher's timezone, so the field is named by
 the tag (`Global`). Not yet run with `validateOnly`; the probe request is in the PR.
 
