@@ -22,7 +22,8 @@ const campaignDateTimeLayout = "2006-01-02 15:04:05"
 
 // ErrScheduleRefused marks a campaigns:mutate of the flight dates that Google DEFINITELY refused
 // as a bad request (a 400, not after a retried 429): nothing was changed. A 401, 403 or 404 is a
-// connection or permission fault, not a verdict on the dates, so it is not this. Its CampaignError codes (for example
+// connection or permission fault, and a 400 that is only CONCURRENT_MODIFICATION (its bounded
+// retries exhausted) is contention: neither is a verdict on the dates, so neither is this. Its CampaignError codes (for example
 // CANNOT_SET_DATE_TO_PAST, CANNOT_MODIFY_START_DATE_IF_ALREADY_STARTED) are not surfaced.
 var ErrScheduleRefused = errors.New("google ads refused the campaign flight dates")
 
@@ -139,13 +140,19 @@ func (c *Client) UpdateCampaignSchedule(ctx context.Context, campaignID, startDa
 		err = retriedUnconfirmed("campaign flight dates update", retries,
 			fmt.Errorf("google-ads campaign %s flight dates update failed: %w", id, err))
 		var ae *apiError
-		if !IsOutcomeUnconfirmed(err) && errors.As(err, &ae) && ae.StatusCode == http.StatusBadRequest {
+		if !IsOutcomeUnconfirmed(err) && errors.As(err, &ae) && ae.StatusCode == http.StatusBadRequest &&
+			!onlyConcurrentModification(ae.ErrorCodes) {
 			return fmt.Errorf("%w: %w", ErrScheduleRefused, err)
 		}
 		return err
 	}
 	// A nil return means Google APPLIED the dates — the caller records them — so a 2xx with no
 	// result, or one naming another resource, is unconfirmed, as for the budget mutate.
+	// A key declared twice (or twice under encoding/json's case fold) lets the acknowledgement
+	// name two resources while decoding as one; that contradiction is not a confirmation.
+	if hasDuplicateKeys(body) {
+		return &unconfirmedScheduleMutateError{err: fmt.Errorf("google-ads campaign %s flight dates update was acknowledged with a response that declares a key twice", id)}
+	}
 	rn, rid, err := firstResourceName(body)
 	if err != nil {
 		return &unconfirmedScheduleMutateError{err: fmt.Errorf("google-ads campaign %s flight dates update returned an unusable response: %w", id, err)}

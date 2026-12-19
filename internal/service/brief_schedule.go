@@ -173,7 +173,7 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 			append(logArgs, "error", werr)...)
 		*releaseNow = false
 		campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
-		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign end date change is unconfirmed — it may or may not have been applied (on Reddit, possibly to only some of the campaign and its ad groups); verify the end date in the ad platform's own manager before retrying"}
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign date change is unconfirmed — it may or may not have been applied (on Reddit, possibly to only some of the campaign and its ad groups); verify the end date, and the start date if one was sent, in the ad platform's own manager before retrying"}
 	default:
 		slog.WarnContext(ctx, "campaign end date change failed on the ad platform", append(logArgs, "error", werr)...)
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign end date could not be changed on the ad platform; the campaign was not modified"}

@@ -4107,10 +4107,15 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"zone (customer.time_zone), as at create; with start_date, also start_date_time (00:00:00 of it), allowed " +
 			"only while the campaign has not started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 " +
 			"while off). 400: the gate off, not a calendar date, an end before the start, an end or new start already " +
-			"past in the account's time zone, or Google's definite refusal. 409: REMOVED, already ended, a start change " +
-			"on a campaign that has started, Google omits the status or start, or an unknown account time zone. 503: " +
-			"the write unconfirmed (verify before retrying). Dates the campaign already has are recorded without a " +
-			"write. " +
+			"past in the account's time zone, or Google's definite 400 refusal. 409: the campaign is unprovisioned or " +
+			"still provisioning, does not record the customer it was created under, belongs to another customer than " +
+			"the connection now resolves to, or its stored id cannot address Google; the project's own connection has " +
+			"no account selected, a malformed stored account id or is otherwise not usable (an LF system connection " +
+			"fault is a 500 instead); REMOVED, already ended, a start change on a campaign that has started, Google " +
+			"omits the status, start or account time zone, or the time zone is unknown. 404: Google holds no such " +
+			"campaign, or the project has no connection for the channel. 503: Google could not be reached or the " +
+			"write is unconfirmed (verify both dates before retrying). Dates the campaign already has are recorded " +
+			"without a write. " +
 			"REDDIT (#903): end_time is moved on the campaign AND on every ad group the create recorded (both ad " +
 			"groups of a split create), as 00:00 UTC of end_date exactly as at create (so end_date itself is not " +
 			"served). Each write is a PATCH carrying end_time only; a later end is written to the campaign first, an " +

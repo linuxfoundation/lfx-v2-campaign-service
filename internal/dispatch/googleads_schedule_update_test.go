@@ -287,6 +287,17 @@ func TestGoogleAdsWriteSchedule_MutateOutcomes(t *testing.T) {
 			t.Fatalf("err = %v, end = %v; a permission fault must not blame the dates", err, c.EndDate)
 		}
 	})
+	t.Run("a 2xx declaring resourceName twice is unconfirmed", func(t *testing.T) {
+		f := liveFake()
+		f.mutateBody = `{"results":[{"resourceName":"customers/1234567890/campaigns/778","resourceName":"customers/1234567890/campaigns/777"}]}`
+		d, _ := gScheduleDispatcher(t, f)
+		c := gScheduleCampaign()
+		err := d.WriteSchedule(context.Background(), "proj", model.ProviderGoogleAds, c, model.ScheduleChange{EndDate: "2027-02-28"})
+		var u interface{ Unconfirmed() bool }
+		if !errors.As(err, &u) || !u.Unconfirmed() || c.EndDate != nil {
+			t.Fatalf("err = %v, end = %v", err, c.EndDate)
+		}
+	})
 	t.Run("a 2xx naming another campaign is unconfirmed", func(t *testing.T) {
 		f := liveFake()
 		f.mutateBody = `{"results":[{"resourceName":"customers/1234567890/campaigns/778"}]}`
@@ -308,5 +319,19 @@ func TestGoogleAdsWriteSchedule_ProvenanceRequired(t *testing.T) {
 	err := d.WriteSchedule(context.Background(), "proj", model.ProviderGoogleAds, c, model.ScheduleChange{EndDate: "2027-02-28"})
 	if !errors.Is(err, domain.ErrCampaignProvenanceUnknown) || len(mutates()) != 0 {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// A malformed stored customer id is a connection defect, not another account, and nothing is read.
+func TestGoogleAdsWriteSchedule_MalformedCustomerIDIsAConnectionDefect(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsScheduleUpdateEnabled, "true")
+	conn := activeGoogleAdsConn(goodGoogleAdsCreds)
+	conn.AccountID = "123-456-7890"
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: conn}, identityEncryptor{})
+	c := gScheduleCampaign()
+	c.Result = []byte(`{"customerId":"123-456-7890"}`)
+	err := d.WriteSchedule(context.Background(), "proj", model.ProviderGoogleAds, c, model.ScheduleChange{EndDate: "2027-02-28"})
+	if !errors.Is(err, domain.ErrConnectionNotUsable) || !errors.Is(err, domain.ErrProviderConfigInvalid) || errors.Is(err, domain.ErrCampaignAccountMismatch) {
+		t.Fatalf("err = %v, want a connection defect, not an account mismatch", err)
 	}
 }

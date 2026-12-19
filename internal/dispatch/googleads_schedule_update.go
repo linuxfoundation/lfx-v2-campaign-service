@@ -84,9 +84,19 @@ func (d *GoogleAdsDispatcher) WriteSchedule(ctx context.Context, projectID strin
 		}
 	}
 
-	client, err := d.resolveGoogleAdsClient(ctx, projectID, platform, campaign)
+	res, err := d.creds.resolveExisting(ctx, projectID, platform, created)
 	if err != nil {
 		return err
+	}
+	client, err := d.cachedGoogleAdsClient(projectID, platform, res)
+	if err != nil {
+		return err
+	}
+	// A stored id that is not digits only is a connection defect, not another account: classified
+	// as UpstreamGone classifies it, and scoped to the LF system row when the project fell back.
+	if verr := googleads.ValidateCustomerID(client.CustomerID()); verr != nil {
+		return res.systemScoped(fmt.Errorf("%w: %w: write google ads campaign schedule: stored google ads account id: %w",
+			domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, verr))
 	}
 	if created != client.CustomerID() {
 		return fmt.Errorf("write google ads campaign schedule: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
