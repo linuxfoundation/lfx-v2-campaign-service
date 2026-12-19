@@ -6,6 +6,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"sort"
 	"testing"
 	"time"
 
@@ -208,19 +209,27 @@ func TestLiveKeywordTargetingWriteLock_LockAllOneSession(t *testing.T) {
 		waitForKeywordTargetingLockState(ctx, t, pool, s, 0)
 	}
 
-	other, err := l.Lock(ctx, b)
+	// Hold elsewhere the scope whose key sorts LAST, so the set must take the other two before it
+	// meets the held one and has to give them back: holding any other scope could let the attempt
+	// stop before taking anything, and the give-back would go untested.
+	byKey := []string{a, b, c}
+	sort.Slice(byKey, func(i, j int) bool { return keywordTargetingLockKey(byKey[i]) < keywordTargetingLockKey(byKey[j]) })
+	held, taken := byKey[2], byKey[:2]
+	other, err := l.Lock(ctx, held)
 	if err != nil {
-		t.Fatalf("Lock(b): %v", err)
+		t.Fatalf("Lock(%s): %v", held, err)
 	}
 	if _, err := l.LockAll(ctx, []string{a, b, c}); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
-		t.Fatalf("LockAll with b held elsewhere: %v, want ErrKeywordTargetingWriteInProgress", err)
+		t.Fatalf("LockAll with %s held elsewhere: %v, want ErrKeywordTargetingWriteInProgress", held, err)
 	}
-	if n := keywordTargetingLockHolders(ctx, t, pool, a); n != 0 {
-		t.Errorf("a has %d holders after the refused set; the set kept part of itself", n)
+	for _, s := range taken {
+		if n := keywordTargetingLockHolders(ctx, t, pool, s); n != 0 {
+			t.Errorf("%s has %d holders after the refused set; the set kept part of itself", s, n)
+		}
 	}
 	if n := pool.Stat().AcquiredConns(); n != 1 {
-		t.Errorf("%d connections checked out after the refused set, want 1 (b's holder only)", n)
+		t.Errorf("%d connections checked out after the refused set, want 1 (the other holder only)", n)
 	}
 	other.Release()
-	waitForKeywordTargetingLockState(ctx, t, pool, b, 0)
+	waitForKeywordTargetingLockState(ctx, t, pool, held, 0)
 }
