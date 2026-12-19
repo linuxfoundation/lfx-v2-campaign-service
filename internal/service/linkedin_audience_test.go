@@ -45,7 +45,7 @@ func (d *linkedInAudienceDispatcher) ReadLinkedInAudienceInsights(_ context.Cont
 	// Distinct non-zero values per field, so a mapper that drops or swaps one is visible.
 	return &model.LinkedInAudienceInsights{Window: w, Buckets: []model.LinkedInAudienceBucket{
 		{Dimension: model.LinkedInAudienceDimensionJobFunction, Value: "urn:li:function:8", Impressions: 11, Clicks: 3, CostMicros: 4_000_000, Ctr: 3.0 / 11},
-		{Dimension: model.LinkedInAudienceDimensionCountry, Value: "urn:li:geo:103644278", Impressions: 7, Clicks: 1, CostMicros: 2_000_000, Ctr: 1.0 / 7},
+		{Dimension: model.LinkedInAudienceDimensionCountry, Value: "urn:li:geo:103644278", ValueName: "United States", Impressions: 7, Clicks: 1, CostMicros: 2_000_000, Ctr: 1.0 / 7},
 	}}, nil
 }
 
@@ -77,6 +77,10 @@ func TestGetLinkedinAdsAudience_HappyPathMapsEveryField(t *testing.T) {
 	}
 	if co.Dimension != "country" || co.Value != "urn:li:geo:103644278" || co.Impressions != 7 || co.Clicks != 1 || co.CostMicros != 2_000_000 || co.Ctr != 1.0/7 {
 		t.Errorf("country bucket = %+v", co)
+	}
+	// value_name is optional: present when the dispatcher named the value, absent otherwise.
+	if co.ValueName == nil || *co.ValueName != "United States" || jf.ValueName != nil {
+		t.Errorf("value_name: country %v, job_function %v; want \"United States\" and absent", co.ValueName, jf.ValueName)
 	}
 	if len(d.gotScope) != 1 || d.gotScope[0].PlatformCampaignID != "555" {
 		t.Errorf("scope = %+v, want the project's own campaign", d.gotScope)

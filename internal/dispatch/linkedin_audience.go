@@ -94,11 +94,16 @@ func (d *LinkedInDispatcher) ReadLinkedInAudienceInsights(ctx context.Context, p
 			Ctr:         b.Ctr,
 		})
 	}
+	// The currency names the unit of the buckets' cost (costInLocalCurrency, #821); a failed read
+	// leaves it absent and does not fail the buckets. It is read BEFORE the optional value names
+	// (#887), so a slow name lookup cannot spend the budget the currency read needs.
+	currency := linkedInCostCurrency(ctx, client, accountID, "audience")
+	if linkedinAudienceValueNamesEnabled() {
+		d.nameLinkedInAudienceValues(ctx, client, buckets)
+	}
 	// The REQUEST window, not anything the client echoes: the API contract is the
-	// platform-agnostic vocabulary. The currency names the unit of the buckets' cost
-	// (costInLocalCurrency, #821); a failed read leaves it absent and does not fail the buckets.
-	return &model.LinkedInAudienceInsights{Window: window, Buckets: buckets,
-		AccountCurrency: linkedInCostCurrency(ctx, client, accountID, "audience")}, nil
+	// platform-agnostic vocabulary.
+	return &model.LinkedInAudienceInsights{Window: window, Buckets: buckets, AccountCurrency: currency}, nil
 }
 
 // linkedInAudienceScopeIDs returns the de-duplicated campaign ids in scope, refusing an empty

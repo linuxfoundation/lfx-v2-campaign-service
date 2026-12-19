@@ -1086,6 +1086,17 @@ openssl rand -base64 32
   creatives call. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live monitor read passes.
+- `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to naming the LinkedIn audience read's industry and
+  country values (#887): after the read succeeds, one read-only
+  `adTargetingEntities?q=urns` call per 50 uncached URNs (sent once, 3 s cap;
+  names cached 6 hours per process, an unnamed URN 30 minutes) fills each
+  bucket's `value_name`. A failed lookup leaves `value_name` absent and never
+  fails the read. Only the exact value `true` enables it; off, the read makes
+  no extra call. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once one live audience read shows
+  the names.
 - `REDDIT_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit account monitor's ad review read (#858): one
   read-only `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`

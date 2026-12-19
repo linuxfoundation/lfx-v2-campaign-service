@@ -20682,6 +20682,7 @@ func unmarshalLinkedinAdsAudienceBucketResponseBodyToLfxv2campaignserviceconnect
 	res := &lfxv2campaignserviceconnections.LinkedinAdsAudienceBucket{
 		Dimension:   *v.Dimension,
 		Value:       *v.Value,
+		ValueName:   v.ValueName,
 		Impressions: *v.Impressions,
 		Clicks:      *v.Clicks,
 		CostMicros:  *v.CostMicros,

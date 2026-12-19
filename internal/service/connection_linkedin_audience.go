@@ -132,6 +132,7 @@ func (s *ConnectionService) GetLinkedinAdsAudience(ctx context.Context, p *conn.
 		buckets = append(buckets, &conn.LinkedinAdsAudienceBucket{
 			Dimension:   b.Dimension,
 			Value:       b.Value,
+			ValueName:   optionalString(b.ValueName),
 			Impressions: b.Impressions,
 			Clicks:      b.Clicks,
 			CostMicros:  b.CostMicros,

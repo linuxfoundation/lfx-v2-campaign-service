@@ -1302,6 +1302,17 @@ app:
     LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to naming the LinkedIn audience read's industry
+    # and country values (#887): after the read succeeds, one
+    # read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each
+    # bucket's value_name (names cached 6 hours per process). A lookup that
+    # fails leaves value_name absent and never fails the read. Set it to
+    # exactly "true" in lfx-v2-argocd once one live audience read shows the
+    # names. While off, the read makes no extra call. Any value other than
+    # "true" is treated as off.
+    LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Reddit account monitor's ad review read
     # (#858): one read-only GET /ad_accounts/{id}/ads?effective_status=
     # REJECTED,PENDING_APPROVAL per monitor read, reported per campaign as

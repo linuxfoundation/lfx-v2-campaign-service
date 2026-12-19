@@ -5894,6 +5894,20 @@ malformed stored account → `ErrConnectionNotUsable`), `linkedinConnectionDefec
 calls, foreign/legacy-URL/mixed provenance 409 with zero calls, unknown provenance proceeds, window
 and scope faults beat an inactive connection, 401 → expired, 5xx unclassified without its body).
 
+**Value names (`linkedin_audience_names.go`, #887).** When `linkedinAudienceValueNamesEnabled`
+(`LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED`, exactly `"true"`; default off) holds, the read's
+industry and country buckets are named after the read has succeeded:
+`nameLinkedInAudienceValues` serves what it can from `d.entityNames` (`targetingNameCache`, per
+URN, 6 h TTL, 4096 entries, `""` cached for 30 minutes for a URN LinkedIn answered without a name) and sends the
+rest to `linkedin.Client.ResolveTargetingEntityNames` under `linkedInAudienceNamesTimeout` (3 s).
+Concurrent reads missing the same URNs share one call (`d.nameLookups`, a `singleflight.Group` keyed by
+the sorted URNs; the call runs detached from any one caller's cancellation). It runs after
+`linkedInCostCurrency`, so a slow lookup cannot cost the read its currency. A failure is logged
+with the URN count and whether it timed out (never the error text), not cached, and leaves
+`ValueName` empty; it never fails the read. Tests: `linkedin_audience_names_test.go` (names on industry and country only from
+one request and then the cache, flag off makes no call, 429/500/no elements/not JSON/slow lookups
+keep the read whole and are retried next read, an unnamed URN is cached, cache TTL and bound).
+
 ## Create-time bidding (`bidding.go`, LFXV2-2665)
 
 Every lane config (`microsoftConfig`, `metaConfig`, `redditConfig`, `twitterConfig`,

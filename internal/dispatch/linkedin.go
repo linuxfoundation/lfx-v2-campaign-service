@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
@@ -1024,11 +1026,16 @@ type LinkedInDispatcher struct {
 	assets    *AssetReserver
 	// entities caches targeting typeahead answers (#585, linkedin_lookups.go).
 	entities *targetingEntityCache
+	// entityNames caches industry and geo names for the audience read (#887,
+	// linkedin_audience_names.go).
+	entityNames *targetingNameCache
+	// nameLookups shares one in-flight name lookup among concurrent audience reads (#887).
+	nameLookups singleflight.Group
 }
 
 // NewLinkedInDispatcher builds the adapter from the connection repo + encryptor.
 func NewLinkedInDispatcher(repo connReader, enc domain.Encryptor, opts ...linkedin.Option) *LinkedInDispatcher {
-	return &LinkedInDispatcher{creds: newCredsSource(repo, enc), clients: newClientCache(), entities: newTargetingEntityCache(), opts: opts}
+	return &LinkedInDispatcher{creds: newCredsSource(repo, enc), clients: newClientCache(), entities: newTargetingEntityCache(), entityNames: newTargetingNameCache(), opts: opts}
 }
 
 // Dispatch implements service.PlatformDispatcher for LinkedIn.

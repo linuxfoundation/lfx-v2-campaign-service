@@ -1470,6 +1470,20 @@ path, and because `doRequest` wraps a pre-send dial failure (DNS, connection ref
 `fmt.Errorf("%w")`, which has already copied the full URL into its message, the returned error's
 message is rebuilt with that URL cut too, while it still unwraps to the original chain.
 
+## Targeting entity names (`targeting_entity_names.go`, #887)
+
+`ResolveTargetingEntityNames` names industry and geo URNs through LinkedIn's URN finder,
+`GET adTargetingEntities?q=urns&urns=List(<restliEncode'd URNs>)&queryVersion=QUERY_USES_URNS`
+(Ad Targeting › Find Entities by URNs; locale left at LinkedIn's en_US default), for the audience
+read's optional `value_name`. Only URNs matching `nameableURNRE` (`urn:li:industry:<id>` or
+`urn:li:geo:<id>`, canonical positive id; `IsNameableTargetingURN`) are sent, de-duplicated,
+`MaxTargetingNameURNsPerRequest` = 50 per request, each with `withSendOnce`; `urns` joins
+`preEncodedParams`. An element is kept only when its `urn` was asked for and its trimmed `name` is
+non-empty valid UTF-8 of at most 200 runes with no control character and no U+FFFD (which
+`encoding/json` substitutes for invalid bytes or a lone surrogate); the first answer per URN wins. Any failure (transport, non-2xx, no `elements`) returns an error and no names. Tests:
+`targeting_entity_names_test.go` (request shape, nothing nameable sends nothing, element filtering,
+batching at 50, failures sent once).
+
 ## Conversion association (`conversions.go`, #552)
 
 `CampaignInput.Conversions` carries `linkedInConfig.conversions`, conversion rule ids.
