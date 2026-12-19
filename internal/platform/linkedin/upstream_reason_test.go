@@ -24,6 +24,8 @@ func TestAPIError_UpstreamReason(t *testing.T) {
 			"linkedin error code INVALID_LEADGEN_CTA; serviceErrorCode 100; refused fields: leadgenCallToAction.label INVALID_VALUE_FOR_FIELD, content.documentAd.gatedLeadgenPreviewPageCount FIELD_REQUIRED"},
 		{"message only", 400, `{"status":400,"message":"Field Value validation failed: /content/media/id"}`, ""},
 		{"status disagrees", 400, `{"status":500,"code":"INVALID_LEADGEN_CTA"}`, ""},
+		{"status missing", 400, `{"code":"INVALID_LEADGEN_CTA"}`, ""},
+		{"status null", 400, `{"status":null,"code":"INVALID_LEADGEN_CTA"}`, ""},
 		{"duplicate key", 400, `{"status":400,"code":"A_CODE","code":"B_CODE"}`, ""},
 		{"not json", 400, `<html>bad gateway</html>`, ""},
 		{"a field path with a URL is dropped", 400,

@@ -59,8 +59,8 @@ type reasonInputError struct {
 
 // UpstreamReason implements domain.UpstreamReasonCarrier: what LinkedIn's error envelope says was
 // refused, built from codes and field paths only, or "" when the body is not a trustworthy
-// envelope (it fails identityjson, does not decode, or its own `status` disagrees with the HTTP
-// status) or names neither. domain.UpstreamReason re-checks the shape before anyone renders it.
+// envelope (it fails identityjson, does not decode, or its own `status` is missing or disagrees
+// with the HTTP status) or names neither. domain.UpstreamReason re-checks the shape before anyone renders it.
 func (e *apiError) UpstreamReason() string {
 	if e == nil || e.StatusCode < 400 || len(e.raw) == 0 || identityjson.Check(e.raw) != nil {
 		return ""
@@ -69,7 +69,9 @@ func (e *apiError) UpstreamReason() string {
 	if json.Unmarshal(e.raw, &env) != nil {
 		return ""
 	}
-	if env.Status != nil && *env.Status != e.StatusCode {
+	// The envelope must say which response it describes: a body with no status, or another one,
+	// is not trusted to name the reason for this one.
+	if env.Status == nil || *env.Status != e.StatusCode {
 		return ""
 	}
 	var parts []string
