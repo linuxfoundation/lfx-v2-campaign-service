@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -89,7 +90,24 @@ func checkRedditAdGroupBudgets(config json.RawMessage, cfg redditConfig, now tim
 	if err := reddit.CheckAdGroupBudgetsCompatible(strings.TrimSpace(cfg.AttributionWindow), len(cfg.Schedule), bidStrategy); err != nil {
 		return redditFieldInvalid(key, "%s", err.Error())
 	}
-	if err := reddit.ResolveAdGroupBudgets(*cfg.AdGroupBudgets, reddit.SplitsAdGroups(cfg.Subreddits, cfg.Keywords), cfg.BudgetUSD); err != nil {
+	// The RAW keys must be exactly the ad groups this create makes: a stray key is refused whatever
+	// its value, because the decoded struct cannot tell a 0 from an absent key.
+	split := reddit.SplitsAdGroups(cfg.Subreddits, cfg.Keywords)
+	want := []string{reddit.AdGroupBudgetKeyAdGroup}
+	if split {
+		want = []string{reddit.AdGroupBudgetKeyCommunities, reddit.AdGroupBudgetKeyKeywords}
+	}
+	for _, k := range names {
+		if !slices.Contains(want, k) {
+			if split {
+				return redditFieldInvalid(key, "%s is for a create with one ad group; this create targets subreddits and keywords, so it makes two: set only %q and %q",
+					quoteKey(k), reddit.AdGroupBudgetKeyCommunities, reddit.AdGroupBudgetKeyKeywords)
+			}
+			return redditFieldInvalid(key, "%s is for a create with both subreddits and keywords, which makes two ad groups; this create makes one, so set only %q",
+				quoteKey(k), reddit.AdGroupBudgetKeyAdGroup)
+		}
+	}
+	if err := reddit.ResolveAdGroupBudgets(*cfg.AdGroupBudgets, split, cfg.BudgetUSD); err != nil {
 		return redditFieldInvalid(key, "%s", err.Error())
 	}
 	if err := reddit.ValidateAdGroupBudgetFloorsDates(*cfg.AdGroupBudgets, cfg.BudgetType, cfg.StartDate, cfg.EndDate, now); err != nil {

@@ -149,10 +149,9 @@ func ResolveAdGroupBudgets(b AdGroupBudgets, split bool, budgetUSD float64) erro
 	return err
 }
 
-// ValidateAdGroupBudgetFloors holds every ad-group budget of b to Reddit's $5 daily minimum
-// (ValidateBudgetFloor) for the flight from start to end: under CBO off each ad group's budget
-// paces on its own, so each must clear the floor the campaign budget did.
-func ValidateAdGroupBudgetFloors(b AdGroupBudgets, goalType string, start, end time.Time) error {
+// eachAdGroupBudget applies check to every ad-group budget b sets (a zero amount is unset), in
+// key order, and names the ad group in the first refusal.
+func eachAdGroupBudget(b AdGroupBudgets, check func(amount float64) error) error {
 	for _, g := range []struct {
 		key    string
 		amount float64
@@ -160,28 +159,26 @@ func ValidateAdGroupBudgetFloors(b AdGroupBudgets, goalType string, start, end t
 		if g.amount == 0 {
 			continue
 		}
-		if err := ValidateBudgetFloor(g.amount, goalType, start, end); err != nil {
+		if err := check(g.amount); err != nil {
 			return fmt.Errorf("%s.%s: %w", FieldAdGroupBudgets, g.key, err)
 		}
 	}
 	return nil
 }
 
+// ValidateAdGroupBudgetFloors holds every ad-group budget of b to Reddit's $5 daily minimum
+// (ValidateBudgetFloor) for the flight from start to end: under CBO off each ad group's budget
+// paces on its own, so each must clear the floor the campaign budget did.
+func ValidateAdGroupBudgetFloors(b AdGroupBudgets, goalType string, start, end time.Time) error {
+	return eachAdGroupBudget(b, func(amount float64) error { return ValidateBudgetFloor(amount, goalType, start, end) })
+}
+
 // ValidateAdGroupBudgetFloorsDates is ValidateAdGroupBudgetFloors for a create request's
 // YYYY-MM-DD dates and budgetType, deriving the flight as ValidateBudgetFloorDates does.
 func ValidateAdGroupBudgetFloorsDates(b AdGroupBudgets, budgetType, startDate, endDate string, now time.Time) error {
-	for _, g := range []struct {
-		key    string
-		amount float64
-	}{{AdGroupBudgetKeyCommunities, b.Communities}, {AdGroupBudgetKeyKeywords, b.Keywords}, {AdGroupBudgetKeyAdGroup, b.AdGroup}} {
-		if g.amount == 0 {
-			continue
-		}
-		if err := ValidateBudgetFloorDates(g.amount, budgetType, startDate, endDate, now); err != nil {
-			return fmt.Errorf("%s.%s: %w", FieldAdGroupBudgets, g.key, err)
-		}
-	}
-	return nil
+	return eachAdGroupBudget(b, func(amount float64) error {
+		return ValidateBudgetFloorDates(amount, budgetType, startDate, endDate, now)
+	})
 }
 
 // SpendCapMicros encodes a campaign spend cap in micro-units: finite, above zero, at most the

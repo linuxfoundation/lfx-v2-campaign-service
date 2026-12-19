@@ -119,11 +119,13 @@ func TestCreateCampaign_AdGroupBudgetsRefusalsSendNoMutation(t *testing.T) {
 		{"zero ad-group budget", func(in *CampaignInput) {
 			in.AdGroupBudgets = &AdGroupBudgets{}
 		}, "adGroupBudgets.adGroup must be a finite number greater than zero"},
-		{"under the daily floor", func(in *CampaignInput) {
-			in.BudgetUSD = 4
+		// The campaign total ($9 a day) clears the floor; the keywords ad group ($4) does not.
+		{"an ad group under the daily floor", func(in *CampaignInput) {
+			in.Subreddits, in.Keywords = []string{"linux"}, []string{"k8s"}
+			in.BudgetUSD = 9
 			in.BudgetType = BudgetTypeDaily
-			in.AdGroupBudgets = &AdGroupBudgets{AdGroup: 4}
-		}, "daily budget $4.00 is below"},
+			in.AdGroupBudgets = &AdGroupBudgets{Communities: 5, Keywords: 4}
+		}, "adGroupBudgets.keywords: daily budget $4.00 is below"},
 		{"sub-micro spend cap", func(in *CampaignInput) { in.SpendCap = 1.0000001 }, "spendCap 1.0000001 is not a whole number"},
 		{"negative spend cap", func(in *CampaignInput) { in.SpendCap = -1 }, "spendCap must be a finite number greater than zero"},
 	} {
