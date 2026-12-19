@@ -290,7 +290,7 @@ func (c *Client) ReadAdReview(ctx context.Context, accountID string) (map[string
 		if after != "" {
 			path += "&after=" + url.QueryEscape(after)
 		}
-		raw, gerr := c.getChecked(ctx, path)
+		raw, gerr := c.getCheckedFeedback(ctx, path)
 		if gerr != nil {
 			return nil, fmt.Errorf("read meta ad review: %w", gerr)
 		}

@@ -1045,6 +1045,11 @@ Review reason keys, descriptions and issue texts are Meta's free text: `cleanTex
 characters and bounds them (200 bytes for a key, 1000 for a text), at most 10 per ad or ad set. A
 malformed `ad_review_feedback`, `issues_info` or ranking value is dropped, never failing the read it
 rides on; a ranking or effective_status is kept only when it is an enum-shaped token.
+Both reads that carry `ad_review_feedback` (`ListAdSetAds`'s listing and `ReadAdReview`) use
+`getCheckedFeedback`, not `getChecked`: reason keys are map keys that Go keys exactly, so two that
+differ only in letter case are two reasons. Duplicate keys are compared exactly across the body and
+under the decoder's case fold everywhere outside `ad_review_feedback`, so a repeated reason key or
+a row field repeated in any case still fails the read.
 
 `ReadAdReview(ctx, accountID)` is the account monitor's optional read (dispatch
 `readMetaAdReview`, behind `META_MONITOR_AD_REVIEW_ENABLED`, 5 s, skipped with less than 8 s of the

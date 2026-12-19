@@ -251,6 +251,60 @@ func (c *Client) getChecked(ctx context.Context, path string) (json.RawMessage, 
 	return raw, nil
 }
 
+// getCheckedFeedback is getChecked for a read whose rows carry ad_review_feedback (#919). That
+// object is a map keyed by Meta's free-text review reasons, decoded into Go maps that key exactly,
+// so `{"Alcohol":"…","alcohol":"…"}` there is two reasons, not an ambiguity. Duplicate keys are
+// therefore compared exactly across the whole body, and under the decoder's case fold everywhere
+// OUTSIDE that object, where rows decode into structs. A repeated reason key, or a row field
+// repeated in any letter case, is still refused.
+func (c *Client) getCheckedFeedback(ctx context.Context, path string) (json.RawMessage, error) {
+	var raw json.RawMessage
+	if err := c.doRequest(ctx, http.MethodGet, path, nil, &raw); err != nil {
+		return nil, err
+	}
+	if err := identityjson.CheckExactKeys(raw); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: err}
+	}
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err == nil {
+		if ferr := foldedKeysOutsideFeedback(doc); ferr != nil {
+			return nil, &transportError{Method: http.MethodGet, Path: path, Err: ferr}
+		}
+	} // malformed JSON is reported by the caller's own decode, as with getChecked
+	return raw, nil
+}
+
+// foldedKeysOutsideFeedback applies identityjson.FoldedKeyCollision to every object in doc except
+// the contents of an ad_review_feedback value. CheckExactKeys has already refused exact
+// duplicates, so decoding into map[string]any loses no key.
+func foldedKeysOutsideFeedback(doc any) error {
+	switch v := doc.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(v))
+		for k := range v {
+			keys = append(keys, k)
+		}
+		if err := identityjson.FoldedKeyCollision(keys); err != nil {
+			return err
+		}
+		for k, child := range v {
+			if k == "ad_review_feedback" {
+				continue
+			}
+			if err := foldedKeysOutsideFeedback(child); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, child := range v {
+			if err := foldedKeysOutsideFeedback(child); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // decodePage decodes a checked page envelope and requires a present `data` field.
 func decodePage(raw json.RawMessage, path string) (*pagedWire, error) {
 	var page pagedWire

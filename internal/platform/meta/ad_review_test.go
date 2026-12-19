@@ -144,17 +144,34 @@ func TestReadAdReview_CountsPerCampaign(t *testing.T) {
 	}
 }
 
+// TestReadAdReview_CaseDistinctReasons: Meta's reason keys are free-text map keys, so two that
+// differ only in letter case are two reasons, not a duplicate that fails the read.
+func TestReadAdReview_CaseDistinctReasons(t *testing.T) {
+	s := newAdSetServer(t, map[string][]adSetReply{adReviewKey: ok(page("",
+		reviewRow("901", "555", "777", "DISAPPROVED", `,"ad_review_feedback":{"global":{"Alcohol":"a","alcohol":"b"},"placement_specific":{"facebook":{"X":"1"},"instagram":{"x":"2"}}}`),
+	))})
+	got, err := s.client().ReadAdReview(context.Background(), "act_777")
+	if err != nil {
+		t.Fatalf("ReadAdReview: %v", err)
+	}
+	if want := []string{"Alcohol", "X", "alcohol", "x"}; !reflect.DeepEqual(got["555"].RejectionReasons, want) {
+		t.Fatalf("reasons = %v, want %v", got["555"].RejectionReasons, want)
+	}
+}
+
 // TestReadAdReview_FailsClosed: anything that would make a count untrustworthy fails the read.
 func TestReadAdReview_FailsClosed(t *testing.T) {
 	tests := map[string]string{
-		"another account":      page("", reviewRow("901", "555", "778", "DISAPPROVED", ``)),
-		"outside the filter":   page("", reviewRow("901", "555", "777", "ACTIVE", ``)),
-		"no effective_status":  page("", `{"id":"901","campaign_id":"555","account_id":"777"}`),
-		"no campaign id":       page("", reviewRow("901", "", "777", "DISAPPROVED", ``)),
-		"repeated ad":          page("", reviewRow("901", "555", "777", "DISAPPROVED", ``), reviewRow("901", "555", "777", "DISAPPROVED", ``)),
-		"no data":              `{}`,
-		"more but no cursor":   `{"data":[],"paging":{"next":"https://x"}}`,
-		"duplicate key (json)": `{"data":[],"data":[]}`,
+		"another account":        page("", reviewRow("901", "555", "778", "DISAPPROVED", ``)),
+		"outside the filter":     page("", reviewRow("901", "555", "777", "ACTIVE", ``)),
+		"no effective_status":    page("", `{"id":"901","campaign_id":"555","account_id":"777"}`),
+		"no campaign id":         page("", reviewRow("901", "", "777", "DISAPPROVED", ``)),
+		"repeated ad":            page("", reviewRow("901", "555", "777", "DISAPPROVED", ``), reviewRow("901", "555", "777", "DISAPPROVED", ``)),
+		"no data":                `{}`,
+		"more but no cursor":     `{"data":[],"paging":{"next":"https://x"}}`,
+		"duplicate key (json)":   `{"data":[],"data":[]}`,
+		"repeated reason key":    page("", reviewRow("901", "555", "777", "DISAPPROVED", `,"ad_review_feedback":{"global":{"Alcohol":"a","Alcohol":"b"}}`)),
+		"row field in two cases": page("", reviewRow("901", "555", "777", "DISAPPROVED", `,"Campaign_ID":"556"`)),
 	}
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -182,12 +199,13 @@ func TestReadAdReview_FailsClosed(t *testing.T) {
 	})
 }
 
-// TestListAdSetAds_ReviewIssuesAndRankings: the ads read carries each ad's review reasons, issues
-// and rankings; a malformed value is dropped without failing the read.
+// TestListAdSetAds_ReviewIssuesAndRankings: the ads read carries each ad's review reasons (two
+// differing only in case are two reasons), issues and rankings; a malformed value is dropped
+// without failing the read.
 func TestListAdSetAds_ReviewIssuesAndRankings(t *testing.T) {
 	s := newAdSetServer(t, map[string][]adSetReply{
 		adListKey: ok(page("",
-			adRow("901", "888", "555", "777", `,"effective_status":"DISAPPROVED","ad_review_feedback":{"global":{"Alcohol":"No alcohol ads"}},"issues_info":[{"error_summary":"Ad disapproved","error_type":"HARD_ERROR"}]`),
+			adRow("901", "888", "555", "777", `,"effective_status":"DISAPPROVED","ad_review_feedback":{"global":{"Alcohol":"No alcohol ads","alcohol":"Case-distinct reason"}},"issues_info":[{"error_summary":"Ad disapproved","error_type":"HARD_ERROR"}]`),
 			adRow("902", "888", "555", "777", `,"effective_status":"ACTIVE","ad_review_feedback":"garbage","issues_info":{"x":1}`),
 		)),
 		adSetAcctKey: ok(`{"currency":"USD","id":"act_777"}`),
@@ -201,8 +219,17 @@ func TestListAdSetAds_ReviewIssuesAndRankings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAdSetAds: %v", err)
 	}
+	// The literal field names, not the constants, so dropping one from a constant fails here.
+	for key, want := range map[string][]string{
+		adListKey:   {"effective_status", "ad_review_feedback", "issues_info"},
+		adSetInsKey: {"quality_ranking", "engagement_rate_ranking", "conversion_rate_ranking"},
+	} {
+		if !requestedFields(t, s.calls(), key, want) {
+			t.Errorf("%s request lacks one of %v: %+v", key, want, s.calls())
+		}
+	}
 	a, b, c := got.Ads[0], got.Ads[1], got.Ads[2]
-	if !reflect.DeepEqual(a.ReviewReasons, []AdReviewReason{{Scope: "global", Key: "Alcohol", Description: "No alcohol ads"}}) ||
+	if !reflect.DeepEqual(a.ReviewReasons, []AdReviewReason{{Scope: "global", Key: "Alcohol", Description: "No alcohol ads"}, {Scope: "global", Key: "alcohol", Description: "Case-distinct reason"}}) ||
 		len(a.Issues) != 1 || a.Issues[0].Summary != "Ad disapproved" || a.Issues[0].Type != "HARD_ERROR" {
 		t.Errorf("901 review/issues = %+v / %+v", a.ReviewReasons, a.Issues)
 	}
@@ -267,4 +294,28 @@ func TestListAccountCampaigns_ReadsEffectiveStatus(t *testing.T) {
 	if !asked {
 		t.Fatalf("the campaign list did not ask for effective_status: %v", rec.all())
 	}
+}
+
+// requestedFields reports whether a recorded request for key ("METHOD /path") asked for every
+// field in want, read from its parsed `fields` query value.
+func requestedFields(t *testing.T, calls []adSetCall, key string, want []string) bool {
+	t.Helper()
+	for _, c := range calls {
+		u, err := url.Parse(c.uri)
+		if err != nil || c.method+" "+u.Path != key {
+			continue
+		}
+		have := map[string]bool{}
+		for _, f := range strings.Split(u.Query().Get("fields"), ",") {
+			have[f] = true
+		}
+		all := true
+		for _, w := range want {
+			all = all && have[w]
+		}
+		if all {
+			return true
+		}
+	}
+	return false
 }

@@ -237,7 +237,7 @@ func (c *Client) listAds(ctx context.Context, adSetID, campaignID, accountID str
 		if after != "" {
 			path += "&after=" + url.QueryEscape(after)
 		}
-		raw, gerr := c.getChecked(ctx, path)
+		raw, gerr := c.getCheckedFeedback(ctx, path)
 		if gerr != nil {
 			return nil, false, gerr
 		}
