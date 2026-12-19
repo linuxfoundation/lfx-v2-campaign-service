@@ -440,7 +440,8 @@ type TargetingWriter interface {
 // TargetingReader is an OPTIONAL dispatcher capability (#851): read an existing campaign's CURRENT
 // audience targeting from its ad platform, in TargetingWriter's request shape. Type-asserted like
 // SettingsReader, so a dispatcher without it yields domain.ErrTargetingReadUnsupported -> 400.
-// LinkedIn alone implements it. STRICTLY READ-ONLY: nothing is written upstream or to the row.
+// LinkedIn (#851) and Reddit (#912) implement it. STRICTLY READ-ONLY: nothing is written upstream
+// or to the row.
 type TargetingReader interface {
 	ReadTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignTargetingReadback, error)
 }

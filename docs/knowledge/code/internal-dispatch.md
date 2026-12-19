@@ -6394,8 +6394,26 @@ proved, written members as sent, every other member's fingerprint unchanged). Th
 4xx → 400, else 503 not modified); any failure after a write applied is `unconfirmedTargetingWriteError`
 ("partially applied"), and an unconfirmed outcome keeps the locks for the cooldown. On success the
 snapshot's `subreddits`, `interests`, `geoTargets`/`subCountryGeoTargets` and
-`excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent. No Reddit targeting readback
-yet: `get-campaign-targeting` stays LinkedIn-only.
+`excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent. The readback is #912's
+`ReadTargeting`, below.
+
+**Reddit targeting readback (#912).** `reddit_targeting_read.go` makes `RedditDispatcher` a
+`service.TargetingReader`: `get-campaign-targeting`'s Reddit arm, `model.CampaignTargetingReadback.Reddit`
+(`model.RedditTargetingReadback`). It shares the update's guards through helpers extracted from
+`WriteTargeting`: the gate (`REDDIT_TARGETING_UPDATE_ENABLED`; off → `rejectedTargetingError`, 400,
+before any request), `redditTargetingRow` (provenance, at least one recorded ad group, addressable
+ids; 409), `verifyRedditAccountMatch`, `readRedditTargetingCampaign` (absent → 404, another account →
+mismatch) and `readRedditAdGroupTargeting` per recorded ad group (present, in the account, under this
+campaign, legible; 409 with the update's sentences). No lock and no write. Communities (via
+`reddit.NormalizeSubreddits`, so no `r/`) and interests come from the audience ad groups
+(`redditAudienceAdGroups`); geolocations and exclusions (upper-cased) are the union over every ad
+group, with `GeolocationsDiffer`/`ExcludedGeolocationsDiffer` when the ad groups' lists differ
+(`reddit.SameMemberValues`). `NotEditable` maps each member the update would refuse sent back
+unchanged to its reason (`redditTargetingNotEditable`): no audience ad group, an audience ad group
+with no community, a community also in `excluded_communities`, `NormalizeTargetingUpdate` or the
+create gates (`redditTargetingUpdateGates`), or `reddit.CheckGeoPair` against each ad group's other
+geography member; an ARCHIVED/DELETED or status-less campaign makes every member not editable.
+`Editable` is true when any member is.
 
 **LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes
 `LinkedInDispatcher` a `service.ScheduleWriter`. `WriteSchedule` refuses (400, `scheduleRefusalError`

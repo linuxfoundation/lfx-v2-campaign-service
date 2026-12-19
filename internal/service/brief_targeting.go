@@ -15,6 +15,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/indexer"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 )
 
 // TargetingUpdateMarketingOpsInputs names the update-campaign-targeting inputs that name a
@@ -254,11 +255,17 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 
 // GetCampaignTargeting reads a LinkedIn campaign's CURRENT audience targeting from LinkedIn in
 // update-campaign-targeting's request shape, with the row's version for If-Match (#851). A pure
-// read: the platform is only read and the row is never written.
+// read: the platform is only read and the row is never written. A Reddit campaign (#912) answers
+// reddit_targeting instead, in the update's reddit_targeting shape.
 //
-// MARKETING-OPS ONLY. The targeting names resources of the ad account (segments, the staff
-// exclusions), so the global_marketing_ops check runs on every call, before the row is loaded —
-// the check update-campaign-targeting applies to its segment facets, with the same 403/503.
+// MARKETING-OPS ONLY, EXCEPT ON A REDDIT ROW. The row is loaded first (project-scoped), then every
+// row that is not Reddit's — LinkedIn's and any unsupported platform's alike — takes the
+// global_marketing_ops check BEFORE anything resolves credentials or reads the platform, with the
+// same 403/503 update-campaign-targeting gives its segment facets: LinkedIn's targeting names
+// resources of the ad account (segments, the staff exclusions). A Reddit row skips it because
+// update-campaign-targeting never applies it to reddit_targeting — its only ops check is
+// TargetingUpdateMarketingOpsInputs, over the LinkedIn targeting member — so a caller who may write
+// a Reddit campaign's targeting may also read it.
 func (s *BriefService) GetCampaignTargeting(ctx context.Context, p *briefs.GetCampaignTargetingPayload) (*briefs.LinkedinCampaignTargeting, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
@@ -269,13 +276,15 @@ func (s *BriefService) GetCampaignTargeting(ctx context.Context, p *briefs.GetCa
 		Message: "could not verify the global_marketing_ops role that reading a campaign's targeting requires; retry"}
 	forbidden := &briefs.ForbiddenError{Code: "403",
 		Message: "reading a campaign's targeting requires the global_marketing_ops role on this project"}
-	if err := s.requireGlobalMarketingOps(ctx, p.ProjectID, named, unavailable, forbidden); err != nil {
-		return nil, err
-	}
-
 	existing, gerr := campaignRepo.GetCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID)
 	if gerr != nil {
 		return nil, mapBriefErr(gerr)
+	}
+	// Deny by default: only a Reddit row skips the check, and nothing below runs before it.
+	if existing.Platform != model.ProviderRedditAds {
+		if err := s.requireGlobalMarketingOps(ctx, p.ProjectID, named, unavailable, forbidden); err != nil {
+			return nil, err
+		}
 	}
 	rb, rerr := orch.ReadCampaignTargeting(ctx, p.ProjectID, existing.Platform, existing)
 	if rerr != nil {
@@ -286,6 +295,9 @@ func (s *BriefService) GetCampaignTargeting(ctx context.Context, p *briefs.GetCa
 
 // targetingReadbackResult renders the readback with the row's identity and version.
 func targetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadback) *briefs.LinkedinCampaignTargeting {
+	if rb.Reddit != nil {
+		return redditTargetingReadbackResult(c, rb)
+	}
 	include := rb.Include
 	if include == nil {
 		include = []map[string][]string{}
@@ -300,7 +312,7 @@ func targetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadb
 		Version:            c.Version,
 		Etag:               optStr(briefETag(c.Version)),
 		GeoTargets:         geo,
-		LocationFacet:      rb.LocationFacet,
+		LocationFacet:      optStr(rb.LocationFacet),
 		Targeting:          &briefs.LinkedinTargetingRead{Include: include, Exclude: rb.Exclude},
 		InterfaceLocales:   rb.InterfaceLocales,
 		EmployerExclusions: rb.EmployerExclusions,
@@ -309,13 +321,78 @@ func targetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadb
 	if rb.CampaignLocale != "" {
 		out.CampaignLocale = optStr(rb.CampaignLocale)
 	}
-	// The row check update-campaign-targeting makes before anything else: a campaign still
-	// provisioning or needing reconciliation is refused 409 there, so it is not editable here.
-	if !model.CampaignStatusToggleable(c.Status) && c.Status != model.CampaignStatusCreatedDegraded {
+	// The row check update-campaign-targeting makes before anything else.
+	if rowReason := rowTargetingNotEditable(c); rowReason != "" {
 		out.Editable = false
-		out.NotEditableReason = optStr("this campaign is still provisioning or needs reconciliation; resolve its status before changing its targeting")
+		out.NotEditableReason = optStr(rowReason)
 	} else if !rb.Editable {
 		out.NotEditableReason = optStr(rb.NotEditableReason)
+	}
+	return out
+}
+
+// rowTargetingNotEditable is the row check update-campaign-targeting makes before anything else: a
+// campaign still provisioning or needing reconciliation is refused 409 there, so it is not
+// editable here. "" when the row allows an update.
+func rowTargetingNotEditable(c *model.Campaign) string {
+	if !model.CampaignStatusToggleable(c.Status) && c.Status != model.CampaignStatusCreatedDegraded {
+		return "this campaign is still provisioning or needs reconciliation; resolve its status before changing its targeting"
+	}
+	return ""
+}
+
+// redditTargetingReadbackResult renders a Reddit readback (#912): the identity and version as for
+// LinkedIn, reddit_targeting in place of every LinkedIn member, and each member's editable flag.
+// editable and its reason are the dispatcher's (editable when at least one member is); the only
+// thing added here is the row check, which makes every member not editable.
+func redditTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadback) *briefs.LinkedinCampaignTargeting {
+	r := rb.Reddit
+	nonNil := func(v []string) []string {
+		if v == nil {
+			return []string{}
+		}
+		return v
+	}
+	reasons := make(map[string]string, len(r.NotEditable))
+	for k, v := range r.NotEditable {
+		reasons[k] = v
+	}
+	editable, notEditable := rb.Editable, rb.NotEditableReason
+	if rowReason := rowTargetingNotEditable(c); rowReason != "" {
+		for _, m := range []string{reddit.MemberCommunities, reddit.MemberInterests, reddit.MemberGeolocations, reddit.MemberExcludedGeolocations} {
+			reasons[m] = rowReason
+		}
+		editable, notEditable = false, rowReason
+	}
+	memberEditable := func(m string) bool { _, off := reasons[m]; return !off }
+	rt := &briefs.RedditTargetingRead{
+		Communities:                  nonNil(r.Communities),
+		Interests:                    nonNil(r.Interests),
+		Geolocations:                 nonNil(r.Geolocations),
+		ExcludedGeolocations:         nonNil(r.ExcludedGeolocations),
+		GeolocationsDiffer:           r.GeolocationsDiffer,
+		ExcludedGeolocationsDiffer:   r.ExcludedGeolocationsDiffer,
+		CommunitiesEditable:          memberEditable(reddit.MemberCommunities),
+		InterestsEditable:            memberEditable(reddit.MemberInterests),
+		GeolocationsEditable:         memberEditable(reddit.MemberGeolocations),
+		ExcludedGeolocationsEditable: memberEditable(reddit.MemberExcludedGeolocations),
+	}
+	if len(reasons) > 0 {
+		rt.NotEditableReasons = reasons
+	}
+	out := &briefs.LinkedinCampaignTargeting{
+		CampaignID:         c.ID,
+		PlatformCampaignID: rb.PlatformCampaignID,
+		Version:            c.Version,
+		Etag:               optStr(briefETag(c.Version)),
+		Editable:           editable,
+		RedditTargeting:    rt,
+	}
+	if !out.Editable {
+		if notEditable == "" {
+			notEditable = "no member of this campaign's Reddit targeting can be changed here"
+		}
+		out.NotEditableReason = optStr(notEditable)
 	}
 	return out
 }
@@ -328,11 +405,22 @@ func targetingReadError(ctx context.Context, p *briefs.GetCampaignTargetingPaylo
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform,
 	}
+	// Reddit's refusals (#912) carry a service-authored sentence, as the update's do; LinkedIn's
+	// readback never returns one, so its arms below are unchanged.
+	var rejected interface{ TargetingRejectedReason() string }
+	var unwritable interface{ TargetingUnwritableReason() string }
 	switch {
 	case errors.Is(rerr, domain.ErrTargetingReadUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "targeting readback is supported for LinkedIn campaigns only"}
+		return &briefs.BadRequestError{Code: "400", Message: "targeting readback is supported for LinkedIn and Reddit campaigns only"}
 	case errors.Is(rerr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet"}
+	case errors.As(rerr, &rejected):
+		slog.InfoContext(ctx, "campaign targeting readback refused", append(logArgs, "error", safeErrSummary(rerr))...)
+		return &briefs.BadRequestError{Code: "400", Message: "the campaign targeting cannot be read: " + safeErrSummary(errors.New(rejected.TargetingRejectedReason()))}
+	case errors.As(rerr, &unwritable):
+		slog.WarnContext(ctx, "campaign targeting readback refused: the targeting cannot be changed here",
+			append(logArgs, "error", safeErrSummary(rerr))...)
+		return &briefs.ConflictError{Code: "409", Message: "this campaign's targeting cannot be changed here: " + safeErrSummary(errors.New(unwritable.TargetingUnwritableReason()))}
 	case errors.Is(rerr, domain.ErrPlatformCampaignAbsent):
 		slog.WarnContext(ctx, "campaign targeting readback: the platform holds no such campaign", logArgs...)
 		return &briefs.NotFoundError{Code: "404", Message: "the platform holds no campaign with this id — it may have been deleted upstream"}
@@ -376,5 +464,8 @@ func targetingReadError(ctx context.Context, p *briefs.GetCampaignTargetingPaylo
 		return &briefs.ConflictError{Code: "409", Message: "this project's connection for the campaign's channel is not usable — reconnect it before reading its targeting"}
 	}
 	slog.WarnContext(ctx, "campaign targeting readback failed", append(logArgs, "error", safeErrSummary(rerr))...)
+	if existing.Platform == model.ProviderRedditAds {
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's targeting could not be read from Reddit"}
+	}
 	return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's targeting could not be read from LinkedIn"}
 }

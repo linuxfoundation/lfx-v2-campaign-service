@@ -1561,18 +1561,19 @@ type UpdateCampaignTargetingResponseBody struct {
 type GetCampaignTargetingResponseBody struct {
 	// Campaign UUID
 	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
-	// The LinkedIn campaign id LinkedIn echoed.
+	// The platform's campaign id: the LinkedIn campaign id LinkedIn echoed, or the
+	// Reddit campaign id the row records.
 	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
 	// The campaign row's version: send it as If-Match on update-campaign-targeting.
 	Version int64 `form:"version" json:"version" xml:"version"`
 	// The location clause's urn:li:geo:<id> URNs, in LinkedIn's order:
 	// update-campaign-targeting's geo_targets.
-	GeoTargets []string `form:"geo_targets" json:"geo_targets" xml:"geo_targets"`
+	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
 	// The facet LinkedIn matches the locations by: locations (recent or permanent
 	// location) or profileLocations (permanent location only).
-	LocationFacet string `form:"location_facet" json:"location_facet" xml:"location_facet"`
+	LocationFacet *string `form:"location_facet,omitempty" json:"location_facet,omitempty" xml:"location_facet,omitempty"`
 	// The rest of the targeting: update-campaign-targeting's targeting.
-	Targeting *LinkedinTargetingReadResponseBody `form:"targeting" json:"targeting" xml:"targeting"`
+	Targeting *LinkedinTargetingReadResponseBody `form:"targeting,omitempty" json:"targeting,omitempty" xml:"targeting,omitempty"`
 	// The interface languages the targeting names (interfaceLocales values in
 	// include), e.g. urn:li:locale:en_US. Absent when no clause names one; an
 	// update then adds urn:li:locale:en_US.
@@ -1587,10 +1588,17 @@ type GetCampaignTargetingResponseBody struct {
 	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
 	// Whether update-campaign-targeting would accept geo_targets and targeting
 	// sent back unchanged with the returned version: the deployment gate, the row
-	// and campaign state, and the targeting rules all allow it.
+	// and campaign state, and the targeting rules all allow it. On a Reddit row:
+	// whether at least one reddit_targeting member is editable.
 	Editable bool `form:"editable" json:"editable" xml:"editable"`
 	// Why it would not, when editable is false.
 	NotEditableReason *string `form:"not_editable_reason,omitempty" json:"not_editable_reason,omitempty" xml:"not_editable_reason,omitempty"`
+	// REDDIT ONLY (#912): the Reddit campaign's audience members in
+	// update-campaign-targeting's reddit_targeting shape. Present on a Reddit row,
+	// which carries none of geo_targets, location_facet, targeting,
+	// interface_locales, campaign_locale or employer_exclusions; absent on a
+	// LinkedIn row, which always carries geo_targets, location_facet and targeting.
+	RedditTargeting *RedditTargetingReadResponseBody `form:"reddit_targeting,omitempty" json:"reddit_targeting,omitempty" xml:"reddit_targeting,omitempty"`
 }
 
 // UpdateCampaignScheduleResponseBody is the type of the
@@ -7455,6 +7463,49 @@ type LinkedinTargetingReadResponseBody struct {
 	Exclude map[string][]string `form:"exclude,omitempty" json:"exclude,omitempty" xml:"exclude,omitempty"`
 }
 
+// RedditTargetingReadResponseBody is used to define fields on response body
+// types.
+type RedditTargetingReadResponseBody struct {
+	// Subreddits the subreddit ad group (or the single ad group) targets, as names
+	// without r/, in Reddit's order and spelling (case-insensitive duplicates
+	// dropped). Empty when there is no such ad group or it targets none.
+	Communities []string `form:"communities" json:"communities" xml:"communities"`
+	// Reddit interest ids the subreddit ad group (or the single ad group) targets,
+	// in Reddit's order. Empty when there is no such ad group or it targets none.
+	Interests []string `form:"interests" json:"interests" xml:"interests"`
+	// Locations the ad groups target, upper-cased: ISO 3166-1 alpha-2 countries
+	// and Reddit region, city or DMA ids. The union over every recorded ad group,
+	// in first-seen order; geolocations_differ says whether they disagree.
+	Geolocations []string `form:"geolocations" json:"geolocations" xml:"geolocations"`
+	// Locations the ad groups exclude, upper-cased, as geolocations is built.
+	// Empty when none is excluded.
+	ExcludedGeolocations []string `form:"excluded_geolocations" json:"excluded_geolocations" xml:"excluded_geolocations"`
+	// True when the recorded ad groups do not all target the same geolocations:
+	// geolocations is their union, and sending it back writes the union to every
+	// ad group.
+	GeolocationsDiffer bool `form:"geolocations_differ" json:"geolocations_differ" xml:"geolocations_differ"`
+	// True when the recorded ad groups do not all exclude the same geolocations,
+	// as for geolocations_differ.
+	ExcludedGeolocationsDiffer bool `form:"excluded_geolocations_differ" json:"excluded_geolocations_differ" xml:"excluded_geolocations_differ"`
+	// Whether update-campaign-targeting would accept communities sent back
+	// unchanged (false when the campaign has no subreddit or single ad group, or
+	// that ad group targets no community).
+	CommunitiesEditable bool `form:"communities_editable" json:"communities_editable" xml:"communities_editable"`
+	// Whether update-campaign-targeting would accept interests sent back unchanged
+	// (false when the campaign has no subreddit or single ad group).
+	InterestsEditable bool `form:"interests_editable" json:"interests_editable" xml:"interests_editable"`
+	// Whether update-campaign-targeting would accept geolocations sent back
+	// unchanged.
+	GeolocationsEditable bool `form:"geolocations_editable" json:"geolocations_editable" xml:"geolocations_editable"`
+	// Whether update-campaign-targeting would accept excluded_geolocations sent
+	// back unchanged.
+	ExcludedGeolocationsEditable bool `form:"excluded_geolocations_editable" json:"excluded_geolocations_editable" xml:"excluded_geolocations_editable"`
+	// For each member whose *_editable is false, keyed by its name (communities,
+	// interests, geolocations, excluded_geolocations), why. Absent when every
+	// member is editable.
+	NotEditableReasons map[string]string `form:"not_editable_reasons,omitempty" json:"not_editable_reasons,omitempty" xml:"not_editable_reasons,omitempty"`
+}
+
 // KeywordActionResultResponseBody is used to define fields on response body
 // types.
 type KeywordActionResultResponseBody struct {
@@ -9803,8 +9854,6 @@ func NewGetCampaignTargetingResponseBody(res *lfxv2campaignservicebriefs.Linkedi
 		for i, val := range res.GeoTargets {
 			body.GeoTargets[i] = val
 		}
-	} else {
-		body.GeoTargets = []string{}
 	}
 	if res.Targeting != nil {
 		body.Targeting = marshalLfxv2campaignservicebriefsLinkedinTargetingReadToLinkedinTargetingReadResponseBody(res.Targeting)
@@ -9820,6 +9869,9 @@ func NewGetCampaignTargetingResponseBody(res *lfxv2campaignservicebriefs.Linkedi
 		for i, val := range res.EmployerExclusions {
 			body.EmployerExclusions[i] = val
 		}
+	}
+	if res.RedditTargeting != nil {
+		body.RedditTargeting = marshalLfxv2campaignservicebriefsRedditTargetingReadToRedditTargetingReadResponseBody(res.RedditTargeting)
 	}
 	return body
 }

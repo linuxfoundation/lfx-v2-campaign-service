@@ -4018,7 +4018,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"update-campaign-targeting's request shape, so an editor opens on what LinkedIn serves and sends it back " +
 			"with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and " +
 			"nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the " +
-			"role cannot be checked), checked before the row is loaded. LinkedIn only: a campaign on any other platform " +
+			"role cannot be checked) on every row except a Reddit one, checked after the row is loaded and before any " +
+			"platform is read. LinkedIn and Reddit only: a campaign on any other platform " +
 			"is refused with 400. The location clause becomes geo_targets and location_facet; every other include " +
 			"clause, in LinkedIn's order, becomes targeting.include (an interfaceLocales clause included, and its " +
 			"values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff " +
@@ -4033,7 +4034,24 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"(not the and/or nesting, no location clause or more than one, a location facet beside another facet). " +
 			"**404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the " +
 			"channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. " +
-			"**503** when LinkedIn could not be read.")
+			"**503** when LinkedIn could not be read. " +
+			"REDDIT (#912): a Reddit row answers reddit_targeting instead of geo_targets, location_facet and targeting " +
+			"(everything above this sentence is LinkedIn's): the communities, interests, geolocations and " +
+			"excluded_geolocations update-campaign-targeting's reddit_targeting writes, in the form it accepts, read with " +
+			"one GET /ad_groups/{id} per ad group the create recorded (and one GET of the campaign). communities and " +
+			"interests come from the subreddit ad group of a split create, or the single ad group; geolocations and " +
+			"excluded_geolocations from every recorded ad group, as their union, with geolocations_differ and " +
+			"excluded_geolocations_differ true when the ad groups disagree. Each member's *_editable says whether the " +
+			"update would accept it sent back unchanged (not_editable_reasons says why not); editable is true when at least " +
+			"one is. Nothing is written. No global_marketing_ops check: update-campaign-targeting applies none to " +
+			"reddit_targeting. Behind REDDIT_TARGETING_UPDATE_ENABLED, the update's gate: 400 while it is off, " +
+			"before Reddit is read. 409: the row does not record the ad account it was created under, records no ad group " +
+			"(adopted) or a campaign or ad group id that cannot address a Reddit request; another ad account than the " +
+			"connection's; an ad group gone, reported under another campaign or account, or with a targeting that cannot be " +
+			"read; the connection has no ad account selected or is not usable. 404 when Reddit holds no such campaign, or " +
+			"the project has no Reddit connection. 500 when the LF system connection is missing or unusable or credentials " +
+			"cannot be decrypted. 503 when Reddit could not be read. An ARCHIVED or DELETED " +
+			"campaign, or one whose status Reddit omits, is answered with every member not editable.")
 		Payload(func() {
 			bearerToken()
 			// Slug-only, like update-campaign-targeting: the global_marketing_ops check is keyed by it.

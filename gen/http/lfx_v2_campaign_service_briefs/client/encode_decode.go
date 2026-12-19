@@ -14012,6 +14012,46 @@ func unmarshalLinkedinTargetingReadResponseBodyToLfxv2campaignservicebriefsLinke
 	return res
 }
 
+// unmarshalRedditTargetingReadResponseBodyToLfxv2campaignservicebriefsRedditTargetingRead
+// builds a value of type *lfxv2campaignservicebriefs.RedditTargetingRead from
+// a value of type *RedditTargetingReadResponseBody.
+func unmarshalRedditTargetingReadResponseBodyToLfxv2campaignservicebriefsRedditTargetingRead(v *RedditTargetingReadResponseBody) *lfxv2campaignservicebriefs.RedditTargetingRead {
+	res := &lfxv2campaignservicebriefs.RedditTargetingRead{
+		GeolocationsDiffer:           *v.GeolocationsDiffer,
+		ExcludedGeolocationsDiffer:   *v.ExcludedGeolocationsDiffer,
+		CommunitiesEditable:          *v.CommunitiesEditable,
+		InterestsEditable:            *v.InterestsEditable,
+		GeolocationsEditable:         *v.GeolocationsEditable,
+		ExcludedGeolocationsEditable: *v.ExcludedGeolocationsEditable,
+	}
+	res.Communities = make([]string, len(v.Communities))
+	for i, val := range v.Communities {
+		res.Communities[i] = val
+	}
+	res.Interests = make([]string, len(v.Interests))
+	for i, val := range v.Interests {
+		res.Interests[i] = val
+	}
+	res.Geolocations = make([]string, len(v.Geolocations))
+	for i, val := range v.Geolocations {
+		res.Geolocations[i] = val
+	}
+	res.ExcludedGeolocations = make([]string, len(v.ExcludedGeolocations))
+	for i, val := range v.ExcludedGeolocations {
+		res.ExcludedGeolocations[i] = val
+	}
+	if v.NotEditableReasons != nil {
+		res.NotEditableReasons = make(map[string]string, len(v.NotEditableReasons))
+		for key, val := range v.NotEditableReasons {
+			tk := key
+			tv := val
+			res.NotEditableReasons[tk] = tv
+		}
+	}
+
+	return res
+}
+
 // marshalLfxv2campaignservicebriefsKeywordActionInputToKeywordActionInputRequestBody
 // builds a value of type *KeywordActionInputRequestBody from a value of type
 // *lfxv2campaignservicebriefs.KeywordActionInput.

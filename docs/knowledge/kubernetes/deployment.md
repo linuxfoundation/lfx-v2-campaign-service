@@ -71,7 +71,8 @@ replaces communities, interests, geolocations and excluded geolocations on the r
 with the whole-targeting write. No such write has been sent to a live Reddit account. Only exactly
 `"true"` enables it, read per call (`redditTargetingUpdateEnabled` in
 `internal/dispatch/reddit_targeting_update.go`); off, the endpoint answers 400 for Reddit campaigns
-before Reddit is contacted.
+before Reddit is contacted. It also gates the read-only Reddit arm of `get-campaign-targeting` (#912,
+`GET .../campaigns/{id}/targeting`), which answers 400 while it is off.
 
 `REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED` defaults to `"false"` (#901): it opts a cluster in to
 `redditConfig.negativeKeywords`, sent at create time as the `excluded_keywords` of the create's one ad
