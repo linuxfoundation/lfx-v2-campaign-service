@@ -215,7 +215,7 @@ func (stubCampaignRepo) ClaimNewCampaignVersion(context.Context, string, string,
 func (stubCampaignRepo) DeleteDispatchClaim(context.Context, string, model.Provider, string, int, string) error {
 	return nil
 }
-func (stubCampaignRepo) ReclaimRetainedPartial(context.Context, *model.Campaign, string) (*model.Campaign, error) {
+func (stubCampaignRepo) ReclaimRetainedPartial(context.Context, *model.Campaign, string, *model.Actor) (*model.Campaign, error) {
 	return nil, nil
 }
 func (stubCampaignRepo) ReserveDispatchCampaign(context.Context, string, string, model.Provider, string, int, string, string) error {

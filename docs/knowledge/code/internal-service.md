@@ -3063,7 +3063,11 @@ still return another campaign, the row is kept and the job names that campaign a
 On a reclaimed row the orchestrator never releases the claim (the row is the record of a campaign
 that exists) and records a result only when it names the row's own campaign. A retry that writes
 nothing, fails before any call or returns no campaign leaves the row exactly as it was, with only
-its claim moved, and the job names the campaign. A resume that adds the ad saves the ad id on the
+its claim (and `updated_by`) moved; the job names the campaign, keeps the attempt's own failure
+classification (a connection fault is logged by its reason token, not its cause) and carries the
+dispatcher's `Resume not attempted` steps as warnings. A Display resume whose context ends after
+the reservation and before its first write returns the refusal carrying the reserved campaign id,
+so recording it keeps the binding. A resume that adds the ad saves the ad id on the
 row as any success; one that stops again records the new partial. With the flag off nothing is
 asked of the repository and the job result is byte for byte what it was. Pinned by
 `orchestrator_resume_retry_test.go` and the live `TestLiveReclaimRetainedPartial` and

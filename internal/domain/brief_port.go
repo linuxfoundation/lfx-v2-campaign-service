@@ -277,7 +277,9 @@ type CampaignReader interface {
 	// (nil, nil) when the row no longer qualifies (another retry took it first, its job is still
 	// queued or running, or it changed). The orchestrator calls it only for a dispatcher that
 	// says it can finish the row (RetainedPartialResumer).
-	ReclaimRetainedPartial(ctx context.Context, c *model.Campaign, jobID string) (*model.Campaign, error)
+	//
+	// by is the retry's actor, stamped as updated_by (nil keeps the stored one).
+	ReclaimRetainedPartial(ctx context.Context, c *model.Campaign, jobID string, by *model.Actor) (*model.Campaign, error)
 	// ReserveDispatchCampaign binds platformCampaignID to jobID's still-'pending' claim on (brief,
 	// platform, variant, slot version) before the dispatch writes to a campaign it found rather than
 	// created (#898). It is the binding rule adoption uses: the per-provider unique index on live

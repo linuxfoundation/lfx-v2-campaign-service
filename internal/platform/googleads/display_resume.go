@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sort"
 	"strconv"
@@ -474,7 +475,9 @@ func reserveDisplayResume(ctx context.Context, reserve func(context.Context, str
 	case errors.Is(err, domain.ErrDispatchClaimNotReservable):
 		return fmt.Sprintf("campaign %s is not the campaign this dispatch's claim holds, or the claim is gone", campaignID)
 	default:
-		return fmt.Sprintf("campaign %s could not be reserved on this dispatch's claim: %v", campaignID, err)
+		// The cause is a database error: logged, not put in a step the job result carries.
+		slog.WarnContext(ctx, "google-ads display resume: could not reserve the campaign on the dispatch claim", "campaign_id", campaignID, "error", err)
+		return fmt.Sprintf("campaign %s could not be reserved on this dispatch's claim", campaignID)
 	}
 }
 
@@ -745,6 +748,10 @@ func (c *Client) runDisplayResume(ctx context.Context, pf *campaignPreflight, mu
 	// create would have.
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		refused.Steps = append(refused.Steps, fmt.Sprintf("Resume not attempted: the context was done before the first write: %v", ctxErr))
+		// The campaign is reserved on the claim by now (#898). The refusal carries its id, so
+		// recording it keeps that binding rather than writing the claim's id back to empty,
+		// and a later plain retry can reclaim the row.
+		refused.CampaignID = plan.campaignID
 		return refused, refusal
 	}
 

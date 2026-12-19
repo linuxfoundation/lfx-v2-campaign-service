@@ -2358,7 +2358,7 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// through to the answers below, exactly as before.
 	reclaimed := false
 	if !claimed {
-		if row := o.reclaimRetainedPartial(ctx, jobID, d, config, slotVersion, existing); row != nil {
+		if row := o.reclaimRetainedPartial(ctx, jobID, d, config, slotVersion, existing, by); row != nil {
 			claimed, existing, reclaimed = true, row, true
 		}
 	}
@@ -2478,14 +2478,30 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		// (or nothing this dispatch can vouch for). Recording that result would overwrite the
 		// row's upstream id and the failed attempt's detail, so the row is left as it was and
 		// the job says the campaign still needs attention.
-		slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
-			"platform", p, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID, "error", derr)
+		preCreate := dispatchErrIsPreCreate(derr) && campaign == nil
+		// The cause is logged only where it describes the provider: a connection fault is
+		// logged by its reason token, as on the pre-create path, because its error can quote
+		// the decrypted credential blob.
+		if connectionFault(derr) {
+			slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
+				"platform", p, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID,
+				"reason", unusableConnectionReason(derr))
+		} else {
+			slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
+				"platform", p, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID, "error", derr)
+		}
 		res.CampaignID = existing.PlatformCampaignID
 		identifyRow(&res, existing)
 		if derr != nil {
-			res.Error = DispatchFailureMessage(p, derr, false)
+			// This attempt's own classification, so a connection to repair is still named.
+			res.Error = DispatchFailureMessage(p, derr, preCreate)
 		} else {
 			res.Error = "a prior dispatch left an incomplete campaign upstream; reconciliation required"
+		}
+		// Why the resume did not run, from the dispatcher's own step lines, which the row (kept
+		// as the earlier attempt left it) does not record.
+		if campaign != nil {
+			res.Warnings = resumeRefusalSteps(campaign.Result)
 		}
 		return res
 	}
@@ -2836,7 +2852,7 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 // row lock, with the job's status). A job still queued or running may be writing to the campaign
 // right now, so its row is never taken. The row keeps its upstream id, so the campaign stays
 // bound to this brief across the retry, and the dispatcher's reservation can only confirm it.
-func (o *Orchestrator) reclaimRetainedPartial(ctx context.Context, jobID string, d PlatformDispatcher, config json.RawMessage, slotVersion int, existing *model.Campaign) *model.Campaign {
+func (o *Orchestrator) reclaimRetainedPartial(ctx context.Context, jobID string, d PlatformDispatcher, config json.RawMessage, slotVersion int, existing *model.Campaign, by *model.Actor) *model.Campaign {
 	resumer, ok := d.(RetainedPartialResumer)
 	if !ok || existing == nil || existing.JobID == nil || existing.PlatformCampaignID == "" ||
 		existing.Status != campaignStatusPending ||
@@ -2844,7 +2860,7 @@ func (o *Orchestrator) reclaimRetainedPartial(ctx context.Context, jobID string,
 		!resumer.ResumesRetainedPartial(config, existing) {
 		return nil
 	}
-	row, err := o.campaigns.ReclaimRetainedPartial(ctx, existing, jobID)
+	row, err := o.campaigns.ReclaimRetainedPartial(ctx, existing, jobID, by)
 	if err != nil {
 		slog.ErrorContext(ctx, "could not reclaim a retained partial for a resume; answering as before",
 			"platform", existing.Platform, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID, "error", err)
@@ -2857,6 +2873,31 @@ func (o *Orchestrator) reclaimRetainedPartial(ctx context.Context, jobID string,
 		"platform", existing.Platform, "job_id", jobID, "prior_job_id", *existing.JobID,
 		"platform_campaign_id", existing.PlatformCampaignID, "slot_version", row.SlotVersion)
 	return row
+}
+
+// connectionFault reports whether err is one of the connection or service-defect sentinels whose
+// cause the pre-create log replaces with a reason token (see dispatchPlatform).
+func connectionFault(err error) bool {
+	return errors.Is(err, domain.ErrServiceDefect) || errors.Is(err, domain.ErrSystemConnectionMissing) ||
+		errors.Is(err, domain.ErrConnectionNotUsable)
+}
+
+// resumeRefusalSteps is the "Resume not attempted: ..." step lines of a dispatch result: the
+// dispatcher's own reason a reclaimed retry wrote nothing.
+func resumeRefusalSteps(result json.RawMessage) []string {
+	var probe struct {
+		Steps []string `json:"steps"`
+	}
+	if len(result) == 0 || json.Unmarshal(result, &probe) != nil {
+		return nil
+	}
+	var out []string
+	for _, s := range probe.Steps {
+		if strings.HasPrefix(s, "Resume not attempted: ") {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // keepReclaimedRow reports whether a reclaimed row must be left as it was after the dispatch:

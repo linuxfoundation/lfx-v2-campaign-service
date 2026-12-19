@@ -541,10 +541,10 @@ const reclaimRetainedPartialLockQuery = `SELECT c.status, COALESCE(c.platform_ca
 	WHERE c.id=$1 AND c.brief_id=$2 AND c.project_id=$3 AND c.platform=$4 AND c.variant=$5 AND c.slot_version=$6
 	FOR UPDATE OF c`
 
-// reclaimRetainedPartialQuery moves the row's claim to the new job and changes nothing else: the
-// upstream id, its binding stamp, the result and the version all stay as the failed attempt left
-// them, so the row reads exactly as before if the retry writes nothing.
-const reclaimRetainedPartialQuery = `UPDATE campaigns SET job_id=$2::uuid WHERE id=$1
+// reclaimRetainedPartialQuery moves the row's claim to the new job and names who moved it
+// (updated_by, COALESCE as in the upsert's conflict arm), and changes nothing else: the upstream id,
+// its binding stamp, the result and the version all stay as the failed attempt left them.
+const reclaimRetainedPartialQuery = `UPDATE campaigns SET job_id=$2::uuid, updated_by=COALESCE($3, updated_by) WHERE id=$1
 	RETURNING ` + campaignCols
 
 // ReclaimRetainedPartial hands a retained partial to jobID (#898). See domain.CampaignRepository.
@@ -553,7 +553,7 @@ const reclaimRetainedPartialQuery = `UPDATE campaigns SET job_id=$2::uuid WHERE 
 // lock against an abandon of the row (which takes FOR UPDATE on it too). Every condition is
 // re-read under them: two retries that both read the row reclaim it once, because the second
 // finds job_id is no longer the job it read.
-func (r *CampaignRepo) ReclaimRetainedPartial(ctx context.Context, c *model.Campaign, jobID string) (*model.Campaign, error) {
+func (r *CampaignRepo) ReclaimRetainedPartial(ctx context.Context, c *model.Campaign, jobID string, by *model.Actor) (*model.Campaign, error) {
 	if c == nil || c.JobID == nil || strings.TrimSpace(jobID) == "" || c.PlatformCampaignID == "" {
 		return nil, nil
 	}
@@ -588,7 +588,11 @@ func (r *CampaignRepo) ReclaimRetainedPartial(ctx context.Context, c *model.Camp
 		!model.CampaignAbandonable(status, true, js) {
 		return nil, nil
 	}
-	row, err := scanCampaign(tx.QueryRow(ctx, reclaimRetainedPartialQuery, c.ID, jobID))
+	updatedBy, err := marshalActor(by)
+	if err != nil {
+		return nil, fmt.Errorf("reclaim retained partial: %w", err)
+	}
+	row, err := scanCampaign(tx.QueryRow(ctx, reclaimRetainedPartialQuery, c.ID, jobID, updatedBy))
 	if err != nil {
 		return nil, fmt.Errorf("reclaim retained partial: %w", err)
 	}

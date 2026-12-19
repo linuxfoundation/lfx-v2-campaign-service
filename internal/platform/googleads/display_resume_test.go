@@ -821,7 +821,7 @@ func TestCreateDisplayCampaign_ResumeRefusedWhenTheCampaignCannotBeReserved(t *t
 		}, why: "is not the campaign this dispatch's claim holds"},
 		{name: "database down", reserve: func(context.Context, string) error {
 			return errors.New("connection refused")
-		}, why: "could not be reserved on this dispatch's claim: connection refused"},
+		}, why: "could not be reserved on this dispatch's claim"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			acct := stuckAccount(t, resumeInput)
@@ -868,6 +868,28 @@ func TestCreateDisplayCampaign_ReclaimedRetryOnlyFinishesItsOwnCampaign(t *testi
 			t.Errorf("resume of the row's own campaign: %v", err)
 		}
 	})
+}
+
+// #898: a context done between the reservation and the first write still refuses with nothing
+// sent, and the refusal carries the reserved campaign's id, so recording it keeps the binding the
+// reservation wrote instead of clearing it.
+func TestCreateDisplayCampaign_ResumeCancelledAfterTheReservationKeepsItsID(t *testing.T) {
+	acct := stuckAccount(t, resumeInput)
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	in := resumeInput(base)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	in.ReserveCampaignID = func(context.Context, string) error { cancel(); return nil }
+	res, err := c.CreateDisplayCampaign(ctx, in)
+	if err == nil || res == nil {
+		t.Fatalf("CreateDisplayCampaign = %v, %v; want the refusal", res, err)
+	}
+	if res.CampaignID != resumeCampaignID {
+		t.Errorf("refusal CampaignID = %q, want the reserved %s", res.CampaignID, resumeCampaignID)
+	}
+	if got := s.mutated(); len(got) != 0 {
+		t.Errorf("mutates = %q, want none", got)
+	}
 }
 
 // #898: a resume whose checks fail never reserves anything, so a campaign it would not write to

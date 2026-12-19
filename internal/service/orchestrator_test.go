@@ -700,7 +700,7 @@ func (r *fakeCampaignRepo) DeleteDispatchClaim(_ context.Context, briefID string
 
 // ReclaimRetainedPartial mirrors the real method's conditions: the slot version's live row is
 // still pending, holds c's upstream id, is claimed by c's job, and that job has finished.
-func (r *fakeCampaignRepo) ReclaimRetainedPartial(_ context.Context, c *model.Campaign, jobID string) (*model.Campaign, error) {
+func (r *fakeCampaignRepo) ReclaimRetainedPartial(_ context.Context, c *model.Campaign, jobID string, by *model.Actor) (*model.Campaign, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.reclaims = append(r.reclaims, jobID)
@@ -711,6 +711,9 @@ func (r *fakeCampaignRepo) ReclaimRetainedPartial(_ context.Context, c *model.Ca
 	}
 	job := jobID
 	cur.JobID = &job
+	if by != nil {
+		cur.UpdatedBy = by
+	}
 	ret := *cur
 	return &ret, nil
 }

@@ -46,13 +46,14 @@ func TestLiveReclaimRetainedPartial(t *testing.T) {
 	}
 
 	retry := uuid.NewString()
-	if row, err := repo.ReclaimRetainedPartial(ctx, partial, retry); err != nil || row != nil {
+	if row, err := repo.ReclaimRetainedPartial(ctx, partial, retry, nil); err != nil || row != nil {
 		t.Fatalf("reclaim while the failed job runs = %v, %v; want (nil, nil)", row, err)
 	}
 	if err := jobs.UpdateJobStatus(ctx, failed.ID, model.JobFailed, nil, "ad refused"); err != nil {
 		t.Fatalf("fail job: %v", err)
 	}
-	row, err := repo.ReclaimRetainedPartial(ctx, partial, retry)
+	retrier := &model.Actor{Username: "retrier"}
+	row, err := repo.ReclaimRetainedPartial(ctx, partial, retry, retrier)
 	if err != nil || row == nil {
 		t.Fatalf("reclaim after the job failed = %v, %v; want the row", row, err)
 	}
@@ -60,8 +61,11 @@ func TestLiveReclaimRetainedPartial(t *testing.T) {
 		row.Version != partial.Version || string(row.Result) != string(partial.Result) || row.Status != model.CampaignStatusPending {
 		t.Errorf("reclaimed row = %+v, want only job_id moved to %s", row, retry)
 	}
+	if row.UpdatedBy == nil || row.UpdatedBy.Username != "retrier" {
+		t.Errorf("reclaimed row updated_by = %+v, want the retry's actor", row.UpdatedBy)
+	}
 	// A second retry that read the same row finds it taken.
-	if again, err := repo.ReclaimRetainedPartial(ctx, partial, uuid.NewString()); err != nil || again != nil {
+	if again, err := repo.ReclaimRetainedPartial(ctx, partial, uuid.NewString(), nil); err != nil || again != nil {
 		t.Errorf("second reclaim = %v, %v; want (nil, nil)", again, err)
 	}
 	// The retry now owns the claim: its upsert lands on the row.

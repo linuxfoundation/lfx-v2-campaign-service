@@ -278,7 +278,8 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   Two methods serve the Display resume's retry (#898). `ReclaimRetainedPartial` moves a retained
   partial's `job_id` to a retry's job, under the slot lock and `FOR UPDATE OF c`, only while the
   row is still `pending`, holds the same upstream id and claimant, and that job is finished
-  (`campaign_jobs` LEFT JOINed as `abandon-campaign` reads it); nothing else on the row changes.
+  (`campaign_jobs` LEFT JOINed as `abandon-campaign` reads it); it stamps the retry's actor as
+  `updated_by` and changes nothing else on the row.
   `ReserveDispatchCampaign` writes an upstream id on a job's own `pending` claim before the
   dispatch writes to a campaign it found, under adoption's rule: the slot lock, then
   `refuseLegacyBinding`, then the per-provider binding index, whose violation is

@@ -324,3 +324,38 @@ func TestOrchestrator_FreshDispatchIsNotResumeOnly(t *testing.T) {
 		t.Errorf("resume-only = %q on a fresh claim, want none", d.resumeOnly)
 	}
 }
+
+// A reclaimed retry the dispatcher refused names why in the job, from its "Resume not attempted"
+// steps, while the row keeps the earlier attempt's result.
+func TestOrchestrator_ReclaimedRefusalSaysWhy(t *testing.T) {
+	camps := resumeRetryRepo(retainedDisplayPartial(), resumeRetryPriorJob)
+	d := &resumeRetryDispatcher{resumes: true, result: func() (*model.Campaign, error) {
+		return &model.Campaign{Status: "pending", Result: json.RawMessage(`{"steps":["Campaign already exists","Resume not attempted: campaign 1 is not PAUSED"]}`)},
+			errors.New("google-ads display campaign already exists")
+	}}
+	_, j, _ := startResumeRetry(t, camps, d)
+	if !strings.Contains(string(j.Result), "Resume not attempted: campaign 1 is not PAUSED") || strings.Contains(string(j.Result), "Campaign already exists") {
+		t.Errorf("job result %s, want the resume's refusal step and no other step", j.Result)
+	}
+}
+
+// A reclaimed retry that fails before any upstream call keeps that classification in the job, so
+// a connection to repair is still named.
+func TestOrchestrator_ReclaimedPreCreateFailureKeepsItsClassification(t *testing.T) {
+	camps := resumeRetryRepo(retainedDisplayPartial(), resumeRetryPriorJob)
+	d := &resumeRetryDispatcher{resumes: true, result: func() (*model.Campaign, error) { return nil, preCreateErr{} }}
+	_, j, _ := startResumeRetry(t, camps, d)
+	want := DispatchFailureMessage(model.ProviderGoogleAds, preCreateErr{}, true)
+	if !strings.Contains(string(j.Result), mustJSONString(t, want)) {
+		t.Errorf("job result %s, want the pre-create message %q", j.Result, want)
+	}
+}
+
+func mustJSONString(t *testing.T, s string) string {
+	t.Helper()
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Trim(string(b), `"`)
+}
