@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -156,4 +157,70 @@ func TestLiveKeywordTargetingWriteLock_CooldownHoldAndShutdown(t *testing.T) {
 		h2.ReleaseAfterCooldown(time.Hour)
 		waitForKeywordTargetingLockState(ctx, t, pool, late, 0)
 	})
+}
+
+// keywordTargetingLockHolderPIDs returns the backend pids holding scope's lock.
+func keywordTargetingLockHolderPIDs(ctx context.Context, t *testing.T, pool *pgxpool.Pool, scope string) []int32 {
+	t.Helper()
+	rows, err := pool.Query(ctx, `SELECT pid FROM pg_locks
+		WHERE locktype = 'advisory' AND objsubid = 2 AND granted
+		  AND classid::bigint = ($1::int4::bigint & 4294967295)
+		  AND objid::bigint = ($2::int4::bigint & 4294967295)`, keywordTargetingLockClass, keywordTargetingLockKey(scope))
+	if err != nil {
+		t.Fatalf("read pg_locks: %v", err)
+	}
+	pids, err := pgx.CollectRows(rows, pgx.RowTo[int32])
+	if err != nil {
+		t.Fatalf("read pg_locks: %v", err)
+	}
+	return pids
+}
+
+// #910: LockAll takes every scope of the set on ONE session — one pooled connection checked out,
+// one backend holding every key — and one Release frees them all and returns the connection. A
+// set one of whose scopes is held elsewhere is refused at the bound with the retryable
+// ErrKeywordTargetingWriteInProgress, holding none of the others and no connection afterwards.
+func TestLiveKeywordTargetingWriteLock_LockAllOneSession(t *testing.T) {
+	ctx := context.Background()
+	pool := liveTestPool(t)
+	l := NewKeywordTargetingWriteLockWithWait(&Pool{Pool: pool}, 150*time.Millisecond, 20*time.Millisecond)
+	suffix := time.Now().Format("150405.000000000")
+	a := "reddit/kwt-set-" + suffix + "/ad_groups/t5_a"
+	b := "reddit/kwt-set-" + suffix + "/ad_groups/t5_b"
+	c := "reddit/kwt-set-" + suffix + "/ad_groups/t5_c"
+
+	hold, err := l.LockAll(ctx, []string{c, a, b})
+	if err != nil {
+		t.Fatalf("LockAll: %v", err)
+	}
+	if n := pool.Stat().AcquiredConns(); n != 1 {
+		t.Errorf("%d connections checked out for a 3-scope set, want 1", n)
+	}
+	pa, pb, pc := keywordTargetingLockHolderPIDs(ctx, t, pool, a), keywordTargetingLockHolderPIDs(ctx, t, pool, b), keywordTargetingLockHolderPIDs(ctx, t, pool, c)
+	if len(pa) != 1 || len(pb) != 1 || len(pc) != 1 || pa[0] != pb[0] || pb[0] != pc[0] {
+		t.Fatalf("holder pids a=%v b=%v c=%v; want one session holding all three", pa, pb, pc)
+	}
+	if _, err := l.Lock(ctx, b); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+		t.Fatalf("Lock(b) while the set holds it: %v, want ErrKeywordTargetingWriteInProgress", err)
+	}
+	hold.Release()
+	for _, s := range []string{a, b, c} {
+		waitForKeywordTargetingLockState(ctx, t, pool, s, 0)
+	}
+
+	other, err := l.Lock(ctx, b)
+	if err != nil {
+		t.Fatalf("Lock(b): %v", err)
+	}
+	if _, err := l.LockAll(ctx, []string{a, b, c}); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+		t.Fatalf("LockAll with b held elsewhere: %v, want ErrKeywordTargetingWriteInProgress", err)
+	}
+	if n := keywordTargetingLockHolders(ctx, t, pool, a); n != 0 {
+		t.Errorf("a has %d holders after the refused set; the set kept part of itself", n)
+	}
+	if n := pool.Stat().AcquiredConns(); n != 1 {
+		t.Errorf("%d connections checked out after the refused set, want 1 (b's holder only)", n)
+	}
+	other.Release()
+	waitForKeywordTargetingLockState(ctx, t, pool, b, 0)
 }

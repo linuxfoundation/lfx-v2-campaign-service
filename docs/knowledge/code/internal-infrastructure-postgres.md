@@ -2923,7 +2923,14 @@ the same cost as a toggle's `ClaimCampaignVersion` (whose own UNCONFIRMED cooldo
 Writes to different ad groups take one slot each; with `pool_max_conns=1` one write holds the
 pool's only connection and every other request waits for it (a second write is refused at its
 deadline). It is bounded by "one request, one ad group, behind a default-off flag", not
-structurally. **A dedicated session, as the retired X `StatsJobLease` used, was not chosen:** one shared session
+structurally. **`LockAll(scopes)` (#910)** takes a whole set of scopes on ONE
+pooled connection — the Reddit targeting update's ad groups, so a split update holds the campaign
+claim plus one connection instead of the claim plus one per ad group. Each attempt checks out a
+connection and try-locks the keys in ascending order (scopes folding to one key take it once); on
+the first key held elsewhere it unlocks the keys it took on that session (destroying the session if
+an unlock fails) and returns the connection before polling, so it never holds part of the set while
+waiting. Wait, bound, errors and the hold's `Release`/`ReleaseAfterCooldown` are `Lock`'s; `Lock`
+is the one-key case of the same code, unchanged for the keyword levers. **A dedicated session, as the retired X `StatsJobLease` used, was not chosen:** one shared session
 would serialize every lock, poll and unlock of all in-flight writes through one `pgx.Conn` and
 drop every holder's lock at once when lost; a session per write adds a connect (and TLS
 handshake) to each write and an unbounded number of connections outside `pool_max_conns`. Both
@@ -2940,7 +2947,9 @@ caller deadline) and, in-package, `TestLiveKeywordTargetingWriteLock_FailedTryLo
 `TestLiveKeywordTargetingWriteLock_CooldownHoldAndShutdown` (a cooling hold survives the
 request's cancellation and refuses a second writer, ends at its cooldown or at an explicit
 `Release`, and `StopCooldownsForShutdown` releases it at once and returns the connection; a hold
-cooled after shutdown began releases immediately).
+cooled after shutdown began releases immediately) and `TestLiveKeywordTargetingWriteLock_LockAllOneSession` (a three-scope set is
+held by one backend on one checked-out connection, one `Release` frees all three, and a set with
+one scope held elsewhere is refused as in progress holding none of the others).
 
 ## `RedditReportLedger` — the Reddit reporting budget, shared by every replica (#380)
 
