@@ -268,6 +268,26 @@ type CampaignReader interface {
 	// stored job_id is jobID, so a stale release after an operator cleared the claim can
 	// never delete a successor job's claim. An empty jobID is an error.
 	DeleteDispatchClaim(ctx context.Context, briefID string, platform model.Provider, variant string, slotVersion int, jobID string) error
+	// ReclaimRetainedPartial hands a retained partial (#898) to jobID so a plain retry can finish
+	// it: the row c, still 'pending', still holding c.PlatformCampaignID and still claimed by
+	// c.JobID, whose job has FINISHED (terminal, or pruned by the retention sweep, the rule
+	// abandon-campaign uses: model.CampaignAbandonable). Under the per-slot lock and a row lock it
+	// sets the row's job_id to jobID and changes nothing else, so the row keeps its upstream id,
+	// its binding and its result, at the same slot version. It returns the reclaimed row, or
+	// (nil, nil) when the row no longer qualifies (another retry took it first, its job is still
+	// queued or running, or it changed). The orchestrator calls it only for a dispatcher that
+	// says it can finish the row (RetainedPartialResumer).
+	//
+	// by is the retry's actor, stamped as updated_by (nil keeps the stored one).
+	ReclaimRetainedPartial(ctx context.Context, c *model.Campaign, jobID string, by *model.Actor) (*model.Campaign, error)
+	// ReserveDispatchCampaign binds platformCampaignID to jobID's still-'pending' claim on (brief,
+	// platform, variant, slot version) before the dispatch writes to a campaign it found rather than
+	// created (#898). It is the binding rule adoption uses: the per-provider unique index on live
+	// rows (any project) and, for the account-keyed providers, refuseLegacyBinding, both under the
+	// slot lock. Another live row binding the id is domain.ErrPlatformCampaignAlreadyBound; no
+	// such claim, or one that already holds a different id, is domain.ErrDispatchClaimNotReservable.
+	// Reserving the id the claim already holds is a no-op success.
+	ReserveDispatchCampaign(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID, platformCampaignID string) error
 }
 
 // CampaignLockToken is an opaque handle identifying one successful ClaimCampaignVersion call.

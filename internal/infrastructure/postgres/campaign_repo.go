@@ -533,6 +533,129 @@ func (r *CampaignRepo) ClearDispatchClaim(ctx context.Context, briefID string, p
 	return nil
 }
 
+// reclaimRetainedPartialLockQuery reads, under FOR UPDATE OF c, the row ReclaimRetainedPartial
+// would hand to a new job, with the claiming job's status the way abandonCampaignLockQuery reads
+// it: LEFT JOINed, so a job the retention sweep pruned reads as finished.
+const reclaimRetainedPartialLockQuery = `SELECT c.status, COALESCE(c.platform_campaign_id, ''), c.job_id::text, j.status
+	FROM campaigns c LEFT JOIN campaign_jobs j ON j.id = c.job_id
+	WHERE c.id=$1 AND c.brief_id=$2 AND c.project_id=$3 AND c.platform=$4 AND c.variant=$5 AND c.slot_version=$6
+	FOR UPDATE OF c`
+
+// reclaimRetainedPartialQuery moves the row's claim to the new job and names who moved it
+// (updated_by, COALESCE as in the upsert's conflict arm), and changes nothing else: the upstream id,
+// its binding stamp, the result and the version all stay as the failed attempt left them.
+const reclaimRetainedPartialQuery = `UPDATE campaigns SET job_id=$2::uuid, updated_by=COALESCE($3, updated_by) WHERE id=$1
+	RETURNING ` + campaignCols
+
+// ReclaimRetainedPartial hands a retained partial to jobID (#898). See domain.CampaignRepository.
+//
+// The slot lock orders it against a claim, an adopt and an upsert of the same slot, and the row
+// lock against an abandon of the row (which takes FOR UPDATE on it too). Every condition is
+// re-read under them: two retries that both read the row reclaim it once, because the second
+// finds job_id is no longer the job it read.
+func (r *CampaignRepo) ReclaimRetainedPartial(ctx context.Context, c *model.Campaign, jobID string, by *model.Actor) (*model.Campaign, error) {
+	if c == nil || c.JobID == nil || strings.TrimSpace(jobID) == "" || c.PlatformCampaignID == "" {
+		return nil, nil
+	}
+	variant := model.NormalizeVariant(c.Variant)
+	slotVersion := model.NormalizeSlotVersion(c.SlotVersion)
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("reclaim retained partial: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if lerr := lockCampaignSlot(ctx, tx, c.BriefID, c.Platform, variant); lerr != nil {
+		return nil, fmt.Errorf("reclaim retained partial: %w", lerr)
+	}
+	var (
+		status, upstreamID string
+		heldBy, jobStatus  *string
+	)
+	serr := tx.QueryRow(ctx, reclaimRetainedPartialLockQuery, c.ID, c.BriefID, c.ProjectID, string(c.Platform), variant, slotVersion).
+		Scan(&status, &upstreamID, &heldBy, &jobStatus)
+	if errors.Is(serr, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if serr != nil {
+		return nil, fmt.Errorf("reclaim retained partial: lock campaign: %w", serr)
+	}
+	var js *model.JobStatus
+	if jobStatus != nil {
+		s := model.JobStatus(*jobStatus)
+		js = &s
+	}
+	if status != model.CampaignStatusPending || upstreamID != c.PlatformCampaignID || heldBy == nil || *heldBy != *c.JobID ||
+		!model.CampaignAbandonable(status, true, js) {
+		return nil, nil
+	}
+	updatedBy, err := marshalActor(by)
+	if err != nil {
+		return nil, fmt.Errorf("reclaim retained partial: %w", err)
+	}
+	row, err := scanCampaign(tx.QueryRow(ctx, reclaimRetainedPartialQuery, c.ID, jobID, updatedBy))
+	if err != nil {
+		return nil, fmt.Errorf("reclaim retained partial: %w", err)
+	}
+	if cerr := tx.Commit(ctx); cerr != nil {
+		return nil, fmt.Errorf("reclaim retained partial: commit: %w", cerr)
+	}
+	return row, nil
+}
+
+// reserveDispatchCampaignQuery writes the upstream id on the job's own pending claim, unless the
+// claim already holds a different one. platform_bound_at is stamped as upsertCampaignQuery stamps
+// it, when the row gains an id it did not hold; the later upsert of the same id keeps the stamp.
+// The version and the index are left alone: the row is still a pending claim, and the dispatch's
+// own upsert writes the version and the index message when it records the result.
+const reserveDispatchCampaignQuery = `UPDATE campaigns SET platform_campaign_id=$1,
+	platform_bound_at=CASE WHEN NULLIF(platform_campaign_id, '') IS NULL THEN clock_timestamp() ELSE platform_bound_at END
+	WHERE brief_id=$2 AND project_id=$3 AND platform=$4 AND variant=$5 AND slot_version=$6
+	  AND status='pending' AND job_id=$7::uuid
+	  AND (NULLIF(platform_campaign_id, '') IS NULL OR platform_campaign_id=$1)`
+
+// ReserveDispatchCampaign binds an upstream id to the job's pending claim before the dispatch
+// writes to it (#898). See domain.CampaignRepository.
+//
+// The rule is AdoptCampaign's, in its order: the slot lock, then refuseLegacyBinding's binding
+// lock and check, then the write the per-provider unique index arbitrates. A violation of that
+// index is ErrPlatformCampaignAlreadyBound, exactly as it is for an adopt or an upsert.
+func (r *CampaignRepo) ReserveDispatchCampaign(ctx context.Context, projectID, briefID string, platform model.Provider, variant string, slotVersion int, jobID, platformCampaignID string) error {
+	if strings.TrimSpace(jobID) == "" || strings.TrimSpace(platformCampaignID) == "" {
+		return fmt.Errorf("reserve dispatch campaign: %w: a job id and an upstream id are required", domain.ErrDispatchClaimNotReservable)
+	}
+	variant = model.NormalizeVariant(variant)
+	slotVersion = model.NormalizeSlotVersion(slotVersion)
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("reserve dispatch campaign: begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if lerr := lockCampaignSlot(ctx, tx, briefID, platform, variant); lerr != nil {
+		return fmt.Errorf("reserve dispatch campaign: %w", lerr)
+	}
+	if lerr := refuseLegacyBinding(ctx, tx, "reserve dispatch campaign", &model.Campaign{
+		BriefID: briefID, Platform: platform, Variant: variant, SlotVersion: slotVersion, PlatformCampaignID: platformCampaignID,
+	}); lerr != nil {
+		return lerr
+	}
+	tag, err := tx.Exec(ctx, reserveDispatchCampaignQuery, platformCampaignID, briefID, projectID, string(platform), variant, slotVersion, jobID)
+	if err != nil {
+		if isPlatformCampaignBindingViolation(err) {
+			return fmt.Errorf("reserve dispatch campaign: %w: %s campaign %s is already bound to another brief",
+				domain.ErrPlatformCampaignAlreadyBound, platform, platformCampaignID)
+		}
+		return fmt.Errorf("reserve dispatch campaign: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("reserve dispatch campaign: %w: no pending claim of job %s on %s slot version %d that is free for campaign %s",
+			domain.ErrDispatchClaimNotReservable, jobID, platform, slotVersion, platformCampaignID)
+	}
+	if cerr := tx.Commit(ctx); cerr != nil {
+		return fmt.Errorf("reserve dispatch campaign: commit: %w", cerr)
+	}
+	return nil
+}
+
 const campaignCols = `id::text, project_id::text, brief_id::text, job_id::text, platform, variant, slot_version, platform_campaign_id, campaign_name,
 	status, budget_amount, budget_type, start_date, end_date, config_snapshot, result, version,
 	created_by, updated_by, ran_on_system_account, created_at, updated_at, max_cpc_bid::float8, bidding_strategy,

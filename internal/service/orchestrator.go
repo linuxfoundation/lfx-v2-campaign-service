@@ -258,6 +258,21 @@ type UpstreamPresenceChecker interface {
 	UpstreamGone(ctx context.Context, projectID string, c *model.Campaign) (bool, error)
 }
 
+// RetainedPartialResumer is an OPTIONAL dispatcher capability (#898): it says whether a plain
+// retry of this config may take over a RETAINED PARTIAL, the pending row a failed create left
+// with its upstream campaign id, and finish that campaign instead of answering "reconciliation
+// required". Only the Google Ads dispatcher implements it, and only for a Display create with
+// GOOGLE_ADS_DISPLAY_RESUME_ENABLED on (#839); everything else keeps today's answer. See
+// reclaimRetainedPartial for what the orchestrator does with a yes.
+//
+// A yes only lets the retry reach the dispatcher. The dispatcher must still prove upstream that
+// the campaign is the one it can finish, and must write only to the campaign the row holds:
+// the row's id is reserved on the claim already, so model.DispatchCampaignReservation refuses
+// any other id before a write.
+type RetainedPartialResumer interface {
+	ResumesRetainedPartial(config json.RawMessage, c *model.Campaign) bool
+}
+
 // StatusToggler is an OPTIONAL dispatcher capability: pause/resume an existing campaign on
 // the platform. Not every platform's dispatcher implements it (see the status-toggle roadmap
 // in the architecture doc), so the orchestrator type-asserts for it rather than adding it to
@@ -2338,6 +2353,15 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		res.Error = "could not claim campaign dispatch"
 		return res
 	}
+	// A retained partial a dispatcher can finish (#898) is taken over at the same slot version,
+	// so the retry reaches the dispatcher holding the row's own claim. Anything else falls
+	// through to the answers below, exactly as before.
+	reclaimed := false
+	if !claimed {
+		if row := o.reclaimRetainedPartial(ctx, jobID, d, config, slotVersion, existing, by); row != nil {
+			claimed, existing, reclaimed = true, row, true
+		}
+	}
 	if !claimed {
 		// Another worker owns (or already completed) this pair.
 		if isReusableCampaign(existing) {
@@ -2397,6 +2421,13 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// blocked and can be retried. Once the upstream campaign exists, we do NOT
 	// release (the row is the record of the created campaign / recoverable orphan).
 	releaseClaim := func() {
+		if reclaimed {
+			// A reclaimed row is not a placeholder this job inserted: it is the record of a
+			// campaign that exists upstream, and it stays exactly as the failed attempt left it
+			// (only its job_id moved). Deleting it would free the slot and the binding for a
+			// duplicate create.
+			return
+		}
 		// Use a fresh bounded context, not the dispatch ctx: on shutdown/timeout the
 		// dispatch ctx is already cancelled, and reusing it would make the cleanup
 		// DELETE fail and leak the pending claim exactly when we most need to free it.
@@ -2418,7 +2449,70 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// always composed from what the row stores (model.WithDispatchLabels), and an unlabelled
 	// row composes the legacy name byte for byte.
 	dispatchCtx := model.WithDispatchLabels(model.WithDispatchSlotVersion(callCtx, slotVersion), existing)
+	// The claim's reservation (#898): a dispatcher about to write to a campaign it FOUND binds the
+	// id to this claim first, under adoption's uniqueness rule, so a campaign another brief has
+	// adopted is refused before anything is sent. Only the Display resume calls it.
+	// A successful reservation is remembered: a result that then records nothing upstream (the
+	// resume refused before its first write) carries no campaign id, and recording it as is would
+	// write the claim's id back to empty and drop the binding just reserved.
+	var reserved reservedCampaign
+	dispatchCtx = model.WithDispatchCampaignReservation(dispatchCtx, func(rctx context.Context, platformCampaignID string) error {
+		err := o.campaigns.ReserveDispatchCampaign(rctx, brief.ProjectID, brief.ID, p, variant, slotVersion, jobID, platformCampaignID)
+		if err == nil {
+			reserved.set(platformCampaignID)
+		}
+		return err
+	})
+	if reclaimed {
+		// A reclaimed retry may only finish the row's own campaign: the dispatcher refuses,
+		// before any write, to create another or to write to a different one.
+		dispatchCtx = model.WithDispatchResumeCampaign(dispatchCtx, existing.PlatformCampaignID)
+	}
 	campaign, derr := d.Dispatch(dispatchCtx, brief, p, config)
+	if reclaimed && keepReclaimedRow(existing, campaign) {
+		if campaign != nil && campaign.PlatformCampaignID != "" {
+			// Not reachable through the Google Ads dispatcher, which refuses a reclaimed create
+			// that finds no campaign or another one. Should a dispatcher return another campaign
+			// anyway, it exists upstream and nothing tracks it: say so, by id, rather than drop it.
+			slog.ErrorContext(ctx, "reclaimed retry returned a campaign other than the row's; that campaign is untracked, reconciliation required",
+				"platform", p, "job_id", jobID, "row_platform_campaign_id", existing.PlatformCampaignID,
+				"untracked_platform_campaign_id", campaign.PlatformCampaignID)
+			res.CampaignID = existing.PlatformCampaignID
+			identifyRow(&res, existing)
+			res.Error = fmt.Sprintf("a retry of an incomplete campaign returned another campaign (%s) that is not tracked; reconciliation required", campaign.PlatformCampaignID)
+			return res
+		}
+		// The retry failed without a result for the row's own campaign: nothing was added to it
+		// (or nothing this dispatch can vouch for). Recording that result would overwrite the
+		// row's upstream id and the failed attempt's detail, so the row is left as it was and
+		// the job says the campaign still needs attention.
+		preCreate := dispatchErrIsPreCreate(derr) && campaign == nil
+		// The cause is logged only where it describes the provider: a connection fault is
+		// logged by its reason token, as on the pre-create path, because its error can quote
+		// the decrypted credential blob.
+		if connectionFault(derr) {
+			slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
+				"platform", p, "job_id", jobID, "project_id", brief.ProjectID, "platform_campaign_id", existing.PlatformCampaignID,
+				"reason", unusableConnectionReason(derr))
+		} else {
+			slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
+				"platform", p, "job_id", jobID, "project_id", brief.ProjectID, "platform_campaign_id", existing.PlatformCampaignID, "error", derr)
+		}
+		res.CampaignID = existing.PlatformCampaignID
+		identifyRow(&res, existing)
+		if derr != nil {
+			// This attempt's own classification, so a connection to repair is still named.
+			res.Error = DispatchFailureMessage(p, derr, preCreate)
+		} else {
+			res.Error = "a prior dispatch left an incomplete campaign upstream; reconciliation required"
+		}
+		// Why the resume did not run, from the dispatcher's own step lines, which the row (kept
+		// as the earlier attempt left it) does not record.
+		if campaign != nil {
+			res.Warnings = resumeRefusalSteps(campaign.Result)
+		}
+		return res
+	}
 	if derr != nil {
 		// A dispatch error usually does NOT prove the provider rejected the create —
 		// a timeout or dropped connection can leave a campaign created upstream — so
@@ -2560,6 +2654,11 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 			// concurrent dispatch. Persist on a context DETACHED from the dispatch ctx
 			// (mirroring the success path) so a shutdown-cancelled dispatch ctx can't
 			// drop the record of a paid campaign that actually exists.
+			if campaign != nil && campaign.PlatformCampaignID == "" && len(campaign.Result) > 0 {
+				// Keep a campaign this claim reserved (#898) on the row, so the binding holds and a
+				// later plain retry can reclaim it. The outcome stays the dispatcher's.
+				campaign.PlatformCampaignID = reserved.get()
+			}
 			if campaign != nil && (campaign.PlatformCampaignID != "" || len(campaign.Result) > 0) {
 				campaign.JobID = &jobID
 				// Stamp the SAME variant the claim used. A dispatcher does not know which
@@ -2755,6 +2854,91 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	}
 	identifyRow(&res, row)
 	return res
+}
+
+// reclaimRetainedPartial takes over a retained partial for this job (#898) when the dispatcher
+// can finish it, and returns the reclaimed row; nil leaves the claim's answer unchanged.
+//
+// The row qualifies only as the abandon flow's does, plus what the dispatcher needs: it is the
+// slot version this dispatch claimed, still 'pending', holds an upstream campaign id, records the
+// job that claimed it, and that job has finished (ReclaimRetainedPartial checks this under the
+// row lock, with the job's status). A job still queued or running may be writing to the campaign
+// right now, so its row is never taken. The row keeps its upstream id, so the campaign stays
+// bound to this brief across the retry, and the dispatcher's reservation can only confirm it.
+func (o *Orchestrator) reclaimRetainedPartial(ctx context.Context, jobID string, d PlatformDispatcher, config json.RawMessage, slotVersion int, existing *model.Campaign, by *model.Actor) *model.Campaign {
+	resumer, ok := d.(RetainedPartialResumer)
+	if !ok || existing == nil || existing.JobID == nil || existing.PlatformCampaignID == "" ||
+		existing.Status != campaignStatusPending ||
+		model.NormalizeSlotVersion(existing.SlotVersion) != model.NormalizeSlotVersion(slotVersion) ||
+		!resumer.ResumesRetainedPartial(config, existing) {
+		return nil
+	}
+	row, err := o.campaigns.ReclaimRetainedPartial(ctx, existing, jobID, by)
+	if err != nil {
+		slog.ErrorContext(ctx, "could not reclaim a retained partial for a resume; answering as before",
+			"platform", existing.Platform, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID, "error", err)
+		return nil
+	}
+	if row == nil {
+		return nil
+	}
+	slog.InfoContext(ctx, "reclaimed a retained partial to resume its create",
+		"platform", existing.Platform, "job_id", jobID, "prior_job_id", *existing.JobID,
+		"platform_campaign_id", existing.PlatformCampaignID, "slot_version", row.SlotVersion)
+	return row
+}
+
+// reservedCampaign is the campaign id a dispatch's reservation bound to its claim, if any. Set by
+// the reservation closure, read once the dispatcher has returned; guarded in case a dispatcher
+// reserves from another goroutine.
+type reservedCampaign struct {
+	mu sync.Mutex
+	id string
+}
+
+func (r *reservedCampaign) set(id string) {
+	r.mu.Lock()
+	r.id = id
+	r.mu.Unlock()
+}
+
+func (r *reservedCampaign) get() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.id
+}
+
+// connectionFault reports whether err is one of the connection or service-defect sentinels whose
+// cause the pre-create log replaces with a reason token (see dispatchPlatform).
+func connectionFault(err error) bool {
+	return errors.Is(err, domain.ErrServiceDefect) || errors.Is(err, domain.ErrSystemConnectionMissing) ||
+		errors.Is(err, domain.ErrConnectionNotUsable)
+}
+
+// resumeRefusalSteps is the "Resume not attempted: ..." step lines of a dispatch result: the
+// dispatcher's own reason a reclaimed retry wrote nothing.
+func resumeRefusalSteps(result json.RawMessage) []string {
+	var probe struct {
+		Steps []string `json:"steps"`
+	}
+	if len(result) == 0 || json.Unmarshal(result, &probe) != nil {
+		return nil
+	}
+	var out []string
+	for _, s := range probe.Steps {
+		if strings.HasPrefix(s, "Resume not attempted: ") {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// keepReclaimedRow reports whether a reclaimed row must be left as it was after the dispatch:
+// the dispatch returned nothing for the row's own campaign. A result naming that campaign
+// (an ad added, or a resume that stopped part way) is recorded on the row as any partial or
+// success is; one naming no campaign, or another one, is not.
+func keepReclaimedRow(row, campaign *model.Campaign) bool {
+	return campaign == nil || campaign.PlatformCampaignID != row.PlatformCampaignID
 }
 
 // retireIfGoneUpstream reports whether a COMPLETED campaign's upstream object has been deleted on

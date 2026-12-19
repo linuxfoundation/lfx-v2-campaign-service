@@ -215,6 +215,13 @@ type fakeCampaignRepo struct {
 	// byPlatformErr, when set, is returned by GetCampaignByPlatform to simulate a
 	// transient lookup failure.
 	byPlatformErr error
+	// finishedJobs names the jobs ReclaimRetainedPartial treats as finished (#898); any other job
+	// is still queued or running, so its row is never reclaimed. reclaims and reservations record
+	// the calls; reserveErr, when set, is what ReserveDispatchCampaign returns.
+	finishedJobs map[string]bool
+	reclaims     []string
+	reservations []string
+	reserveErr   error
 	// claimErr, when set, is returned by ClaimCampaignDispatch.
 	claimErr error
 	// byID, when set, backs GetCampaign so a test can drive the service's campaign-scoped
@@ -689,6 +696,77 @@ func (r *fakeCampaignRepo) DeleteDispatchClaim(_ context.Context, briefID string
 		}
 	}
 	return nil
+}
+
+// ReclaimRetainedPartial mirrors the real method's conditions: the slot version's live row is
+// still pending, holds c's upstream id, is claimed by c's job, and that job has finished.
+func (r *fakeCampaignRepo) ReclaimRetainedPartial(_ context.Context, c *model.Campaign, jobID string, by *model.Actor) (*model.Campaign, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.reclaims = append(r.reclaims, jobID)
+	cur := r.slotRowLocked(c.BriefID, c.Platform, c.Variant, c.SlotVersion)
+	if cur == nil || c.JobID == nil || cur.Status != "pending" || cur.PlatformCampaignID != c.PlatformCampaignID ||
+		cur.JobID == nil || *cur.JobID != *c.JobID || !r.finishedJobs[*cur.JobID] {
+		return nil, nil
+	}
+	job := jobID
+	cur.JobID = &job
+	if by != nil {
+		cur.UpdatedBy = by
+	}
+	ret := *cur
+	return &ret, nil
+}
+
+// ReserveDispatchCampaign mirrors the binding rule: another live row holding the id is
+// ErrPlatformCampaignAlreadyBound; no pending claim of jobID, or one holding another id, is
+// ErrDispatchClaimNotReservable.
+func (r *fakeCampaignRepo) ReserveDispatchCampaign(_ context.Context, _ string, briefID string, platform model.Provider, variant string, slotVersion int, jobID, platformCampaignID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.reservations = append(r.reservations, platformCampaignID)
+	if r.reserveErr != nil {
+		return r.reserveErr
+	}
+	cur := r.slotRowLocked(briefID, platform, variant, slotVersion)
+	for _, other := range r.allLiveLocked() {
+		if other != cur && other.Platform == platform && other.PlatformCampaignID == platformCampaignID {
+			return domain.ErrPlatformCampaignAlreadyBound
+		}
+	}
+	if cur == nil || cur.Status != "pending" || cur.JobID == nil || *cur.JobID != jobID ||
+		(cur.PlatformCampaignID != "" && cur.PlatformCampaignID != platformCampaignID) {
+		return domain.ErrDispatchClaimNotReservable
+	}
+	cur.PlatformCampaignID = platformCampaignID
+	return nil
+}
+
+// slotRowLocked is the live row at one slot version, or nil. r.mu must be held.
+func (r *fakeCampaignRepo) slotRowLocked(briefID string, platform model.Provider, variant string, slotVersion int) *model.Campaign {
+	for _, c := range r.liveRowsLocked(briefID, platform, variant) {
+		if model.NormalizeSlotVersion(c.SlotVersion) == model.NormalizeSlotVersion(slotVersion) {
+			return c
+		}
+	}
+	return nil
+}
+
+// allLiveLocked is every live row the fake holds, across briefs, plus the adopted ones. r.mu must
+// be held.
+func (r *fakeCampaignRepo) allLiveLocked() []*model.Campaign {
+	var out []*model.Campaign
+	for _, c := range r.existing {
+		if c != nil && c.Status != model.CampaignStatusDeleted {
+			out = append(out, c)
+		}
+	}
+	for _, c := range r.superseded {
+		if c != nil && c.Status != model.CampaignStatusDeleted {
+			out = append(out, c)
+		}
+	}
+	return append(out, r.adopted...)
 }
 
 func (r *fakeCampaignRepo) UpsertCampaign(_ context.Context, c *model.Campaign, indexPayload domain.CampaignIndexPayloadFunc) (*model.Campaign, error) {

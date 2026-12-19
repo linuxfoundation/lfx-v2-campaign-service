@@ -761,11 +761,12 @@ openssl rand -base64 32
   assets and adds the responsive display ad to each EXISTING ad group missing
   one, and records the ad ids on the campaign row (and a warning naming them on
   the job). Anything else keeps the `campaign_name_taken` refusal, with a step
-  saying why. A create reaches this only when it holds the slot's claim at the
-  same slot version: after a failed create the row answers "reconciliation
-  required" until its claim is cleared. Keep it off until BOTH the reads are
-  probed live AND #898 lands (a plain retry that reaches the resume, with the
-  campaign id reserved on the claim before any write).
+  saying why. A plain retry reaches it (#898): once the failed create's job
+  has finished, the retry takes over its pending row at the same slot version,
+  and the campaign id is reserved on that claim before any write, so a
+  campaign another brief has adopted is refused with nothing sent. With the
+  flag off a retry still answers "reconciliation required". Keep it off until
+  the reads are probed live.
   Only the exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_RESUME_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.

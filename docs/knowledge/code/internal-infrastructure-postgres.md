@@ -275,6 +275,19 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   separate method, `ClearDispatchClaim` (concrete repo only; no service path calls it). Pinned by
   `TestLiveStaleClaimReleaseNeverDeletesASuccessorsClaim`.
 
+  Two methods serve the Display resume's retry (#898). `ReclaimRetainedPartial` moves a retained
+  partial's `job_id` to a retry's job, under the slot lock and `FOR UPDATE OF c`, only while the
+  row is still `pending`, holds the same upstream id and claimant, and that job is finished
+  (`campaign_jobs` LEFT JOINed as `abandon-campaign` reads it); it stamps the retry's actor as
+  `updated_by` and changes nothing else on the row.
+  `ReserveDispatchCampaign` writes an upstream id on a job's own `pending` claim before the
+  dispatch writes to a campaign it found, under adoption's rule: the slot lock, then
+  `refuseLegacyBinding`, then the per-provider binding index, whose violation is
+  `ErrPlatformCampaignAlreadyBound`. A claim that is gone or holds another id is
+  `ErrDispatchClaimNotReservable`; reserving the held id again is a no-op. It stamps
+  `platform_bound_at` when the row gains the id and leaves `version` and the index alone. Pinned by
+  `TestLiveReclaimRetainedPartial` and `TestLiveReserveDispatchCampaign`.
+
   The comments inside migrations `000036` and `000037` still say the old index is dropped "a
   release later" and describe the expand-phase `ErrSlotVersionUnavailable` refusal. Both are
   superseded by the staging below; the files are applied (shipped in v1.0.17) and the migrations

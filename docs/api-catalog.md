@@ -4321,10 +4321,12 @@ adoptExisting?: boolean         — OPTIONAL, default FALSE (LFXV2-3042). When t
                                   (PAUSED, its named ad groups, budget and criteria matching, an ad missing)
                                   is finished instead: the missing responsive display ad is added to
                                   the existing ad group and the job succeeds with a warning naming it.
-                                  Prerequisite: a plain retry does not reach this. The failed create's
-                                  pending row answers "reconciliation required" until an operator clears
-                                  that claim at the same slot version; `abandon-campaign` (#774) moves
-                                  the slot version on, so the retry no longer matches the campaign.
+                                  A plain retry reaches this (#898): once the failed create's job has
+                                  finished, the retry takes over its pending row at the same slot
+                                  version instead of answering "reconciliation required", and the
+                                  campaign id is reserved on that claim before any write, so a
+                                  campaign another brief has adopted is refused with nothing sent.
+                                  `abandon-campaign` (#774) still moves the slot version on.
                                   Since #786 (GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED on), with
                                   `campaignName` set, a campaign of the composed name
                                   is ADOPTED (or reported `campaign_name_taken`) only when it carries this

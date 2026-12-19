@@ -76,3 +76,77 @@ func TestGoogleAds_DisplayResumeFlagReachesTheCreate(t *testing.T) {
 		})
 	}
 }
+
+// #898: only with the flag exactly "true", only for a Display config and only for a pending row
+// holding a campaign id may a plain retry take over a retained partial. Anything else keeps
+// "reconciliation required".
+func TestGoogleAds_ResumesRetainedPartialOnlyForADisplayRowWithTheFlagOn(t *testing.T) {
+	display := json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"display"}}`)
+	row := func() *model.Campaign {
+		return &model.Campaign{Status: model.CampaignStatusPending, PlatformCampaignID: "24433950855"}
+	}
+	d := &GoogleAdsDispatcher{}
+	for _, tc := range []struct {
+		name   string
+		env    string
+		config json.RawMessage
+		edit   func(*model.Campaign)
+		want   bool
+	}{
+		{name: "on", env: "true", config: display, want: true},
+		{name: "unset", env: "", config: display},
+		{name: "false", env: "false", config: display},
+		{name: "TRUE", env: "TRUE", config: display},
+		{name: "search", env: "true", config: json.RawMessage(`{"googleAdsConfig":{"channel":"search"}}`)},
+		{name: "demand gen", env: "true", config: json.RawMessage(`{"googleAdsConfig":{"channel":"demand_gen"}}`)},
+		{name: "undecodable", env: "true", config: json.RawMessage(`{`)},
+		{name: "no campaign id", env: "true", config: display, edit: func(c *model.Campaign) { c.PlatformCampaignID = "" }},
+		{name: "unconfirmed", env: "true", config: display, edit: func(c *model.Campaign) { c.Status = model.CampaignStatusUnconfirmed }},
+		{name: "created", env: "true", config: display, edit: func(c *model.Campaign) { c.Status = model.CampaignStatusCreated }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(constants.EnvGoogleAdsDisplayResumeEnabled, tc.env)
+			c := row()
+			if tc.edit != nil {
+				tc.edit(c)
+			}
+			if got := d.ResumesRetainedPartial(tc.config, c); got != tc.want {
+				t.Errorf("ResumesRetainedPartial = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// #898: the claim's reservation reaches the create only with the resume on, so a create with the
+// flag off carries exactly what it did before.
+func TestGoogleAds_DisplayResumeReservationOnlyWithTheFlag(t *testing.T) {
+	called := false
+	ctx := model.WithDispatchCampaignReservation(context.Background(), func(context.Context, string) error { called = true; return nil })
+	if r := googleAdsDisplayResumeReservation(ctx, false); r != nil {
+		t.Error("with the resume off, the create must carry no reservation")
+	}
+	r := googleAdsDisplayResumeReservation(ctx, true)
+	if r == nil {
+		t.Fatal("with the resume on, the create must carry the claim's reservation")
+	}
+	if err := r(ctx, "1"); err != nil || !called {
+		t.Errorf("reservation err=%v called=%v, want the claim's own", err, called)
+	}
+	if googleAdsDisplayResumeReservation(context.Background(), true) != nil {
+		t.Error("no reservation on the context must stay nil, so the resume refuses")
+	}
+}
+
+// #898: the reclaimed retry's limit reaches the create only with the resume on.
+func TestGoogleAds_DisplayResumeOnlyWithTheFlag(t *testing.T) {
+	ctx := model.WithDispatchResumeCampaign(context.Background(), "24433950855")
+	if got := googleAdsDisplayResumeOnly(ctx, false); got != "" {
+		t.Errorf("resume off: %q, want none", got)
+	}
+	if got := googleAdsDisplayResumeOnly(ctx, true); got != "24433950855" {
+		t.Errorf("resume on: %q, want the row's campaign", got)
+	}
+	if got := googleAdsDisplayResumeOnly(context.Background(), true); got != "" {
+		t.Errorf("ordinary dispatch: %q, want none", got)
+	}
+}

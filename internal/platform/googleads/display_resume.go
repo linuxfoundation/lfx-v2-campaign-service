@@ -8,11 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
 
 // ---------------------------------------------------------------------------
@@ -428,19 +431,54 @@ func resumeSearch[T any](ctx context.Context, c *Client, what, query string) ([]
 // saying why, unless every check in planDisplayResume passes; then it adds the missing ads.
 //
 // campaignName is the name this create composed, and geoTargetType the positive geo target
-// type its campaign create sends (CampaignInput.positiveGeoTargetType).
-func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, campaignName, geoTargetType string, multi bool, groupImages [][]fetchedImage, refused *CampaignResult, refusal error) (*CampaignResult, error) {
+// type its campaign create sends (CampaignInput.positiveGeoTargetType). reserve is
+// CampaignInput.ReserveCampaignID: once every check has passed, the found campaign's id is
+// reserved on the dispatch's claim before the first write (#898), so a campaign another brief has
+// adopted, or one other than the campaign a reclaimed row holds, is refused with nothing sent.
+//
+// only is CampaignInput.DisplayResumeOnly: on a reclaimed retry, the campaign found must be the
+// one the row holds.
+func (c *Client) resumeDisplayCreate(ctx context.Context, pf *campaignPreflight, campaignName, geoTargetType string, multi bool, groupImages [][]fetchedImage, reserve func(context.Context, string) error, only string, refused *CampaignResult, refusal error) (*CampaignResult, error) {
 	var exists *campaignExistsBeforeCreateError
 	if refused == nil || !errors.As(refusal, &exists) {
 		// Not "this brief's campaign exists": a held name, a failed lookup. Nothing to resume.
 		return refused, refusal
 	}
+	if only != "" && canonicalCampaignID(exists.campaignID) != canonicalCampaignID(only) {
+		refused.Steps = append(refused.Steps, fmt.Sprintf("Resume not attempted: found campaign %s, and this retry holds campaign %s", exists.campaignID, only))
+		return refused, refusal
+	}
 	plan, why := c.planDisplayResume(ctx, pf, campaignName, geoTargetType, exists)
+	if why == "" {
+		why = reserveDisplayResume(ctx, reserve, plan.campaignID)
+	}
 	if why != "" {
 		refused.Steps = append(refused.Steps, "Resume not attempted: "+why)
 		return refused, refusal
 	}
 	return c.runDisplayResume(ctx, pf, multi, groupImages, refused, refusal, plan)
+}
+
+// reserveDisplayResume binds campaignID to the dispatch's claim (#898) and returns "" when it is
+// now this claim's, or why the resume may not write. It is the last step before the first write:
+// every read has passed, so only a campaign this resume would write to is ever reserved.
+func reserveDisplayResume(ctx context.Context, reserve func(context.Context, string) error, campaignID string) string {
+	if reserve == nil {
+		return fmt.Sprintf("no dispatch claim to reserve campaign %s on", campaignID)
+	}
+	err := reserve(ctx, campaignID)
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, domain.ErrPlatformCampaignAlreadyBound):
+		return fmt.Sprintf("campaign %s is already bound to another campaign row (of this brief or another)", campaignID)
+	case errors.Is(err, domain.ErrDispatchClaimNotReservable):
+		return fmt.Sprintf("campaign %s is not the campaign this dispatch's claim holds, or the claim is gone", campaignID)
+	default:
+		// The cause is a database error: logged, not put in a step the job result carries.
+		slog.WarnContext(ctx, "google-ads display resume: could not reserve the campaign on the dispatch claim", "campaign_id", campaignID, "error", err)
+		return fmt.Sprintf("campaign %s could not be reserved on this dispatch's claim", campaignID)
+	}
 }
 
 // planDisplayResume runs the read-only checks the section comment lists, in the order that
@@ -710,6 +748,8 @@ func (c *Client) runDisplayResume(ctx context.Context, pf *campaignPreflight, mu
 	// create would have.
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		refused.Steps = append(refused.Steps, fmt.Sprintf("Resume not attempted: the context was done before the first write: %v", ctxErr))
+		// Nothing was written, so the refusal names no campaign and stays campaign_name_taken.
+		// The reservation already made is kept by the orchestrator, which remembers it (#898).
 		return refused, refusal
 	}
 

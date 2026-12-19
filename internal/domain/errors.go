@@ -1440,6 +1440,12 @@ var (
 	// the caller may not be able to see. Maps to 409.
 	ErrPlatformCampaignAlreadyBound = errors.New("this platform campaign is already bound to another brief")
 
+	// ErrDispatchClaimNotReservable indicates a dispatch asked to reserve an upstream campaign id on
+	// its claim (model.CampaignReservation, #898) and there is no such claim to reserve it on: the
+	// claim is gone, it is no longer 'pending', or it already holds a different upstream id. Nothing
+	// was written; the caller must not write upstream either.
+	ErrDispatchClaimNotReservable = errors.New("the dispatch's claim is gone or already holds another upstream campaign")
+
 	// ErrDispatchClaimLost indicates a dispatch tried to record its upstream campaign but the
 	// pending claim it took is no longer the row on its slot version: the claim was cleared
 	// (an operator removing an apparently-stuck claim — ClearDispatchClaim, or by hand)

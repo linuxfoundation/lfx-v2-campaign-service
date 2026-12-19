@@ -928,6 +928,43 @@ func googleAdsDisplayResumeEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayResumeEnabled) == "true"
 }
 
+// ResumesRetainedPartial implements service.RetainedPartialResumer (#898): a plain retry of a
+// Display create may take over the pending row a failed create left with its campaign id, so the
+// Display resume (#839) can finish that campaign. Only with GOOGLE_ADS_DISPLAY_RESUME_ENABLED,
+// only for the Display channel, and only for a 'pending' row holding a campaign id; off, or for any
+// other row or channel, a retry answers "reconciliation required" as it always has. The resume
+// still proves upstream that the campaign is this brief's and the one it can finish, and writes
+// only to the campaign the row holds (the reservation refuses any other id).
+func (d *GoogleAdsDispatcher) ResumesRetainedPartial(config json.RawMessage, c *model.Campaign) bool {
+	if !googleAdsDisplayResumeEnabled() || c == nil || c.PlatformCampaignID == "" || c.Status != model.CampaignStatusPending {
+		return false
+	}
+	var cfg googleAdsConfig
+	if err := unmarshalPlatformConfig(config, "googleAdsConfig", &cfg); err != nil {
+		return false
+	}
+	return strings.ToLower(strings.TrimSpace(cfg.Channel)) == googleAdsChannelDisplay
+}
+
+// googleAdsDisplayResumeReservation is the claim's reservation (model.DispatchCampaignReservation)
+// when the Display resume is on, and nil when it is off, so a create with the flag off carries
+// exactly what it did before #898.
+func googleAdsDisplayResumeReservation(ctx context.Context, resume bool) func(context.Context, string) error {
+	if !resume {
+		return nil
+	}
+	return model.DispatchCampaignReservation(ctx)
+}
+
+// googleAdsDisplayResumeOnly is the campaign a reclaimed retry may only finish
+// (model.DispatchResumeCampaign), or "" for an ordinary create and whenever the resume is off.
+func googleAdsDisplayResumeOnly(ctx context.Context, resume bool) string {
+	if !resume {
+		return ""
+	}
+	return model.DispatchResumeCampaign(ctx)
+}
+
 // googleAdsPMaxAudienceSignalEnabled reports whether this deployment opted in to
 // googleAdsConfig.performanceMaxAudienceSignal (#461). Read per call, like
 // googleAdsDemandGenAudienceEnabled, and a per-deployment opt-in like it; the client checks the
@@ -1214,6 +1251,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	}
 	defer releaseAssets()
 
+	displayResume := googleAdsDisplayResumeEnabled()
 	in := googleads.CampaignInput{
 		EventName: bf.EventName,
 		EventSlug: brief.EventSlug,
@@ -1298,7 +1336,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DisplayOptimizedTargeting: cfg.DisplayOptimizedTargeting,
 		// The deployment's opt-in to finishing a stuck Display create (#839); read by the
 		// Display create alone. Adoption, when the caller asked for it, still runs first.
-		DisplayResume:                   googleAdsDisplayResumeEnabled(),
+		DisplayResume: displayResume,
+		// The claim's reservation (#898): the resume binds the found campaign's id to this
+		// dispatch's claim before its first write. nil with the flag off.
+		ReserveCampaignID: googleAdsDisplayResumeReservation(ctx, displayResume),
+		// A reclaimed retry (#898) may only finish the row's own campaign; "" otherwise, and
+		// always "" with the flag off.
+		DisplayResumeOnly:               googleAdsDisplayResumeOnly(ctx, displayResume),
 		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,

@@ -117,7 +117,10 @@ existing campaign with an upstream id AND a terminal status (`created` /
 `created_degraded`) short-circuits to reuse; a `pending` row — even one carrying an
 upstream id or a Result reconcile blob — is a retained partial ORPHAN, not a
 completed campaign, so it does NOT short-circuit (on retry it is reported as
-reconciliation-required rather than a false success); `ErrNotFound` (no row yet) falls
+reconciliation-required rather than a false success, except that a dispatcher implementing
+`RetainedPartialResumer` may take over a `pending` row holding an upstream id once its job has
+finished: the Google Ads Display resume with `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` on, #898, see
+below); `ErrNotFound` (no row yet) falls
 through to `ClaimCampaignDispatch`; but a REAL DB error (anything else) is surfaced as
 a platform failure (logged at ERROR) rather than silently treated like "no existing
 campaign" — proceeding to
@@ -3033,3 +3036,40 @@ orchestrator's `PreflightCreate` / `PreflightCreateBrief` on `emailConfigCreateC
 config stage sends. Stage claims the row before any HubSpot write, then calls the attacher and
 `CreateCampaigns`, and releases the claim on failure. `DeleteBrief` scrubs the configuration with
 the wizard sessions. See [Email configuration](../architecture/email-configuration.md).
+
+## Retry reach for the Display resume (#898)
+
+A failed Display create (its ad refused, #833) leaves a `pending` row holding the campaign id,
+claimed by the failed job. A plain retry claims the same slot version, loses to that row and
+used to answer "reconciliation required" without dispatching. `dispatchPlatform` now asks the
+dispatcher first (`RetainedPartialResumer.ResumesRetainedPartial`); only the Google Ads dispatcher
+says yes, for a Display config with `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` exactly `"true"` and a
+`pending` row holding a campaign id. `reclaimRetainedPartial` then calls
+`ReclaimRetainedPartial`, which under the slot lock and a row lock moves the row's `job_id` to
+the retry's job when the row is unchanged and its job has finished (terminal or pruned, the rule
+`abandon-campaign` uses), and changes nothing else. The retry dispatches holding that row, at the
+same slot version and labels, so the resume's identity label still matches.
+
+Every dispatch context also carries `model.WithDispatchCampaignReservation`, a closure over
+`ReserveDispatchCampaign` for this job's claim. The Display resume calls it before its first
+write: the campaign it found is bound to the claim under adoption's uniqueness rule, so a campaign
+another brief has adopted is refused with nothing sent, and on a reclaimed row (which already
+holds its id) any other campaign is refused. A reclaimed dispatch also carries
+`model.WithDispatchResumeCampaign` (the row's campaign id): the Google Ads create then only
+finishes that campaign, refusing before any write when the account no longer holds it (it would
+otherwise create a new campaign the row cannot record) or holds another one. Should a dispatcher
+still return another campaign, the row is kept and the job names that campaign as untracked.
+
+On a reclaimed row the orchestrator never releases the claim (the row is the record of a campaign
+that exists) and records a result only when it names the row's own campaign. A retry that writes
+nothing, fails before any call or returns no campaign leaves the row exactly as it was, with only
+its claim (and `updated_by`) moved; the job names the campaign, keeps the attempt's own failure
+classification (a connection fault is logged by its reason token, not its cause) and carries the
+dispatcher's `Resume not attempted` steps as warnings. The orchestrator remembers a successful
+reservation: when the dispatch then records an id-less partial on a fresh claim (a Display resume
+whose context ended after the reservation and before its first write), the row keeps the reserved
+id, so the binding holds and a later retry can reclaim it; the outcome stays the dispatcher's. A resume that adds the ad saves the ad id on the
+row as any success; one that stops again records the new partial. With the flag off nothing is
+asked of the repository and the job result is byte for byte what it was. Pinned by
+`orchestrator_resume_retry_test.go` and the live `TestLiveReclaimRetainedPartial` and
+`TestLiveReserveDispatchCampaign`.
