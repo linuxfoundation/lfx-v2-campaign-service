@@ -3950,7 +3950,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"update-campaign-targeting's request shape, so an editor opens on what LinkedIn serves and sends it back " +
 			"with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and " +
 			"nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the " +
-			"role cannot be checked), checked before the row is loaded. LinkedIn and Reddit only: a campaign on any other platform " +
+			"role cannot be checked) on every row except a Reddit one, checked after the row is loaded and before any " +
+			"platform is read. LinkedIn and Reddit only: a campaign on any other platform " +
 			"is refused with 400. The location clause becomes geo_targets and location_facet; every other include " +
 			"clause, in LinkedIn's order, becomes targeting.include (an interfaceLocales clause included, and its " +
 			"values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff " +
@@ -3974,7 +3975,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"excluded_geolocations from every recorded ad group, as their union, with geolocations_differ and " +
 			"excluded_geolocations_differ true when the ad groups disagree. Each member's *_editable says whether the " +
 			"update would accept it sent back unchanged (not_editable_reasons says why not); editable is true when at least " +
-			"one is. Nothing is written. Behind REDDIT_TARGETING_UPDATE_ENABLED, the update's gate: 400 while it is off, " +
+			"one is. Nothing is written. No global_marketing_ops check: update-campaign-targeting applies none to " +
+			"reddit_targeting. Behind REDDIT_TARGETING_UPDATE_ENABLED, the update's gate: 400 while it is off, " +
 			"before Reddit is read. 409: the row does not record the ad account it was created under, records no ad group " +
 			"(adopted) or a campaign or ad group id that cannot address a Reddit request; another ad account than the " +
 			"connection's; an ad group gone, reported under another campaign or account, or with a targeting that cannot be " +

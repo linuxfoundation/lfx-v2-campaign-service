@@ -15,6 +15,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/indexer"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 )
 
 // TargetingUpdateMarketingOpsInputs names the update-campaign-targeting inputs that name a
@@ -257,9 +258,14 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 // read: the platform is only read and the row is never written. A Reddit campaign (#912) answers
 // reddit_targeting instead, in the update's reddit_targeting shape.
 //
-// MARKETING-OPS ONLY. The targeting names resources of the ad account (segments, the staff
-// exclusions), so the global_marketing_ops check runs on every call, before the row is loaded —
-// the check update-campaign-targeting applies to its segment facets, with the same 403/503.
+// MARKETING-OPS ONLY, EXCEPT ON A REDDIT ROW. The row is loaded first (project-scoped), then every
+// row that is not Reddit's — LinkedIn's and any unsupported platform's alike — takes the
+// global_marketing_ops check BEFORE anything resolves credentials or reads the platform, with the
+// same 403/503 update-campaign-targeting gives its segment facets: LinkedIn's targeting names
+// resources of the ad account (segments, the staff exclusions). A Reddit row skips it because
+// update-campaign-targeting never applies it to reddit_targeting — its only ops check is
+// TargetingUpdateMarketingOpsInputs, over the LinkedIn targeting member — so a caller who may write
+// a Reddit campaign's targeting may also read it.
 func (s *BriefService) GetCampaignTargeting(ctx context.Context, p *briefs.GetCampaignTargetingPayload) (*briefs.LinkedinCampaignTargeting, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
@@ -270,13 +276,15 @@ func (s *BriefService) GetCampaignTargeting(ctx context.Context, p *briefs.GetCa
 		Message: "could not verify the global_marketing_ops role that reading a campaign's targeting requires; retry"}
 	forbidden := &briefs.ForbiddenError{Code: "403",
 		Message: "reading a campaign's targeting requires the global_marketing_ops role on this project"}
-	if err := s.requireGlobalMarketingOps(ctx, p.ProjectID, named, unavailable, forbidden); err != nil {
-		return nil, err
-	}
-
 	existing, gerr := campaignRepo.GetCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID)
 	if gerr != nil {
 		return nil, mapBriefErr(gerr)
+	}
+	// Deny by default: only a Reddit row skips the check, and nothing below runs before it.
+	if existing.Platform != model.ProviderRedditAds {
+		if err := s.requireGlobalMarketingOps(ctx, p.ProjectID, named, unavailable, forbidden); err != nil {
+			return nil, err
+		}
 	}
 	rb, rerr := orch.ReadCampaignTargeting(ctx, p.ProjectID, existing.Platform, existing)
 	if rerr != nil {
@@ -334,8 +342,9 @@ func rowTargetingNotEditable(c *model.Campaign) string {
 }
 
 // redditTargetingReadbackResult renders a Reddit readback (#912): the identity and version as for
-// LinkedIn, reddit_targeting in place of every LinkedIn member, each member's editable flag, and
-// editable when at least one member is. A row the update refuses makes every member not editable.
+// LinkedIn, reddit_targeting in place of every LinkedIn member, and each member's editable flag.
+// editable and its reason are the dispatcher's (editable when at least one member is); the only
+// thing added here is the row check, which makes every member not editable.
 func redditTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadback) *briefs.LinkedinCampaignTargeting {
 	r := rb.Reddit
 	nonNil := func(v []string) []string {
@@ -348,17 +357,14 @@ func redditTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetin
 	for k, v := range r.NotEditable {
 		reasons[k] = v
 	}
-	notEditable := rb.NotEditableReason
+	editable, notEditable := rb.Editable, rb.NotEditableReason
 	if rowReason := rowTargetingNotEditable(c); rowReason != "" {
-		for _, m := range []string{"communities", "interests", "geolocations", "excluded_geolocations"} {
+		for _, m := range []string{reddit.MemberCommunities, reddit.MemberInterests, reddit.MemberGeolocations, reddit.MemberExcludedGeolocations} {
 			reasons[m] = rowReason
 		}
-		notEditable = rowReason
+		editable, notEditable = false, rowReason
 	}
-	_, communitiesOff := reasons["communities"]
-	_, interestsOff := reasons["interests"]
-	_, geosOff := reasons["geolocations"]
-	_, excludedOff := reasons["excluded_geolocations"]
+	memberEditable := func(m string) bool { _, off := reasons[m]; return !off }
 	rt := &briefs.RedditTargetingRead{
 		Communities:                  nonNil(r.Communities),
 		Interests:                    nonNil(r.Interests),
@@ -366,10 +372,10 @@ func redditTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetin
 		ExcludedGeolocations:         nonNil(r.ExcludedGeolocations),
 		GeolocationsDiffer:           r.GeolocationsDiffer,
 		ExcludedGeolocationsDiffer:   r.ExcludedGeolocationsDiffer,
-		CommunitiesEditable:          !communitiesOff,
-		InterestsEditable:            !interestsOff,
-		GeolocationsEditable:         !geosOff,
-		ExcludedGeolocationsEditable: !excludedOff,
+		CommunitiesEditable:          memberEditable(reddit.MemberCommunities),
+		InterestsEditable:            memberEditable(reddit.MemberInterests),
+		GeolocationsEditable:         memberEditable(reddit.MemberGeolocations),
+		ExcludedGeolocationsEditable: memberEditable(reddit.MemberExcludedGeolocations),
 	}
 	if len(reasons) > 0 {
 		rt.NotEditableReasons = reasons
@@ -379,7 +385,7 @@ func redditTargetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetin
 		PlatformCampaignID: rb.PlatformCampaignID,
 		Version:            c.Version,
 		Etag:               optStr(briefETag(c.Version)),
-		Editable:           !communitiesOff || !interestsOff || !geosOff || !excludedOff,
+		Editable:           editable,
 		RedditTargeting:    rt,
 	}
 	if !out.Editable {
