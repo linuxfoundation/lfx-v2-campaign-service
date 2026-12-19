@@ -469,6 +469,13 @@ type CampaignInput struct {
 	Subreddits []string
 	Interests  []string
 	Keywords   []string
+	// NegativeKeywords are sent as targeting.excluded_keywords (#901) on the single ad group, on
+	// every attempt of it (the interests retry keeps them, as it keeps the keywords). Reddit's
+	// member is a plain string list with no match type. Refused before any upstream call without
+	// Keywords, with Subreddits (a split create, #804, would leave the subreddit ad group serving
+	// on the excluded terms), or over MaxExcludedKeywords. The dispatcher admits them only behind
+	// REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED, after the add-negative-keywords batch rules.
+	NegativeKeywords []string
 	// ExcludedSubreddits and ExcludedGeoTargets are the ad group's excluded_communities and
 	// excluded_geolocations (#549), normalized and refused by NormalizeTargetingExclusions before
 	// any upstream call. Both are sent on EVERY ad-group attempt: the communities/interests retry
@@ -2321,6 +2328,22 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, domain.PreflightRefusalf("%s", msg)
 	}
 
+	// Negative keywords (#901), before the tracker-domain read below, so a refused list sends no
+	// request and a failed read cannot hide the refusal. They exclude within keyword targeting, so
+	// they need keywords: without them there is no keyword ad group to carry them.
+	if len(in.NegativeKeywords) > 0 && len(in.Keywords) == 0 {
+		return nil, domain.PreflightRefusalf("negative keywords need keywords: reddit excludes keywords on the keyword ad group")
+	}
+	// With subreddits too, the create splits into a subreddit and a keyword ad group (#804), and
+	// exclusions are per ad group: the subreddit one would keep serving on the excluded terms. The
+	// after-create add refuses a split campaign for the same reason.
+	if len(in.NegativeKeywords) > 0 && len(NormalizeSubreddits(in.Subreddits)) > 0 {
+		return nil, domain.PreflightRefusalf("negative keywords cannot be set with subreddits: the subreddit ad group would keep serving on the excluded terms")
+	}
+	if n := len(in.NegativeKeywords); n > MaxExcludedKeywords {
+		return nil, domain.PreflightRefusalf("%d negative keywords exceed Reddit's %d", n, MaxExcludedKeywords)
+	}
+
 	// Third-party trackers (#861), before any mutating call: their shape, then the domains
 	// Reddit accepts (a read), so a tracker Reddit would refuse orphans nothing.
 	eventTrackers, err := ValidateEventTrackers(in.EventTrackers)
@@ -2997,6 +3020,11 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if len(in.Keywords) > 0 {
 		baseTargeting["keywords"] = in.Keywords
 	}
+	// Negative keywords (#901) ride with the keywords: in baseTargeting, so the single ad group's
+	// interests retry keeps them. A create with them never splits (refused above).
+	if len(in.NegativeKeywords) > 0 {
+		baseTargeting[excludedKeywordsMember] = in.NegativeKeywords
+	}
 	// Custom audiences go in baseTargeting, the retry payload, so the communities/interests retry
 	// keeps them: dropping a retargeting audience would widen the campaign to everyone, and
 	// dropping a suppression list would serve to the people it exists to exclude.
@@ -3247,6 +3275,9 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// A split create's keywords are in the keyword ad group, reported when it is created.
 	if !split {
 		surviving = append(surviving, fmt.Sprintf("%d keywords", len(in.Keywords)))
+		if n := len(in.NegativeKeywords); n > 0 {
+			surviving = append(surviving, fmt.Sprintf("%d negative keywords", n))
+		}
 	}
 	surviving = append(surviving, fmt.Sprintf("%d geos", len(geolocations)))
 	if n := len(in.CustomAudienceIDs); n > 0 {

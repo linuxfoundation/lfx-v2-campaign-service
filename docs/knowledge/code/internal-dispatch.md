@@ -395,7 +395,7 @@ guess, so it keeps nothing.
 **Which fields each adapter scrubs.** Per adapter snapshot builder, as of LFXV2-2665:
 
 - `reddit.go` — `PostURL`, `ImageURL` (`sanitizeSnapshotURL`); each variant's `headline`/`body`,
-  every `keywords`, `geoTargets`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets`, `subreddits` and `interests` entry, and `callToAction`,
+  every `keywords`, `geoTargets`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets`, `subreddits` and `interests` entry, each `negativeKeywords` text (#901), and `callToAction`,
   `conversionPixelId`, `videoGoal` (`sanitizeSnapshotText`) — `redditSnapshotConfig`, #245. Each
   `carouselCards` entry's `destinationUrl` (`sanitizeSnapshotURL`) and `headline`
   (`sanitizeSnapshotText`), #661; its `imageAssetId` is kept verbatim.
