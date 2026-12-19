@@ -1163,6 +1163,16 @@ openssl rand -base64 32
   for Reddit campaigns before Reddit is contacted. The chart sets it to
   `"false"` (`app.environment.REDDIT_SCHEDULE_UPDATE_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Google Ads arm of the same lever (#925),
+  which moves a live campaign's `end_date_time` (23:59:59 of `end_date` in the
+  ad account's time zone, as at create) and, with the optional `start_date`,
+  its `start_date_time` while the campaign has not started. Only the exact
+  value `true` enables it; anything else fails closed and the endpoint answers
+  400 for Google Ads campaigns before Google is contacted. The chart sets it to
+  `"false"` (`app.environment.GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay once a paused probe campaign
+  passes.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

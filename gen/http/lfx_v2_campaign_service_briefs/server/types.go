@@ -152,6 +152,10 @@ type UpdateCampaignScheduleRequestBody struct {
 	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
 	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
 	EndDate *string `form:"end_date,omitempty" json:"end_date,omitempty" xml:"end_date,omitempty"`
+	// Google Ads only: a new start date, YYYY-MM-DD, for a campaign that has not
+	// started; the campaign starts at 00:00 of that day in the ad account's time
+	// zone (as at create). Omit to keep the start
+	StartDate *string `form:"start_date,omitempty" json:"start_date,omitempty" xml:"start_date,omitempty"`
 }
 
 // ApplyKeywordActionsRequestBody is the type of the
@@ -16292,7 +16296,8 @@ func NewGetCampaignTargetingPayload(projectID string, briefID string, campaignID
 // service update-campaign-schedule endpoint payload.
 func NewUpdateCampaignSchedulePayload(body *UpdateCampaignScheduleRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload {
 	v := &lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload{
-		EndDate: *body.EndDate,
+		EndDate:   *body.EndDate,
+		StartDate: body.StartDate,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -17014,6 +17019,9 @@ func ValidateUpdateCampaignScheduleRequestBody(body *UpdateCampaignScheduleReque
 	}
 	if body.EndDate != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.end_date", *body.EndDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+	}
+	if body.StartDate != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.start_date", *body.StartDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
 	}
 	return
 }

@@ -16,7 +16,7 @@ import (
 
 // UpdateCampaignSchedule changes a campaign's END DATE ON THE AD PLATFORM, then persists the row's
 // end_date and config snapshot as the adapter recorded them (#873, LinkedIn brief row L20; #903,
-// Reddit). It is
+// Reddit; #925, Google Ads, which may also move a not-yet-started start). It is
 // UpdateCampaignTargeting's twin — the same validation-before-load order, If-Match handling, claim,
 // platform-first-then-persist split and error mapping — with the schedule sentinels. Like the
 // budget and bid levers it needs no role beyond the route's campaign_manager rule: it names no
@@ -39,6 +39,10 @@ func (s *BriefService) updateCampaignSchedule(ctx context.Context, p *briefs.Upd
 	if p.EndDate == "" {
 		return nil, &briefs.BadRequestError{Code: "400", Message: "end_date is required"}
 	}
+	startDate := ""
+	if p.StartDate != nil {
+		startDate = *p.StartDate
+	}
 
 	existing, gerr := campaignRepo.GetCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID)
 	if gerr != nil {
@@ -56,6 +60,11 @@ func (s *BriefService) updateCampaignSchedule(ctx context.Context, p *briefs.Upd
 	if existing.PlatformCampaignID == "" {
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream end date to change"}
 	}
+	// Only Google Ads lets a start move (#925); LinkedIn's runSchedule.start is immutable and the
+	// Reddit lever moves end_time only, so a start sent for them would be silently dropped.
+	if startDate != "" && existing.Platform != model.ProviderGoogleAds {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "start_date changes are supported for Google Ads campaigns only"}
+	}
 
 	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version)
 	if cerr != nil {
@@ -68,7 +77,7 @@ func (s *BriefService) updateCampaignSchedule(ctx context.Context, p *briefs.Upd
 		}
 	}()
 
-	change := model.ScheduleChange{EndDate: p.EndDate}
+	change := model.ScheduleChange{StartDate: startDate, EndDate: p.EndDate}
 	// The adapter records the new end on the row; work on a copy so a refusal leaves the loaded
 	// row untouched.
 	row := *existing
@@ -88,7 +97,7 @@ func (s *BriefService) updateCampaignSchedule(ctx context.Context, p *briefs.Upd
 	}
 	slog.InfoContext(ctx, "campaign end date changed on the ad platform and persisted",
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
-		"platform", existing.Platform, "platform_campaign_id", existing.PlatformCampaignID, "end_date", p.EndDate)
+		"platform", existing.Platform, "platform_campaign_id", existing.PlatformCampaignID, "end_date", p.EndDate, "start_date", startDate)
 	return campaignResult(updated), nil
 }
 
@@ -105,7 +114,7 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 	hasReason := errors.As(werr, &refused)
 	switch {
 	case errors.Is(werr, ErrScheduleUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "end date changes are supported for LinkedIn and Reddit campaigns only"}
+		return &briefs.BadRequestError{Code: "400", Message: "end date changes are supported for LinkedIn, Reddit and Google Ads campaigns only"}
 	case errors.Is(werr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream end date to change"}
 	case errors.Is(werr, ErrScheduleRejected):

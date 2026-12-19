@@ -6459,6 +6459,19 @@ first; entities already at the end are skipped. The first write's failure is cla
 `EndDate` and the snapshot's `endDate` via the shared `snapshotWithEndDate` (renamed from
 `linkedinSnapshotWithEndDate`).
 
+**Google Ads flight-date lever (#925, brief row G26).** `googleads_schedule_update.go` makes
+`GoogleAdsDispatcher` a `service.ScheduleWriter`. `WriteSchedule` refuses (400) while
+`GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED` is not exactly `"true"`, then: provenance, an addressable id,
+calendar dates and an end not before a requested start (400); the connection resolving to the
+creating customer; the campaign read (`GetCampaignSettings`: absent → 404, status unreported or
+REMOVED → 409, start unreported or unreadable → 409) and `customer.time_zone` (unknown → 409), in which
+every date is held. Dates the campaign already has are recorded with no write. Otherwise
+`googleAdsScheduleGuards`: not ended (409), a start change only before the start (409) and not before
+today (400), the end not past and not before the start (400). One `UpdateCampaignSchedule`; an
+unconfirmed outcome is `unconfirmedScheduleWriteError`, `googleads.ErrScheduleRefused` is a 400.
+`recordGoogleAdsDates` sets `EndDate`/`StartDate` and the snapshot's `endDate`/`startDate` through
+`snapshotWithField` (which `snapshotWithEndDate` now wraps).
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has

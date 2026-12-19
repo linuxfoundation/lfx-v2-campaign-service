@@ -4685,3 +4685,14 @@ Each is filtered by `campaignScopePredicate` and live status, and capped at `max
 UTF-8, surrogate and duplicate-key guards. A strength outside `adStrengthValues` becomes
 `UNKNOWN`, and a missing one stays nil. Blank suggestions are dropped and the list is capped at
 20.
+
+## Flight-date update (`schedule_update.go`, #925)
+
+`UpdateCampaignSchedule` sends one `campaigns:mutate` updating `end_date_time` (mask `end_date_time`),
+or `start_date_time` and `end_date_time` together, in the 'yyyy-MM-dd HH:mm:ss' form the create sends
+(`StartDateTime` 00:00:00, `EndDateTime` 23:59:59). Sent idempotent (bounded 429 retries); a failure
+after a retry, a transport failure, or a 2xx with no result or naming another resource is unconfirmed;
+a definite 4xx is `ErrScheduleRefused`. `GetCustomerTimeZone` reads `customer.time_zone`, the zone
+Google holds the dates in, and `ParseCampaignDateTime` reads a start/end in it. `Now` exposes the
+client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DATE_IF_ALREADY_STARTED`,
+`CANNOT_SET_DATE_TO_PAST`. Not probed live; the dispatcher's gate is off by default.
