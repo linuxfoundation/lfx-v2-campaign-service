@@ -1343,7 +1343,7 @@ on any channel, right after the shared-list gate, through `googleAdsInputDisable
 account resource; it keeps an unprobed request shape off the shared account.
 `TestGoogleAds_CountdownGate` and `TestGoogleAds_CountdownReachesTheAPI` pin both halves.
 
-The account each of these four flags' inputs is checked against is shared by every foundation,
+The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the
 path project for every field the four gates detect, plus Search's `audienceSegments` and `conversionActions`

@@ -84,7 +84,7 @@ func resolveHeadlineCountdown(c *HeadlineCountdown, today time.Time) (string, er
 	}
 	y, m, d := today.UTC().Date()
 	if !start.After(time.Date(y, m, d, 0, 0, 0, 0, time.UTC)) {
-		return "", fmt.Errorf("google-ads: the countdown event start date %s is not after today (%04d-%02d-%02d UTC); a countdown to a date already reached never shows, so turn the countdown off", date, y, m, d)
+		return "", fmt.Errorf("google-ads: the countdown event start date %q is not after today (%04d-%02d-%02d UTC); a countdown to a date already reached never shows, so turn the countdown off", date, y, m, d)
 	}
 	days := c.DaysBefore
 	if days < 0 {
