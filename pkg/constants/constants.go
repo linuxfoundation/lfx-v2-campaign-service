@@ -731,6 +731,15 @@ const (
 	// the suffixed names `<campaignName> | <suffix>` and no label, exactly as before #786.
 	EnvGoogleAdsCleanCampaignNamesEnabled = "GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED"
 
+	// EnvGoogleAdsDisplayResumeEnabled opts a deployment IN to finishing a stuck Display create
+	// (#839): a create that meets this brief's own Display campaign, PAUSED, with every ad group
+	// it names in place, its targeting complete and an ad group missing its responsive display
+	// ad (an earlier attempt's ad mutate was refused) adds the ad to the EXISTING ad group instead
+	// of being refused as campaign_name_taken. Off until its GAQL reads are probed against the
+	// live account. Only the exact value "true" enables it; unset or any other value keeps the
+	// refusal.
+	EnvGoogleAdsDisplayResumeEnabled = "GOOGLE_ADS_DISPLAY_RESUME_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying

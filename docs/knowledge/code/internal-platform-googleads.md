@@ -3868,7 +3868,34 @@ group is named by position (`adGroupPolicyError`: "ad group 2 of 3: ..."), never
 caller-written name. `UpstreamReason` is client-wide, so a policy
 refusal on any Google Ads channel is named the same way; `policyReason` stops before
 `domain.UpstreamReason`'s 600-character shape and counts the rest ("; and N more"). A retry that adds the ad to the existing ad
-group instead of leaving the slot stuck is a follow-up, #839.
+group instead of leaving the slot stuck is the resume below (#839).
+
+**A stuck create can be resumed (`display_resume.go`, #839).** With
+`CampaignInput.DisplayResume` (the dispatcher sets it from `GOOGLE_ADS_DISPLAY_RESUME_ENABLED`,
+off by default), a Display create whose `refuseIfCampaignExists` found this brief and slot's
+own campaign (`campaignExistsBeforeCreateError`) does not stop there. Read-only GAQL then has to
+prove the state a refused ad mutate leaves: a fresh `GetCampaignSettings` says the campaign has
+the found name, is `PAUSED`, is `DISPLAY` and is still on the budget the check reported; its
+live ad groups are exactly the ones the input names, one for one by name, each
+`DISPLAY_STANDARD`; every group with a creative has no ad or exactly one
+`RESPONSIVE_DISPLAY_AD` (a `DisplayAdGroups` ad pass that stopped at group k), a group without a
+creative has none, and at least one ad is missing; and the campaign's and every ad group's live
+criteria match, by type and sign, the counts this input's plan creates
+(`displayResumeCampaignCriteria`, `displayResumeAdGroupCriteria`). Every criteria step runs
+before the first ad as one atomic mutate, so a full match is what shows the earlier attempt
+reached the ad pass rather than stopping at, say, its audience exclusions. Any mismatch, or a
+read that fails, returns the `campaign_name_taken` refusal unchanged, nothing written, plus one
+`Resume not attempted: <why>` step. Otherwise the images the create already fetched again are
+uploaded and the ad is added to each existing group missing one (`createDisplayAd`, the ad
+pass's own call). The result records the campaign, ad group, ad and asset ids, the campaign's
+geo criterion ids with `PositiveGeoCriterionIDs` (the activation gate's record, #812), and a
+warning naming the added ads, which the job result carries. From the first write the create's
+contract holds: the partial carries the campaign id, so a refusal or an UNCONFIRMED ad keeps
+the claim as `campaign_created_setup_incomplete`. The GAQL shapes are unprobed, so a shape
+Google answers differently fails a check and falls back to the refusal. A create reaches this
+only while it holds the slot's claim at the same slot version: the failed create's row answers
+"reconciliation required" until that claim is cleared, and `abandon-campaign` (#774) numbers
+the retry past the version, whose identity label then differs.
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)

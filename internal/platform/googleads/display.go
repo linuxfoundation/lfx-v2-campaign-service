@@ -178,6 +178,12 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	// and orphan a second budget (#540). See refuseIfCampaignExists.
 	r, err := c.refuseIfCampaignExists(ctx, "display", campaignName, pf.identity, namePartial)
 	if err != nil {
+		if in.DisplayResume {
+			// This brief's own campaign may be one an earlier attempt left with no ad (#839):
+			// finish it when the account proves that, and refuse exactly as above otherwise.
+			// The images fetched above are the ones the ad is built from.
+			return c.resumeDisplayCreate(ctx, pf, len(in.DisplayAdGroups) > 0, groupImages, r, err)
+		}
 		return r, err
 	}
 

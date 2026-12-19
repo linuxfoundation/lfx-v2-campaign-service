@@ -869,6 +869,17 @@ app:
     GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to finishing a stuck Display create (#839): a
+    # create that meets this brief's own PAUSED Display campaign, with every ad
+    # group it names in place, its targeting complete and an ad group missing
+    # its responsive display ad, adds the ad to the EXISTING ad group instead of
+    # being refused as campaign_name_taken. Everything is checked by read-only
+    # GAQL first; anything that does not match keeps the refusal. Off until
+    # those reads are probed against the live account. Any value other than
+    # "true" is treated as off.
+    GOOGLE_ADS_DISPLAY_RESUME_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
     # ad, e.g. SIGN_UP or BUY_TICKETS instead of LEARN_MORE) and
     # metaConfig.conversionEvent (the conversions objective's custom_event_type,
