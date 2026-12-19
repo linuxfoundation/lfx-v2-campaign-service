@@ -998,6 +998,15 @@ openssl rand -base64 32
   (`app.environment.GOOGLE_ADS_SHARED_NEGATIVE_LISTS_ENABLED.value`);
   enable it per-environment by setting it to `"true"` in the ArgoCD
   overlay.
+- `GOOGLE_ADS_COUNTDOWN_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.headlineCountdown` (G12, #916), a
+  responsive search ad headline counting down to the event start date with
+  Google's `{COUNTDOWN(...)}` ad customizer. Search only. Only the exact
+  value `true` enables it; anything else fails closed, and a create naming
+  one, on any channel, is refused before the budget. It names no account
+  resource; it keeps an unprobed shape off the shared account. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_COUNTDOWN_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:

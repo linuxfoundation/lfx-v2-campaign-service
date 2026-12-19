@@ -310,6 +310,9 @@ func precomputeAdGroupAdInputs(in CampaignInput, medium string) (finalURL string
 	if err = applyAdPins(&ad, in.HeadlinePins, in.DescriptionPins); err != nil {
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request (invalid pins): %w", err)
 	}
+	if err = applyHeadlineCountdown(&ad, in.countdownHeadline); err != nil {
+		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request (countdown headline): %w", err)
+	}
 	ad.path1, ad.path2, err = validateSearchAdPaths(in.Path1, in.Path2)
 	if err != nil {
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request: %w", err)

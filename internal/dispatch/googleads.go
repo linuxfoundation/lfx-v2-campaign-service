@@ -72,6 +72,15 @@ type googleAdsTextPinConfig struct {
 	PinnedField string `json:"pinnedField"`
 }
 
+// googleAdsHeadlineCountdownConfig asks for a responsive search ad headline that counts down to
+// the event (G12, #916). Maps 1:1 to googleads.HeadlineCountdown, whose preflight judges it.
+type googleAdsHeadlineCountdownConfig struct {
+	EventStartDate string `json:"eventStartDate"`
+	Text           string `json:"text"`
+	DaysBefore     int    `json:"daysBefore"`
+	Global         bool   `json:"global"`
+}
+
 // The wire shapes for the targeting, extension and ad-group inputs the Search path
 // gained with LFXV2-2665. Each maps 1:1 to its googleads counterpart and is kept as
 // its own JSON-tagged type for the same reason googleAdsKeywordConfig is: the wire
@@ -356,6 +365,10 @@ type googleAdsConfig struct {
 	// googleads.CampaignInput.HeadlinePins.
 	HeadlinePins    []googleAdsTextPinConfig `json:"headlinePins"`
 	DescriptionPins []googleAdsTextPinConfig `json:"descriptionPins"`
+	// HeadlineCountdown adds one headline counting down to the event to every responsive search
+	// ad (G12, #916). SEARCH ONLY. Refused outright unless GOOGLE_ADS_COUNTDOWN_ENABLED is "true"
+	// — see googleAdsCountdownEnabled. See googleads.CampaignInput.HeadlineCountdown.
+	HeadlineCountdown *googleAdsHeadlineCountdownConfig `json:"headlineCountdown"`
 	// Path1/Path2 are the responsive search ad's optional display paths (#473), each at
 	// most 15 display-width units, path2 only with path1. SEARCH ONLY, refused on every
 	// other channel. See googleads.CampaignInput.Path1.
@@ -1006,6 +1019,16 @@ func googleAdsDemographicTargetingEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDemographicTargetingEnabled) == "true"
 }
 
+// googleAdsCountdownEnabled reports whether this deployment opted in to
+// googleAdsConfig.headlineCountdown (G12, #916). Read per call, like the gates above. It keeps an
+// UNVERIFIED request shape off the shared account, as GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED
+// does: no validateOnly probe has yet shown Google accepting the countdown tag in a headline, nor
+// how it counts the tag against the 30-character limit, and a refusal would land at the ad
+// create, after the budget, campaign and ad group exist.
+func googleAdsCountdownEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
+}
+
 // googleAdsInputDisabled is the refusal for an input a deployment gate keeps off: not-created,
 // so the claim is released, and a domain.PreflightRefusal, so the asynchronous create job
 // copies the sentence verbatim instead of reporting a generic failure. The sentence is
@@ -1179,6 +1202,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 			constants.EnvGoogleAdsSharedNegativeListsEnabled,
 			"sharedNegativeKeywordLists")
 	}
+	// The countdown headline (G12), on the same terms: any headlineCountdown object at all, `{}`
+	// included, on any channel, so the refusal never depends on the client's validation.
+	if cfg.HeadlineCountdown != nil && !googleAdsCountdownEnabled() {
+		return nil, googleAdsInputDisabled("headlineCountdown is",
+			constants.EnvGoogleAdsCountdownEnabled, "headlineCountdown")
+	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
 	// validation of the values.
@@ -1260,19 +1289,22 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// never from caller JSON — the Project name segment is the data pipeline's
 		// attribution join key (docs/api-catalog.md), so it must be the canonical LFX
 		// slug (matches reddit/meta/twitter).
-		Project:          brief.ProjectID,
-		Budget:           cfg.Budget,
-		RegistrationURL:  bf.RegistrationURL,
-		Headlines:        cfg.Headlines,
-		Descriptions:     cfg.Descriptions,
-		HeadlinePins:     googleAdsTextPins(cfg.HeadlinePins),
-		DescriptionPins:  googleAdsTextPins(cfg.DescriptionPins),
-		Path1:            cfg.Path1,
-		Path2:            cfg.Path2,
-		Keywords:         googleAdsKeywords(cfg.Keywords),
-		NegativeKeywords: googleAdsKeywords(cfg.NegativeKeywords),
-		SearchPartners:   cfg.SearchPartners,
-		AudienceSegments: cfg.AudienceSegments,
+		Project:         brief.ProjectID,
+		Budget:          cfg.Budget,
+		RegistrationURL: bf.RegistrationURL,
+		Headlines:       cfg.Headlines,
+		Descriptions:    cfg.Descriptions,
+		HeadlinePins:    googleAdsTextPins(cfg.HeadlinePins),
+		DescriptionPins: googleAdsTextPins(cfg.DescriptionPins),
+		// Mapped verbatim once the deployment gate above has passed; the channel fence and every
+		// rule are the client's preflight's (resolveHeadlineCountdown).
+		HeadlineCountdown: googleAdsHeadlineCountdown(cfg.HeadlineCountdown),
+		Path1:             cfg.Path1,
+		Path2:             cfg.Path2,
+		Keywords:          googleAdsKeywords(cfg.Keywords),
+		NegativeKeywords:  googleAdsKeywords(cfg.NegativeKeywords),
+		SearchPartners:    cfg.SearchPartners,
+		AudienceSegments:  cfg.AudienceSegments,
 		// Mapped verbatim once the deployment gate above has passed, as AudienceSegments and
 		// GeoTargets are: the channel fence and the account check are the client's preflight's.
 		DemandGenAudience: cfg.DemandGenAudience,
@@ -1644,6 +1676,14 @@ func googleAdsTextPins(in []googleAdsTextPinConfig) []googleads.TextPin {
 		out[i] = googleads.TextPin{Text: p.Text, PinnedField: p.PinnedField}
 	}
 	return out
+}
+
+// googleAdsHeadlineCountdown maps the wire countdown to the client's; nil stays nil.
+func googleAdsHeadlineCountdown(in *googleAdsHeadlineCountdownConfig) *googleads.HeadlineCountdown {
+	if in == nil {
+		return nil
+	}
+	return &googleads.HeadlineCountdown{EventStartDate: in.EventStartDate, Text: in.Text, DaysBefore: in.DaysBefore, Global: in.Global}
 }
 
 // The LFXV2-2665 wire→client mappers. Each follows googleAdsKeywords exactly: a nil

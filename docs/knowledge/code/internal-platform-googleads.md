@@ -1309,6 +1309,23 @@ unfillable set is refused before the budget mutate. Each `AdTextAsset` carries `
 other channel are refused; campaign-level pins are dropped with the campaign-level copy when every
 ad group brings its own ads. Not yet run with `validateOnly`; the probe cases are listed in the PR.
 
+## Countdown headline (G12, #916)
+
+`CampaignInput.HeadlineCountdown` (`ad_countdown.go`) adds one headline counting down to the event
+to every responsive search ad a Search create builds. `resolveHeadlineCountdown` runs once in
+`preflightCampaignInput`, on the client clock (`c.now`), and stores the result in the unexported
+`countdownHeadline`; `applyHeadlineCountdown` appends it to the campaign-level ad
+(`precomputeAdGroupAdInputs`) and to each `AdSpec` ad (`validateAdSpecs`), after pins are
+resolved, so it is never pinned and never fills a pinned position. The tag is Google's
+`{COUNTDOWN(yyyy-MM-dd HH:mm:ss,daysBefore)}` (or `GLOBAL_COUNTDOWN`), to 00:00:00 of the event
+start date, `daysBefore` defaulting to Google's 5. Length follows Google's help page: the
+countdown renders as up to 8 characters, so the text around the `{COUNTDOWN}` marker plus 8 must
+fit `maxHeadlineWeight`; the tag's own characters do not count. Refused before the budget: a
+missing, malformed or not-future date, a marker not present exactly once, any other brace, over
+the limit, an ad already at 15 headlines, and any channel but Search. Google's two pages disagree
+on which of COUNTDOWN and GLOBAL_COUNTDOWN uses the searcher's timezone, so the field is named by
+the tag (`Global`). Not yet run with `validateOnly`; the probe request is in the PR.
+
 ## Campaign settings readback (LFXV2-3067)
 
 `GetCampaignSettings` (in `campaign_settings.go`) reads a campaign's CURRENT

@@ -1337,6 +1337,12 @@ other three, the gate is a per-deployment opt-in. `searchAssets` is not gated: i
 are the caller's own content, created as new assets. `TestGoogleAds_SharedNegativeListsGate`
 and `TestGoogleAds_SharedNegativeListsGateLeavesSearchAssetsAlone` pin both halves.
 
+`GOOGLE_ADS_COUNTDOWN_ENABLED` gates `headlineCountdown` (G12, #916; `googleAdsCountdownEnabled`):
+unless it is exactly `"true"`, `Dispatch` refuses any `headlineCountdown` object, `{}` included and
+on any channel, right after the shared-list gate, through `googleAdsInputDisabled`. It names no
+account resource; it keeps an unprobed request shape off the shared account.
+`TestGoogleAds_CountdownGate` and `TestGoogleAds_CountdownReachesTheAPI` pin both halves.
+
 The account each of these four flags' inputs is checked against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the

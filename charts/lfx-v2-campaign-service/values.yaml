@@ -1178,6 +1178,15 @@ app:
     GOOGLE_ADS_SHARED_NEGATIVE_LISTS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to googleAdsConfig.headlineCountdown (G12, #916):
+    # one responsive search ad headline that counts down to the event start
+    # date with Google's {COUNTDOWN(...)} ad customizer. Search only. Off until
+    # a validateOnly probe shows Google accepting the tag; while off, a create
+    # naming one is refused before anything upstream exists. Any value other
+    # than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_COUNTDOWN_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads demographic inputs not yet
     # exercised by a live (persisted) create: googleAdsConfig.observedDemographics
     # (#497), displayDemographics (#499) and demandGenDemographics (#498: its create

@@ -987,6 +987,14 @@ const (
 	// images and text, created as new assets) names no account resource and is not gated.
 	EnvGoogleAdsSharedNegativeListsEnabled = "GOOGLE_ADS_SHARED_NEGATIVE_LISTS_ENABLED"
 
+	// EnvGoogleAdsCountdownEnabled opts a deployment IN to googleAdsConfig.headlineCountdown
+	// (G12, #916): one responsive search ad headline carrying Google's {COUNTDOWN(...)} ad
+	// customizer, counting down to the event start date. Only the exact value "true" enables it;
+	// unset or any other value fails closed, and a create naming one is refused before anything
+	// upstream exists. Like EnvGoogleAdsDemographicTargetingEnabled it keeps an unverified request
+	// shape off the shared account until a validateOnly probe has accepted it.
+	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
+
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
 	// (#497), displayDemographics (#499) and googleAdsConfig.demandGenDemographics (#498, whose

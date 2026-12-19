@@ -231,6 +231,13 @@ per-deployment opt-in, each shared list is checked against the connected Google 
 and create-campaigns requires `global_marketing_ops` on the project for any. Only exactly `"true"` enables it; off, a create naming one, on any channel, is refused before
 anything upstream exists. `searchAssets` is not gated.
 
+`GOOGLE_ADS_COUNTDOWN_ENABLED` defaults to `"false"` (G12, #916) and gates
+`googleAdsConfig.headlineCountdown`, a responsive search ad headline carrying Google's
+`{COUNTDOWN(...)}` ad customizer. It names no account resource; like the demographic gate below it
+keeps a request shape no validateOnly probe has yet accepted off the shared account. Only exactly
+`"true"` enables it; off, a create naming one, on any channel, is refused before anything upstream
+exists.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and

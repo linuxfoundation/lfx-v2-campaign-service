@@ -2647,6 +2647,23 @@ descriptionPins?:                 headline (or description) by its exact text af
                                   SEARCH ONLY, refused on every other `channel`; dropped with the
                                   campaign-level copy when every `adGroups` entry brings its own
                                   `ads`, which take their own pins.
+headlineCountdown?:             — OPTIONAL headline counting down to the event (G12, #916). Object
+  {eventStartDate, text?,         `{eventStartDate, text?, daysBefore?, global?}`. cs builds
+   daysBefore?, global?}          Google's ad customizer `{COUNTDOWN(yyyy-MM-dd 00:00:00,N)}` (or
+                                  `{GLOBAL_COUNTDOWN(...)}` with `global: true`) from
+                                  `eventStartDate` (YYYY-MM-DD, must be after today UTC) and puts it
+                                  where `text` has `{COUNTDOWN}` (exactly once; default
+                                  "Starts in {COUNTDOWN}"; no other `{` or `}`). `daysBefore` is
+                                  when the countdown starts showing, default Google's 5; negative is
+                                  refused. Length is counted as Google documents: the text around
+                                  the marker plus 8 for the countdown must fit 30 weighted
+                                  characters. The line is ADDED, unpinned, to every responsive
+                                  search ad of the create (campaign-level and each `adGroups[].ads[]`
+                                  entry), so each ad keeps its own 3+ headlines without a countdown
+                                  (Google's rule); an ad already at 15 headlines is refused. Every
+                                  refusal is before anything is created. SEARCH ONLY. Refused
+                                  outright, `{}` included, unless the deployment sets
+                                  GOOGLE_ADS_COUNTDOWN_ENABLED to exactly "true".
 
                                   WEIGHTED, not plain runes: matching Google Ads' own counting,
                                   CJK and full-width characters (Hangul, Kana, CJK ideographs,
