@@ -4233,6 +4233,34 @@ mutate records zero rather than nothing, also deliberately: links may exist, thi
 they do, and the safe reading of "cannot say" is the UI rather than a claimed launch. PAUSE is
 untouched by all of it — refusing to pause is refusing to stop spend.
 
+**Display and Demand Gen are refused without location targeting (#812).** Once the serving gate
+passes, `googleAdsGeoActivationGate` (`googleads_activation_geo.go`) refuses ACTIVATE on these two
+channels when the row shows the campaign would serve wherever the ad account allows.
+`googleAdsRecordedGeo` decides in a fixed order, service-owned evidence first, because
+UpdateCampaign replaces `ConfigSnapshot` wholesale without touching Google Ads:
+(1) `Result.PositiveGeoCriterionIDs`, when recorded, decides alone (non-empty passes; empty means
+no geo or exclusions only and refuses). Every Display and Demand Gen create since #812 records it,
+an empty list included when no geo was asked, so on those rows a config edit can neither clear nor
+lock out the gate; (2) a snapshot that does not record geo (no usable `geoTargets` array; `googleAdsConfig` has no
+`omitempty`, so every snapshot written since #139 shipped holds it) passes on a row created before
+`googleAdsGeoRecordedSince` (2026-09-01), and on a newer row fails closed (`googleAdsGeoUnverifiable`,
+whatever criteria are recorded, since they mix in exclusions and an exclusion-only row would
+otherwise clear the gate by a config rewrite; it also wraps
+`domain.ErrCampaignLocationTargetingUnconfirmed`, so the 409 says the targeting cannot be confirmed
+rather than that there is none, and tells the operator to check and save the locations again,
+which makes the config decide); (3) otherwise no positive target asked refuses, and one asked passes on a recorded
+location criterion or refuses as not created. Steps 2-3 apply only to rows without the positive
+record (created before #812, or whose geo step failed), where `GeoCriterionIDs` mixes in
+exclusions. The Display and Demand Gen closing steps read the same record (`resultBoundsGeo`), so
+an exclusions-only create no longer reads as targeted. The whole decision is pinned by
+`TestGoogleAdsGeoActivationGate_DecisionTable`. The create path adds the matching warning as
+a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already wrote on all.
+The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
+the status toggle matches it first and answers a 409 naming the missing location targeting, so
+the operator is not sent after an ad group the campaign already has. The gate reads only the
+row: locations added later in the Google Ads UI do not lift it, and such a campaign is enabled
+there.
+
 ### Microsoft, Meta, Reddit and X adopters (LFXV2-2665)
 
 (Binding: one upstream campaign binds one live brief, enforced by per-provider unique indexes —

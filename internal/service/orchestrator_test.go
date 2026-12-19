@@ -20,6 +20,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/indexer"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
@@ -1375,7 +1376,7 @@ func TestOrchestrator_TargetingStopIsNotReusedOnRetry(t *testing.T) {
 // would leave TestHubspotURLFromResult, TestHubSpot_ResultBlobCarriesTheClonedEmailAppURL
 // and TestBriefService_GetJob_HubspotURL all green while this test fails. The same holds
 // for the hero-image Warnings the Result blob carries: deleting this call site's
-// `res.Warnings = hubspotWarningsFromResult(existing.Result)` fails this test alone.
+// `res.Warnings = platformWarningsFromResult(existing.Result)` fails this test alone.
 func TestOrchestrator_FastPathReuseCarriesHubspotURL(t *testing.T) {
 	jobs := newFakeJobRepo()
 	camps := &fakeCampaignRepo{existing: map[string]*model.Campaign{
@@ -1413,7 +1414,7 @@ func TestOrchestrator_FastPathReuseCarriesHubspotURL(t *testing.T) {
 // what the subsequent claim conflicts against. Deleting the
 // `res.HubspotURL = hubspotURLFromResult(existing.Result)` assignment at THIS call site
 // (distinct from line 1425's) would leave every other hubspotUrl-seam test green while
-// this test fails. Likewise for this site's `res.Warnings = hubspotWarningsFromResult(...)`.
+// this test fails. Likewise for this site's `res.Warnings = platformWarningsFromResult(...)`.
 func TestOrchestrator_ClaimConflictReuseCarriesHubspotURL(t *testing.T) {
 	jobs := newFakeJobRepo()
 	camps := &fakeCampaignRepo{
@@ -1492,7 +1493,7 @@ func (freshHubspotCreateDispatcher) Dispatch(_ context.Context, _ *model.Campaig
 // dispatch — no existing row to reuse) in isolation from the two reuse sites above.
 // Deleting the `res.HubspotURL = hubspotURLFromResult(campaign.Result)` assignment there
 // would leave every reuse-path and read-path hubspotUrl test green while this test fails,
-// and so would deleting this site's `res.Warnings = hubspotWarningsFromResult(...)`.
+// and so would deleting this site's `res.Warnings = platformWarningsFromResult(...)`.
 func TestOrchestrator_FreshDispatchCarriesHubspotURL(t *testing.T) {
 	jobs := newFakeJobRepo()
 	camps := &fakeCampaignRepo{}
@@ -3707,10 +3708,10 @@ func TestOrchestrator_ProbeConnection_UnwiredIsAServiceDefect(t *testing.T) {
 // AppURL is tagged json:"-" and would not otherwise serialize) — because dispatchShapedResult
 // below is this test's own struct, not dispatch's. That side is pinned separately by
 // TestHubSpot_ResultBlobCarriesTheClonedEmailAppURL in internal/dispatch/hubspot_test.go.
-// TestHubspotWarningsFromResult pins the read side of the warnings seam, the same way
+// TestPlatformWarningsFromResult pins the read side of the warnings seam, the same way
 // TestHubspotURLFromResult does for the link: a HubSpot result blob carries the key, any other
 // platform's blob has none, and unreadable input yields nil rather than an error.
-func TestHubspotWarningsFromResult(t *testing.T) {
+func TestPlatformWarningsFromResult(t *testing.T) {
 	type dispatchShapedResult struct {
 		Warnings []string `json:"warnings"`
 	}
@@ -3718,11 +3719,17 @@ func TestHubspotWarningsFromResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal dispatch-shaped result: %v", err)
 	}
+	// Google Ads' own result struct, so a rename of its "warnings" tag breaks this case (#812).
+	googleShaped, err := json.Marshal(googleads.CampaignResult{CampaignID: "1", Warnings: []string{"no geo"}})
+	if err != nil {
+		t.Fatalf("marshal google ads result: %v", err)
+	}
 	cases := map[string]struct {
 		result json.RawMessage
 		want   []string
 	}{
 		"hubspot result carries the key":       {matching, []string{"hero missing"}},
+		"google ads result carries the key":    {googleShaped, []string{"no geo"}},
 		"another platform's result has no key": {json.RawMessage(`{"adSetId":"42"}`), nil},
 		"empty result":                         {json.RawMessage(``), nil},
 		"malformed json":                       {json.RawMessage(`{not json`), nil},
@@ -3730,9 +3737,9 @@ func TestHubspotWarningsFromResult(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := hubspotWarningsFromResult(tc.result)
+			got := platformWarningsFromResult(tc.result)
 			if len(got) != len(tc.want) || (len(got) == 1 && got[0] != tc.want[0]) {
-				t.Errorf("hubspotWarningsFromResult(%s) = %v, want %v", tc.result, got, tc.want)
+				t.Errorf("platformWarningsFromResult(%s) = %v, want %v", tc.result, got, tc.want)
 			}
 		})
 	}
@@ -4648,4 +4655,52 @@ func TestReconcileRefKeepsEachAdGroupDemographicAudience(t *testing.T) {
 			t.Errorf("ref[%q] = %v, want %q (ref %v)", k, ref[k], want, ref)
 		}
 	}
+}
+
+// googleWarningDispatcher returns a fresh Google Ads campaign whose Result is Google's own
+// result struct carrying a create warning (#812), as the Google dispatcher writes it.
+type googleWarningDispatcher struct{ result []byte }
+
+func (d googleWarningDispatcher) Dispatch(_ context.Context, _ *model.CampaignBrief, p model.Provider, _ json.RawMessage) (*model.Campaign, error) {
+	return &model.Campaign{PlatformCampaignID: "pc-" + string(p), Status: "paused", CampaignName: "n", Result: d.result}, nil
+}
+
+// Copilot on #823: the no-location and account-goals warnings of a successful Google Ads create
+// must reach the caller through job polling (PlatformResult.warnings), not only the Result's
+// steps, which GetJob never exposes. Drives a fresh create through Start to the stored job.
+func TestOrchestrator_GoogleAdsCreateWarningsReachJobPolling(t *testing.T) {
+	const warn = "Warning: no location or proximity targeting was set (synthetic)"
+	blob, err := json.Marshal(googleads.CampaignResult{CampaignID: "1", Steps: []string{"created", warn}, Warnings: []string{warn}})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	jobs := newFakeJobRepo()
+	orch := NewOrchestrator(&fakeCampaignRepo{}, jobs, map[model.Provider]PlatformDispatcher{
+		model.ProviderGoogleAds: googleWarningDispatcher{result: blob},
+	})
+	brief := &model.CampaignBrief{ID: "b1", ProjectID: "cncf"}
+	id, err := orch.Start(context.Background(), brief, brief.Version, []model.Provider{model.ProviderGoogleAds}, nil)
+	if err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	j := waitForTerminal(t, jobs, id)
+	if j.Status != model.JobSucceeded {
+		t.Fatalf("status = %s, want succeeded (%s)", j.Status, j.Result)
+	}
+	var stored []struct {
+		Platform string   `json:"platform"`
+		Warnings []string `json:"warnings"`
+	}
+	if err := json.Unmarshal(j.Result, &stored); err != nil {
+		t.Fatalf("job result is not a platform-result array: %v (%s)", err, j.Result)
+	}
+	for _, p := range stored {
+		if p.Platform == string(model.ProviderGoogleAds) && slices.Contains(p.Warnings, warn) {
+			if slices.Contains(p.Warnings, "created") {
+				t.Errorf("job warnings carry a plain step line: %v", p.Warnings)
+			}
+			return
+		}
+	}
+	t.Errorf("job result %s does not carry the Google Ads create warning", j.Result)
 }

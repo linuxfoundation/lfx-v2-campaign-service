@@ -1882,6 +1882,16 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
 			return nil, &briefs.ConflictError{Code: "409", Message: "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"}
+		case p.Status == model.CampaignRunActive && errors.Is(terr, domain.ErrCampaignLocationTargetingUnconfirmed):
+			// The narrower #812 refusal (r3-f1), matched before the one below: the row may well be
+			// targeted, but its config no longer records its locations and its recorded criteria
+			// may be exclusions only. Not proof of "no targeting", so say what is uncertain.
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign's location targeting cannot be confirmed: its config no longer records its locations, and the location criteria recorded at create time may be exclusions only, so it might serve wherever the ad account allows; nothing was changed — check its locations, save them again from LFX and retry, or recreate it with geo targets"}
+		case p.Status == model.CampaignRunActive && errors.Is(terr, domain.ErrCampaignNoLocationTargeting):
+			// Wrapped alongside ErrCampaignNotProvisioned (#812), and matched first: the campaign
+			// HAS its serving entities, so the general "not fully provisioned" remedy below would
+			// send the operator after an ad group it already has. Fixed text, nothing upstream.
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has no location targeting recorded, so it would serve wherever the ad account allows (usually worldwide); nothing was changed — add locations to it in the ad platform's own UI and enable it there, or recreate it with geo targets"}
 		case errors.Is(terr, ErrCampaignNotProvisioned):
 			// The campaign is not fully provisioned for this toggle — either it has no upstream
 			// platform id yet (still creating / ambiguous create), or it lacks the child entities

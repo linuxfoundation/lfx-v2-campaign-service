@@ -174,6 +174,20 @@ var (
 	// never contacted, and a retry now would fail the same way. Maps to 409.
 	ErrCampaignNotProvisioned = errors.New("campaign is not fully provisioned for this status change")
 
+	// ErrCampaignNoLocationTargeting refuses a Google Ads Display or Demand Gen ACTIVATE whose
+	// row shows no location or proximity targeting, so the campaign would serve wherever the ad
+	// account allows (#812). Always wrapped ALONGSIDE ErrCampaignNotProvisioned, so every
+	// handler that already classifies that one still does; the status toggle matches this one
+	// first to give the geo remedy instead of the ad-group one. Maps to 409.
+	ErrCampaignNoLocationTargeting = errors.New("campaign has no location targeting")
+
+	// ErrCampaignLocationTargetingUnconfirmed narrows ErrCampaignNoLocationTargeting (and is
+	// always wrapped beside it and ErrCampaignNotProvisioned) for a row whose config no longer
+	// records its locations and whose recorded criteria may be exclusions only (#812, r3-f1).
+	// The refusal is not proof the campaign is untargeted, so the status toggle matches this
+	// one first and asks the operator to check and re-save the locations. Maps to 409.
+	ErrCampaignLocationTargetingUnconfirmed = errors.New("campaign location targeting cannot be confirmed")
+
 	// ErrMetricsUnsupported indicates the campaign's platform has no metrics-read
 	// capability wired (no dispatcher, or the dispatcher is not a MetricsReader).
 	// The platform is never contacted. Maps to 400. Lives here for the same reason

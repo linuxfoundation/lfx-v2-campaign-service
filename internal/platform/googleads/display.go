@@ -297,6 +297,11 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		steps = append(steps, goalStep)
 		res.Steps = steps
 	}
+	if warn := displayAccountGoalsStep(pf.bidding); warn != "" {
+		steps = append(steps, warn)
+		res.Steps = steps
+		res.Warnings = append(res.Warnings, warn)
+	}
 
 	// Step 3: geo. CAMPAIGN-level here, like Search, Performance Max and Video — so
 	// this is the campaign call, not Demand Gen's ad-group one, and proximity targeting
@@ -307,8 +312,13 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		if geoErr != nil {
 			return res, geoErr
 		}
+		res.PositiveGeoCriterionIDs = positiveGeoIDs(pf.geo, geoIDs)
 		steps = append(steps, fmt.Sprintf("Geo targeting applied: %d campaign location criteria (%s)", len(geoIDs), geoStep(in, pf.geo)))
 		res.Steps = steps
+	} else {
+		// No geo asked: record that nothing bounds the campaign, so the activation gate
+		// decides from this record rather than from an editable config snapshot (#812).
+		res.PositiveGeoCriterionIDs = &[]string{}
 	}
 
 	// Step 4: the remaining campaign criteria — languages, ad schedules and devices. The
@@ -566,9 +576,25 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 	// (#475): geo is campaign-level, every named group must carry a creative, and the pass
 	// above returns on the first failure — so reaching here with an ad means every group
 	// got its ad.
-	steps = append(steps, displayClosingStep(len(res.GeoCriterionIDs) > 0, res.AdID != ""))
+	steps = append(steps, displayClosingStep(resultBoundsGeo(res), res.AdID != ""))
 	res.Steps = steps
 	return res, nil
+}
+
+// displayAccountGoalsStep is the step line for a Display campaign that bids toward conversions
+// with no conversion action named (#813), or "" otherwise. Such a campaign inherits the AD
+// ACCOUNT's conversion goals (applyCampaignConversionGoal does nothing without actions), and on a
+// shared account those are every foundation's goals, so it optimises toward conversions this
+// event never sees.
+//
+// A warning, not a refusal: Display defaults to maximize conversions and the self-serve event
+// brief seeds that strategy for everyone, but only seeds a conversion action for marketing ops.
+// Refusing here would fail every Display create by any other campaign manager.
+func displayAccountGoalsStep(plan biddingPlan) string {
+	if !plan.biddingOptimizesConversions() || len(plan.conversionActions) > 0 {
+		return ""
+	}
+	return fmt.Sprintf("Warning: bidding is %s with no conversion action set, so this campaign bids toward the ad account's own conversion goals, which other projects share — set this event's conversion action on the campaign in Google Ads before enabling it, or recreate it with one", plan.describe())
 }
 
 // displayClosingStep states what still has to be done by hand. Both halves are
