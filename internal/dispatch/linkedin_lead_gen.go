@@ -84,7 +84,19 @@ func linkedinLeadGen(cfg linkedinConfig, delivery linkedin.DeliveryOptions) (*li
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig: %w", domain.ErrCreateConfigInvalid, err))
 	}
+	// A gated document's button is LinkedIn's one gated-document label (#886), whatever
+	// leadGenCallToAction says: the self-serve form always sends one (REGISTER by default), so
+	// refusing another label would refuse every gated document it builds.
+	if lg != nil && format == linkedin.FormatDocument && linkedinGatedDocumentCTAEnabled() {
+		lg.CallToAction = linkedin.GatedDocumentCallToAction
+	}
 	return lg, nil
+}
+
+// linkedinGatedDocumentCTAEnabled reports whether this deployment sends UNLOCK_FULL_DOCUMENT as a
+// gated document's button (#886). Read per call, like the other LinkedIn gates.
+func linkedinGatedDocumentCTAEnabled() bool {
+	return os.Getenv(constants.EnvLinkedInAdsGatedDocumentCTAEnabled) == "true"
 }
 
 // checkLeadGenShape refuses a leadGenForm or leadGenCallToAction that is not a JSON string, so a

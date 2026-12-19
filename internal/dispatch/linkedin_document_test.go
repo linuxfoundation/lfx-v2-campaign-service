@@ -309,3 +309,53 @@ func TestLinkedInDocument_PDFRefusedInImageAndVideoSlots(t *testing.T) {
 		})
 	}
 }
+
+// TestLinkedInDocument_GatedButtonUnlocksTheDocument (#886): with LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED
+// on, a gated document's creative carries UNLOCK_FULL_DOCUMENT whatever leadGenCallToAction says
+// (the self-serve form sends REGISTER by default); off, the label is sent as before. An image lead
+// gen create keeps its label either way.
+func TestLinkedInDocument_GatedButtonUnlocksTheDocument(t *testing.T) {
+	for _, tc := range []struct {
+		name, flag, extra, want string
+	}{
+		{"on, label omitted", "true", "", linkedin.GatedDocumentCallToAction},
+		{"on, REGISTER sent", "true", `,"leadGenCallToAction":"REGISTER"`, linkedin.GatedDocumentCallToAction},
+		{"on, DOWNLOAD sent", "true", `,"leadGenCallToAction":"DOWNLOAD"`, linkedin.GatedDocumentCallToAction},
+		{"off, label omitted", "", "", linkedin.DefaultLeadGenCallToAction},
+		{"off, DOWNLOAD sent", "", `,"leadGenCallToAction":"DOWNLOAD"`, "DOWNLOAD"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(constants.EnvLinkedInAdsDocumentEnabled, "true")
+			t.Setenv(constants.EnvLinkedInAdsLeadGenEnabled, "true")
+			t.Setenv(constants.EnvLinkedInAdsGatedDocumentCTAEnabled, tc.flag)
+			api := newLIDocumentAPI(t)
+			d := newLIDocumentDispatcher(api, liDocumentAssets(), nil)
+			cfg := liDocumentConfig(`"objective":"lead_generation","leadGenForm":"12345"` + tc.extra)
+			if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderLinkedInAds, cfg); err != nil {
+				t.Fatalf("Dispatch: %v", err)
+			}
+			cta, _ := api.creatives[0]["leadgenCallToAction"].(map[string]any)
+			if cta["label"] != tc.want || cta["destination"] != "urn:li:adForm:12345" {
+				t.Errorf("leadgenCallToAction = %v, want label %s and the form", cta, tc.want)
+			}
+		})
+	}
+	t.Run("image lead gen keeps its label", func(t *testing.T) {
+		t.Setenv(constants.EnvLinkedInAdsGatedDocumentCTAEnabled, "true")
+		lg, err := linkedinLeadGenForTest(t, `"objective":"lead_generation","leadGenForm":"12345","leadGenCallToAction":"DOWNLOAD"`)
+		if err != nil || lg == nil || lg.CallToAction != "DOWNLOAD" {
+			t.Fatalf("linkedinLeadGen = %+v, %v; want DOWNLOAD kept", lg, err)
+		}
+	})
+}
+
+// linkedinLeadGenForTest decodes a linkedInConfig body (no format) and runs linkedinLeadGen on it.
+func linkedinLeadGenForTest(t *testing.T, fields string) (*linkedin.LeadGen, error) {
+	t.Helper()
+	t.Setenv(constants.EnvLinkedInAdsLeadGenEnabled, "true")
+	var cfg linkedinConfig
+	if err := json.Unmarshal([]byte(`{`+fields+`}`), &cfg); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return linkedinLeadGen(cfg, linkedin.DeliveryOptions{})
+}

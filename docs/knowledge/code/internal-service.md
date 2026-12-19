@@ -2754,7 +2754,9 @@ calls `DispatchFailureMessage(p, derr, preCreate)`, which says WHY without quoti
   campaign == nil`), computed once and shared by the claim and the message, so the two cannot
   disagree. A retained failure (something may exist) is never reported as a refusal or a
   connection class, even if the chain has one. Its default is **could not be confirmed**, with
-  the upstream HTTP status when the chain carries one — but since the create-outcome carrier
+  the upstream HTTP status when the chain carries one, followed by `; <reason>` when
+  `domain.UpstreamReason` admits one (#886: a LinkedIn creative refused after its campaign exists
+  names LinkedIn's code and field) — but since the create-outcome carrier
   (below) a retained google-ads failure that the dispatcher CLASSIFIED says which state the
   account is in instead, because "something may have been created" is simply wrong for most of
   them: a budget-name collision created nothing at all, and a budget created then a campaign
@@ -2789,7 +2791,8 @@ calls `DispatchFailureMessage(p, derr, preCreate)`, which says WHY without quoti
   may succeed)" for a 5xx or 429. The status may come from a read that preceded the create,
   so neither sentence says the create was refused. When the client also implements
   `domain.UpstreamReasonCarrier` (Reddit's `apiError`, #703; Google Ads' `apiError` when the
-  body carried a policy refusal, #833), the reason follows the status, as
+  body carried a policy refusal, #833; LinkedIn's `apiError`, its envelope's `code`,
+  `serviceErrorCode` and input-error codes and field paths, #886), the reason follows the status, as
   `(HTTP n; <reason>)` on the 4xx sentence and `HTTP n (<reason>)` on the 5xx/429 one, only if
   `domain.UpstreamReason`'s shape check passes → the generic string.
 - The connection arms precede the refusal arm so that a chain carrying credential-derived text

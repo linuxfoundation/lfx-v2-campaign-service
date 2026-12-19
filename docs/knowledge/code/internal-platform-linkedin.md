@@ -1434,6 +1434,13 @@ request refused`, `linkedin_error_code`), with the brief's `project_id` and `bri
 dispatch runs from the orchestrator's root context, so a refusal names LinkedIn's reason and the
 brief it belongs to instead of only the status.
 
+`apiError.UpstreamReason()` (#886) makes LinkedIn's `apiError` a `domain.UpstreamReasonCarrier`:
+the envelope's `code` and `serviceErrorCode`, then up to eight input errors as `<field.path>
+<CODE>` (slashes read as dots), held to identifier shapes and 600 characters, from a body that
+passes `identityjson` and whose `status` matches the response. The message and every echoed value
+are never read. `mediaRequest` keeps the bounded body for it as `doRequest` does, and every refused
+document step writes it on the Steps (`; LinkedIn: <reason>`).
+
 ## Picker lookups (`lookups.go`, #552)
 
 `ListAdSegments` and `ListConversionRules` read the ad segments and conversion rules on the

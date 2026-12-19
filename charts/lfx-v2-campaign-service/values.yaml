@@ -1266,6 +1266,14 @@ app:
     LINKEDIN_ADS_DOCUMENT_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to sending UNLOCK_FULL_DOCUMENT as a gated document's
+    # Lead Gen button (#886), in place of leadGenCallToAction (REGISTER by default):
+    # LinkedIn's Document Ads guide names "Unlock full document" as the CTA of a
+    # Lead Gen document campaign. Only "true" enables it; enable it per-environment
+    # in the ArgoCD overlay, then run one paused gated document create.
+    LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.variants[].callToAction (#588):
     # the dark post's contentCallToActionLabel, sent with contentLandingPage. No
     # call to action on an article dark post has been sent to a live LinkedIn

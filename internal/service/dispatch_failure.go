@@ -85,9 +85,10 @@ func DispatchFailureMessage(p model.Provider, derr error, preCreate bool) string
 				// would be one more sentence to keep in step with it.
 			}
 		}
-		// Status only, never the body, method or path.
+		// Status, and the platform's reason when its client names one (domain.UpstreamReason:
+		// codes and field names only, shape-checked, #886); never the body, method or path.
 		if status, ok := domain.UpstreamStatus(derr); ok {
-			return fmt.Sprintf("%s campaign creation could not be confirmed (the platform answered HTTP %d); something may have been created — verify on the platform before retrying", p, status)
+			return fmt.Sprintf("%s campaign creation could not be confirmed (the platform answered HTTP %d%s); something may have been created — verify on the platform before retrying", p, status, upstreamReasonSuffix(derr))
 		}
 		return fmt.Sprintf("%s campaign creation could not be confirmed; something may have been created — verify on the platform before retrying", p)
 	}

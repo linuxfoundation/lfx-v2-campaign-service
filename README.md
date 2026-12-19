@@ -1090,6 +1090,14 @@ openssl rand -base64 32
   before a job exists. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_DOCUMENT_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the paused probe passes.
+- `LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED` (default unset, i.e. OFF) — sends
+  `UNLOCK_FULL_DOCUMENT` as a gated document's Lead Gen button (#886), in
+  place of `linkedInConfig.leadGenCallToAction` (REGISTER by default).
+  LinkedIn's Document Ads guide names "Unlock full document" as the CTA of a
+  Lead Gen document campaign, and a gated document create sent with REGISTER
+  was refused with a 400 after its campaign was created. Only the exact value
+  `true` enables it. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_GATED_DOCUMENT_CTA_ENABLED.value`).
 - `LINKEDIN_ADS_TARGET_COST_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.bidding.targetAmount` (#674): automatic
   bidding with a target, sent as the campaign's `unitCost` (USD, whole
