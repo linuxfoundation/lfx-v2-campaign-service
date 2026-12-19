@@ -35,6 +35,9 @@ import (
 //     name, is PAUSED, is a DISPLAY campaign and still has the budget the check reported, at
 //     this brief's daily amount on a non-shared DAILY budget (the resume writes no budget), with
 //     this brief's flight dates, under the name this create composed;
+//   - when the brief sets a frequency cap (G13), the campaign's frequency_caps are exactly the
+//     one CAMPAIGN / IMPRESSION entry this input would send; a brief without a cap reads
+//     nothing more;
 //   - the campaign's positive location targeting type is this input's (presence, or presence
 //     or interest);
 //   - its live ad groups are exactly the ones the input names, matched by name one for one,
