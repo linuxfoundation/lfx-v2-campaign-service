@@ -277,7 +277,11 @@ never fired; it now reads `primary_status` `LIMITED` and lists the reasons (#815
 `MED`, not `HIGH`: Google marks campaigns LIMITED often and most still serve, so `HIGH` stays for
 items where the campaign cannot deliver (#826). A campaign limited
 by `BUDGET_CONSTRAINED` is advised to raise its budget, and when that is its only reason and the
-constrained-pacing item fires for it, the LIMITED item is left out rather than said twice. Advice to add or
+constrained-pacing item fires for it, the LIMITED item is left out rather than said twice. A
+campaign whose `primary_status_reasons` include `HAS_ADS_DISAPPROVED` gets a `HIGH` item to fix and
+resubmit or appeal the ad, unless its `primary_status` is `PAUSED`, `REMOVED` or `ENDED` (it does
+not serve anyway); when that is its only reason, it replaces the LIMITED item, whose bid and
+keyword advice is the wrong fix, and the LIMITED advice never offers that fix for it (#847). Advice to add or
 change keywords (the limited, underspending and high-CPC items) is given to SEARCH campaigns only;
 other channels get audience/placement/bid advice (#816). Search impression share
 (`search_impression_share`, `search_budget_lost_impression_share`,

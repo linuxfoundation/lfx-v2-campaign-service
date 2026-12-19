@@ -6,6 +6,7 @@ package rules
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -145,9 +146,16 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		})
 	}
 
+	// HIGH (#847): the disapproved ad does not serve at all. When disapproval is Google's only
+	// reason for LIMITED, this item replaces the LIMITED one below, whose bid and keyword advice is
+	// the wrong fix; with other reasons too, both are raised.
+	if googleHasServingDisapprovedAds(m) {
+		add(model.MonitorPriorityHigh, googleDisapprovedAdsIssue, googleDisapprovedAdsAction)
+	}
 	// MED, not HIGH (#826): Google marks campaigns LIMITED often and most still serve; HIGH is
 	// kept for items where the campaign cannot deliver.
-	if m.PrimaryStatus == googlePrimaryStatusLimited && !googleLimitedOnlyByBudgetAndPaced(m, label, status) {
+	if m.PrimaryStatus == googlePrimaryStatusLimited && !googleLimitedOnlyByBudgetAndPaced(m, label, status) &&
+		!googleLimitedOnlyByDisapprovedAds(m) {
 		add(model.MonitorPriorityMed,
 			fmt.Sprintf("Campaign limited by Google%s — %d impressions on a daily budget of %s", googleLimitedReasons(m.PrimaryStatusReasons), m.Impressions, accountMoney(m.BudgetDay)),
 			googleLimitedAdvice(m))
@@ -232,14 +240,53 @@ const googlePrimaryStatusReasonBudgetConstrained = "BUDGET_CONSTRAINED"
 // constrained-pacing item: Google's one reason is BUDGET_CONSTRAINED and that item fires for the
 // same campaign. The operator is then told once, by the pacing item, which carries the numbers.
 func googleLimitedOnlyByBudgetAndPaced(m model.AccountCampaignMetrics, label model.MonitorPacingLabel, status string) bool {
-	return len(m.PrimaryStatusReasons) == 1 && m.PrimaryStatusReasons[0] == googlePrimaryStatusReasonBudgetConstrained &&
+	return googleOnlyReasonIs(m, googlePrimaryStatusReasonBudgetConstrained) &&
 		label == model.MonitorPacingConstrained && status == googleStatusEnabled
+}
+
+// googleOnlyReasonIs reports whether reason is the one and only primary status reason Google gave m.
+func googleOnlyReasonIs(m model.AccountCampaignMetrics, reason string) bool {
+	return len(m.PrimaryStatusReasons) == 1 && m.PrimaryStatusReasons[0] == reason
+}
+
+// The disapproved-ad item (#847), worded as lfx-self-serve#7406's BFF rule
+// (GOOGLE_DISAPPROVED_ADS_ACTION_ITEM) so the two answer alike until that copy is removed.
+const (
+	googlePrimaryStatusReasonDisapprovedAds = "HAS_ADS_DISAPPROVED"
+
+	googleDisapprovedAdsIssue  = "Google disapproved at least one ad in this campaign, so that ad does not serve"
+	googleDisapprovedAdsAction = "Open the campaign's ads in Google Ads, read the policy reason on the disapproved ad, then fix and resubmit it or appeal. Check Ad Strength on Implement lists each ad's approval."
+)
+
+// googleNotServingPrimaryStatuses are the primary statuses of a campaign that does not serve
+// anyway, so a disapproved ad on it is no action item (#847).
+var googleNotServingPrimaryStatuses = map[string]bool{"PAUSED": true, "REMOVED": true, "ENDED": true}
+
+// googleHasServingDisapprovedAds reports whether m would serve but Google disapproved one of its
+// ads: HAS_ADS_DISAPPROVED among its primary status reasons and a primary status other than
+// PAUSED, REMOVED or ENDED. A FetchFailed row never reaches the rules (EvaluateGoogleMonitor).
+func googleHasServingDisapprovedAds(m model.AccountCampaignMetrics) bool {
+	return !googleNotServingPrimaryStatuses[m.PrimaryStatus] && slices.Contains(m.PrimaryStatusReasons, googlePrimaryStatusReasonDisapprovedAds)
+}
+
+// googleLimitedOnlyByDisapprovedAds reports whether the LIMITED item would give the wrong fix for
+// the campaign's one problem: Google's only reason is HAS_ADS_DISAPPROVED, which the
+// disapproved-ad item covers (#847).
+func googleLimitedOnlyByDisapprovedAds(m model.AccountCampaignMetrics) bool {
+	return googleOnlyReasonIs(m, googlePrimaryStatusReasonDisapprovedAds)
 }
 
 // googleLimitedAdvice is the LIMITED item's action. A budget-constrained campaign is told to raise
 // its budget, whatever its channel; any other limit gets the channel's advice (#816: keywords for
 // Search only).
+//
+// A campaign limited only by a disapproved ad gets the disapproved-ad fix, never the bid or
+// match-type one (#847). googleActionItems raises the disapproved-ad item instead of the LIMITED
+// one in that case, so this guards the advice itself rather than relying on that skip.
 func googleLimitedAdvice(m model.AccountCampaignMetrics) string {
+	if googleOnlyReasonIs(m, googlePrimaryStatusReasonDisapprovedAds) {
+		return googleDisapprovedAdsAction
+	}
 	for _, r := range m.PrimaryStatusReasons {
 		if r == googlePrimaryStatusReasonBudgetConstrained {
 			return "Raise the daily budget so the campaign can enter every auction it is eligible for, or narrow targeting to fit the budget"

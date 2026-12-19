@@ -408,3 +408,71 @@ func TestGoogleActionItems_LimitedByBudget(t *testing.T) {
 		t.Errorf("limited items with constrained pacing = %+v, want none: the pacing item says it", got)
 	}
 }
+
+// TestGoogleActionItems_DisapprovedAds pins #847, matching lfx-self-serve#7406's BFF rule: one HIGH
+// item per serving campaign whose primary status reasons include HAS_ADS_DISAPPROVED; none on a
+// PAUSED, REMOVED or ENDED campaign; and it replaces the LIMITED item when it is the only reason.
+func TestGoogleActionItems_DisapprovedAds(t *testing.T) {
+	find := func(items []model.AccountMonitorActionItem, sub string) []model.AccountMonitorActionItem {
+		var out []model.AccountMonitorActionItem
+		for _, it := range items {
+			if strings.Contains(it.Issue, sub) {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
+	const disapproved = "Google disapproved at least one ad"
+	cases := []struct {
+		name            string
+		primary         string
+		reasons         []string
+		wantDisapproved bool
+		wantLimited     bool
+	}{
+		{"limited, only reason", "LIMITED", []string{"HAS_ADS_DISAPPROVED"}, true, false},
+		{"limited, with another reason", "LIMITED", []string{"HAS_ADS_DISAPPROVED", "SEARCH_VOLUME_LIMITED"}, true, true},
+		{"eligible", "ELIGIBLE", []string{"HAS_ADS_DISAPPROVED"}, true, false},
+		{"no primary status", "", []string{"HAS_ADS_DISAPPROVED"}, true, false},
+		{"paused", "PAUSED", []string{"HAS_ADS_DISAPPROVED"}, false, false},
+		{"removed", "REMOVED", []string{"HAS_ADS_DISAPPROVED"}, false, false},
+		{"ended", "ENDED", []string{"HAS_ADS_DISAPPROVED"}, false, false},
+		{"limited, other reason", "LIMITED", []string{"SEARCH_VOLUME_LIMITED"}, false, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			row := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: "ENABLED", IsSearchChannel: true,
+				PrimaryStatus: tc.primary, PrimaryStatusReasons: tc.reasons, BudgetDay: 50, Impressions: 10, Clicks: 1}
+			items := googleActionItems(row, 0, model.MonitorPacingNormal, 1, "USD")
+			got := find(items, disapproved)
+			if !tc.wantDisapproved {
+				if len(got) != 0 {
+					t.Errorf("disapproved items = %+v, want none", got)
+				}
+			} else if len(got) != 1 || got[0].Priority != model.MonitorPriorityHigh || got[0].CampaignID != "c1" ||
+				got[0].Action != googleDisapprovedAdsAction {
+				t.Errorf("disapproved items = %+v, want one HIGH item for c1 with the fix-and-resubmit action", got)
+			}
+			if limited := find(items, "limited by Google"); (len(limited) == 1) != tc.wantLimited {
+				t.Errorf("limited items = %+v, want present = %v", limited, tc.wantLimited)
+			}
+		})
+	}
+}
+
+// The LIMITED advice never offers the bid or match-type fix when a disapproved ad is the only
+// reason (#847).
+func TestGoogleLimitedAdvice_DisapprovedOnly(t *testing.T) {
+	for _, search := range []bool{true, false} {
+		m := model.AccountCampaignMetrics{IsSearchChannel: search, PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"HAS_ADS_DISAPPROVED"}}
+		got := googleLimitedAdvice(m)
+		if got != googleDisapprovedAdsAction {
+			t.Errorf("search=%v advice = %q, want the disapproved-ad action", search, got)
+		}
+		for _, w := range []string{"bid", "match type", "keyword"} {
+			if strings.Contains(strings.ToLower(got), w) {
+				t.Errorf("search=%v advice %q mentions %q", search, got, w)
+			}
+		}
+	}
+}
