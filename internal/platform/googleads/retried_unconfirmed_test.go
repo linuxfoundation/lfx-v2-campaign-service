@@ -98,6 +98,12 @@ func TestRetriedMutateFailureIsUnconfirmed(t *testing.T) {
 			},
 		},
 		{
+			name: "campaign flight dates update",
+			call: func(c *Client) error {
+				return c.UpdateCampaignSchedule(context.Background(), "321", StartDateTime("2027-01-10"), EndDateTime("2027-02-10"))
+			},
+		},
+		{
 			name: "campaign status update",
 			call: func(c *Client) error {
 				return c.UpdateCampaignStatus(context.Background(), "321", StatusPaused)
@@ -173,5 +179,20 @@ func TestRetriedUnconfirmedDoesNotDoubleWrap(t *testing.T) {
 
 	if retriedUnconfirmed("budget", 3, nil) != nil {
 		t.Error("a nil error must stay nil however many attempts were retried")
+	}
+}
+
+// A flight-dates mutate refused only for CONCURRENT_MODIFICATION, retries exhausted, is contention,
+// not Google's verdict on the dates: it must not be ErrScheduleRefused (the API's 400), and nothing
+// was applied, so it is not unconfirmed either.
+func TestUpdateCampaignSchedule_ConcurrentModificationIsNotARefusalOfTheDates(t *testing.T) {
+	err := alwaysStatus(t, http.StatusBadRequest, concurrentModificationBody).
+		UpdateCampaignSchedule(context.Background(), "321", "", EndDateTime("2027-02-10"))
+	if err == nil || errors.Is(err, ErrScheduleRefused) || IsOutcomeUnconfirmed(err) {
+		t.Fatalf("err = %v; want a definite, non-refusal failure", err)
+	}
+	if err := alwaysStatus(t, http.StatusBadRequest, definite400).
+		UpdateCampaignSchedule(context.Background(), "321", "", EndDateTime("2027-02-10")); !errors.Is(err, ErrScheduleRefused) {
+		t.Fatalf("an ordinary 400 must stay a refusal of the dates, got %v", err)
 	}
 }
