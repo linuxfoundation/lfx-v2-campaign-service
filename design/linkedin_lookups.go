@@ -413,6 +413,39 @@ var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
 	})
 })
 
+// RedditTargetingUpdate is update-campaign-targeting's reddit_targeting (#903). A nil member is
+// left as Reddit holds it; the service applies reddit.NormalizeTargetingUpdate's rules.
+var RedditTargetingUpdate = Type("reddit-targeting-update", func() {
+	Attribute("communities", ArrayOf(String), "Subreddits the subreddit ad group (or the single ad group) targets, replacing the current ones: names, an optional r/ prefix stripped, case-insensitive duplicates dropped. 1 to 100 (the service enforces at least one); cannot be cleared.", func() {
+		MaxLength(100)
+		Example([]string{"kubernetes", "golang"})
+	})
+	Attribute("interests", ArrayOf(String, func() {
+		MaxLength(100)
+		Example("technology_v3")
+	}), "Reddit interest ids (or, with REDDIT_TARGETING_RESOLUTION_ENABLED, names) for the subreddit ad group (or the single ad group), replacing the current ones. 0 to 200 entries of at most 100 characters each; an empty list clears them.", func() {
+		// No omitempty: a generated client must send an empty list (a clear) as [], and a nil
+		// one goes as null, which the service reads as absent.
+		Meta("struct:tag:json", "interests")
+		MaxLength(200)
+		Example([]string{"technology_v3"})
+	})
+	Attribute("geolocations", ArrayOf(String), "Locations every ad group targets, replacing the current ones: ISO 3166-1 alpha-2 countries, and (with REDDIT_SUBCOUNTRY_GEO_ENABLED) Reddit region, city or DMA ids such as US-CA, CA:6167865, 662. At least one (the service enforces it).", func() {
+		MaxLength(300)
+		Example([]string{"US", "CA"})
+	})
+	Attribute("excluded_geolocations", ArrayOf(String), "Locations every ad group excludes, replacing the current ones: countries (REDDIT_TARGETING_EXCLUSIONS_ENABLED) or region, city or DMA ids inside a country targeted as a whole (REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED). An empty list clears them.", func() {
+		// No omitempty, for interests' reason.
+		Meta("struct:tag:json", "excluded_geolocations")
+		MaxLength(100)
+		Example([]string{"FR"})
+	})
+	Example(map[string]any{
+		"communities":  []string{"kubernetes", "golang"},
+		"geolocations": []string{"US", "CA"},
+	})
+})
+
 // LinkedInTargetingRead is get-campaign-targeting's targeting (#851): update-campaign-targeting's
 // targeting shape without its request bounds, because it describes what LinkedIn serves, which an
 // edit in Campaign Manager may have put outside them (`editable` says so).

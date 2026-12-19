@@ -132,11 +132,17 @@ type UpdateCampaignBidRequestBody struct {
 // "lfx-v2-campaign-service-briefs" service "update-campaign-targeting"
 // endpoint HTTP request body.
 type UpdateCampaignTargetingRequestBody struct {
-	// The complete targeting, in linkedInConfig.targeting's shape
-	Targeting *LinkedinTargetingUpdateRequestBody `form:"targeting" json:"targeting" xml:"targeting"`
-	// The complete locations: 1 to 100 urn:li:geo:<id> URNs (duplicates dropped).
-	// They form the first ANDed clause, as at create.
-	GeoTargets []string `form:"geo_targets" json:"geo_targets" xml:"geo_targets"`
+	// LINKEDIN ONLY: the complete targeting, in linkedInConfig.targeting's shape.
+	// Required with geo_targets for a LinkedIn campaign.
+	Targeting *LinkedinTargetingUpdateRequestBody `form:"targeting,omitempty" json:"targeting,omitempty" xml:"targeting,omitempty"`
+	// LINKEDIN ONLY: the complete locations, 1 to 100 urn:li:geo:<id> URNs
+	// (duplicates dropped). They form the first ANDed clause, as at create.
+	// Required with targeting for a LinkedIn campaign (the service enforces at
+	// least one).
+	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
+	// REDDIT ONLY (#903): the audience members to replace on a Reddit campaign's
+	// ad groups. Send it INSTEAD of targeting and geo_targets.
+	RedditTargeting *RedditTargetingUpdateRequestBody `form:"reddit_targeting,omitempty" json:"reddit_targeting,omitempty" xml:"reddit_targeting,omitempty"`
 }
 
 // UpdateCampaignScheduleRequestBody is the type of the
@@ -8849,6 +8855,31 @@ type LinkedinTargetingUpdateRequestBody struct {
 	Exclude map[string][]string `form:"exclude,omitempty" json:"exclude,omitempty" xml:"exclude,omitempty"`
 }
 
+// RedditTargetingUpdateRequestBody is used to define fields on request body
+// types.
+type RedditTargetingUpdateRequestBody struct {
+	// Subreddits the subreddit ad group (or the single ad group) targets,
+	// replacing the current ones: names, an optional r/ prefix stripped,
+	// case-insensitive duplicates dropped. 1 to 100 (the service enforces at least
+	// one); cannot be cleared.
+	Communities []string `form:"communities,omitempty" json:"communities,omitempty" xml:"communities,omitempty"`
+	// Reddit interest ids (or, with REDDIT_TARGETING_RESOLUTION_ENABLED, names)
+	// for the subreddit ad group (or the single ad group), replacing the current
+	// ones. 0 to 200 entries of at most 100 characters each; an empty list clears
+	// them.
+	Interests []string `json:"interests"`
+	// Locations every ad group targets, replacing the current ones: ISO 3166-1
+	// alpha-2 countries, and (with REDDIT_SUBCOUNTRY_GEO_ENABLED) Reddit region,
+	// city or DMA ids such as US-CA, CA:6167865, 662. At least one (the service
+	// enforces it).
+	Geolocations []string `form:"geolocations,omitempty" json:"geolocations,omitempty" xml:"geolocations,omitempty"`
+	// Locations every ad group excludes, replacing the current ones: countries
+	// (REDDIT_TARGETING_EXCLUSIONS_ENABLED) or region, city or DMA ids inside a
+	// country targeted as a whole (REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED). An empty
+	// list clears them.
+	ExcludedGeolocations []string `json:"excluded_geolocations"`
+}
+
 // KeywordActionInputRequestBody is used to define fields on request body types.
 type KeywordActionInputRequestBody struct {
 	// The ad group the criterion belongs to. Digits only, and the canonical
@@ -9090,8 +9121,9 @@ func NewUpdateCampaignTargetingRequestBody(p *lfxv2campaignservicebriefs.UpdateC
 		for i, val := range p.GeoTargets {
 			body.GeoTargets[i] = val
 		}
-	} else {
-		body.GeoTargets = []string{}
+	}
+	if p.RedditTargeting != nil {
+		body.RedditTargeting = marshalLfxv2campaignservicebriefsRedditTargetingUpdateToRedditTargetingUpdateRequestBody(p.RedditTargeting)
 	}
 	return body
 }
@@ -25639,6 +25671,52 @@ func validateLinkedinTargetingUpdateRequestBody(body *LinkedinTargetingUpdateReq
 	}
 	if len(body.Include) > 10 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include", body.Include, len(body.Include), 10, false))
+	}
+	return
+}
+
+// ValidateRedditTargetingUpdateRequestBody runs the validations defined on
+// reddit-targeting-update
+func ValidateRedditTargetingUpdateRequestBody(body *RedditTargetingUpdateRequestBody) (err error) {
+	if len(body.Communities) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.communities", body.Communities, len(body.Communities), 100, false))
+	}
+	if len(body.Interests) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.interests", body.Interests, len(body.Interests), 200, false))
+	}
+	for _, e := range body.Interests {
+		if utf8.RuneCountInString(e) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.interests[*]", e, utf8.RuneCountInString(e), 100, false))
+		}
+	}
+	if len(body.Geolocations) > 300 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.geolocations", body.Geolocations, len(body.Geolocations), 300, false))
+	}
+	if len(body.ExcludedGeolocations) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.excluded_geolocations", body.ExcludedGeolocations, len(body.ExcludedGeolocations), 100, false))
+	}
+	return
+}
+
+// validateRedditTargetingUpdateRequestBody checks reddit-targeting-update and
+// reports errors using the path supplied by its caller
+func validateRedditTargetingUpdateRequestBody(body *RedditTargetingUpdateRequestBody, path string) (err error) {
+	if len(body.Communities) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".communities", body.Communities, len(body.Communities), 100, false))
+	}
+	if len(body.Interests) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".interests", body.Interests, len(body.Interests), 200, false))
+	}
+	for _, e := range body.Interests {
+		if utf8.RuneCountInString(e) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".interests[*]", e, utf8.RuneCountInString(e), 100, false))
+		}
+	}
+	if len(body.Geolocations) > 300 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".geolocations", body.Geolocations, len(body.Geolocations), 300, false))
+	}
+	if len(body.ExcludedGeolocations) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".excluded_geolocations", body.ExcludedGeolocations, len(body.ExcludedGeolocations), 100, false))
 	}
 	return
 }

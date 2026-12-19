@@ -400,6 +400,18 @@ app:
     REDDIT_KEYWORD_ADD_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Reddit targeting update lever (#903):
+    # PATCH .../campaigns/{campaign_id}/targeting with reddit_targeting
+    # replaces communities, interests, geolocations and excluded_geolocations
+    # on the ad groups an existing Reddit campaign's create recorded, by a
+    # whole-targeting PATCH of each. No such write has been sent to a live
+    # Reddit account. Set it to exactly "true" in lfx-v2-argocd once a paused
+    # probe campaign confirms it. While off, the endpoint answers 400 for
+    # Reddit campaigns before Reddit is contacted. Any value other than "true"
+    # is treated as off.
+    REDDIT_TARGETING_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the per-entity pause/resume levers on a Reddit
     # campaign (cs#900): POST .../campaigns/{id}/reddit-ad-groups/{adGroupId}/status
     # and .../reddit-ads/{adId}/status, one configured_status PATCH on ONE ad

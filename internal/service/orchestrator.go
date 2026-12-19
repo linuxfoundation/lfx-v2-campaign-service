@@ -425,7 +425,7 @@ type BidWriter interface {
 
 // TargetingWriter is an OPTIONAL dispatcher capability (#666): REPLACE an existing campaign's
 // audience targeting ON THE AD PLATFORM. Type-asserted like BidWriter, so a dispatcher without it
-// yields ErrTargetingUnsupported -> 400. LinkedIn alone implements it.
+// yields ErrTargetingUnsupported -> 400. LinkedIn and Reddit (#903) implement it.
 //
 // BidWriter's rules apply: confirm before persisting, never report an unconfirmed write as
 // success, and enforce the account-identity invariant before the write. The change is the WHOLE

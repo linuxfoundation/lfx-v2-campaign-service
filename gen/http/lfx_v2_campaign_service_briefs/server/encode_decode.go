@@ -10844,6 +10844,39 @@ func unmarshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLink
 	return res
 }
 
+// unmarshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTargetingUpdate
+// builds a value of type *lfxv2campaignservicebriefs.RedditTargetingUpdate
+// from a value of type *RedditTargetingUpdateRequestBody.
+func unmarshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTargetingUpdate(v *RedditTargetingUpdateRequestBody) *lfxv2campaignservicebriefs.RedditTargetingUpdate {
+	res := &lfxv2campaignservicebriefs.RedditTargetingUpdate{}
+	if v.Communities != nil {
+		res.Communities = make([]string, len(v.Communities))
+		for i, val := range v.Communities {
+			res.Communities[i] = val
+		}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	}
+	if v.Geolocations != nil {
+		res.Geolocations = make([]string, len(v.Geolocations))
+		for i, val := range v.Geolocations {
+			res.Geolocations[i] = val
+		}
+	}
+	if v.ExcludedGeolocations != nil {
+		res.ExcludedGeolocations = make([]string, len(v.ExcludedGeolocations))
+		for i, val := range v.ExcludedGeolocations {
+			res.ExcludedGeolocations[i] = val
+		}
+	}
+
+	return res
+}
+
 // marshalLfxv2campaignservicebriefsLinkedinTargetingReadToLinkedinTargetingReadResponseBody
 // builds a value of type *LinkedinTargetingReadResponseBody from a value of
 // type *lfxv2campaignservicebriefs.LinkedinTargetingRead.
