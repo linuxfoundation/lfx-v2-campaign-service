@@ -1557,6 +1557,62 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 	return v, nil
 }
 
+// BuildGetCampaignTargetingPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-targeting endpoint from CLI
+// flags.
+func BuildGetCampaignTargetingPayload(lfxV2CampaignServiceBriefsGetCampaignTargetingProjectID *string, lfxV2CampaignServiceBriefsGetCampaignTargetingBriefID *string, lfxV2CampaignServiceBriefsGetCampaignTargetingCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignTargetingBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignTargetingPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignTargetingProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignTargetingProjectID
+		err = goa.MergeErrors(err, goa.ValidatePattern("project_id", projectID, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+		if utf8.RuneCountInString(projectID) > 35 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("project_id", projectID, utf8.RuneCountInString(projectID), 35, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignTargetingBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignTargetingBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignTargetingCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignTargetingCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignTargetingBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignTargetingBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignTargetingPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildUpdateCampaignSchedulePayload builds the payload for the
 // lfx-v2-campaign-service-briefs update-campaign-schedule endpoint from CLI
 // flags.

@@ -422,6 +422,14 @@ type TargetingWriter interface {
 	WriteTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.TargetingChange) error
 }
 
+// TargetingReader is an OPTIONAL dispatcher capability (#851): read an existing campaign's CURRENT
+// audience targeting from its ad platform, in TargetingWriter's request shape. Type-asserted like
+// SettingsReader, so a dispatcher without it yields domain.ErrTargetingReadUnsupported -> 400.
+// LinkedIn alone implements it. STRICTLY READ-ONLY: nothing is written upstream or to the row.
+type TargetingReader interface {
+	ReadTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignTargetingReadback, error)
+}
+
 // ScheduleWriter is an OPTIONAL dispatcher capability (#873): change an existing campaign's END DATE
 // ON THE AD PLATFORM. Type-asserted like TargetingWriter, so a dispatcher without it yields
 // ErrScheduleUnsupported -> 400. LinkedIn alone implements it.
@@ -1155,6 +1163,7 @@ const (
 	opWriteBudget                = "write_budget"
 	opWriteBid                   = "write_bid"
 	opWriteTargeting             = "write_targeting"
+	opReadTargeting              = "read_targeting"
 	opWriteSchedule              = "write_schedule"
 	opListAccounts               = "list_accounts"
 	opListAccountCampaignMetrics = "list_account_campaign_metrics"
@@ -3570,6 +3579,35 @@ func (o *Orchestrator) WriteCampaignSchedule(ctx context.Context, projectID stri
 	werr := writer.WriteSchedule(callCtx, projectID, platform, campaign, change)
 	o.recordUpstream(ctx, platform, opWriteSchedule, start, werr)
 	return werr
+}
+
+// ReadCampaignTargeting reads an already-created campaign's current audience targeting from its
+// ad platform (#851). ReadCampaignSettings' twin: the same pre-platform guard and call timeout,
+// and the same nil-result guard. A pure read.
+func (o *Orchestrator) ReadCampaignTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignTargetingReadback, error) {
+	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
+		return nil, ErrCampaignNotProvisioned
+	}
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrTargetingReadUnsupported, platform)
+	}
+	reader, ok := d.(TargetingReader)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", domain.ErrTargetingReadUnsupported, platform)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, settingsCallTimeout)
+	defer cancel()
+	start := time.Now()
+	rb, rerr := reader.ReadTargeting(callCtx, projectID, platform, campaign)
+	o.recordUpstream(ctx, platform, opReadTargeting, start, rerr)
+	if rerr != nil {
+		return nil, rerr
+	}
+	if rb == nil {
+		return nil, fmt.Errorf("%s targeting reader returned a nil result with no error", platform)
+	}
+	return rb, nil
 }
 
 // ReadCampaignMetrics fetches live performance metrics for one campaign from its ad

@@ -691,6 +691,14 @@ func (d upstreamCapableDispatcher) WriteTargeting(context.Context, string, model
 	return d.err
 }
 
+// ReadTargeting implements TargetingReader (#851) so this fake drives the targeting read.
+func (d upstreamCapableDispatcher) ReadTargeting(context.Context, string, model.Provider, *model.Campaign) (*model.CampaignTargetingReadback, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignTargetingReadback{}, nil
+}
+
 func (d upstreamCapableDispatcher) WriteSchedule(context.Context, string, model.Provider, *model.Campaign, model.ScheduleChange) error {
 	return d.err
 }
@@ -1219,6 +1227,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteTargeting,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				return o.WriteCampaignTargeting(ctx, "p1", platform, campaign, model.TargetingChange{GeoTargets: []string{"urn:li:geo:1"}})
+			},
+		},
+		{
+			name: "read targeting",
+			op:   opReadTargeting,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignTargeting(ctx, "p1", platform, campaign)
+				return err
 			},
 		},
 		{

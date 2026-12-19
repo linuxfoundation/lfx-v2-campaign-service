@@ -6348,6 +6348,16 @@ sentence), resolves the connection, checks the account and status LinkedIn repor
 labels kept; `targetingProfile`, `targetingProfiles` and `jobFunctions` dropped since a custom
 targeting leaves them unread; other keys untouched), which the service persists.
 
+**LinkedIn targeting readback (#851).** `linkedin_targeting_read.go` makes `LinkedInDispatcher` a
+`service.TargetingReader`. `ReadTargeting` applies `ReadSettings`' provenance and account guards, makes
+the one `GetCampaignSettings` GET (no deployment gate: it writes nothing), and parses
+`targetingCriteria` with `linkedin.ParseTargetingCriteria` (a shape the update cannot hold →
+`domain.ErrTargetingUnreadable`, 409). The row's recorded `employerExclusions` are removed from
+`exclude.employers` and reported apart, since every update merges them back. `Editable` is false, with a
+service-authored reason, when `WriteTargeting` would refuse the readback sent back unchanged: adopted, no
+recorded exclusions, an unknown recorded location facet, an upstream facet other than the recorded one the
+update sends under, or `PrepareTargetingUpdate` refusing it.
+
 **LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes
 `LinkedInDispatcher` a `service.ScheduleWriter`. `WriteSchedule` refuses (400, `scheduleRefusalError`
 wrapping `domain.ErrScheduleRejected`) while `LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED` is not exactly

@@ -755,6 +755,31 @@ type Service interface {
 	// employer exclusions sent and drops targetingProfile, targetingProfiles and
 	// jobFunctions, which a custom targeting leaves unread.
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
+	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
+	// in update-campaign-targeting's request shape, so an editor opens on what
+	// LinkedIn serves and sends it back with the returned version as If-Match. A
+	// pure read: LinkedIn is only read (one GET of the campaign) and nothing is
+	// written to the row. Requires global_marketing_ops on the project (403
+	// otherwise, 503 when the role cannot be checked), checked before the row is
+	// loaded. LinkedIn only: a campaign on any other platform is refused with 400.
+	// The location clause becomes geo_targets and location_facet; every other
+	// include clause, in LinkedIn's order, becomes targeting.include (an
+	// interfaceLocales clause included, and its values listed in
+	// interface_locales); exclude.or becomes targeting.exclude, without the staff
+	// employer_exclusions the row recorded, which every update merges back.
+	// `editable` says whether the update would accept the result sent back
+	// unchanged; when false, not_editable_reason says why (adopted, no recorded
+	// employer exclusions or an unknown recorded location facet, an upstream
+	// location facet other than the one an update would send, or a facet or
+	// combination the update's rules refuse). **409** when the campaign is not
+	// provisioned, does not record its ad account, belongs to another ad account
+	// than the connection, or LinkedIn reports a targetingCriteria shape the
+	// update cannot represent (not the and/or nesting, no location clause or more
+	// than one, a location facet beside another facet). **404** when LinkedIn
+	// holds no campaign with the stored id, or the project has no connection for
+	// the channel. **500** when the LF system connection is missing or unusable or
+	// credentials cannot be decrypted. **503** when LinkedIn could not be read.
+	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
 	// brief row L20), then record it on the row (end_date and the config
 	// snapshot's endDate). LinkedIn only: a campaign on any other platform is
@@ -1279,7 +1304,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [52]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
+var MethodNames = [53]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -3569,6 +3594,19 @@ type GetCampaignSettingsPayload struct {
 	CampaignID string
 }
 
+// GetCampaignTargetingPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-targeting method.
+type GetCampaignTargetingPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Canonical LFX project slug (NOT a UUID) that scopes the resource
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetCreativeAssetPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-creative-asset method.
 type GetCreativeAssetPayload struct {
@@ -3845,6 +3883,55 @@ type KeywordTargetingRemovals struct {
 	Results []*KeywordTargetingRemovalResult
 	// How many results are APPLIED.
 	AppliedCount int
+}
+
+// LinkedinCampaignTargeting is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-targeting method.
+type LinkedinCampaignTargeting struct {
+	// Campaign UUID
+	CampaignID string
+	// The LinkedIn campaign id LinkedIn echoed.
+	PlatformCampaignID string
+	// The campaign row's version: send it as If-Match on update-campaign-targeting.
+	Version int64
+	// ETag header value (mirrors version)
+	Etag *string
+	// The location clause's urn:li:geo:<id> URNs, in LinkedIn's order:
+	// update-campaign-targeting's geo_targets.
+	GeoTargets []string
+	// The facet LinkedIn matches the locations by: locations (recent or permanent
+	// location) or profileLocations (permanent location only).
+	LocationFacet string
+	// The rest of the targeting: update-campaign-targeting's targeting.
+	Targeting *LinkedinTargetingRead
+	// The interface languages the targeting names (interfaceLocales values in
+	// include), e.g. urn:li:locale:en_US. Absent when no clause names one; an
+	// update then adds urn:li:locale:en_US.
+	InterfaceLocales []string
+	// The campaign's locale as <language>_<COUNTRY> (every create sends en_US).
+	// Absent when LinkedIn does not report it.
+	CampaignLocale *string
+	// The staff employer exclusions the create recorded. Every update merges them
+	// into exclude.employers, so they are reported here and left out of
+	// targeting.exclude. Absent when the row records none (an update then answers
+	// 409).
+	EmployerExclusions []string
+	// Whether update-campaign-targeting would accept geo_targets and targeting
+	// sent back unchanged.
+	Editable bool
+	// Why it would not, when editable is false.
+	NotEditableReason *string
+}
+
+type LinkedinTargetingRead struct {
+	// ANDed clauses other than the location clause, in LinkedIn's order, each an
+	// object of ORed facets: {<facet>: [urn, ...]}. Includes any interfaceLocales
+	// clause, so sending it back keeps the interface language.
+	Include []map[string][]string
+	// ORed exclusions: {<facet>: [urn, ...]}, without the staff employer
+	// exclusions listed in employer_exclusions. Absent when nothing else is
+	// excluded.
+	Exclude map[string][]string
 }
 
 type LinkedinTargetingUpdate struct {

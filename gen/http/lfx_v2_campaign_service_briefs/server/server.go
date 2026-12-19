@@ -45,6 +45,7 @@ type Server struct {
 	UpdateCampaignBudget       http.Handler
 	UpdateCampaignBid          http.Handler
 	UpdateCampaignTargeting    http.Handler
+	GetCampaignTargeting       http.Handler
 	UpdateCampaignSchedule     http.Handler
 	ApplyKeywordActions        http.Handler
 	AddNegativeKeywords        http.Handler
@@ -126,6 +127,7 @@ func New(
 			{"UpdateCampaignBudget", "PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/budget"},
 			{"UpdateCampaignBid", "PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/bid"},
 			{"UpdateCampaignTargeting", "PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting"},
+			{"GetCampaignTargeting", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting"},
 			{"UpdateCampaignSchedule", "PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule"},
 			{"ApplyKeywordActions", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-actions"},
 			{"AddNegativeKeywords", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/negative-keywords"},
@@ -179,6 +181,7 @@ func New(
 		UpdateCampaignBudget:       NewUpdateCampaignBudgetHandler(e.UpdateCampaignBudget, mux, decoder, encoder, errhandler, formatter),
 		UpdateCampaignBid:          NewUpdateCampaignBidHandler(e.UpdateCampaignBid, mux, decoder, encoder, errhandler, formatter),
 		UpdateCampaignTargeting:    NewUpdateCampaignTargetingHandler(e.UpdateCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignTargeting:       NewGetCampaignTargetingHandler(e.GetCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
 		UpdateCampaignSchedule:     NewUpdateCampaignScheduleHandler(e.UpdateCampaignSchedule, mux, decoder, encoder, errhandler, formatter),
 		ApplyKeywordActions:        NewApplyKeywordActionsHandler(e.ApplyKeywordActions, mux, decoder, encoder, errhandler, formatter),
 		AddNegativeKeywords:        NewAddNegativeKeywordsHandler(e.AddNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
@@ -239,6 +242,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.UpdateCampaignBudget = m(s.UpdateCampaignBudget)
 	s.UpdateCampaignBid = m(s.UpdateCampaignBid)
 	s.UpdateCampaignTargeting = m(s.UpdateCampaignTargeting)
+	s.GetCampaignTargeting = m(s.GetCampaignTargeting)
 	s.UpdateCampaignSchedule = m(s.UpdateCampaignSchedule)
 	s.ApplyKeywordActions = m(s.ApplyKeywordActions)
 	s.AddNegativeKeywords = m(s.AddNegativeKeywords)
@@ -299,6 +303,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountUpdateCampaignBudgetHandler(mux, h.UpdateCampaignBudget)
 	MountUpdateCampaignBidHandler(mux, h.UpdateCampaignBid)
 	MountUpdateCampaignTargetingHandler(mux, h.UpdateCampaignTargeting)
+	MountGetCampaignTargetingHandler(mux, h.GetCampaignTargeting)
 	MountUpdateCampaignScheduleHandler(mux, h.UpdateCampaignSchedule)
 	MountApplyKeywordActionsHandler(mux, h.ApplyKeywordActions)
 	MountAddNegativeKeywordsHandler(mux, h.AddNegativeKeywords)
@@ -1660,6 +1665,60 @@ func NewUpdateCampaignTargetingHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "update-campaign-targeting")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetCampaignTargetingHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint.
+func MountGetCampaignTargetingHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting", f)
+}
+
+// NewGetCampaignTargetingHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-targeting" endpoint.
+func NewGetCampaignTargetingHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetCampaignTargetingRequest(mux, decoder)
+		encodeResponse = EncodeGetCampaignTargetingResponse(encoder)
+		encodeError    = EncodeGetCampaignTargetingError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-targeting")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

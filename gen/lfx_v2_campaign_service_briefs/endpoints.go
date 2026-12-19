@@ -41,6 +41,7 @@ type Endpoints struct {
 	UpdateCampaignBudget       goa.Endpoint
 	UpdateCampaignBid          goa.Endpoint
 	UpdateCampaignTargeting    goa.Endpoint
+	GetCampaignTargeting       goa.Endpoint
 	UpdateCampaignSchedule     goa.Endpoint
 	ApplyKeywordActions        goa.Endpoint
 	AddNegativeKeywords        goa.Endpoint
@@ -101,6 +102,7 @@ func NewEndpoints(s Service) *Endpoints {
 		UpdateCampaignBudget:       NewUpdateCampaignBudgetEndpoint(s, a.JWTAuth),
 		UpdateCampaignBid:          NewUpdateCampaignBidEndpoint(s, a.JWTAuth),
 		UpdateCampaignTargeting:    NewUpdateCampaignTargetingEndpoint(s, a.JWTAuth),
+		GetCampaignTargeting:       NewGetCampaignTargetingEndpoint(s, a.JWTAuth),
 		UpdateCampaignSchedule:     NewUpdateCampaignScheduleEndpoint(s, a.JWTAuth),
 		ApplyKeywordActions:        NewApplyKeywordActionsEndpoint(s, a.JWTAuth),
 		AddNegativeKeywords:        NewAddNegativeKeywordsEndpoint(s, a.JWTAuth),
@@ -159,6 +161,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.UpdateCampaignBudget = m(e.UpdateCampaignBudget)
 	e.UpdateCampaignBid = m(e.UpdateCampaignBid)
 	e.UpdateCampaignTargeting = m(e.UpdateCampaignTargeting)
+	e.GetCampaignTargeting = m(e.GetCampaignTargeting)
 	e.UpdateCampaignSchedule = m(e.UpdateCampaignSchedule)
 	e.ApplyKeywordActions = m(e.ApplyKeywordActions)
 	e.AddNegativeKeywords = m(e.AddNegativeKeywords)
@@ -761,6 +764,29 @@ func NewUpdateCampaignTargetingEndpoint(s Service, authJWTFn security.AuthJWTFun
 			return nil, err
 		}
 		return s.UpdateCampaignTargeting(ctx, p)
+	}
+}
+
+// NewGetCampaignTargetingEndpoint returns an endpoint function that calls the
+// method "get-campaign-targeting" of service "lfx-v2-campaign-service-briefs".
+func NewGetCampaignTargetingEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignTargetingPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignTargeting(ctx, p)
 	}
 }
 

@@ -412,3 +412,45 @@ var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
 		"exclude": map[string][]string{"employers": {"urn:li:organization:1337"}},
 	})
 })
+
+// LinkedInTargetingRead is get-campaign-targeting's targeting (#851): update-campaign-targeting's
+// targeting shape without its request bounds, because it describes what LinkedIn serves, which an
+// edit in Campaign Manager may have put outside them (`editable` says so).
+var LinkedInTargetingRead = Type("linkedin-targeting-read", func() {
+	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses other than the location clause, in LinkedIn's order, each an object of ORed facets: {<facet>: [urn, ...]}. Includes any interfaceLocales clause, so sending it back keeps the interface language.")
+	Attribute("exclude", MapOf(String, ArrayOf(String)), "ORed exclusions: {<facet>: [urn, ...]}, without the staff employer exclusions listed in employer_exclusions. Absent when nothing else is excluded.")
+	Required("include")
+	Example(map[string]any{
+		"include": []map[string][]string{
+			{"skills": {"urn:li:skill:17"}, "groups": {"urn:li:group:3990648"}},
+			{"jobFunctions": {"urn:li:function:8"}},
+		},
+		"exclude": map[string][]string{"seniorities": {"urn:li:seniority:1"}},
+	})
+})
+
+// LinkedInCampaignTargeting is get-campaign-targeting's result (#851).
+var LinkedInCampaignTargeting = Type("linkedin-campaign-targeting", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("platform_campaign_id", String, "The LinkedIn campaign id LinkedIn echoed.", func() { Example("777") })
+	Attribute("version", Int64, "The campaign row's version: send it as If-Match on update-campaign-targeting.", func() { Example(3) })
+	Attribute("etag", String, "ETag header value (mirrors version)")
+	Attribute("geo_targets", ArrayOf(String), "The location clause's urn:li:geo:<id> URNs, in LinkedIn's order: update-campaign-targeting's geo_targets.", func() {
+		Example([]string{"urn:li:geo:103644278"})
+	})
+	Attribute("location_facet", String, "The facet LinkedIn matches the locations by: locations (recent or permanent location) or profileLocations (permanent location only).", func() {
+		Enum("locations", "profileLocations")
+		Example("locations")
+	})
+	Attribute("targeting", LinkedInTargetingRead, "The rest of the targeting: update-campaign-targeting's targeting.")
+	Attribute("interface_locales", ArrayOf(String), "The interface languages the targeting names (interfaceLocales values in include), e.g. urn:li:locale:en_US. Absent when no clause names one; an update then adds urn:li:locale:en_US.", func() {
+		Example([]string{"urn:li:locale:en_US"})
+	})
+	Attribute("campaign_locale", String, "The campaign's locale as <language>_<COUNTRY> (every create sends en_US). Absent when LinkedIn does not report it.", func() { Example("en_US") })
+	Attribute("employer_exclusions", ArrayOf(String), "The staff employer exclusions the create recorded. Every update merges them into exclude.employers, so they are reported here and left out of targeting.exclude. Absent when the row records none (an update then answers 409).", func() {
+		Example([]string{"urn:li:organization:208777"})
+	})
+	Attribute("editable", Boolean, "Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged.")
+	Attribute("not_editable_reason", String, "Why it would not, when editable is false.")
+	Required("campaign_id", "platform_campaign_id", "version", "geo_targets", "location_facet", "targeting", "editable")
+})

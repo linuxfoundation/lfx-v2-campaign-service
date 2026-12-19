@@ -1533,6 +1533,43 @@ type UpdateCampaignTargetingResponseBody struct {
 	Version int64 `form:"version" json:"version" xml:"version"`
 }
 
+// GetCampaignTargetingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body.
+type GetCampaignTargetingResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The LinkedIn campaign id LinkedIn echoed.
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign row's version: send it as If-Match on update-campaign-targeting.
+	Version int64 `form:"version" json:"version" xml:"version"`
+	// The location clause's urn:li:geo:<id> URNs, in LinkedIn's order:
+	// update-campaign-targeting's geo_targets.
+	GeoTargets []string `form:"geo_targets" json:"geo_targets" xml:"geo_targets"`
+	// The facet LinkedIn matches the locations by: locations (recent or permanent
+	// location) or profileLocations (permanent location only).
+	LocationFacet string `form:"location_facet" json:"location_facet" xml:"location_facet"`
+	// The rest of the targeting: update-campaign-targeting's targeting.
+	Targeting *LinkedinTargetingReadResponseBody `form:"targeting" json:"targeting" xml:"targeting"`
+	// The interface languages the targeting names (interfaceLocales values in
+	// include), e.g. urn:li:locale:en_US. Absent when no clause names one; an
+	// update then adds urn:li:locale:en_US.
+	InterfaceLocales []string `form:"interface_locales,omitempty" json:"interface_locales,omitempty" xml:"interface_locales,omitempty"`
+	// The campaign's locale as <language>_<COUNTRY> (every create sends en_US).
+	// Absent when LinkedIn does not report it.
+	CampaignLocale *string `form:"campaign_locale,omitempty" json:"campaign_locale,omitempty" xml:"campaign_locale,omitempty"`
+	// The staff employer exclusions the create recorded. Every update merges them
+	// into exclude.employers, so they are reported here and left out of
+	// targeting.exclude. Absent when the row records none (an update then answers
+	// 409).
+	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
+	// Whether update-campaign-targeting would accept geo_targets and targeting
+	// sent back unchanged.
+	Editable bool `form:"editable" json:"editable" xml:"editable"`
+	// Why it would not, when editable is false.
+	NotEditableReason *string `form:"not_editable_reason,omitempty" json:"not_editable_reason,omitempty" xml:"not_editable_reason,omitempty"`
+}
+
 // UpdateCampaignScheduleResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
 // HTTP response body.
@@ -4392,6 +4429,89 @@ type UpdateCampaignTargetingUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignTargetingBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetCampaignTargetingBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignTargetingConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "Conflict" error.
+type GetCampaignTargetingConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignTargetingServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignTargetingServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignTargetingForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "Forbidden" error.
+type GetCampaignTargetingForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignTargetingInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetCampaignTargetingInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignTargetingNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "NotFound" error.
+type GetCampaignTargetingNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignTargetingPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignTargetingPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignTargetingUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetCampaignTargetingUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // UpdateCampaignScheduleBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -6962,6 +7082,19 @@ type EmailCopySectionResponseBody struct {
 	URL *string `form:"url,omitempty" json:"url,omitempty" xml:"url,omitempty"`
 }
 
+// LinkedinTargetingReadResponseBody is used to define fields on response body
+// types.
+type LinkedinTargetingReadResponseBody struct {
+	// ANDed clauses other than the location clause, in LinkedIn's order, each an
+	// object of ORed facets: {<facet>: [urn, ...]}. Includes any interfaceLocales
+	// clause, so sending it back keeps the interface language.
+	Include []map[string][]string `form:"include" json:"include" xml:"include"`
+	// ORed exclusions: {<facet>: [urn, ...]}, without the staff employer
+	// exclusions listed in employer_exclusions. Absent when nothing else is
+	// excluded.
+	Exclude map[string][]string `form:"exclude,omitempty" json:"exclude,omitempty" xml:"exclude,omitempty"`
+}
+
 // KeywordActionResultResponseBody is used to define fields on response body
 // types.
 type KeywordActionResultResponseBody struct {
@@ -9177,6 +9310,45 @@ func NewUpdateCampaignTargetingResponseBody(res *lfxv2campaignservicebriefs.Camp
 		BudgetType:         res.BudgetType,
 		Adopted:            res.Adopted,
 		Version:            res.Version,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingResponseBody builds the HTTP response body from the
+// result of the "get-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingResponseBody(res *lfxv2campaignservicebriefs.LinkedinCampaignTargeting) *GetCampaignTargetingResponseBody {
+	body := &GetCampaignTargetingResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Version:            res.Version,
+		LocationFacet:      res.LocationFacet,
+		CampaignLocale:     res.CampaignLocale,
+		Editable:           res.Editable,
+		NotEditableReason:  res.NotEditableReason,
+	}
+	if res.GeoTargets != nil {
+		body.GeoTargets = make([]string, len(res.GeoTargets))
+		for i, val := range res.GeoTargets {
+			body.GeoTargets[i] = val
+		}
+	} else {
+		body.GeoTargets = []string{}
+	}
+	if res.Targeting != nil {
+		body.Targeting = marshalLfxv2campaignservicebriefsLinkedinTargetingReadToLinkedinTargetingReadResponseBody(res.Targeting)
+	}
+	if res.InterfaceLocales != nil {
+		body.InterfaceLocales = make([]string, len(res.InterfaceLocales))
+		for i, val := range res.InterfaceLocales {
+			body.InterfaceLocales[i] = val
+		}
+	}
+	if res.EmployerExclusions != nil {
+		body.EmployerExclusions = make([]string, len(res.EmployerExclusions))
+		for i, val := range res.EmployerExclusions {
+			body.EmployerExclusions[i] = val
+		}
 	}
 	return body
 }
@@ -12205,6 +12377,95 @@ func NewUpdateCampaignTargetingUnauthorizedResponseBody(res *lfxv2campaignservic
 	return body
 }
 
+// NewGetCampaignTargetingBadRequestResponseBody builds the HTTP response body
+// from the result of the "get-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignTargetingBadRequestResponseBody {
+	body := &GetCampaignTargetingBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingConflictResponseBody builds the HTTP response body
+// from the result of the "get-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignTargetingConflictResponseBody {
+	body := &GetCampaignTargetingConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-targeting" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignTargetingServiceUnavailableResponseBody {
+	body := &GetCampaignTargetingServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingForbiddenResponseBody builds the HTTP response body
+// from the result of the "get-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingForbiddenResponseBody(res *lfxv2campaignservicebriefs.ForbiddenError) *GetCampaignTargetingForbiddenResponseBody {
+	body := &GetCampaignTargetingForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-campaign-targeting" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignTargetingInternalServerErrorResponseBody {
+	body := &GetCampaignTargetingInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingNotFoundResponseBody builds the HTTP response body
+// from the result of the "get-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignTargetingNotFoundResponseBody {
+	body := &GetCampaignTargetingNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "get-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignTargetingPayloadTooLargeResponseBody {
+	body := &GetCampaignTargetingPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignTargetingUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "get-campaign-targeting" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignTargetingUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignTargetingUnauthorizedResponseBody {
+	body := &GetCampaignTargetingUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewUpdateCampaignScheduleBadRequestResponseBody builds the HTTP response
 // body from the result of the "update-campaign-schedule" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -14839,6 +15100,18 @@ func NewUpdateCampaignTargetingPayload(body *UpdateCampaignTargetingRequestBody,
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
 	v.XSync = xSync
+
+	return v
+}
+
+// NewGetCampaignTargetingPayload builds a lfx-v2-campaign-service-briefs
+// service get-campaign-targeting endpoint payload.
+func NewGetCampaignTargetingPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignTargetingPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignTargetingPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
 
 	return v
 }

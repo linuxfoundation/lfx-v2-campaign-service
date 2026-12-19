@@ -6204,6 +6204,246 @@ func DecodeUpdateCampaignTargetingResponse(decoder func(*http.Response) goahttp.
 	}
 }
 
+// BuildGetCampaignTargetingRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-targeting" endpoint
+func (c *Client) BuildGetCampaignTargetingRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignTargetingPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-targeting", "*lfxv2campaignservicebriefs.GetCampaignTargetingPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignTargetingLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-targeting", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignTargetingRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-campaign-targeting server.
+func EncodeGetCampaignTargetingRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignTargetingPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-targeting", "*lfxv2campaignservicebriefs.GetCampaignTargetingPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetCampaignTargetingResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs get-campaign-targeting endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetCampaignTargetingResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignservicebriefs.ForbiddenError): http.StatusForbidden
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignTargetingResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignTargetingResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewGetCampaignTargetingLinkedinCampaignTargetingOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignTargetingBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignTargetingConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignTargetingServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetCampaignTargetingForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignTargetingInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignTargetingNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignTargetingPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignTargetingUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			err = ValidateGetCampaignTargetingUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, NewGetCampaignTargetingUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-targeting", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildUpdateCampaignScheduleRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-briefs" service
 // "update-campaign-schedule" endpoint
@@ -12887,6 +13127,50 @@ func marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLinked
 		}
 	} else {
 		res.Include = []map[string][]string{}
+	}
+	if v.Exclude != nil {
+		res.Exclude = make(map[string][]string, len(v.Exclude))
+		for key, val := range v.Exclude {
+			tk := key
+			if val == nil {
+				res.Exclude[tk] = nil
+				continue
+			}
+			tv := make([]string, len(val))
+			for i, val := range val {
+				tv[i] = val
+			}
+			res.Exclude[tk] = tv
+		}
+	}
+
+	return res
+}
+
+// unmarshalLinkedinTargetingReadResponseBodyToLfxv2campaignservicebriefsLinkedinTargetingRead
+// builds a value of type *lfxv2campaignservicebriefs.LinkedinTargetingRead
+// from a value of type *LinkedinTargetingReadResponseBody.
+func unmarshalLinkedinTargetingReadResponseBodyToLfxv2campaignservicebriefsLinkedinTargetingRead(v *LinkedinTargetingReadResponseBody) *lfxv2campaignservicebriefs.LinkedinTargetingRead {
+	res := &lfxv2campaignservicebriefs.LinkedinTargetingRead{}
+	res.Include = make([]map[string][]string, len(v.Include))
+	for i, val := range v.Include {
+		if val == nil {
+			res.Include[i] = nil
+			continue
+		}
+		res.Include[i] = make(map[string][]string, len(val))
+		for key, val := range val {
+			tk := key
+			if val == nil {
+				res.Include[i][tk] = nil
+				continue
+			}
+			tv := make([]string, len(val))
+			for j, val := range val {
+				tv[j] = val
+			}
+			res.Include[i][tk] = tv
+		}
 	}
 	if v.Exclude != nil {
 		res.Exclude = make(map[string][]string, len(v.Exclude))
