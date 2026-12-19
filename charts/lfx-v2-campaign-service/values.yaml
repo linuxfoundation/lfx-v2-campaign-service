@@ -871,7 +871,8 @@ app:
 
     # Opt this deployment IN to finishing a stuck Display create (#839): a
     # create that meets this brief's own PAUSED Display campaign, with every ad
-    # group it names in place, its targeting complete and an ad group missing
+    # group it names in place, its budget and criteria matching the brief and
+    # an ad group missing
     # its responsive display ad, adds the ad to the EXISTING ad group instead of
     # being refused as campaign_name_taken. Everything is checked by read-only
     # GAQL first; anything that does not match keeps the refusal. Off until

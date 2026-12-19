@@ -3875,20 +3875,26 @@ group instead of leaving the slot stuck is the resume below (#839).
 off by default), a Display create whose `refuseIfCampaignExists` found this brief and slot's
 own campaign (`campaignExistsBeforeCreateError`) does not stop there. Read-only GAQL then has to
 prove the state a refused ad mutate leaves: a fresh `GetCampaignSettings` says the campaign has
-the found name, is `PAUSED`, is `DISPLAY` and is still on the budget the check reported; its
+the found name, is `PAUSED`, is `DISPLAY` and is still on the budget the check reported, at this brief's daily
+amount; its
 live ad groups are exactly the ones the input names, one for one by name, each
 `DISPLAY_STANDARD`; every group with a creative has no ad or exactly one
 `RESPONSIVE_DISPLAY_AD` (a `DisplayAdGroups` ad pass that stopped at group k), a group without a
 creative has none, and at least one ad is missing; and the campaign's and every ad group's live
-criteria match, by type and sign, the counts this input's plan creates
-(`displayResumeCampaignCriteria`, `displayResumeAdGroupCriteria`). Every criteria step runs
+criteria match, by type and sign, what this input's plan creates
+(`displayResumeCampaignCriteria`, `displayResumeAdGroupCriteria`), by value for locations,
+languages, user lists, custom audiences and affinities, user interests and placements, and by
+count for proximity, schedules, devices and demographic brackets. Bidding, the conversion goal,
+flight dates and ad group settings are not compared. Every criteria step runs
 before the first ad as one atomic mutate, so a full match is what shows the earlier attempt
 reached the ad pass rather than stopping at, say, its audience exclusions. Any mismatch, or a
 read that fails, returns the `campaign_name_taken` refusal unchanged, nothing written, plus one
 `Resume not attempted: <why>` step. Otherwise the images the create already fetched again are
 uploaded and the ad is added to each existing group missing one (`createDisplayAd`, the ad
 pass's own call). The result records the campaign, ad group, ad and asset ids, the campaign's
-geo criterion ids with `PositiveGeoCriterionIDs` (the activation gate's record, #812), and a
+geo criterion ids with `PositiveGeoCriterionIDs` (the activation gate's record, #812), its
+other campaign criteria and each group's audience criteria (not the demographic ones, whose
+exclusion and targeting halves cannot be told apart from the read), and a
 warning naming the added ads, which the job result carries. From the first write the create's
 contract holds: the partial carries the campaign id, so a refusal or an UNCONFIRMED ad keeps
 the claim as `campaign_created_setup_incomplete`. The GAQL shapes are unprobed, so a shape

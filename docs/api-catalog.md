@@ -4314,7 +4314,7 @@ adoptExisting?: boolean         — OPTIONAL, default FALSE (LFXV2-3042). When t
                                   existing campaign's budget id, requiring reconciliation.
                                   On `display` with GOOGLE_ADS_DISPLAY_RESUME_ENABLED on (#839), a
                                   campaign that read-only checks prove is this brief's stuck create
-                                  (PAUSED, its named ad groups and targeting in place, an ad missing)
+                                  (PAUSED, its named ad groups, budget and criteria matching, an ad missing)
                                   is finished instead: the missing responsive display ad is added to
                                   the existing ad group and the job succeeds with a warning naming it.
                                   Since #786 (GOOGLE_ADS_CLEAN_CAMPAIGN_NAMES_ENABLED on), with

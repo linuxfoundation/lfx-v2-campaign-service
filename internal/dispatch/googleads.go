@@ -922,7 +922,7 @@ func googleAdsCleanCampaignNamesEnabled() bool {
 // googleAdsDisplayResumeEnabled reports whether this deployment opted in to finishing a stuck
 // Display create (#839, constants.EnvGoogleAdsDisplayResumeEnabled): the client adds the
 // missing responsive display ad to the existing ad group when the account proves the campaign
-// is this brief's, PAUSED, with its ad groups and targeting complete. Read per call, like the
+// is this brief's, PAUSED, with its ad groups, budget and criteria matching the brief. Read per call, like the
 // flags above. Only the exact value "true" enables it; anything else keeps the refusal.
 func googleAdsDisplayResumeEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayResumeEnabled) == "true"

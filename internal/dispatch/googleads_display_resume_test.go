@@ -49,7 +49,7 @@ func TestGoogleAds_DisplayResumeFlagReachesTheCreate(t *testing.T) {
 					return `{"results":[` + string(row) + `]}`
 				case strings.Contains(q, "FROM campaign WHERE campaign.id = "+campaignID):
 					return `{"results":[{"campaign":{"resourceName":"customers/1234567890/campaigns/` + campaignID + `","id":"` + campaignID +
-						`","name":` + jsonString(name) + `,"status":"PAUSED","advertisingChannelType":"DISPLAY"},"campaignBudget":{"id":"16006171193","amountMicros":"5000000","period":"DAILY","deliveryMethod":"STANDARD","explicitlyShared":false}}]}`
+						`","name":` + jsonString(name) + `,"status":"PAUSED","advertisingChannelType":"DISPLAY"},"campaignBudget":{"id":"16006171193","amountMicros":"50000000","period":"DAILY","deliveryMethod":"STANDARD","explicitlyShared":false}}]}`
 				}
 				return `{"results":[]}`
 			}

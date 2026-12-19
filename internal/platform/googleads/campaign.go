@@ -569,7 +569,7 @@ type CampaignInput struct {
 	DisplayOptimizedTargeting bool
 	// DisplayResume lets a Display create whose campaign already exists finish it (#839): when
 	// the campaign is this brief's own, PAUSED, every ad group the input names is there and the
-	// targeting is all in place, the responsive display ad goes on each ad group that has none.
+	// budget and criteria match the brief, the responsive display ad goes on each ad group that has none.
 	// Anything else is refused exactly as without it. Set by the dispatcher from
 	// GOOGLE_ADS_DISPLAY_RESUME_ENABLED; off, the default, keeps the refusal. Read only on
 	// Display. See display_resume.go.

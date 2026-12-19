@@ -30,18 +30,34 @@ const resumeCampaignID = "24433950855"
 type resumeFakeAdGroup struct{ id, name, typ string }
 type resumeFakeAd struct{ adGroupID, id, typ string }
 type resumeFakeCriterion struct {
-	adGroupID, typ string
-	negative       bool
+	adGroupID, typ, value string
+	negative              bool
+}
+
+// valueJSON renders the criterion's value under the field Google Ads REST reports it in.
+func (cr resumeFakeCriterion) valueJSON() string {
+	field := map[string]string{
+		"LOCATION": `"location":{"geoTargetConstant":%s}`, "LANGUAGE": `"language":{"languageConstant":%s}`,
+		"PLACEMENT": `"placement":{"url":%s}`, "USER_LIST": `"userList":{"userList":%s}`,
+		"CUSTOM_AUDIENCE": `"customAudience":{"customAudience":%s}`, "CUSTOM_AFFINITY": `"customAffinity":{"customAffinity":%s}`,
+		"USER_INTEREST": `"userInterest":{"userInterestCategory":%s}`,
+	}[cr.typ]
+	if field == "" || cr.value == "" {
+		return ""
+	}
+	return "," + fmt.Sprintf(field, jsonQuote(cr.value))
 }
 
 // resumeAccount is the account state the fake serves: the campaign the lookup finds, its ad
 // groups, ads and criteria.
 type resumeAccount struct {
 	lookupName, name, status, channel, budget string
-	adGroups                                  []resumeFakeAdGroup
-	ads                                       []resumeFakeAd
-	campaignCriteria                          []resumeFakeCriterion
-	adGroupCriteria                           []resumeFakeCriterion
+	// amountMicros is the budget's daily amount.
+	amountMicros     int64
+	adGroups         []resumeFakeAdGroup
+	ads              []resumeFakeAd
+	campaignCriteria []resumeFakeCriterion
+	adGroupCriteria  []resumeFakeCriterion
 	// budgetOnReread, when set, is the budget the SECOND settings read reports: a campaign
 	// moved to another budget between the existence check and the resume's own read.
 	budgetOnReread string
@@ -75,11 +91,11 @@ func stuckAccount(t *testing.T, in CampaignInput) *resumeAccount {
 	}
 	acct := &resumeAccount{
 		lookupName: ComposeName(CampaignKindDisplay, in), name: ComposeName(CampaignKindDisplay, in), status: StatusPaused,
-		channel: advertisingChannelDisplay, budget: existingCampaignBudgetID,
+		channel: advertisingChannelDisplay, budget: existingCampaignBudgetID, amountMicros: pf.amountMicros,
 	}
 	for key, n := range displayResumeCampaignCriteria(pf) {
 		for range n {
-			acct.campaignCriteria = append(acct.campaignCriteria, resumeFakeCriterion{typ: key.typ, negative: key.negative})
+			acct.campaignCriteria = append(acct.campaignCriteria, resumeFakeCriterion{typ: key.typ, negative: key.negative, value: key.value})
 		}
 	}
 	for k, g := range pf.displayGroups {
@@ -87,7 +103,7 @@ func stuckAccount(t *testing.T, in CampaignInput) *resumeAccount {
 		acct.adGroups = append(acct.adGroups, resumeFakeAdGroup{id: id, name: g.name, typ: adGroupTypeDisplayStandard})
 		for key, n := range displayResumeAdGroupCriteria(pf, g) {
 			for range n {
-				acct.adGroupCriteria = append(acct.adGroupCriteria, resumeFakeCriterion{adGroupID: id, typ: key.typ, negative: key.negative})
+				acct.adGroupCriteria = append(acct.adGroupCriteria, resumeFakeCriterion{adGroupID: id, typ: key.typ, negative: key.negative, value: key.value})
 			}
 		}
 	}
@@ -195,7 +211,7 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 			s.mu.Unlock()
 			rows(w, []string{`{"campaign":{"resourceName":"customers/1234567890/campaigns/` + cid + `","id":"` + cid + `",` +
 				`"name":` + jsonQuote(acct.name) + `,"status":"` + acct.status + `","advertisingChannelType":"` + acct.channel + `"},` +
-				`"campaignBudget":{"id":"` + budget + `","amountMicros":"5000000","period":"DAILY",` +
+				`"campaignBudget":{"id":"` + budget + `","amountMicros":"` + fmt.Sprint(acct.amountMicros) + `","period":"DAILY",` +
 				`"deliveryMethod":"STANDARD","explicitlyShared":false}}`})
 		case strings.Contains(q.Query, "FROM ad_group WHERE"):
 			var out []string
@@ -213,13 +229,13 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 		case strings.Contains(q.Query, "FROM campaign_criterion WHERE"):
 			var out []string
 			for i, cr := range acct.campaignCriteria {
-				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"campaignCriterion":{"criterionId":"%d","type":"%s","negative":%v}}`, cid, 7000+i, cr.typ, cr.negative))
+				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"campaignCriterion":{"criterionId":"%d","type":"%s","negative":%v%s}}`, cid, 7000+i, cr.typ, cr.negative, cr.valueJSON()))
 			}
 			rows(w, out)
 		case strings.Contains(q.Query, "FROM ad_group_criterion WHERE"):
 			var out []string
 			for i, cr := range acct.adGroupCriteria {
-				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"adGroup":{"id":"%s"},"adGroupCriterion":{"criterionId":"%d","type":"%s","negative":%v}}`, cid, cr.adGroupID, 8000+i, cr.typ, cr.negative))
+				out = append(out, fmt.Sprintf(`{"campaign":{"id":"%s"},"adGroup":{"id":"%s"},"adGroupCriterion":{"criterionId":"%d","type":"%s","negative":%v%s}}`, cid, cr.adGroupID, 8000+i, cr.typ, cr.negative, cr.valueJSON()))
 			}
 			rows(w, out)
 		default:
@@ -271,6 +287,10 @@ func TestCreateDisplayCampaign_ResumeAddsTheAdToTheExistingAdGroup(t *testing.T)
 	// the one LOCATION criterion.
 	if res.PositiveGeoCriterionIDs == nil || len(*res.PositiveGeoCriterionIDs) != 1 || len(res.GeoCriterionIDs) != 1 {
 		t.Errorf("geo ids = %v / %v, want the campaign's one location criterion", res.GeoCriterionIDs, res.PositiveGeoCriterionIDs)
+	}
+	if len(res.ExcludedPlacementCriteriaIDs) != 1 || len(res.ExcludedAudienceCriteriaIDs) != 1 || len(res.AudienceCriteriaIDs) != 1 {
+		t.Errorf("criterion ids: placements %v, excluded lists %v, audiences %v, want one of each, as the create records them",
+			res.ExcludedPlacementCriteriaIDs, res.ExcludedAudienceCriteriaIDs, res.AudienceCriteriaIDs)
 	}
 	if !slices.ContainsFunc(res.Warnings, func(w string) bool {
 		return strings.Contains(w, "Resumed an earlier create") && strings.Contains(w, "555")
@@ -373,11 +393,35 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 		}, why: "already has 2 ads"},
 		{name: "stopped before the campaign exclusions", edit: func(a *resumeAccount) {
 			a.campaignCriteria = slices.DeleteFunc(a.campaignCriteria, func(cr resumeFakeCriterion) bool { return cr.typ == "USER_LIST" })
-		}, why: "criteria (-PLACEMENT 1, LOCATION 1) are not what this brief's targeting creates"},
+		}, why: "criteria (-PLACEMENT example.com 1, LOCATION geoTargetConstants/2840 1) are not what this brief's targeting creates"},
 		{name: "stopped before the ad group audiences", edit: func(a *resumeAccount) { a.adGroupCriteria = nil }, why: "ad group \"KubeCon Europe 2026 - Display Network\"'s criteria (none)"},
 		{name: "a hand-added criterion", edit: func(a *resumeAccount) {
-			a.campaignCriteria = append(a.campaignCriteria, resumeFakeCriterion{typ: "LANGUAGE"})
+			a.campaignCriteria = append(a.campaignCriteria, resumeFakeCriterion{typ: "LANGUAGE", value: "languageConstants/1000"})
 		}, why: "are not what this brief's targeting creates"},
+		// The same count of a different value: the brief's targeting changed between the two
+		// attempts, so the campaign the first one built is not this brief's.
+		{name: "geo target changed", edit: func(a *resumeAccount) {
+			for i := range a.campaignCriteria {
+				if a.campaignCriteria[i].typ == "LOCATION" {
+					a.campaignCriteria[i].value = "geoTargetConstants/2826"
+				}
+			}
+		}, why: "LOCATION geoTargetConstants/2826 1"},
+		{name: "excluded list changed", edit: func(a *resumeAccount) {
+			for i := range a.campaignCriteria {
+				if a.campaignCriteria[i].typ == "USER_LIST" {
+					a.campaignCriteria[i].value = "customers/1234567890/userLists/71"
+				}
+			}
+		}, why: "-USER_LIST customers/1234567890/userLists/71 1"},
+		{name: "ad group interest changed", edit: func(a *resumeAccount) {
+			for i := range a.adGroupCriteria {
+				if a.adGroupCriteria[i].typ == "USER_INTEREST" {
+					a.adGroupCriteria[i].value = "customers/1234567890/userInterests/45"
+				}
+			}
+		}, why: "USER_INTEREST customers/1234567890/userInterests/45 1"},
+		{name: "budget amount changed", edit: func(a *resumeAccount) { a.amountMicros += 1_000_000 }, why: "daily amount is not this brief's"},
 		{name: "ad group read fails", edit: func(a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
 		{name: "criteria read fails", edit: func(a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
 		{name: "a named group missing", input: func(base string) CampaignInput {

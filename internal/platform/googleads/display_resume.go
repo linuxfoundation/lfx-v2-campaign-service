@@ -27,14 +27,21 @@ import (
 //
 //   - the campaign refuseIfCampaignExists found is this brief and slot's own (findOwnCampaign:
 //     the name, and with clean names the identity label), and a fresh read says it has that
-//     name, is PAUSED, is a DISPLAY campaign and still has the budget the check reported;
+//     name, is PAUSED, is a DISPLAY campaign and still has the budget the check reported, at
+//     this brief's daily amount (the resume writes no budget);
 //   - its live ad groups are exactly the ones the input names, matched by name one for one,
 //     each DISPLAY_STANDARD;
 //   - every ad group with a creative has no ad, or exactly one responsive display ad (a
 //     DisplayAdGroups create that stopped at group k left groups 1..k-1 with theirs), a group
 //     without a creative has none, and at least one ad is missing;
-//   - the campaign's and each ad group's live criteria match, type by type and positive or
-//     negative, the counts this input's targeting plan would create. The criteria steps all
+//   - the campaign's and each ad group's live criteria match, by type and sign, what this
+//     input's targeting plan would create, and by VALUE for the types that name a resource or
+//     URL (locations, languages, user lists, custom audiences and affinities, user interests,
+//     placements), so a brief whose targeting changed between the attempts does not match.
+//     Proximity, ad schedules, devices and the demographic brackets are compared by count. The
+//     bidding strategy, conversion goal, flight dates and the ad group settings are not
+//     compared: a brief that changed those since the first attempt is finished with the
+//     first attempt's. The criteria steps all
 //     run before the first ad and each is one atomic mutate, so a full match is what shows the
 //     earlier attempt reached the ad pass; an ad on a campaign that stopped at, say, its
 //     audience exclusions would make a campaign that can serve to the lists it was meant to
@@ -65,6 +72,20 @@ type displayResumeGroup struct {
 	id       string
 	// adID is the responsive display ad already on the group, "" when the resume adds it.
 	adID string
+	// audienceIDs and excludedAudienceIDs are the group's audience criteria and negative user
+	// lists, recorded as the create records them. Its demographic criteria are not recorded:
+	// an exclusion and a targeting complement are the same type and sign, so which field each
+	// belongs to cannot be told from the read.
+	audienceIDs, excludedAudienceIDs []string
+}
+
+func (g *displayResumeGroup) recordCriterion(cr resumeCriterion) {
+	switch {
+	case cr.Type == "USER_LIST" && cr.Negative:
+		g.excludedAudienceIDs = append(g.excludedAudienceIDs, cr.CriterionID)
+	case cr.Type == "USER_LIST", cr.Type == "CUSTOM_AUDIENCE", cr.Type == "CUSTOM_AFFINITY", cr.Type == "USER_INTEREST":
+		g.audienceIDs = append(g.audienceIDs, cr.CriterionID)
+	}
 }
 
 // displayResumePlan is what the read-only checks established.
@@ -76,14 +97,39 @@ type displayResumePlan struct {
 	// that bound where it serves (never nil), recorded as the create records them (#812).
 	geoIDs         []string
 	positiveGeoIDs []string
+	// targetingIDs, placementIDs and excludedAudienceIDs are the campaign's other criteria, for
+	// the result fields the create fills.
+	targetingIDs, placementIDs, excludedAudienceIDs []string
 	// campaignCriteria and adGroupCriteria are how many live criteria matched the plan.
 	campaignCriteria, adGroupCriteria int
 }
 
-// criterionKey is a criterion's type and sign, the unit the criteria checks compare.
+// recordCampaignCriterion files a campaign criterion's id under the result field the create
+// would have put it in.
+func (p *displayResumePlan) recordCampaignCriterion(cr resumeCriterion) {
+	switch cr.Type {
+	case "LOCATION", "PROXIMITY":
+		p.geoIDs = append(p.geoIDs, cr.CriterionID)
+		if !cr.Negative {
+			p.positiveGeoIDs = append(p.positiveGeoIDs, cr.CriterionID)
+		}
+	case "PLACEMENT":
+		p.placementIDs = append(p.placementIDs, cr.CriterionID)
+	case "USER_LIST":
+		p.excludedAudienceIDs = append(p.excludedAudienceIDs, cr.CriterionID)
+	default:
+		p.targetingIDs = append(p.targetingIDs, cr.CriterionID)
+	}
+}
+
+// criterionKey is a criterion's type, sign and, for the types whose value this check reads
+// back (resumeCriterion.value), that value: the unit the criteria checks compare. A type whose
+// value is not read (proximity, ad schedule, device and the demographic brackets) is compared
+// by type and sign alone.
 type criterionKey struct {
 	typ      string
 	negative bool
+	value    string
 }
 
 // criterionCounts counts criteria by type and sign. Zero counts are never stored, so two
@@ -93,6 +139,13 @@ type criterionCounts map[criterionKey]int
 func (m criterionCounts) add(typ string, negative bool, n int) {
 	if n > 0 {
 		m[criterionKey{typ: typ, negative: negative}] += n
+	}
+}
+
+// addValues counts one criterion of the type and sign per value.
+func (m criterionCounts) addValues(typ string, negative bool, values []string) {
+	for _, v := range values {
+		m[criterionKey{typ: typ, negative: negative, value: v}]++
 	}
 }
 
@@ -127,7 +180,11 @@ func (m criterionCounts) String() string {
 		if k.negative {
 			sign = "-"
 		}
-		parts = append(parts, fmt.Sprintf("%s%s %d", sign, k.typ, v))
+		name := sign + k.typ
+		if k.value != "" {
+			name += " " + k.value
+		}
+		parts = append(parts, fmt.Sprintf("%s %d", name, v))
 	}
 	sort.Strings(parts)
 	return strings.Join(parts, ", ")
@@ -140,17 +197,30 @@ func (m criterionCounts) String() string {
 // createCampaignAudienceExclusions build.
 func displayResumeCampaignCriteria(pf *campaignPreflight) criterionCounts {
 	m := criterionCounts{}
-	m.add("LOCATION", false, len(pf.geo.included))
-	m.add("LOCATION", true, len(pf.geo.excluded))
+	m.addValues("LOCATION", false, geoResources(pf.geo.included))
+	m.addValues("LOCATION", true, geoResources(pf.geo.excluded))
 	m.add("PROXIMITY", false, len(pf.geo.proximity))
-	m.add("LANGUAGE", false, len(pf.criteria.languages))
+	languages := make([]string, len(pf.criteria.languages))
+	for i, l := range pf.criteria.languages {
+		languages[i] = l.LanguageConstant
+	}
+	m.addValues("LANGUAGE", false, languages)
 	m.add("AD_SCHEDULE", false, len(pf.criteria.schedules))
 	m.add("DEVICE", false, len(pf.criteria.devices))
 	m.add("AGE_RANGE", true, len(pf.criteria.ageRanges))
 	m.add("GENDER", true, len(pf.criteria.genders))
-	m.add("PLACEMENT", true, len(pf.displayTargeting.excludedPlacements))
-	m.add("USER_LIST", true, len(pf.displayTargeting.excludedUserLists))
+	m.addValues("PLACEMENT", true, pf.displayTargeting.excludedPlacements)
+	m.addValues("USER_LIST", true, pf.displayTargeting.excludedUserLists)
 	return m
+}
+
+// geoResources are the geo target constant resource names createCampaignGeoTargeting sends.
+func geoResources(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = geoTargetResource(id)
+	}
+	return out
 }
 
 // displayResumeAdGroupCriteria is what the create sends on ad group g: the demographic
@@ -168,11 +238,11 @@ func displayResumeAdGroupCriteria(pf *campaignPreflight, g displayGroupPlan) cri
 	m.add("GENDER", false, len(tg.genders))
 	m.add("INCOME_RANGE", false, len(tg.incomeRanges))
 	m.add("PARENTAL_STATUS", false, len(tg.parentalStatuses))
-	m.add("USER_LIST", false, len(g.targeting.userLists))
-	m.add("CUSTOM_AUDIENCE", false, len(g.targeting.customAudiences))
-	m.add("CUSTOM_AFFINITY", false, len(g.targeting.customAffinities))
-	m.add("USER_INTEREST", false, len(g.targeting.userInterests))
-	m.add("USER_LIST", true, len(g.targeting.excludedUserLists))
+	m.addValues("USER_LIST", false, g.targeting.userLists)
+	m.addValues("CUSTOM_AUDIENCE", false, g.targeting.customAudiences)
+	m.addValues("CUSTOM_AFFINITY", false, g.targeting.customAffinities)
+	m.addValues("USER_INTEREST", false, g.targeting.userInterests)
+	m.addValues("USER_LIST", true, g.targeting.excludedUserLists)
 	return m
 }
 
@@ -206,9 +276,40 @@ type resumeAdRow struct {
 }
 
 type resumeCriterion struct {
-	CriterionID string `json:"criterionId"`
-	Type        string `json:"type"`
-	Negative    bool   `json:"negative"`
+	CriterionID    string             `json:"criterionId"`
+	Type           string             `json:"type"`
+	Negative       bool               `json:"negative"`
+	Location       locationInfo       `json:"location"`
+	Language       languageInfo       `json:"language"`
+	Placement      placementInfo      `json:"placement"`
+	UserList       userListInfo       `json:"userList"`
+	CustomAudience customAudienceInfo `json:"customAudience"`
+	CustomAffinity customAffinityInfo `json:"customAffinity"`
+	UserInterest   userInterestInfo   `json:"userInterest"`
+}
+
+// key is the criterion's comparison key: its value is read for the types the create names a
+// resource or URL for, so a brief whose geo, language, lists, interests or placements changed
+// between the two attempts does not match the campaign the first one built.
+func (cr resumeCriterion) key() criterionKey {
+	k := criterionKey{typ: cr.Type, negative: cr.Negative}
+	switch cr.Type {
+	case "LOCATION":
+		k.value = cr.Location.GeoTargetConstant
+	case "LANGUAGE":
+		k.value = cr.Language.LanguageConstant
+	case "PLACEMENT":
+		k.value = cr.Placement.URL
+	case "USER_LIST":
+		k.value = cr.UserList.UserList
+	case "CUSTOM_AUDIENCE":
+		k.value = cr.CustomAudience.CustomAudience
+	case "CUSTOM_AFFINITY":
+		k.value = cr.CustomAffinity.CustomAffinity
+	case "USER_INTEREST":
+		k.value = cr.UserInterest.UserInterestCategory
+	}
+	return k
 }
 
 type resumeCriterionRow struct {
@@ -285,6 +386,10 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 		return nil, fmt.Sprintf("campaign %s is not a DISPLAY campaign", campaignID)
 	case settings.BudgetID == nil || canonicalBudgetID(*settings.BudgetID) != exists.budgetID:
 		return nil, fmt.Sprintf("campaign %s is no longer on budget %s", campaignID, exists.budgetID)
+	case settings.BudgetAmountMicros == nil || *settings.BudgetAmountMicros != pf.amountMicros:
+		// The resume writes no budget, so a brief whose budget changed since the first attempt
+		// would finish a campaign spending the old amount.
+		return nil, fmt.Sprintf("budget %s's daily amount is not this brief's", exists.budgetID)
 	}
 
 	plan := &displayResumePlan{campaignID: campaignID, groups: make([]displayResumeGroup, len(pf.displayGroups))}
@@ -365,7 +470,9 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 
 	// The campaign's criteria, type by type, against what the create sends.
 	campRows, err := resumeSearch[resumeCriterionRow](ctx, c, "criteria of campaign "+campaignID,
-		"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.type, campaign_criterion.negative "+
+		"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.type, campaign_criterion.negative, "+
+			"campaign_criterion.location.geo_target_constant, campaign_criterion.language.language_constant, "+
+			"campaign_criterion.placement.url, campaign_criterion.user_list.user_list "+
 			"FROM campaign_criterion WHERE campaign.id = "+campaignID+" AND campaign_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -377,13 +484,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 		if row.Campaign.ID != campaignID || canonicalCampaignID(cr.CriterionID) == "" || cr.Type == "" {
 			return nil, fmt.Sprintf("the criteria read for campaign %s returned a row it cannot vouch for", campaignID)
 		}
-		gotCampaign.add(cr.Type, cr.Negative, 1)
-		if cr.Type == "LOCATION" || cr.Type == "PROXIMITY" {
-			plan.geoIDs = append(plan.geoIDs, cr.CriterionID)
-			if !cr.Negative {
-				plan.positiveGeoIDs = append(plan.positiveGeoIDs, cr.CriterionID)
-			}
-		}
+		gotCampaign[cr.key()]++
+		plan.recordCampaignCriterion(cr)
 	}
 	if want := displayResumeCampaignCriteria(pf); !gotCampaign.equal(want) {
 		return nil, fmt.Sprintf("campaign %s's criteria (%s) are not what this brief's targeting creates (%s), so its create did not reach the ad step or the targeting has changed", campaignID, gotCampaign, want)
@@ -392,7 +494,9 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 
 	// Each ad group's criteria, the same way.
 	agRows, err := resumeSearch[resumeCriterionRow](ctx, c, "ad group criteria of campaign "+campaignID,
-		"SELECT campaign.id, ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.type, ad_group_criterion.negative "+
+		"SELECT campaign.id, ad_group.id, ad_group_criterion.criterion_id, ad_group_criterion.type, ad_group_criterion.negative, "+
+			"ad_group_criterion.user_list.user_list, ad_group_criterion.custom_audience.custom_audience, "+
+			"ad_group_criterion.custom_affinity.custom_affinity, ad_group_criterion.user_interest.user_interest_category "+
 			"FROM ad_group_criterion WHERE campaign.id = "+campaignID+" AND ad_group_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -407,7 +511,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, e
 		if row.Campaign.ID != campaignID || !ok || canonicalCampaignID(cr.CriterionID) == "" || cr.Type == "" {
 			return nil, fmt.Sprintf("the ad group criteria read for campaign %s returned a row it cannot vouch for", campaignID)
 		}
-		gotGroups[k].add(cr.Type, cr.Negative, 1)
+		gotGroups[k][cr.key()]++
+		plan.groups[k].recordCriterion(cr)
 	}
 	for k, g := range pf.displayGroups {
 		if want := displayResumeAdGroupCriteria(pf, g); !gotGroups[k].equal(want) {
@@ -433,13 +538,21 @@ func (c *Client) runDisplayResume(ctx context.Context, pf *campaignPreflight, mu
 	res.GeoCriterionIDs = plan.geoIDs
 	positive := plan.positiveGeoIDs
 	res.PositiveGeoCriterionIDs = &positive
+	res.TargetingCriterionIDs = plan.targetingIDs
+	res.ExcludedPlacementCriteriaIDs = plan.placementIDs
+	res.ExcludedAudienceCriteriaIDs = plan.excludedAudienceIDs
+	res.AudienceCriteriaIDs = plan.groups[0].audienceIDs
 	res.AdGroupName = pf.displayGroups[0].name
 	res.AdGroupID = plan.groups[0].id
 	res.AdID = plan.groups[0].adID
 	if multi {
 		res.AdGroups = make([]AdGroupResult, len(pf.displayGroups))
 		for k, g := range pf.displayGroups {
-			res.AdGroups[k] = AdGroupResult{Name: g.name, ID: plan.groups[k].id}
+			res.AdGroups[k] = AdGroupResult{
+				Name: g.name, ID: plan.groups[k].id,
+				AudienceCriteriaIDs:         plan.groups[k].audienceIDs,
+				ExcludedAudienceCriteriaIDs: plan.groups[k].excludedAudienceIDs,
+			}
 			if id := plan.groups[k].adID; id != "" {
 				res.AdGroups[k].AdIDs = []string{id}
 			}

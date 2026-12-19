@@ -751,8 +751,10 @@ openssl rand -base64 32
   deployment IN to finishing a stuck Display create (#839). When a Display
   create meets this brief's own campaign (by name, and with clean names its
   identity label), and read-only GAQL shows it is PAUSED and DISPLAY, its live
-  ad groups are exactly the ones the brief names, its campaign and ad-group
-  criteria match the brief's targeting type by type, and at least one ad group
+  ad groups are exactly the ones the brief names, its budget amount and its
+  campaign and ad-group criteria match the brief (by value for locations,
+  languages, lists, interests and placements; by count otherwise; bidding and
+  dates are not compared), and at least one ad group
   with a creative has no ad, the create fetches the images again, creates the
   assets and adds the responsive display ad to each EXISTING ad group missing
   one, and records the ad ids on the campaign row (and a warning naming them on
