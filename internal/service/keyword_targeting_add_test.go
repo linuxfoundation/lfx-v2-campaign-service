@@ -36,7 +36,7 @@ func kwtAddPayload(keywords ...string) *briefs.AddKeywordTargetingPayload {
 }
 
 // The add is X and Reddit only (#891): every other platform is 400 before the dispatcher.
-func TestAddKeywordTargeting_NonXIs400WithoutContactingTheDispatcher(t *testing.T) {
+func TestAddKeywordTargeting_OtherPlatformsAre400WithoutContactingTheDispatcher(t *testing.T) {
 	for _, p := range []model.Provider{model.ProviderGoogleAds, model.ProviderMicrosoftAds, model.ProviderMetaAds, model.ProviderLinkedInAds} {
 		d := &kwtAddDispatcher{}
 		s := keywordActionService(t, p, d)
@@ -151,7 +151,7 @@ func TestAddKeywordTargeting_RedditReachesTheDispatcherAndNamesTheAdGroup(t *tes
 		contains string
 	}{
 		{fmt.Errorf("x: %w", domain.ErrKeywordTargetingLimit), "more than 1000 keywords"},
-		{fmt.Errorf("x: %w: %w", domain.ErrNoKeywordAdGroup, domain.ErrKeywordTargetingUnaddressable), "no keyword ad group"},
+		{fmt.Errorf("x: %w: %w", domain.ErrNoKeywordAdGroup, domain.ErrKeywordTargetingUnaddressable), "no keyword-targeted ad group"},
 		{fmt.Errorf("x: %w", domain.ErrKeywordTargetingWriteInProgress), "this ad group"},
 	} {
 		d := &kwtAddDispatcher{kwtDispatcher: kwtDispatcher{err: tc.err}}

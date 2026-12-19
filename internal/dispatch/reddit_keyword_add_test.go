@@ -5,6 +5,7 @@ package dispatch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -170,4 +171,32 @@ func TestReddit_AddKeywordTargeting_WriteOutcomes(t *testing.T) {
 			t.Fatalf("AddKeywordTargeting = %+v, %v", out, err)
 		}
 	})
+}
+
+// What the add cannot prove is refused with no PATCH, exactly as the removal refuses it: no
+// recorded creation account (before any request), and an ad group reported under another campaign
+// or another account.
+func TestReddit_AddKeywordTargeting_RefusesWhatItCannotProve(t *testing.T) {
+	enableRedditKeywordAdd(t)
+	t.Run("provenance unknown", func(t *testing.T) {
+		s := newRedditKWTStub(t, kwtReply{http.StatusOK, `{}`}, kwtReply{http.StatusOK, redditTargetingBody(`["a"]`)})
+		c := redditBudgetCampaign()
+		c.Result = json.RawMessage(`{"adGroupId":"t5_ag"}`)
+		_, err := addRedditKeywords(s, c, "ebpf")
+		if !errors.Is(err, domain.ErrCampaignProvenanceUnknown) || s.count() != 0 {
+			t.Fatalf("want ErrCampaignProvenanceUnknown with zero requests, got %v after %d", err, s.count())
+		}
+	})
+	for name, get := range map[string]string{
+		"ad group of another campaign":   `{"data":{"id":"t5_ag","ad_account_id":"t2_acct","campaign_id":"t3_other","targeting":{"keywords":["a"]}}}`,
+		"ad group under another account": `{"data":{"id":"t5_ag","ad_account_id":"t2_other","campaign_id":"t3_c","targeting":{"keywords":["a"]}}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newRedditKWTStub(t, kwtReply{http.StatusOK, `{}`}, kwtReply{http.StatusOK, get})
+			_, err := addRedditKeywords(s, redditBudgetCampaign(), "ebpf")
+			if !errors.Is(err, domain.ErrKeywordTargetingUnaddressable) || len(s.patches()) != 0 {
+				t.Fatalf("want ErrKeywordTargetingUnaddressable with no PATCH, got %v", err)
+			}
+		})
+	}
 }

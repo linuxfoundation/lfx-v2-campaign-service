@@ -219,7 +219,7 @@ func (s *BriefService) classifyKeywordTargetingError(ctx context.Context, verb, 
 		return &briefs.ConflictError{Code: "409", Message: "the line item would hold more than 60 targeting criteria, counting those it already has — nothing was added; remove criteria first or add fewer keywords"}
 	case errors.Is(aerr, domain.ErrNoKeywordAdGroup):
 		// Checked BEFORE ErrKeywordTargetingUnaddressable, which it is joined with (#891).
-		return &briefs.ConflictError{Code: "409", Message: "this campaign has no keyword ad group — it targets subreddits only — so keywords cannot be added to it; nothing was changed"}
+		return &briefs.ConflictError{Code: "409", Message: "this campaign has no keyword-targeted ad group, so keywords cannot be added to it; nothing was changed"}
 	case verb == "add" && errors.As(aerr, &unconfirmed) && unconfirmed.Unconfirmed():
 		slog.WarnContext(ctx, "keyword targeting addition is UNCONFIRMED (the platform may or may not reflect it)",
 			append(logFields, "error", safeErrSummary(aerr))...)

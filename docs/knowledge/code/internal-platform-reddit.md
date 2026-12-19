@@ -940,6 +940,19 @@ dispatcher's per-ad-group lock (held from the fresh read through the re-read); a
 outside LFX between the read and the PATCH is still overwritten without the re-read noticing,
 because Reddit offers no conditional write. See [Keyword Targeting on Reddit and X](../architecture/keyword-targeting-reddit-x.md).
 
+## Ad-group positive keyword add (`keyword_add.go`, #891)
+
+The client half of `RedditDispatcher.AddKeywordTargeting` (`add-keyword-targeting`). It works like
+`AddAdGroupExcludedKeywords` below, but on the `keywords` member: `AddAdGroupKeywords(ctx, adGroupID,
+base, add)` refuses before any request when `base` is another ad group's or account's read, when
+`add` is empty, when it names a keyword already targeted (exact text — the dispatcher drops
+case-insensitive repeats first), or when the member would pass `MaxKeywords` (1,000, Reddit's
+`maxItems`) counting every element read, a `null` one included (`KeywordElements`). It appends the
+encoded strings to the elements read and sends ONE whole-targeting PATCH with every other member
+byte for byte (`requestNoThrottleRetry`: a 429 is not retried). A 2xx echo naming another ad group,
+account or keyword list is unconfirmed, like a 429, 5xx or transport failure; another 4xx is
+Reddit's refusal. Pinned by `keyword_add_test.go`. Not exercised against a live ad account.
+
 ## Ad-group excluded keywords (`excluded_keywords.go`, LFXV2-2665)
 
 The client half of `RedditDispatcher.AddNegativeKeywords` (see [internal/dispatch](internal-dispatch.md),

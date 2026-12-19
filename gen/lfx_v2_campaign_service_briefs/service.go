@@ -996,8 +996,8 @@ type Service interface {
 	// retried on a 429) and a confirming re-read; keywords it already targets
 	// (ignoring case and repeated whitespace) are ALREADY_PRESENT and not sent,
 	// the rest share the PATCH's outcome, and no result carries a criterion_id. A
-	// campaign with no keyword ad group (subreddits only) is **409** — none is
-	// created; over Reddit's 1000 keywords on the ad group is **409**. OFF until
+	// campaign with no keyword-targeted ad group is **409** — none is created;
+	// over Reddit's 1000 keywords on the ad group is **409**. OFF until
 	// REDDIT_KEYWORD_ADD_ENABLED and REDDIT_KEYWORD_TARGETING_WRITES_ENABLED are
 	// both "true". Any other platform is **400**. The rest of this description is
 	// X's. A MUTATION on a live paid campaign that can WIDEN delivery, guarded

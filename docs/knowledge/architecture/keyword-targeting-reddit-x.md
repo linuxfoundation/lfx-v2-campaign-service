@@ -44,9 +44,10 @@ exact `targeting_criteria` list envelope are taken from the SDK and docs, not ob
   (X ids are base-36; a Reddit keyword has no id, only its text) and its `PAUSE` has no meaning
   here. Separate `KeywordTargetingReader` / `KeywordTargetingRemover` capabilities, type-asserted
   in the orchestrator like `NegativeKeywordAdder`, so neither shape can reach the other's adapter.
-- **Reduce-only, and never the last keyword.** There is no positive-keyword add (supported upstream
-  on both, not built: every keyword lever here only reduces what serves). Negatives — which only
-  narrow delivery — are added through `add-negative-keywords` (below). A removal that would leave no
+- **Removal is reduce-only, and never the last keyword.** The removal and the negatives only reduce
+  what serves. Negatives — which only narrow delivery — are added through `add-negative-keywords`
+  (below). The positive add (`add-keyword-targeting`: X #564, Reddit #891) is a separate lever that
+  WIDENS delivery, so each platform's add sits behind its own default-off flag (below). A removal that would leave no
   keyword is refused (409): with none left the ad group / line item stops being keyword-targeted
   and serves to its other targeting alone, which widens delivery.
 - **A Reddit campaign with several ad groups** (subreddits and keywords split, #804) refuses a
@@ -262,6 +263,8 @@ and the Reddit rows in `internal/service/keyword_targeting_add_test.go`.
 - `internal/service/brief_keyword_targeting.go`; orchestrator `ReadKeywordTargeting` /
   `RemoveKeywordTargeting` / `AddKeywordTargeting` (`opReadKeywordTargeting`,
   `opRemoveKeywordTargeting`, `opAddKeywordTargeting`); X add in
-  `internal/dispatch/twitter_keyword_add.go`.
+  `internal/dispatch/twitter_keyword_add.go`; Reddit add in `internal/dispatch/reddit_keyword_add.go`
+  with its client `internal/platform/reddit/keyword_add.go` (`AddAdGroupKeywords`, `MaxKeywords`,
+  `KeywordElements`).
 - Routes inherit the `briefs(/.*)?` HTTPRoute match and `/briefs/**` RuleSet rule; pinned by
   `charts/lfx-v2-campaign-service/parity_test.go`.
