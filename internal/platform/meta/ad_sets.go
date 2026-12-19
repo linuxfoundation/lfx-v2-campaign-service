@@ -265,12 +265,17 @@ func (c *Client) getCheckedFeedback(ctx context.Context, path string) (json.RawM
 	if err := identityjson.CheckExactKeys(raw); err != nil {
 		return nil, &transportError{Method: http.MethodGet, Path: path, Err: err}
 	}
+	// UseNumber, so a number past float64 (`1e400`) does not fail this decode; any other failure
+	// refuses the read rather than skipping the case-folded check.
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
 	var doc any
-	if err := json.Unmarshal(raw, &doc); err == nil {
-		if ferr := foldedKeysOutsideFeedback(doc); ferr != nil {
-			return nil, &transportError{Method: http.MethodGet, Path: path, Err: ferr}
-		}
-	} // malformed JSON is reported by the caller's own decode, as with getChecked
+	if err := dec.Decode(&doc); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: fmt.Errorf("decode the body to check its keys: %w", err)}
+	}
+	if err := foldedKeysOutsideFeedback(doc); err != nil {
+		return nil, &transportError{Method: http.MethodGet, Path: path, Err: err}
+	}
 	return raw, nil
 }
 

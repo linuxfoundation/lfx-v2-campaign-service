@@ -162,16 +162,17 @@ func TestReadAdReview_CaseDistinctReasons(t *testing.T) {
 // TestReadAdReview_FailsClosed: anything that would make a count untrustworthy fails the read.
 func TestReadAdReview_FailsClosed(t *testing.T) {
 	tests := map[string]string{
-		"another account":        page("", reviewRow("901", "555", "778", "DISAPPROVED", ``)),
-		"outside the filter":     page("", reviewRow("901", "555", "777", "ACTIVE", ``)),
-		"no effective_status":    page("", `{"id":"901","campaign_id":"555","account_id":"777"}`),
-		"no campaign id":         page("", reviewRow("901", "", "777", "DISAPPROVED", ``)),
-		"repeated ad":            page("", reviewRow("901", "555", "777", "DISAPPROVED", ``), reviewRow("901", "555", "777", "DISAPPROVED", ``)),
-		"no data":                `{}`,
-		"more but no cursor":     `{"data":[],"paging":{"next":"https://x"}}`,
-		"duplicate key (json)":   `{"data":[],"data":[]}`,
-		"repeated reason key":    page("", reviewRow("901", "555", "777", "DISAPPROVED", `,"ad_review_feedback":{"global":{"Alcohol":"a","Alcohol":"b"}}`)),
-		"row field in two cases": page("", reviewRow("901", "555", "777", "DISAPPROVED", `,"Campaign_ID":"556"`)),
+		"another account":                         page("", reviewRow("901", "555", "778", "DISAPPROVED", ``)),
+		"outside the filter":                      page("", reviewRow("901", "555", "777", "ACTIVE", ``)),
+		"no effective_status":                     page("", `{"id":"901","campaign_id":"555","account_id":"777"}`),
+		"no campaign id":                          page("", reviewRow("901", "", "777", "DISAPPROVED", ``)),
+		"repeated ad":                             page("", reviewRow("901", "555", "777", "DISAPPROVED", ``), reviewRow("901", "555", "777", "DISAPPROVED", ``)),
+		"no data":                                 `{}`,
+		"more but no cursor":                      `{"data":[],"paging":{"next":"https://x"}}`,
+		"duplicate key (json)":                    `{"data":[],"data":[]}`,
+		"repeated reason key":                     page("", reviewRow("901", "555", "777", "DISAPPROVED", `,"ad_review_feedback":{"global":{"Alcohol":"a","Alcohol":"b"}}`)),
+		"row field in two cases":                  page("", reviewRow("901", "555", "777", "DISAPPROVED", `,"Campaign_ID":"556"`)),
+		"field in two cases beside a huge number": page("", reviewRow("901", "555", "777", "DISAPPROVED", `,"issues_info":1e400,"Campaign_ID":"556"`)),
 	}
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {
