@@ -240,8 +240,10 @@ func refuseNullCounts(body []byte) error {
 		return nil
 	}
 	for i, el := range parsed.Elements {
-		for _, k := range []string{"impressions", "clicks"} {
-			if v, ok := el[k]; ok && bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
+		// Keys are matched case-insensitively, as encoding/json matches the decoder's struct fields.
+		for key, v := range el {
+			k := strings.ToLower(key)
+			if (k == "impressions" || k == "clicks") && bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
 				return fmt.Errorf("%w: element %d reports a null %s", ErrCreativePerformanceUntrusted, i, k)
 			}
 		}
