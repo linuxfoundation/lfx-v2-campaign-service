@@ -194,9 +194,16 @@ type RemoveKeywordTargetingRequestBody struct {
 // "lfx-v2-campaign-service-briefs" service "add-keyword-targeting" endpoint
 // HTTP request body.
 type AddKeywordTargetingRequestBody struct {
-	// The keywords to add (broad keywords on X): 1-80 characters each after
-	// trimming, no control character.
-	Keywords []string `form:"keywords" json:"keywords" xml:"keywords"`
+	// X and Reddit: the keywords to add (broad keywords on X): 1-80 characters
+	// each after trimming, no control character. Required there; refused on Google
+	// Ads, which takes keyword_entries.
+	Keywords []string `form:"keywords,omitempty" json:"keywords,omitempty" xml:"keywords,omitempty"`
+	// Google Ads only (G28): the keywords to add, each with its match type and
+	// optional CPC bid. Required there; refused on X and Reddit.
+	KeywordEntries []*KeywordAdditionInputRequestBody `form:"keyword_entries,omitempty" json:"keyword_entries,omitempty" xml:"keyword_entries,omitempty"`
+	// Google Ads only (G28): the ad group to add to, one this service created for
+	// the campaign. Optional when the campaign records exactly one ad group.
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
 }
 
 // ToggleMetaAdSetStatusRequestBody is the type of the
@@ -1784,10 +1791,15 @@ type RemoveKeywordTargetingResponseBody struct {
 type AddKeywordTargetingResponseBody struct {
 	// The campaign whose targeting was changed
 	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google Ads only (G28): the ad group the keywords were added to. Absent on X
+	// and Reddit.
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
 	// Exactly one entry per DISTINCT requested keyword after normalization
-	// (trimmed; a case-insensitive repeat is dropped, first spelling kept), in
-	// request order. On X one POST per keyword sent, each with its own outcome; on
-	// Reddit one PATCH carries every new keyword, which share its outcome.
+	// (trimmed; a case-insensitive repeat is dropped, first spelling kept; on
+	// Google Ads per text and match type), in request order. On X one POST per
+	// keyword sent, each with its own outcome; on Reddit one PATCH carries every
+	// new keyword, which share its outcome; on Google Ads one mutate per keyword,
+	// each with its own outcome.
 	Results []*KeywordTargetingAdditionResultResponseBody `form:"results,omitempty" json:"results,omitempty" xml:"results,omitempty"`
 	// How many requested keywords the line item now targets: results whose outcome
 	// is APPLIED or ALREADY_PRESENT.
@@ -7759,6 +7771,9 @@ type KeywordTargetingAdditionResultResponseBody struct {
 	// or REJECTED (the platform refused it). The platform's own text is never
 	// returned.
 	ErrorCode *string `form:"error_code,omitempty" json:"error_code,omitempty" xml:"error_code,omitempty"`
+	// Google Ads only (G28): the keyword's match type, since one text may be added
+	// under two. Absent on X and Reddit.
+	MatchType *string `form:"match_type,omitempty" json:"match_type,omitempty" xml:"match_type,omitempty"`
 }
 
 // MetaAdSetResponseBody is used to define fields on response body types.
@@ -9310,6 +9325,21 @@ type KeywordTargetingRemovalInputRequestBody struct {
 	CriterionID *string `form:"criterion_id,omitempty" json:"criterion_id,omitempty" xml:"criterion_id,omitempty"`
 }
 
+// KeywordAdditionInputRequestBody is used to define fields on request body
+// types.
+type KeywordAdditionInputRequestBody struct {
+	// The keyword text. Letters, digits, spaces and & ' - . only (the negative
+	// add's rule); 1-80 characters after trimming, internal whitespace collapsed.
+	Text string `form:"text" json:"text" xml:"text"`
+	// Exact, Phrase or Broad.
+	MatchType string `form:"match_type" json:"match_type" xml:"match_type"`
+	// Optional: the keyword's own max CPC in whole units of the ad account's
+	// currency (the create path's googleAdsConfig.keywords[].cpcBid, #869): 0.01
+	// to 100000, 0 or absent for none (the ad group's bid applies). Only on a
+	// Manual CPC campaign; otherwise 409.
+	CpcBid *float64 `form:"cpc_bid,omitempty" json:"cpc_bid,omitempty" xml:"cpc_bid,omitempty"`
+}
+
 // EmailConfigSenderInputRequestBody is used to define fields on request body
 // types.
 type EmailConfigSenderInputRequestBody struct {
@@ -9598,14 +9628,24 @@ func NewRemoveKeywordTargetingRequestBody(p *lfxv2campaignservicebriefs.RemoveKe
 // payload of the "add-keyword-targeting" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
 func NewAddKeywordTargetingRequestBody(p *lfxv2campaignservicebriefs.AddKeywordTargetingPayload) *AddKeywordTargetingRequestBody {
-	body := &AddKeywordTargetingRequestBody{}
+	body := &AddKeywordTargetingRequestBody{
+		AdGroupID: p.AdGroupID,
+	}
 	if p.Keywords != nil {
 		body.Keywords = make([]string, len(p.Keywords))
 		for i, val := range p.Keywords {
 			body.Keywords[i] = val
 		}
-	} else {
-		body.Keywords = []string{}
+	}
+	if p.KeywordEntries != nil {
+		body.KeywordEntries = make([]*KeywordAdditionInputRequestBody, len(p.KeywordEntries))
+		for i, val := range p.KeywordEntries {
+			if val == nil {
+				body.KeywordEntries[i] = nil
+				continue
+			}
+			body.KeywordEntries[i] = marshalLfxv2campaignservicebriefsKeywordAdditionInputToKeywordAdditionInputRequestBody(val)
+		}
 	}
 	return body
 }
@@ -13730,6 +13770,7 @@ func NewRemoveKeywordTargetingUnauthorized(body *RemoveKeywordTargetingUnauthori
 func NewAddKeywordTargetingKeywordTargetingAdditionsOK(body *AddKeywordTargetingResponseBody) *lfxv2campaignservicebriefs.KeywordTargetingAdditions {
 	v := &lfxv2campaignservicebriefs.KeywordTargetingAdditions{
 		CampaignID:   *body.CampaignID,
+		AdGroupID:    body.AdGroupID,
 		AppliedCount: *body.AppliedCount,
 	}
 	v.Results = make([]*lfxv2campaignservicebriefs.KeywordTargetingAdditionResult, len(body.Results))
@@ -25630,6 +25671,11 @@ func ValidateKeywordTargetingAdditionResultResponseBody(body *KeywordTargetingAd
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"APPLIED", "ALREADY_PRESENT", "FAILED", "UNCONFIRMED"}))
 		}
 	}
+	if body.MatchType != nil {
+		if !(*body.MatchType == "Exact" || *body.MatchType == "Phrase" || *body.MatchType == "Broad") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.match_type", *body.MatchType, []any{"Exact", "Phrase", "Broad"}))
+		}
+	}
 	return
 }
 
@@ -25646,6 +25692,11 @@ func validateKeywordTargetingAdditionResultResponseBody(body *KeywordTargetingAd
 	if body.Outcome != nil {
 		if !(*body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_PRESENT" || *body.Outcome == "FAILED" || *body.Outcome == "UNCONFIRMED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".outcome", *body.Outcome, []any{"APPLIED", "ALREADY_PRESENT", "FAILED", "UNCONFIRMED"}))
+		}
+	}
+	if body.MatchType != nil {
+		if !(*body.MatchType == "Exact" || *body.MatchType == "Phrase" || *body.MatchType == "Broad") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".match_type", *body.MatchType, []any{"Exact", "Phrase", "Broad"}))
 		}
 	}
 	return
@@ -26940,6 +26991,46 @@ func validateKeywordTargetingRemovalInputRequestBody(body *KeywordTargetingRemov
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".criterion_id", *body.CriterionID, "^[A-Za-z0-9]+$"))
 		if utf8.RuneCountInString(*body.CriterionID) > 32 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".criterion_id", *body.CriterionID, utf8.RuneCountInString(*body.CriterionID), 32, false))
+		}
+	}
+	return
+}
+
+// ValidateKeywordAdditionInputRequestBody runs the validations defined on
+// keyword-addition-input
+func ValidateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBody) (err error) {
+	if utf8.RuneCountInString(body.Text) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", body.Text, utf8.RuneCountInString(body.Text), 1, true))
+	}
+	if utf8.RuneCountInString(body.Text) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", body.Text, utf8.RuneCountInString(body.Text), 200, false))
+	}
+	if !(body.MatchType == "Exact" || body.MatchType == "Phrase" || body.MatchType == "Broad") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.match_type", body.MatchType, []any{"Exact", "Phrase", "Broad"}))
+	}
+	if body.CpcBid != nil {
+		if *body.CpcBid < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.cpc_bid", *body.CpcBid, 0, true))
+		}
+	}
+	return
+}
+
+// validateKeywordAdditionInputRequestBody checks keyword-addition-input and
+// reports errors using the path supplied by its caller
+func validateKeywordAdditionInputRequestBody(body *KeywordAdditionInputRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.Text) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", body.Text, utf8.RuneCountInString(body.Text), 1, true))
+	}
+	if utf8.RuneCountInString(body.Text) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", body.Text, utf8.RuneCountInString(body.Text), 200, false))
+	}
+	if !(body.MatchType == "Exact" || body.MatchType == "Phrase" || body.MatchType == "Broad") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".match_type", body.MatchType, []any{"Exact", "Phrase", "Broad"}))
+	}
+	if body.CpcBid != nil {
+		if *body.CpcBid < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".cpc_bid", *body.CpcBid, 0, true))
 		}
 	}
 	return

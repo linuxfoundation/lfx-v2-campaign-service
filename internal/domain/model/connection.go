@@ -856,13 +856,24 @@ type KeywordTargetingRemoval struct {
 	CriterionID string
 }
 
-// KeywordTargetingOutcome is one removal's outcome, positionally aligned with the request.
-// Outcome is always one of APPLIED, FAILED or UNCONFIRMED.
+// KeywordTargetingOutcome is one removal's or add's outcome, positionally aligned with the
+// request. MatchType is set on a Google Ads add only (G28), where the same text may be added
+// under two match types.
 type KeywordTargetingOutcome struct {
 	Keyword     string
 	CriterionID string
+	MatchType   string
 	Outcome     string
 	ErrorCode   string
+}
+
+// KeywordAddition is one positive keyword to add to a live Google Ads Search ad group (G28):
+// text, the platform-neutral match type ("Exact", "Phrase" or "Broad") and an optional keyword
+// CPC bid in whole units of the account currency (0 = none, the ad group's bid applies).
+type KeywordAddition struct {
+	Text      string
+	MatchType string
+	CPCBid    float64
 }
 
 // Error codes a keyword-targeting removal may carry. Fixed vocabulary: the platform's own text

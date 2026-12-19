@@ -6557,3 +6557,15 @@ response naming NO ad account (the lever's 503) or an unrecognised status is `un
 account (`redditForeignAccount`), another or NO campaign, or (for an ad) NO ad group or one outside
 its recorded parents is `conflict` (the lever's 409 `ErrRedditEntityNotInCampaign` covers a missing
 id as well as a differing one), carrying no field Reddit reported; a missing id has its own reason. `deliberately_paused` is the row's `userPausedAdGroupIds` / `userPausedAdIds`.
+
+## Google Ads positive keyword add (`googleads_keyword_add.go`, G28 #926)
+
+`GoogleAdsDispatcher.AddGoogleKeywords` implements `service.GoogleKeywordAdder`. Guards, all before
+the first mutate: `GOOGLE_ADS_KEYWORD_ADD_ENABLED` exactly `"true"`; the batch
+(`googleAdsKeywordAdditions` → `googleads.ValidateKeywordAdditions`); provisioning; the ad group
+(`googleAdsKeywordAddAdGroup`: a named one must be recorded on the row, an omitted one is the only
+recorded one); provenance and the account match; the campaign settings read (SEARCH only, a bid
+needs MANUAL_CPC); the ad group's live keywords, whose matches are `ALREADY_PRESENT`. Then one
+`AddAdGroupKeyword` per new keyword in order: APPLIED, FAILED REJECTED (continues), FAILED NOT_SENT,
+or UNCONFIRMED (stops; the rest FAILED NOT_SENT). Pinned by `googleads_keyword_add_test.go`. See
+[Google Ads Positive Keyword Add](../architecture/keyword-add-google.md).

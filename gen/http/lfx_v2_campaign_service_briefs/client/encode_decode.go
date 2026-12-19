@@ -14446,6 +14446,32 @@ func unmarshalKeywordTargetingRemovalResultResponseBodyToLfxv2campaignservicebri
 	return res
 }
 
+// marshalLfxv2campaignservicebriefsKeywordAdditionInputToKeywordAdditionInputRequestBody
+// builds a value of type *KeywordAdditionInputRequestBody from a value of type
+// *lfxv2campaignservicebriefs.KeywordAdditionInput.
+func marshalLfxv2campaignservicebriefsKeywordAdditionInputToKeywordAdditionInputRequestBody(v *lfxv2campaignservicebriefs.KeywordAdditionInput) *KeywordAdditionInputRequestBody {
+	res := &KeywordAdditionInputRequestBody{
+		Text:      v.Text,
+		MatchType: v.MatchType,
+		CpcBid:    v.CpcBid,
+	}
+
+	return res
+}
+
+// marshalKeywordAdditionInputRequestBodyToLfxv2campaignservicebriefsKeywordAdditionInput
+// builds a value of type *lfxv2campaignservicebriefs.KeywordAdditionInput from
+// a value of type *KeywordAdditionInputRequestBody.
+func marshalKeywordAdditionInputRequestBodyToLfxv2campaignservicebriefsKeywordAdditionInput(v *KeywordAdditionInputRequestBody) *lfxv2campaignservicebriefs.KeywordAdditionInput {
+	res := &lfxv2campaignservicebriefs.KeywordAdditionInput{
+		Text:      v.Text,
+		MatchType: v.MatchType,
+		CpcBid:    v.CpcBid,
+	}
+
+	return res
+}
+
 // unmarshalKeywordTargetingAdditionResultResponseBodyToLfxv2campaignservicebriefsKeywordTargetingAdditionResult
 // builds a value of type
 // *lfxv2campaignservicebriefs.KeywordTargetingAdditionResult from a value of
@@ -14456,6 +14482,7 @@ func unmarshalKeywordTargetingAdditionResultResponseBodyToLfxv2campaignservicebr
 		CriterionID: v.CriterionID,
 		Outcome:     *v.Outcome,
 		ErrorCode:   v.ErrorCode,
+		MatchType:   v.MatchType,
 	}
 
 	return res

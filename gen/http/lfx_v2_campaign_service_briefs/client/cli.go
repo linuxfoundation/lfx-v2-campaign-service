@@ -2080,10 +2080,7 @@ func BuildAddKeywordTargetingPayload(lfxV2CampaignServiceBriefsAddKeywordTargeti
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddKeywordTargetingBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"keywords\": [\n         \"kubernetes\",\n         \"cloud native\"\n      ]\n   }'")
-		}
-		if body.Keywords == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("keywords", "body"))
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ad_group_id\": \"158201342877\",\n      \"keyword_entries\": [\n         {\n            \"cpc_bid\": 1.5,\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security\"\n         },\n         {\n            \"cpc_bid\": 1.5,\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security\"\n         }\n      ],\n      \"keywords\": [\n         \"kubernetes\",\n         \"cloud native\"\n      ]\n   }'")
 		}
 		if len(body.Keywords) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords", body.Keywords, len(body.Keywords), 1, true))
@@ -2098,6 +2095,22 @@ func BuildAddKeywordTargetingPayload(lfxV2CampaignServiceBriefsAddKeywordTargeti
 			if utf8.RuneCountInString(e) > 200 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords[*]", e, utf8.RuneCountInString(e), 200, false))
 			}
+		}
+		if len(body.KeywordEntries) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keyword_entries", body.KeywordEntries, len(body.KeywordEntries), 1, true))
+		}
+		if len(body.KeywordEntries) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keyword_entries", body.KeywordEntries, len(body.KeywordEntries), 20, false))
+		}
+		for _, e := range body.KeywordEntries {
+			if e != nil {
+				if err2 := validateKeywordAdditionInputRequestBody(e, "body.keyword_entries[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if body.AdGroupID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
 		}
 		if err != nil {
 			return nil, err
@@ -2138,14 +2151,24 @@ func BuildAddKeywordTargetingPayload(lfxV2CampaignServiceBriefsAddKeywordTargeti
 			bearerToken = lfxV2CampaignServiceBriefsAddKeywordTargetingBearerToken
 		}
 	}
-	v := &lfxv2campaignservicebriefs.AddKeywordTargetingPayload{}
+	v := &lfxv2campaignservicebriefs.AddKeywordTargetingPayload{
+		AdGroupID: body.AdGroupID,
+	}
 	if body.Keywords != nil {
 		v.Keywords = make([]string, len(body.Keywords))
 		for i, val := range body.Keywords {
 			v.Keywords[i] = val
 		}
-	} else {
-		v.Keywords = []string{}
+	}
+	if body.KeywordEntries != nil {
+		v.KeywordEntries = make([]*lfxv2campaignservicebriefs.KeywordAdditionInput, len(body.KeywordEntries))
+		for i, val := range body.KeywordEntries {
+			if val == nil {
+				v.KeywordEntries[i] = nil
+				continue
+			}
+			v.KeywordEntries[i] = marshalKeywordAdditionInputRequestBodyToLfxv2campaignservicebriefsKeywordAdditionInput(val)
+		}
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID

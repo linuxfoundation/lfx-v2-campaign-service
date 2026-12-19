@@ -1119,38 +1119,53 @@ type Service interface {
 	// campaign with no keyword-targeted ad group is **409** — none is created;
 	// over Reddit's 1000 keywords on the ad group is **409**. OFF until
 	// REDDIT_KEYWORD_ADD_ENABLED and REDDIT_KEYWORD_TARGETING_WRITES_ENABLED are
-	// both "true". Any other platform is **400**. The rest of this description is
-	// X's. A MUTATION on a live paid campaign that can WIDEN delivery, guarded
-	// like the removal, all before X is mutated: the batch, the campaign's
-	// provisioning, its recorded ad account (a row that records none is refused,
-	// never assumed) and the account's match with the project's connection; then
-	// the line item is read and must report THIS campaign, and its targeting
-	// criteria are listed completely. It persists nothing, so it takes no
-	// If-Match. KEYWORDS follow the create-time rules: each is trimmed, must be
-	// 1-80 characters with no control character, and a case-insensitive repeat is
-	// dropped (first spelling kept); 1 to 20 distinct keywords per request (each
-	// is its own paced POST). THE LINE ITEM IS CAPPED AT 60 TARGETING CRITERIA,
-	// the per-create cap, counting every live criterion it already holds
-	// (locations, languages, keywords, negatives, audiences …) plus the keywords
-	// this request would send: over it is **409** with nothing sent. IDEMPOTENT: a
-	// keyword the line item already targets as a live broad keyword (compared
-	// ignoring case and repeated whitespace) is ALREADY_PRESENT, reports that
-	// criterion's id, and is not sent again. One POST per remaining keyword, in
-	// order, paced and sent ONCE (never retried on a 429), each APPLIED (+
-	// criterion id), FAILED (NOT_SENT, REJECTED) or UNCONFIRMED. A per-line-item
-	// lock shared by every replica is held from the criteria read through the last
-	// POST, so two LFX adds to one line item never both pass the cap or both send
-	// the same keyword; after an UNCONFIRMED POST it is kept a further 15 seconds.
-	// OFF until TWITTER_KEYWORD_ADD_ENABLED is "true" (answered 400 like an
-	// unsupported platform), because no positive criterion has yet been added to a
-	// live line item. **400** for a malformed batch, an unsupported platform or
-	// the gate off. **409** as for the removal (unprovisioned, a different or
-	// unrecorded ad account, an unusable connection, a line item this service did
-	// not record or X no longer reports under this campaign, unreadable
-	// targeting), the 60-criterion cap, or another LFX add to the same line item
-	// still in progress after a short wait. **503** only when no keyword got a
-	// definite answer; its MESSAGE separates a DEFINITE failure (nothing was added
-	// — retry) from an UNCONFIRMED one (read the targeting again).
+	// both "true". GOOGLE ADS (G28, #926): send `keyword_entries` ({text,
+	// match_type, cpc_bid?}) instead of `keywords`, and `ad_group_id` naming an ad
+	// group the campaign row records (optional when it records exactly one;
+	// several without one is **409**; one it does not record is **400**). The
+	// campaign must be a live SEARCH campaign (otherwise **409**) and a cpc_bid
+	// needs Manual CPC bidding (otherwise **409**). The create path's keyword
+	// rules apply (1-80 characters, the negative add's characters, a
+	// case-insensitive repeat of text and match type dropped, the same keyword
+	// with two bids 400). The ad group's live keywords are read first: one already
+	// there with the same match type is ALREADY_PRESENT with its criterion_id and
+	// not sent. Each other keyword is its own adGroupCriteria:mutate, sent once,
+	// in order: APPLIED (+ criterion_id), FAILED REJECTED (the next keyword is
+	// still sent), or UNCONFIRMED, after which the rest are FAILED NOT_SENT.
+	// Results carry match_type and the response carries ad_group_id. OFF until
+	// GOOGLE_ADS_KEYWORD_ADD_ENABLED is "true". Any other platform is **400**. The
+	// rest of this description is X's. A MUTATION on a live paid campaign that can
+	// WIDEN delivery, guarded like the removal, all before X is mutated: the
+	// batch, the campaign's provisioning, its recorded ad account (a row that
+	// records none is refused, never assumed) and the account's match with the
+	// project's connection; then the line item is read and must report THIS
+	// campaign, and its targeting criteria are listed completely. It persists
+	// nothing, so it takes no If-Match. KEYWORDS follow the create-time rules:
+	// each is trimmed, must be 1-80 characters with no control character, and a
+	// case-insensitive repeat is dropped (first spelling kept); 1 to 20 distinct
+	// keywords per request (each is its own paced POST). THE LINE ITEM IS CAPPED
+	// AT 60 TARGETING CRITERIA, the per-create cap, counting every live criterion
+	// it already holds (locations, languages, keywords, negatives, audiences …)
+	// plus the keywords this request would send: over it is **409** with nothing
+	// sent. IDEMPOTENT: a keyword the line item already targets as a live broad
+	// keyword (compared ignoring case and repeated whitespace) is ALREADY_PRESENT,
+	// reports that criterion's id, and is not sent again. One POST per remaining
+	// keyword, in order, paced and sent ONCE (never retried on a 429), each
+	// APPLIED (+ criterion id), FAILED (NOT_SENT, REJECTED) or UNCONFIRMED. A
+	// per-line-item lock shared by every replica is held from the criteria read
+	// through the last POST, so two LFX adds to one line item never both pass the
+	// cap or both send the same keyword; after an UNCONFIRMED POST it is kept a
+	// further 15 seconds. OFF until TWITTER_KEYWORD_ADD_ENABLED is "true"
+	// (answered 400 like an unsupported platform), because no positive criterion
+	// has yet been added to a live line item. **400** for a malformed batch, an
+	// unsupported platform or the gate off. **409** as for the removal
+	// (unprovisioned, a different or unrecorded ad account, an unusable
+	// connection, a line item this service did not record or X no longer reports
+	// under this campaign, unreadable targeting), the 60-criterion cap, or another
+	// LFX add to the same line item still in progress after a short wait. **503**
+	// only when no keyword got a definite answer; its MESSAGE separates a DEFINITE
+	// failure (nothing was added — retry) from an UNCONFIRMED one (read the
+	// targeting again).
 	AddKeywordTargeting(context.Context, *AddKeywordTargetingPayload) (res *KeywordTargetingAdditions, err error)
 	// Read the AD SETS of a Meta campaign live (LFXV2-2665): each ad set's name,
 	// configured and effective status, bid strategy and own budget, with its
@@ -1604,9 +1619,16 @@ type AddKeywordTargetingPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
-	// The keywords to add (broad keywords on X): 1-80 characters each after
-	// trimming, no control character.
+	// X and Reddit: the keywords to add (broad keywords on X): 1-80 characters
+	// each after trimming, no control character. Required there; refused on Google
+	// Ads, which takes keyword_entries.
 	Keywords []string
+	// Google Ads only (G28): the keywords to add, each with its match type and
+	// optional CPC bid. Required there; refused on X and Reddit.
+	KeywordEntries []*KeywordAdditionInput
+	// Google Ads only (G28): the ad group to add to, one this service created for
+	// the campaign. Optional when the campaign records exactly one ad group.
+	AdGroupID *string
 }
 
 // AddNegativeKeywordsPayload is the payload type of the
@@ -4114,6 +4136,19 @@ type KeywordActions struct {
 	AppliedCount int
 }
 
+type KeywordAdditionInput struct {
+	// The keyword text. Letters, digits, spaces and & ' - . only (the negative
+	// add's rule); 1-80 characters after trimming, internal whitespace collapsed.
+	Text string
+	// Exact, Phrase or Broad.
+	MatchType string
+	// Optional: the keyword's own max CPC in whole units of the ad account's
+	// currency (the create path's googleAdsConfig.keywords[].cpcBid, #869): 0.01
+	// to 100000, 0 or absent for none (the ad group's bid applies). Only on a
+	// Manual CPC campaign; otherwise 409.
+	CpcBid *float64
+}
+
 // KeywordTargeting is the result type of the lfx-v2-campaign-service-briefs
 // service get-keyword-targeting method.
 type KeywordTargeting struct {
@@ -4154,6 +4189,9 @@ type KeywordTargetingAdditionResult struct {
 	// or REJECTED (the platform refused it). The platform's own text is never
 	// returned.
 	ErrorCode *string
+	// Google Ads only (G28): the keyword's match type, since one text may be added
+	// under two. Absent on X and Reddit.
+	MatchType *string
 }
 
 // KeywordTargetingAdditions is the result type of the
@@ -4161,10 +4199,15 @@ type KeywordTargetingAdditionResult struct {
 type KeywordTargetingAdditions struct {
 	// The campaign whose targeting was changed
 	CampaignID string
+	// Google Ads only (G28): the ad group the keywords were added to. Absent on X
+	// and Reddit.
+	AdGroupID *string
 	// Exactly one entry per DISTINCT requested keyword after normalization
-	// (trimmed; a case-insensitive repeat is dropped, first spelling kept), in
-	// request order. On X one POST per keyword sent, each with its own outcome; on
-	// Reddit one PATCH carries every new keyword, which share its outcome.
+	// (trimmed; a case-insensitive repeat is dropped, first spelling kept; on
+	// Google Ads per text and match type), in request order. On X one POST per
+	// keyword sent, each with its own outcome; on Reddit one PATCH carries every
+	// new keyword, which share its outcome; on Google Ads one mutate per keyword,
+	// each with its own outcome.
 	Results []*KeywordTargetingAdditionResult
 	// How many requested keywords the line item now targets: results whose outcome
 	// is APPLIED or ALREADY_PRESENT.

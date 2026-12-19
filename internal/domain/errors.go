@@ -739,6 +739,21 @@ var (
 	// why. Mapped to 409 with nothing changed.
 	ErrNoKeywordAdGroup = errors.New("the campaign has no keyword ad group")
 
+	// ErrKeywordAddNotSearch indicates a Google Ads positive keyword add (G28, #926) refused
+	// because the campaign is not a Search campaign: only Search ad groups serve on keywords this
+	// way. Decided from a READ before any write, so nothing was changed. Mapped to 409.
+	ErrKeywordAddNotSearch = errors.New("keywords can be added to a Google Ads Search campaign only")
+
+	// ErrKeywordAddBidNotManualCPC indicates a Google Ads keyword add (G28) carrying a CPC bid on
+	// a campaign whose bidding strategy is not Manual CPC: Google would store the bid and never
+	// use it (the create path refuses the same, #869). Nothing was changed. Mapped to 409.
+	ErrKeywordAddBidNotManualCPC = errors.New("a keyword CPC bid applies under Manual CPC bidding only")
+
+	// ErrKeywordAddAdGroupNotOwned indicates a Google Ads keyword add (G28) naming an ad group
+	// this service did not record creating for the campaign. Refused before Google is contacted;
+	// mapped to 400.
+	ErrKeywordAddAdGroupNotOwned = errors.New("the ad group is not one this service created for the campaign")
+
 	// ErrKeywordTargetingChanged indicates a Reddit removal whose revision no longer matches the
 	// ad group's targeting: someone changed it since the caller read it. Nothing was written;
 	// mapped to 409 — read the targeting again and decide afresh.

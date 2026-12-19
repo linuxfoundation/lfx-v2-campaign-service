@@ -889,6 +889,16 @@ app:
     GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the positive keyword add on a live Google Ads
+    # Search campaign (G28, #926): POST .../keyword-targeting/additions with
+    # keyword_entries creates keyword criteria (match type, optional Manual CPC
+    # bid) in an ad group this service created for the campaign, one mutate per
+    # keyword. An add WIDENS delivery on a live paid campaign and no live add
+    # has run yet. While off, the endpoint answers 400 for Google campaigns
+    # before Google is contacted. Any value other than "true" is treated as off.
+    GOOGLE_ADS_KEYWORD_ADD_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Display audience lists that name an
     # account-owned segment (#462): googleAdsConfig.audienceSegments on the
     # "display" channel, customAudiences and customAffinities, and (#475) the
