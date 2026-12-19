@@ -1533,6 +1533,44 @@ type UpdateCampaignTargetingResponseBody struct {
 	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 }
 
+// GetCampaignTargetingResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body.
+type GetCampaignTargetingResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The LinkedIn campaign id LinkedIn echoed.
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign row's version: send it as If-Match on update-campaign-targeting.
+	Version *int64 `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
+	// The location clause's urn:li:geo:<id> URNs, in LinkedIn's order:
+	// update-campaign-targeting's geo_targets.
+	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
+	// The facet LinkedIn matches the locations by: locations (recent or permanent
+	// location) or profileLocations (permanent location only).
+	LocationFacet *string `form:"location_facet,omitempty" json:"location_facet,omitempty" xml:"location_facet,omitempty"`
+	// The rest of the targeting: update-campaign-targeting's targeting.
+	Targeting *LinkedinTargetingReadResponseBody `form:"targeting,omitempty" json:"targeting,omitempty" xml:"targeting,omitempty"`
+	// The interface languages the targeting names (interfaceLocales values in
+	// include), e.g. urn:li:locale:en_US. Absent when no clause names one; an
+	// update then adds urn:li:locale:en_US.
+	InterfaceLocales []string `form:"interface_locales,omitempty" json:"interface_locales,omitempty" xml:"interface_locales,omitempty"`
+	// The campaign's locale as <language>_<COUNTRY> (every create sends en_US).
+	// Absent when LinkedIn does not report it.
+	CampaignLocale *string `form:"campaign_locale,omitempty" json:"campaign_locale,omitempty" xml:"campaign_locale,omitempty"`
+	// The staff employer exclusions the create recorded. Every update merges them
+	// into exclude.employers, so they are reported here and left out of
+	// targeting.exclude. Absent when the row records none (an update then answers
+	// 409).
+	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
+	// Whether update-campaign-targeting would accept geo_targets and targeting
+	// sent back unchanged with the returned version: the deployment gate, the row
+	// and campaign state, and the targeting rules all allow it.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// Why it would not, when editable is false.
+	NotEditableReason *string `form:"not_editable_reason,omitempty" json:"not_editable_reason,omitempty" xml:"not_editable_reason,omitempty"`
+}
+
 // UpdateCampaignScheduleResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
 // HTTP response body.
@@ -4392,6 +4430,89 @@ type UpdateCampaignTargetingUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignTargetingBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetCampaignTargetingBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignTargetingConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "Conflict" error.
+type GetCampaignTargetingConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignTargetingServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignTargetingServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignTargetingForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "Forbidden" error.
+type GetCampaignTargetingForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignTargetingInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetCampaignTargetingInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignTargetingNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "NotFound" error.
+type GetCampaignTargetingNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignTargetingPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignTargetingPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignTargetingUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetCampaignTargetingUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // UpdateCampaignScheduleBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -6960,6 +7081,19 @@ type EmailCopySectionResponseBody struct {
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Button destination URL (button sections only)
 	URL *string `form:"url,omitempty" json:"url,omitempty" xml:"url,omitempty"`
+}
+
+// LinkedinTargetingReadResponseBody is used to define fields on response body
+// types.
+type LinkedinTargetingReadResponseBody struct {
+	// ANDed clauses other than the location clause, in LinkedIn's order, each an
+	// object of ORed facets: {<facet>: [urn, ...]}. Includes any interfaceLocales
+	// clause, so sending it back keeps the interface language.
+	Include []map[string][]string `form:"include,omitempty" json:"include,omitempty" xml:"include,omitempty"`
+	// ORed exclusions: {<facet>: [urn, ...]}, without the staff employer
+	// exclusions listed in employer_exclusions. Absent when nothing else is
+	// excluded.
+	Exclude map[string][]string `form:"exclude,omitempty" json:"exclude,omitempty" xml:"exclude,omitempty"`
 }
 
 // KeywordActionResultResponseBody is used to define fields on response body
@@ -12029,6 +12163,134 @@ func NewUpdateCampaignTargetingUnauthorized(body *UpdateCampaignTargetingUnautho
 	return v
 }
 
+// NewGetCampaignTargetingLinkedinCampaignTargetingOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-targeting" endpoint
+// result from a HTTP "OK" response.
+func NewGetCampaignTargetingLinkedinCampaignTargetingOK(body *GetCampaignTargetingResponseBody, etag *string) *lfxv2campaignservicebriefs.LinkedinCampaignTargeting {
+	v := &lfxv2campaignservicebriefs.LinkedinCampaignTargeting{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Version:            *body.Version,
+		LocationFacet:      *body.LocationFacet,
+		CampaignLocale:     body.CampaignLocale,
+		Editable:           *body.Editable,
+		NotEditableReason:  body.NotEditableReason,
+	}
+	v.GeoTargets = make([]string, len(body.GeoTargets))
+	for i, val := range body.GeoTargets {
+		v.GeoTargets[i] = val
+	}
+	v.Targeting = unmarshalLinkedinTargetingReadResponseBodyToLfxv2campaignservicebriefsLinkedinTargetingRead(body.Targeting)
+	if body.InterfaceLocales != nil {
+		v.InterfaceLocales = make([]string, len(body.InterfaceLocales))
+		for i, val := range body.InterfaceLocales {
+			v.InterfaceLocales[i] = val
+		}
+	}
+	if body.EmployerExclusions != nil {
+		v.EmployerExclusions = make([]string, len(body.EmployerExclusions))
+		for i, val := range body.EmployerExclusions {
+			v.EmployerExclusions[i] = val
+		}
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewGetCampaignTargetingBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-campaign-targeting endpoint BadRequest error.
+func NewGetCampaignTargetingBadRequest(body *GetCampaignTargetingBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignTargetingConflict builds a lfx-v2-campaign-service-briefs
+// service get-campaign-targeting endpoint Conflict error.
+func NewGetCampaignTargetingConflict(body *GetCampaignTargetingConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignTargetingServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-targeting endpoint
+// ServiceUnavailable error.
+func NewGetCampaignTargetingServiceUnavailable(body *GetCampaignTargetingServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignTargetingForbidden builds a lfx-v2-campaign-service-briefs
+// service get-campaign-targeting endpoint Forbidden error.
+func NewGetCampaignTargetingForbidden(body *GetCampaignTargetingForbiddenResponseBody) *lfxv2campaignservicebriefs.ForbiddenError {
+	v := &lfxv2campaignservicebriefs.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignTargetingInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-targeting endpoint
+// InternalServerError error.
+func NewGetCampaignTargetingInternalServerError(body *GetCampaignTargetingInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignTargetingNotFound builds a lfx-v2-campaign-service-briefs
+// service get-campaign-targeting endpoint NotFound error.
+func NewGetCampaignTargetingNotFound(body *GetCampaignTargetingNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignTargetingPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-targeting endpoint
+// PayloadTooLarge error.
+func NewGetCampaignTargetingPayloadTooLarge(body *GetCampaignTargetingPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignTargetingUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-campaign-targeting endpoint Unauthorized error.
+func NewGetCampaignTargetingUnauthorized(body *GetCampaignTargetingUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewUpdateCampaignScheduleCampaignOK builds a
 // "lfx-v2-campaign-service-briefs" service "update-campaign-schedule" endpoint
 // result from a HTTP "OK" response.
@@ -16157,6 +16419,43 @@ func ValidateUpdateCampaignTargetingResponseBody(body *UpdateCampaignTargetingRe
 	return
 }
 
+// ValidateGetCampaignTargetingResponseBody runs the validations defined on
+// GetCampaignTargetingResponseBody
+func ValidateGetCampaignTargetingResponseBody(body *GetCampaignTargetingResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Version == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	}
+	if body.GeoTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
+	}
+	if body.LocationFacet == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("location_facet", "body"))
+	}
+	if body.Targeting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("targeting", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.LocationFacet != nil {
+		if !(*body.LocationFacet == "locations" || *body.LocationFacet == "profileLocations") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.location_facet", *body.LocationFacet, []any{"locations", "profileLocations"}))
+		}
+	}
+	if body.Targeting != nil {
+		if err2 := validateLinkedinTargetingReadResponseBody(body.Targeting, "body.targeting"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateUpdateCampaignScheduleResponseBody runs the validations defined on
 // UpdateCampaignScheduleResponseBody
 func ValidateUpdateCampaignScheduleResponseBody(body *UpdateCampaignScheduleResponseBody) (err error) {
@@ -19719,6 +20018,107 @@ func ValidateUpdateCampaignTargetingUnauthorizedResponseBody(body *UpdateCampaig
 	return
 }
 
+// ValidateGetCampaignTargetingBadRequestResponseBody runs the validations
+// defined on GetCampaignTargetingBadRequestResponseBody
+func ValidateGetCampaignTargetingBadRequestResponseBody(body *GetCampaignTargetingBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignTargetingConflictResponseBody runs the validations
+// defined on GetCampaignTargetingConflictResponseBody
+func ValidateGetCampaignTargetingConflictResponseBody(body *GetCampaignTargetingConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignTargetingServiceUnavailableResponseBody runs the
+// validations defined on GetCampaignTargetingServiceUnavailableResponseBody
+func ValidateGetCampaignTargetingServiceUnavailableResponseBody(body *GetCampaignTargetingServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignTargetingForbiddenResponseBody runs the validations
+// defined on GetCampaignTargetingForbiddenResponseBody
+func ValidateGetCampaignTargetingForbiddenResponseBody(body *GetCampaignTargetingForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignTargetingInternalServerErrorResponseBody runs the
+// validations defined on GetCampaignTargetingInternalServerErrorResponseBody
+func ValidateGetCampaignTargetingInternalServerErrorResponseBody(body *GetCampaignTargetingInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignTargetingNotFoundResponseBody runs the validations
+// defined on GetCampaignTargetingNotFoundResponseBody
+func ValidateGetCampaignTargetingNotFoundResponseBody(body *GetCampaignTargetingNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignTargetingPayloadTooLargeResponseBody runs the validations
+// defined on GetCampaignTargetingPayloadTooLargeResponseBody
+func ValidateGetCampaignTargetingPayloadTooLargeResponseBody(body *GetCampaignTargetingPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignTargetingUnauthorizedResponseBody runs the validations
+// defined on GetCampaignTargetingUnauthorizedResponseBody
+func ValidateGetCampaignTargetingUnauthorizedResponseBody(body *GetCampaignTargetingUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateUpdateCampaignScheduleBadRequestResponseBody runs the validations
 // defined on UpdateCampaignScheduleBadRequestResponseBody
 func ValidateUpdateCampaignScheduleBadRequestResponseBody(body *UpdateCampaignScheduleBadRequestResponseBody) (err error) {
@@ -23064,6 +23464,24 @@ func validateEmailCopySectionResponseBody(body *EmailCopySectionResponseBody, pa
 		if utf8.RuneCountInString(*body.URL) > 2000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".url", *body.URL, utf8.RuneCountInString(*body.URL), 2000, false))
 		}
+	}
+	return
+}
+
+// ValidateLinkedinTargetingReadResponseBody runs the validations defined on
+// linkedin-targeting-read
+func ValidateLinkedinTargetingReadResponseBody(body *LinkedinTargetingReadResponseBody) (err error) {
+	if body.Include == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("include", "body"))
+	}
+	return
+}
+
+// validateLinkedinTargetingReadResponseBody checks linkedin-targeting-read and
+// reports errors using the path supplied by its caller
+func validateLinkedinTargetingReadResponseBody(body *LinkedinTargetingReadResponseBody, path string) (err error) {
+	if body.Include == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("include", path))
 	}
 	return
 }

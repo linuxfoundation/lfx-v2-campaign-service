@@ -7894,6 +7894,167 @@ paths:
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-targeting lfx-v2-campaign-service-briefs
+            description: 'READ a LinkedIn campaign''s CURRENT audience targeting from LinkedIn (#851), in update-campaign-targeting''s request shape, so an editor opens on what LinkedIn serves and sends it back with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked), checked before the row is loaded. LinkedIn only: a campaign on any other platform is refused with 400. The location clause becomes geo_targets and location_facet; every other include clause, in LinkedIn''s order, becomes targeting.include (an interfaceLocales clause included, and its values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff employer_exclusions the row recorded, which every update merges back. `editable` says whether the update would accept the result sent back unchanged; when false, not_editable_reason says why (the update''s deployment gate off, the row provisioning or needing reconciliation, adopted, no recorded employer exclusions or an unknown recorded location facet, LinkedIn omitting the account or status or reporting the campaign terminal, an upstream location facet other than the one an update would send, or a facet or combination the update''s rules refuse). **409** when the campaign is not provisioned, does not record its ad account, belongs to another ad account than the connection, the connection has no ad account selected or is not usable, or LinkedIn reports a targetingCriteria shape the update cannot represent (not the and/or nesting, no location clause or more than one, a location facet beside another facet). **404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read.'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-targeting
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                  required: true
+                  schema:
+                    type: string
+                    description: Canonical LFX project slug (NOT a UUID) that scopes the resource
+                    example: cncf
+                    pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+                    maxLength: 35
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 45e72242-80fa-435b-8fd6-77fb3948276b
+                    format: uuid
+                  example: 45e72242-80fa-435b-8fd6-77fb3948276b
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: b85dc9ac-8775-4966-82e8-0f979dc0615a
+                    format: uuid
+                  example: b85dc9ac-8775-4966-82e8-0f979dc0615a
+            responses:
+                "200":
+                    description: OK response.
+                    headers:
+                        ETag:
+                            description: ETag header value (mirrors version)
+                            schema:
+                                type: string
+                                description: ETag header value (mirrors version)
+                                example: Tempore est perspiciatis sapiente dolorem qui.
+                            example: Tempore est perspiciatis sapiente dolorem qui.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkedinCampaignTargeting'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                campaign_locale: en_US
+                                editable: false
+                                employer_exclusions:
+                                    - urn:li:organization:208777
+                                geo_targets:
+                                    - urn:li:geo:103644278
+                                interface_locales:
+                                    - urn:li:locale:en_US
+                                location_facet: locations
+                                not_editable_reason: Voluptas iusto recusandae vero iste.
+                                platform_campaign_id: "777"
+                                targeting:
+                                    exclude:
+                                        seniorities:
+                                            - urn:li:seniority:1
+                                    include:
+                                        - groups:
+                                            - urn:li:group:3990648
+                                          skills:
+                                            - urn:li:skill:17
+                                        - jobFunctions:
+                                            - urn:li:function:8
+                                version: 3
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller lacks the global_marketing_ops role'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
         patch:
             tags:
                 - lfx-v2-campaign-service-briefs
@@ -33950,6 +34111,100 @@ components:
             required:
                 - urn
                 - name
+        LinkedinCampaignTargeting:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: Campaign UUID
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_locale:
+                    type: string
+                    description: The campaign's locale as <language>_<COUNTRY> (every create sends en_US). Absent when LinkedIn does not report it.
+                    example: en_US
+                editable:
+                    type: boolean
+                    description: 'Whether update-campaign-targeting would accept geo_targets and targeting sent back unchanged with the returned version: the deployment gate, the row and campaign state, and the targeting rules all allow it.'
+                    example: false
+                employer_exclusions:
+                    type: array
+                    items:
+                        type: string
+                        example: Aut rerum error id et.
+                    description: The staff employer exclusions the create recorded. Every update merges them into exclude.employers, so they are reported here and left out of targeting.exclude. Absent when the row records none (an update then answers 409).
+                    example:
+                        - urn:li:organization:208777
+                geo_targets:
+                    type: array
+                    items:
+                        type: string
+                        example: Rem esse ad ex aut.
+                    description: 'The location clause''s urn:li:geo:<id> URNs, in LinkedIn''s order: update-campaign-targeting''s geo_targets.'
+                    example:
+                        - urn:li:geo:103644278
+                interface_locales:
+                    type: array
+                    items:
+                        type: string
+                        example: At qui nihil id inventore provident.
+                    description: The interface languages the targeting names (interfaceLocales values in include), e.g. urn:li:locale:en_US. Absent when no clause names one; an update then adds urn:li:locale:en_US.
+                    example:
+                        - urn:li:locale:en_US
+                location_facet:
+                    type: string
+                    description: 'The facet LinkedIn matches the locations by: locations (recent or permanent location) or profileLocations (permanent location only).'
+                    example: locations
+                    enum:
+                        - locations
+                        - profileLocations
+                not_editable_reason:
+                    type: string
+                    description: Why it would not, when editable is false.
+                    example: Voluptas iusto recusandae vero iste.
+                platform_campaign_id:
+                    type: string
+                    description: The LinkedIn campaign id LinkedIn echoed.
+                    example: "777"
+                targeting:
+                    $ref: '#/components/schemas/LinkedinTargetingRead'
+                version:
+                    type: integer
+                    description: 'The campaign row''s version: send it as If-Match on update-campaign-targeting.'
+                    example: 3
+                    format: int64
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_locale: en_US
+                editable: false
+                employer_exclusions:
+                    - urn:li:organization:208777
+                geo_targets:
+                    - urn:li:geo:103644278
+                interface_locales:
+                    - urn:li:locale:en_US
+                location_facet: locations
+                not_editable_reason: Voluptas iusto recusandae vero iste.
+                platform_campaign_id: "777"
+                targeting:
+                    exclude:
+                        seniorities:
+                            - urn:li:seniority:1
+                    include:
+                        - groups:
+                            - urn:li:group:3990648
+                          skills:
+                            - urn:li:skill:17
+                        - jobFunctions:
+                            - urn:li:function:8
+                version: 3
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - version
+                - geo_targets
+                - location_facet
+                - targeting
+                - editable
         LinkedinCreativeReview:
             type: object
             properties:
@@ -34213,6 +34468,79 @@ components:
             required:
                 - creative_id
                 - state
+        LinkedinTargetingRead:
+            type: object
+            properties:
+                exclude:
+                    type: object
+                    description: 'ORed exclusions: {<facet>: [urn, ...]}, without the staff employer exclusions listed in employer_exclusions. Absent when nothing else is excluded.'
+                    example:
+                        Expedita aut explicabo.:
+                            - Molestiae in iste sit quis.
+                            - Omnis placeat reiciendis earum perspiciatis.
+                            - Quae culpa.
+                    additionalProperties:
+                        type: array
+                        items:
+                            type: string
+                            example: Molestiae in iste sit quis.
+                        example:
+                            - Molestiae in iste sit quis.
+                            - Omnis placeat reiciendis earum perspiciatis.
+                            - Quae culpa.
+                include:
+                    type: array
+                    items:
+                        type: object
+                        example:
+                            Repudiandae facilis architecto quaerat natus ipsa.:
+                                - Sit aperiam.
+                                - Et dolorem.
+                                - Iste id aperiam enim.
+                                - Quidem dolorum dolor sit voluptate delectus.
+                        additionalProperties:
+                            type: array
+                            items:
+                                type: string
+                                example: Sit aperiam.
+                            example:
+                                - Sit aperiam.
+                                - Et dolorem.
+                                - Iste id aperiam enim.
+                                - Quidem dolorum dolor sit voluptate delectus.
+                    description: 'ANDed clauses other than the location clause, in LinkedIn''s order, each an object of ORed facets: {<facet>: [urn, ...]}. Includes any interfaceLocales clause, so sending it back keeps the interface language.'
+                    example:
+                        - Repudiandae facilis architecto quaerat natus ipsa.:
+                            - Sit aperiam.
+                            - Et dolorem.
+                            - Iste id aperiam enim.
+                            - Quidem dolorum dolor sit voluptate delectus.
+                        - Et et vitae aliquam est ea.:
+                            - Ea non tenetur possimus non porro.
+                            - Provident totam natus repellat iure consectetur voluptates.
+                            - Doloribus quia consequuntur hic veritatis qui.
+                        - Magnam voluptas est sint iure culpa.:
+                            - Reiciendis placeat tempore.
+                            - Dolorem et vel inventore vero.
+                            - Asperiores in.
+                            - Sapiente et.
+                        - Fuga inventore.:
+                            - Mollitia similique aut saepe et.
+                            - Adipisci alias eligendi vitae quis aut.
+                            - Cumque consequatur suscipit sint omnis.
+            example:
+                exclude:
+                    seniorities:
+                        - urn:li:seniority:1
+                include:
+                    - groups:
+                        - urn:li:group:3990648
+                      skills:
+                        - urn:li:skill:17
+                    - jobFunctions:
+                        - urn:li:function:8
+            required:
+                - include
         LinkedinTargetingUpdate:
             type: object
             properties:

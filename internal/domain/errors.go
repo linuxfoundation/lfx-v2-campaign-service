@@ -349,6 +349,15 @@ var (
 	// service-authored (caller values quoted through CallerValue) and is returned to the caller.
 	ErrTargetingRejected = errors.New("the requested targeting was rejected")
 
+	// ErrTargetingReadUnsupported indicates the campaign's platform has no targeting-read
+	// capability wired (#851). The platform is never contacted. Maps to 400. LinkedIn alone
+	// implements it.
+	ErrTargetingReadUnsupported = errors.New("targeting readback is not supported for this platform")
+
+	// ErrTargetingUnreadable indicates the platform reported the campaign's targeting in a shape
+	// the targeting update cannot represent (#851). Maps to 409: no retry improves it.
+	ErrTargetingUnreadable = errors.New("the campaign's targeting cannot be represented")
+
 	// ErrScheduleUnsupported indicates the campaign's platform has no schedule-write capability
 	// wired (no dispatcher, or the dispatcher is not a ScheduleWriter). The platform is never
 	// contacted. Maps to 400. LinkedIn alone implements it (#873).

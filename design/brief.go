@@ -3866,6 +3866,47 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 	})
 
+	Method("get-campaign-targeting", func() {
+		Description("READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851), in " +
+			"update-campaign-targeting's request shape, so an editor opens on what LinkedIn serves and sends it back " +
+			"with the returned version as If-Match. A pure read: LinkedIn is only read (one GET of the campaign) and " +
+			"nothing is written to the row. Requires global_marketing_ops on the project (403 otherwise, 503 when the " +
+			"role cannot be checked), checked before the row is loaded. LinkedIn only: a campaign on any other platform " +
+			"is refused with 400. The location clause becomes geo_targets and location_facet; every other include " +
+			"clause, in LinkedIn's order, becomes targeting.include (an interfaceLocales clause included, and its " +
+			"values listed in interface_locales); exclude.or becomes targeting.exclude, without the staff " +
+			"employer_exclusions the row recorded, which every update merges back. `editable` says whether the update " +
+			"would accept the result sent back unchanged; when false, not_editable_reason says why (the update's " +
+			"deployment gate off, the row provisioning or needing reconciliation, adopted, no recorded employer " +
+			"exclusions or an unknown recorded location facet, LinkedIn omitting the account or status or reporting " +
+			"the campaign terminal, an upstream location facet other than the one an update would send, or a facet " +
+			"or combination the update's rules refuse). " +
+			"**409** when the campaign is not provisioned, does not record its ad account, belongs to another ad " +
+			"account than the connection, the connection has no ad account selected or is not usable, or LinkedIn reports a targetingCriteria shape the update cannot represent " +
+			"(not the and/or nesting, no location clause or more than one, a location facet beside another facet). " +
+			"**404** when LinkedIn holds no campaign with the stored id, or the project has no connection for the " +
+			"channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. " +
+			"**503** when LinkedIn could not be read.")
+		Payload(func() {
+			bearerToken()
+			// Slug-only, like update-campaign-targeting: the global_marketing_ops check is keyed by it.
+			projectSlugAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			Required("project_id", "brief_id", "campaign_id")
+		})
+		Result(LinkedInCampaignTargeting)
+		commonBriefErrors()
+		Error("Forbidden", ForbiddenError, "The caller lacks the global_marketing_ops role")
+		HTTP(func() {
+			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting")
+			Header("bearer_token:Authorization")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("Forbidden", StatusForbidden)
+		})
+	})
+
 	Method("update-campaign-schedule", func() {
 		Description("Change a campaign's END DATE on its ad platform after create (#873, LinkedIn brief row L20), then " +
 			"record it on the row (end_date and the config snapshot's endDate). LinkedIn only: a campaign on any other " +

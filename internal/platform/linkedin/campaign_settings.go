@@ -122,6 +122,14 @@ type CampaignSettings struct {
 	// and LinkedIn Audience Network settings (#667); nil when not reported.
 	AudienceExpansionEnabled *bool
 	OffsiteDeliveryEnabled   *bool
+
+	// TargetingCriteria is the campaign's targetingCriteria exactly as LinkedIn returned it (#851),
+	// nil when not reported. ParseTargetingCriteria reads it.
+	TargetingCriteria json.RawMessage
+	// Locale is the campaign `locale` as "<language>_<COUNTRY>" (en_US), "" when not reported or
+	// not both parts are present. Create sends en_US; LinkedIn derives the interface language from
+	// it when no clause names interfaceLocales.
+	Locale string
 }
 
 // Terminal reports whether the campaign is in a status from which it can never serve again:
@@ -173,8 +181,13 @@ type campaignSettingsWire struct {
 		Start *int64 `json:"start"`
 		End   *int64 `json:"end"`
 	} `json:"runSchedule"`
-	AudienceExpansionEnabled *bool `json:"audienceExpansionEnabled"`
-	OffsiteDeliveryEnabled   *bool `json:"offsiteDeliveryEnabled"`
+	AudienceExpansionEnabled *bool           `json:"audienceExpansionEnabled"`
+	OffsiteDeliveryEnabled   *bool           `json:"offsiteDeliveryEnabled"`
+	TargetingCriteria        json.RawMessage `json:"targetingCriteria"`
+	Locale                   *struct {
+		Country  *string `json:"country"`
+		Language *string `json:"language"`
+	} `json:"locale"`
 }
 
 // decimalRE is the exact decimal shape an amount must have to be read: no sign, no exponent.
@@ -300,6 +313,12 @@ func (c *Client) GetCampaignSettings(ctx context.Context, campaignID string) (*C
 		CostType:                 wire.CostType,
 		AudienceExpansionEnabled: wire.AudienceExpansionEnabled,
 		OffsiteDeliveryEnabled:   wire.OffsiteDeliveryEnabled,
+	}
+	if tc := bytes.TrimSpace(wire.TargetingCriteria); len(tc) > 0 && string(tc) != "null" {
+		out.TargetingCriteria = append(json.RawMessage(nil), tc...)
+	}
+	if l := wire.Locale; l != nil && l.Language != nil && l.Country != nil && *l.Language != "" && *l.Country != "" {
+		out.Locale = *l.Language + "_" + *l.Country
 	}
 	if wire.Account != nil {
 		id, ok := urnTrailingID(*wire.Account, "sponsoredAccount")

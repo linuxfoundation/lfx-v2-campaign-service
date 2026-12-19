@@ -209,3 +209,130 @@ func targetingWriteError(ctx context.Context, p *briefs.UpdateCampaignTargetingP
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign targeting could not be changed on the ad platform; the campaign was not modified"}
 	}
 }
+
+// GetCampaignTargeting reads a LinkedIn campaign's CURRENT audience targeting from LinkedIn in
+// update-campaign-targeting's request shape, with the row's version for If-Match (#851). A pure
+// read: the platform is only read and the row is never written.
+//
+// MARKETING-OPS ONLY. The targeting names resources of the ad account (segments, the staff
+// exclusions), so the global_marketing_ops check runs on every call, before the row is loaded —
+// the check update-campaign-targeting applies to its segment facets, with the same 403/503.
+func (s *BriefService) GetCampaignTargeting(ctx context.Context, p *briefs.GetCampaignTargetingPayload) (*briefs.LinkedinCampaignTargeting, error) {
+	_, campaignRepo, _, orch, err := s.ready()
+	if err != nil {
+		return nil, err
+	}
+	const named = "campaign targeting readback"
+	unavailable := &briefs.ConnServiceUnavailableError{Code: "503",
+		Message: "could not verify the global_marketing_ops role that reading a campaign's targeting requires; retry"}
+	forbidden := &briefs.ForbiddenError{Code: "403",
+		Message: "reading a campaign's targeting requires the global_marketing_ops role on this project"}
+	if err := s.requireGlobalMarketingOps(ctx, p.ProjectID, named, unavailable, forbidden); err != nil {
+		return nil, err
+	}
+
+	existing, gerr := campaignRepo.GetCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID)
+	if gerr != nil {
+		return nil, mapBriefErr(gerr)
+	}
+	rb, rerr := orch.ReadCampaignTargeting(ctx, p.ProjectID, existing.Platform, existing)
+	if rerr != nil {
+		return nil, targetingReadError(ctx, p, existing, rerr)
+	}
+	return targetingReadbackResult(existing, rb), nil
+}
+
+// targetingReadbackResult renders the readback with the row's identity and version.
+func targetingReadbackResult(c *model.Campaign, rb *model.CampaignTargetingReadback) *briefs.LinkedinCampaignTargeting {
+	include := rb.Include
+	if include == nil {
+		include = []map[string][]string{}
+	}
+	geo := rb.GeoTargets
+	if geo == nil {
+		geo = []string{}
+	}
+	out := &briefs.LinkedinCampaignTargeting{
+		CampaignID:         c.ID,
+		PlatformCampaignID: rb.PlatformCampaignID,
+		Version:            c.Version,
+		Etag:               optStr(briefETag(c.Version)),
+		GeoTargets:         geo,
+		LocationFacet:      rb.LocationFacet,
+		Targeting:          &briefs.LinkedinTargetingRead{Include: include, Exclude: rb.Exclude},
+		InterfaceLocales:   rb.InterfaceLocales,
+		EmployerExclusions: rb.EmployerExclusions,
+		Editable:           rb.Editable,
+	}
+	if rb.CampaignLocale != "" {
+		out.CampaignLocale = optStr(rb.CampaignLocale)
+	}
+	// The row check update-campaign-targeting makes before anything else: a campaign still
+	// provisioning or needing reconciliation is refused 409 there, so it is not editable here.
+	if !model.CampaignStatusToggleable(c.Status) && c.Status != model.CampaignStatusCreatedDegraded {
+		out.Editable = false
+		out.NotEditableReason = optStr("this campaign is still provisioning or needs reconciliation; resolve its status before changing its targeting")
+	} else if !rb.Editable {
+		out.NotEditableReason = optStr(rb.NotEditableReason)
+	}
+	return out
+}
+
+// targetingReadError maps a ReadCampaignTargeting failure to the API error, logging each, with
+// GetCampaignSettings' arms and order (see there for why each sits where it does).
+func targetingReadError(ctx context.Context, p *briefs.GetCampaignTargetingPayload, existing *model.Campaign, rerr error) error {
+	const failed = "the campaign targeting could not be read"
+	logArgs := []any{
+		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
+		"platform", existing.Platform,
+	}
+	switch {
+	case errors.Is(rerr, domain.ErrTargetingReadUnsupported):
+		return &briefs.BadRequestError{Code: "400", Message: "targeting readback is supported for LinkedIn campaigns only"}
+	case errors.Is(rerr, ErrCampaignNotProvisioned):
+		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet"}
+	case errors.Is(rerr, domain.ErrPlatformCampaignAbsent):
+		slog.WarnContext(ctx, "campaign targeting readback: the platform holds no such campaign", logArgs...)
+		return &briefs.NotFoundError{Code: "404", Message: "the platform holds no campaign with this id — it may have been deleted upstream"}
+	case errors.Is(rerr, domain.ErrTargetingUnreadable):
+		slog.WarnContext(ctx, "campaign targeting readback: the platform reports a targeting shape the update cannot represent",
+			append(logArgs, "error", safeErrSummary(rerr))...)
+		return &briefs.ConflictError{Code: "409", Message: "LinkedIn reports this campaign's targeting in a shape this service cannot represent — view or change it in LinkedIn Campaign Manager"}
+	case errors.Is(rerr, domain.ErrCampaignProvenanceUnknown):
+		slog.WarnContext(ctx, "campaign targeting readback blocked: campaign does not record which ad account it was created under",
+			append(logArgs, "error", safeErrSummary(rerr))...)
+		return &briefs.ConflictError{Code: "409", Message: "this campaign does not record which ad account it was created under, so its targeting cannot be read safely — it must be re-dispatched first"}
+	case errors.Is(rerr, domain.ErrCampaignUpstreamIdentityMismatch):
+		slog.WarnContext(ctx, "campaign targeting readback blocked: the platform's record of the campaign no longer matches the identity this service recorded",
+			append(logArgs, "error", safeErrSummary(rerr))...)
+		return &briefs.ConflictError{Code: "409", Message: "the platform's record of this campaign no longer matches what this service created, so its targeting cannot be read safely — re-dispatch the campaign"}
+	case errors.Is(rerr, ErrCampaignAccountMismatch):
+		slog.WarnContext(ctx, "campaign targeting readback blocked: campaign belongs to a different ad account than the current connection",
+			append(logArgs, "error", safeErrSummary(rerr))...)
+		return &briefs.ConflictError{Code: "409", Message: "the campaign belongs to a different ad account than this project's current connection — reconnect the original account to read its targeting"}
+	case errors.Is(rerr, domain.ErrSystemConnectionNotUsable):
+		slog.ErrorContext(ctx, "the LF system connection is not usable; campaign targeting readbacks are failing for every project without its own connection",
+			append(logArgs, "reason", unusableConnectionReason(rerr))...)
+		return &briefs.InternalServerError{Code: "500", Message: failed}
+	case errors.Is(rerr, domain.ErrSystemConnectionMissing):
+		slog.ErrorContext(ctx, "the LF system connection is not installed; campaign targeting readbacks are failing while force-system mode is on", logArgs...)
+		return &briefs.InternalServerError{Code: "500", Message: failed}
+	case errors.Is(rerr, domain.ErrNotFound):
+		slog.WarnContext(ctx, "campaign targeting readback blocked: no connection configured for this project and provider", logArgs...)
+		return &briefs.NotFoundError{Code: "404", Message: "this project has no connection for the campaign's channel; connect it before reading its targeting"}
+	case errors.Is(rerr, domain.ErrCredentialDecryptionFailed):
+		// NO error text: the chain ends in the Encryptor's own error.
+		slog.ErrorContext(ctx, "campaign targeting readback blocked: stored credentials could not be decrypted (key mismatch or corrupted row)",
+			"project_id", credentialOwnerProject(rerr, p.ProjectID), "requested_by_project_id", p.ProjectID,
+			"brief_id", p.BriefID, "campaign_id", p.CampaignID, "platform", existing.Platform)
+		return &briefs.InternalServerError{Code: "500", Message: failed}
+	case errors.Is(rerr, domain.ErrAccountNotSelected):
+		return &briefs.ConflictError{Code: "409", Message: "this project's ad-platform connection has no ad account selected — save an ad account id on the connection before reading a campaign's targeting"}
+	case errors.Is(rerr, domain.ErrConnectionNotUsable):
+		slog.WarnContext(ctx, "campaign targeting readback blocked: the project's connection is not usable",
+			append(logArgs, "reason", unusableConnectionReason(rerr))...)
+		return &briefs.ConflictError{Code: "409", Message: "this project's connection for the campaign's channel is not usable — reconnect it before reading its targeting"}
+	}
+	slog.WarnContext(ctx, "campaign targeting readback failed", append(logArgs, "error", safeErrSummary(rerr))...)
+	return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this campaign's targeting could not be read from LinkedIn"}
+}

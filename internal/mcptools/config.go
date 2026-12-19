@@ -150,6 +150,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.UpdateCampaignBudget(),
 			brHTTP.UpdateCampaignBid(),
 			brHTTP.UpdateCampaignTargeting(),
+			brHTTP.GetCampaignTargeting(),
 			brHTTP.UpdateCampaignSchedule(),
 			brHTTP.ApplyKeywordActions(),
 			brHTTP.AddNegativeKeywords(),

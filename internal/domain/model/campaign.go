@@ -95,6 +95,32 @@ type TargetingChange struct {
 	GeoTargets []string
 }
 
+// CampaignTargetingReadback is a campaign's CURRENT audience targeting as its ad platform reports
+// it, in the shape of a TargetingChange (#851): what the Optimize editor opens on and sends back to
+// update-campaign-targeting. An OBSERVATION, never persisted.
+type CampaignTargetingReadback struct {
+	PlatformCampaignID string
+	// GeoTargets and LocationFacet are the location clause: its URNs, and "locations" or
+	// "profileLocations".
+	GeoTargets    []string
+	LocationFacet string
+	// Include and Exclude are the remaining clauses, with the row's recorded employer exclusions
+	// removed from Exclude (an update merges them back; see EmployerExclusions).
+	Include []map[string][]string
+	Exclude map[string][]string
+	// InterfaceLocales are the interfaceLocales values named in Include; nil when none is.
+	InterfaceLocales []string
+	// CampaignLocale is the campaign's locale ("en_US"), "" when not reported.
+	CampaignLocale string
+	// EmployerExclusions are the staff exclusions the create recorded, which every targeting
+	// update merges into exclude.employers. nil when the row records none.
+	EmployerExclusions []string
+	// Editable reports whether update-campaign-targeting would accept this targeting sent back
+	// unchanged; when false, NotEditableReason is a service-authored sentence saying why.
+	Editable          bool
+	NotEditableReason string
+}
+
 // ScheduleChange is a request to change an existing campaign's END DATE on its ad platform: the
 // payload of the ScheduleWriter capability (#873). A REQUEST, never an observation. EndDate is a
 // YYYY-MM-DD calendar date; the campaign runs through the end of that day, UTC. The start is never

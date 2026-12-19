@@ -1643,6 +1643,18 @@ none in its runtime config, can use it) and sends one `PARTIAL_UPDATE` whose `$s
 `TargetingUpdateReason` returns the client-safe sentence for it and for `ErrTargetingInvalid`. Not
 probed live.
 
+## Targeting readback (`targeting_read.go`, #851)
+
+`GetCampaignSettings` keeps the campaign's raw `targetingCriteria` and its `locale` (`en_US`).
+`ParseTargetingCriteria` is `customTargetingCriteria`'s inverse: the one include clause whose only facet
+is `locations` or `profileLocations` becomes `GeoURNs` and `LocationFacet`, every other clause an
+`Include` entry in LinkedIn's order (facet URNs shortened to their key, empty lists and empty clauses
+dropped), `exclude.or` the `Exclude`; `interfaceLocales` values are listed apart. Facet names are not
+checked (an unknown one is left for `PrepareTargetingUpdate` to refuse); a shape it cannot represent is
+`ErrTargetingUnreadable`: not the and/or nesting, a key that is not a facet URN, non-string values, no
+location clause, two, or a location facet beside another. `WithoutEmployerExclusions` drops given
+employers (by id) from `exclude.employers`.
+
 ## End-date update (`schedule_update.go`, #873)
 
 `PrepareScheduleUpdate(current, endDate, now)` is pure and decides the lever's rules from the campaign

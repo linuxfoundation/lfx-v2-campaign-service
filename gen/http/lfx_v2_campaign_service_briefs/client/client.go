@@ -118,6 +118,10 @@ type Client struct {
 	// update-campaign-targeting endpoint.
 	UpdateCampaignTargetingDoer goahttp.Doer
 
+	// GetCampaignTargeting Doer is the HTTP client used to make requests to the
+	// get-campaign-targeting endpoint.
+	GetCampaignTargetingDoer goahttp.Doer
+
 	// UpdateCampaignSchedule Doer is the HTTP client used to make requests to the
 	// update-campaign-schedule endpoint.
 	UpdateCampaignScheduleDoer goahttp.Doer
@@ -271,6 +275,7 @@ func NewClient(
 		UpdateCampaignBudgetDoer:       doer,
 		UpdateCampaignBidDoer:          doer,
 		UpdateCampaignTargetingDoer:    doer,
+		GetCampaignTargetingDoer:       doer,
 		UpdateCampaignScheduleDoer:     doer,
 		ApplyKeywordActionsDoer:        doer,
 		AddNegativeKeywordsDoer:        doer,
@@ -901,6 +906,30 @@ func (c *Client) UpdateCampaignTargeting() goa.Endpoint {
 		resp, err := c.UpdateCampaignTargetingDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-campaign-targeting", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignTargeting returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-campaign-targeting server.
+func (c *Client) GetCampaignTargeting() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignTargetingRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignTargetingResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignTargetingRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignTargetingDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-targeting", err)
 		}
 		return decodeResponse(resp)
 	}

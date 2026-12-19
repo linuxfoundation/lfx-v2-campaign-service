@@ -134,6 +134,11 @@ func UpdateCampaignTargetingLfxV2CampaignServiceBriefsPath(projectID string, bri
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/targeting", projectID, briefID, campaignID)
 }
 
+// GetCampaignTargetingLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-targeting HTTP endpoint.
+func GetCampaignTargetingLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/targeting", projectID, briefID, campaignID)
+}
+
 // UpdateCampaignScheduleLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-campaign-schedule HTTP endpoint.
 func UpdateCampaignScheduleLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/schedule", projectID, briefID, campaignID)
