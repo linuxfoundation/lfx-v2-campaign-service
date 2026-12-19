@@ -1501,11 +1501,19 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	// otherwise-unbounded campaign without bounding it, so a campaign carrying only
 	// exclusions still serves wherever the account allows minus a few places, which is
 	// what this warning exists to say out loud.
-	if len(cfg.GeoTargets) == 0 && len(cfg.ProximityTargets) == 0 && result != nil && result.CampaignID != "" {
+	if !googleAdsHasPositiveGeo(cfg) && result != nil && result.CampaignID != "" {
 		slog.WarnContext(ctx, "google ads campaign created with NO geo targeting (it will serve wherever the ad account allows once enabled)",
 			"brief_id", brief.ID,
 			"channel", channel,
 		)
+	}
+	// On Display and Demand Gen the warning is also a step line the operator sees (#812),
+	// because ACTIVATE is refused there for the same reason (googleAdsGeoActivationGate).
+	if result != nil && result.CampaignID != "" {
+		if step := googleAdsNoGeoStep(channel, cfg); step != "" {
+			result.Steps = append(result.Steps, step)
+			result.Warnings = append(result.Warnings, step)
+		}
 	}
 
 	if cerr != nil {
@@ -3195,6 +3203,12 @@ func (d *GoogleAdsDispatcher) ListAccounts(ctx context.Context, projectID string
 // report false success, the exact lie ErrCampaignNotProvisioned exists to prevent. When the
 // gate passes, ACTIVATE cascades children-first (children activated before campaign) so a
 // campaign never reports ENABLED before its children do.
+//
+// Display and Demand Gen take one more ACTIVATE condition (#812): googleAdsGeoActivationGate
+// refuses, with ErrCampaignNoLocationTargeting beside ErrCampaignNotProvisioned, a campaign
+// whose row shows nothing bounding where it serves. The Result's record of bounding criteria
+// decides first; only a row without it falls back to its config snapshot, its age and its
+// recorded location criteria — googleAdsRecordedGeo states the order.
 func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, status string) error {
 	gaStatus, err := googleAdsRunStatus(status)
 	if err != nil {
@@ -3211,6 +3225,12 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 	assetGroupID, assetGroupLinks := googleAdsToggleAssetGroup(campaign)
 	if gaStatus == googleads.StatusEnabled {
 		if gErr := googleAdsActivationGate(campaign, targets, keywordsProvisioned, assetGroupID, assetGroupLinks); gErr != nil {
+			return gErr
+		}
+		// Display and Demand Gen with no location targeting would spend worldwide (#812).
+		// After the serving gate, so an unprovisioned or adopted row keeps the message that
+		// names its real problem.
+		if gErr := googleAdsGeoActivationGate(campaign); gErr != nil {
 			return gErr
 		}
 	}

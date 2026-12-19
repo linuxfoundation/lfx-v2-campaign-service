@@ -3116,6 +3116,23 @@ its own (`EMPTY_CONVERSION_GOALS`); both halves together pass `validateOnly` aga
 account (2026-11-03), as does the custom goal create. The campaign goals are read first
 (`biddableCampaignConversionGoals`) and each must belong to this account and campaign.
 
+**Display without a conversion action says whose goals it bids toward** (`display.go`, #813).
+With no action named, `applyCampaignConversionGoal` writes nothing and the campaign inherits the
+ad account's goals, which every foundation on a shared account shares. Display defaults to
+maximize conversions, so `displayAccountGoalsStep` adds a step-line warning whenever a Display
+strategy bids toward conversions (`biddingOptimizesConversions`) with no action. A warning, not a
+refusal: the self-serve event brief seeds maximize conversions for every campaign manager but only
+seeds a conversion action for marketing ops, so a refusal would fail every other Display create.
+
+**Display and Demand Gen record their bounding geo criteria apart** (`geo.go`, #812).
+`CampaignResult.GeoCriterionIDs` holds every location criterion, exclusions included, so on these
+two channels `positiveGeoIDs` also records `PositiveGeoCriterionIDs`: the included-location and
+proximity ids, picked by position (both geo create helpers send included, then excluded, then
+proximity, and get one id back per operation). A `*[]string`: nil is not recorded (an older row,
+another channel, a partial before the geo step, a failed geo step), empty is nothing bounding the
+campaign (no geo asked, or exclusions only). The dispatch activation gate reads it, and
+`resultBoundsGeo` drives the two channels' closing steps from it.
+
 **A pick that is exactly one account goal uses that goal, not a custom one**
 (`conversion_goal_standard.go`, #763). An account goal is a category and origin pair (PURCHASE /
 WEBSITE), and it bids toward that pair's ENABLED actions marked `primary_for_goal`. Before any

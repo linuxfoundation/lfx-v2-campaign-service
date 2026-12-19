@@ -7246,11 +7246,14 @@ type PlatformResultResponseBody struct {
 	// the email (HubSpot) channel, and only once the portal that created it is
 	// known.
 	HubspotURL *string `form:"hubspot_url,omitempty" json:"hubspot_url,omitempty" xml:"hubspot_url,omitempty"`
-	// Best-effort steps of a successful create that did not apply, in
-	// operator-readable sentences. For the email channel this reports a requested
-	// hero image that could not be added; the draft exists, and its banner needs
-	// checking in the HubSpot editor (it may have none, or still carry the
-	// template's).
+	// Warnings about a successful create, in operator-readable sentences. For the
+	// email channel this reports a requested hero image that could not be added;
+	// the draft exists, and its banner needs checking in the HubSpot editor (it
+	// may have none, or still carry the template's). For google-ads it reports a
+	// `display` or `demand-gen` campaign created with no location or proximity
+	// targeting (it cannot be resumed here, #812), and a `display` campaign
+	// bidding toward conversions with no conversion action, so it bids toward the
+	// shared ad account's own conversion goals (#813).
 	Warnings []string `form:"warnings,omitempty" json:"warnings,omitempty" xml:"warnings,omitempty"`
 	// Present only when this dispatch's claim was lost before its result was
 	// recorded: the identifiers of what it created upstream (ids, names, urns,
