@@ -112,6 +112,10 @@ func (a *resumeAccount) placedAd(t *testing.T, adGroupID, adID string) resumeFak
 	return resumeFakeAd{adGroupID: adGroupID, id: adID, typ: adTypeResponsiveDisplay, body: body}
 }
 
+// acceptReservation is a dispatch claim that takes any campaign id (#898): the claim side is
+// pinned in the orchestrator and repository tests, and here only whether the resume asks first.
+func acceptReservation(context.Context, string) error { return nil }
+
 // resumeInput is a Display input whose targeting reaches every criteria step the check counts:
 // a geo target, a placement exclusion and a campaign-level user-list exclusion on the campaign,
 // and an audience on the ad group.
@@ -122,6 +126,7 @@ func resumeInput(base string) CampaignInput {
 	in.ExcludedAudienceSegments = []string{"customers/1234567890/userLists/70"}
 	in.UserInterests = []string{"customers/1234567890/userInterests/44"}
 	in.DisplayResume = true
+	in.ReserveCampaignID = acceptReservation
 	return in
 }
 
@@ -489,6 +494,7 @@ func TestCreateDisplayCampaign_ResumeAddsOnlyTheMissingGroupsAd(t *testing.T) {
 	input := func(base string) CampaignInput {
 		in := twoDisplayGroupInput(base)
 		in.DisplayResume = true
+		in.ReserveCampaignID = acceptReservation
 		return in
 	}
 	acct := stuckAccount(t, input)
@@ -554,6 +560,7 @@ func TestCreateDisplayCampaign_ResumeStopsAtARefusedGroup(t *testing.T) {
 	input := func(base string) CampaignInput {
 		in := twoDisplayGroupInput(base)
 		in.DisplayResume = true
+		in.ReserveCampaignID = acceptReservation
 		return in
 	}
 	acct := stuckAccount(t, input)
@@ -765,6 +772,80 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 	}
 }
 
+// #898: once every check has passed, the resume reserves the found campaign on the dispatch's
+// claim, and does so before its first write, so a refused reservation costs nothing upstream.
+func TestCreateDisplayCampaign_ResumeReservesTheCampaignBeforeItsFirstWrite(t *testing.T) {
+	acct := stuckAccount(t, resumeInput)
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	in := resumeInput(base)
+	var reserved []string
+	var writesBefore []int
+	in.ReserveCampaignID = func(_ context.Context, id string) error {
+		reserved = append(reserved, id)
+		writesBefore = append(writesBefore, len(s.mutated()))
+		return nil
+	}
+	if _, err := c.CreateDisplayCampaign(context.Background(), in); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if !slices.Equal(reserved, []string{resumeCampaignID}) {
+		t.Errorf("reserved %q, want exactly the found campaign %s", reserved, resumeCampaignID)
+	}
+	if !slices.Equal(writesBefore, []int{0}) {
+		t.Errorf("writes sent before the reservation = %v, want none", writesBefore)
+	}
+	if got := strings.Join(s.mutated(), ","); got != "assets:mutate,adGroupAds:mutate" {
+		t.Errorf("mutates = %s, want the assets and the ad after the reservation", got)
+	}
+}
+
+// #898: a campaign the claim cannot take, one another brief has adopted above all, is refused
+// exactly as a failed check is: no write, campaign_name_taken and a step saying why. So is a
+// resume with no claim to reserve on.
+func TestCreateDisplayCampaign_ResumeRefusedWhenTheCampaignCannotBeReserved(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		reserve func(context.Context, string) error
+		why     string
+	}{
+		{name: "no claim", why: "no dispatch claim to reserve campaign " + resumeCampaignID + " on"},
+		{name: "adopted by another brief", reserve: func(context.Context, string) error {
+			return fmt.Errorf("reserve: %w", domain.ErrPlatformCampaignAlreadyBound)
+		}, why: "campaign " + resumeCampaignID + " is bound to another brief"},
+		{name: "claim holds another campaign", reserve: func(context.Context, string) error {
+			return fmt.Errorf("reserve: %w", domain.ErrDispatchClaimNotReservable)
+		}, why: "is not the campaign this dispatch's claim holds"},
+		{name: "database down", reserve: func(context.Context, string) error {
+			return errors.New("connection refused")
+		}, why: "could not be reserved on this dispatch's claim: connection refused"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			acct := stuckAccount(t, resumeInput)
+			s, c, base := newResumeServer(t, acct, displayImages(t))
+			in := resumeInput(base)
+			in.ReserveCampaignID = tc.reserve
+			res, err := c.CreateDisplayCampaign(context.Background(), in)
+			assertResumeRefused(t, res, err, s, tc.why)
+		})
+	}
+}
+
+// #898: a resume whose checks fail never reserves anything, so a campaign it would not write to
+// is never bound to the claim.
+func TestCreateDisplayCampaign_ResumeRefusedByACheckReservesNothing(t *testing.T) {
+	acct := stuckAccount(t, resumeInput)
+	acct.status = StatusEnabled
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	in := resumeInput(base)
+	called := false
+	in.ReserveCampaignID = func(context.Context, string) error { called = true; return nil }
+	res, err := c.CreateDisplayCampaign(context.Background(), in)
+	assertResumeRefused(t, res, err, s, "is not PAUSED")
+	if called {
+		t.Error("a resume refused by a check must not reserve the campaign")
+	}
+}
+
 // Off, the default, the create is refused exactly as before #839 and the account is not read
 // past the check that found the campaign.
 func TestCreateDisplayCampaign_ResumeOffKeepsTheRefusal(t *testing.T) {
@@ -785,6 +866,7 @@ func TestCreateDisplayCampaign_ResumeOffKeepsTheRefusal(t *testing.T) {
 func twoGroupResumeInput(base string) CampaignInput {
 	in := twoDisplayGroupInput(base)
 	in.DisplayResume = true
+	in.ReserveCampaignID = acceptReservation
 	return in
 }
 

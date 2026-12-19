@@ -433,6 +433,32 @@ func DispatchLabels(ctx context.Context) CampaignLabels {
 	return CampaignLabels{}
 }
 
+// CampaignReservation binds an upstream campaign id to the dispatch claim it is called for, under
+// the same one-live-row-per-upstream-campaign rule adoption uses (#898). A dispatcher that is about
+// to write to a campaign it FOUND rather than created calls it before the first write, so a
+// campaign another brief has adopted is refused before anything is sent. It returns
+// domain.ErrPlatformCampaignAlreadyBound when another live row binds the id, and
+// domain.ErrDispatchClaimNotReservable when the claim is gone or already holds another id.
+type CampaignReservation func(ctx context.Context, platformCampaignID string) error
+
+type dispatchReservationKey struct{}
+
+// WithDispatchCampaignReservation returns ctx carrying the reservation for one platform
+// dispatch's claim. The orchestrator sets it; only the Google Ads Display resume (#839, #898)
+// reads it today. A context value for the reason WithDispatchSlotVersion gives.
+func WithDispatchCampaignReservation(ctx context.Context, reserve CampaignReservation) context.Context {
+	return context.WithValue(ctx, dispatchReservationKey{}, reserve)
+}
+
+// DispatchCampaignReservation returns the reservation set by WithDispatchCampaignReservation, or
+// nil when none was set. A caller that needs one and finds nil must not write.
+func DispatchCampaignReservation(ctx context.Context) CampaignReservation {
+	if r, ok := ctx.Value(dispatchReservationKey{}).(CampaignReservation); ok {
+		return r
+	}
+	return nil
+}
+
 type Campaign struct {
 	ID        string
 	ProjectID string

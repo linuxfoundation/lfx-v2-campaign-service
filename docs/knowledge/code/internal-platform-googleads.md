@@ -3905,12 +3905,15 @@ warning naming the added ads, which the job result carries. From the first write
 contract holds: the partial carries the campaign id, so a refusal or an UNCONFIRMED ad keeps
 the claim as `campaign_created_setup_incomplete`. The GAQL shapes are unprobed, so a shape
 Google answers differently fails a check and falls back to the refusal. A create reaches this
-only while it holds the slot's claim at the same slot version: the failed create's row answers
-"reconciliation required" until that claim is cleared, and `abandon-campaign` (#774) numbers
-the retry past the version, whose identity label then differs. Nothing reserves the campaign id
-before the ad is added, so a campaign another brief has since adopted is only caught by the
-binding check when the result is recorded; a plain-retry path that reclaims the attempt and
-reserves the id first is a follow-up.
+only while it holds the slot's claim at the same slot version. Since #898 a plain retry does:
+the orchestrator reclaims the failed create's `pending` row once its job has finished (see the
+service package), so the retry keeps the slot version and identity label. `abandon-campaign`
+(#774) still numbers a later create past the version, which then does not reach the resume.
+Once every check has passed and before the first write, `reserveDisplayResume` calls
+`CampaignInput.ReserveCampaignID` (the orchestrator's `model.DispatchCampaignReservation`, set by
+the dispatcher only with the flag on) with the found campaign id: a campaign another brief has
+adopted, one other than the campaign a reclaimed row holds, a missing reservation or a failed
+one all return the refusal with a `Resume not attempted` step and nothing sent.
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)

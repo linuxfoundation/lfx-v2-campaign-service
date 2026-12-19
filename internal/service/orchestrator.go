@@ -258,6 +258,21 @@ type UpstreamPresenceChecker interface {
 	UpstreamGone(ctx context.Context, projectID string, c *model.Campaign) (bool, error)
 }
 
+// RetainedPartialResumer is an OPTIONAL dispatcher capability (#898): it says whether a plain
+// retry of this config may take over a RETAINED PARTIAL, the pending row a failed create left
+// with its upstream campaign id, and finish that campaign instead of answering "reconciliation
+// required". Only the Google Ads dispatcher implements it, and only for a Display create with
+// GOOGLE_ADS_DISPLAY_RESUME_ENABLED on (#839); everything else keeps today's answer. See
+// reclaimRetainedPartial for what the orchestrator does with a yes.
+//
+// A yes only lets the retry reach the dispatcher. The dispatcher must still prove upstream that
+// the campaign is the one it can finish, and must write only to the campaign the row holds:
+// the row's id is reserved on the claim already, so model.DispatchCampaignReservation refuses
+// any other id before a write.
+type RetainedPartialResumer interface {
+	ResumesRetainedPartial(config json.RawMessage, c *model.Campaign) bool
+}
+
 // StatusToggler is an OPTIONAL dispatcher capability: pause/resume an existing campaign on
 // the platform. Not every platform's dispatcher implements it (see the status-toggle roadmap
 // in the architecture doc), so the orchestrator type-asserts for it rather than adding it to
@@ -2338,6 +2353,15 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 		res.Error = "could not claim campaign dispatch"
 		return res
 	}
+	// A retained partial a dispatcher can finish (#898) is taken over at the same slot version,
+	// so the retry reaches the dispatcher holding the row's own claim. Anything else falls
+	// through to the answers below, exactly as before.
+	reclaimed := false
+	if !claimed {
+		if row := o.reclaimRetainedPartial(ctx, jobID, d, config, slotVersion, existing); row != nil {
+			claimed, existing, reclaimed = true, row, true
+		}
+	}
 	if !claimed {
 		// Another worker owns (or already completed) this pair.
 		if isReusableCampaign(existing) {
@@ -2397,6 +2421,13 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// blocked and can be retried. Once the upstream campaign exists, we do NOT
 	// release (the row is the record of the created campaign / recoverable orphan).
 	releaseClaim := func() {
+		if reclaimed {
+			// A reclaimed row is not a placeholder this job inserted: it is the record of a
+			// campaign that exists upstream, and it stays exactly as the failed attempt left it
+			// (only its job_id moved). Deleting it would free the slot and the binding for a
+			// duplicate create.
+			return
+		}
 		// Use a fresh bounded context, not the dispatch ctx: on shutdown/timeout the
 		// dispatch ctx is already cancelled, and reusing it would make the cleanup
 		// DELETE fail and leak the pending claim exactly when we most need to free it.
@@ -2418,7 +2449,29 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	// always composed from what the row stores (model.WithDispatchLabels), and an unlabelled
 	// row composes the legacy name byte for byte.
 	dispatchCtx := model.WithDispatchLabels(model.WithDispatchSlotVersion(callCtx, slotVersion), existing)
+	// The claim's reservation (#898): a dispatcher about to write to a campaign it FOUND binds the
+	// id to this claim first, under adoption's uniqueness rule, so a campaign another brief has
+	// adopted is refused before anything is sent. Only the Display resume calls it.
+	dispatchCtx = model.WithDispatchCampaignReservation(dispatchCtx, func(rctx context.Context, platformCampaignID string) error {
+		return o.campaigns.ReserveDispatchCampaign(rctx, brief.ProjectID, brief.ID, p, variant, slotVersion, jobID, platformCampaignID)
+	})
 	campaign, derr := d.Dispatch(dispatchCtx, brief, p, config)
+	if reclaimed && keepReclaimedRow(existing, campaign) {
+		// The retry failed without a result for the row's own campaign: nothing was added to it
+		// (or nothing this dispatch can vouch for). Recording that result would overwrite the
+		// row's upstream id and the failed attempt's detail, so the row is left as it was and
+		// the job says the campaign still needs attention.
+		slog.ErrorContext(ctx, "resume of a retained partial did not finish it; row left as it was",
+			"platform", p, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID, "error", derr)
+		res.CampaignID = existing.PlatformCampaignID
+		identifyRow(&res, existing)
+		if derr != nil {
+			res.Error = DispatchFailureMessage(p, derr, false)
+		} else {
+			res.Error = "a prior dispatch left an incomplete campaign upstream; reconciliation required"
+		}
+		return res
+	}
 	if derr != nil {
 		// A dispatch error usually does NOT prove the provider rejected the create —
 		// a timeout or dropped connection can leave a campaign created upstream — so
@@ -2755,6 +2808,46 @@ func (o *Orchestrator) dispatchPlatform(ctx context.Context, jobID string, brief
 	}
 	identifyRow(&res, row)
 	return res
+}
+
+// reclaimRetainedPartial takes over a retained partial for this job (#898) when the dispatcher
+// can finish it, and returns the reclaimed row; nil leaves the claim's answer unchanged.
+//
+// The row qualifies only as the abandon flow's does, plus what the dispatcher needs: it is the
+// slot version this dispatch claimed, still 'pending', holds an upstream campaign id, records the
+// job that claimed it, and that job has finished (ReclaimRetainedPartial checks this under the
+// row lock, with the job's status). A job still queued or running may be writing to the campaign
+// right now, so its row is never taken. The row keeps its upstream id, so the campaign stays
+// bound to this brief across the retry, and the dispatcher's reservation can only confirm it.
+func (o *Orchestrator) reclaimRetainedPartial(ctx context.Context, jobID string, d PlatformDispatcher, config json.RawMessage, slotVersion int, existing *model.Campaign) *model.Campaign {
+	resumer, ok := d.(RetainedPartialResumer)
+	if !ok || existing == nil || existing.JobID == nil || existing.PlatformCampaignID == "" ||
+		existing.Status != campaignStatusPending ||
+		model.NormalizeSlotVersion(existing.SlotVersion) != model.NormalizeSlotVersion(slotVersion) ||
+		!resumer.ResumesRetainedPartial(config, existing) {
+		return nil
+	}
+	row, err := o.campaigns.ReclaimRetainedPartial(ctx, existing, jobID)
+	if err != nil {
+		slog.ErrorContext(ctx, "could not reclaim a retained partial for a resume; answering as before",
+			"platform", existing.Platform, "job_id", jobID, "platform_campaign_id", existing.PlatformCampaignID, "error", err)
+		return nil
+	}
+	if row == nil {
+		return nil
+	}
+	slog.InfoContext(ctx, "reclaimed a retained partial to resume its create",
+		"platform", existing.Platform, "job_id", jobID, "prior_job_id", *existing.JobID,
+		"platform_campaign_id", existing.PlatformCampaignID, "slot_version", row.SlotVersion)
+	return row
+}
+
+// keepReclaimedRow reports whether a reclaimed row must be left as it was after the dispatch:
+// the dispatch returned nothing for the row's own campaign. A result naming that campaign
+// (an ad added, or a resume that stopped part way) is recorded on the row as any partial or
+// success is; one naming no campaign, or another one, is not.
+func keepReclaimedRow(row, campaign *model.Campaign) bool {
+	return campaign == nil || campaign.PlatformCampaignID != row.PlatformCampaignID
 }
 
 // retireIfGoneUpstream reports whether a COMPLETED campaign's upstream object has been deleted on

@@ -574,6 +574,12 @@ type CampaignInput struct {
 	// GOOGLE_ADS_DISPLAY_RESUME_ENABLED; off, the default, keeps the refusal. Read only on
 	// Display. See display_resume.go.
 	DisplayResume bool
+	// ReserveCampaignID binds the campaign the resume found to the dispatch's claim before its
+	// first write (#898), under the rule adoption uses, so a campaign another brief has adopted
+	// is refused before an ad is added to it. The dispatcher sets it from the orchestrator's
+	// model.DispatchCampaignReservation when DisplayResume is on; nil with DisplayResume on
+	// refuses the resume. Read only by the Display resume.
+	ReserveCampaignID func(ctx context.Context, campaignID string) error
 	// PerformanceMaxFinalURLExpansion opts a Performance Max campaign IN to final-URL
 	// expansion (#830). False, the default, keeps the opt-out every create has sent since
 	// v23 (assetAutomationOptedOut); see the constants at the top of pmax.go for why it is

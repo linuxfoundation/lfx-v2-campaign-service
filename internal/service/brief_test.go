@@ -863,6 +863,12 @@ func (r *campaignEditRepo) ClaimNewCampaignVersion(context.Context, string, stri
 func (r *campaignEditRepo) DeleteDispatchClaim(context.Context, string, model.Provider, string, int, string) error {
 	return nil
 }
+func (r *campaignEditRepo) ReclaimRetainedPartial(context.Context, *model.Campaign, string) (*model.Campaign, error) {
+	return nil, nil
+}
+func (r *campaignEditRepo) ReserveDispatchCampaign(context.Context, string, string, model.Provider, string, int, string, string) error {
+	return nil
+}
 func (r *campaignEditRepo) UpsertCampaign(_ context.Context, c *model.Campaign, _ domain.CampaignIndexPayloadFunc) (*model.Campaign, error) {
 	return c, nil
 }
