@@ -136,6 +136,11 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 	out := make([]CreativePerformanceRow, 0, len(rows))
 	seen := make(map[string]struct{}, len(rows))
 	for i, r := range rows {
+		if r.PivotValueCount != 1 {
+			// A single-pivot read names one creative per element; counters spread over several
+			// values cannot be attributed to any one of them.
+			return nil, untrusted("element %d names %d pivot values, want 1", i, r.PivotValueCount)
+		}
 		id, ok := strings.CutPrefix(r.PivotValue, creativeURNPrefix)
 		if !ok || !isPositiveLong(id) {
 			// The value is not echoed: it is upstream text.
@@ -147,11 +152,12 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 		}
 		seen[id] = struct{}{}
 		row := CreativePerformanceRow{
-			CreativeID:      id,
-			Impressions:     r.Impressions,
-			Clicks:          r.Clicks,
-			Spend:           r.Spend,
-			SpendUnmeasured: r.FetchFailed,
+			CreativeID:  id,
+			Impressions: r.Impressions,
+			Clicks:      r.Clicks,
+			Spend:       r.Spend,
+			// An explicit null is LinkedIn saying nothing about spend: unmeasured, never 0.
+			SpendUnmeasured: r.FetchFailed || r.CostNull,
 			Leads:           r.Leads,
 			LeadFormOpens:   r.LeadFormOpens,
 		}

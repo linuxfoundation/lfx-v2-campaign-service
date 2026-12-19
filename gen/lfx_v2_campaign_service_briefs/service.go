@@ -1506,7 +1506,7 @@ type Service interface {
 	// the channel. **500** when the LF system connection is missing or unusable or
 	// credentials cannot be decrypted. **503** when LinkedIn could not be read or
 	// its answer could not be trusted (a repeated key, an element naming no
-	// creative or one twice, a next page, or 15,000 elements).
+	// creative, more than one, or one twice, a next page, or 15,000 elements).
 	GetCampaignCreativePerformance(context.Context, *GetCampaignCreativePerformancePayload) (res *CampaignCreativePerformance, err error)
 }
 
@@ -3318,7 +3318,8 @@ type CreativePerformanceRow struct {
 	Ctr float64
 	// Spend over the window in the ad account's own currency (LinkedIn's
 	// costInLocalCurrency, named by `currency`), the account monitor's unit.
-	// ABSENT when LinkedIn's value would not parse: not measured, never 0.
+	// ABSENT when LinkedIn's value is an explicit null or would not parse: not
+	// measured, never 0 (an omitted value reads as 0, as on the account monitor).
 	Spend *float64
 	// LinkedIn's externalWebsiteConversions over the window. ABSENT when LinkedIn
 	// did not report it: not measured, never 0.

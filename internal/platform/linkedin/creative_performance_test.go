@@ -112,6 +112,7 @@ func TestCampaignCreativePerformance_RefusesUntrustedAnswers(t *testing.T) {
 		"non-numeric id":     `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:abc"],"impressions":1}]}`,
 		"malformed paging":   `{"elements":[],"paging":{"links":{"rel":"next"}}}`,
 		"element ceiling":    manyCreatives(creativePerformanceMaxElements),
+		"two pivot values":   `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1","urn:li:sponsoredCreative:2"],"impressions":1}]}`,
 		"duplicate creative": `{"elements":[{"pivotValues":["urn:li:sponsoredCreative:1"]},{"pivotValues":["urn:li:sponsoredCreative:1"]}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -168,4 +169,25 @@ func manyCreatives(n int) string {
 		parts[i] = fmt.Sprintf(`{"pivotValues":["urn:li:sponsoredCreative:%d"]}`, i+1)
 	}
 	return `{"elements":[` + strings.Join(parts, ",") + `]}`
+}
+
+// An explicit null spend is unmeasured, not a measured 0; an omitted one is the monitor's 0.
+func TestCampaignCreativePerformance_NullSpendIsUnmeasured(t *testing.T) {
+	srv, _ := creativePerfServer(t, http.StatusOK, `{"elements":[`+
+		`{"pivotValues":["urn:li:sponsoredCreative:1"],"impressions":5,"costInLocalCurrency":null},`+
+		`{"pivotValues":["urn:li:sponsoredCreative:2"],"impressions":4}]}`)
+	perf, err := creativePerfClient(srv.URL).CampaignCreativePerformance(context.Background(), "512345678", "777", 7)
+	if err != nil {
+		t.Fatalf("CampaignCreativePerformance: %v", err)
+	}
+	byID := map[string]CreativePerformanceRow{}
+	for _, c := range perf.Creatives {
+		byID[c.CreativeID] = c
+	}
+	if !byID["1"].SpendUnmeasured {
+		t.Errorf("creative 1 (null spend) = %+v, want unmeasured", byID["1"])
+	}
+	if byID["2"].SpendUnmeasured || byID["2"].Spend != 0 {
+		t.Errorf("creative 2 (omitted spend) = %+v, want a measured 0", byID["2"])
+	}
 }

@@ -8219,7 +8219,8 @@ type CreativePerformanceRowResponseBody struct {
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
 	// Spend over the window in the ad account's own currency (LinkedIn's
 	// costInLocalCurrency, named by `currency`), the account monitor's unit.
-	// ABSENT when LinkedIn's value would not parse: not measured, never 0.
+	// ABSENT when LinkedIn's value is an explicit null or would not parse: not
+	// measured, never 0 (an omitted value reads as 0, as on the account monitor).
 	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
 	// LinkedIn's externalWebsiteConversions over the window. ABSENT when LinkedIn
 	// did not report it: not measured, never 0.

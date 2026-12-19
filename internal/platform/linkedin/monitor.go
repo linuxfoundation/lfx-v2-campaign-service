@@ -588,6 +588,12 @@ func (c *Client) fetchAccountCampaignAnalyticsRaw(ctx context.Context, rawURL st
 // verbatim, and its metrics.
 type analyticsPivotRow struct {
 	PivotValue string
+	// PivotValueCount is how many values the element's pivotValues held; a single-pivot read
+	// expects exactly one.
+	PivotValueCount int
+	// CostNull records an explicit `"costInLocalCurrency":null`, which the monitor reads as no
+	// spend like an omitted one, and a caller that must tell them apart can refuse.
+	CostNull bool
 	monitorMetricsRow
 }
 
@@ -610,8 +616,9 @@ func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, e
 			// CostInLocalCurrency is spend in the ad account's own currency — the currency its
 			// budgets are in — not costInUsd, which would compare USD spend with a non-USD
 			// account's budgets.
-			CostInLocalCurrency *string `json:"costInLocalCurrency"`
-			Conversions         *int64  `json:"externalWebsiteConversions"`
+			// Raw, so an explicit null can be told from an omitted field (analyticsPivotRow.CostNull).
+			CostInLocalCurrency json.RawMessage `json:"costInLocalCurrency"`
+			Conversions         *int64          `json:"externalWebsiteConversions"`
 			// Leads / LeadFormOpens are lead gen form submissions and opens (#820), both typed
 			// `long` in the Ads Reporting schema and projected by name above.
 			Leads         *int64 `json:"oneClickLeads"`
@@ -634,8 +641,15 @@ func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, e
 			return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode %s: element has no pivotValues", label)}
 		}
 		row := monitorMetricsRow{Impressions: el.Impressions, Clicks: el.Clicks}
-		if el.CostInLocalCurrency != nil {
-			if micros, err := decimalCostToMicros(*el.CostInLocalCurrency); err == nil {
+		costNull := bytes.Equal(bytes.TrimSpace(el.CostInLocalCurrency), []byte("null"))
+		if len(el.CostInLocalCurrency) > 0 && !costNull {
+			// A value that is not a JSON string fails the whole read as malformed, as the typed
+			// *string field this replaced did.
+			var cost string
+			if err := json.Unmarshal(el.CostInLocalCurrency, &cost); err != nil {
+				return nil, &transportError{Method: "GET", Path: "adAnalytics", Err: fmt.Errorf("decode %s: malformed JSON (%d bytes)", label, len(body))}
+			}
+			if micros, err := decimalCostToMicros(cost); err == nil {
 				row.Spend = float64(micros) / 1_000_000
 			} else {
 				// A non-empty, unparseable costInLocalCurrency is an upstream-data failure, not a
@@ -651,7 +665,7 @@ func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, e
 		}
 		row.Leads = nonNegativeCount(el.Leads)
 		row.LeadFormOpens = nonNegativeCount(el.LeadFormOpens)
-		out = append(out, analyticsPivotRow{PivotValue: el.PivotValues[0], monitorMetricsRow: row})
+		out = append(out, analyticsPivotRow{PivotValue: el.PivotValues[0], PivotValueCount: len(el.PivotValues), CostNull: costNull, monitorMetricsRow: row})
 	}
 	return out, nil
 }
