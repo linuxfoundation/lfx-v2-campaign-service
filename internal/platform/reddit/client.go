@@ -2292,6 +2292,22 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, domain.PreflightRefusalf("%s", msg)
 	}
 
+	// Negative keywords (#901), before the tracker-domain read below, so a refused list sends no
+	// request and a failed read cannot hide the refusal. They exclude within keyword targeting, so
+	// they need keywords: without them there is no keyword ad group to carry them.
+	if len(in.NegativeKeywords) > 0 && len(in.Keywords) == 0 {
+		return nil, domain.PreflightRefusalf("negative keywords need keywords: reddit excludes keywords on the keyword ad group")
+	}
+	// With subreddits too, the create splits into a subreddit and a keyword ad group (#804), and
+	// exclusions are per ad group: the subreddit one would keep serving on the excluded terms. The
+	// after-create add refuses a split campaign for the same reason.
+	if len(in.NegativeKeywords) > 0 && len(NormalizeSubreddits(in.Subreddits)) > 0 {
+		return nil, domain.PreflightRefusalf("negative keywords cannot be set with subreddits: the subreddit ad group would keep serving on the excluded terms")
+	}
+	if n := len(in.NegativeKeywords); n > MaxExcludedKeywords {
+		return nil, domain.PreflightRefusalf("%d negative keywords exceed Reddit's %d", n, MaxExcludedKeywords)
+	}
+
 	// Third-party trackers (#861), before any mutating call: their shape, then the domains
 	// Reddit accepts (a read), so a tracker Reddit would refuse orphans nothing.
 	eventTrackers, err := ValidateEventTrackers(in.EventTrackers)
@@ -2472,20 +2488,6 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, domain.PreflightRefusalf("%s", err.Error())
 	}
 	excludedGeolocations := append(append([]string(nil), exclusions.Geolocations...), subCountryGeoIDs(excludedSubCountry)...)
-	// Negative keywords (#901) exclude within keyword targeting, so they need keywords: without
-	// them there is no keyword ad group to carry them.
-	if len(in.NegativeKeywords) > 0 && len(in.Keywords) == 0 {
-		return nil, domain.PreflightRefusalf("negative keywords need keywords: reddit excludes keywords on the keyword ad group")
-	}
-	// With subreddits too, the create splits into a subreddit and a keyword ad group (#804), and
-	// exclusions are per ad group: the subreddit one would keep serving on the excluded terms. The
-	// after-create add refuses a split campaign for the same reason.
-	if len(in.NegativeKeywords) > 0 && len(NormalizeSubreddits(in.Subreddits)) > 0 {
-		return nil, domain.PreflightRefusalf("negative keywords cannot be set with subreddits: the subreddit ad group would keep serving on the excluded terms")
-	}
-	if n := len(in.NegativeKeywords); n > MaxExcludedKeywords {
-		return nil, domain.PreflightRefusalf("%d negative keywords exceed Reddit's %d", n, MaxExcludedKeywords)
-	}
 	// Placements, platforms and expansion (#549 gap 7), refused before any mutating call with the
 	// rule set the dispatcher's PreflightCreate applies.
 	placement, err := NormalizePlacementTargeting(in.Placements, in.Platforms, in.ExpandTargeting)

@@ -62,17 +62,21 @@ func TestCreateCampaign_NegativeKeywordsRefusedBeforeAnyCall(t *testing.T) {
 		name       string
 		keywords   []string
 		subreddits []string
+		trackers   []EventTracker
 		neg        []string
 		want       string
 	}{
 		{name: "no keywords", neg: []string{"free"}, want: "negative keywords need keywords"},
 		{name: "with subreddits", keywords: []string{"kubernetes"}, subreddits: []string{"r/linux"}, neg: []string{"free"}, want: "cannot be set with subreddits"},
 		{name: "over the cap", keywords: []string{"kubernetes"}, neg: over, want: "exceed Reddit's 2000"},
+		// Valid trackers make the create read Reddit's tracker domains; the negatives are refused
+		// before that read, so it is never sent and cannot hide the refusal (PR #906 review).
+		{name: "with trackers", trackers: []EventTracker{{Type: "CLICK", URL: "https://ad.doubleclick.net/x"}}, neg: []string{"free"}, want: "negative keywords need keywords"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := &variantAPI{}
 			in := splitInput()
-			in.Keywords, in.Subreddits, in.NegativeKeywords = tc.keywords, tc.subreddits, tc.neg
+			in.Keywords, in.Subreddits, in.NegativeKeywords, in.EventTrackers = tc.keywords, tc.subreddits, tc.neg, tc.trackers
 			res, err := a.client(t).CreateCampaign(context.Background(), in)
 			var refusal *domain.PreflightRefusal
 			if res != nil || !errors.As(err, &refusal) || !strings.Contains(err.Error(), tc.want) {
