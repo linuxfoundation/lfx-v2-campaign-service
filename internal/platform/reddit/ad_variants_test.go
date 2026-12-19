@@ -43,6 +43,8 @@ type variantAPI struct {
 	failAdGroupBody string
 	// failAdGroupAlso refuses further ad group POSTs, by position, with a 400 of that body.
 	failAdGroupAlso map[int]string
+	// campaigns records each campaign POST body (#902).
+	campaigns []map[string]any
 }
 
 func (a *variantAPI) client(t *testing.T) *Client {
@@ -86,6 +88,7 @@ func (a *variantAPI) client(t *testing.T) *Client {
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": fmt.Sprintf("t3_p%d", len(a.posts))}})
 		case strings.HasSuffix(path, "/campaigns"):
+			a.campaigns = append(a.campaigns, env.Data)
 			if a.failCampaign {
 				http.Error(w, `{"error":"bad campaign"}`, http.StatusBadRequest)
 				return

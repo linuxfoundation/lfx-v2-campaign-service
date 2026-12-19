@@ -408,6 +408,22 @@ openssl rand -base64 32
   naming the field (either value) is refused with a 400 before any job
   exists. It is refused with any other objective too. Not role-gated. The
   chart sets it to `"false"`.
+- `REDDIT_ADGROUP_BUDGETS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.adGroupBudgets` (#902): campaign budget
+  optimization off, the campaign created with no budget and each ad group with
+  its own `goal_type` and `goal_value` (`{"communities": n, "keywords": n}` for
+  a create with subreddits and keywords, else `{"adGroup": n}`; `budgetUsd`
+  must be their total). Refused with `attributionWindow`, `schedule` or a
+  `targetCost`/`costCap` bidding. Only the exact value `true` enables it;
+  anything else fails closed, and a create naming the field is refused with a
+  400 before any job exists. Not role-gated. No live create has sent it yet.
+  The chart sets it to `"false"`.
+- `REDDIT_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `redditConfig.spendCap` (#902), sent as the campaign's `spend_cap` in
+  micro-units. The Reddit field name is unverified, so keep it off until a
+  paused live create confirms it. Only the exact value `true` enables it;
+  anything else fails closed, and a create naming the field is refused with a
+  400 before any job exists. Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_DISPLAY_URL_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `redditConfig.displayUrl` (#856), sent as the `display_url` of the
   post the service authors for the ad (image, video or carousel), which

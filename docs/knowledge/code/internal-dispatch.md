@@ -1783,8 +1783,10 @@ Order, all before the one PATCH:
 5. **The budget must be on the campaign.** `is_campaign_budget_optimization` false means spend is
    governed per AD GROUP; following Meta's precedent this service **refuses rather than choose an
    allocation** across ad groups (`ErrBudgetUnwritable`). An UNREPORTED flag is refused too, the
-   fail-closed reading Google applies to `explicitly_shared`. This service creates no such
-   campaign, so only one changed by hand in Reddit Ads Manager reaches it. With CBO on the number
+   fail-closed reading Google applies to `explicitly_shared`. Since #902 a create with
+   `redditConfig.adGroupBudgets` (behind `REDDIT_ADGROUP_BUDGETS_ENABLED`,
+   `reddit_adgroup_budgets.go`) makes such a campaign too, and this guard answers it with the same
+   409 by design: change it in Reddit Ads Manager. With CBO on the number
    of ad groups is irrelevant: none of them holds a budget.
 6. **Legible amount and matching pacing.** An unreadable `goal_value` (non-integer, fractional) is
    refused rather than read as "no budget". `LIFETIME_SPEND` ↔ `lifetime`, `DAILY_SPEND` ↔

@@ -1362,6 +1362,42 @@ objective but conversions before the first upstream call. The dispatcher reads
 is the synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
 Omitted keeps the default.
 
+## Per-ad-group budgets and the spend cap (`adgroup_budgets.go`, #902)
+
+`CampaignInput.AdGroupBudgets`, when non-nil, turns campaign budget optimization OFF. The campaign
+is sent `is_campaign_budget_optimization: false` and none of `goal_type`, `goal_value`,
+`bid_strategy`, `bid_type` or `view_through_conversion_type`; `buildAdGroupBody` gives each ad
+group `goal_type` (the create's pacing, `ResolveBudgetGoalType`) and `goal_value` in micro-units,
+picked by the ad group's split role (`adGroupBudgetPlan.forTargeting`): `Communities` and
+`Keywords` on a split create (#804, decided by `SplitsAdGroups`, the create's own rule), `AdGroup`
+otherwise. The communities/interests retry re-sends the same budget. `resolveAdGroupBudgets`
+applies the campaign budget's amount rules to each, refuses keys that do not match the ad groups
+the create makes, and requires `BudgetUSD` to equal their micro-unit total, so the row's budget
+stays the whole create's. `ValidateAdGroupBudgetFloors` holds each ad group to Reddit's $5 daily
+minimum (`ValidateBudgetFloor`) over the flight as sent, beside the campaign-level check.
+`CheckAdGroupBudgetsCompatible` refuses what Reddit documents only under CBO: an attribution
+window (#854), a schedule (#549 gap 13) and a campaign bid strategy (#880). A manual CPC bid is
+kept on the ad groups, and the bid lever already defers to the ad group when CBO is off and the
+campaign reports no strategy. All of it runs before the first upstream call.
+
+If Reddit refuses a split create's communities, the subreddit ad group is skipped as before and its
+budget is simply not spent; the keyword ad group keeps its own. The budget lever (`budget_update.go`
+via the dispatcher's `WriteBudget`) keeps refusing a CBO-off campaign with 409
+(`domain.ErrBudgetUnwritable`): it will not choose how to split an amount across ad groups. The
+settings readback reports the budget unknown for a CBO-off campaign, as before.
+
+`CampaignInput.SpendCap` (major units) is the campaign's `spend_cap` in micro-units, with CBO on
+or off. `SpendCapMicros`: above zero, at most `redditMaxBudgetUSD`, whole micro-units (refused,
+never rounded). The `Campaign created` step names the ad-group budgets and the cap.
+
+Not verified live: Reddit's reference could not be fetched and no repository source names a spend
+cap field, so `spend_cap` is an assumption. Also unconfirmed: that Reddit accepts `goal_type` and
+`goal_value` on an ad group of a CBO-off campaign, a CBO-off campaign with no `bid_strategy` and
+`bid_type`, `optimization_goal` still on such a campaign, and which attribution window Reddit
+applies when none is sent. The dispatcher keeps each behind its own flag,
+`REDDIT_ADGROUP_BUDGETS_ENABLED` and `REDDIT_SPEND_CAP_ENABLED`
+(`internal/dispatch/reddit_adgroup_budgets.go`).
+
 ## Display URL of the authored post (#856)
 
 `CampaignInput.DisplayURL` is the `display_url` that `createPromotedPost` sets on every content
