@@ -293,3 +293,8 @@ func StageEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, bri
 func GetCampaignCreativePerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/creative-performance", projectID, briefID, campaignID)
 }
+
+// GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-search-terms HTTP endpoint.
+func GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/search-terms", projectID, briefID, campaignID)
+}

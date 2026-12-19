@@ -4855,6 +4855,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	// The per-creative performance read (#917). Same reason: a helper call keeps its contract in
 	// its own file.
 	creativePerformanceMethod()
+
+	// The search terms read (#935). Same reason.
+	searchTermsMethod()
 })
 
 // ─── shared DSL helpers for briefs ───

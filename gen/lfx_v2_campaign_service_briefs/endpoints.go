@@ -73,6 +73,7 @@ type Endpoints struct {
 	ApproveEmailConfiguration      goa.Endpoint
 	StageEmailConfiguration        goa.Endpoint
 	GetCampaignCreativePerformance goa.Endpoint
+	GetCampaignSearchTerms         goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "lfx-v2-campaign-service-briefs"
@@ -138,6 +139,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ApproveEmailConfiguration:      NewApproveEmailConfigurationEndpoint(s, a.JWTAuth),
 		StageEmailConfiguration:        NewStageEmailConfigurationEndpoint(s, a.JWTAuth),
 		GetCampaignCreativePerformance: NewGetCampaignCreativePerformanceEndpoint(s, a.JWTAuth),
+		GetCampaignSearchTerms:         NewGetCampaignSearchTermsEndpoint(s, a.JWTAuth),
 	}
 }
 
@@ -201,6 +203,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApproveEmailConfiguration = m(e.ApproveEmailConfiguration)
 	e.StageEmailConfiguration = m(e.StageEmailConfiguration)
 	e.GetCampaignCreativePerformance = m(e.GetCampaignCreativePerformance)
+	e.GetCampaignSearchTerms = m(e.GetCampaignSearchTerms)
 }
 
 // NewCreateBriefEndpoint returns an endpoint function that calls the method
@@ -1523,5 +1526,29 @@ func NewGetCampaignCreativePerformanceEndpoint(s Service, authJWTFn security.Aut
 			return nil, err
 		}
 		return s.GetCampaignCreativePerformance(ctx, p)
+	}
+}
+
+// NewGetCampaignSearchTermsEndpoint returns an endpoint function that calls
+// the method "get-campaign-search-terms" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignSearchTermsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignSearchTermsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignSearchTerms(ctx, p)
 	}
 }

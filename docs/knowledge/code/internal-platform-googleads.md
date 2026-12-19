@@ -4686,6 +4686,15 @@ UTF-8, surrogate and duplicate-key guards. A strength outside `adStrengthValues`
 `UNKNOWN`, and a missing one stays nil. Blank suggestions are dropped and the list is capped at
 20.
 
+**Search terms (#935, `search_terms.go`).** `GetSearchTerms(ctx, campaignID, window)` runs the same
+campaign check as `GetAdStrength`, then one `search_term_view` search over the window
+(`segments.date BETWEEN`, not selected, so one row per ad group and term), ordered by impressions
+and capped at `maxSearchTermRows` (200) with a probe row. Every row passes `assertCampaignInScope`
+and `decodeGuardedRow`; a missing ad group or term, a repeated (ad group, term) or a negative metric
+fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
+`SearchTermAdded` / `SearchTermExcluded` derive the flags. See
+[Google Ads Search Terms Read](../architecture/search-terms-google.md).
+
 ## Flight-date update (`schedule_update.go`, #925)
 
 `UpdateCampaignSchedule` sends one `campaigns:mutate` updating `end_date_time` (mask `end_date_time`),
