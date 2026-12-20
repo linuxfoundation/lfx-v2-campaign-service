@@ -197,9 +197,12 @@ type bidPlan struct {
 	// currency; empty and zero otherwise. Recorded as automatic: Reddit sets every bid toward it.
 	redditBidStrategy string
 	redditBidValue    float64
+	// nonCPC marks a manual plan whose bid is not a cost per click (a Reddit CPM or CPV15 bid,
+	// #943): stamp records the strategy but no max_cpc_bid, which the bid lever would read as CPC.
+	nonCPC bool
 }
 
-// manual reports whether the plan creates a manual max-CPC campaign.
+// manual reports whether the plan creates a manual campaign: a max-CPC one unless nonCPC.
 func (p bidPlan) manual() bool { return p.strategy == model.BiddingManual }
 
 // stamp records the plan on the campaign row a dispatch returns: the strategy always, and the
@@ -214,7 +217,7 @@ func (p bidPlan) stamp(c *model.Campaign) {
 	}
 	s := p.strategy
 	c.BiddingStrategy = &s
-	if p.manual() {
+	if p.manual() && !p.nonCPC {
 		amount := p.amount
 		c.MaxCPCBid = &amount
 	}
