@@ -44,7 +44,7 @@ Two read-only GAQL searches under the customer the campaign recorded:
 The answer is refused (503) rather than reported in part when any row, the probe included, names
 another campaign (`assertCampaignInScope`; the customer is shared across foundations), has invalid
 UTF-8, an unpaired surrogate or a repeated key (`decodeGuardedRow`, shared with Ad Strength), lacks
-its ad group or term, repeats a term in the same ad group, or has an unreadable or negative metric.
+its term or a canonical ad group id, repeats a term in the same ad group, or has an unreadable or negative metric.
 
 ## Guards
 

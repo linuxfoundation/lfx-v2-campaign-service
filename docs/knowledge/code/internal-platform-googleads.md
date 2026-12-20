@@ -4690,7 +4690,7 @@ UTF-8, surrogate and duplicate-key guards. A strength outside `adStrengthValues`
 campaign check as `GetAdStrength`, then one `search_term_view` search over the window
 (`segments.date BETWEEN`, not selected, so one row per ad group and term), ordered by impressions
 and capped at `maxSearchTermRows` (200) with a probe row. Every row passes `assertCampaignInScope`
-and `decodeGuardedRow`; a missing ad group or term, a repeated (ad group, term) or a negative metric
+and `decodeGuardedRow`; a missing term, a non-canonical ad group id, a repeated (ad group, term) or a negative metric
 fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
 `SearchTermAdded` / `SearchTermExcluded` derive the flags. See
 [Google Ads Search Terms Read](../architecture/search-terms-google.md).

@@ -1549,8 +1549,8 @@ type Service interface {
 	// ENABLED or PAUSED campaign with this id. **500** when the LF system
 	// connection is missing or unusable or credentials cannot be decrypted.
 	// **503** when Google could not be read or its answer could not be trusted (a
-	// row for another campaign, a row missing its ad group or term, the same term
-	// twice in one ad group, or an unreadable or negative metric).
+	// row for another campaign, a row missing its term or a canonical ad group id,
+	// the same term twice in one ad group, or an unreadable or negative metric).
 	GetCampaignSearchTerms(context.Context, *GetCampaignSearchTermsPayload) (res *CampaignSearchTerms, err error)
 }
 

@@ -172,8 +172,13 @@ func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window m
 		if err := assertCampaignInScope(row.Campaign.ID, inScope, describe); err != nil {
 			return nil, err
 		}
-		if strings.TrimSpace(row.AdGroup.ID) == "" || strings.TrimSpace(row.SearchTermView.SearchTerm) == "" {
-			return nil, fmt.Errorf("google-ads search terms: row %d is missing its ad group or search term", i)
+		if strings.TrimSpace(row.SearchTermView.SearchTerm) == "" {
+			return nil, fmt.Errorf("google-ads search terms: row %d is missing its search term", i)
+		}
+		// The ad group id is published under the design's ^[1-9][0-9]{0,18}$, and a value outside
+		// it would make the generated client reject the whole 200. Checked raw, as campaign ids are.
+		if canonicalCampaignID(row.AdGroup.ID) == "" {
+			return nil, fmt.Errorf("google-ads search terms: row %d has no canonical ad group id", i)
 		}
 		// Without a date segment a search term view is one row per ad group and term, so a
 		// repeat means the rows are not what they seem; summing or dropping it would publish a

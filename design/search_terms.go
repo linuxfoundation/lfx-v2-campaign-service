@@ -68,7 +68,11 @@ var CampaignSearchTerms = Type("campaign-search-terms", func() {
 		Format(FormatDateTime)
 		Example("2026-12-19T10:00:00Z")
 	})
-	Attribute("terms", ArrayOf(SearchTermRow), "The campaign's search terms with activity in the window, by impressions descending; at most 200. Google does not report every query (it withholds low-volume ones), so these need not add up to the campaign's totals. Empty for a campaign type that has no search terms (Display, Demand Gen).")
+	Attribute("terms", ArrayOf(SearchTermRow), "The campaign's search terms with activity in the window, by impressions descending; at most 200. Google does not report every query (it withholds low-volume ones), so these need not add up to the campaign's totals. Empty for a campaign type that has no search terms (Display, Demand Gen).", func() {
+		// Explicit, because Goa's fabricated example repeats the row, and the same term twice in
+		// one ad group is a response this read refuses.
+		Example([]map[string]any{searchTermRowExample})
+	})
 	Attribute("truncated", Boolean, "True when the campaign had more than 200 search terms in the window; `terms` holds the 200 with the most impressions.", func() { Example(false) })
 	Required("campaign_id", "platform_campaign_id", "platform", "days", "window_start", "window_end", "read_at", "terms", "truncated")
 	Example(map[string]any{
@@ -96,7 +100,7 @@ func searchTermsMethod() {
 			"**404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** " +
 			"when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when " +
 			"Google could not be read or its answer could not be trusted (a row for another campaign, a row " +
-			"missing its ad group or term, the same term twice in one ad group, or an unreadable or negative metric).")
+			"missing its term or a canonical ad group id, the same term twice in one ad group, or an unreadable or negative metric).")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()

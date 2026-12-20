@@ -151,8 +151,11 @@ func TestGetSearchTerms_RefusesUntrustedRows(t *testing.T) {
 	}{
 		{"another campaign", []json.RawMessage{termRow("555", "11", "a", "NONE", 5), termRow("999", "11", "b", "NONE", 4)}, "outside the requested campaign scope"},
 		{"same term twice in one ad group", []json.RawMessage{termRow("555", "11", "a", "NONE", 5), termRow("555", "11", "a", "NONE", 4)}, "repeats a search term"},
-		{"no ad group", []json.RawMessage{termRow("555", "", "a", "NONE", 5)}, "missing its ad group or search term"},
-		{"blank term", []json.RawMessage{termRow("555", "11", " ", "NONE", 5)}, "missing its ad group or search term"},
+		{"no ad group", []json.RawMessage{termRow("555", "", "a", "NONE", 5)}, "no canonical ad group id"},
+		{"non-canonical ad group", []json.RawMessage{termRow("555", "007", "a", "NONE", 5)}, "no canonical ad group id"},
+		{"non-numeric ad group", []json.RawMessage{termRow("555", "abc", "a", "NONE", 5)}, "no canonical ad group id"},
+		{"blank term", []json.RawMessage{termRow("555", "11", " ", "NONE", 5)}, "missing its search term"},
+		{"negative conversions", []json.RawMessage{json.RawMessage(strings.Replace(string(termRow("555", "11", "a", "NONE", 5)), `"conversions":1.5`, `"conversions":-1`, 1))}, "conversions is not a usable count"},
 		{"negative metric", []json.RawMessage{termRow("555", "11", "a", "NONE", -1)}, "negative metric"},
 		{"duplicate key", []json.RawMessage{json.RawMessage(`{"campaign":{"id":"555"},"campaign":{"id":"555"}}`)}, "same JSON key twice"},
 	} {
