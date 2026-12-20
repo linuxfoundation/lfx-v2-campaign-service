@@ -3633,10 +3633,37 @@ func (c *Client) ConversionPixelID() string { return c.account.ConversionPixelID
 // with the card's image as media_url, its headline as caption, its UTM'd destination_url and the
 // post's call_to_action (carousel.go). REDDIT_CAROUSEL_ENABLED keeps it off until a probe.
 func (c *Client) createPromotedPost(ctx context.Context, accountID string, in CampaignInput, variantIndex int, headline, cta string, media promotedPostMedia) (string, error) {
+	return c.authorPromotedPost(ctx, accountID, promotedPostSpec{
+		Headline:       headline,
+		CallToAction:   cta,
+		DestinationURL: buildRedditUTMURL(in, variantIndex),
+		AllowComments:  in.AllowComments,
+		DisplayURL:     in.DisplayURL,
+		Media:          media,
+	})
+}
+
+// promotedPostSpec is everything one authored post carries. The create derives it from its
+// CampaignInput (createPromotedPost); the creative change of one ad (ad_creative.go, cs#945)
+// builds it from its own validated inputs, so both send the same body through authorPromotedPost.
+type promotedPostSpec struct {
+	Headline       string
+	CallToAction   string
+	DestinationURL string
+	AllowComments  bool
+	DisplayURL     string
+	Media          promotedPostMedia
+}
+
+// authorPromotedPost sends the POST /profiles/{accountID}/posts that createPromotedPost documents
+// and returns the new post's id. Never retried on 429 (requestNoThrottleRetry): a retry could
+// author a second post.
+func (c *Client) authorPromotedPost(ctx context.Context, accountID string, spec promotedPostSpec) (string, error) {
+	media, cta := spec.Media, spec.CallToAction
 	content := []map[string]any{{
 		"media_url":       media.MediaURL,
 		"call_to_action":  cta,
-		"destination_url": buildRedditUTMURL(in, variantIndex),
+		"destination_url": spec.DestinationURL,
 	}}
 	if media.Type == postTypeCarousel {
 		content = make([]map[string]any, len(media.Cards))
@@ -3650,15 +3677,15 @@ func (c *Client) createPromotedPost(ctx context.Context, accountID string, in Ca
 		}
 	}
 	// The display URL (#856) goes on every content item, next to its destination_url.
-	if displayURL := strings.TrimSpace(in.DisplayURL); displayURL != "" {
+	if displayURL := strings.TrimSpace(spec.DisplayURL); displayURL != "" {
 		for i := range content {
 			content[i]["display_url"] = displayURL
 		}
 	}
 	data := map[string]any{
 		"type":           media.Type,
-		"headline":       headline,
-		"allow_comments": in.AllowComments,
+		"headline":       spec.Headline,
+		"allow_comments": spec.AllowComments,
 		"content":        content,
 	}
 	if media.Type == postTypeVideo {

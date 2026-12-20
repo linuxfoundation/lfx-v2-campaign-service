@@ -2490,6 +2490,17 @@ var RedditEntityStatusChange = Type("reddit-entity-status-change", func() {
 	Required("campaign_id", "entity", "entity_id", "requested_status", "outcome", "deliberately_paused")
 })
 
+// RedditAdCreativeChange is the outcome of change-reddit-ad-creative (cs#945).
+var RedditAdCreativeChange = Type("reddit-ad-creative-change", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("ad_id", String, "The Reddit id of the ad whose creative was changed", func() { Example("2054937812345678999") })
+	Attribute("post_id", String, "The NEW promoted post this call authored, which the ad now shows.", func() { Example("t3_1abcdef") })
+	Attribute("previous_post_id", String, "The post the ad showed before, as the pre-write read observed it. That post is NOT deleted: it stays on the ad account's profile, attached to no ad. Absent when Reddit reported none.", func() { Example("t3_0fedcba") })
+	Attribute("click_url_changed", Boolean, "true when `click_url` was supplied and sent as the ad's new click URL; false when the ad kept its click URL (the new post then points at it).", func() { Example(false) })
+	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES only when the campaign row records the ad's post (a one-ad-per-variant create's `variantAds`), which is updated to the new post; otherwise it is UNCHANGED.")
+	Required("campaign_id", "ad_id", "post_id", "click_url_changed")
+})
+
 // RedditCampaignEntity is one ad group or ad a Reddit campaign's create recorded, as
 // list-reddit-campaign-entities reports it (cs#911). Never persisted.
 var RedditCampaignEntity = Type("reddit-campaign-entity", func() {
@@ -4815,6 +4826,48 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("change-reddit-ad-creative", func() {
+		Description("Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW promoted post exactly as the create authors one (an IMAGE post with this headline, call to action and image, from a stored image asset of this brief or an image URL) and point the ad at it with ONE PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The ad's previous post is not deleted: it stays on the ad account's profile, attached to no ad. " +
+			"Refused with 400 before anything else unless the deployment sets REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly \"true\" (off by default until a live change is verified on a paused test campaign). A MUTATION on a live paid campaign, guarded like toggle-reddit-ad-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"EVERY INPUT IS VALIDATED BEFORE ANY REQUEST, with the create path's rules (400, nothing sent): `headline` is required, at most 300 characters; `call_to_action` is one of Reddit's labels (default Learn More); exactly one of `image_url` (a public absolute http(s) URL with no embedded credentials) or `image_asset_id` (an image stored for THIS brief through upload-creative-asset, which needs the stored-asset path enabled); `click_url`, when given, is an absolute http(s) URL with a well-formed query and no embedded credentials, sent as given (no UTM parameters are added). " +
+			"The campaign must be in a toggleable state or 'created_degraded' (409 otherwise), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The ad must be one this service RECORDED for the campaign when it created it (the ads toggle-reddit-ad-status accepts); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection's is 409. The ad is then READ (GET /ads/{id}) and must be reported under the connection's ad account, THIS campaign and the ad group the campaign records it in (409 otherwise); an ad Reddit reports ARCHIVED or DELETED is 409. Without `click_url` the new post points at the ad's current click URL, and an ad that reports none usable is 400 — all before anything is written. " +
+			"Then the post is authored and the ad PATCHed: 200 when Reddit confirms the PATCH. A post Reddit definitely refused is 503 saying nothing was changed. A post whose creation is unconfirmed is 503 saying a post MAY exist and the ad was not changed. A PATCH Reddit refused after the post was authored is 503 naming the new post, which exists attached to no ad, and saying the ad STILL SHOWS its old post; a PATCH whose outcome is unknown is 503 naming the new post and saying the ad may show either — read the ad in Reddit Ads Manager before retrying — and the campaign's write lock is held for a cooldown. A retry after any of these authors another post. " +
+			"When the campaign row records the ad's post (`variantAds` of a one-ad-per-variant create), that record is updated to the new post and the ETag changes; if that write fails the answer is 409 (row changed or deleted concurrently) or 503, both stating that the creative WAS changed on Reddit. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but Reddit is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			// Interpolated into the Reddit path, so the Pattern is the transport's half of the
+			// path-injection guard reddit.ValidateEntityID repeats (TestRedditEntityIDPattern_MatchesPlatformValidator).
+			Attribute("ad_id", String, "The Reddit ad id: letters, digits and underscores, at most 64.", func() {
+				Pattern(`^[A-Za-z0-9_]+$`)
+				MaxLength(64)
+				Example("2054937812345678999")
+			})
+			ifMatchAttr()
+			Attribute("headline", String, "The new promoted post's headline: required, at most 300 characters.", func() { Example("KubeCon + CloudNativeCon Europe: register now") })
+			Attribute("call_to_action", String, "The post's call-to-action button label, one of Reddit's labels (case-insensitive, e.g. \"Learn More\", \"Sign Up\", \"Buy Tickets\"). Default Learn More.", func() { Example("Sign Up") })
+			Attribute("image_url", String, "The post's image as a public absolute http(s) URL Reddit fetches and re-hosts. Supply exactly one of image_url or image_asset_id.", func() { Example("https://events.example.org/banner.png") })
+			Attribute("image_asset_id", String, "The post's image as a creative asset stored for THIS brief (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived signed URL. Supply exactly one of image_url or image_asset_id.", func() { Example("0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11") })
+			Attribute("click_url", String, "Optional new destination: the new post's destination URL AND the ad's new click URL, sent as given. Omit to keep the ad's current click URL.", func() { Example("https://events.example.org/register?utm_source=reddit") })
+			Required("project_id", "brief_id", "campaign_id", "ad_id", "headline")
+		})
+		Result(RedditAdCreativeChange)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative")
 			Header("bearer_token:Authorization")
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })

@@ -245,6 +245,28 @@ type ToggleRedditAdStatusRequestBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// ChangeRedditAdCreativeRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP request body.
+type ChangeRedditAdCreativeRequestBody struct {
+	// The new promoted post's headline: required, at most 300 characters.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// The post's call-to-action button label, one of Reddit's labels
+	// (case-insensitive, e.g. "Learn More", "Sign Up", "Buy Tickets"). Default
+	// Learn More.
+	CallToAction *string `form:"call_to_action,omitempty" json:"call_to_action,omitempty" xml:"call_to_action,omitempty"`
+	// The post's image as a public absolute http(s) URL Reddit fetches and
+	// re-hosts. Supply exactly one of image_url or image_asset_id.
+	ImageURL *string `form:"image_url,omitempty" json:"image_url,omitempty" xml:"image_url,omitempty"`
+	// The post's image as a creative asset stored for THIS brief
+	// (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived
+	// signed URL. Supply exactly one of image_url or image_asset_id.
+	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
+	// Optional new destination: the new post's destination URL AND the ad's new
+	// click URL, sent as given. Omit to keep the ad's current click URL.
+	ClickURL *string `form:"click_url,omitempty" json:"click_url,omitempty" xml:"click_url,omitempty"`
+}
+
 // StartEmailWizardPlanRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "start-email-wizard-plan" endpoint
 // HTTP request body.
@@ -1977,6 +1999,25 @@ type ToggleRedditAdStatusResponseBody struct {
 	// leaves it PAUSED; false after a confirmed resume. It is this service's
 	// record, not Reddit's.
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
+}
+
+// ChangeRedditAdCreativeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body.
+type ChangeRedditAdCreativeResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The Reddit id of the ad whose creative was changed
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// The NEW promoted post this call authored, which the ad now shows.
+	PostID string `form:"post_id" json:"post_id" xml:"post_id"`
+	// The post the ad showed before, as the pre-write read observed it. That post
+	// is NOT deleted: it stays on the ad account's profile, attached to no ad.
+	// Absent when Reddit reported none.
+	PreviousPostID *string `form:"previous_post_id,omitempty" json:"previous_post_id,omitempty" xml:"previous_post_id,omitempty"`
+	// true when `click_url` was supplied and sent as the ad's new click URL; false
+	// when the ad kept its click URL (the new post then points at it).
+	ClickURLChanged bool `form:"click_url_changed" json:"click_url_changed" xml:"click_url_changed"`
 }
 
 // GetJobResponseBody is the type of the "lfx-v2-campaign-service-briefs"
@@ -5875,6 +5916,99 @@ type ToggleRedditAdStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ToggleRedditAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativeBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "BadRequest" error.
+type ChangeRedditAdCreativeBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativeConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "Conflict" error.
+type ChangeRedditAdCreativeConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ChangeRedditAdCreativeServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ChangeRedditAdCreativeServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativeInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ChangeRedditAdCreativeInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativeNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "NotFound" error.
+type ChangeRedditAdCreativeNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ChangeRedditAdCreativePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativePreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "PreconditionFailed" error.
+type ChangeRedditAdCreativePreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativePreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "PreconditionRequired" error.
+type ChangeRedditAdCreativePreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeRedditAdCreativeUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ChangeRedditAdCreativeUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -10740,6 +10874,20 @@ func NewToggleRedditAdStatusResponseBody(res *lfxv2campaignservicebriefs.RedditE
 	return body
 }
 
+// NewChangeRedditAdCreativeResponseBody builds the HTTP response body from the
+// result of the "change-reddit-ad-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativeResponseBody(res *lfxv2campaignservicebriefs.RedditAdCreativeChange) *ChangeRedditAdCreativeResponseBody {
+	body := &ChangeRedditAdCreativeResponseBody{
+		CampaignID:      res.CampaignID,
+		AdID:            res.AdID,
+		PostID:          res.PostID,
+		PreviousPostID:  res.PreviousPostID,
+		ClickURLChanged: res.ClickURLChanged,
+	}
+	return body
+}
+
 // NewGetJobResponseBody builds the HTTP response body from the result of the
 // "get-job" endpoint of the "lfx-v2-campaign-service-briefs" service.
 func NewGetJobResponseBody(res *lfxv2campaignservicebriefs.JobPollResponse) *GetJobResponseBody {
@@ -14903,6 +15051,106 @@ func NewToggleRedditAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebr
 	return body
 }
 
+// NewChangeRedditAdCreativeBadRequestResponseBody builds the HTTP response
+// body from the result of the "change-reddit-ad-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativeBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ChangeRedditAdCreativeBadRequestResponseBody {
+	body := &ChangeRedditAdCreativeBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativeConflictResponseBody builds the HTTP response body
+// from the result of the "change-reddit-ad-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativeConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ChangeRedditAdCreativeConflictResponseBody {
+	body := &ChangeRedditAdCreativeConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativeServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "change-reddit-ad-creative" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativeServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ChangeRedditAdCreativeServiceUnavailableResponseBody {
+	body := &ChangeRedditAdCreativeServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativeInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "change-reddit-ad-creative" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativeInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ChangeRedditAdCreativeInternalServerErrorResponseBody {
+	body := &ChangeRedditAdCreativeInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativeNotFoundResponseBody builds the HTTP response body
+// from the result of the "change-reddit-ad-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativeNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ChangeRedditAdCreativeNotFoundResponseBody {
+	body := &ChangeRedditAdCreativeNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativePayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "change-reddit-ad-creative" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativePayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ChangeRedditAdCreativePayloadTooLargeResponseBody {
+	body := &ChangeRedditAdCreativePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativePreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "change-reddit-ad-creative" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativePreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *ChangeRedditAdCreativePreconditionFailedResponseBody {
+	body := &ChangeRedditAdCreativePreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativePreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "change-reddit-ad-creative" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativePreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *ChangeRedditAdCreativePreconditionRequiredResponseBody {
+	body := &ChangeRedditAdCreativePreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeRedditAdCreativeUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "change-reddit-ad-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeRedditAdCreativeUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ChangeRedditAdCreativeUnauthorizedResponseBody {
+	body := &ChangeRedditAdCreativeUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewDeleteCampaignBadRequestResponseBody builds the HTTP response body from
 // the result of the "delete-campaign" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -17088,6 +17336,26 @@ func NewToggleRedditAdStatusPayload(body *ToggleRedditAdStatusRequestBody, proje
 	return v
 }
 
+// NewChangeRedditAdCreativePayload builds a lfx-v2-campaign-service-briefs
+// service change-reddit-ad-creative endpoint payload.
+func NewChangeRedditAdCreativePayload(body *ChangeRedditAdCreativeRequestBody, projectID string, briefID string, campaignID string, adID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload {
+	v := &lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload{
+		Headline:     *body.Headline,
+		CallToAction: body.CallToAction,
+		ImageURL:     body.ImageURL,
+		ImageAssetID: body.ImageAssetID,
+		ClickURL:     body.ClickURL,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
 // NewDeleteCampaignPayload builds a lfx-v2-campaign-service-briefs service
 // delete-campaign endpoint payload.
 func NewDeleteCampaignPayload(projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string, xSync bool) *lfxv2campaignservicebriefs.DeleteCampaignPayload {
@@ -17782,6 +18050,15 @@ func ValidateToggleRedditAdStatusRequestBody(body *ToggleRedditAdStatusRequestBo
 		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
 		}
+	}
+	return
+}
+
+// ValidateChangeRedditAdCreativeRequestBody runs the validations defined on
+// ChangeRedditAdCreativeRequestBody
+func ValidateChangeRedditAdCreativeRequestBody(body *ChangeRedditAdCreativeRequestBody) (err error) {
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
 	}
 	return
 }

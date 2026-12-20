@@ -9799,6 +9799,271 @@ func DecodeToggleRedditAdStatusResponse(decoder func(*http.Response) goahttp.Dec
 	}
 }
 
+// BuildChangeRedditAdCreativeRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "change-reddit-ad-creative" endpoint
+func (c *Client) BuildChangeRedditAdCreativeRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adID       string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", "*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adID = p.AdID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeChangeRedditAdCreativeRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs change-reddit-ad-creative server.
+func EncodeChangeRedditAdCreativeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", "*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewChangeRedditAdCreativeRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+		}
+		return nil
+	}
+}
+
+// DecodeChangeRedditAdCreativeResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs change-reddit-ad-creative
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeChangeRedditAdCreativeResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeChangeRedditAdCreativeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ChangeRedditAdCreativeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewChangeRedditAdCreativeRedditAdCreativeChangeOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ChangeRedditAdCreativeBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ChangeRedditAdCreativeConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ChangeRedditAdCreativeServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ChangeRedditAdCreativeInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ChangeRedditAdCreativeNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ChangeRedditAdCreativePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativePayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ChangeRedditAdCreativePreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativePreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativePreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ChangeRedditAdCreativePreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativePreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativePreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ChangeRedditAdCreativeUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildDeleteCampaignRequest instantiates a HTTP request object with method
 // and path set to call the "lfx-v2-campaign-service-briefs" service
 // "delete-campaign" endpoint

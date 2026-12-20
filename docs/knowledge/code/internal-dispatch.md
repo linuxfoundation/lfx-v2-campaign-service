@@ -6568,6 +6568,21 @@ reads each (PAUSED, ARCHIVED or DELETED may be held; ACTIVE is `ErrRedditHeldAdG
 anything else a plain error, 503; nothing written), and
 `ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.
 
+## Reddit ad creative change (`reddit_ad_creative.go`, cs#945)
+
+`RedditDispatcher.ChangeRedditAdCreative` implements `service.RedditAdCreativeChanger`: point ONE
+recorded ad at a new promoted post. In order, before any write: the ad id (`ErrRedditEntityInvalid`)
+and the creative (`reddit.ValidateAdCreative`, `ErrRedditAdCreativeInvalid` wrapping its
+`PreflightRefusal`) are checked; the ad must be one the row RECORDED (`redditRecordedParents`,
+`ErrRedditEntityNotRecorded`, zero requests); an `image_asset_id` passes
+`checkRedditCreativeAsset` (the stored-asset path on, a uuid, `checkRedditAsset` for this brief) and
+becomes `lateAssetURL`; provenance; then `GetAdStatus` with the toggle's account, campaign and
+ad-group checks, ARCHIVED/DELETED `ErrRedditEntityUnwritable`. `ChangeAdCreative` authors and
+PATCHes; every minted URL is scrubbed from its error. A `reddit.AdCreativeError` becomes a
+`model.RedditAdCreativeWriteError` (the new post's id, whether the PATCH is unconfirmed); a refusal
+of the ad's missing click URL is `ErrRedditAdCreativeInvalid`; anything else is a plain error with
+nothing changed.
+
 ## Reddit entity list (`reddit_entity_list.go`, cs#911)
 
 `RedditDispatcher.ListRedditCampaignEntities` implements `service.RedditEntityLister`. The stored

@@ -1,0 +1,12 @@
+# 2026-12-20 — Reddit: change one ad's creative after create (#945)
+
+**Update** — A new lever changes the creative of ONE recorded ad of a live Reddit campaign:
+`change-reddit-ad-creative` (`POST …/campaigns/{id}/reddit-ads/{ad_id}/creative`). Every input is
+validated first with the create path's rules (headline, call to action, one image source — a stored
+asset of the brief or an image URL — and an optional click URL). The ad is read with the status
+levers' account, campaign and ad-group checks, a new IMAGE post is authored exactly as the create
+authors one (`authorPromotedPost`), and one `PATCH /ads/{id} {post_id[, click_url]}` points the ad at
+it. A PATCH that fails after the post exists is a 503 naming the post and saying the ad still shows
+(or may show) its old one, never a success. On a one-ad-per-variant create the row's `variantAds`
+entry for the ad records the new post. Gated by the new `REDDIT_AD_CREATIVE_UPDATE_ENABLED`
+(default `"false"`) until a probe on a paused test campaign confirms the PATCH live.

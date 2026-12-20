@@ -427,6 +427,17 @@ app:
     REDDIT_ENTITY_STATUS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the creative lever of one Reddit ad (cs#945):
+    # POST .../campaigns/{id}/reddit-ads/{adId}/creative authors a new promoted
+    # post (headline and image, as the create authors one) and points ONE ad the
+    # create recorded at it with a PATCH {post_id[, click_url]}. Off, it answers
+    # 400 before anything is read or written. Set exactly "true" in lfx-v2-argocd
+    # once a probe on a paused test campaign (GET the ad, PATCH post_id, GET
+    # again) confirms Reddit applies it. Any value other than "true" is treated
+    # as off.
+    REDDIT_AD_CREATIVE_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.conversionEvent (#549): the
     # pixel event (SIGN_UP, LEAD, PURCHASE, ...) a conversions campaign
     # optimizes toward, sent as the campaign's and ad group's

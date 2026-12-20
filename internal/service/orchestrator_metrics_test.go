@@ -775,6 +775,14 @@ func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, str
 	return &model.RedditEntityStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// ChangeRedditAdCreative implements the Reddit ad creative lever (cs#945) for the same reason.
+func (d upstreamCapableDispatcher) ChangeRedditAdCreative(context.Context, string, model.Provider, *model.Campaign, string, model.RedditAdCreativeChange) (*model.RedditAdCreativeResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.RedditAdCreativeResult{}, nil
+}
+
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
 	return d.err
 }
@@ -1147,6 +1155,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListRedditEntities,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ListRedditCampaignEntities(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			// The Reddit ad creative lever (cs#945): authors a post and repoints a live ad.
+			name: "change reddit ad creative",
+			op:   opChangeRedditAdCreative,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
 				return err
 			},
 		},

@@ -178,6 +178,10 @@ type Client struct {
 	// toggle-reddit-ad-status endpoint.
 	ToggleRedditAdStatusDoer goahttp.Doer
 
+	// ChangeRedditAdCreative Doer is the HTTP client used to make requests to the
+	// change-reddit-ad-creative endpoint.
+	ChangeRedditAdCreativeDoer goahttp.Doer
+
 	// DeleteCampaign Doer is the HTTP client used to make requests to the
 	// delete-campaign endpoint.
 	DeleteCampaignDoer goahttp.Doer
@@ -314,6 +318,7 @@ func NewClient(
 		ListRedditCampaignEntitiesDoer:       doer,
 		ToggleRedditAdGroupStatusDoer:        doer,
 		ToggleRedditAdStatusDoer:             doer,
+		ChangeRedditAdCreativeDoer:           doer,
 		DeleteCampaignDoer:                   doer,
 		AbandonCampaignDoer:                  doer,
 		GetJobDoer:                           doer,
@@ -1298,6 +1303,30 @@ func (c *Client) ToggleRedditAdStatus() goa.Endpoint {
 		resp, err := c.ToggleRedditAdStatusDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-reddit-ad-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ChangeRedditAdCreative returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service change-reddit-ad-creative server.
+func (c *Client) ChangeRedditAdCreative() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeChangeRedditAdCreativeRequest(c.encoder)
+		decodeResponse = DecodeChangeRedditAdCreativeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildChangeRedditAdCreativeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ChangeRedditAdCreativeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
 		}
 		return decodeResponse(resp)
 	}

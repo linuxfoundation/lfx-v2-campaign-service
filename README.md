@@ -591,6 +591,18 @@ openssl rand -base64 32
   is contacted. A campaign
   resume honours an existing record whatever the flag says. The chart sets it
   to `"false"` (`app.environment.REDDIT_ENTITY_STATUS_ENABLED.value`).
+- `REDDIT_AD_CREATIVE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing the creative of ONE ad of a Reddit campaign
+  (cs#945): `POST .../campaigns/{campaign_id}/reddit-ads/{ad_id}/creative`
+  (`change-reddit-ad-creative`) authors a new promoted post (headline, call to
+  action and an image from a stored asset of the brief or an image URL, as the
+  create authors one) and points the ad at it with
+  `PATCH /ads/{id} {post_id[, click_url]}`, only on an ad the create recorded.
+  Every input is validated before any request. The old post is not deleted. Only
+  the exact value `true` enables it; otherwise it answers 400 before Reddit is
+  contacted. Unverified live: turn it on only after a probe on a paused test
+  campaign. The chart sets it to `"false"`
+  (`app.environment.REDDIT_AD_CREATIVE_UPDATE_ENABLED.value`).
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Reddit metrics read (#857): for a
   campaign this service created with the conversions objective, the report
