@@ -614,6 +614,14 @@ func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, stri
 	return &model.CampaignCreativePerformance{}, nil
 }
 
+// ReadConversionPerformance (#938).
+func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignConversionPerformance, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignConversionPerformance{}, nil
+}
+
 func (d upstreamCapableDispatcher) RemoveKeywordTargeting(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, removals []model.KeywordTargetingRemoval, _ string) ([]model.KeywordTargetingOutcome, error) {
 	if d.err != nil {
 		return nil, d.err
@@ -1038,6 +1046,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadCreativePerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignCreativePerformance(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read conversion performance",
+			op:   opReadConversionPerformance,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, 30)
 				return err
 			},
 		},
