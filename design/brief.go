@@ -215,7 +215,9 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
 		"at dispatch), and only for the traffic or leads objective; "+
-		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES); "+
+		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES; with "+
+		"adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
+		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
 		"LinkedIn whole cents; "+
 		"X at most the campaign's daily budget (X does not accept a line item bid above it). "+
 		"REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and "+
@@ -1108,7 +1110,7 @@ var Campaign = Type("campaign", func() {
 		Format(FormatDateTime)
 		Example("2026-11-02T18:04:05Z")
 	})
-	Attribute("bidding_strategy", String, "How the campaign was CREATED to bid, as its dispatch config asked (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft Advertising create carrying the legacy `microsoftConfig.cpcBid` with no `bidding` object is recorded as `manual` (that bid is a manual starting bid), so this does not always echo an explicit `bidding.strategy`: `automatic` (the default — the platform sets every bid) or `manual` (a manual max cost-per-click bid the update-campaign-bid endpoint can change). A record of the request, not an observation: an operator may switch the strategy in the ad platform afterwards. ABSENT when not recorded — a campaign created before this field existed, an adopted campaign, or a Google Ads or email campaign — never read as `automatic`.", func() {
+	Attribute("bidding_strategy", String, "How the campaign was CREATED to bid, as its dispatch config asked (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft Advertising create carrying the legacy `microsoftConfig.cpcBid` with no `bidding` object is recorded as `manual` (that bid is a manual starting bid), so this does not always echo an explicit `bidding.strategy`: `automatic` (the default — the platform sets every bid) or `manual` (a manual max cost-per-click bid the update-campaign-bid endpoint can change; a Reddit manual CPM or CPV15 bid, #943, is recorded `manual` with no max_cpc_bid and cannot be changed there). A record of the request, not an observation: an operator may switch the strategy in the ad platform afterwards. ABSENT when not recorded — a campaign created before this field existed, an adopted campaign, or a Google Ads or email campaign — never read as `automatic`.", func() {
 		Enum("automatic", "manual")
 		Example("manual")
 	})
