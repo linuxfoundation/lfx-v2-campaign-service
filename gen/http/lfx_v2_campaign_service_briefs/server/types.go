@@ -18060,6 +18060,27 @@ func ValidateChangeRedditAdCreativeRequestBody(body *ChangeRedditAdCreativeReque
 	if body.Headline == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
 	}
+	if body.Headline != nil {
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Headline) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 300, false))
+		}
+	}
+	if body.ImageURL != nil {
+		if utf8.RuneCountInString(*body.ImageURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.image_url", *body.ImageURL, utf8.RuneCountInString(*body.ImageURL), 2048, false))
+		}
+	}
+	if body.ImageAssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+	}
+	if body.ClickURL != nil {
+		if utf8.RuneCountInString(*body.ClickURL) > 2048 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.click_url", *body.ClickURL, utf8.RuneCountInString(*body.ClickURL), 2048, false))
+		}
+	}
 	return
 }
 

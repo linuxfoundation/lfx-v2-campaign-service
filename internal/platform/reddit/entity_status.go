@@ -48,7 +48,8 @@ func ValidateEntityID(id string) error {
 // (ACTIVE, PAUSED, ARCHIVED, DELETED or a value this package does not know), not effective_status.
 // Name is Reddit's name for the entity, trimmed, or empty when it reported none or one longer than
 // maxEntityNameLen (cs#911); only a caller that has proven the entity is the campaign's shows it.
-// PostID is an ad's post_id, trimmed (cs#945), empty on an ad group or when Reddit reported none.
+// PostID is an ad's post_id, trimmed (cs#945), empty on an ad group, when Reddit reported none, or
+// when it is not a well-formed id (letters, digits and underscores, at most maxEntityIDLen).
 // clickURL is an ad's click_url, trimmed: kept unexported because it may carry the caller's
 // secret-bearing query parameters, and read only by ChangeAdCreative.
 type EntityStatus struct {
@@ -131,7 +132,11 @@ func (c *Client) getEntityStatus(ctx context.Context, entity, id string) (*Entit
 	}
 	if entity == entityAds {
 		out.AdGroupID = strings.TrimSpace(wire.AdGroupID)
-		out.PostID = strings.TrimSpace(wire.PostID)
+		// The post id is echoed as previous_post_id and logged, so it must have the shape the new
+		// post's id is held to (ChangeAdCreative); any other value is dropped, never passed on.
+		if postID := strings.TrimSpace(wire.PostID); len(postID) <= maxEntityIDLen && accountIDRe.MatchString(postID) {
+			out.PostID = postID
+		}
 		out.clickURL = strings.TrimSpace(wire.ClickURL)
 	}
 	return out, nil

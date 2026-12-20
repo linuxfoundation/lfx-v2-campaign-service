@@ -181,16 +181,30 @@ func TestChangeRedditAdCreative(t *testing.T) {
 func TestChangeRedditAdCreative_StoredAsset(t *testing.T) {
 	stub := &redditCreativeStub{postStatus: 400, postBody: "echo"}
 	d := stub.dispatcher(t)
-	sizer := &fakeAssetSizer{sizes: map[[3]string]int64{{"proj", raBrief, raAsset}: 1024}}
+	const videoAsset = "77777777-8888-4999-aaaa-000000000000"
+	sizer := &fakeAssetSizer{
+		sizes: map[[3]string]int64{{"proj", raBrief, raAsset}: 1024, {"proj", raBrief, videoAsset}: 2048},
+		mimes: map[[3]string]string{{"proj", raBrief, videoAsset}: model.MimeTypeMP4},
+	}
 	d.SetCreativeAssetURLs(sizer, testAssetSigner(t))
 
-	_, err := d.ChangeRedditAdCreative(context.Background(), "proj", model.ProviderRedditAds, creativeRow(), "ad1",
-		model.RedditAdCreativeChange{Headline: "h", ImageAssetID: "66666666-7777-4888-9999-000000000000"})
-	if !errors.Is(err, domain.ErrRedditAdCreativeInvalid) || len(stub.requests()) != 0 {
-		t.Fatalf("an asset of no brief must be refused before any request: %v, %v", err, stub.requests())
+	// The refusals name the lever's own field, never the create's redditConfig.
+	for _, tc := range []struct{ asset, want string }{
+		{"66666666-7777-4888-9999-000000000000", "image_asset_id 66666666-7777-4888-9999-000000000000 does not exist for this brief"},
+		{videoAsset, "image_asset_id " + videoAsset + " is a video, not an image; image_asset_id accepts PNG or JPEG"},
+	} {
+		_, err := d.ChangeRedditAdCreative(context.Background(), "proj", model.ProviderRedditAds, creativeRow(), "ad1",
+			model.RedditAdCreativeChange{Headline: "h", ImageAssetID: tc.asset})
+		if !errors.Is(err, domain.ErrRedditAdCreativeInvalid) || len(stub.requests()) != 0 {
+			t.Fatalf("asset %s must be refused before any request: %v, %v", tc.asset, err, stub.requests())
+		}
+		var refusal *domain.PreflightRefusal
+		if !errors.As(err, &refusal) || refusal.OperatorMessage() != tc.want || strings.Contains(err.Error(), "redditConfig") {
+			t.Fatalf("asset %s: want refusal %q, got %v", tc.asset, tc.want, err)
+		}
 	}
 
-	_, err = d.ChangeRedditAdCreative(context.Background(), "proj", model.ProviderRedditAds, creativeRow(), "ad1",
+	_, err := d.ChangeRedditAdCreative(context.Background(), "proj", model.ProviderRedditAds, creativeRow(), "ad1",
 		model.RedditAdCreativeChange{Headline: "h", ImageAssetID: raAsset})
 	var we *model.RedditAdCreativeWriteError
 	if err == nil || errors.As(err, &we) {

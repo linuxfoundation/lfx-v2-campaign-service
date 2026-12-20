@@ -2746,6 +2746,28 @@ func BuildChangeRedditAdCreativePayload(lfxV2CampaignServiceBriefsChangeRedditAd
 		if err != nil {
 			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"call_to_action\": \"Sign Up\",\n      \"click_url\": \"https://events.example.org/register?utm_source=reddit\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11\",\n      \"image_url\": \"https://events.example.org/banner.png\"\n   }'")
 		}
+		if utf8.RuneCountInString(body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(body.Headline) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 300, false))
+		}
+		if body.ImageURL != nil {
+			if utf8.RuneCountInString(*body.ImageURL) > 2048 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.image_url", *body.ImageURL, utf8.RuneCountInString(*body.ImageURL), 2048, false))
+			}
+		}
+		if body.ImageAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+		}
+		if body.ClickURL != nil {
+			if utf8.RuneCountInString(*body.ClickURL) > 2048 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.click_url", *body.ClickURL, utf8.RuneCountInString(*body.ClickURL), 2048, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	var projectID string
 	{

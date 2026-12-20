@@ -137,7 +137,7 @@ func (d *RedditDispatcher) checkRedditCreativeAsset(ctx context.Context, brief *
 		return "", errors.Join(domain.ErrRedditAdCreativeInvalid, domain.PreflightRefusalf("%s %s is not a valid asset id", reddit.FieldCreativeImageAssetID, domain.CallerValue(raw)))
 	}
 	id := parsed.String()
-	if err := d.checkRedditAsset(ctx, brief, id); err != nil {
+	if err := d.checkRedditAssetField(ctx, brief, id, reddit.FieldCreativeImageAssetID); err != nil {
 		var refusal *domain.PreflightRefusal
 		if errors.As(err, &refusal) {
 			return "", errors.Join(domain.ErrRedditAdCreativeInvalid, err)

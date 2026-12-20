@@ -19,10 +19,12 @@ import (
 //
 // Reddit Ads API v3 marks an ad's post_id and click_url writable on PATCH /ads/{id}
 // (components_schema_ad_patch; the ad's type is immutable). An ad shows the post it points at, so
-// its creative is changed by AUTHORING A NEW promoted post exactly as the create authors one
-// (authorPromotedPost: headline, image, call to action, destination) and then pointing the ad at
-// it with ONE PATCH {post_id[, click_url]}. The old post is left as it is: it stays on the ad
-// account's profile, attached to no ad.
+// its creative is changed by AUTHORING A NEW promoted post through the create's authorPromotedPost
+// (headline, image, call to action, destination) and then pointing the ad at it with ONE PATCH
+// {post_id[, click_url]}. The new post is ALWAYS an IMAGE post with comments off and no display
+// URL, whatever the original create set (allowComments, displayUrl, a video or carousel post): those
+// are not carried over. The old post is left as it is: it stays on the ad account's profile,
+// attached to no ad.
 //
 // ORDER: every input is validated (ValidateAdCreative) before any request; the ad is read with the
 // levers' top-level GET /ads/{id} and its account check (GetAdStatus) before anything is written;
@@ -32,7 +34,8 @@ import (
 //
 // UNVERIFIED LIVE: the PATCH shape is built from the published schema. REDDIT_AD_CREATIVE_UPDATE_ENABLED
 // keeps the lever off until a probe on a paused test campaign (GET the ad, PATCH post_id, GET
-// again) confirms Reddit applies it.
+// again) confirms Reddit applies it. The probe must include a video- or carousel-post ad, to learn
+// whether Reddit lets such an ad point at an image post.
 // ---------------------------------------------------------------------------
 
 // Request field names an AdCreative refusal names.

@@ -1650,8 +1650,14 @@ IMAGE post through `authorPromotedPost` — the body `createPromotedPost` now bu
 {post_id[, click_url]}` through `requestCounted` (a failure after a retried 429 is UNCONFIRMED). A
 failure at or after the post is an `AdCreativeError`: `PostID` set when the post exists and the
 PATCH failed (`AdUnconfirmed` says whether it may have applied), or `PostUnconfirmed` when the post's
-own outcome is unknown (or its id is malformed). A definite post refusal is a plain error. The PATCH
-shape follows `components_schema_ad_patch` and is unverified live.
+own outcome is unknown (or its id is malformed). A definite post refusal is a plain error. The new
+post is always an IMAGE post with comments off and no display URL: the original create's
+`allowComments`, `displayUrl`, video or carousel are not carried over. The PATCH shape follows
+`components_schema_ad_patch` and is unverified live. The probe that `REDDIT_AD_CREATIVE_UPDATE_ENABLED`
+waits on (GET the ad, PATCH `post_id`, GET again on a paused test campaign) must include a video- or
+carousel-post ad, to learn whether Reddit lets such an ad point at an image post; if it refuses,
+`getEntityStatus` must decode the ad's post type and the lever refuse non-image ads before
+authoring.
 
 `EntityStatus` also carries Reddit's `name` (cs#911), trimmed, for `list-reddit-campaign-entities`;
 a name longer than `maxEntityNameLen` (512 bytes) is dropped rather than cut.

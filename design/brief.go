@@ -4836,7 +4836,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	})
 
 	Method("change-reddit-ad-creative", func() {
-		Description("Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW promoted post exactly as the create authors one (an IMAGE post with this headline, call to action and image, from a stored image asset of this brief or an image URL) and point the ad at it with ONE PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The ad's previous post is not deleted: it stays on the ad account's profile, attached to no ad. " +
+		Description("Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW promoted post the way the create authors an image post (always an IMAGE post, with this headline, call to action and image, from a stored image asset of this brief or an image URL; comments are off and no display URL is sent, whatever the original create set) and point the ad at it with ONE PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The ad's previous post is not deleted: it stays on the ad account's profile, attached to no ad. " +
 			"Refused with 400 before anything else unless the deployment sets REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly \"true\" (off by default until a live change is verified on a paused test campaign). A MUTATION on a live paid campaign, guarded like toggle-reddit-ad-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
 			"EVERY INPUT IS VALIDATED BEFORE ANY REQUEST, with the create path's rules (400, nothing sent): `headline` is required, at most 300 characters; `call_to_action` is one of Reddit's labels (default Learn More); exactly one of `image_url` (a public absolute http(s) URL with no embedded credentials) or `image_asset_id` (an image stored for THIS brief through upload-creative-asset, which needs the stored-asset path enabled); `click_url`, when given, is an absolute http(s) URL with a well-formed query and no embedded credentials, sent as given (no UTM parameters are added). " +
 			"The campaign must be in a toggleable state or 'created_degraded' (409 otherwise), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The ad must be one this service RECORDED for the campaign when it created it (the ads toggle-reddit-ad-status accepts); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection's is 409. The ad is then READ (GET /ads/{id}) and must be reported under the connection's ad account, THIS campaign and the ad group the campaign records it in (409 otherwise); an ad Reddit reports ARCHIVED or DELETED is 409. Without `click_url` the new post points at the ad's current click URL, and an ad that reports none usable is 400 — all before anything is written. " +
@@ -4855,11 +4855,26 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 				Example("2054937812345678999")
 			})
 			ifMatchAttr()
-			Attribute("headline", String, "The new promoted post's headline: required, at most 300 characters.", func() { Example("KubeCon + CloudNativeCon Europe: register now") })
+			// The bounds mirror reddit.ValidateAdCreative (maxRedditHeadlineRunes); Goa counts runes, and
+			// trimming stays a runtime rule.
+			Attribute("headline", String, "The new promoted post's headline: required, at most 300 characters.", func() {
+				MinLength(1)
+				MaxLength(300)
+				Example("KubeCon + CloudNativeCon Europe: register now")
+			})
 			Attribute("call_to_action", String, "The post's call-to-action button label, one of Reddit's labels (case-insensitive, e.g. \"Learn More\", \"Sign Up\", \"Buy Tickets\"). Default Learn More.", func() { Example("Sign Up") })
-			Attribute("image_url", String, "The post's image as a public absolute http(s) URL Reddit fetches and re-hosts. Supply exactly one of image_url or image_asset_id.", func() { Example("https://events.example.org/banner.png") })
-			Attribute("image_asset_id", String, "The post's image as a creative asset stored for THIS brief (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived signed URL. Supply exactly one of image_url or image_asset_id.", func() { Example("0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11") })
-			Attribute("click_url", String, "Optional new destination: the new post's destination URL AND the ad's new click URL, sent as given. Omit to keep the ad's current click URL.", func() { Example("https://events.example.org/register?utm_source=reddit") })
+			Attribute("image_url", String, "The post's image as a public absolute http(s) URL Reddit fetches and re-hosts. Supply exactly one of image_url or image_asset_id.", func() {
+				MaxLength(2048)
+				Example("https://events.example.org/banner.png")
+			})
+			Attribute("image_asset_id", String, "The post's image as a creative asset stored for THIS brief (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived signed URL. Supply exactly one of image_url or image_asset_id.", func() {
+				Format(FormatUUID)
+				Example("0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11")
+			})
+			Attribute("click_url", String, "Optional new destination: the new post's destination URL AND the ad's new click URL, sent as given. Omit to keep the ad's current click URL.", func() {
+				MaxLength(2048)
+				Example("https://events.example.org/register?utm_source=reddit")
+			})
 			Required("project_id", "brief_id", "campaign_id", "ad_id", "headline")
 		})
 		Result(RedditAdCreativeChange)

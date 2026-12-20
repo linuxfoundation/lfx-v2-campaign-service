@@ -54,6 +54,20 @@ func TestChangeRedditAdCreative_RouteAndWire(t *testing.T) {
 	} else if _, err := decode(r); err == nil {
 		t.Fatal("a body without a headline must be refused")
 	}
+	// The headline bounds agree with reddit.ValidateAdCreative's: at most 300 runes (a multi-byte
+	// rune counts once), never empty.
+	for _, tc := range []struct {
+		headline string
+		ok       bool
+	}{{strings.Repeat("é", 300), true}, {strings.Repeat("é", 301), false}, {"", false}} {
+		r := post("2054937812345678999", `{"headline":"`+tc.headline+`","image_url":"https://x.org/a.png"}`)
+		if r == nil {
+			t.Fatal("not routed")
+		}
+		if _, err := decode(r); (err == nil) != tc.ok {
+			t.Errorf("headline of %d runes: design accepts=%v, want %v", len([]rune(tc.headline)), err == nil, tc.ok)
+		}
+	}
 
 	for _, id := range []string{"t5_ad", "a-b", "a.b", " a", strings.Repeat("a", 64), strings.Repeat("a", 65)} {
 		r := post(id, `{"headline":"h","image_url":"https://x.org/a.png"}`)
