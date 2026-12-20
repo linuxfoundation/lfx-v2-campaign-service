@@ -695,6 +695,13 @@ func TestLocalTargetingLock_LockAll(t *testing.T) {
 		t.Fatalf("cancelled LockAll: %v, want context.Canceled", err)
 	}
 	hz.Release()
+	// An already-ended request is refused even when every scope of its set is free.
+	if h, err := waiting.LockAll(cctx, []string{"free1", "free2"}); !errors.Is(err, context.Canceled) {
+		if h != nil {
+			h.Release()
+		}
+		t.Fatalf("LockAll on an ended request with free scopes: %v, want context.Canceled", err)
+	}
 	hb.Release()
 	if _, err := l.LockAll(ctx, []string{"", ""}); err == nil {
 		t.Fatal("LockAll with no scopes must fail")

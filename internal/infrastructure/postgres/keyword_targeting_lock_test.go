@@ -194,6 +194,9 @@ func TestLiveKeywordTargetingWriteLock_LockAllOneSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LockAll: %v", err)
 	}
+	// Registered after liveTestPool's Close, so it runs first: a fatal below cannot leave this
+	// connection checked out and hang the pool's Close. Release is idempotent.
+	t.Cleanup(hold.Release)
 	if n := pool.Stat().AcquiredConns(); n != 1 {
 		t.Errorf("%d connections checked out for a 3-scope set, want 1", n)
 	}
@@ -201,7 +204,10 @@ func TestLiveKeywordTargetingWriteLock_LockAllOneSession(t *testing.T) {
 	if len(pa) != 1 || len(pb) != 1 || len(pc) != 1 || pa[0] != pb[0] || pb[0] != pc[0] {
 		t.Fatalf("holder pids a=%v b=%v c=%v; want one session holding all three", pa, pb, pc)
 	}
-	if _, err := l.Lock(ctx, b); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+	if h, err := l.Lock(ctx, b); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+		if h != nil {
+			t.Cleanup(h.Release)
+		}
 		t.Fatalf("Lock(b) while the set holds it: %v, want ErrKeywordTargetingWriteInProgress", err)
 	}
 	hold.Release()
@@ -219,7 +225,11 @@ func TestLiveKeywordTargetingWriteLock_LockAllOneSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Lock(%s): %v", held, err)
 	}
-	if _, err := l.LockAll(ctx, []string{a, b, c}); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+	t.Cleanup(other.Release)
+	if h, err := l.LockAll(ctx, []string{a, b, c}); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+		if h != nil {
+			t.Cleanup(h.Release)
+		}
 		t.Fatalf("LockAll with %s held elsewhere: %v, want ErrKeywordTargetingWriteInProgress", held, err)
 	}
 	for _, s := range taken {

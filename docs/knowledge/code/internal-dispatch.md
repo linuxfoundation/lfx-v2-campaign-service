@@ -6406,7 +6406,7 @@ together as ONE hold (`lockRedditTargetingAll` → `KeywordTargetingWriteLock.Lo
 Postgres the whole set sits on one pooled connection, so a split update costs the campaign claim plus
 one connection, not the claim plus one per ad group; the set is tried in sorted order and given back
 whenever any member is held elsewhere, so it never holds part of itself while it waits (in progress
-at the 10 s bound → 409). It then reads every touched ad group (`GetAdGroupTargeting`: present, under this
+at the 10 s bound → 409; the in-process lock never grants the set to a request whose context has ended, even when every member is free). It then reads every touched ad group (`GetAdGroupTargeting`: present, under this
 campaign, legible). Communities on a single ad group that targets none, or a community in its
 `excluded_communities`, are refused; the final geography passes `reddit.CheckGeoPair`. Members an ad
 group already holds are not written; none to write records the change with no PATCH. Each changed ad

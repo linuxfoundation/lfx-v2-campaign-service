@@ -199,9 +199,18 @@ func (l *localTargetingLock) LockAll(ctx context.Context, scopes []string) (doma
 		}}
 	}
 
+	// An ended request is never granted the set, even when every slot is free: each attempt checks
+	// the context first.
+	canceled := func() error {
+		dropAll()
+		return fmt.Errorf("wait for keyword targeting lock: %w", ctx.Err())
+	}
 	deadline := time.NewTimer(l.wait)
 	defer deadline.Stop()
 	for {
+		if ctx.Err() != nil {
+			return nil, canceled()
+		}
 		if tryLocalTargetingSlots(slots) {
 			return held(), nil
 		}
@@ -210,6 +219,9 @@ func (l *localTargetingLock) LockAll(ctx context.Context, scopes []string) (doma
 		case <-poll.C:
 		case <-deadline.C:
 			poll.Stop()
+			if ctx.Err() != nil {
+				return nil, canceled()
+			}
 			if tryLocalTargetingSlots(slots) {
 				return held(), nil
 			}
@@ -217,8 +229,7 @@ func (l *localTargetingLock) LockAll(ctx context.Context, scopes []string) (doma
 			return nil, domain.ErrKeywordTargetingWriteInProgress
 		case <-ctx.Done():
 			poll.Stop()
-			dropAll()
-			return nil, fmt.Errorf("wait for keyword targeting lock: %w", ctx.Err())
+			return nil, canceled()
 		}
 	}
 }
