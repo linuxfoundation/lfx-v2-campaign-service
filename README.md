@@ -557,7 +557,10 @@ openssl rand -base64 32
   Manual CPC bid) and an optional `ad_group_id` creates keyword criteria in an
   ad group this service created for the campaign, one `adGroupCriteria:mutate`
   per keyword, each with its own outcome. Only the exact value `true` enables
-  it; otherwise the endpoint answers 400 before Google is contacted. The chart
+  it; otherwise the endpoint answers 400 before Google is contacted. With it on,
+  activating a Search campaign whose row records no keyword also reads its ad
+  groups' live keywords and allows the activation if one is ENABLED (#930); a
+  failed read refuses it. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_KEYWORD_ADD_ENABLED.value`).
 - `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of `update-campaign-targeting` (#903):

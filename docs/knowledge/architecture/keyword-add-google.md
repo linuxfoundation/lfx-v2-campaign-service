@@ -50,9 +50,10 @@ may be added under two match types.
   so an unknown status is never reported as paused.
 - **The acknowledgement** must name this ad group, and a body that repeats a key
   (`hasDuplicateKeys`, case-folded as the decoder folds) is `UNCONFIRMED`, never `APPLIED`.
-- **Activation is unchanged.** The added criterion ids are not written to the campaign row, so a
-  Search campaign whose create recorded no keywords still cannot be activated through this
-  service after an add (follow-up issue).
+- **Activation reads live keywords (#930).** The added criterion ids are not written to the
+  campaign row. Instead, with this flag on, activating a Search campaign whose row records no
+  keyword reads its recorded ad groups' live keywords and passes on an ENABLED one; a failed read
+  refuses the activation (`googleAdsLiveKeywordsGate`, see the dispatch code concept).
 
 ## One mutate per keyword
 

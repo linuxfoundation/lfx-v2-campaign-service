@@ -896,6 +896,8 @@ app:
     # keyword. An add WIDENS delivery on a live paid campaign and no live add
     # has run yet. While off, the endpoint answers 400 for Google campaigns
     # before Google is contacted. Any value other than "true" is treated as off.
+    # On, activating a Search campaign that records no keyword also reads its ad
+    # groups' live keywords (read-only) and allows it if one is ENABLED (#930).
     GOOGLE_ADS_KEYWORD_ADD_ENABLED:
       value: "false"
 
