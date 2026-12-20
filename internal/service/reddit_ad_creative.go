@@ -156,6 +156,12 @@ func (s *BriefService) ChangeRedditAdCreative(ctx context.Context, p *briefs.Cha
 			if errors.Is(uerr, domain.ErrPreconditionFailed) || errors.Is(uerr, domain.ErrNotFound) {
 				return nil, &briefs.ConflictError{Code: "409", Message: "the ad's creative WAS changed on Reddit (it now shows post " + res.PostID + "), but this campaign was modified or deleted by another request meanwhile, so its record of the ad's post was not updated"}
 			}
+			if errors.Is(uerr, domain.ErrWriteOutcomeUnknown) {
+				// The commit's acknowledgement was lost: PostgreSQL may have committed, so the row
+				// may or may not record the new post, and its ETag may or may not have moved. Say
+				// so rather than "not updated", and send the caller to re-read for a fresh ETag.
+				return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the ad's creative WAS changed on Reddit (it now shows post " + res.PostID + "), but whether the campaign's record of the ad's post was updated is unknown (the database did not confirm the write), so the campaign's ETag may have changed; do not repeat this change — read the campaign for a fresh ETag before changing it again"}
+			}
 			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the ad's creative WAS changed on Reddit (it now shows post " + res.PostID + "), but the campaign's record of the ad's post could not be updated"}
 		}
 		curVersion = updated.Version

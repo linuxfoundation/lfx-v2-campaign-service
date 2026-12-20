@@ -626,7 +626,8 @@ openssl rand -base64 32
   an image post, with comments off and no display URL, whatever the original
   create set) and points the ad at it with
   `PATCH /ads/{id} {post_id[, click_url]}`, only on an ad the create recorded.
-  Every input is validated before any request. The old post is not deleted. Only
+  Every input is validated before any request. The old post is not deleted, and
+  other ads of a split create may still use it. Only
   the exact value `true` enables it; otherwise it answers 400 before Reddit is
   contacted. Unverified live: turn it on only after a probe on a paused test
   campaign, including a video- or carousel-post ad. The chart sets it to `"false"`

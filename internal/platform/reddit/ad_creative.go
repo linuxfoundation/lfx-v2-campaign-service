@@ -23,8 +23,8 @@ import (
 // (headline, image, call to action, destination) and then pointing the ad at it with ONE PATCH
 // {post_id[, click_url]}. The new post is ALWAYS an IMAGE post with comments off and no display
 // URL, whatever the original create set (allowComments, displayUrl, a video or carousel post): those
-// are not carried over. The old post is left as it is: it stays on the ad account's profile,
-// attached to no ad.
+// are not carried over. The old post is left as it is: it is not deleted, and other ads may still
+// use it (a split create points the ads of every ad group at the same post).
 //
 // ORDER: every input is validated (ValidateAdCreative) before any request; the ad is read with the
 // levers' top-level GET /ads/{id} and its account check (GetAdStatus) before anything is written;

@@ -1451,21 +1451,22 @@ type Service interface {
 	// asset of this brief or an image URL; comments are off and no display URL is
 	// sent, whatever the original create set) and point the ad at it with ONE
 	// PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The
-	// ad's previous post is not deleted: it stays on the ad account's profile,
-	// attached to no ad. Refused with 400 before anything else unless the
-	// deployment sets REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly "true" (off by
-	// default until a live change is verified on a paused test campaign). A
-	// MUTATION on a live paid campaign, guarded like toggle-reddit-ad-status:
-	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
-	// and the campaign's write lock is held for the call. EVERY INPUT IS VALIDATED
-	// BEFORE ANY REQUEST, with the create path's rules (400, nothing sent):
-	// `headline` is required, at most 300 characters; `call_to_action` is one of
-	// Reddit's labels (default Learn More); exactly one of `image_url` (a public
-	// absolute http(s) URL with no embedded credentials) or `image_asset_id` (an
-	// image stored for THIS brief through upload-creative-asset, which needs the
-	// stored-asset path enabled); `click_url`, when given, is an absolute http(s)
-	// URL with a well-formed query and no embedded credentials, sent as given (no
-	// UTM parameters are added). The campaign must be in a toggleable state or
+	// ad's previous post is not deleted, and other ads may still use it: a split
+	// create points the ads of every ad group at the same post. Refused with 400
+	// before anything else unless the deployment sets
+	// REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly "true" (off by default until a
+	// live change is verified on a paused test campaign). A MUTATION on a live
+	// paid campaign, guarded like toggle-reddit-ad-status: If-Match carries the
+	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
+	// write lock is held for the call. EVERY INPUT IS VALIDATED BEFORE ANY
+	// REQUEST, with the create path's rules (400, nothing sent): `headline` is
+	// required, at most 300 characters; `call_to_action` is one of Reddit's labels
+	// (default Learn More); exactly one of `image_url` (a public absolute http(s)
+	// URL with no embedded credentials) or `image_asset_id` (an image stored for
+	// THIS brief through upload-creative-asset, which needs the stored-asset path
+	// enabled); `click_url`, when given, is an absolute http(s) URL with a
+	// well-formed query and no embedded credentials, sent as given (no UTM
+	// parameters are added). The campaign must be in a toggleable state or
 	// 'created_degraded' (409 otherwise), must have a platform campaign id (409
 	// when it has none yet), and its stored Reddit campaign id must be valid (409
 	// otherwise). The ad must be one this service RECORDED for the campaign when
@@ -1489,10 +1490,12 @@ type Service interface {
 	// campaign row records the ad's post (`variantAds` of a one-ad-per-variant
 	// create), that record is updated to the new post and the ETag changes; if
 	// that write fails the answer is 409 (row changed or deleted concurrently) or
-	// 503, both stating that the creative WAS changed on Reddit. No Reddit
-	// connection is 404; an unusable connection or one with no ad account is 409;
-	// a problem with the LF system connection, stored-credential decryption or
-	// this service itself is 500. Any platform but Reddit is 400.
+	// 503, both stating that the creative WAS changed on Reddit; when the database
+	// did not confirm the write, the 503 says the record and the ETag may or may
+	// not have changed, so read the campaign for a fresh ETag before changing it
+	// again. No Reddit connection is 404; an unusable connection or one with no ad
+	// account is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but Reddit is 400.
 	ChangeRedditAdCreative(context.Context, *ChangeRedditAdCreativePayload) (res *RedditAdCreativeChange, err error)
 	// Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes
 	// the campaign from this service and frees its (brief, platform) slot so the
@@ -5193,8 +5196,8 @@ type RedditAdCreativeChange struct {
 	// The NEW promoted post this call authored, which the ad now shows.
 	PostID string
 	// The post the ad showed before, as the pre-write read observed it. That post
-	// is NOT deleted: it stays on the ad account's profile, attached to no ad.
-	// Absent when Reddit reported none.
+	// is NOT deleted, and other ads may still use it: a split create points the
+	// ads of every ad group at the same post. Absent when Reddit reported none.
 	PreviousPostID *string
 	// true when `click_url` was supplied and sent as the ad's new click URL; false
 	// when the ad kept its click URL (the new post then points at it).

@@ -3121,7 +3121,10 @@ exactly `"true"`, then takes If-Match and the claim like the status levers (a to
 `created_degraded` campaign with a platform campaign id). It records nothing new: on success, only
 when the row's `variantAds` records the ad (`model.WithRedditVariantAdPost`) is that entry's
 `postId` moved to the new post with one `ReplaceCampaign`; otherwise the claimed version is verified.
-A failed write after Reddit applied the change is a 409/503 that says the creative WAS changed.
+A failed write after Reddit applied the change is a 409/503 that says the creative WAS changed; a
+`ReplaceCampaign` whose commit was not acknowledged (`domain.ErrWriteOutcomeUnknown`) may have
+landed, so its 503 says the record and the ETag may or may not have moved and sends the caller to
+re-read the campaign for a fresh ETag rather than repeat the change.
 `redditAdCreativeWriteErr` answers a `model.RedditAdCreativeWriteError` with a 503 naming the new
 post (the ad still shows its old post, or may — then the claim is held for the cooldown);
 `classifyRedditAdCreativeError` maps the rest, an `ErrRedditAdCreativeInvalid` 400 carrying the

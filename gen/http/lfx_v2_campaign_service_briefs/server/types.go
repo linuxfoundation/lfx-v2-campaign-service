@@ -2028,8 +2028,8 @@ type ChangeRedditAdCreativeResponseBody struct {
 	// The NEW promoted post this call authored, which the ad now shows.
 	PostID string `form:"post_id" json:"post_id" xml:"post_id"`
 	// The post the ad showed before, as the pre-write read observed it. That post
-	// is NOT deleted: it stays on the ad account's profile, attached to no ad.
-	// Absent when Reddit reported none.
+	// is NOT deleted, and other ads may still use it: a split create points the
+	// ads of every ad group at the same post. Absent when Reddit reported none.
 	PreviousPostID *string `form:"previous_post_id,omitempty" json:"previous_post_id,omitempty" xml:"previous_post_id,omitempty"`
 	// true when `click_url` was supplied and sent as the ad's new click URL; false
 	// when the ad kept its click URL (the new post then points at it).

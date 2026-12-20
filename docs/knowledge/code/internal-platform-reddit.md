@@ -1699,7 +1699,9 @@ failure at or after the post is an `AdCreativeError`: `PostID` set when the post
 PATCH failed (`AdUnconfirmed` says whether it may have applied), or `PostUnconfirmed` when the post's
 own outcome is unknown (or its id is malformed). A definite post refusal is a plain error. The new
 post is always an IMAGE post with comments off and no display URL: the original create's
-`allowComments`, `displayUrl`, video or carousel are not carried over. The PATCH shape follows
+`allowComments`, `displayUrl`, video or carousel are not carried over. The ad's previous post is
+not deleted, and other ads may still use it: a split create points the ads of every ad group at the
+same post. The PATCH shape follows
 `components_schema_ad_patch` and is unverified live. The probe that `REDDIT_AD_CREATIVE_UPDATE_ENABLED`
 waits on (GET the ad, PATCH `post_id`, GET again on a paused test campaign) must include a video- or
 carousel-post ad, to learn whether Reddit lets such an ad point at an image post; if it refuses,
