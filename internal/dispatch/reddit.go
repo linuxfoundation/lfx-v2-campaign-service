@@ -107,7 +107,12 @@ type redditConfig struct {
 	// synchronously, by checkRedditAttributionWindow (reddit_attribution_window.go). omitempty, like
 	// ConversionEvent, so a persisted ConfigSnapshot replays through the validator.
 	AttributionWindow string `json:"attributionWindow,omitempty"`
-	VideoGoal         string `json:"videoGoal"`
+	// TrafficGoal is a traffic campaign's optimization goal (#942); empty keeps CLICKS. Gated by
+	// REDDIT_TRAFFIC_GOAL_ENABLED and validated, synchronously, by checkRedditTrafficGoal
+	// (reddit_traffic_goal.go). omitempty, like ConversionEvent, so a persisted ConfigSnapshot replays
+	// through the validator.
+	TrafficGoal string `json:"trafficGoal,omitempty"`
+	VideoGoal   string `json:"videoGoal"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
 	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign; "targetCost" and
 	// "costCap" (#880, behind REDDIT_BID_STRATEGIES_ENABLED) create a TARGET_CPX or MAXIMIZE_VOLUME
@@ -401,6 +406,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if aerr := checkRedditAttributionWindow(config, cfg); aerr != nil {
 			return nil, notCreated(aerr)
 		}
+		// Likewise a wrong-typed trafficGoal (#942).
+		if terr := checkRedditTrafficGoal(config, cfg); terr != nil {
+			return nil, notCreated(terr)
+		}
 		// Likewise a gated lead_generation objective (#946).
 		if lerr := checkRedditLeadGeneration(config); lerr != nil {
 			return nil, notCreated(lerr)
@@ -510,6 +519,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	}
 	// The attribution window (#854): the same, for any path that skipped PreflightCreate.
 	if err := checkRedditAttributionWindow(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The traffic goal (#942): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditTrafficGoal(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The lead generation objective (#946): the same, for any path that skipped PreflightCreate.
@@ -659,6 +672,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		ConversionPixelID:  cfg.ConversionPixelID,
 		ConversionEvent:    cfg.ConversionEvent,
 		AttributionWindow:  cfg.AttributionWindow,
+		TrafficGoal:        cfg.TrafficGoal,
 		EventTrackers:      cfg.EventTrackers,
 		VideoGoal:          cfg.VideoGoal,
 		ManualCPCBid:       plan.amount,

@@ -552,6 +552,13 @@ type CampaignInput struct {
 	// value, or any value on an objective other than conversions, is refused before the first
 	// upstream call (ResolveConversionEvent).
 	ConversionEvent string
+	// TrafficGoal is a TRAFFIC campaign's optimization goal (#942): one of TrafficGoals,
+	// case-insensitive. Empty keeps the default, CLICKS. LANDING_PAGE_VISIT optimizes delivery toward
+	// people who load the landing page rather than anyone who clicks. Sent as the campaign's and the
+	// ad group's optimization_goal, which campaign budget optimization requires to match. Any other
+	// value, or any value on an objective other than traffic, is refused before the first upstream
+	// call (ResolveTrafficGoal).
+	TrafficGoal string
 	// AttributionWindow is a CONVERSIONS campaign's view_through_conversion_type (#854): one of
 	// AttributionWindows, case-insensitive. Empty keeps the default, SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
 	// Sent on the campaign only: under campaign budget optimization, which every campaign here
@@ -948,6 +955,41 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 	}
 	if objective != "conversions" {
 		return "", fmt.Errorf("attributionWindow applies only to objective \"conversions\"; objective %s does not take one, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
+	}
+	return canonical, nil
+}
+
+// trafficGoals are the optimization_goal values a traffic campaign may be created with (#942), from
+// Reddit's optimization-goal enum (components_enums_optimization_goal, Ads API v3). The first is
+// the traffic objective's default.
+var trafficGoals = []string{"CLICKS", "LANDING_PAGE_VISIT"}
+
+// TrafficGoals returns the accepted CampaignInput.TrafficGoal values, in a fixed order.
+func TrafficGoals() []string { return slices.Clone(trafficGoals) }
+
+// ResolveTrafficGoal validates a traffic goal against the objective it would be created with
+// (resolved like CreateCampaign: empty is the default, conversions) and returns the value to send.
+// An empty goal returns "" and no error: the objective's own goal stands. Its errors are
+// service-authored sentences; a caller value appears only through domain.CallerValue.
+func ResolveTrafficGoal(objective, goal string) (string, error) {
+	goal = strings.TrimSpace(goal)
+	if goal == "" {
+		return "", nil
+	}
+	if objective == "" {
+		objective = defaultRedditObjective
+	}
+	canonical := strings.ToUpper(goal)
+	if !slices.Contains(trafficGoals, canonical) {
+		return "", fmt.Errorf("trafficGoal %s is not one of %s", domain.CallerValue(goal), strings.Join(trafficGoals, ", "))
+	}
+	// Matched exactly, as ResolveConversionEvent does, so an unknown objective is refused in the
+	// objective check's own words.
+	if _, known := redditObjectiveParams[objective]; !known {
+		return "", fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
+	}
+	if objective != "traffic" {
+		return "", fmt.Errorf("trafficGoal is the optimization goal of a traffic campaign; objective %s takes its own goal, so omit trafficGoal or use objective \"traffic\"", domain.CallerValue(objective))
 	}
 	return canonical, nil
 }
@@ -2241,6 +2283,14 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, domain.WrapPreflightRefusal(err)
 	} else if event != "" {
 		optimizationGoal = event
+	}
+
+	// The traffic goal replaces the traffic objective's default goal (CLICKS) on both the campaign
+	// and the ad group, like the conversion event. Validated before any mutating call.
+	if goal, err := ResolveTrafficGoal(objective, in.TrafficGoal); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	} else if goal != "" {
+		optimizationGoal = goal
 	}
 
 	// The attribution window replaces the conversions objective's default on the campaign.
