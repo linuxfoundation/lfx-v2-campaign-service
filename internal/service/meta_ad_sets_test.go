@@ -85,6 +85,9 @@ type adSetRepo struct {
 	verifies   int
 	// replaceTokens records the claim token each ReplaceCampaign was made under.
 	replaceTokens []domain.CampaignLockToken
+	// holdCooldown keeps a claim released after a cooldown held, as if the cooldown were still
+	// running, so a test can show a later request is refused by it.
+	holdCooldown bool
 }
 
 // errLandedButAmbiguous, as a replaceErrs entry, APPLIES that write and then reports its commit
@@ -162,7 +165,7 @@ func (r *adSetRepo) VerifyClaimedVersion(ctx context.Context, projectID, briefID
 
 func (r *adSetRepo) ReleaseCampaignLockAfterCooldown(tok domain.CampaignLockToken, d time.Duration) {
 	r.cooldowns++
-	if tok.CampaignID == "" {
+	if tok.CampaignID == "" || r.holdCooldown {
 		return // the zero token releases nothing, as in the real repository
 	}
 	r.toggleCampaignRepo.ReleaseCampaignLockAfterCooldown(tok, d)

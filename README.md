@@ -400,6 +400,26 @@ openssl rand -base64 32
   enables it; anything else fails closed, and a create naming either strategy
   is refused with a 400 before any job exists. Not role-gated. No live create
   has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_MANUAL_CPM_CPV_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to manual bids beyond traffic (#943): with
+  `redditConfig.adGroupBudgets` (campaign budget optimization off),
+  `bidding.strategy` `"manual"` also works on `awareness` (CPM, 3.50 to 100)
+  and on `video_views` with `videoGoal` `VIDEO_VIEW_15S` (CPV15). Each ad
+  group carries `MANUAL_BIDDING`, the bid type and `bid_value`. Only the exact
+  value `true` enables it; off, such a bid keeps the CPC-only 400. Not
+  role-gated. No live create has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_VIDEO_CPV15_ENABLED` (default unset, i.e. OFF) — makes a
+  `video_views` create with `videoGoal` `VIDEO_VIEW_15S` send `bid_type`
+  `CPV15` on the campaign and ad groups (#882), which Reddit's spec says that
+  goal requires. Off, it keeps `CPM` as before. Only the exact value `true`
+  enables it. The chart sets it to `"false"`.
+- `REDDIT_LEAD_GENERATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.objective` `"lead_generation"` (#946):
+  Reddit's `LEAD_GENERATION` objective as an offsite lead campaign, with
+  `optimization_goal` `LEAD` on the account pixel and a CPM bid. No lead form
+  (Reddit retired form create). Only the exact value `true` enables it; off,
+  that objective is refused with a 400 before any job exists. Not
+  role-gated. The chart sets it to `"false"`.
 - `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.attributionWindow` (#854), sent as a
   conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`
@@ -408,6 +428,13 @@ openssl rand -base64 32
   naming the field (either value) is refused with a 400 before any job
   exists. It is refused with any other objective too. Not role-gated. The
   chart sets it to `"false"`.
+- `REDDIT_TRAFFIC_GOAL_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.trafficGoal` (#942), sent as a traffic campaign's and
+  its ad group's `optimization_goal`: `CLICKS` (the default when omitted) or
+  `LANDING_PAGE_VISIT`. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming the field (either value) is refused with
+  a 400 before any job exists. It is refused with any other objective too.
+  Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_ADGROUP_BUDGETS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.adGroupBudgets` (#902): campaign budget
   optimization off, the campaign created with no budget and each ad group with
@@ -602,6 +629,20 @@ openssl rand -base64 32
   is contacted. A campaign
   resume honours an existing record whatever the flag says. The chart sets it
   to `"false"` (`app.environment.REDDIT_ENTITY_STATUS_ENABLED.value`).
+- `REDDIT_AD_CREATIVE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing the creative of ONE ad of a Reddit campaign
+  (cs#945): `POST .../campaigns/{campaign_id}/reddit-ads/{ad_id}/creative`
+  (`change-reddit-ad-creative`) authors a new promoted post (headline, call to
+  action and an image from a stored asset of the brief or an image URL; always
+  an image post, with comments off and no display URL, whatever the original
+  create set) and points the ad at it with
+  `PATCH /ads/{id} {post_id[, click_url]}`, only on an ad the create recorded.
+  Every input is validated before any request. The old post is not deleted, and
+  other ads of a split create may still use it. Only
+  the exact value `true` enables it; otherwise it answers 400 before Reddit is
+  contacted. Unverified live: turn it on only after a probe on a paused test
+  campaign, including a video- or carousel-post ad. The chart sets it to `"false"`
+  (`app.environment.REDDIT_AD_CREATIVE_UPDATE_ENABLED.value`).
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Reddit metrics read (#857): for a
   campaign this service created with the conversions objective, the report

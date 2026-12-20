@@ -159,20 +159,23 @@ type Service interface {
 	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
 	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
 	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
-	// (#854). So is a redditConfig.adGroupBudgets or spendCap that breaks its
-	// rules, or is sent while REDDIT_ADGROUP_BUDGETS_ENABLED or
-	// REDDIT_SPEND_CAP_ENABLED is off (#902). So is a redditConfig.displayUrl that
-	// is not an absolute http(s) URL, is sent with postUrl, or is sent while
-	// REDDIT_DISPLAY_URL_ENABLED is off (#856). So is a redditConfig.eventTrackers
-	// that is not a non-empty array of CLICK or VIEW trackers with https URLs, or
-	// is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a
-	// redditConfig.budgetType that is not lifetime or daily, or is sent while
-	// REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender,
-	// languages or schedule that breaks its rules or is sent while
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while
-	// REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with
-	// more than 5 variants or a blank or over-long variant headline (#549). So,
-	// while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
+	// (#854). So is a redditConfig.trafficGoal that is not CLICKS or
+	// LANDING_PAGE_VISIT, is sent with an objective other than traffic, or is sent
+	// while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). So is a
+	// redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent
+	// while REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off
+	// (#902). So is a redditConfig.displayUrl that is not an absolute http(s) URL,
+	// is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off
+	// (#856). So is a redditConfig.eventTrackers that is not a non-empty array of
+	// CLICK or VIEW trackers with https URLs, or is sent while
+	// REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType
+	// that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED
+	// is off (#549). So is a redditConfig.gender, languages or schedule that
+	// breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED
+	// is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an
+	// authored-post Reddit create with more than 5 variants or a blank or
+	// over-long variant headline (#549). So, while
+	// REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
 	// redditConfig.subreddits entry Reddit's GET /targeting/communities does not
 	// list, or an interests entry that is neither a GET /targeting/interests id
 	// nor exactly one interest name: that check reads Reddit, fails open when the
@@ -1442,6 +1445,58 @@ type Service interface {
 	// (pause) or clearing (resume) the record. The 200 reports the record as
 	// `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
+	// Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW
+	// promoted post the way the create authors an image post (always an IMAGE
+	// post, with this headline, call to action and image, from a stored image
+	// asset of this brief or an image URL; comments are off and no display URL is
+	// sent, whatever the original create set) and point the ad at it with ONE
+	// PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The
+	// ad's previous post is not deleted, and other ads may still use it: a split
+	// create points the ads of every ad group at the same post. Refused with 400
+	// before anything else unless the deployment sets
+	// REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly "true" (off by default until a
+	// live change is verified on a paused test campaign). A MUTATION on a live
+	// paid campaign, guarded like toggle-reddit-ad-status: If-Match carries the
+	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
+	// write lock is held for the call. EVERY INPUT IS VALIDATED BEFORE ANY
+	// REQUEST, with the create path's rules (400, nothing sent): `headline` is
+	// required, at most 300 characters; `call_to_action` is one of Reddit's labels
+	// (default Learn More); exactly one of `image_url` (a public absolute http(s)
+	// URL with no embedded credentials) or `image_asset_id` (an image stored for
+	// THIS brief through upload-creative-asset, which needs the stored-asset path
+	// enabled); `click_url`, when given, is an absolute http(s) URL with a
+	// well-formed query and no embedded credentials, sent as given (no UTM
+	// parameters are added). The campaign must be in a toggleable state or
+	// 'created_degraded' (409 otherwise), must have a platform campaign id (409
+	// when it has none yet), and its stored Reddit campaign id must be valid (409
+	// otherwise). The ad must be one this service RECORDED for the campaign when
+	// it created it (the ads toggle-reddit-ad-status accepts); any other id, and
+	// anything on an ADOPTED campaign (which records none), is 409 with nothing
+	// sent. A campaign recorded as created under another ad account than the
+	// connection's is 409. The ad is then READ (GET /ads/{id}) and must be
+	// reported under the connection's ad account, THIS campaign and the ad group
+	// the campaign records it in (409 otherwise); an ad Reddit reports ARCHIVED or
+	// DELETED is 409. Without `click_url` the new post points at the ad's current
+	// click URL, and an ad that reports none usable is 400 — all before anything
+	// is written. Then the post is authored and the ad PATCHed: 200 when Reddit
+	// confirms the PATCH. A post Reddit definitely refused is 503 saying nothing
+	// was changed. A post whose creation is unconfirmed is 503 saying a post MAY
+	// exist and the ad was not changed. A PATCH Reddit refused after the post was
+	// authored is 503 naming the new post, which exists attached to no ad, and
+	// saying the ad STILL SHOWS its old post; a PATCH whose outcome is unknown is
+	// 503 naming the new post and saying the ad may show either — read the ad in
+	// Reddit Ads Manager before retrying — and the campaign's write lock is held
+	// for a cooldown. A retry after any of these authors another post. When the
+	// campaign row records the ad's post (`variantAds` of a one-ad-per-variant
+	// create), that record is updated to the new post and the ETag changes; if
+	// that write fails the answer is 409 (row changed or deleted concurrently) or
+	// 503, both stating that the creative WAS changed on Reddit; when the database
+	// did not confirm the write, the 503 says the record and the ETag may or may
+	// not have changed, so read the campaign for a fresh ETag before changing it
+	// again. No Reddit connection is 404; an unusable connection or one with no ad
+	// account is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but Reddit is 400.
+	ChangeRedditAdCreative(context.Context, *ChangeRedditAdCreativePayload) (res *RedditAdCreativeChange, err error)
 	// Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes
 	// the campaign from this service and frees its (brief, platform) slot so the
 	// brief can be re-dispatched to that platform. It does NOT delete, pause, or
@@ -1617,7 +1672,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [59]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance"}
+var MethodNames = [60]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -1963,11 +2018,13 @@ type Campaign struct {
 	// `bidding` object is recorded as `manual` (that bid is a manual starting
 	// bid), so this does not always echo an explicit `bidding.strategy`:
 	// `automatic` (the default — the platform sets every bid) or `manual` (a
-	// manual max cost-per-click bid the update-campaign-bid endpoint can change).
-	// A record of the request, not an observation: an operator may switch the
-	// strategy in the ad platform afterwards. ABSENT when not recorded — a
-	// campaign created before this field existed, an adopted campaign, or a Google
-	// Ads or email campaign — never read as `automatic`.
+	// manual max cost-per-click bid the update-campaign-bid endpoint can change; a
+	// Reddit manual CPM or CPV15 bid, #943, is recorded `manual` with no
+	// max_cpc_bid and cannot be changed there). A record of the request, not an
+	// observation: an operator may switch the strategy in the ad platform
+	// afterwards. ABSENT when not recorded — a campaign created before this field
+	// existed, an adopted campaign, or a Google Ads or email campaign — never read
+	// as `automatic`.
 	BiddingStrategy *string
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
@@ -2104,12 +2161,14 @@ type CampaignCreateInput struct {
 	// omitted or equal bidAmount); Meta at most two decimals, a whole minor unit
 	// of the account currency (checked against the currency at dispatch), and only
 	// for the traffic or leads objective; Reddit only for the traffic objective (a
-	// target cost or cost cap: see REDDIT BID STRATEGIES); LinkedIn whole cents; X
-	// at most the campaign's daily budget (X does not accept a line item bid above
-	// it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds`
-	// and `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
-	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
-	// sent as the ad group's targeting.custom_audience_ids and
+	// target cost or cost cap: see REDDIT BID STRATEGIES; with adGroupBudgets and
+	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
+	// video_views with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn
+	// whole cents; X at most the campaign's daily budget (X does not accept a line
+	// item bid above it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes
+	// `customAudienceIds` and `excludedCustomAudienceIds`, arrays of Reddit custom
+	// audience ids (list-reddit-ads-custom-audiences offers them) to target and to
+	// exclude, sent as the ad group's targeting.custom_audience_ids and
 	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
 	// the retry that drops communities and interests. Each id is 1-64 letters,
 	// digits, underscores or single dots between them, sent exactly as given; at
@@ -2420,18 +2479,31 @@ type CampaignCreateInput struct {
 	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
 	// flag is off, without bidAmount, with objective video_views, or an amount
 	// breaking the rules above is refused with 400 "invalid campaign config:
-	// redditConfig.bidding: ..." before any job exists. REDDIT ATTRIBUTION WINDOW
-	// (#854): redditConfig.attributionWindow (string, objective "conversions"
-	// only) is "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW",
-	// case-insensitive, sent as the campaign's view_through_conversion_type;
-	// omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change
-	// after publish. It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly
-	// "true". A value that is not one of the two (null and blank included), any
-	// other objective, a case variant of the key, or the field set while the flag
-	// is off (either value) is refused with 400 "invalid campaign config:
-	// redditConfig.attributionWindow: ..." before any job exists. REDDIT AD-GROUP
-	// BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget
-	// optimization OFF: the campaign is created with
+	// redditConfig.bidding: ..." before any job exists. REDDIT LEAD GENERATION
+	// (#946): redditConfig.objective also takes "lead_generation", Reddit's
+	// LEAD_GENERATION objective as an offsite lead campaign (no lead form):
+	// optimization_goal LEAD on the account pixel, bid type CPM. It is OFF unless
+	// REDDIT_LEAD_GENERATION_ENABLED is exactly "true"; while off that objective
+	// is refused with 400 "invalid campaign config: redditConfig.objective: ..."
+	// before any job exists. REDDIT ATTRIBUTION WINDOW (#854):
+	// redditConfig.attributionWindow (string, objective "conversions" only) is
+	// "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", case-insensitive,
+	// sent as the campaign's view_through_conversion_type; omitted keeps
+	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change after publish.
+	// It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly "true". A
+	// value that is not one of the two (null and blank included), any other
+	// objective, a case variant of the key, or the field set while the flag is off
+	// (either value) is refused with 400 "invalid campaign config:
+	// redditConfig.attributionWindow: ..." before any job exists. REDDIT TRAFFIC
+	// GOAL (#942): redditConfig.trafficGoal (string, objective "traffic" only) is
+	// "CLICKS" or "LANDING_PAGE_VISIT", case-insensitive, sent as the campaign's
+	// and the ad group's optimization_goal; omitted keeps CLICKS. It is OFF unless
+	// REDDIT_TRAFFIC_GOAL_ENABLED is exactly "true". A value that is not one of
+	// the two (null and blank included), any other objective, a case variant of
+	// the key, or the field set while the flag is off (either value) is refused
+	// with 400 "invalid campaign config: redditConfig.trafficGoal: ..." before any
+	// job exists. REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets
+	// turns campaign budget optimization OFF: the campaign is created with
 	// is_campaign_budget_optimization false and no goal_type, goal_value,
 	// bid_strategy or bid_type, and each ad group carries its own goal_type
 	// (budgetType's pacing) and goal_value (micro-units). It is an object of
@@ -3282,6 +3354,39 @@ type CampaignUpdateInput struct {
 	Status string
 	// Campaign configuration snapshot
 	Config any
+}
+
+// ChangeRedditAdCreativePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service change-reddit-ad-creative method.
+type ChangeRedditAdCreativePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Reddit ad id: letters, digits and underscores, at most 64.
+	AdID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// The new promoted post's headline: required, at most 300 characters.
+	Headline string
+	// The post's call-to-action button label, one of Reddit's labels
+	// (case-insensitive, e.g. "Learn More", "Sign Up", "Buy Tickets"). Default
+	// Learn More.
+	CallToAction *string
+	// The post's image as a public absolute http(s) URL Reddit fetches and
+	// re-hosts. Supply exactly one of image_url or image_asset_id.
+	ImageURL *string
+	// The post's image as a creative asset stored for THIS brief
+	// (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived
+	// signed URL. Supply exactly one of image_url or image_asset_id.
+	ImageAssetID *string
+	// Optional new destination: the new post's destination URL AND the ad's new
+	// click URL, sent as given. Omit to keep the ad's current click URL.
+	ClickURL *string
 }
 
 // ChatWizardTurnPayload is the payload type of the
@@ -5079,6 +5184,29 @@ type ReconcileIdentifier struct {
 	Entries map[string]string
 	// True when a value was longer than the 1024-character cap and was cut
 	Truncated *bool
+}
+
+// RedditAdCreativeChange is the result type of the
+// lfx-v2-campaign-service-briefs service change-reddit-ad-creative method.
+type RedditAdCreativeChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The Reddit id of the ad whose creative was changed
+	AdID string
+	// The NEW promoted post this call authored, which the ad now shows.
+	PostID string
+	// The post the ad showed before, as the pre-write read observed it. That post
+	// is NOT deleted, and other ads may still use it: a split create points the
+	// ads of every ad group at the same post. Absent when Reddit reported none.
+	PreviousPostID *string
+	// true when `click_url` was supplied and sent as the ad's new click URL; false
+	// when the ad kept its click URL (the new post then points at it).
+	ClickURLChanged bool
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// only when the campaign row records the ad's post (a one-ad-per-variant
+	// create's `variantAds`), which is updated to the new post; otherwise it is
+	// UNCHANGED.
+	Etag *string
 }
 
 // RedditCampaignEntities is the result type of the
