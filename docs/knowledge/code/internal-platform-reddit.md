@@ -1394,7 +1394,8 @@ behind `REDDIT_TRAFFIC_GOAL_ENABLED` (`reddit_traffic_goal.go`): set while the f
 value), a case variant of the key, null, blank, not a string or not a documented value, it is the
 synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
 Omitted keeps CLICKS. No live create has sent `LANDING_PAGE_VISIT`, so the flag stays off until a
-paused create confirms it.
+paused create confirms it, with automatic bidding, a manual CPC bid and a target cost: the goal is
+not cross-checked against the bidding, so the probe must cover each.
 
 ## Per-ad-group budgets and the spend cap (`adgroup_budgets.go`, #902)
 
