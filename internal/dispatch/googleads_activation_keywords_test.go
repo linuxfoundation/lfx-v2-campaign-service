@@ -223,6 +223,8 @@ func TestToggleStatus_LiveKeywordReadOnlyOnSearchActivate(t *testing.T) {
 	}{
 		"search pause":        {searchNoKeywords(), model.CampaignRunPaused},
 		"demand gen activate": {demandGenCampaign(), model.CampaignRunActive},
+		"display activate":    {geoBoundedNoKeywords(googleAdsChannelDisplay), model.CampaignRunActive},
+		"video activate":      {geoBoundedNoKeywords(googleAdsChannelVideo), model.CampaignRunActive},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -234,5 +236,45 @@ func TestToggleStatus_LiveKeywordReadOnlyOnSearchActivate(t *testing.T) {
 				t.Errorf("%s must not read keywords, got %d reads", name, reads)
 			}
 		})
+	}
+}
+
+// geoBoundedNoKeywords is a provisioned, location-bounded row of a channel that never records
+// keywords, so it activates on the gate's ad-group arm alone.
+func geoBoundedNoKeywords(variant string) *model.Campaign {
+	camp := searchNoKeywords()
+	camp.Variant = variant
+	camp.Result = []byte(`{"adGroupId":"333","adId":"777","geoCriterionIds":["9"],"positiveGeoCriterionIds":["9"]}`)
+	return camp
+}
+
+// The live read runs only after the account check: a row created under another customer is
+// refused as a mismatch and nothing is read under the re-pointed connection.
+func TestToggleStatus_LiveKeywordReadAfterAccountCheck(t *testing.T) {
+	enableGoogleKeywordAdd(t)
+	d, rec := liveKwDispatcher(t, http.StatusOK, map[string]string{"333": liveKwRow("333", "11", googleads.StatusEnabled)})
+	camp := searchNoKeywords()
+	camp.Result = []byte(`{"customerId":"9999999999","adGroupId":"333","adId":"777"}`)
+	err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds, camp, model.CampaignRunActive)
+	if !errors.Is(err, domain.ErrCampaignAccountMismatch) {
+		t.Fatalf("want ErrCampaignAccountMismatch, got %v", err)
+	}
+	if paths, _ := rec.seen(); len(paths) != 0 {
+		t.Errorf("nothing may be read or mutated under another account, got %v", paths)
+	}
+}
+
+// A Search row with no toggleable ad group keeps the gate's own ad-group refusal and reads nothing.
+func TestToggleStatus_LiveKeywordNeedsARecordedAdGroup(t *testing.T) {
+	enableGoogleKeywordAdd(t)
+	d, rec := liveKwDispatcher(t, http.StatusOK, nil)
+	camp := searchNoKeywords()
+	camp.Result = []byte(`{"googleAdsUrl":"https://ads.google.com/"}`)
+	err := d.ToggleStatus(context.Background(), "proj", model.ProviderGoogleAds, camp, model.CampaignRunActive)
+	if !errors.Is(err, domain.ErrCampaignNotProvisioned) || !strings.Contains(err.Error(), "ad group/ad") {
+		t.Fatalf("want the ad-group refusal, got %v", err)
+	}
+	if paths, _ := rec.seen(); len(paths) != 0 {
+		t.Errorf("the refusal must contact nothing, got %v", paths)
 	}
 }

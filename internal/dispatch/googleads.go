@@ -3331,7 +3331,9 @@ func (d *GoogleAdsDispatcher) ListAccounts(ctx context.Context, projectID string
 //
 // ACTIVATE is refused with ErrCampaignNotProvisioned (→409, raised locally without calling
 // Google) unless the Result blob shows this CHANNEL's own serving resources were fully
-// provisioned. What those are differs per channel and lives in googleAdsActivationGate — the
+// provisioned. One exception (#930): with GOOGLE_ADS_KEYWORD_ADD_ENABLED on, a Search row that
+// records ad groups but no keyword criterion is decided after a read-only check of those ad
+// groups' live keywords (googleAdsLiveKeywordsGate), so its keyword refusal follows a GAQL read. What those are differs per channel and lives in googleAdsActivationGate — the
 // ad group/ad plus a keyword criterion on Search, the ad group/ad alone on Demand Gen, the
 // asset group on Performance Max, which has neither. A campaign that cannot deliver would
 // report false success, the exact lie ErrCampaignNotProvisioned exists to prevent. When the
@@ -3355,6 +3357,7 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 	// the persisted Result blob — keywordsProvisioned from KeywordCriteriaIDs (empty means
 	// keyword targeting was never attempted, or failed before any criterion resource name
 	// could be parsed), assetGroupID and its link count from the Performance Max creative.
+	// The keyword input alone may be deferred to a live read below (#930, liveKeywords).
 	targets, keywordsProvisioned, incompleteGroups := googleAdsToggleTargets(campaign)
 	assetGroupID, assetGroupLinks := googleAdsToggleAssetGroup(campaign)
 	// A Search row that records no keyword criterion may hold keywords added after create
