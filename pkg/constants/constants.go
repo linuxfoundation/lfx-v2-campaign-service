@@ -643,6 +643,14 @@ const (
 	// pause and resume have been verified on a staging account.
 	EnvRedditEntityStatusEnabled = "REDDIT_ENTITY_STATUS_ENABLED"
 
+	// EnvRedditAdCreativeUpdateEnabled opts a deployment IN to the creative lever of one Reddit ad
+	// (cs#945): change-reddit-ad-creative authors a new promoted post (headline and image, as the
+	// create authors one) and points ONE ad the create recorded at it with a PATCH /ads/{id}
+	// {post_id[, click_url]}. Only the exact value "true" enables it; otherwise it answers 400 before
+	// anything is read or written. Turn it on per environment, in lfx-v2-argocd, once a probe on a
+	// paused test campaign (GET the ad, PATCH post_id, GET again) has confirmed Reddit applies it.
+	EnvRedditAdCreativeUpdateEnabled = "REDDIT_AD_CREATIVE_UPDATE_ENABLED"
+
 	// EnvRedditScheduleUpdateEnabled opts a deployment IN to the Reddit end-date update lever
 	// (#903): PATCH .../campaigns/{campaign_id}/schedule moves a live Reddit campaign's end_time on
 	// the campaign and on every ad group the create recorded. Only the exact value "true" enables

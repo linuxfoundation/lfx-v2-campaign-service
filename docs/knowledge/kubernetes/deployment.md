@@ -150,6 +150,12 @@ ad group or ad of a Reddit campaign, and to their read-only list `list-reddit-ca
 (`redditEntityStatusEnabled` in `internal/service/reddit_entity_status.go`). A campaign resume
 honours a deliberate-pause record whatever the flag says.
 
+`REDDIT_AD_CREATIVE_UPDATE_ENABLED` defaults to `"false"` (cs#945) and opts a cluster in to
+`change-reddit-ad-creative`, which authors a new promoted post and points one recorded ad of a
+Reddit campaign at it; off, that endpoint is a 400. Read per call
+(`redditAdCreativeUpdateEnabled` in `internal/service/reddit_ad_creative.go`). Turn it on only
+after a probe on a paused test campaign confirms Reddit applies the PATCH.
+
 `META_AD_SCHEDULE_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.adSchedule` (days and whole hours in the ad account's time zone, lifetime budgets
 only). Only exactly `"true"` enables it; off, a create carrying the field is refused with a 400

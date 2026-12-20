@@ -859,6 +859,16 @@ var (
 	// pause/resume cannot address it. Nothing was changed; mapped to 409 (cs#900).
 	ErrRedditEntityUnwritable = errors.New("the ad group's or ad's status cannot be changed")
 
+	// ErrRedditAdCreativeUnsupported indicates a creative change of one ad (cs#945) on a campaign
+	// whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrRedditAdCreativeUnsupported = errors.New("ad creative changes are supported for Reddit campaigns only")
+
+	// ErrRedditAdCreativeInvalid indicates a new ad creative (cs#945) this service refuses: its
+	// headline, call to action, image or click URL breaks the create path's rules, or it names a
+	// stored image asset that cannot be used. Decided before any write; the wrapped
+	// domain.PreflightRefusal carries the operator-safe reason. Mapped to 400.
+	ErrRedditAdCreativeInvalid = errors.New("the new reddit ad creative is not valid")
+
 	// ErrRedditHeldAdGroupActive refuses a Reddit campaign ACTIVATE when an ad group the row holds as
 	// deliberately paused is ACTIVE on Reddit: activating the campaign would let it serve, so nothing
 	// is written; mapped to 409 (cs#900). The operator pauses the ad group, or clears the record by

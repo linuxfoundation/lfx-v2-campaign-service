@@ -1683,5 +1683,30 @@ PAUSED: the activate guard runs on the full lists, then `activateCampaignTree` (
 the first PATCH, and keeps the order ads, ad groups, campaign last. It reads nothing about the held
 entities; the dispatcher proves them paused first.
 
+## One ad's creative (`ad_creative.go`, cs#945)
+
+`ValidateAdCreative` applies the create path's rules to a new creative and sends nothing: a
+required headline of at most 300 characters, a Reddit CTA label (default Learn More), exactly one of
+an `ImageURL` (`validateImageURL`) or a late `ImageURLSource`, and an optional `ClickURL`
+(`validateRegistrationURL`). Refusals are `PreflightRefusal` with fixed sentences that echo no URL.
+`ChangeAdCreative` takes an `EntityStatus` from `GetAdStatus` (whose read now also carries the ad's
+`PostID` and, unexported, its `click_url`), so the account check precedes the write. It authors ONE
+IMAGE post through `authorPromotedPost` — the body `createPromotedPost` now builds through it from a
+`promotedPostSpec`, unchanged — with the new click URL or else the ad's current one as destination
+(none usable is a refusal before any write), never retried on 429. Then ONE `PATCH /ads/{id}
+{post_id[, click_url]}` through `requestCounted` (a failure after a retried 429 is UNCONFIRMED). A
+failure at or after the post is an `AdCreativeError`: `PostID` set when the post exists and the
+PATCH failed (`AdUnconfirmed` says whether it may have applied), or `PostUnconfirmed` when the post's
+own outcome is unknown (or its id is malformed). A definite post refusal is a plain error. The new
+post is always an IMAGE post with comments off and no display URL: the original create's
+`allowComments`, `displayUrl`, video or carousel are not carried over. The ad's previous post is
+not deleted, and other ads may still use it: a split create points the ads of every ad group at the
+same post. The PATCH shape follows
+`components_schema_ad_patch` and is unverified live. The probe that `REDDIT_AD_CREATIVE_UPDATE_ENABLED`
+waits on (GET the ad, PATCH `post_id`, GET again on a paused test campaign) must include a video- or
+carousel-post ad, to learn whether Reddit lets such an ad point at an image post; if it refuses,
+`getEntityStatus` must decode the ad's post type and the lever refuse non-image ads before
+authoring.
+
 `EntityStatus` also carries Reddit's `name` (cs#911), trimmed, for `list-reddit-campaign-entities`;
 a name longer than `maxEntityNameLen` (512 bytes) is dropped rather than cut.

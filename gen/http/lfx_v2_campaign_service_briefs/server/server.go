@@ -60,6 +60,7 @@ type Server struct {
 	ListRedditCampaignEntities       http.Handler
 	ToggleRedditAdGroupStatus        http.Handler
 	ToggleRedditAdStatus             http.Handler
+	ChangeRedditAdCreative           http.Handler
 	DeleteCampaign                   http.Handler
 	AbandonCampaign                  http.Handler
 	GetJob                           http.Handler
@@ -148,6 +149,7 @@ func New(
 			{"ListRedditCampaignEntities", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-entities"},
 			{"ToggleRedditAdGroupStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status"},
 			{"ToggleRedditAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status"},
+			{"ChangeRedditAdCreative", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative"},
 			{"DeleteCampaign", "DELETE", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}"},
 			{"AbandonCampaign", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon"},
 			{"GetJob", "GET", "/projects/{project_id}/jobs/{job_id}"},
@@ -208,6 +210,7 @@ func New(
 		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesHandler(e.ListRedditCampaignEntities, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusHandler(e.ToggleRedditAdGroupStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusHandler(e.ToggleRedditAdStatus, mux, decoder, encoder, errhandler, formatter),
+		ChangeRedditAdCreative:           NewChangeRedditAdCreativeHandler(e.ChangeRedditAdCreative, mux, decoder, encoder, errhandler, formatter),
 		DeleteCampaign:                   NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
 		AbandonCampaign:                  NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
 		GetJob:                           NewGetJobHandler(e.GetJob, mux, decoder, encoder, errhandler, formatter),
@@ -275,6 +278,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListRedditCampaignEntities = m(s.ListRedditCampaignEntities)
 	s.ToggleRedditAdGroupStatus = m(s.ToggleRedditAdGroupStatus)
 	s.ToggleRedditAdStatus = m(s.ToggleRedditAdStatus)
+	s.ChangeRedditAdCreative = m(s.ChangeRedditAdCreative)
 	s.DeleteCampaign = m(s.DeleteCampaign)
 	s.AbandonCampaign = m(s.AbandonCampaign)
 	s.GetJob = m(s.GetJob)
@@ -342,6 +346,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListRedditCampaignEntitiesHandler(mux, h.ListRedditCampaignEntities)
 	MountToggleRedditAdGroupStatusHandler(mux, h.ToggleRedditAdGroupStatus)
 	MountToggleRedditAdStatusHandler(mux, h.ToggleRedditAdStatus)
+	MountChangeRedditAdCreativeHandler(mux, h.ChangeRedditAdCreative)
 	MountDeleteCampaignHandler(mux, h.DeleteCampaign)
 	MountAbandonCampaignHandler(mux, h.AbandonCampaign)
 	MountGetJobHandler(mux, h.GetJob)
@@ -2508,6 +2513,61 @@ func NewToggleRedditAdStatusHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "toggle-reddit-ad-status")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountChangeRedditAdCreativeHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint.
+func MountChangeRedditAdCreativeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative", f)
+}
+
+// NewChangeRedditAdCreativeHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "change-reddit-ad-creative" endpoint.
+func NewChangeRedditAdCreativeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeChangeRedditAdCreativeRequest(mux, decoder)
+		encodeResponse = EncodeChangeRedditAdCreativeResponse(encoder)
+		encodeError    = EncodeChangeRedditAdCreativeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "change-reddit-ad-creative")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

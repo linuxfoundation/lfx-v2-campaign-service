@@ -7802,6 +7802,186 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: change-reddit-ad-creative lfx-v2-campaign-service-briefs
+            description: 'Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW promoted post the way the create authors an image post (always an IMAGE post, with this headline, call to action and image, from a stored image asset of this brief or an image URL; comments are off and no display URL is sent, whatever the original create set) and point the ad at it with ONE PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The ad''s previous post is not deleted, and other ads may still use it: a split create points the ads of every ad group at the same post. Refused with 400 before anything else unless the deployment sets REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly "true" (off by default until a live change is verified on a paused test campaign). A MUTATION on a live paid campaign, guarded like toggle-reddit-ad-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held for the call. EVERY INPUT IS VALIDATED BEFORE ANY REQUEST, with the create path''s rules (400, nothing sent): `headline` is required, at most 300 characters; `call_to_action` is one of Reddit''s labels (default Learn More); exactly one of `image_url` (a public absolute http(s) URL with no embedded credentials) or `image_asset_id` (an image stored for THIS brief through upload-creative-asset, which needs the stored-asset path enabled); `click_url`, when given, is an absolute http(s) URL with a well-formed query and no embedded credentials, sent as given (no UTM parameters are added). The campaign must be in a toggleable state or ''created_degraded'' (409 otherwise), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The ad must be one this service RECORDED for the campaign when it created it (the ads toggle-reddit-ad-status accepts); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection''s is 409. The ad is then READ (GET /ads/{id}) and must be reported under the connection''s ad account, THIS campaign and the ad group the campaign records it in (409 otherwise); an ad Reddit reports ARCHIVED or DELETED is 409. Without `click_url` the new post points at the ad''s current click URL, and an ad that reports none usable is 400 — all before anything is written. Then the post is authored and the ad PATCHed: 200 when Reddit confirms the PATCH. A post Reddit definitely refused is 503 saying nothing was changed. A post whose creation is unconfirmed is 503 saying a post MAY exist and the ad was not changed. A PATCH Reddit refused after the post was authored is 503 naming the new post, which exists attached to no ad, and saying the ad STILL SHOWS its old post; a PATCH whose outcome is unknown is 503 naming the new post and saying the ad may show either — read the ad in Reddit Ads Manager before retrying — and the campaign''s write lock is held for a cooldown. A retry after any of these authors another post. When the campaign row records the ad''s post (`variantAds` of a one-ad-per-variant create), that record is updated to the new post and the ETag changes; if that write fails the answer is 409 (row changed or deleted concurrently) or 503, both stating that the creative WAS changed on Reddit; when the database did not confirm the write, the 503 says the record and the ETag may or may not have changed, so read the campaign for a fresh ETag before changing it again. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but Reddit is 400.'
+            operationId: lfx-v2-campaign-service-briefs#change-reddit-ad-creative
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: ce08fbcc-71ce-41ef-b7eb-6a5cc35fd728
+                    format: uuid
+                  example: ce08fbcc-71ce-41ef-b7eb-6a5cc35fd728
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 81e9894a-51a9-49f4-811b-24b8a8fa637f
+                    format: uuid
+                  example: 81e9894a-51a9-49f4-811b-24b8a8fa637f
+                - name: ad_id
+                  in: path
+                  description: 'The Reddit ad id: letters, digits and underscores, at most 64.'
+                  required: true
+                  schema:
+                    type: string
+                    description: 'The Reddit ad id: letters, digits and underscores, at most 64.'
+                    example: "2054937812345678999"
+                    pattern: ^[A-Za-z0-9_]+$
+                    maxLength: 64
+                  example: "2054937812345678999"
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  schema:
+                    type: string
+                    description: If-Match header carrying the current ETag/version
+                    example: "3"
+                  example: "3"
+            requestBody:
+                description: Request body for change-reddit-ad-creative.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ChangeRedditAdCreativeRequestBody'
+                        example:
+                            call_to_action: Learn More
+                            headline: 'KubeCon + CloudNativeCon Europe: register now'
+                            image_asset_id: 0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11
+            responses:
+                "200":
+                    description: OK response.
+                    headers:
+                        ETag:
+                            description: 'ETag header value: the campaign row''s version after this call. It CHANGES only when the campaign row records the ad''s post (a one-ad-per-variant create''s `variantAds`), which is updated to the new post; otherwise it is UNCHANGED.'
+                            schema:
+                                type: string
+                                description: 'ETag header value: the campaign row''s version after this call. It CHANGES only when the campaign row records the ad''s post (a one-ad-per-variant create''s `variantAds`), which is updated to the new post; otherwise it is UNCHANGED.'
+                                example: Consequatur illum.
+                            example: Consequatur illum.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RedditAdCreativeChange'
+                            example:
+                                ad_id: "2054937812345678999"
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                click_url_changed: false
+                                post_id: t3_1abcdef
+                                previous_post_id: t3_0fedcba
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PreconditionFailedError'
+                            example:
+                                code: "412"
+                                message: The supplied ETag does not match the current version.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PreconditionRequiredError'
+                            example:
+                                code: "428"
+                                message: An If-Match header is required.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status:
         post:
             tags:
@@ -29344,6 +29524,41 @@ components:
             required:
                 - campaign_name
                 - status
+        ChangeRedditAdCreativeRequestBody:
+            type: object
+            properties:
+                call_to_action:
+                    type: string
+                    description: The post's call-to-action button label, one of Reddit's labels (case-insensitive, e.g. "Learn More", "Sign Up", "Buy Tickets"). Default Learn More.
+                    example: Sign Up
+                click_url:
+                    type: string
+                    description: 'Optional new destination: the new post''s destination URL AND the ad''s new click URL, sent as given. Omit to keep the ad''s current click URL.'
+                    example: https://events.example.org/register?utm_source=reddit
+                    maxLength: 2048
+                headline:
+                    type: string
+                    description: 'The new promoted post''s headline: required, at most 300 characters.'
+                    example: 'KubeCon + CloudNativeCon Europe: register now'
+                    minLength: 1
+                    maxLength: 300
+                image_asset_id:
+                    type: string
+                    description: 'The post''s image as a creative asset stored for THIS brief (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived signed URL. Supply exactly one of image_url or image_asset_id.'
+                    example: 0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11
+                    format: uuid
+                image_url:
+                    type: string
+                    description: The post's image as a public absolute http(s) URL Reddit fetches and re-hosts. Supply exactly one of image_url or image_asset_id.
+                    example: https://events.example.org/banner.png
+                    maxLength: 2048
+            description: Request body for change-reddit-ad-creative.
+            example:
+                call_to_action: Learn More
+                headline: 'KubeCon + CloudNativeCon Europe: register now'
+                image_asset_id: 0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11
+            required:
+                - headline
         ChatWizardTurnRequestBody:
             type: object
             properties:
@@ -39172,6 +39387,40 @@ components:
                     - Labore dolorem cupiditate vero.
             required:
                 - key
+        RedditAdCreativeChange:
+            type: object
+            properties:
+                ad_id:
+                    type: string
+                    description: The Reddit id of the ad whose creative was changed
+                    example: "2054937812345678999"
+                campaign_id:
+                    type: string
+                    description: Campaign UUID
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                click_url_changed:
+                    type: boolean
+                    description: true when `click_url` was supplied and sent as the ad's new click URL; false when the ad kept its click URL (the new post then points at it).
+                    example: false
+                post_id:
+                    type: string
+                    description: The NEW promoted post this call authored, which the ad now shows.
+                    example: t3_1abcdef
+                previous_post_id:
+                    type: string
+                    description: 'The post the ad showed before, as the pre-write read observed it. That post is NOT deleted, and other ads may still use it: a split create points the ads of every ad group at the same post. Absent when Reddit reported none.'
+                    example: t3_0fedcba
+            example:
+                ad_id: "2054937812345678999"
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                click_url_changed: false
+                post_id: t3_1abcdef
+                previous_post_id: t3_0fedcba
+            required:
+                - campaign_id
+                - ad_id
+                - post_id
+                - click_url_changed
         RedditAdsAccountMonitor:
             type: object
             properties:

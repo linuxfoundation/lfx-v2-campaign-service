@@ -281,26 +281,47 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 // checkRedditAsset proves, before any Reddit call, everything about a referenced stored asset
 // that minting its URL later depends on: the store is bound, the asset exists FOR THIS BRIEF
 // under an active brief, has bytes and is not a video, and the ids can be carried in a signed URL. Every
-// failure is pre-create: the caller wraps it in notCreated so the claim is released.
+// failure is pre-create: the caller wraps it in notCreated so the claim is released. Its refusals
+// are worded for the create's redditConfig; checkRedditAssetField words them for another field.
 func (d *RedditDispatcher) checkRedditAsset(ctx context.Context, brief *model.CampaignBrief, assetID string) error {
+	return d.checkRedditAssetField(ctx, brief, assetID, "")
+}
+
+// checkRedditAssetField is checkRedditAsset with its refusals naming field (the request field that
+// carried assetID, e.g. the creative lever's image_asset_id, cs#945). An empty field keeps the
+// create path's redditConfig wording, byte for byte.
+func (d *RedditDispatcher) checkRedditAssetField(ctx context.Context, brief *model.CampaignBrief, assetID, field string) error {
+	refuse := func(createFormat, fieldFormat string, args ...any) error {
+		if field == "" {
+			return domain.PreflightRefusalf(createFormat, append([]any{assetID}, args...)...)
+		}
+		return domain.PreflightRefusalf(fieldFormat, append([]any{field, assetID}, args...)...)
+	}
 	if d.assets == nil {
-		return domain.PreflightRefusalf("reddit config references creative asset %s but the creative-asset store is not configured", assetID)
+		return refuse("reddit config references creative asset %s but the creative-asset store is not configured",
+			"%s %s cannot be used: the creative-asset store is not configured")
 	}
 	meta, err := d.assets.GetAssetMetadata(ctx, brief.ProjectID, brief.ID, assetID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.PreflightRefusalf("reddit config references creative asset %s, which does not exist for this brief", assetID)
+			return refuse("reddit config references creative asset %s, which does not exist for this brief",
+				"%s %s does not exist for this brief")
 		}
 		return fmt.Errorf("reddit: read creative asset %s: %w", assetID, err)
 	}
 	if meta == nil || meta.ByteSize <= 0 {
-		return domain.PreflightRefusalf("reddit config references creative asset %s, which has no stored image bytes", assetID)
+		return refuse("reddit config references creative asset %s, which has no stored image bytes",
+			"%s %s has no stored image bytes")
 	}
 	// A video would pass every check above, and the signed route would then refuse to serve it
 	// as an image only when Reddit fetched it at promoted-post time — after the campaign and ad
 	// group already exist, leaving a partial campaign. Refuse it here, before any Reddit request.
 	if !model.IsImageMimeType(meta.MimeType) {
-		return domain.PreflightRefusalf("creative asset %s is %s, not an image; redditConfig.imageAssetId accepts PNG or JPEG", assetID, model.AssetKindPhrase(meta.MimeType))
+		kind := model.AssetKindPhrase(meta.MimeType)
+		if field == "" {
+			return domain.PreflightRefusalf("creative asset %s is %s, not an image; redditConfig.imageAssetId accepts PNG or JPEG", assetID, kind)
+		}
+		return domain.PreflightRefusalf("%s %s is %s, not an image; %s accepts PNG or JPEG", field, assetID, kind, field)
 	}
 	if err := assetsign.ValidateIDs(brief.ProjectID, brief.ID, assetID); err != nil {
 		return fmt.Errorf("reddit: creative asset %s cannot be served at a signed URL: %w", assetID, err)

@@ -2732,6 +2732,115 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 	return v, nil
 }
 
+// BuildChangeRedditAdCreativePayload builds the payload for the
+// lfx-v2-campaign-service-briefs change-reddit-ad-creative endpoint from CLI
+// flags.
+func BuildChangeRedditAdCreativePayload(lfxV2CampaignServiceBriefsChangeRedditAdCreativeBody *string, lfxV2CampaignServiceBriefsChangeRedditAdCreativeProjectID *string, lfxV2CampaignServiceBriefsChangeRedditAdCreativeBriefID *string, lfxV2CampaignServiceBriefsChangeRedditAdCreativeCampaignID *string, lfxV2CampaignServiceBriefsChangeRedditAdCreativeAdID *string, lfxV2CampaignServiceBriefsChangeRedditAdCreativeBearerToken *string, lfxV2CampaignServiceBriefsChangeRedditAdCreativeIfMatch *string) (*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload, error) {
+	var err error
+	var body ChangeRedditAdCreativeRequestBody
+	{
+		if lfxV2CampaignServiceBriefsChangeRedditAdCreativeBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsChangeRedditAdCreativeBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"call_to_action\": \"Learn More\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(body.Headline) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 300, false))
+		}
+		if body.ImageURL != nil {
+			if utf8.RuneCountInString(*body.ImageURL) > 2048 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.image_url", *body.ImageURL, utf8.RuneCountInString(*body.ImageURL), 2048, false))
+			}
+		}
+		if body.ImageAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+		}
+		if body.ClickURL != nil {
+			if utf8.RuneCountInString(*body.ClickURL) > 2048 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.click_url", *body.ClickURL, utf8.RuneCountInString(*body.ClickURL), 2048, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsChangeRedditAdCreativeProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsChangeRedditAdCreativeProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsChangeRedditAdCreativeBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsChangeRedditAdCreativeBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsChangeRedditAdCreativeCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsChangeRedditAdCreativeCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adID string
+	{
+		if lfxV2CampaignServiceBriefsChangeRedditAdCreativeAdID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-id")
+		}
+		adID = *lfxV2CampaignServiceBriefsChangeRedditAdCreativeAdID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_id", adID, "^[A-Za-z0-9_]+$"))
+		if utf8.RuneCountInString(adID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_id", adID, utf8.RuneCountInString(adID), 64, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsChangeRedditAdCreativeBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsChangeRedditAdCreativeBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsChangeRedditAdCreativeIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsChangeRedditAdCreativeIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload{
+		Headline:     body.Headline,
+		CallToAction: body.CallToAction,
+		ImageURL:     body.ImageURL,
+		ImageAssetID: body.ImageAssetID,
+		ClickURL:     body.ClickURL,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildDeleteCampaignPayload builds the payload for the
 // lfx-v2-campaign-service-briefs delete-campaign endpoint from CLI flags.
 func BuildDeleteCampaignPayload(lfxV2CampaignServiceBriefsDeleteCampaignProjectID *string, lfxV2CampaignServiceBriefsDeleteCampaignBriefID *string, lfxV2CampaignServiceBriefsDeleteCampaignCampaignID *string, lfxV2CampaignServiceBriefsDeleteCampaignBearerToken *string, lfxV2CampaignServiceBriefsDeleteCampaignIfMatch *string, lfxV2CampaignServiceBriefsDeleteCampaignXSync string) (*lfxv2campaignservicebriefs.DeleteCampaignPayload, error) {
