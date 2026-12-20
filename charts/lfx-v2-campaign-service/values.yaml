@@ -546,6 +546,22 @@ app:
     REDDIT_BID_STRATEGIES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to manual CPM and CPV15 bids at create (#943):
+    # with redditConfig.adGroupBudgets (CBO off), bidding "manual" also works on
+    # awareness (CPM, 3.50 to 100) and video_views with VIDEO_VIEW_15S (CPV15),
+    # sent as each ad group's MANUAL_BIDDING, bid_type and bid_value. Default
+    # off: no live create has sent one. Not role-gated. Any value other than
+    # "true" is treated as off.
+    REDDIT_MANUAL_CPM_CPV_ENABLED:
+      value: "false"
+
+    # Makes a video_views create with videoGoal VIDEO_VIEW_15S send bid_type
+    # CPV15 (#882), which Reddit's spec says that goal requires. Off keeps CPM,
+    # as before. Default off until a paused create confirms it. Any value other
+    # than "true" is treated as off.
+    REDDIT_VIDEO_CPV15_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.attributionWindow (#854), sent as
     # a conversions campaign's view_through_conversion_type: SEVEN_DAY_CLICKS
     # or SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Not
@@ -553,6 +569,24 @@ app:
     # (either value) is refused with a 400 before any job exists. Any value
     # other than "true" is treated as off.
     REDDIT_ATTRIBUTION_WINDOW_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.trafficGoal (#942), sent as a
+    # traffic campaign's and its ad group's optimization_goal: CLICKS (the
+    # default when omitted) or LANDING_PAGE_VISIT. Not role-gated. While off, a
+    # create naming it (either value) is refused with a 400 before any job
+    # exists. No live create has sent LANDING_PAGE_VISIT yet: turn it on only
+    # after a paused create. Any value other than "true" is treated as off.
+    REDDIT_TRAFFIC_GOAL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.objective "lead_generation"
+    # (#946): Reddit's LEAD_GENERATION objective as an offsite lead campaign
+    # (optimization_goal LEAD on the account pixel, CPM bid; no lead form).
+    # While off, that objective is refused with a 400 before any job exists.
+    # Default off until a paused create confirms the goal and bid type. Any
+    # value other than "true" is treated as off.
+    REDDIT_LEAD_GENERATION_ENABLED:
       value: "false"
 
     # Opts this deployment IN to redditConfig.adGroupBudgets (#902): campaign

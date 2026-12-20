@@ -66,6 +66,8 @@ var redditUngatedFields = map[string]bool{
 	"allowComments": true,
 	// attributionWindow (#854) is the conversion attribution setting of the campaign itself.
 	"attributionWindow": true,
+	// trafficGoal (#942) is the optimization goal of the campaign itself.
+	"trafficGoal": true,
 	// displayUrl (#856) is a setting of the post this service authors for the ad.
 	"displayUrl": true,
 	// eventTrackers (#861) are measurement URLs on the ads this service creates.

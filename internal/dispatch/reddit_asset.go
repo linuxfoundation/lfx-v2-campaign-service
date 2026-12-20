@@ -168,6 +168,14 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 	if err := checkRedditAttributionWindow(config, cfg); err != nil {
 		return err
 	}
+	// The traffic goal (#942), on the raw key for the same reason.
+	if err := checkRedditTrafficGoal(config, cfg); err != nil {
+		return err
+	}
+	// The lead generation objective's gate (#946).
+	if err := checkRedditLeadGeneration(config, cfg); err != nil {
+		return err
+	}
 	// The display URL (#856), on the raw key for the same reason; its domain match needs the
 	// brief and is Dispatch's.
 	if err := checkRedditDisplayURL(config, cfg); err != nil {

@@ -552,6 +552,13 @@ type CampaignInput struct {
 	// value, or any value on an objective other than conversions, is refused before the first
 	// upstream call (ResolveConversionEvent).
 	ConversionEvent string
+	// TrafficGoal is a TRAFFIC campaign's optimization goal (#942): one of TrafficGoals,
+	// case-insensitive. Empty keeps the default, CLICKS. LANDING_PAGE_VISIT optimizes delivery toward
+	// people who load the landing page rather than anyone who clicks. Sent as the campaign's and the
+	// ad group's optimization_goal, which campaign budget optimization requires to match. Any other
+	// value, or any value on an objective other than traffic, is refused before the first upstream
+	// call (ResolveTrafficGoal).
+	TrafficGoal string
 	// AttributionWindow is a CONVERSIONS campaign's view_through_conversion_type (#854): one of
 	// AttributionWindows, case-insensitive. Empty keeps the default, SEVEN_DAY_CLICKS_ONE_DAY_VIEW.
 	// Sent on the campaign only: under campaign budget optimization, which every campaign here
@@ -568,11 +575,18 @@ type CampaignInput struct {
 	// currency like BudgetUSD. ZERO means AUTOMATIC bidding: campaign and ad group are created
 	// BIDLESS exactly as before. A positive value creates both with bid_strategy MANUAL_BIDDING
 	// (under campaign budget optimization the ad group's bid_strategy and bid_type must match the
-	// campaign's) and gives the ad group bid_value in micro-units — the shape the bid lever
-	// accepts (MANUAL_BIDDING with bid_type CPC). Only the traffic objective bids CPC
-	// (ManualCPCBidSupported); the amount must be a whole number of micro-units, refused rather
-	// than rounded. Both are checked before the first mutating call.
+	// campaign's) and gives the ad group bid_value in micro-units — on traffic, the shape the bid
+	// lever accepts (MANUAL_BIDDING with bid_type CPC). Despite the name it is the manual bid in
+	// whatever type ManualBidSupported resolves (#943): CPC on traffic, and with AdGroupBudgets
+	// (campaign budget optimization off, the campaign carrying no bidding) CPM on awareness
+	// (3.50 to 100, CheckManualBidRange) or CPV15 on video_views with VIDEO_VIEW_15S; the bid lever
+	// re-bids CPC only. The amount must be a whole number of micro-units, refused rather than
+	// rounded. All of it is checked before the first mutating call.
 	ManualCPCBid float64
+	// VideoCPV15 sends bid_type CPV15 for a VIDEO_VIEW_15S goal, which Reddit's spec requires
+	// (#882); false keeps CPM, the payload every video create sent before. The dispatcher sets it
+	// from REDDIT_VIDEO_CPV15_ENABLED until a live create confirms it.
+	VideoCPV15 bool
 	// BidStrategy is the campaign bid strategy (#880): empty keeps BIDLESS (or MANUAL_BIDDING with
 	// ManualCPCBid), else one of CampaignBidStrategies — TARGET_CPX (a target cost) or
 	// MAXIMIZE_VOLUME (a cost cap). It is sent as the campaign's and every ad group's bid_strategy,
@@ -813,7 +827,8 @@ type CampaignResult struct {
 	AdIDs []string `json:"adIds,omitempty"`
 	// ConversionEvent is the pixel event the campaign was created toward (#857), the one the
 	// metrics read counts: CountedConversionEvent of the create's objective and event, so PURCHASE
-	// for a conversions campaign that named none, and empty for every other objective. Omitted on a
+	// for a conversions campaign that named none, LEAD for a lead_generation campaign (#946), and
+	// empty for every other objective. Omitted on a
 	// row written before it existed, whose conversions the read leaves unavailable.
 	ConversionEvent string `json:"conversionEvent,omitempty"`
 	// VariantAds records each variant's post, ad and outcome class on a one-ad-per-variant
@@ -869,6 +884,12 @@ var redditObjectiveParams = map[string]objectiveParams{
 	// input's VideoGoal (one of validVideoGoals) and written into the request
 	// below rather than baked into this table.
 	"video_views": {redditObjective: "VIDEO_VIEWABLE_IMPRESSIONS", bidType: "CPM"},
+	// lead_generation (#946) is Reddit's LEAD_GENERATION objective as an OFFSITE lead campaign: the
+	// lead-gen form API is deprecated (form create answers 410 Gone since 2026-09-30, per the v3
+	// OpenAPI document), so the ad sends people to the event's registration page and the campaign
+	// optimizes toward the pixel's LEAD event, bidding CPM like conversions. The goal and bid type
+	// are this service's reading, not documented for this objective: probe before enabling.
+	"lead_generation": {redditObjective: "LEAD_GENERATION", bidType: "CPM", optimizationGoal: "LEAD"},
 }
 
 // conversionEvents is the set of pixel events a conversions campaign may optimize toward
@@ -940,7 +961,42 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 		return "", fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
 	}
 	if objective != "conversions" {
-		return "", fmt.Errorf("attributionWindow is the conversion attribution window of a conversions campaign; objective %s counts no conversions, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
+		return "", fmt.Errorf("attributionWindow applies only to objective \"conversions\"; objective %s does not take one, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
+	}
+	return canonical, nil
+}
+
+// trafficGoals are the optimization_goal values a traffic campaign may be created with (#942), from
+// Reddit's optimization-goal enum (components_enums_optimization_goal, Ads API v3). The first is
+// the traffic objective's default.
+var trafficGoals = []string{"CLICKS", "LANDING_PAGE_VISIT"}
+
+// TrafficGoals returns the accepted CampaignInput.TrafficGoal values, in a fixed order.
+func TrafficGoals() []string { return slices.Clone(trafficGoals) }
+
+// ResolveTrafficGoal validates a traffic goal against the objective it would be created with
+// (resolved like CreateCampaign: empty is the default, conversions) and returns the value to send.
+// An empty goal returns "" and no error: the objective's own goal stands. Its errors are
+// service-authored sentences; a caller value appears only through domain.CallerValue.
+func ResolveTrafficGoal(objective, goal string) (string, error) {
+	goal = strings.TrimSpace(goal)
+	if goal == "" {
+		return "", nil
+	}
+	if objective == "" {
+		objective = defaultRedditObjective
+	}
+	canonical := strings.ToUpper(goal)
+	if !slices.Contains(trafficGoals, canonical) {
+		return "", fmt.Errorf("trafficGoal %s is not one of %s", domain.CallerValue(goal), strings.Join(trafficGoals, ", "))
+	}
+	// Matched exactly, as ResolveConversionEvent does, so an unknown objective is refused in the
+	// objective check's own words.
+	if _, known := redditObjectiveParams[objective]; !known {
+		return "", fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
+	}
+	if objective != "traffic" {
+		return "", fmt.Errorf("trafficGoal is the optimization goal of a traffic campaign; objective %s takes its own goal, so omit trafficGoal or use objective \"traffic\"", domain.CallerValue(objective))
 	}
 	return canonical, nil
 }
@@ -948,11 +1004,16 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 // CountedConversionEvent is the pixel event a campaign created with objective and event optimises
 // toward, the one whose conversions the metrics read counts (#857), resolved exactly as
 // CreateCampaign resolves it: an empty objective is the default (conversions), and an omitted
-// event is that objective's own goal (PURCHASE). "" when the campaign has no conversion event: any
-// other objective, or a value CreateCampaign would have refused.
+// event is that objective's own goal (PURCHASE). A lead_generation campaign (#946) counts LEAD.
+// "" when the campaign has no conversion event: any other objective, or a value CreateCampaign
+// would have refused.
 func CountedConversionEvent(objective, event string) string {
 	if objective == "" {
 		objective = defaultRedditObjective
+	}
+	// A lead generation campaign (#946) optimizes toward, and counts, the pixel's LEAD event.
+	if objective == "lead_generation" {
+		return redditObjectiveParams[objective].optimizationGoal
 	}
 	if objective != "conversions" {
 		return ""
@@ -1011,10 +1072,11 @@ var redditCTAs = map[string]string{
 }
 
 var redditObjectiveLabels = map[string]string{
-	"awareness":   "Awareness",
-	"traffic":     "Traffic",
-	"conversions": "Conversions",
-	"video_views": "Video Views",
+	"awareness":       "Awareness",
+	"traffic":         "Traffic",
+	"conversions":     "Conversions",
+	"video_views":     "Video Views",
+	"lead_generation": "Lead Generation",
 }
 
 // ---------------------------------------------------------------------------
@@ -2230,6 +2292,14 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		optimizationGoal = event
 	}
 
+	// The traffic goal replaces the traffic objective's default goal (CLICKS) on both the campaign
+	// and the ad group, like the conversion event. Validated before any mutating call.
+	if goal, err := ResolveTrafficGoal(objective, in.TrafficGoal); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	} else if goal != "" {
+		optimizationGoal = goal
+	}
+
 	// The attribution window replaces the conversions objective's default on the campaign.
 	// Validated before any mutating call, so a wrong window orphans nothing.
 	viewThroughConversionType := objParams.viewThroughConversionType
@@ -2239,20 +2309,28 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		viewThroughConversionType = window
 	}
 
-	// The manual bid, validated before any mutating call: only a CPC objective can carry it,
-	// and the amount must be whole micro-units.
+	// The bid type: the objective's, except CPV15 for a 15-second video goal when VideoCPV15 is set
+	// (#882), or when the manual bid below is a CPV15 one.
+	bidType := createBidType(objective, optimizationGoal, in.VideoCPV15)
 	bidStrategy := "BIDLESS"
 	var bidMicros int64
 	if in.ManualCPCBid != 0 {
-		if objParams.bidType != BidTypeCPC {
-			// Raised before the account-verify GET, so operator-safe (issue #208); the
-			// objective is rendered through CallerValue like every other marked refusal.
-			return nil, domain.WrapPreflightRefusal(&bidAmountError{msg: fmt.Sprintf("manual bidding sets a cost-per-click bid, which needs the traffic objective; %s bids %s", domain.CallerValue(objective), objParams.bidType)})
+		// Traffic bids CPC with campaign budget optimization on or off; awareness (CPM) and a
+		// 15-second video goal (CPV15) only with it off, since MANUAL_BIDDING is an ad-group
+		// strategy (#943, manual_bid_types.go). Raised before the account-verify GET, so
+		// operator-safe (issue #208).
+		manualType, ok := ManualBidSupported(objective, in.VideoGoal, in.AdGroupBudgets != nil)
+		if !ok {
+			return nil, domain.WrapPreflightRefusal(manualBidUnsupported(objective))
 		}
 		micros, err := manualBidMicros(in.ManualCPCBid)
 		if err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
+		if err := CheckManualBidRange(manualType, in.ManualCPCBid); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		bidType = manualType
 		bidStrategy, bidMicros = BidStrategyManual, micros
 	}
 	// A target cost or cost cap (#880), validated before any mutating call. Under campaign budget
@@ -2811,7 +2889,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"configured_status":               "PAUSED",
 		"is_campaign_budget_optimization": true,
 		"bid_strategy":                    bidStrategy,
-		"bid_type":                        objParams.bidType,
+		"bid_type":                        bidType,
 		"optimization_goal":               optimizationGoal,
 		"goal_type":                       goalType,
 		"goal_value":                      budgetMicros,
@@ -3077,7 +3155,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			"campaign_id":       campaignID,
 			"configured_status": "PAUSED",
 			"bid_strategy":      bidStrategy,
-			"bid_type":          objParams.bidType,
+			"bid_type":          bidType,
 			"optimization_goal": optimizationGoal,
 			"targeting":         targeting,
 			"start_time":        effectiveStart,

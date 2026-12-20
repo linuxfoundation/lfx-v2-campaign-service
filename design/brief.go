@@ -215,7 +215,9 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
 		"at dispatch), and only for the traffic or leads objective; "+
-		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES); "+
+		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES; with "+
+		"adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
+		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
 		"LinkedIn whole cents; "+
 		"X at most the campaign's daily budget (X does not accept a line item bid above it). "+
 		"REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and "+
@@ -475,6 +477,11 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"is OFF unless REDDIT_BID_STRATEGIES_ENABLED is exactly \"true\". Either strategy while the flag is off, "+
 		"without bidAmount, with objective video_views, or an amount breaking the rules above is refused with "+
 		"400 \"invalid campaign config: redditConfig.bidding: ...\" before any job exists. "+
+		"REDDIT LEAD GENERATION (#946): redditConfig.objective also takes \"lead_generation\", Reddit's "+
+		"LEAD_GENERATION objective as an offsite lead campaign (no lead form): optimization_goal LEAD on the "+
+		"account pixel, bid type CPM. It is OFF unless REDDIT_LEAD_GENERATION_ENABLED is exactly \"true\"; "+
+		"while off that objective is refused with 400 \"invalid campaign config: redditConfig.objective: ...\" "+
+		"before any job exists. "+
 		"REDDIT ATTRIBUTION WINDOW (#854): redditConfig.attributionWindow (string, objective \"conversions\" "+
 		"only) is \"SEVEN_DAY_CLICKS\" or \"SEVEN_DAY_CLICKS_ONE_DAY_VIEW\", case-insensitive, sent as the "+
 		"campaign's view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not "+
@@ -482,6 +489,12 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
 		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
 		"config: redditConfig.attributionWindow: ...\" before any job exists. "+
+		"REDDIT TRAFFIC GOAL (#942): redditConfig.trafficGoal (string, objective \"traffic\" only) is "+
+		"\"CLICKS\" or \"LANDING_PAGE_VISIT\", case-insensitive, sent as the campaign's and the ad group's "+
+		"optimization_goal; omitted keeps CLICKS. It is OFF unless REDDIT_TRAFFIC_GOAL_ENABLED is exactly \"true\". "+
+		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
+		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
+		"config: redditConfig.trafficGoal: ...\" before any job exists. "+
 		"REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget optimization OFF: "+
 		"the campaign is created with is_campaign_budget_optimization false and no goal_type, goal_value, "+
 		"bid_strategy or bid_type, and each ad group carries its own goal_type (budgetType's pacing) and "+
@@ -1097,7 +1110,7 @@ var Campaign = Type("campaign", func() {
 		Format(FormatDateTime)
 		Example("2026-11-02T18:04:05Z")
 	})
-	Attribute("bidding_strategy", String, "How the campaign was CREATED to bid, as its dispatch config asked (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft Advertising create carrying the legacy `microsoftConfig.cpcBid` with no `bidding` object is recorded as `manual` (that bid is a manual starting bid), so this does not always echo an explicit `bidding.strategy`: `automatic` (the default — the platform sets every bid) or `manual` (a manual max cost-per-click bid the update-campaign-bid endpoint can change). A record of the request, not an observation: an operator may switch the strategy in the ad platform afterwards. ABSENT when not recorded — a campaign created before this field existed, an adopted campaign, or a Google Ads or email campaign — never read as `automatic`.", func() {
+	Attribute("bidding_strategy", String, "How the campaign was CREATED to bid, as its dispatch config asked (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft Advertising create carrying the legacy `microsoftConfig.cpcBid` with no `bidding` object is recorded as `manual` (that bid is a manual starting bid), so this does not always echo an explicit `bidding.strategy`: `automatic` (the default — the platform sets every bid) or `manual` (a manual max cost-per-click bid the update-campaign-bid endpoint can change; a Reddit manual CPM or CPV15 bid, #943, is recorded `manual` with no max_cpc_bid and cannot be changed there). A record of the request, not an observation: an operator may switch the strategy in the ad platform afterwards. ABSENT when not recorded — a campaign created before this field existed, an adopted campaign, or a Google Ads or email campaign — never read as `automatic`.", func() {
 		Enum("automatic", "manual")
 		Example("manual")
 	})
@@ -3271,6 +3284,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, " +
 			"is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED " +
 			"is off (#854). " +
+			"So is a redditConfig.trafficGoal that is not CLICKS or LANDING_PAGE_VISIT, is sent with an objective " +
+			"other than traffic, or is sent while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). " +
 			"So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while " +
 			"REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). " +
 			"So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent " +
