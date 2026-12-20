@@ -535,6 +535,15 @@ app:
     REDDIT_BID_STRATEGIES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to manual CPM and CPV15 bids at create (#943):
+    # with redditConfig.adGroupBudgets (CBO off), bidding "manual" also works on
+    # awareness (CPM, 3.50 to 100) and video_views with VIDEO_VIEW_15S (CPV15),
+    # sent as each ad group's MANUAL_BIDDING, bid_type and bid_value. Default
+    # off: no live create has sent one. Not role-gated. Any value other than
+    # "true" is treated as off.
+    REDDIT_MANUAL_CPM_CPV_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.attributionWindow (#854), sent as
     # a conversions campaign's view_through_conversion_type: SEVEN_DAY_CLICKS
     # or SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Not

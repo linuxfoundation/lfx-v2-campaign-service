@@ -215,7 +215,9 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
 		"at dispatch), and only for the traffic or leads objective; "+
-		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES); "+
+		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES; with "+
+		"adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
+		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
 		"LinkedIn whole cents; "+
 		"X at most the campaign's daily budget (X does not accept a line item bid above it). "+
 		"REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and "+

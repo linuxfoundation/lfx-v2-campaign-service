@@ -255,6 +255,15 @@ const (
 	// the gate is removed and this constant goes away.
 	EnvRedditConversionEventEnabled = "REDDIT_CONVERSION_EVENT_ENABLED"
 
+	// EnvRedditManualCPMCPVEnabled opts a deployment IN to manual CPM and CPV15 bids at create
+	// (#943): bidding {strategy: "manual"} on objective awareness (CPM, $3.50 to $100) or
+	// video_views with videoGoal VIDEO_VIEW_15S (CPV15), only with redditConfig.adGroupBudgets
+	// (campaign budget optimization off), because MANUAL_BIDDING is an ad-group strategy in
+	// Reddit's spec. Only the exact value "true" enables it; off, such a bid keeps its refusal.
+	// Default-off because no live create has sent one; turn it on per environment, in
+	// lfx-v2-argocd, after a paused create.
+	EnvRedditManualCPMCPVEnabled = "REDDIT_MANUAL_CPM_CPV_ENABLED"
+
 	// EnvRedditCustomAudiencesEnabled opts a deployment IN to Reddit custom audiences (#549): the
 	// create inputs redditConfig.customAudienceIds / excludedCustomAudienceIds (sent as the ad
 	// group's targeting.custom_audience_ids / excluded_custom_audience_ids) and the picker read

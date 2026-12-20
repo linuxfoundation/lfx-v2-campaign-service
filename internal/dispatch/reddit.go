@@ -190,10 +190,28 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 	if err != nil || !plan.manual() {
 		return plan, err
 	}
-	if !reddit.ManualCPCBidSupported(cfg.Objective) {
-		return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\" (the other objectives bid per thousand impressions); use automatic bidding for this objective")
+	if reddit.ManualCPCBidSupported(cfg.Objective) {
+		return plan, nil
 	}
-	return plan, nil
+	// A manual CPM (awareness) or CPV15 (VIDEO_VIEW_15S) bid (#943) needs per-ad-group budgets,
+	// because MANUAL_BIDDING is an ad-group strategy, and REDDIT_MANUAL_CPM_CPV_ENABLED.
+	if redditManualCPMCPVEnabled() {
+		bidType, ok := reddit.ManualBidSupported(cfg.Objective, cfg.VideoGoal, cfg.AdGroupBudgets != nil)
+		if !ok {
+			return bidPlan{}, biddingInvalid(key, "manual bidding needs objective \"traffic\" (cost per click), or, with adGroupBudgets, objective \"awareness\" (cost per thousand impressions) or \"video_views\" with videoGoal VIDEO_VIEW_15S (cost per 15-second view); use automatic bidding for this objective")
+		}
+		if err := reddit.CheckManualBidRange(bidType, plan.amount); err != nil {
+			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
+		}
+		return plan, nil
+	}
+	return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\" (the other objectives bid per thousand impressions); use automatic bidding for this objective")
+}
+
+// redditManualCPMCPVEnabled reports whether this deployment opted in to manual CPM and CPV15 bids
+// (#943). Read per call, like the other Reddit gates, so it flips without a rebuild.
+func redditManualCPMCPVEnabled() bool {
+	return os.Getenv(constants.EnvRedditManualCPMCPVEnabled) == "true"
 }
 
 // briefFields is the subset of a brief's JSON blobs the adapters read. The brief

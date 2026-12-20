@@ -663,15 +663,27 @@ campaign gets `bid_strategy`, the objective's `bid_type` (`CPC` for `traffic`, `
 `awareness` and `conversions`) and `bid_value` in micro-units; every ad group, both of a split
 subreddit + keyword create included, gets the same `bid_strategy` and `bid_type` and no
 `bid_value`. Objectives `awareness`, `traffic` and `conversions` (the default) only: `video_views`
-is refused because Reddit requires `bid_type` `CPV15` for `VIDEO_VIEW_15S` while this service sends
-`CPM` for video campaigns. The campaign is recorded `automatic` with no `max_cpc_bid`, so
+is refused because no live create has sent a video target (a `VIDEO_VIEW_15S` campaign bids
+`CPV15`, #882). The campaign is recorded `automatic` with no `max_cpc_bid`, so
 `PATCH .../bid` answers 409. Refused with a synchronous `400` `invalid campaign config:
 redditConfig.bidding: …` before any job exists, and again at dispatch before any Reddit call:
 either strategy while the flag is not `"true"` (named before any amount problem); no `bidAmount`;
 an amount breaking the rules above; objective `video_views`. With the flag on, an unknown strategy
-(`"TARGET_CPX"`, `"TargetCost"`) names all four accepted spellings. A manual CPM bid is not offered:
+(`"TARGET_CPX"`, `"TargetCost"`) names all four accepted spellings. A manual CPM bid is not offered under CBO:
 `MANUAL_BIDDING` is not in the spec's campaign `bid_strategy` enum, so it has no documented CBO
 shape. Omitted, or `automatic` / `manual`, the request is byte-for-byte as before.
+
+With campaign budget optimization off (`adGroupBudgets`, #902), `{"strategy": "manual", "bidAmount": …}`
+also works beyond traffic (#943), behind `REDDIT_MANUAL_CPM_CPV_ENABLED` (default off): objective
+`awareness` bids `CPM` (Reddit's ad-group `bid_value` "Must be between $3.50 and $100 USD when
+`bid_type` is `CPM`", so 3.50 to 100) and `video_views` with `videoGoal` `VIDEO_VIEW_15S` bids
+`CPV15`. Each ad group gets `MANUAL_BIDDING`, that `bid_type` and `bid_value`; the campaign carries
+no bidding. Without `adGroupBudgets`, with `VIDEO_VIEW_6S`, another objective, or a CPM amount out
+of range it is the synchronous **400** `invalid campaign config: redditConfig.bidding: …`; with the
+flag off the CPC-only refusal stands. The bid lever (`PATCH .../bid`) still changes CPC bids only.
+Every `video_views` create with `videoGoal` `VIDEO_VIEW_15S` now sends `bid_type` `CPV15` on the
+campaign and the ad groups, automatic bidding included, as Reddit's spec requires (#882);
+`VIDEO_VIEW_6S` keeps `CPM`.
 
 What each platform is sent — `manual` is exactly the shape `PATCH .../bid` accepts, so the bid can
 be changed later; `automatic` is refused there (409) until an operator switches the strategy:

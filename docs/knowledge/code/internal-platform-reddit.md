@@ -1171,6 +1171,20 @@ matching rule.
 `CampaignResult.BidApplied` is always true on success: this client never reuses a campaign or ad
 group by name.
 
+### Manual CPM and CPV15 bids, and the 15-second video bid type (#943, #882)
+
+Reddit's Ads API v3 OpenAPI document (fetched 2026-12-20) lists `MANUAL_BIDDING` only in the ad
+group's `bid_strategy` enum, and the ad group's `bid_type` as `CPC`, `CPM`, `CPV`, `CPV6`, `CPV15`;
+its CPM `bid_value` "Must be between $3.50 and $100 USD". `ManualBidSupported`
+(`manual_bid_types.go`) therefore admits a manual bid on `traffic` (CPC, CBO on or off as before)
+and, only with campaign budget optimization off (`AdGroupBudgets`, where the campaign carries no
+bidding), on `awareness` (CPM, `CheckManualBidRange`) and on `video_views` with `VIDEO_VIEW_15S`
+(CPV15). The dispatcher admits the new two behind `REDDIT_MANUAL_CPM_CPV_ENABLED`.
+`createBidType` sends `CPV15` for a `VIDEO_VIEW_15S` goal on the campaign and the ad groups, which
+the optimization-goal enum says that goal "requires" (#882); `VIDEO_VIEW_6S` documents no bid type
+and keeps `CPM`. `ManualCPCBid` keeps its name: it is the manual bid amount whatever the type. The
+bid lever still re-bids CPC only. Nothing here has been sent live.
+
 ## Campaign bid strategies (`bid_strategy.go`, #880)
 
 `CampaignInput.BidStrategy` is `TARGET_CPX` (a target cost) or `MAXIMIZE_VOLUME` (a cost cap), and
@@ -1185,7 +1199,7 @@ match the campaign's for CBO. So `CreateCampaign` sends the strategy and the obj
 on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
 only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`awareness`,
 `traffic`, `conversions`; `video_views` is refused because the spec requires `bid_type` `CPV15` for
-`VIDEO_VIEW_15S` and this service sends `CPM`) and the amount (finite, above zero, at most
+`VIDEO_VIEW_15S` and no live create has sent a video target, #943) and the amount (finite, above zero, at most
 1,000,000, whole micro-units), all before the first mutating call; `ManualCPCBid` with a strategy is
 refused too. Omitted, the request is byte-for-byte as before
 (`TestCreateCampaign_DefaultBidPayloadUnchanged`).

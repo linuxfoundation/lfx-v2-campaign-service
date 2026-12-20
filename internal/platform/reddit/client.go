@@ -2241,16 +2241,24 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// The manual bid, validated before any mutating call: only a CPC objective can carry it,
 	// and the amount must be whole micro-units.
+	// The bid type: the objective's, except CPV15 for a 15-second video goal (#882).
+	bidType := createBidType(objective, optimizationGoal)
 	bidStrategy := "BIDLESS"
 	var bidMicros int64
 	if in.ManualCPCBid != 0 {
-		if objParams.bidType != BidTypeCPC {
-			// Raised before the account-verify GET, so operator-safe (issue #208); the
-			// objective is rendered through CallerValue like every other marked refusal.
-			return nil, domain.WrapPreflightRefusal(&bidAmountError{msg: fmt.Sprintf("manual bidding sets a cost-per-click bid, which needs the traffic objective; %s bids %s", domain.CallerValue(objective), objParams.bidType)})
+		// Traffic bids CPC with campaign budget optimization on or off; awareness (CPM) and a
+		// 15-second video goal (CPV15) only with it off, since MANUAL_BIDDING is an ad-group
+		// strategy (#943, manual_bid_types.go). Raised before the account-verify GET, so
+		// operator-safe (issue #208).
+		manualType, ok := ManualBidSupported(objective, in.VideoGoal, in.AdGroupBudgets != nil)
+		if !ok {
+			return nil, domain.WrapPreflightRefusal(manualBidUnsupported(objective))
 		}
 		micros, err := manualBidMicros(in.ManualCPCBid)
 		if err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		if err := CheckManualBidRange(manualType, in.ManualCPCBid); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 		bidStrategy, bidMicros = BidStrategyManual, micros
@@ -2811,7 +2819,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"configured_status":               "PAUSED",
 		"is_campaign_budget_optimization": true,
 		"bid_strategy":                    bidStrategy,
-		"bid_type":                        objParams.bidType,
+		"bid_type":                        bidType,
 		"optimization_goal":               optimizationGoal,
 		"goal_type":                       goalType,
 		"goal_value":                      budgetMicros,
@@ -3077,7 +3085,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			"campaign_id":       campaignID,
 			"configured_status": "PAUSED",
 			"bid_strategy":      bidStrategy,
-			"bid_type":          objParams.bidType,
+			"bid_type":          bidType,
 			"optimization_goal": optimizationGoal,
 			"targeting":         targeting,
 			"start_time":        effectiveStart,
