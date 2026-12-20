@@ -4428,6 +4428,18 @@ them falling through to the DEFINITE-failure 503 ("could not be applied"), telli
 retry a batch Google may already have run. The dispatcher preserves the marker rather than
 returning the client error raw, mirroring the status-toggle path.
 
+## Positive keyword add on a live ad group (`keyword_add.go`, G28 #926)
+
+`ValidateKeywordAdditions` is the create path's `validateKeywordList` plus the negative add's
+character rule, whitespace collapsed, and 1–`MaxKeywordAdditions` (20) distinct keywords.
+`ListAdGroupKeywords` reads one ad group's live positive KEYWORD criteria from `ad_group_criterion`
+and refuses the read when any row names another campaign or ad group, a negative, a non-keyword
+criterion, a malformed id or an unknown match type. `AddAdGroupKeyword` sends ONE create (ENABLED,
+`cpcBidMicros` when bid) through `adGroupCriteria:mutate`, non-idempotent and without
+`partialFailure`; a boundary refusal or pre-send failure is `NotAttempted`, an ambiguous answer or
+an acknowledgement naming another ad group is UNCONFIRMED, any other error is Google's refusal.
+Pinned by `keyword_add_test.go`. Not exercised against a live account.
+
 ## Account-monitor read
 
 `monitor.go`'s `ListAccountCampaigns` backs the account-scoped

@@ -582,6 +582,14 @@ const (
 	// in lfx-v2-argocd.
 	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
 
+	// EnvGoogleAdsKeywordAddEnabled opts a deployment IN to the positive keyword add on a live
+	// Google Ads Search campaign (G28, #926): POST .../keyword-targeting/additions creates keyword
+	// criteria in an ad group this service created for the campaign. Only the exact value "true"
+	// enables it; otherwise the endpoint answers 400 "not supported or not enabled" before Google
+	// is contacted. A gate of its own because an add WIDENS delivery on a live paid campaign and
+	// no live add has run yet. Turn it on per environment, in lfx-v2-argocd.
+	EnvGoogleAdsKeywordAddEnabled = "GOOGLE_ADS_KEYWORD_ADD_ENABLED"
+
 	// EnvRedditTargetingUpdateEnabled opts a deployment IN to the Reddit arm of
 	// update-campaign-targeting (#903): PATCH .../campaigns/{campaign_id}/targeting with
 	// reddit_targeting replaces the communities, interests, geolocations and excluded

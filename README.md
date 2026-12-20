@@ -550,6 +550,15 @@ openssl rand -base64 32
   400 before Reddit is contacted. A campaign with no keyword ad group
   (subreddits only) is refused with a 409; none is created. The chart sets it
   to `"false"` (`app.environment.REDDIT_KEYWORD_ADD_ENABLED.value`).
+- `GOOGLE_ADS_KEYWORD_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the positive keyword add on a live Google Ads Search
+  campaign (G28, #926): `POST .../campaigns/{campaign_id}/keyword-targeting/additions`
+  (`add-keyword-targeting`) with `keyword_entries` (text, match type, optional
+  Manual CPC bid) and an optional `ad_group_id` creates keyword criteria in an
+  ad group this service created for the campaign, one `adGroupCriteria:mutate`
+  per keyword, each with its own outcome. Only the exact value `true` enables
+  it; otherwise the endpoint answers 400 before Google is contacted. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_KEYWORD_ADD_ENABLED.value`).
 - `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of `update-campaign-targeting` (#903):
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`

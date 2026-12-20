@@ -81,6 +81,13 @@ after-create write is involved), read per call (`redditNegativeKeywordsAtCreateE
 `internal/dispatch/reddit_negative_keywords_create.go`); off, a create naming the field is a 400
 before any job exists.
 
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED` defaults to `"false"` (G28, #926): it opts a cluster in to the
+positive keyword add on a live Google Ads Search campaign (`add-keyword-targeting` with
+`keyword_entries`), which creates keyword criteria in an ad group this service created. Only
+exactly `"true"` enables it, read per call (`googleAdsKeywordAddEnabled` in
+`internal/dispatch/googleads_keyword_add.go`); off, the endpoint answers 400 before Google is
+contacted.
+
 `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is a plain feature gate, defaulting to `"false"`
 (#459): it opts a cluster in to `googleAdsConfig.demandGenAudience`, one existing Google Ads
 Audience on a Demand Gen ad group. It is a per-deployment opt-in, turned on by setting it to
