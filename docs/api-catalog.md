@@ -957,6 +957,15 @@ attributionWindow?: string      — OPTIONAL (#854), objective "conversions" onl
                                   (either value) is a synchronous **400** "invalid campaign config:
                                   redditConfig.attributionWindow: ..." before any job exists,
                                   re-checked at dispatch before any Reddit call.
+trafficGoal?: string            — OPTIONAL (#942), objective "traffic" only: "CLICKS" or
+                                  "LANDING_PAGE_VISIT", case-insensitive, sent as the campaign's and
+                                  the ad group's optimization_goal. Omitted = CLICKS, as before.
+                                  A value that is not a string, null, blank, another value, any
+                                  other objective, a case variant of the key, or the field set while
+                                  REDDIT_TRAFFIC_GOAL_ENABLED is not "true" (either value) is a
+                                  synchronous **400** "invalid campaign config:
+                                  redditConfig.trafficGoal: ..." before any job exists, re-checked at
+                                  dispatch before any Reddit call.
 adGroupBudgets?: object         — OPTIONAL (#902), turns campaign budget optimization OFF. Amounts in
                                   the ad account's currency (like budgetUsd), keys exact:
                                   {"communities": n, "keywords": n} when the create has BOTH

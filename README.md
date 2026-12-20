@@ -421,6 +421,13 @@ openssl rand -base64 32
   naming the field (either value) is refused with a 400 before any job
   exists. It is refused with any other objective too. Not role-gated. The
   chart sets it to `"false"`.
+- `REDDIT_TRAFFIC_GOAL_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.trafficGoal` (#942), sent as a traffic campaign's and
+  its ad group's `optimization_goal`: `CLICKS` (the default when omitted) or
+  `LANDING_PAGE_VISIT`. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming the field (either value) is refused with
+  a 400 before any job exists. It is refused with any other objective too.
+  Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_ADGROUP_BUDGETS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.adGroupBudgets` (#902): campaign budget
   optimization off, the campaign created with no budget and each ad group with

@@ -9027,9 +9027,16 @@ type CampaignCreateInputRequestBody struct {
 	// "true". A value that is not one of the two (null and blank included), any
 	// other objective, a case variant of the key, or the field set while the flag
 	// is off (either value) is refused with 400 "invalid campaign config:
-	// redditConfig.attributionWindow: ..." before any job exists. REDDIT AD-GROUP
-	// BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget
-	// optimization OFF: the campaign is created with
+	// redditConfig.attributionWindow: ..." before any job exists. REDDIT TRAFFIC
+	// GOAL (#942): redditConfig.trafficGoal (string, objective "traffic" only) is
+	// "CLICKS" or "LANDING_PAGE_VISIT", case-insensitive, sent as the campaign's
+	// and the ad group's optimization_goal; omitted keeps CLICKS. It is OFF unless
+	// REDDIT_TRAFFIC_GOAL_ENABLED is exactly "true". A value that is not one of
+	// the two (null and blank included), any other objective, a case variant of
+	// the key, or the field set while the flag is off (either value) is refused
+	// with 400 "invalid campaign config: redditConfig.trafficGoal: ..." before any
+	// job exists. REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets
+	// turns campaign budget optimization OFF: the campaign is created with
 	// is_campaign_budget_optimization false and no goal_type, goal_value,
 	// bid_strategy or bid_type, and each ad group carries its own goal_type
 	// (budgetType's pacing) and goal_value (micro-units). It is an object of
