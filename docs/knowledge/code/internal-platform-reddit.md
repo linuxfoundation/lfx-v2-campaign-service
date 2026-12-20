@@ -1381,6 +1381,22 @@ objective but conversions before the first upstream call. The dispatcher reads
 is the synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
 Omitted keeps the default.
 
+## Traffic goal (#942)
+
+`CampaignInput.TrafficGoal` is a traffic campaign's `optimization_goal`, which
+`redditObjectiveParams` fixes at `CLICKS`. Reddit's optimization-goal enum also has
+`LANDING_PAGE_VISIT`, which optimizes delivery toward people who load the landing page
+(`TrafficGoals`). Like the conversion event it is sent on the campaign and the ad group, which
+campaign budget optimization requires to match; the bid type stays CPC. `ResolveTrafficGoal`
+canonicalises the value (case-insensitive) and refuses it on any objective but traffic before the
+first upstream call. The dispatcher reads `redditConfig.trafficGoal` (`omitempty`) and keeps it
+behind `REDDIT_TRAFFIC_GOAL_ENABLED` (`reddit_traffic_goal.go`): set while the flag is off (either
+value), a case variant of the key, null, blank, not a string or not a documented value, it is the
+synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
+Omitted keeps CLICKS. No live create has sent `LANDING_PAGE_VISIT`, so the flag stays off until a
+paused create confirms it, with automatic bidding, a manual CPC bid and a target cost: the goal is
+not cross-checked against the bidding, so the probe must cover each.
+
 ## Per-ad-group budgets and the spend cap (`adgroup_budgets.go`, #902)
 
 `CampaignInput.AdGroupBudgets`, when non-nil, turns campaign budget optimization OFF. The campaign
