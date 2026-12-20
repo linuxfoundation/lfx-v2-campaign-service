@@ -264,6 +264,13 @@ const (
 	// lfx-v2-argocd, after a paused create.
 	EnvRedditManualCPMCPVEnabled = "REDDIT_MANUAL_CPM_CPV_ENABLED"
 
+	// EnvRedditVideoCPV15Enabled makes a VIDEO_VIEW_15S create send bid_type CPV15 on the campaign
+	// and ad groups (#882), which Reddit's spec says that goal requires; off, it keeps CPM, the
+	// payload every video create sent before. Only the exact value "true" enables it. Default-off
+	// until a paused create confirms CPV15 with automatic bidding. A manual CPV15 bid (#943) sends
+	// CPV15 whatever this says.
+	EnvRedditVideoCPV15Enabled = "REDDIT_VIDEO_CPV15_ENABLED"
+
 	// EnvRedditCustomAudiencesEnabled opts a deployment IN to Reddit custom audiences (#549): the
 	// create inputs redditConfig.customAudienceIds / excludedCustomAudienceIds (sent as the ad
 	// group's targeting.custom_audience_ids / excluded_custom_audience_ids) and the picker read

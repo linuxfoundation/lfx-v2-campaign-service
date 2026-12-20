@@ -1963,11 +1963,13 @@ type Campaign struct {
 	// `bidding` object is recorded as `manual` (that bid is a manual starting
 	// bid), so this does not always echo an explicit `bidding.strategy`:
 	// `automatic` (the default — the platform sets every bid) or `manual` (a
-	// manual max cost-per-click bid the update-campaign-bid endpoint can change).
-	// A record of the request, not an observation: an operator may switch the
-	// strategy in the ad platform afterwards. ABSENT when not recorded — a
-	// campaign created before this field existed, an adopted campaign, or a Google
-	// Ads or email campaign — never read as `automatic`.
+	// manual max cost-per-click bid the update-campaign-bid endpoint can change; a
+	// Reddit manual CPM or CPV15 bid, #943, is recorded `manual` with no
+	// max_cpc_bid and cannot be changed there). A record of the request, not an
+	// observation: an operator may switch the strategy in the ad platform
+	// afterwards. ABSENT when not recorded — a campaign created before this field
+	// existed, an adopted campaign, or a Google Ads or email campaign — never read
+	// as `automatic`.
 	BiddingStrategy *string
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft

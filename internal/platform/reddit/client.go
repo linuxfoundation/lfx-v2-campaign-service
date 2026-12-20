@@ -568,11 +568,18 @@ type CampaignInput struct {
 	// currency like BudgetUSD. ZERO means AUTOMATIC bidding: campaign and ad group are created
 	// BIDLESS exactly as before. A positive value creates both with bid_strategy MANUAL_BIDDING
 	// (under campaign budget optimization the ad group's bid_strategy and bid_type must match the
-	// campaign's) and gives the ad group bid_value in micro-units — the shape the bid lever
-	// accepts (MANUAL_BIDDING with bid_type CPC). Only the traffic objective bids CPC
-	// (ManualCPCBidSupported); the amount must be a whole number of micro-units, refused rather
-	// than rounded. Both are checked before the first mutating call.
+	// campaign's) and gives the ad group bid_value in micro-units — on traffic, the shape the bid
+	// lever accepts (MANUAL_BIDDING with bid_type CPC). Despite the name it is the manual bid in
+	// whatever type ManualBidSupported resolves (#943): CPC on traffic, and with AdGroupBudgets
+	// (campaign budget optimization off, the campaign carrying no bidding) CPM on awareness
+	// (3.50 to 100, CheckManualBidRange) or CPV15 on video_views with VIDEO_VIEW_15S; the bid lever
+	// re-bids CPC only. The amount must be a whole number of micro-units, refused rather than
+	// rounded. All of it is checked before the first mutating call.
 	ManualCPCBid float64
+	// VideoCPV15 sends bid_type CPV15 for a VIDEO_VIEW_15S goal, which Reddit's spec requires
+	// (#882); false keeps CPM, the payload every video create sent before. The dispatcher sets it
+	// from REDDIT_VIDEO_CPV15_ENABLED until a live create confirms it.
+	VideoCPV15 bool
 	// BidStrategy is the campaign bid strategy (#880): empty keeps BIDLESS (or MANUAL_BIDDING with
 	// ManualCPCBid), else one of CampaignBidStrategies — TARGET_CPX (a target cost) or
 	// MAXIMIZE_VOLUME (a cost cap). It is sent as the campaign's and every ad group's bid_strategy,
@@ -2239,10 +2246,9 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		viewThroughConversionType = window
 	}
 
-	// The manual bid, validated before any mutating call: only a CPC objective can carry it,
-	// and the amount must be whole micro-units.
-	// The bid type: the objective's, except CPV15 for a 15-second video goal (#882).
-	bidType := createBidType(objective, optimizationGoal)
+	// The bid type: the objective's, except CPV15 for a 15-second video goal when VideoCPV15 is set
+	// (#882), or when the manual bid below is a CPV15 one.
+	bidType := createBidType(objective, optimizationGoal, in.VideoCPV15)
 	bidStrategy := "BIDLESS"
 	var bidMicros int64
 	if in.ManualCPCBid != 0 {
@@ -2261,6 +2267,7 @@ func (c *Client) createCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if err := CheckManualBidRange(manualType, in.ManualCPCBid); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
+		bidType = manualType
 		bidStrategy, bidMicros = BidStrategyManual, micros
 	}
 	// A target cost or cost cap (#880), validated before any mutating call. Under campaign budget

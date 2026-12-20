@@ -162,12 +162,14 @@ type redditConfig struct {
 	SpendCap       *float64               `json:"spendCap,omitempty"`
 }
 
-// redditBidPlan resolves redditConfig's bidding choice. Manual bidding creates campaign and ad
-// group as MANUAL_BIDDING with bid_type CPC and the ad group's bid_value — the shape the bid lever
-// accepts — so it needs the traffic objective, the one Reddit objective here that bids CPC
-// (reddit.ManualCPCBidSupported; the default objective, conversions, bids CPM). Reddit sets bids in
-// micro-units, so the generic whole-micro rule is its precision rule too. Reddit publishes no
-// fixed minimum or maximum bid this service could check ahead of it; its refusal fails the job.
+// redditBidPlan resolves redditConfig's bidding choice. Manual bidding on traffic creates campaign
+// and ad group as MANUAL_BIDDING with bid_type CPC and the ad group's bid_value — the shape the
+// bid lever accepts (reddit.ManualCPCBidSupported). Behind REDDIT_MANUAL_CPM_CPV_ENABLED, and only
+// with adGroupBudgets (campaign budget optimization off), it also takes awareness (CPM, within
+// Reddit's documented 3.50 to 100, reddit.CheckManualBidRange) and video_views with VIDEO_VIEW_15S
+// (CPV15) (#943); such a plan is recorded manual with no max_cpc_bid (nonCPC), since the bid lever
+// re-bids CPC only. Reddit sets bids in micro-units, so the generic whole-micro rule is its
+// precision rule too; beyond the CPM range Reddit's refusal fails the job.
 //
 // "targetCost" and "costCap" (#880) are resolved by redditCampaignBidPlan before resolveBidding,
 // which knows only automatic and manual.
@@ -203,9 +205,16 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 		if err := reddit.CheckManualBidRange(bidType, plan.amount); err != nil {
 			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
 		}
+		plan.nonCPC = bidType != reddit.BidTypeCPC
 		return plan, nil
 	}
-	return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\" (the other objectives bid per thousand impressions); use automatic bidding for this objective")
+	return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\"; use automatic bidding for this objective")
+}
+
+// redditVideoCPV15Enabled reports whether this deployment sends bid_type CPV15 for a
+// VIDEO_VIEW_15S create (#882). Read per call, like the other Reddit gates.
+func redditVideoCPV15Enabled() bool {
+	return os.Getenv(constants.EnvRedditVideoCPV15Enabled) == "true"
 }
 
 // redditManualCPMCPVEnabled reports whether this deployment opted in to manual CPM and CPV15 bids
@@ -672,6 +681,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		EventTrackers:      cfg.EventTrackers,
 		VideoGoal:          cfg.VideoGoal,
 		ManualCPCBid:       plan.amount,
+		VideoCPV15:         redditVideoCPV15Enabled(),
 		BidStrategy:        plan.redditBidStrategy,
 		BidValue:           plan.redditBidValue,
 

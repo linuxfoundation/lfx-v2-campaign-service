@@ -13,15 +13,20 @@ import (
 )
 
 func TestCreateBidType(t *testing.T) {
-	for _, tc := range []struct{ objective, goal, want string }{
-		{"traffic", "CLICKS", BidTypeCPC},
-		{"awareness", "IMPRESSIONS", BidTypeCPM},
-		{"conversions", "PURCHASE", BidTypeCPM},
-		{"video_views", "VIDEO_VIEW_6S", BidTypeCPM},
-		{"video_views", "VIDEO_VIEW_15S", BidTypeCPV15}, // #882
+	for _, tc := range []struct {
+		objective, goal string
+		cpv15           bool
+		want            string
+	}{
+		{"traffic", "CLICKS", true, BidTypeCPC},
+		{"awareness", "IMPRESSIONS", true, BidTypeCPM},
+		{"conversions", "PURCHASE", true, BidTypeCPM},
+		{"video_views", "VIDEO_VIEW_6S", true, BidTypeCPM},
+		{"video_views", "VIDEO_VIEW_15S", false, BidTypeCPM},  // unchanged until the deployment opts in
+		{"video_views", "VIDEO_VIEW_15S", true, BidTypeCPV15}, // #882
 	} {
-		if got := createBidType(tc.objective, tc.goal); got != tc.want {
-			t.Errorf("createBidType(%q, %q) = %q, want %q", tc.objective, tc.goal, got, tc.want)
+		if got := createBidType(tc.objective, tc.goal, tc.cpv15); got != tc.want {
+			t.Errorf("createBidType(%q, %q, %v) = %q, want %q", tc.objective, tc.goal, tc.cpv15, got, tc.want)
 		}
 	}
 }
@@ -65,17 +70,24 @@ func TestCheckManualBidRange(t *testing.T) {
 	}
 }
 
-// A 15-second video goal bids CPV15 on the campaign and the ad group, automatic bidding included.
+// With VideoCPV15, a 15-second video goal bids CPV15 on the campaign and the ad group, automatic
+// bidding included; without it the payload is unchanged (CPM).
 func TestCreateCampaign_VideoView15SBidsCPV15(t *testing.T) {
-	s := &redditBiddingServer{}
-	in := redditBiddingInput("video_views", 0)
-	in.VideoGoal = "VIDEO_VIEW_15S"
-	if _, err := s.client(t).CreateCampaign(context.Background(), in); err != nil {
-		t.Fatalf("CreateCampaign: %v", err)
-	}
-	campaign, adGroup, _ := s.snapshot()
-	if campaign["bid_type"] != BidTypeCPV15 || adGroup["bid_type"] != BidTypeCPV15 {
-		t.Fatalf("bid_type campaign=%v ad group=%v, want CPV15 on both", campaign["bid_type"], adGroup["bid_type"])
+	for _, tc := range []struct {
+		cpv15 bool
+		want  string
+	}{{false, BidTypeCPM}, {true, BidTypeCPV15}} {
+		s := &redditBiddingServer{}
+		in := redditBiddingInput("video_views", 0)
+		in.VideoGoal = "VIDEO_VIEW_15S"
+		in.VideoCPV15 = tc.cpv15
+		if _, err := s.client(t).CreateCampaign(context.Background(), in); err != nil {
+			t.Fatalf("CreateCampaign: %v", err)
+		}
+		campaign, adGroup, _ := s.snapshot()
+		if campaign["bid_type"] != tc.want || adGroup["bid_type"] != tc.want {
+			t.Fatalf("VideoCPV15=%v: bid_type campaign=%v ad group=%v, want %s on both", tc.cpv15, campaign["bid_type"], adGroup["bid_type"], tc.want)
+		}
 	}
 }
 

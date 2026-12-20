@@ -408,6 +408,11 @@ openssl rand -base64 32
   group carries `MANUAL_BIDDING`, the bid type and `bid_value`. Only the exact
   value `true` enables it; off, such a bid keeps the CPC-only 400. Not
   role-gated. No live create has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_VIDEO_CPV15_ENABLED` (default unset, i.e. OFF) — makes a
+  `video_views` create with `videoGoal` `VIDEO_VIEW_15S` send `bid_type`
+  `CPV15` on the campaign and ad groups (#882), which Reddit's spec says that
+  goal requires. Off, it keeps `CPM` as before. Only the exact value `true`
+  enables it. The chart sets it to `"false"`.
 - `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.attributionWindow` (#854), sent as a
   conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`

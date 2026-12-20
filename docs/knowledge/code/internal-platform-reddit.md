@@ -1161,8 +1161,8 @@ ledger is gone, and releasing the last slot returns the map to 0).
 positive value is MANUAL: campaign AND ad group `bid_strategy` `MANUAL_BIDDING` (under Campaign
 Budget Optimization the ad group's strategy and `bid_type` must match the campaign's) and the ad
 group's `bid_value` in micro-units — what `RedditDispatcher.WriteBid` checks before it re-bids.
-Only an objective whose `bid_type` is `CPC` can take it (`ManualCPCBidSupported`: `traffic`; the
-default objective, `conversions`, bids CPM), and `manualBidMicros` refuses an amount that is not a
+With campaign budget optimization on, only an objective whose `bid_type` is `CPC` can take it
+(`ManualCPCBidSupported`: `traffic`); with it off, CPM and CPV15 too (see the #943 section below), and `manualBidMicros` refuses an amount that is not a
 whole number of micro-units; both run before the first mutating call. The Reddit reference could
 not be re-fetched from the authoring environment (the host refuses automated fetches); the field
 names match the create body and the bid lever's, and a secondary reference states the CBO
@@ -1181,8 +1181,10 @@ and, only with campaign budget optimization off (`AdGroupBudgets`, where the cam
 bidding), on `awareness` (CPM, `CheckManualBidRange`) and on `video_views` with `VIDEO_VIEW_15S`
 (CPV15). The dispatcher admits the new two behind `REDDIT_MANUAL_CPM_CPV_ENABLED`.
 `createBidType` sends `CPV15` for a `VIDEO_VIEW_15S` goal on the campaign and the ad groups, which
-the optimization-goal enum says that goal "requires" (#882); `VIDEO_VIEW_6S` documents no bid type
-and keeps `CPM`. `ManualCPCBid` keeps its name: it is the manual bid amount whatever the type. The
+the optimization-goal enum says that goal "requires" (#882), only when `CampaignInput.VideoCPV15` is
+set (the dispatcher's `REDDIT_VIDEO_CPV15_ENABLED`, default off) or the create carries a manual
+CPV15 bid; otherwise the payload keeps `CPM` as before. `VIDEO_VIEW_6S` documents no bid type and
+keeps `CPM`. The CPM range assumes a USD account, like `MinDailySpendUSD`. `ManualCPCBid` keeps its name: it is the manual bid amount whatever the type. The
 bid lever still re-bids CPC only. Nothing here has been sent live.
 
 ## Campaign bid strategies (`bid_strategy.go`, #880)

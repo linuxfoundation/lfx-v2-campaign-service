@@ -10,6 +10,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
@@ -39,5 +40,34 @@ func TestRedditManualCPMCPV_Preflight(t *testing.T) {
 		if err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, adGroupBudgetsCfg(extra)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
 			t.Fatalf("%s: want admitted, got %v", extra, err)
 		}
+	}
+}
+
+// A manual CPM or CPV15 plan is recorded manual with no max_cpc_bid: the bid lever, which reads
+// max_cpc_bid as a cost per click, re-bids CPC only. A CPC plan keeps its stamp.
+func TestRedditManualCPMCPV_StampsNoMaxCPCBid(t *testing.T) {
+	t.Setenv(constants.EnvRedditManualCPMCPVEnabled, "true")
+	for _, tc := range []struct {
+		name   string
+		cfg    redditConfig
+		hasBid bool
+	}{
+		{"awareness CPM", redditConfig{Objective: "awareness", Bidding: &biddingConfig{Strategy: biddingStrategyManual, BidAmount: floatPtr(5)}, AdGroupBudgets: &reddit.AdGroupBudgets{AdGroup: 400}}, false},
+		{"traffic CPC", redditConfig{Objective: "traffic", Bidding: &biddingConfig{Strategy: biddingStrategyManual, BidAmount: floatPtr(0.5)}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, err := redditBidPlan(tc.cfg)
+			if err != nil {
+				t.Fatalf("redditBidPlan: %v", err)
+			}
+			var c model.Campaign
+			plan.stamp(&c)
+			if c.BiddingStrategy == nil || *c.BiddingStrategy != model.BiddingManual {
+				t.Fatalf("bidding_strategy = %v, want manual", c.BiddingStrategy)
+			}
+			if (c.MaxCPCBid != nil) != tc.hasBid {
+				t.Fatalf("max_cpc_bid = %v, want set=%v", c.MaxCPCBid, tc.hasBid)
+			}
+		})
 	}
 }

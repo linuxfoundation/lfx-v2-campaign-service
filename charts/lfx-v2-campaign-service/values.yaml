@@ -544,6 +544,13 @@ app:
     REDDIT_MANUAL_CPM_CPV_ENABLED:
       value: "false"
 
+    # Makes a video_views create with videoGoal VIDEO_VIEW_15S send bid_type
+    # CPV15 (#882), which Reddit's spec says that goal requires. Off keeps CPM,
+    # as before. Default off until a paused create confirms it. Any value other
+    # than "true" is treated as off.
+    REDDIT_VIDEO_CPV15_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.attributionWindow (#854), sent as
     # a conversions campaign's view_through_conversion_type: SEVEN_DAY_CLICKS
     # or SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Not

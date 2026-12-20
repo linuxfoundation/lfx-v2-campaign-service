@@ -16,8 +16,10 @@ import (
 // Reddit's Ads API v3 OpenAPI document (https://ads-api.reddit.com/api/v3/openapi.json, fetched
 // 2026-12-20) gives:
 //   - components_enums_optimization_goal x-enumDescriptions: VIDEO_VIEW_15S "For campaigns and ad
-//     groups, requires a bid_type of CPV15". This service sent CPM for every video campaign (#882).
-//     VIDEO_VIEW_6S documents no bid type, so it keeps CPM.
+//     groups, requires a bid_type of CPV15". This service sent CPM for every video campaign (#882);
+//     it sends CPV15 only when CampaignInput.VideoCPV15 is set (the dispatcher's
+//     REDDIT_VIDEO_CPV15_ENABLED) or the create carries a manual CPV15 bid. VIDEO_VIEW_6S documents
+//     no bid type, so it keeps CPM.
 //   - campaign bid_strategy (components_schema_campaign_create_manual): BIDLESS, MAXIMIZE_VOLUME,
 //     TARGET_CPX only. MANUAL_BIDDING is an AD GROUP strategy (components_schema_ad_group_manual).
 //     So a new manual CPM or CPV bid is offered only with campaign budget optimization off
@@ -36,17 +38,21 @@ const (
 	BidTypeCPV15 = "CPV15"
 )
 
-// Reddit's documented CPM bid range, in the account currency's major units (the spec states USD).
+// Reddit's documented CPM bid range, in the account currency's major units. The spec states USD,
+// and this service treats a Reddit account's currency as USD, as MinDailySpendUSD (budget_floor.go)
+// already does; a non-USD account would need both reconsidered.
 const (
 	minCPMBid = 3.50
 	maxCPMBid = 100.0
 )
 
 // createBidType is the bid_type a create sends for this objective and resolved optimization goal:
-// the objective's own (redditObjectiveParams), except that a VIDEO_VIEW_15S goal bids CPV15, which
-// Reddit's spec requires on the campaign and the ad group alike (#882).
-func createBidType(objective, optimizationGoal string) string {
-	if objective == "video_views" && optimizationGoal == "VIDEO_VIEW_15S" {
+// the objective's own (redditObjectiveParams), except that a VIDEO_VIEW_15S goal bids CPV15 when
+// cpv15 is set (CampaignInput.VideoCPV15), which Reddit's spec requires on the campaign and the ad
+// group alike (#882). cpv15 is a deployment choice until a live create confirms it: unset, the
+// payload is exactly as before (CPM).
+func createBidType(objective, optimizationGoal string, cpv15 bool) string {
+	if cpv15 && objective == "video_views" && optimizationGoal == "VIDEO_VIEW_15S" {
 		return BidTypeCPV15
 	}
 	return redditObjectiveParams[objective].bidType
@@ -88,7 +94,7 @@ func manualBidUnsupported(objective string) error {
 // service-authored sentence.
 func CheckManualBidRange(bidType string, amount float64) error {
 	if bidType == BidTypeCPM && (amount < minCPMBid || amount > maxCPMBid) {
-		return &bidAmountError{msg: fmt.Sprintf("a manual cost-per-thousand-impressions bid must be between 3.50 and 100 in the account currency (Reddit documents $3.50 to $100)")}
+		return &bidAmountError{msg: "a manual cost-per-thousand-impressions bid must be between 3.50 and 100 in the account currency (Reddit documents $3.50 to $100)"}
 	}
 	return nil
 }
