@@ -655,7 +655,8 @@ event outside the pixel list is refused before any request.
 `internal/dispatch` asks for it only behind `REDDIT_CONVERSIONS_METRICS_ENABLED` (exact `"true"`),
 and only for a campaign whose `Result` records the event it was created toward: `CreateCampaign`
 sets `CampaignResult.ConversionEvent` to `CountedConversionEvent(objective, event)`, the create's
-`conversionEvent` or the objective's default `PURCHASE` goal, and `""` for every other objective.
+`conversionEvent` or the objective's default `PURCHASE` goal, `LEAD` for a `lead_generation`
+campaign (#946), and `""` for every other objective.
 It is not read from `ConfigSnapshot`, which a later config edit replaces without a create. A row
 with no recorded event (another objective, or created before #857) keeps the plain read. Click-through only: view-through conversions are
 not counted, whatever attribution window the campaign was created with.

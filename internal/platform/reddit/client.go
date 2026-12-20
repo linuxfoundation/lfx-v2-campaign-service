@@ -813,7 +813,8 @@ type CampaignResult struct {
 	AdIDs []string `json:"adIds,omitempty"`
 	// ConversionEvent is the pixel event the campaign was created toward (#857), the one the
 	// metrics read counts: CountedConversionEvent of the create's objective and event, so PURCHASE
-	// for a conversions campaign that named none, and empty for every other objective. Omitted on a
+	// for a conversions campaign that named none, LEAD for a lead_generation campaign (#946), and
+	// empty for every other objective. Omitted on a
 	// row written before it existed, whose conversions the read leaves unavailable.
 	ConversionEvent string `json:"conversionEvent,omitempty"`
 	// VariantAds records each variant's post, ad and outcome class on a one-ad-per-variant
@@ -946,7 +947,7 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 		return "", fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
 	}
 	if objective != "conversions" {
-		return "", fmt.Errorf("attributionWindow is the conversion attribution window of a conversions campaign; objective %s counts no conversions, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
+		return "", fmt.Errorf("attributionWindow applies only to objective \"conversions\"; objective %s does not take one, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
 	}
 	return canonical, nil
 }
@@ -954,8 +955,9 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 // CountedConversionEvent is the pixel event a campaign created with objective and event optimises
 // toward, the one whose conversions the metrics read counts (#857), resolved exactly as
 // CreateCampaign resolves it: an empty objective is the default (conversions), and an omitted
-// event is that objective's own goal (PURCHASE). "" when the campaign has no conversion event: any
-// other objective, or a value CreateCampaign would have refused.
+// event is that objective's own goal (PURCHASE). A lead_generation campaign (#946) counts LEAD.
+// "" when the campaign has no conversion event: any other objective, or a value CreateCampaign
+// would have refused.
 func CountedConversionEvent(objective, event string) string {
 	if objective == "" {
 		objective = defaultRedditObjective
