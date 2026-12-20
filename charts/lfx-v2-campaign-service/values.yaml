@@ -544,6 +544,15 @@ app:
     REDDIT_ATTRIBUTION_WINDOW_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.trafficGoal (#942), sent as a
+    # traffic campaign's and its ad group's optimization_goal: CLICKS (the
+    # default when omitted) or LANDING_PAGE_VISIT. Not role-gated. While off, a
+    # create naming it (either value) is refused with a 400 before any job
+    # exists. No live create has sent LANDING_PAGE_VISIT yet: turn it on only
+    # after a paused create. Any value other than "true" is treated as off.
+    REDDIT_TRAFFIC_GOAL_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.adGroupBudgets (#902): campaign
     # budget optimization OFF, the campaign created with no budget and each ad
     # group (the Communities and Keywords ad groups of a split create, or the

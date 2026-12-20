@@ -255,6 +255,15 @@ const (
 	// the gate is removed and this constant goes away.
 	EnvRedditConversionEventEnabled = "REDDIT_CONVERSION_EVENT_ENABLED"
 
+	// EnvRedditTrafficGoalEnabled opts a deployment IN to redditConfig.trafficGoal (#942): a traffic
+	// campaign's optimization goal, CLICKS (the default when omitted) or LANDING_PAGE_VISIT, sent as
+	// the campaign's and the ad group's optimization_goal. Only the exact value "true" enables it;
+	// unset or any other value fails closed, and a create that sets the field (either value) is
+	// refused with a 400 before any job exists (and again at dispatch). It names no account
+	// resource, so it is not role-gated. Default-off because no live create has sent
+	// LANDING_PAGE_VISIT; turn it on per environment, in lfx-v2-argocd, after a paused create.
+	EnvRedditTrafficGoalEnabled = "REDDIT_TRAFFIC_GOAL_ENABLED"
+
 	// EnvRedditCustomAudiencesEnabled opts a deployment IN to Reddit custom audiences (#549): the
 	// create inputs redditConfig.customAudienceIds / excludedCustomAudienceIds (sent as the ad
 	// group's targeting.custom_audience_ids / excluded_custom_audience_ids) and the picker read

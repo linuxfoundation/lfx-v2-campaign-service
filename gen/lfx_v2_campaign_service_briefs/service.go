@@ -159,20 +159,23 @@ type Service interface {
 	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
 	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
 	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
-	// (#854). So is a redditConfig.adGroupBudgets or spendCap that breaks its
-	// rules, or is sent while REDDIT_ADGROUP_BUDGETS_ENABLED or
-	// REDDIT_SPEND_CAP_ENABLED is off (#902). So is a redditConfig.displayUrl that
-	// is not an absolute http(s) URL, is sent with postUrl, or is sent while
-	// REDDIT_DISPLAY_URL_ENABLED is off (#856). So is a redditConfig.eventTrackers
-	// that is not a non-empty array of CLICK or VIEW trackers with https URLs, or
-	// is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a
-	// redditConfig.budgetType that is not lifetime or daily, or is sent while
-	// REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender,
-	// languages or schedule that breaks its rules or is sent while
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while
-	// REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with
-	// more than 5 variants or a blank or over-long variant headline (#549). So,
-	// while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
+	// (#854). So is a redditConfig.trafficGoal that is not CLICKS or
+	// LANDING_PAGE_VISIT, is sent with an objective other than traffic, or is sent
+	// while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). So is a
+	// redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent
+	// while REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off
+	// (#902). So is a redditConfig.displayUrl that is not an absolute http(s) URL,
+	// is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off
+	// (#856). So is a redditConfig.eventTrackers that is not a non-empty array of
+	// CLICK or VIEW trackers with https URLs, or is sent while
+	// REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType
+	// that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED
+	// is off (#549). So is a redditConfig.gender, languages or schedule that
+	// breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED
+	// is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an
+	// authored-post Reddit create with more than 5 variants or a blank or
+	// over-long variant headline (#549). So, while
+	// REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
 	// redditConfig.subreddits entry Reddit's GET /targeting/communities does not
 	// list, or an interests entry that is neither a GET /targeting/interests id
 	// nor exactly one interest name: that check reads Reddit, fails open when the
@@ -2429,9 +2432,16 @@ type CampaignCreateInput struct {
 	// "true". A value that is not one of the two (null and blank included), any
 	// other objective, a case variant of the key, or the field set while the flag
 	// is off (either value) is refused with 400 "invalid campaign config:
-	// redditConfig.attributionWindow: ..." before any job exists. REDDIT AD-GROUP
-	// BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget
-	// optimization OFF: the campaign is created with
+	// redditConfig.attributionWindow: ..." before any job exists. REDDIT TRAFFIC
+	// GOAL (#942): redditConfig.trafficGoal (string, objective "traffic" only) is
+	// "CLICKS" or "LANDING_PAGE_VISIT", case-insensitive, sent as the campaign's
+	// and the ad group's optimization_goal; omitted keeps CLICKS. It is OFF unless
+	// REDDIT_TRAFFIC_GOAL_ENABLED is exactly "true". A value that is not one of
+	// the two (null and blank included), any other objective, a case variant of
+	// the key, or the field set while the flag is off (either value) is refused
+	// with 400 "invalid campaign config: redditConfig.trafficGoal: ..." before any
+	// job exists. REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets
+	// turns campaign budget optimization OFF: the campaign is created with
 	// is_campaign_budget_optimization false and no goal_type, goal_value,
 	// bid_strategy or bid_type, and each ad group carries its own goal_type
 	// (budgetType's pacing) and goal_value (micro-units). It is an object of
