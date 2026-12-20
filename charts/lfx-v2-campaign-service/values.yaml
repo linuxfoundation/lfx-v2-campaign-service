@@ -609,6 +609,18 @@ app:
     REDDIT_PIXEL_LIST_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Reddit retargeting audience create (#947),
+    # POST /projects/{project_id}/reddit-ads/retargeting-audiences: a website-
+    # visitor (PIXEL_RETARGETING, the connection's pixel) or campaign-engager
+    # (ENGAGEMENT_RETARGETING) custom audience on the shared LF ad account,
+    # gated at the gateway on global_marketing_ops (marketing-ops-write-api).
+    # Built from Reddit's public v3 OpenAPI document and NOT exercised against
+    # a live ad account. While off, the create answers 400 without contacting
+    # Reddit. Any value other than "true" is treated as off, so a typo fails
+    # closed.
+    REDDIT_AUDIENCE_CREATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Reddit targeting search (#870),
     # GET /projects/{project_id}/reddit-ads/targeting-search (Reddit GET
     # /targeting/geolocations and /targeting/interests): Reddit locations and

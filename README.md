@@ -451,6 +451,17 @@ openssl rand -base64 32
   on `global_marketing_ops`. Only the exact value `true` enables it;
   anything else answers 400 "not supported" without contacting Reddit. Not
   yet exercised live. The chart sets it to `"false"`.
+- `REDDIT_AUDIENCE_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit retargeting audience create
+  `POST /projects/{project_id}/reddit-ads/retargeting-audiences` (#947;
+  Reddit `POST /ad_accounts/{id}/custom_audiences`): a website-visitor
+  (`PIXEL_RETARGETING`, always the connection's `conversion_pixel_id`) or
+  campaign-engager (`ENGAGEMENT_RETARGETING`) audience whose id then goes into
+  `redditConfig.customAudienceIds`. Gated at the gateway on
+  `global_marketing_ops` (the `marketing-ops-write-api` rule), because the
+  audience is made on the ad account every foundation shares. Only the exact
+  value `true` enables it; anything else answers 400 "not supported" without
+  contacting Reddit. Not yet exercised live. The chart sets it to `"false"`.
 - `REDDIT_TARGETING_LOOKUP_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit targeting search
   `GET /projects/{project_id}/reddit-ads/targeting-search` (#870; Reddit

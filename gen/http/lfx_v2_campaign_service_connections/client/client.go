@@ -246,6 +246,10 @@ type Client struct {
 	// list-reddit-ads-pixels endpoint.
 	ListRedditAdsPixelsDoer goahttp.Doer
 
+	// CreateRedditAdsRetargetingAudience Doer is the HTTP client used to make
+	// requests to the create-reddit-ads-retargeting-audience endpoint.
+	CreateRedditAdsRetargetingAudienceDoer goahttp.Doer
+
 	// SearchRedditAdsTargeting Doer is the HTTP client used to make requests to
 	// the search-reddit-ads-targeting endpoint.
 	SearchRedditAdsTargetingDoer goahttp.Doer
@@ -480,6 +484,7 @@ func NewClient(
 		ListMetaPixelsDoer:                          doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
+		CreateRedditAdsRetargetingAudienceDoer:      doer,
 		SearchRedditAdsTargetingDoer:                doer,
 		ListTwitterAdsCustomAudiencesDoer:           doer,
 		ListMicrosoftAdsRemarketingListsDoer:        doer,
@@ -1901,6 +1906,31 @@ func (c *Client) ListRedditAdsPixels() goa.Endpoint {
 		resp, err := c.ListRedditAdsPixelsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-reddit-ads-pixels", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateRedditAdsRetargetingAudience returns an endpoint that makes HTTP
+// requests to the lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience server.
+func (c *Client) CreateRedditAdsRetargetingAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateRedditAdsRetargetingAudienceRequest(c.encoder)
+		decodeResponse = DecodeCreateRedditAdsRetargetingAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateRedditAdsRetargetingAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateRedditAdsRetargetingAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
 		}
 		return decodeResponse(resp)
 	}

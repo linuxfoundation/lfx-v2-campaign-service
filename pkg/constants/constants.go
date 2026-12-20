@@ -428,6 +428,17 @@ const (
 	// (list_pixels_by_ad_account) and has not been exercised against a live ad account.
 	EnvRedditPixelListEnabled = "REDDIT_PIXEL_LIST_ENABLED"
 
+	// EnvRedditAudienceCreateEnabled opts a deployment IN to the Reddit retargeting audience create
+	// (#947), POST /projects/{project_id}/reddit-ads/retargeting-audiences, which creates a
+	// PIXEL_RETARGETING or ENGAGEMENT_RETARGETING custom audience on the ad account a Reddit create
+	// for the project uses (Reddit POST /ad_accounts/{id}/custom_audiences). Only the exact value
+	// "true" enables it; unset or any other value answers 400 "not supported" without contacting
+	// Reddit. The gateway admits only global_marketing_ops to the route because the audience is
+	// made on the LF ad account every foundation shares. Default off because the create is built
+	// from Reddit's public OpenAPI document (create_custom_audience) and has not been exercised
+	// against a live ad account.
+	EnvRedditAudienceCreateEnabled = "REDDIT_AUDIENCE_CREATE_ENABLED"
+
 	// EnvRedditTargetingLookupEnabled opts a deployment IN to the Reddit targeting search (#870),
 	// GET /projects/{project_id}/reddit-ads/targeting-search, which lists Reddit locations
 	// (GET /targeting/geolocations) and interests (GET /targeting/interests) by name for the

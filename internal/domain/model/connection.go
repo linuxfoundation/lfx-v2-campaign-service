@@ -717,6 +717,29 @@ type RedditCustomAudiences struct {
 	Truncated bool
 }
 
+// RedditRetargetingAudienceRequest is one retargeting audience to create on the Reddit ad account
+// a create for the project uses (#947). ConversionEvents belongs to PIXEL_RETARGETING;
+// TrackingTypes and CampaignIDs to ENGAGEMENT_RETARGETING. There is no pixel field: a pixel
+// audience always uses the connection's conversion pixel.
+type RedditRetargetingAudienceRequest struct {
+	Name               string
+	Type               string
+	LookbackWindowDays int
+	ConversionEvents   []string
+	TrackingTypes      []string
+	CampaignIDs        []string
+}
+
+// RedditRetargetingAudience is the audience Reddit reported creating (#947). ID is in the form
+// redditConfig.customAudienceIds accepts; Status is Reddit's value verbatim and may be empty.
+type RedditRetargetingAudience struct {
+	AccountID string
+	ID        string
+	Name      string
+	Type      string
+	Status    string
+}
+
 // MicrosoftRemarketingList is one remarketing list on a Microsoft Advertising account (#563 gap 4
 // follow-up), for the microsoftConfig.audienceIds / excludedAudienceIds picker. Scope is
 // Microsoft's value verbatim (Account or Customer); MembershipDuration (days) and SearchSize are

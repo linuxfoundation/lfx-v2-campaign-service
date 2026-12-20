@@ -63,6 +63,30 @@ var RedditAdsPixels = Type("reddit-ads-pixels", func() {
 	Required("account_id", "pixels", "pixel_count", "truncated")
 })
 
+// redditRetargetingAudienceTypes, redditRetargetingConversionEvents and
+// redditRetargetingTrackingTypes mirror reddit.RetargetingAudienceTypes,
+// RetargetingConversionEvents and RetargetingTrackingTypes; an apivalidation test pins the
+// agreement (#947).
+var (
+	redditRetargetingAudienceTypes    = []any{"PIXEL_RETARGETING", "ENGAGEMENT_RETARGETING"}
+	redditRetargetingConversionEvents = []any{"PAGE_VISIT", "VIEW_CONTENT", "SEARCH", "ADD_TO_CART", "ADD_TO_WISHLIST", "PURCHASE", "LEAD", "SIGN_UP"}
+	redditRetargetingTrackingTypes    = []any{"IMPRESSIONS", "CLICKS", "UPVOTES", "COMMENT_SUBMISSIONS", "VIDEO_WATCHED_50_PERCENT", "VIDEO_WATCHED_100_PERCENT", "VIDEO_STARTED"}
+)
+
+// RedditAdsRetargetingAudience is the audience the retargeting create made (#947).
+var RedditAdsRetargetingAudience = Type("reddit-ads-retargeting-audience", func() {
+	Attribute("account_id", String, "The Reddit ad account the audience was created on: the account a Reddit create for this project uses", func() { Example("t2_gv9wtbfa") })
+	Attribute("id", String, "The new audience's id, in exactly the form redditConfig.customAudienceIds and excludedCustomAudienceIds accept. Send it as-is.", func() {
+		Pattern(`^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$`)
+		MaxLength(64)
+		Example("ca.129482487242828")
+	})
+	Attribute("name", String, "The audience's name as Reddit reported it, or as sent when Reddit echoed none", func() { Example("KubeCon NA site visitors 30d") })
+	Attribute("type", String, "The audience type as Reddit reported it, or as sent when Reddit echoed none", func() { Example("PIXEL_RETARGETING") })
+	Attribute("status", String, "Reddit's processing status, verbatim (a new audience is usually still being built); absent when Reddit sent none", func() { Example("PENDING") })
+	Required("account_id", "id", "name", "type")
+})
+
 // redditTargetingSearchKinds are the kinds search-reddit-ads-targeting serves. Mirrors
 // reddit.TargetingSearchKinds, which a service test pins.
 var redditTargetingSearchKinds = []any{"location", "interest"}
@@ -179,6 +203,77 @@ func redditAdsLookupMethods() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("create-reddit-ads-retargeting-audience", func() {
+		Description("Create a Reddit custom audience on the ad account a Reddit create for this project uses (#947), " +
+			"with Reddit Ads API v3 POST /ad_accounts/{ad_account_id}/custom_audiences (create_custom_audience), so its " +
+			"id can go into redditConfig.customAudienceIds or excludedCustomAudienceIds. Two types: PIXEL_RETARGETING, " +
+			"website visitors who fired one of `conversion_events` within `lookback_window_days` (1-90) on the " +
+			"connection's conversion pixel (the pixel is always the connection's conversion_pixel_id, never the " +
+			"caller's; a connection without one is a 400); and ENGAGEMENT_RETARGETING, people who engaged " +
+			"(`tracking_types`) with the listed campaigns (`campaign_ids`, 1-500 of this ad account's campaigns, which " +
+			"Reddit checks) within `lookback_window_days` (1-180). Customer lists are not offered: they upload personal " +
+			"data. Every input is checked before Reddit is contacted, and a request that fails a check sends nothing. " +
+			"Credentials resolve as for a create: the project's own Reddit connection, or the LF system account when the " +
+			"deployment forces it. The ad account is shared by every foundation, so like list-reddit-ads-custom-audiences " +
+			"it is gated on global_marketing_ops of {project_id}, not campaign_manager. Disabled (400 not supported) " +
+			"unless REDDIT_AUDIENCE_CREATE_ENABLED is \"true\": the create is built from Reddit's public OpenAPI " +
+			"document and has not been exercised against a live ad account. Not idempotent and never retried: a 503 " +
+			"says whether the audience may have been created, and the caller should then check " +
+			"list-reddit-ads-custom-audiences before trying again. A definite refusal by Reddit is a 400 naming only " +
+			"Reddit's error code and refused fields. Nothing is persisted in this service.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			// No MinLength/MaxLength: Goa would count the untrimmed value; the platform bounds it
+			// after trimming, like the targeting search query.
+			Attribute("name", String, "The audience name: 1-100 characters after trimming, no control characters", func() {
+				Example("KubeCon NA site visitors 30d")
+			})
+			Attribute("type", String, "The audience type", func() {
+				Enum(redditRetargetingAudienceTypes...)
+				Example("PIXEL_RETARGETING")
+			})
+			Attribute("lookback_window_days", Int, "How many days back an action counts: 1-90 for PIXEL_RETARGETING, 1-180 for ENGAGEMENT_RETARGETING", func() {
+				Minimum(1)
+				Maximum(180)
+				Example(30)
+			})
+			Attribute("conversion_events", ArrayOf(String, func() {
+				Enum(redditRetargetingConversionEvents...)
+			}), "PIXEL_RETARGETING only (required there, refused otherwise): the conversion events, distinct, at least one", func() {
+				MaxLength(len(redditRetargetingConversionEvents))
+				Example([]string{"PAGE_VISIT", "SIGN_UP"})
+			})
+			Attribute("tracking_types", ArrayOf(String, func() {
+				Enum(redditRetargetingTrackingTypes...)
+			}), "ENGAGEMENT_RETARGETING only (required there, refused otherwise): the engagement types, distinct, at least one", func() {
+				MaxLength(len(redditRetargetingTrackingTypes))
+				Example([]string{"CLICKS", "UPVOTES"})
+			})
+			Attribute("campaign_ids", ArrayOf(String, func() {
+				Pattern(`^[A-Za-z0-9_]{1,64}$`)
+			}), "ENGAGEMENT_RETARGETING only (required there, refused otherwise): 1-500 distinct Reddit campaign ids on this ad account", func() {
+				MaxLength(500)
+				Example([]string{"1227626377556566459"})
+			})
+			Required("project_id", "name", "type", "lookback_window_days")
+		})
+		Result(RedditAdsRetargetingAudience)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			POST("/projects/{project_id}/reddit-ads/retargeting-audiences")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusCreated)
 			Response("NotFound", StatusNotFound)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)

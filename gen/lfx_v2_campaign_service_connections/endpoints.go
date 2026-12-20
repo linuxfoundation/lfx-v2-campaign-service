@@ -73,6 +73,7 @@ type Endpoints struct {
 	ListMetaPixels                          goa.Endpoint
 	ListRedditAdsCustomAudiences            goa.Endpoint
 	ListRedditAdsPixels                     goa.Endpoint
+	CreateRedditAdsRetargetingAudience      goa.Endpoint
 	SearchRedditAdsTargeting                goa.Endpoint
 	ListTwitterAdsCustomAudiences           goa.Endpoint
 	ListMicrosoftAdsRemarketingLists        goa.Endpoint
@@ -177,6 +178,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListMetaPixels:                          NewListMetaPixelsEndpoint(s, a.JWTAuth),
 		ListRedditAdsCustomAudiences:            NewListRedditAdsCustomAudiencesEndpoint(s, a.JWTAuth),
 		ListRedditAdsPixels:                     NewListRedditAdsPixelsEndpoint(s, a.JWTAuth),
+		CreateRedditAdsRetargetingAudience:      NewCreateRedditAdsRetargetingAudienceEndpoint(s, a.JWTAuth),
 		SearchRedditAdsTargeting:                NewSearchRedditAdsTargetingEndpoint(s, a.JWTAuth),
 		ListTwitterAdsCustomAudiences:           NewListTwitterAdsCustomAudiencesEndpoint(s, a.JWTAuth),
 		ListMicrosoftAdsRemarketingLists:        NewListMicrosoftAdsRemarketingListsEndpoint(s, a.JWTAuth),
@@ -279,6 +281,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListMetaPixels = m(e.ListMetaPixels)
 	e.ListRedditAdsCustomAudiences = m(e.ListRedditAdsCustomAudiences)
 	e.ListRedditAdsPixels = m(e.ListRedditAdsPixels)
+	e.CreateRedditAdsRetargetingAudience = m(e.CreateRedditAdsRetargetingAudience)
 	e.SearchRedditAdsTargeting = m(e.SearchRedditAdsTargeting)
 	e.ListTwitterAdsCustomAudiences = m(e.ListTwitterAdsCustomAudiences)
 	e.ListMicrosoftAdsRemarketingLists = m(e.ListMicrosoftAdsRemarketingLists)
@@ -1656,6 +1659,30 @@ func NewListRedditAdsPixelsEndpoint(s Service, authJWTFn security.AuthJWTFunc) g
 			return nil, err
 		}
 		return s.ListRedditAdsPixels(ctx, p)
+	}
+}
+
+// NewCreateRedditAdsRetargetingAudienceEndpoint returns an endpoint function
+// that calls the method "create-reddit-ads-retargeting-audience" of service
+// "lfx-v2-campaign-service-connections".
+func NewCreateRedditAdsRetargetingAudienceEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateRedditAdsRetargetingAudiencePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateRedditAdsRetargetingAudience(ctx, p)
 	}
 }
 

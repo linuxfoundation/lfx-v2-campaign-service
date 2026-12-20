@@ -350,6 +350,31 @@ type Service interface {
 	// answer this service cannot believe (no data list, an unusable or repeated
 	// id) is 503 with nothing partial. A pure read: nothing is persisted.
 	ListRedditAdsPixels(context.Context, *ListRedditAdsPixelsPayload) (res *RedditAdsPixels, err error)
+	// Create a Reddit custom audience on the ad account a Reddit create for this
+	// project uses (#947), with Reddit Ads API v3 POST
+	// /ad_accounts/{ad_account_id}/custom_audiences (create_custom_audience), so
+	// its id can go into redditConfig.customAudienceIds or
+	// excludedCustomAudienceIds. Two types: PIXEL_RETARGETING, website visitors
+	// who fired one of `conversion_events` within `lookback_window_days` (1-90) on
+	// the connection's conversion pixel (the pixel is always the connection's
+	// conversion_pixel_id, never the caller's; a connection without one is a 400);
+	// and ENGAGEMENT_RETARGETING, people who engaged (`tracking_types`) with the
+	// listed campaigns (`campaign_ids`, 1-500 of this ad account's campaigns,
+	// which Reddit checks) within `lookback_window_days` (1-180). Customer lists
+	// are not offered: they upload personal data. Every input is checked before
+	// Reddit is contacted, and a request that fails a check sends nothing.
+	// Credentials resolve as for a create: the project's own Reddit connection, or
+	// the LF system account when the deployment forces it. The ad account is
+	// shared by every foundation, so like list-reddit-ads-custom-audiences it is
+	// gated on global_marketing_ops of {project_id}, not campaign_manager.
+	// Disabled (400 not supported) unless REDDIT_AUDIENCE_CREATE_ENABLED is
+	// "true": the create is built from Reddit's public OpenAPI document and has
+	// not been exercised against a live ad account. Not idempotent and never
+	// retried: a 503 says whether the audience may have been created, and the
+	// caller should then check list-reddit-ads-custom-audiences before trying
+	// again. A definite refusal by Reddit is a 400 naming only Reddit's error code
+	// and refused fields. Nothing is persisted in this service.
+	CreateRedditAdsRetargetingAudience(context.Context, *CreateRedditAdsRetargetingAudiencePayload) (res *RedditAdsRetargetingAudience, err error)
 	// Search Reddit's targeting taxonomy for the Reddit create form (#870), so a
 	// picker offers Reddit locations and interests by name instead of making an
 	// operator type Reddit ids. type=location reads Reddit Ads API v3 GET
@@ -1187,7 +1212,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [96]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [97]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1648,6 +1673,32 @@ type CreateRedditAdsPayload struct {
 	ProjectID   string
 	Config      *RedditAdsConnectionConfig
 	Credentials *RedditAdsCredentials
+}
+
+// CreateRedditAdsRetargetingAudiencePayload is the payload type of the
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience method.
+type CreateRedditAdsRetargetingAudiencePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The audience name: 1-100 characters after trimming, no control characters
+	Name string
+	// The audience type
+	Type string
+	// How many days back an action counts: 1-90 for PIXEL_RETARGETING, 1-180 for
+	// ENGAGEMENT_RETARGETING
+	LookbackWindowDays int
+	// PIXEL_RETARGETING only (required there, refused otherwise): the conversion
+	// events, distinct, at least one
+	ConversionEvents []string
+	// ENGAGEMENT_RETARGETING only (required there, refused otherwise): the
+	// engagement types, distinct, at least one
+	TrackingTypes []string
+	// ENGAGEMENT_RETARGETING only (required there, refused otherwise): 1-500
+	// distinct Reddit campaign ids on this ad account
+	CampaignIds []string
 }
 
 // CreateTwitterAdsPayload is the payload type of the
@@ -4098,6 +4149,25 @@ type RedditAdsPixels struct {
 	// True when Reddit still had more pages after the 10 this read follows; the
 	// list is then incomplete
 	Truncated bool
+}
+
+// RedditAdsRetargetingAudience is the result type of the
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience method.
+type RedditAdsRetargetingAudience struct {
+	// The Reddit ad account the audience was created on: the account a Reddit
+	// create for this project uses
+	AccountID string
+	// The new audience's id, in exactly the form redditConfig.customAudienceIds
+	// and excludedCustomAudienceIds accept. Send it as-is.
+	ID string
+	// The audience's name as Reddit reported it, or as sent when Reddit echoed none
+	Name string
+	// The audience type as Reddit reported it, or as sent when Reddit echoed none
+	Type string
+	// Reddit's processing status, verbatim (a new audience is usually still being
+	// built); absent when Reddit sent none
+	Status *string
 }
 
 type RedditAdsTargetingOption struct {
