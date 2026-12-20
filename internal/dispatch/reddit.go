@@ -401,6 +401,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if aerr := checkRedditAttributionWindow(config, cfg); aerr != nil {
 			return nil, notCreated(aerr)
 		}
+		// Likewise a gated lead_generation objective (#946).
+		if lerr := checkRedditLeadGeneration(config); lerr != nil {
+			return nil, notCreated(lerr)
+		}
 		// Likewise a wrong-typed displayUrl (#856).
 		if derr := checkRedditDisplayURL(config, cfg); derr != nil {
 			return nil, notCreated(derr)
@@ -506,6 +510,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	}
 	// The attribution window (#854): the same, for any path that skipped PreflightCreate.
 	if err := checkRedditAttributionWindow(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The lead generation objective (#946): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditLeadGeneration(config); err != nil {
 		return nil, notCreated(err)
 	}
 	// The display URL (#856): the same, for any path that skipped PreflightCreate.

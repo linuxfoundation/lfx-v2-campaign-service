@@ -400,6 +400,13 @@ openssl rand -base64 32
   enables it; anything else fails closed, and a create naming either strategy
   is refused with a 400 before any job exists. Not role-gated. No live create
   has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_LEAD_GENERATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.objective` `"lead_generation"` (#946):
+  Reddit's `LEAD_GENERATION` objective as an offsite lead campaign, with
+  `optimization_goal` `LEAD` on the account pixel and a CPM bid. No lead form
+  (Reddit retired form create). Only the exact value `true` enables it; off,
+  that objective is refused with a 400 before any job exists. Not
+  role-gated. The chart sets it to `"false"`.
 - `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.attributionWindow` (#854), sent as a
   conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`

@@ -255,6 +255,14 @@ const (
 	// the gate is removed and this constant goes away.
 	EnvRedditConversionEventEnabled = "REDDIT_CONVERSION_EVENT_ENABLED"
 
+	// EnvRedditLeadGenerationEnabled opts a deployment IN to redditConfig.objective
+	// "lead_generation" (#946): Reddit's LEAD_GENERATION objective as an offsite lead campaign,
+	// optimizing toward the pixel's LEAD event with a CPM bid. Only the exact value "true" enables
+	// it; off, that objective is refused with a 400 before any job exists (and again at dispatch).
+	// Not role-gated. Default-off because the goal and bid type are not documented for this
+	// objective; turn it on per environment, in lfx-v2-argocd, after a paused create.
+	EnvRedditLeadGenerationEnabled = "REDDIT_LEAD_GENERATION_ENABLED"
+
 	// EnvRedditCustomAudiencesEnabled opts a deployment IN to Reddit custom audiences (#549): the
 	// create inputs redditConfig.customAudienceIds / excludedCustomAudienceIds (sent as the ad
 	// group's targeting.custom_audience_ids / excluded_custom_audience_ids) and the picker read

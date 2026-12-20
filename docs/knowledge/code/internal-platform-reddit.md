@@ -1366,6 +1366,18 @@ expansion back on would serve beyond what the operator limited the ad group to. 
 (default off): no live create has sent a non-default value. The config snapshot omits an absent
 choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as the request did.
 
+## Lead generation objective (#946)
+
+`redditObjectiveParams["lead_generation"]` is Reddit's `LEAD_GENERATION` objective as an offsite
+lead campaign. Reddit's v3 OpenAPI document (fetched 2026-12-20) marks the lead-gen form endpoints
+deprecated (form create answers 410 Gone since 2026-09-30) and points to offsite lead campaigns,
+so no form is attached: the ad sends people to the registration page and the campaign optimizes
+toward the pixel's `LEAD` event with a CPM bid, like conversions. That goal and bid type are this
+service's reading, not documented for the objective. `CountedConversionEvent` returns `LEAD` for
+it, so the metrics read counts lead conversions. The dispatcher keeps the objective behind
+`REDDIT_LEAD_GENERATION_ENABLED` (`reddit_lead_generation.go`), refused as the synchronous 400
+while off and re-checked at dispatch. Not yet sent live.
+
 ## Attribution window (#854)
 
 `CampaignInput.AttributionWindow` is a conversions campaign's `view_through_conversion_type`, which

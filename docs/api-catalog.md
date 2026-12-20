@@ -772,8 +772,15 @@ budgetType?: string             — OPTIONAL pacing of budgetUsd (#549 gap 9): "
                                   Reddit request. Not yet sent live.
 startDate: string               — YYYY-MM-DD (required, calendar-valid).
 endDate: string                 — YYYY-MM-DD (required, must be AFTER startDate).
-objective?: string              — awareness | traffic | conversions | video_views.
-                                  Defaults to conversions.
+objective?: string              — awareness | traffic | conversions | video_views |
+                                  lead_generation. Defaults to conversions. lead_generation (#946)
+                                  is Reddit's LEAD_GENERATION objective as an offsite lead campaign
+                                  (no lead form; Reddit retired form create): optimization_goal LEAD
+                                  on the account pixel, bid type CPM, and Monitor counts LEAD
+                                  conversions. Behind REDDIT_LEAD_GENERATION_ENABLED: while it is
+                                  not "true" the objective is a synchronous **400** ("invalid
+                                  campaign config: redditConfig.objective: ..."), re-checked at
+                                  dispatch. Not yet sent live.
 geoTargets?: string[]           — ISO 3166-1 alpha-2 country codes (e.g. ['US','JP']), spelled as
                                   in `metaConfig`/`googleAdsConfig`. Uppercased/de-duplicated; an
                                   invalid code is rejected before any create. Defaults to ['US'].
