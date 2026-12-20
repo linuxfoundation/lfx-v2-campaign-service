@@ -183,6 +183,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.StageEmailConfiguration(),
 			brHTTP.GetCampaignCreativePerformance(),
 			brHTTP.GetCampaignSearchTerms(),
+			brHTTP.GetCampaignConversionPerformance(),
 		),
 		token:   token,
 		host:    host,

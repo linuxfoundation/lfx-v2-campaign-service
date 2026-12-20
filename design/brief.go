@@ -4858,6 +4858,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 
 	// The search terms read (#935). Same reason.
 	searchTermsMethod()
+
+	// The per-conversion-rule read (#938). Same reason.
+	conversionPerformanceMethod()
 })
 
 // ─── shared DSL helpers for briefs ───
