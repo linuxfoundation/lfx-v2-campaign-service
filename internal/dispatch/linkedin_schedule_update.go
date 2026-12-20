@@ -161,15 +161,20 @@ func (d *LinkedInDispatcher) WriteSchedule(ctx context.Context, projectID string
 // key kept. A snapshot that is missing or not an object (a caller may have replaced it) is left
 // alone: the end_date column records the change either way.
 func snapshotWithEndDate(raw json.RawMessage, endDate string) (json.RawMessage, bool) {
+	return snapshotWithField(raw, "endDate", endDate)
+}
+
+// snapshotWithField is snapshotWithEndDate for any one string key (Google Ads also moves startDate).
+func snapshotWithField(raw json.RawMessage, key, value string) (json.RawMessage, bool) {
 	var fields map[string]json.RawMessage
 	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil {
 		return nil, false
 	}
-	v, err := json.Marshal(endDate)
+	v, err := json.Marshal(value)
 	if err != nil {
 		return nil, false
 	}
-	fields["endDate"] = v
+	fields[key] = v
 	out, err := json.Marshal(fields)
 	if err != nil {
 		return nil, false

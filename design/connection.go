@@ -1360,6 +1360,7 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 		Minimum(0)
 		Example(52)
 	})
+	Attribute("engagement", LinkedInEngagement, "LinkedIn Ads only (#931): video, landing page, document and total engagement counts, and reach and frequency, over the window. ABSENT when nothing was measured for the campaign (every other platform, or a LinkedIn campaign with no activity in the window).")
 	// Reddit (#858) and Meta (Meta brief E4). OPTIONAL: absent means not read, which a renderer
 	// must keep apart from a measured 0.
 	Attribute("ads_rejected", Int, "Reddit and Meta Ads only: how many of the campaign's ads the platform's review rejected (Reddit ad effective_status REJECTED, #858; Meta ad effective_status DISAPPROVED). Read only where the deployment enables the platform's ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED, META_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.", func() {

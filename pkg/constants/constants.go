@@ -618,6 +618,14 @@ const (
 	// environment, in lfx-v2-argocd, once a paused probe campaign passes.
 	EnvRedditScheduleUpdateEnabled = "REDDIT_SCHEDULE_UPDATE_ENABLED"
 
+	// EnvGoogleAdsScheduleUpdateEnabled opts a deployment IN to the Google Ads arm of the flight-date
+	// lever (#925, Google brief row G26): PATCH .../campaigns/{campaign_id}/schedule moves a live
+	// Google Ads campaign's end_date_time, and its start_date_time while it has not started. Only the
+	// exact value "true" enables it; otherwise the endpoint answers 400 for Google Ads campaigns
+	// before Google is contacted. Off by default: no flight-date mutate has been sent to a live
+	// Google Ads account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
+	EnvGoogleAdsScheduleUpdateEnabled = "GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the
@@ -1194,6 +1202,14 @@ const (
 	// a live monitor read confirms the finder's elements carry the campaign they belong to; a
 	// listing that does not is treated as unknown, never as no creatives.
 	EnvLinkedInAdsMonitorCreativesEnabled = "LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED"
+
+	// EnvLinkedInAdsReachEnabled opts a deployment IN to LinkedIn reach and frequency (#931): one
+	// more read-only Ad Analytics call (approximateMemberReach) on the account monitor and on the
+	// per-creative read, after the main read succeeds. A failed or untrusted reach read leaves
+	// reach and frequency absent and never fails the read. Only the exact value "true" enables it;
+	// unset or any other value makes no reach call. It stays off until one live read shows
+	// LinkedIn answering the call on both pivots.
+	EnvLinkedInAdsReachEnabled = "LINKEDIN_ADS_REACH_ENABLED"
 
 	// EnvLinkedInAdsAudienceValueNamesEnabled opts a deployment IN to naming the LinkedIn audience
 	// read's industry and country values (#887): after the read succeeds, one

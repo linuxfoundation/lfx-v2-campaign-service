@@ -36,4 +36,7 @@ type CreativePerformance struct {
 	Conversions   *int64
 	Leads         *int64
 	LeadFormOpens *int64
+	// Engagement is the creative's engagement counts, reach and frequency (#931); nil when none
+	// was measured.
+	Engagement *LinkedInEngagement
 }

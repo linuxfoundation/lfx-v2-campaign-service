@@ -276,6 +276,10 @@ type AccountCampaignMetrics struct {
 	// window: not measured, never zero.
 	Leads         *int64
 	LeadFormOpens *int64
+	// Engagement is LinkedIn only (#931): video, landing page, document and total engagement
+	// counts, and reach and frequency, over the window. nil when the analytics read did not report
+	// the campaign; its fields are nil on the same terms as Leads.
+	Engagement *LinkedInEngagement
 	// CreativeReview is LinkedIn only: whether the campaign's creatives are serving, and why not
 	// (LinkedIn's review status and serving holds), read from the same creatives finder response
 	// CreativeCount is counted from (#874). Set exactly when CreativeCount is set and above zero;

@@ -245,6 +245,14 @@ type Client struct {
 	// to the get-campaign-creative-performance endpoint.
 	GetCampaignCreativePerformanceDoer goahttp.Doer
 
+	// GetCampaignSearchTerms Doer is the HTTP client used to make requests to the
+	// get-campaign-search-terms endpoint.
+	GetCampaignSearchTermsDoer goahttp.Doer
+
+	// GetCampaignConversionPerformance Doer is the HTTP client used to make
+	// requests to the get-campaign-conversion-performance endpoint.
+	GetCampaignConversionPerformanceDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -266,68 +274,70 @@ func NewClient(
 	restoreBody bool,
 ) *Client {
 	return &Client{
-		CreateBriefDoer:                    doer,
-		FindBriefDoer:                      doer,
-		GetBriefDoer:                       doer,
-		UpdateBriefDoer:                    doer,
-		ApproveBriefDoer:                   doer,
-		DeleteBriefDoer:                    doer,
-		FetchEventURLDoer:                  doer,
-		UploadCreativeAssetDoer:            doer,
-		ListCreativeAssetsDoer:             doer,
-		GetCreativeAssetDoer:               doer,
-		GetAssetPlanDoer:                   doer,
-		DeleteCreativeAssetDoer:            doer,
-		CreateCampaignsDoer:                doer,
-		CreateSendWorkflowDoer:             doer,
-		AdoptCampaignDoer:                  doer,
-		GetCampaignDoer:                    doer,
-		GetCampaignMetricsDoer:             doer,
-		GetCampaignSettingsDoer:            doer,
-		GetBriefMetricsDoer:                doer,
-		GenerateEmailCopyDoer:              doer,
-		UpdateCampaignDoer:                 doer,
-		ToggleCampaignStatusDoer:           doer,
-		UpdateCampaignBudgetDoer:           doer,
-		UpdateCampaignBidDoer:              doer,
-		UpdateCampaignTargetingDoer:        doer,
-		GetCampaignTargetingDoer:           doer,
-		UpdateCampaignScheduleDoer:         doer,
-		ApplyKeywordActionsDoer:            doer,
-		AddNegativeKeywordsDoer:            doer,
-		GetKeywordTargetingDoer:            doer,
-		GetCampaignAdStrengthDoer:          doer,
-		RemoveKeywordTargetingDoer:         doer,
-		AddKeywordTargetingDoer:            doer,
-		ListMetaAdSetsDoer:                 doer,
-		ListMetaAdsDoer:                    doer,
-		ToggleMetaAdSetStatusDoer:          doer,
-		ToggleMetaAdStatusDoer:             doer,
-		ListRedditCampaignEntitiesDoer:     doer,
-		ToggleRedditAdGroupStatusDoer:      doer,
-		ToggleRedditAdStatusDoer:           doer,
-		DeleteCampaignDoer:                 doer,
-		AbandonCampaignDoer:                doer,
-		GetJobDoer:                         doer,
-		StartEmailWizardPlanDoer:           doer,
-		PlanEmailWizardDoer:                doer,
-		GenerateWizardContentDoer:          doer,
-		UpdateWizardSectionsDoer:           doer,
-		CloneWizardEmailDoer:               doer,
-		SetWizardSendListDoer:              doer,
-		ChatWizardTurnDoer:                 doer,
-		GetWizardSessionDoer:               doer,
-		GetEmailConfigurationDoer:          doer,
-		ResolveEmailConfigurationDoer:      doer,
-		ValidateEmailConfigurationDoer:     doer,
-		ApproveEmailConfigurationDoer:      doer,
-		StageEmailConfigurationDoer:        doer,
-		GetCampaignCreativePerformanceDoer: doer,
-		RestoreResponseBody:                restoreBody,
-		scheme:                             scheme,
-		host:                               host,
-		decoder:                            dec,
-		encoder:                            enc,
+		CreateBriefDoer:                      doer,
+		FindBriefDoer:                        doer,
+		GetBriefDoer:                         doer,
+		UpdateBriefDoer:                      doer,
+		ApproveBriefDoer:                     doer,
+		DeleteBriefDoer:                      doer,
+		FetchEventURLDoer:                    doer,
+		UploadCreativeAssetDoer:              doer,
+		ListCreativeAssetsDoer:               doer,
+		GetCreativeAssetDoer:                 doer,
+		GetAssetPlanDoer:                     doer,
+		DeleteCreativeAssetDoer:              doer,
+		CreateCampaignsDoer:                  doer,
+		CreateSendWorkflowDoer:               doer,
+		AdoptCampaignDoer:                    doer,
+		GetCampaignDoer:                      doer,
+		GetCampaignMetricsDoer:               doer,
+		GetCampaignSettingsDoer:              doer,
+		GetBriefMetricsDoer:                  doer,
+		GenerateEmailCopyDoer:                doer,
+		UpdateCampaignDoer:                   doer,
+		ToggleCampaignStatusDoer:             doer,
+		UpdateCampaignBudgetDoer:             doer,
+		UpdateCampaignBidDoer:                doer,
+		UpdateCampaignTargetingDoer:          doer,
+		GetCampaignTargetingDoer:             doer,
+		UpdateCampaignScheduleDoer:           doer,
+		ApplyKeywordActionsDoer:              doer,
+		AddNegativeKeywordsDoer:              doer,
+		GetKeywordTargetingDoer:              doer,
+		GetCampaignAdStrengthDoer:            doer,
+		RemoveKeywordTargetingDoer:           doer,
+		AddKeywordTargetingDoer:              doer,
+		ListMetaAdSetsDoer:                   doer,
+		ListMetaAdsDoer:                      doer,
+		ToggleMetaAdSetStatusDoer:            doer,
+		ToggleMetaAdStatusDoer:               doer,
+		ListRedditCampaignEntitiesDoer:       doer,
+		ToggleRedditAdGroupStatusDoer:        doer,
+		ToggleRedditAdStatusDoer:             doer,
+		DeleteCampaignDoer:                   doer,
+		AbandonCampaignDoer:                  doer,
+		GetJobDoer:                           doer,
+		StartEmailWizardPlanDoer:             doer,
+		PlanEmailWizardDoer:                  doer,
+		GenerateWizardContentDoer:            doer,
+		UpdateWizardSectionsDoer:             doer,
+		CloneWizardEmailDoer:                 doer,
+		SetWizardSendListDoer:                doer,
+		ChatWizardTurnDoer:                   doer,
+		GetWizardSessionDoer:                 doer,
+		GetEmailConfigurationDoer:            doer,
+		ResolveEmailConfigurationDoer:        doer,
+		ValidateEmailConfigurationDoer:       doer,
+		ApproveEmailConfigurationDoer:        doer,
+		StageEmailConfigurationDoer:          doer,
+		GetCampaignCreativePerformanceDoer:   doer,
+		GetCampaignSearchTermsDoer:           doer,
+		GetCampaignConversionPerformanceDoer: doer,
+		RestoreResponseBody:                  restoreBody,
+		scheme:                               scheme,
+		host:                                 host,
+		decoder:                              dec,
+		encoder:                              enc,
 	}
 }
 
@@ -1700,6 +1710,55 @@ func (c *Client) GetCampaignCreativePerformance() goa.Endpoint {
 		resp, err := c.GetCampaignCreativePerformanceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-creative-performance", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignSearchTerms returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms server.
+func (c *Client) GetCampaignSearchTerms() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignSearchTermsRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignSearchTermsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignSearchTermsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignSearchTermsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignConversionPerformance returns an endpoint that makes HTTP
+// requests to the lfx-v2-campaign-service-briefs service
+// get-campaign-conversion-performance server.
+func (c *Client) GetCampaignConversionPerformance() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignConversionPerformanceRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignConversionPerformanceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignConversionPerformanceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignConversionPerformanceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
 		}
 		return decodeResponse(resp)
 	}

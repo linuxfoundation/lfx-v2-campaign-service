@@ -152,6 +152,10 @@ type UpdateCampaignScheduleRequestBody struct {
 	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
 	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
 	EndDate string `form:"end_date" json:"end_date" xml:"end_date"`
+	// Google Ads only: a new start date, YYYY-MM-DD, for a campaign that has not
+	// started; the campaign starts at 00:00 of that day in the ad account's time
+	// zone (as at create). Omit to keep the start
+	StartDate *string `form:"start_date,omitempty" json:"start_date,omitempty" xml:"start_date,omitempty"`
 }
 
 // ApplyKeywordActionsRequestBody is the type of the
@@ -2285,6 +2289,66 @@ type GetCampaignCreativePerformanceResponseBody struct {
 	// deliver in the window is ABSENT (LinkedIn omits it), so match rows to the
 	// campaign's creatives by creative_id and read a missing one as no delivery.
 	Creatives []*CreativePerformanceRowResponseBody `form:"creatives,omitempty" json:"creatives,omitempty" xml:"creatives,omitempty"`
+}
+
+// GetCampaignSearchTermsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body.
+type GetCampaignSearchTermsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The trailing days read, as requested
+	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
+	// First UTC day of the window, inclusive
+	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
+	// ISO 4217 currency of `cost_micros`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// The campaign's search terms with activity in the window, by impressions
+	// descending; at most 200. Google does not report every query (it withholds
+	// low-volume ones), so these need not add up to the campaign's totals. Empty
+	// for a campaign type that has no search terms (Display, Demand Gen).
+	Terms []*SearchTermRowResponseBody `form:"terms,omitempty" json:"terms,omitempty" xml:"terms,omitempty"`
+	// True when the campaign had more than 200 search terms in the window; `terms`
+	// holds the 200 with the most impressions.
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
+// GetCampaignConversionPerformanceResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body.
+type GetCampaignConversionPerformanceResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The trailing days read, as requested
+	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
+	// First UTC day of the window, inclusive
+	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
+	// ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when
+	// it could not be read; a failed currency read never fails the rules.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// Every conversion rule LinkedIn reported for the campaign in the window, by
+	// conversions (an unreported count last), then value, both descending, then
+	// rule id. A rule with nothing to report is ABSENT (LinkedIn omits it), so
+	// read a rule associated with the campaign but missing here as no conversions.
+	ConversionRules []*ConversionRulePerformanceRowResponseBody `form:"conversion_rules,omitempty" json:"conversion_rules,omitempty" xml:"conversion_rules,omitempty"`
 }
 
 // CreateBriefBadRequestResponseBody is the type of the
@@ -7170,6 +7234,159 @@ type GetCampaignCreativePerformanceUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignSearchTermsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignSearchTermsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignSearchTermsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignSearchTermsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignSearchTermsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignSearchTermsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignSearchTermsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetCampaignSearchTermsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignSearchTermsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignSearchTermsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignSearchTermsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignSearchTermsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignSearchTermsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignSearchTermsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignConversionPerformanceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body for the
+// "BadRequest" error.
+type GetCampaignConversionPerformanceBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignConversionPerformanceConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body for the
+// "Conflict" error.
+type GetCampaignConversionPerformanceConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignConversionPerformanceServiceUnavailableResponseBody is the type
+// of the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type GetCampaignConversionPerformanceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignConversionPerformanceInternalServerErrorResponseBody is the type
+// of the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignConversionPerformanceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignConversionPerformanceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body for the
+// "NotFound" error.
+type GetCampaignConversionPerformanceNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignConversionPerformancePayloadTooLargeResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type GetCampaignConversionPerformancePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignConversionPerformanceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint HTTP response body for the
+// "Unauthorized" error.
+type GetCampaignConversionPerformanceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // CreativeAssetResponseBody is used to define fields on response body types.
 type CreativeAssetResponseBody struct {
 	// Creative asset UUID
@@ -8316,6 +8533,94 @@ type CreativePerformanceRowResponseBody struct {
 	// Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not
 	// report it.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+	// The creative's engagement counts, reach and frequency (#931). ABSENT when
+	// nothing was measured.
+	Engagement *LinkedinEngagementResponseBody `form:"engagement,omitempty" json:"engagement,omitempty" xml:"engagement,omitempty"`
+}
+
+// LinkedinEngagementResponseBody is used to define fields on response body
+// types.
+type LinkedinEngagementResponseBody struct {
+	// Ad Analytics videoViews.
+	VideoViews *int64 `form:"video_views,omitempty" json:"video_views,omitempty" xml:"video_views,omitempty"`
+	// Ad Analytics videoCompletions: views watched to the end.
+	VideoCompletions *int64 `form:"video_completions,omitempty" json:"video_completions,omitempty" xml:"video_completions,omitempty"`
+	// Ad Analytics landingPageClicks: clicks that took the member to the ad's
+	// landing page.
+	LandingPageClicks *int64 `form:"landing_page_clicks,omitempty" json:"landing_page_clicks,omitempty" xml:"landing_page_clicks,omitempty"`
+	// Ad Analytics totalEngagements: every member interaction with the ad.
+	TotalEngagements *int64 `form:"total_engagements,omitempty" json:"total_engagements,omitempty" xml:"total_engagements,omitempty"`
+	// Ad Analytics documentFirstQuartileCompletions: document ad reads to 25%.
+	// LinkedIn's API has no "document opened" metric; this is the nearest.
+	DocumentFirstQuartileCompletions *int64 `form:"document_first_quartile_completions,omitempty" json:"document_first_quartile_completions,omitempty" xml:"document_first_quartile_completions,omitempty"`
+	// Ad Analytics documentCompletions: document ad reads to the end.
+	DocumentCompletions *int64 `form:"document_completions,omitempty" json:"document_completions,omitempty" xml:"document_completions,omitempty"`
+	// Ad Analytics approximateMemberReach: LinkedIn's estimate of the unique
+	// members with at least one impression, read in a separate best-effort call
+	// made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED).
+	// ABSENT when that call was not made (the flag is off, or the window is over
+	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
+	// reach read never fails the row. Unique members do not add up across rows.
+	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Average impressions per member reached: the row's impressions / reach over
+	// the same window. ABSENT whenever reach is absent or 0.
+	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
+}
+
+// SearchTermRowResponseBody is used to define fields on response body types.
+type SearchTermRowResponseBody struct {
+	// The query a person searched that triggered the campaign's ad
+	// (search_term_view.search_term), as Google reported it.
+	SearchTerm *string `form:"search_term,omitempty" json:"search_term,omitempty" xml:"search_term,omitempty"`
+	// Google's id of the ad group the term triggered an ad in. A term that
+	// triggered ads in two ad groups is two rows.
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// Google's targeting status of the term (search_term_view.status): ADDED
+	// (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED
+	// (both), NONE (neither). UNKNOWN when Google returned no status or one
+	// outside this list.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// True when the term is already a targeted keyword (status ADDED or
+	// ADDED_EXCLUDED).
+	Added *bool `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// True when the term already matches a negative keyword (status EXCLUDED or
+	// ADDED_EXCLUDED); adding it as a negative again changes nothing.
+	Excluded *bool `form:"excluded,omitempty" json:"excluded,omitempty" xml:"excluded,omitempty"`
+	// Impressions over the window
+	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Clicks over the window
+	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Cost over the window in micro-units of the Google Ads customer's own
+	// currency, named by `currency`
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Google's conversions over the window. Fractional under data-driven
+	// attribution.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+}
+
+// ConversionRulePerformanceRowResponseBody is used to define fields on
+// response body types.
+type ConversionRulePerformanceRowResponseBody struct {
+	// LinkedIn's numeric conversion rule id, the tail of
+	// urn:lla:llaPartnerConversion:<id> — the id linkedInConfig.conversions and
+	// the conversion-rule picker name.
+	RuleID *string `form:"rule_id,omitempty" json:"rule_id,omitempty" xml:"rule_id,omitempty"`
+	// The rule's name on the ad account. ABSENT when the account's conversion
+	// rules could not be read, or the rule is not among them; a failed name read
+	// never fails the read.
+	RuleName *string `form:"rule_name,omitempty" json:"rule_name,omitempty" xml:"rule_name,omitempty"`
+	// LinkedIn's externalWebsiteConversions for this rule over the window:
+	// post-click and post-view together. ABSENT when LinkedIn did not report it:
+	// not measured, never 0.
+	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// externalWebsitePostClickConversions. ABSENT when LinkedIn did not report it.
+	PostClickConversions *int64 `form:"post_click_conversions,omitempty" json:"post_click_conversions,omitempty" xml:"post_click_conversions,omitempty"`
+	// externalWebsitePostViewConversions. ABSENT when LinkedIn did not report it.
+	PostViewConversions *int64 `form:"post_view_conversions,omitempty" json:"post_view_conversions,omitempty" xml:"post_view_conversions,omitempty"`
+	// conversionValueInLocalCurrency, in the ad account's own currency (named by
+	// `currency`). ABSENT when LinkedIn did not report it or it would not parse:
+	// not measured, never 0.
+	ConversionValue *float64 `form:"conversion_value,omitempty" json:"conversion_value,omitempty" xml:"conversion_value,omitempty"`
 }
 
 // BriefInputRequestBody is used to define fields on request body types.
@@ -9562,7 +9867,8 @@ func NewUpdateCampaignTargetingRequestBody(p *lfxv2campaignservicebriefs.UpdateC
 // "lfx-v2-campaign-service-briefs" service.
 func NewUpdateCampaignScheduleRequestBody(p *lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload) *UpdateCampaignScheduleRequestBody {
 	body := &UpdateCampaignScheduleRequestBody{
-		EndDate: p.EndDate,
+		EndDate:   p.EndDate,
+		StartDate: p.StartDate,
 	}
 	return body
 }
@@ -16525,6 +16831,229 @@ func NewGetCampaignCreativePerformanceUnauthorized(body *GetCampaignCreativePerf
 	return v
 }
 
+// NewGetCampaignSearchTermsCampaignSearchTermsOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint result from a HTTP "OK" response.
+func NewGetCampaignSearchTermsCampaignSearchTermsOK(body *GetCampaignSearchTermsResponseBody) *lfxv2campaignservicebriefs.CampaignSearchTerms {
+	v := &lfxv2campaignservicebriefs.CampaignSearchTerms{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		Days:               *body.Days,
+		WindowStart:        *body.WindowStart,
+		WindowEnd:          *body.WindowEnd,
+		Currency:           body.Currency,
+		ReadAt:             *body.ReadAt,
+		Truncated:          *body.Truncated,
+	}
+	v.Terms = make([]*lfxv2campaignservicebriefs.SearchTermRow, len(body.Terms))
+	for i, val := range body.Terms {
+		if val == nil {
+			v.Terms[i] = nil
+			continue
+		}
+		v.Terms[i] = unmarshalSearchTermRowResponseBodyToLfxv2campaignservicebriefsSearchTermRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignSearchTermsBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-campaign-search-terms endpoint BadRequest error.
+func NewGetCampaignSearchTermsBadRequest(body *GetCampaignSearchTermsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignSearchTermsConflict builds a lfx-v2-campaign-service-briefs
+// service get-campaign-search-terms endpoint Conflict error.
+func NewGetCampaignSearchTermsConflict(body *GetCampaignSearchTermsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignSearchTermsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms endpoint
+// ServiceUnavailable error.
+func NewGetCampaignSearchTermsServiceUnavailable(body *GetCampaignSearchTermsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignSearchTermsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms endpoint
+// InternalServerError error.
+func NewGetCampaignSearchTermsInternalServerError(body *GetCampaignSearchTermsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignSearchTermsNotFound builds a lfx-v2-campaign-service-briefs
+// service get-campaign-search-terms endpoint NotFound error.
+func NewGetCampaignSearchTermsNotFound(body *GetCampaignSearchTermsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignSearchTermsPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms endpoint
+// PayloadTooLarge error.
+func NewGetCampaignSearchTermsPayloadTooLarge(body *GetCampaignSearchTermsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignSearchTermsUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms endpoint
+// Unauthorized error.
+func NewGetCampaignSearchTermsUnauthorized(body *GetCampaignSearchTermsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewGetCampaignConversionPerformanceCampaignConversionPerformanceOK builds a
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint result from a HTTP "OK"
+// response.
+func NewGetCampaignConversionPerformanceCampaignConversionPerformanceOK(body *GetCampaignConversionPerformanceResponseBody) *lfxv2campaignservicebriefs.CampaignConversionPerformance {
+	v := &lfxv2campaignservicebriefs.CampaignConversionPerformance{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		Days:               *body.Days,
+		WindowStart:        *body.WindowStart,
+		WindowEnd:          *body.WindowEnd,
+		Currency:           body.Currency,
+		ReadAt:             *body.ReadAt,
+	}
+	v.ConversionRules = make([]*lfxv2campaignservicebriefs.ConversionRulePerformanceRow, len(body.ConversionRules))
+	for i, val := range body.ConversionRules {
+		if val == nil {
+			v.ConversionRules[i] = nil
+			continue
+		}
+		v.ConversionRules[i] = unmarshalConversionRulePerformanceRowResponseBodyToLfxv2campaignservicebriefsConversionRulePerformanceRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignConversionPerformanceBadRequest builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// endpoint BadRequest error.
+func NewGetCampaignConversionPerformanceBadRequest(body *GetCampaignConversionPerformanceBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignConversionPerformanceConflict builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// endpoint Conflict error.
+func NewGetCampaignConversionPerformanceConflict(body *GetCampaignConversionPerformanceConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignConversionPerformanceServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// endpoint ServiceUnavailable error.
+func NewGetCampaignConversionPerformanceServiceUnavailable(body *GetCampaignConversionPerformanceServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignConversionPerformanceInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// endpoint InternalServerError error.
+func NewGetCampaignConversionPerformanceInternalServerError(body *GetCampaignConversionPerformanceInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignConversionPerformanceNotFound builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// endpoint NotFound error.
+func NewGetCampaignConversionPerformanceNotFound(body *GetCampaignConversionPerformanceNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignConversionPerformancePayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// endpoint PayloadTooLarge error.
+func NewGetCampaignConversionPerformancePayloadTooLarge(body *GetCampaignConversionPerformancePayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignConversionPerformanceUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// endpoint Unauthorized error.
+func NewGetCampaignConversionPerformanceUnauthorized(body *GetCampaignConversionPerformanceUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // ValidateCreateBriefResponseBody runs the validations defined on
 // CreateBriefResponseBody
 func ValidateCreateBriefResponseBody(body *CreateBriefResponseBody) (err error) {
@@ -18709,6 +19238,117 @@ func ValidateGetCampaignCreativePerformanceResponseBody(body *GetCampaignCreativ
 	for _, e := range body.Creatives {
 		if e != nil {
 			if err2 := validateCreativePerformanceRowResponseBody(e, "body.creatives[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignSearchTermsResponseBody runs the validations defined on
+// GetCampaignSearchTermsResponseBody
+func ValidateGetCampaignSearchTermsResponseBody(body *GetCampaignSearchTermsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.Days == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("days", "body"))
+	}
+	if body.WindowStart == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_start", "body"))
+	}
+	if body.WindowEnd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_end", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Terms == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("terms", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "google-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"google-ads"}))
+		}
+	}
+	if body.WindowStart != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_start", *body.WindowStart, goa.FormatDate))
+	}
+	if body.WindowEnd != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_end", *body.WindowEnd, goa.FormatDate))
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Terms {
+		if e != nil {
+			if err2 := validateSearchTermRowResponseBody(e, "body.terms[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformanceResponseBody runs the validations
+// defined on GetCampaignConversionPerformanceResponseBody
+func ValidateGetCampaignConversionPerformanceResponseBody(body *GetCampaignConversionPerformanceResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.Days == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("days", "body"))
+	}
+	if body.WindowStart == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_start", "body"))
+	}
+	if body.WindowEnd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_end", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.ConversionRules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conversion_rules", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "linkedin-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"linkedin-ads"}))
+		}
+	}
+	if body.WindowStart != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_start", *body.WindowStart, goa.FormatDate))
+	}
+	if body.WindowEnd != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_end", *body.WindowEnd, goa.FormatDate))
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.ConversionRules {
+		if e != nil {
+			if err2 := validateConversionRulePerformanceRowResponseBody(e, "body.conversion_rules[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -24591,6 +25231,188 @@ func ValidateGetCampaignCreativePerformanceUnauthorizedResponseBody(body *GetCam
 	return
 }
 
+// ValidateGetCampaignSearchTermsBadRequestResponseBody runs the validations
+// defined on GetCampaignSearchTermsBadRequestResponseBody
+func ValidateGetCampaignSearchTermsBadRequestResponseBody(body *GetCampaignSearchTermsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignSearchTermsConflictResponseBody runs the validations
+// defined on GetCampaignSearchTermsConflictResponseBody
+func ValidateGetCampaignSearchTermsConflictResponseBody(body *GetCampaignSearchTermsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignSearchTermsServiceUnavailableResponseBody runs the
+// validations defined on GetCampaignSearchTermsServiceUnavailableResponseBody
+func ValidateGetCampaignSearchTermsServiceUnavailableResponseBody(body *GetCampaignSearchTermsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignSearchTermsInternalServerErrorResponseBody runs the
+// validations defined on GetCampaignSearchTermsInternalServerErrorResponseBody
+func ValidateGetCampaignSearchTermsInternalServerErrorResponseBody(body *GetCampaignSearchTermsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignSearchTermsNotFoundResponseBody runs the validations
+// defined on GetCampaignSearchTermsNotFoundResponseBody
+func ValidateGetCampaignSearchTermsNotFoundResponseBody(body *GetCampaignSearchTermsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignSearchTermsPayloadTooLargeResponseBody runs the
+// validations defined on GetCampaignSearchTermsPayloadTooLargeResponseBody
+func ValidateGetCampaignSearchTermsPayloadTooLargeResponseBody(body *GetCampaignSearchTermsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignSearchTermsUnauthorizedResponseBody runs the validations
+// defined on GetCampaignSearchTermsUnauthorizedResponseBody
+func ValidateGetCampaignSearchTermsUnauthorizedResponseBody(body *GetCampaignSearchTermsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformanceBadRequestResponseBody runs the
+// validations defined on GetCampaignConversionPerformanceBadRequestResponseBody
+func ValidateGetCampaignConversionPerformanceBadRequestResponseBody(body *GetCampaignConversionPerformanceBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformanceConflictResponseBody runs the
+// validations defined on GetCampaignConversionPerformanceConflictResponseBody
+func ValidateGetCampaignConversionPerformanceConflictResponseBody(body *GetCampaignConversionPerformanceConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformanceServiceUnavailableResponseBody runs
+// the validations defined on
+// GetCampaignConversionPerformanceServiceUnavailableResponseBody
+func ValidateGetCampaignConversionPerformanceServiceUnavailableResponseBody(body *GetCampaignConversionPerformanceServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformanceInternalServerErrorResponseBody runs
+// the validations defined on
+// GetCampaignConversionPerformanceInternalServerErrorResponseBody
+func ValidateGetCampaignConversionPerformanceInternalServerErrorResponseBody(body *GetCampaignConversionPerformanceInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformanceNotFoundResponseBody runs the
+// validations defined on GetCampaignConversionPerformanceNotFoundResponseBody
+func ValidateGetCampaignConversionPerformanceNotFoundResponseBody(body *GetCampaignConversionPerformanceNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformancePayloadTooLargeResponseBody runs the
+// validations defined on
+// GetCampaignConversionPerformancePayloadTooLargeResponseBody
+func ValidateGetCampaignConversionPerformancePayloadTooLargeResponseBody(body *GetCampaignConversionPerformancePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignConversionPerformanceUnauthorizedResponseBody runs the
+// validations defined on
+// GetCampaignConversionPerformanceUnauthorizedResponseBody
+func ValidateGetCampaignConversionPerformanceUnauthorizedResponseBody(body *GetCampaignConversionPerformanceUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateCreativeAssetResponseBody runs the validations defined on
 // creative-asset
 func ValidateCreativeAssetResponseBody(body *CreativeAssetResponseBody) (err error) {
@@ -26629,6 +27451,11 @@ func ValidateCreativePerformanceRowResponseBody(body *CreativePerformanceRowResp
 	if body.CreativeID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.creative_id", *body.CreativeID, "^[1-9][0-9]{0,18}$"))
 	}
+	if body.Engagement != nil {
+		if err2 := validateLinkedinEngagementResponseBody(body.Engagement, "body.engagement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -26649,6 +27476,210 @@ func validateCreativePerformanceRowResponseBody(body *CreativePerformanceRowResp
 	}
 	if body.CreativeID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".creative_id", *body.CreativeID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.Engagement != nil {
+		if err2 := validateLinkedinEngagementResponseBody(body.Engagement, path+".engagement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateLinkedinEngagementResponseBody runs the validations defined on
+// linkedin-engagement
+func ValidateLinkedinEngagementResponseBody(body *LinkedinEngagementResponseBody) (err error) {
+	if body.VideoViews != nil {
+		if *body.VideoViews < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_views", *body.VideoViews, 0, true))
+		}
+	}
+	if body.VideoCompletions != nil {
+		if *body.VideoCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.video_completions", *body.VideoCompletions, 0, true))
+		}
+	}
+	if body.LandingPageClicks != nil {
+		if *body.LandingPageClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.landing_page_clicks", *body.LandingPageClicks, 0, true))
+		}
+	}
+	if body.TotalEngagements != nil {
+		if *body.TotalEngagements < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.total_engagements", *body.TotalEngagements, 0, true))
+		}
+	}
+	if body.DocumentFirstQuartileCompletions != nil {
+		if *body.DocumentFirstQuartileCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.document_first_quartile_completions", *body.DocumentFirstQuartileCompletions, 0, true))
+		}
+	}
+	if body.DocumentCompletions != nil {
+		if *body.DocumentCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.document_completions", *body.DocumentCompletions, 0, true))
+		}
+	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.frequency", *body.Frequency, 0, true))
+		}
+	}
+	return
+}
+
+// validateLinkedinEngagementResponseBody checks linkedin-engagement and
+// reports errors using the path supplied by its caller
+func validateLinkedinEngagementResponseBody(body *LinkedinEngagementResponseBody, path string) (err error) {
+	if body.VideoViews != nil {
+		if *body.VideoViews < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_views", *body.VideoViews, 0, true))
+		}
+	}
+	if body.VideoCompletions != nil {
+		if *body.VideoCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".video_completions", *body.VideoCompletions, 0, true))
+		}
+	}
+	if body.LandingPageClicks != nil {
+		if *body.LandingPageClicks < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".landing_page_clicks", *body.LandingPageClicks, 0, true))
+		}
+	}
+	if body.TotalEngagements != nil {
+		if *body.TotalEngagements < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".total_engagements", *body.TotalEngagements, 0, true))
+		}
+	}
+	if body.DocumentFirstQuartileCompletions != nil {
+		if *body.DocumentFirstQuartileCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".document_first_quartile_completions", *body.DocumentFirstQuartileCompletions, 0, true))
+		}
+	}
+	if body.DocumentCompletions != nil {
+		if *body.DocumentCompletions < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".document_completions", *body.DocumentCompletions, 0, true))
+		}
+	}
+	if body.Reach != nil {
+		if *body.Reach < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".reach", *body.Reach, 0, true))
+		}
+	}
+	if body.Frequency != nil {
+		if *body.Frequency < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".frequency", *body.Frequency, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateSearchTermRowResponseBody runs the validations defined on
+// search-term-row
+func ValidateSearchTermRowResponseBody(body *SearchTermRowResponseBody) (err error) {
+	if body.SearchTerm == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("search_term", "body"))
+	}
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Excluded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded", "body"))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", "body"))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", "body"))
+	}
+	if body.CostMicros == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cost_micros", "body"))
+	}
+	if body.Conversions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", "body"))
+	}
+	if body.AdGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ADDED" || *body.Status == "EXCLUDED" || *body.Status == "ADDED_EXCLUDED" || *body.Status == "NONE" || *body.Status == "UNKNOWN") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ADDED", "EXCLUDED", "ADDED_EXCLUDED", "NONE", "UNKNOWN"}))
+		}
+	}
+	return
+}
+
+// validateSearchTermRowResponseBody checks search-term-row and reports errors
+// using the path supplied by its caller
+func validateSearchTermRowResponseBody(body *SearchTermRowResponseBody, path string) (err error) {
+	if body.SearchTerm == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("search_term", path))
+	}
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", path))
+	}
+	if body.Excluded == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded", path))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", path))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", path))
+	}
+	if body.CostMicros == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cost_micros", path))
+	}
+	if body.Conversions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", path))
+	}
+	if body.AdGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ADDED" || *body.Status == "EXCLUDED" || *body.Status == "ADDED_EXCLUDED" || *body.Status == "NONE" || *body.Status == "UNKNOWN") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"ADDED", "EXCLUDED", "ADDED_EXCLUDED", "NONE", "UNKNOWN"}))
+		}
+	}
+	return
+}
+
+// ValidateConversionRulePerformanceRowResponseBody runs the validations
+// defined on conversion-rule-performance-row
+func ValidateConversionRulePerformanceRowResponseBody(body *ConversionRulePerformanceRowResponseBody) (err error) {
+	if body.RuleID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rule_id", "body"))
+	}
+	if body.RuleID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.rule_id", *body.RuleID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// validateConversionRulePerformanceRowResponseBody checks
+// conversion-rule-performance-row and reports errors using the path supplied
+// by its caller
+func validateConversionRulePerformanceRowResponseBody(body *ConversionRulePerformanceRowResponseBody, path string) (err error) {
+	if body.RuleID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("rule_id", path))
+	}
+	if body.RuleID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".rule_id", *body.RuleID, "^[1-9][0-9]{0,18}$"))
 	}
 	return
 }

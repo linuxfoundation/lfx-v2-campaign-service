@@ -1172,6 +1172,16 @@ openssl rand -base64 32
   for Reddit campaigns before Reddit is contacted. The chart sets it to
   `"false"` (`app.environment.REDDIT_SCHEDULE_UPDATE_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Google Ads arm of the same lever (#925),
+  which moves a live campaign's `end_date_time` (23:59:59 of `end_date` in the
+  ad account's time zone, as at create) and, with the optional `start_date`,
+  its `start_date_time` while the campaign has not started. Only the exact
+  value `true` enables it; anything else fails closed and the endpoint answers
+  400 for Google Ads campaigns before Google is contacted. The chart sets it to
+  `"false"` (`app.environment.GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay once a paused probe campaign
+  passes.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional
@@ -1232,6 +1242,15 @@ openssl rand -base64 32
   creatives call. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live monitor read passes.
+- `LINKEDIN_ADS_REACH_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to LinkedIn reach and frequency (#931): one more read-only Ad Analytics
+  call (`approximateMemberReach`) on the account monitor and on the
+  per-creative read, after the main read succeeds. Frequency is impressions /
+  reach. A window over LinkedIn's 92-day reach limit is not asked for, and a
+  failed or untrusted answer leaves reach and frequency absent without failing
+  the read. Only the exact value `true` enables it. The chart sets it to
+  `"false"` (`app.environment.LINKEDIN_ADS_REACH_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to naming the LinkedIn audience read's industry and
   country values (#887): after the read succeeds, one read-only

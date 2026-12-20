@@ -1622,9 +1622,12 @@ func BuildUpdateCampaignSchedulePayload(lfxV2CampaignServiceBriefsUpdateCampaign
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateCampaignScheduleBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"end_date\": \"2027-03-31\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"end_date\": \"2027-03-31\",\n      \"start_date\": \"2027-02-01\"\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.end_date", body.EndDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+		if body.StartDate != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.start_date", *body.StartDate, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -1678,7 +1681,8 @@ func BuildUpdateCampaignSchedulePayload(lfxV2CampaignServiceBriefsUpdateCampaign
 		}
 	}
 	v := &lfxv2campaignservicebriefs.UpdateCampaignSchedulePayload{
-		EndDate: body.EndDate,
+		EndDate:   body.EndDate,
+		StartDate: body.StartDate,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -3702,6 +3706,148 @@ func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCam
 		}
 	}
 	v := &lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildGetCampaignSearchTermsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-search-terms endpoint from CLI
+// flags.
+func BuildGetCampaignSearchTermsPayload(lfxV2CampaignServiceBriefsGetCampaignSearchTermsProjectID *string, lfxV2CampaignServiceBriefsGetCampaignSearchTermsBriefID *string, lfxV2CampaignServiceBriefsGetCampaignSearchTermsCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignSearchTermsDays *string, lfxV2CampaignServiceBriefsGetCampaignSearchTermsBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignSearchTermsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignSearchTermsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignSearchTermsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignSearchTermsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignSearchTermsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignSearchTermsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var days *int
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignSearchTermsDays != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceBriefsGetCampaignSearchTermsDays, 10, strconv.IntSize)
+			val := int(v)
+			days = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for days, must be INT")
+			}
+			if val < 7 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 7, true))
+			}
+			if val > 90 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 90, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignSearchTermsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignSearchTermsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildGetCampaignConversionPerformancePayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-conversion-performance endpoint
+// from CLI flags.
+func BuildGetCampaignConversionPerformancePayload(lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceProjectID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBriefID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDays *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var days *int
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDays != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDays, 10, strconv.IntSize)
+			val := int(v)
+			days = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for days, must be INT")
+			}
+			if val < 7 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 7, true))
+			}
+			if val > 90 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 90, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID

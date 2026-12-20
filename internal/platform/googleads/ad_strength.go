@@ -173,11 +173,17 @@ func cleanActionItems(items []string) []string {
 // unmarshalling: names and suggestions are shown to an operator, so a row that would decode
 // with substituted characters, or that declares a key twice, is refused rather than shown.
 func (c *Client) decodeAdStrengthRow(raw json.RawMessage, i int, what string, into any) error {
+	return c.decodeGuardedRow(raw, i, "ad strength", what, into)
+}
+
+// decodeGuardedRow is decodeAdStrengthRow for any read that shows a row's text to an operator
+// (the ad strength and search terms reads): op names the read in the error.
+func (c *Client) decodeGuardedRow(raw json.RawMessage, i int, op, what string, into any) error {
 	if !utf8.Valid(raw) || hasUnpairedSurrogateEscape(raw) {
-		return fmt.Errorf("google-ads ad strength: %s row %d cannot survive JSON decoding intact (malformed UTF-8 or an unpaired surrogate escape)", what, i)
+		return fmt.Errorf("google-ads %s: %s row %d cannot survive JSON decoding intact (malformed UTF-8 or an unpaired surrogate escape)", op, what, i)
 	}
 	if hasDuplicateKeys(raw) {
-		return fmt.Errorf("google-ads ad strength: %s row %d declares the same JSON key twice; refusing to trust this response", what, i)
+		return fmt.Errorf("google-ads %s: %s row %d declares the same JSON key twice; refusing to trust this response", op, what, i)
 	}
 	if err := json.Unmarshal(raw, into); err != nil {
 		return &transportError{

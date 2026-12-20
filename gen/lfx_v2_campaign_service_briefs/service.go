@@ -858,14 +858,32 @@ type Service interface {
 	// Reddit omits, is answered with every member not editable.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
-	// brief row L20; #903, Reddit), then record it on the row (end_date and the
-	// config snapshot's endDate). LinkedIn and Reddit only: a campaign on any
-	// other platform is refused with 400. REDDIT (#903): end_time is moved on the
-	// campaign AND on every ad group the create recorded (both ad groups of a
-	// split create), as 00:00 UTC of end_date exactly as at create (so end_date
-	// itself is not served). Each write is a PATCH carrying end_time only; a later
-	// end is written to the campaign first, an earlier one to the ad groups first,
-	// and entities already at the end are skipped. Behind
+	// brief row L20; #903, Reddit; #925, Google Ads), then record it on the row
+	// (end_date and the config snapshot's endDate). LinkedIn, Reddit and Google
+	// Ads only: a campaign on any other platform is refused with 400. `start_date`
+	// is Google Ads only (400 on any other platform). GOOGLE ADS (#925): one
+	// campaigns:mutate of end_date_time, 23:59:59 of end_date in the ad account's
+	// time zone (customer.time_zone), as at create; with start_date, also
+	// start_date_time (00:00:00 of it), allowed only while the campaign has not
+	// started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400
+	// while off). 400: the gate off, not a calendar date, an end before the start,
+	// an end or new start already past in the account's time zone, or Google's
+	// definite 400 refusal. 409: the campaign is unprovisioned or still
+	// provisioning, does not record the customer it was created under, belongs to
+	// another customer than the connection now resolves to, or its stored id
+	// cannot address Google; the project's own connection has no account selected,
+	// a malformed stored account id or is otherwise not usable (an LF system
+	// connection fault is a 500 instead); REMOVED, already ended, a start change
+	// on a campaign that has started, Google omits the status, start or account
+	// time zone, or the time zone is unknown. 404: Google holds no such campaign,
+	// or the project has no connection for the channel. 503: Google could not be
+	// reached or the write is unconfirmed (verify both dates before retrying).
+	// Dates the campaign already has are recorded without a write. REDDIT (#903):
+	// end_time is moved on the campaign AND on every ad group the create recorded
+	// (both ad groups of a split create), as 00:00 UTC of end_date exactly as at
+	// create (so end_date itself is not served). Each write is a PATCH carrying
+	// end_time only; a later end is written to the campaign first, an earlier one
+	// to the ad groups first, and entities already at the end are skipped. Behind
 	// REDDIT_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the
 	// gate off, not a calendar date, past, not after the campaign's start, a
 	// LIFETIME_SPEND budget the longer flight puts under Reddit's $5-a-day
@@ -1517,12 +1535,56 @@ type Service interface {
 	// sends in HubSpot. 409 unless approved at config_version.
 	StageEmailConfiguration(context.Context, *StageEmailConfigurationPayload) (res *EmailConfigStaged, err error)
 	// Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions,
-	// clicks, CTR, spend, conversions, leads and lead form opens, over the same
-	// trailing `days` window as the account monitor (UTC days, today included),
-	// live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request
-	// filtered by this campaign and its ad account, projecting the account
-	// monitor's own metrics. A pure read: nothing is persisted and nothing but the
-	// read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a
+	// clicks, CTR, spend, conversions, leads, lead form opens and engagement
+	// (video, landing page, document and total engagement counts, reach and
+	// frequency; #931), over the same trailing `days` window as the account
+	// monitor (UTC days, today included), live from LinkedIn's Ad Analytics API
+	// with one pivot=CREATIVE request filtered by this campaign and its ad
+	// account, projecting the account monitor's own metrics. A pure read: nothing
+	// is persisted and nothing but the read is sent to LinkedIn, so the read
+	// itself has no feature flag; engagement.reach and engagement.frequency come
+	// from one more best-effort call made only where the deployment sets
+	// LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise. LinkedIn
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, does not record the ad account it was created under,
+	// belongs to another ad account than the connection, or the connection has no
+	// ad account selected or is not usable. **404** when the project has no
+	// connection for the channel. **500** when the LF system connection is missing
+	// or unusable or credentials cannot be decrypted. **503** when LinkedIn could
+	// not be read or its answer could not be trusted (a repeated key, an element
+	// naming no creative, more than one, or one twice, a null or negative count or
+	// clicks without impressions, a next page, or 15,000 elements).
+	GetCampaignCreativePerformance(context.Context, *GetCampaignCreativePerformancePayload) (res *CampaignCreativePerformance, err error)
+	// Read the SEARCH TERMS of one Google Ads campaign (#935, row G21): the
+	// queries that triggered its ads, each with its ad group, Google's targeting
+	// status (already a keyword, already excluded, both or neither), impressions,
+	// clicks, cost and conversions, over the same trailing `days` window as the
+	// account monitor (UTC days, today included). One GAQL search_term_view query
+	// filtered on the campaign's Google id, after a check that Google still holds
+	// the campaign ENABLED or PAUSED. Every returned row must name this campaign,
+	// because the Google Ads customer is shared across foundations. A pure read:
+	// nothing is persisted and nothing but the read is sent to Google, so there is
+	// no feature flag. To stop the campaign serving on a term, add it with
+	// add-negative-keywords. Google Ads only: a campaign on any other platform is
+	// **400**. **409** when the campaign is not provisioned, does not record the
+	// customer it was created under (re-dispatch), belongs to a different customer
+	// than the project's connection, or the connection has no ad account selected
+	// or is not usable. **404** with no connection, or when Google holds no
+	// ENABLED or PAUSED campaign with this id. **500** when the LF system
+	// connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// row for another campaign, a row missing its term or a canonical ad group id,
+	// the same term twice in one ad group, or an unreadable or negative metric).
+	GetCampaignSearchTerms(context.Context, *GetCampaignSearchTermsPayload) (res *CampaignSearchTerms, err error)
+	// Read a LinkedIn campaign's conversions PER CONVERSION RULE (#938):
+	// conversions, post-click and post-view conversions and conversion value for
+	// each rule, with the rule's name, over the same trailing `days` window as the
+	// account monitor (UTC days, today included), live from LinkedIn's Ad
+	// Analytics API with one pivot=CONVERSION request filtered by this campaign
+	// and its ad account. Rule names come from one best-effort read of the ad
+	// account's conversion rules and the currency from the ad account; neither
+	// failing fails the read. A pure read: nothing is persisted and nothing but
+	// the reads is sent to LinkedIn, so it has no feature flag. LinkedIn only: a
 	// campaign on any other platform is **400**. **409** when the campaign is not
 	// provisioned, does not record the ad account it was created under, belongs to
 	// another ad account than the connection, or the connection has no ad account
@@ -1530,9 +1592,9 @@ type Service interface {
 	// the channel. **500** when the LF system connection is missing or unusable or
 	// credentials cannot be decrypted. **503** when LinkedIn could not be read or
 	// its answer could not be trusted (a repeated key, an element naming no
-	// creative, more than one, or one twice, a null or negative count or clicks
-	// without impressions, a next page, or 15,000 elements).
-	GetCampaignCreativePerformance(context.Context, *GetCampaignCreativePerformancePayload) (res *CampaignCreativePerformance, err error)
+	// conversion rule, more than one, or one twice, a count that is not a whole
+	// non-negative number, a next page, or 15,000 elements).
+	GetCampaignConversionPerformance(context.Context, *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1555,7 +1617,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [57]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance"}
+var MethodNames = [59]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -1980,6 +2042,34 @@ type CampaignAdStrength struct {
 	// True when the campaign holds more than 50 ads or 50 asset groups and the
 	// extra ones are not listed.
 	Truncated bool
+}
+
+// CampaignConversionPerformance is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// method.
+type CampaignConversionPerformance struct {
+	// This service's campaign id
+	CampaignID string
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when
+	// it could not be read; a failed currency read never fails the rules.
+	Currency *string
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt string
+	// Every conversion rule LinkedIn reported for the campaign in the window, by
+	// conversions (an unreported count last), then value, both descending, then
+	// rule id. A rule with nothing to report is ABSENT (LinkedIn omits it), so
+	// read a rule associated with the campaign but missing here as no conversions.
+	ConversionRules []*ConversionRulePerformanceRow
 }
 
 type CampaignCreateInput struct {
@@ -3044,6 +3134,37 @@ type CampaignPacing struct {
 	Label string
 }
 
+// CampaignSearchTerms is the result type of the lfx-v2-campaign-service-briefs
+// service get-campaign-search-terms method.
+type CampaignSearchTerms struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// The campaign's search terms with activity in the window, by impressions
+	// descending; at most 200. Google does not report every query (it withholds
+	// low-volume ones), so these need not add up to the campaign's totals. Empty
+	// for a campaign type that has no search terms (Display, Demand Gen).
+	Terms []*SearchTermRow
+	// True when the campaign had more than 200 search terms in the window; `terms`
+	// holds the 200 with the most impressions.
+	Truncated bool
+}
+
 type CampaignSettingsField struct {
 	// The setting's name in this service's own stable vocabulary rather than the
 	// platform's field names. Several names do coincide with a campaign-row
@@ -3220,6 +3341,29 @@ type ConnServiceUnavailableError struct {
 	Message string
 }
 
+type ConversionRulePerformanceRow struct {
+	// LinkedIn's numeric conversion rule id, the tail of
+	// urn:lla:llaPartnerConversion:<id> — the id linkedInConfig.conversions and
+	// the conversion-rule picker name.
+	RuleID string
+	// The rule's name on the ad account. ABSENT when the account's conversion
+	// rules could not be read, or the rule is not among them; a failed name read
+	// never fails the read.
+	RuleName *string
+	// LinkedIn's externalWebsiteConversions for this rule over the window:
+	// post-click and post-view together. ABSENT when LinkedIn did not report it:
+	// not measured, never 0.
+	Conversions *int64
+	// externalWebsitePostClickConversions. ABSENT when LinkedIn did not report it.
+	PostClickConversions *int64
+	// externalWebsitePostViewConversions. ABSENT when LinkedIn did not report it.
+	PostViewConversions *int64
+	// conversionValueInLocalCurrency, in the ad account's own currency (named by
+	// `currency`). ABSENT when LinkedIn did not report it or it would not parse:
+	// not measured, never 0.
+	ConversionValue *float64
+}
+
 // CreateBriefPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service create-brief method.
 type CreateBriefPayload struct {
@@ -3365,6 +3509,9 @@ type CreativePerformanceRow struct {
 	// Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not
 	// report it.
 	LeadFormOpens *int64
+	// The creative's engagement counts, reach and frequency (#931). ABSENT when
+	// nothing was measured.
+	Engagement *LinkedinEngagement
 }
 
 type CreativeSlotAssignment struct {
@@ -3908,6 +4055,23 @@ type GetCampaignAdStrengthPayload struct {
 	CampaignID string
 }
 
+// GetCampaignConversionPerformancePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// method.
+type GetCampaignConversionPerformancePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
+}
+
 // GetCampaignCreativePerformancePayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-campaign-creative-performance
 // method.
@@ -3953,6 +4117,22 @@ type GetCampaignPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
+}
+
+// GetCampaignSearchTermsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms method.
+type GetCampaignSearchTermsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
 }
 
 // GetCampaignSettingsPayload is the payload type of the
@@ -4329,6 +4509,40 @@ type LinkedinCampaignTargeting struct {
 	// interface_locales, campaign_locale or employer_exclusions; absent on a
 	// LinkedIn row, which always carries geo_targets, location_facet and targeting.
 	RedditTargeting *RedditTargetingRead
+}
+
+// LinkedIn Ads only (#931): engagement over the window, from the same Ad
+// Analytics read as the row's other metrics, except reach, which is read in
+// its own call where the deployment enables it. Every field is ABSENT when
+// LinkedIn did not report it (or reported a negative count): not measured,
+// never 0. Which fields mean anything depends on the ad's format — the video
+// counts on a video ad, the document counts on a document ad — and LinkedIn
+// may report 0 for the others, so pick the columns by format.
+type LinkedinEngagement struct {
+	// Ad Analytics videoViews.
+	VideoViews *int64
+	// Ad Analytics videoCompletions: views watched to the end.
+	VideoCompletions *int64
+	// Ad Analytics landingPageClicks: clicks that took the member to the ad's
+	// landing page.
+	LandingPageClicks *int64
+	// Ad Analytics totalEngagements: every member interaction with the ad.
+	TotalEngagements *int64
+	// Ad Analytics documentFirstQuartileCompletions: document ad reads to 25%.
+	// LinkedIn's API has no "document opened" metric; this is the nearest.
+	DocumentFirstQuartileCompletions *int64
+	// Ad Analytics documentCompletions: document ad reads to the end.
+	DocumentCompletions *int64
+	// Ad Analytics approximateMemberReach: LinkedIn's estimate of the unique
+	// members with at least one impression, read in a separate best-effort call
+	// made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED).
+	// ABSENT when that call was not made (the flag is off, or the window is over
+	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
+	// reach read never fails the row. Unique members do not add up across rows.
+	Reach *int64
+	// Average impressions per member reached: the row's impressions / reach over
+	// the same window. ABSENT whenever reach is absent or 0.
+	Frequency *float64
 }
 
 type LinkedinTargetingRead struct {
@@ -5079,6 +5293,36 @@ type ReusedCampaign struct {
 	CreatedAt *string
 }
 
+type SearchTermRow struct {
+	// The query a person searched that triggered the campaign's ad
+	// (search_term_view.search_term), as Google reported it.
+	SearchTerm string
+	// Google's id of the ad group the term triggered an ad in. A term that
+	// triggered ads in two ad groups is two rows.
+	AdGroupID string
+	// Google's targeting status of the term (search_term_view.status): ADDED
+	// (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED
+	// (both), NONE (neither). UNKNOWN when Google returned no status or one
+	// outside this list.
+	Status string
+	// True when the term is already a targeted keyword (status ADDED or
+	// ADDED_EXCLUDED).
+	Added bool
+	// True when the term already matches a negative keyword (status EXCLUDED or
+	// ADDED_EXCLUDED); adding it as a negative again changes nothing.
+	Excluded bool
+	// Impressions over the window
+	Impressions int64
+	// Clicks over the window
+	Clicks int64
+	// Cost over the window in micro-units of the Google Ads customer's own
+	// currency, named by `currency`
+	CostMicros int64
+	// Google's conversions over the window. Fractional under data-driven
+	// attribution.
+	Conversions float64
+}
+
 type SendWorkflowInput struct {
 	// The HubSpot workflow to copy: its steps, sending windows, blocked dates and
 	// suppression lists are kept, while its emails, dates and enrollment are
@@ -5409,6 +5653,10 @@ type UpdateCampaignSchedulePayload struct {
 	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
 	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
 	EndDate string
+	// Google Ads only: a new start date, YYYY-MM-DD, for a campaign that has not
+	// started; the campaign starts at 00:00 of that day in the ad account's time
+	// zone (as at create). Omit to keep the start
+	StartDate *string
 }
 
 // UpdateCampaignTargetingPayload is the payload type of the

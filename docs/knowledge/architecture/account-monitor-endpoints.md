@@ -308,6 +308,18 @@ when measured), so the UI's Creatives column can show it; #820 adds `leads` and
 `lead_form_opens` (oneClickLeads / oneClickLeadFormOpens) to LinkedIn rows on the same
 absent-means-not-read terms.
 
+**LinkedIn engagement (#931).** The same pivot=CAMPAIGN read also projects `videoViews`,
+`videoCompletions`, `landingPageClicks`, `totalEngagements`, `documentFirstQuartileCompletions` and
+`documentCompletions` (13 fields, within the finder's 20-metric limit), published on LinkedIn rows
+as the `engagement` object on the same terms: an omitted, null, negative, fractional or non-numeric count is absent (it never fails the read), a row
+LinkedIn left out of the pivot has no `engagement`. LinkedIn's API has no "document opened" metric;
+the 25% read is the nearest. Reach (`approximateMemberReach`) is read by `FillAccountReach` in its
+own best-effort call, over the rows' exact window, only where `LINKEDIN_ADS_REACH_ENABLED` is
+`"true"`; `frequency` is impressions / reach. LinkedIn documents reach only for date ranges of at
+most 92 days, so a longer window is not asked for. A failed or untrusted reach answer (a repeated
+key, a next page, the 15,000-element ceiling, an element naming no single campaign or one twice)
+leaves reach and frequency absent and never fails the read.
+
 **LinkedIn ad review (#874).** The finder elements `FillCreativeCounts` already reads also carry
 each creative's `review` (`status` PENDING / APPROVED / REJECTED / NEEDS_REVIEW, `rejectionReasons`),
 `isServing`, `servingHoldReasons` and `intendedStatus` ([Creatives API, li-lms-2026-11](https://learn.microsoft.com/en-us/linkedin/marketing/integrations/ads/account-structure/create-and-manage-creatives?view=li-lms-2026-11)),

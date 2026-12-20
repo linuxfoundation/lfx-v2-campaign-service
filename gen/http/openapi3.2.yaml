@@ -5759,12 +5759,158 @@ paths:
                                 version: 4
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversion-performance:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-conversion-performance lfx-v2-campaign-service-briefs
+            description: 'Read a LinkedIn campaign''s conversions PER CONVERSION RULE (#938): conversions, post-click and post-view conversions and conversion value for each rule, with the rule''s name, over the same trailing `days` window as the account monitor (UTC days, today included), live from LinkedIn''s Ad Analytics API with one pivot=CONVERSION request filtered by this campaign and its ad account. Rule names come from one best-effort read of the ad account''s conversion rules and the currency from the ad account; neither failing fails the read. A pure read: nothing is persisted and nothing but the reads is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no conversion rule, more than one, or one twice, a count that is not a whole non-negative number, a next page, or 15,000 elements).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-conversion-performance
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 797463b1-3709-406a-958d-fb5ea46e2a71
+                    format: uuid
+                  example: 797463b1-3709-406a-958d-fb5ea46e2a71
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 869031ab-c0ff-4e3c-bcfe-a9ce8ca8b77e
+                    format: uuid
+                  example: 869031ab-c0ff-4e3c-bcfe-a9ce8ca8b77e
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignConversionPerformance'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                conversion_rules:
+                                    - conversion_value: 2100
+                                      conversions: 14
+                                      post_click_conversions: 11
+                                      post_view_conversions: 3
+                                      rule_id: "104004"
+                                      rule_name: KubeCon registration
+                                currency: USD
+                                days: 30
+                                platform: linkedin-ads
+                                platform_campaign_id: "312345678"
+                                read_at: "2026-12-19T10:00:00Z"
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance:
         get:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: get-campaign-creative-performance lfx-v2-campaign-service-briefs
-            description: 'Read a LinkedIn campaign''s delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads and lead form opens, over the same trailing `days` window as the account monitor (UTC days, today included), live from LinkedIn''s Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor''s own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements).'
+            description: 'Read a LinkedIn campaign''s delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `days` window as the account monitor (UTC days, today included), live from LinkedIn''s Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor''s own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment sets LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements).'
             operationId: lfx-v2-campaign-service-briefs#get-campaign-creative-performance
             parameters:
                 - name: days
@@ -5822,6 +5968,13 @@ paths:
                                       conversions: 4
                                       creative_id: "1234567"
                                       ctr: 3
+                                      engagement:
+                                        frequency: 2.2
+                                        landing_page_clicks: 240
+                                        reach: 4100
+                                        total_engagements: 610
+                                        video_completions: 1800
+                                        video_views: 5200
                                       impressions: 9000
                                       lead_form_opens: 30
                                       leads: 12
@@ -7982,7 +8135,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: update-campaign-schedule lfx-v2-campaign-service-briefs
-            description: 'Change a campaign''s END DATE on its ad platform after create (#873, LinkedIn brief row L20; #903, Reddit), then record it on the row (end_date and the config snapshot''s endDate). LinkedIn and Reddit only: a campaign on any other platform is refused with 400. REDDIT (#903): end_time is moved on the campaign AND on every ad group the create recorded (both ad groups of a split create), as 00:00 UTC of end_date exactly as at create (so end_date itself is not served). Each write is a PATCH carrying end_time only; a later end is written to the campaign first, an earlier one to the ad groups first, and entities already at the end are skipped. Behind REDDIT_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate off, not a calendar date, past, not after the campaign''s start, a LIFETIME_SPEND budget the longer flight puts under Reddit''s $5-a-day minimum, or Reddit''s definite refusal of the first write. 409: no recorded ad group (adopted), ARCHIVED or DELETED, ended, campaign budget optimization off or unreported, Reddit omits the status or start, an ad group that is gone or not reported under this campaign, or, for a longer flight, a budget type that is unreported or not LIFETIME_SPEND/DAILY_SPEND or a lifetime budget that is unreported or not positive. 503: a write unconfirmed, a 2xx response that declares a key twice or echoes an explicitly null end_time, or any failure after a write was applied (partially applied; verify before retrying). An end every entity already has is recorded without a write. The rest of this description is LinkedIn''s. A MUTATION on a live paid campaign with update-campaign-bid''s ONE-WAY invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with LinkedIn holding the new end, and re-sending the same request reconciles it (a campaign already ending there is recorded without a write). `end_date` is a YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign''s own start, which LinkedIn makes immutable, and the new end; status, budget, bidding and targeting are never sent. When the new end is later than the campaign group''s end, the group''s end is widened to it first (the create path''s widening: it never moves a group''s end earlier). A shorter end leaves the group alone. Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). **400** for a request fault: the gate off, an end_date that is not a calendar date, already past, or not after the campaign''s start, a lifetime budget the longer flight would put under LinkedIn''s $10-a-day fixed-schedule floor, a platform without the capability, or LinkedIn''s definite refusal — the response names which. **409** when refused BEFORE LinkedIn is written: the project''s own LinkedIn connection has no ad account selected or is not usable (inactive or otherwise; an LF system connection fault is a 500 instead), the campaign is unprovisioned or still provisioning, was adopted, does not record its ad account, belongs to another ad account than the connection now resolves to, has ended, is ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime campaign (LinkedIn runs a total plus a daily budget only on a continuous schedule, so its group''s end bounds it), LinkedIn omits its account, status, start, group or a readable budget (or reports no budget), its lifetime budget is not in USD (the floor checked for a longer flight is USD-only), the group would need widening but the campaign has no end of its own (the group''s end is what stops it) or LinkedIn reports the group without a name, or its campaign group ends earlier and holds another campaign that can still serve with no end of its own or one later than the group''s (any budgets, a daily-only one included), whose flight widening the group would lengthen, or the campaign''s own end is later than its group''s end. An end the campaign already has is recorded without a write and without these campaign checks, so a retry after a confirmed change reconciles. **404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or stored credentials cannot be decrypted. **503** when LinkedIn could not be reached, the campaign group could not be confirmed to cover the new end (the campaign was not modified), or the campaign write was not confirmed (sent once; a 429 is never retried in-call): verify the end date in Campaign Manager before retrying.'
+            description: 'Change a campaign''s END DATE on its ad platform after create (#873, LinkedIn brief row L20; #903, Reddit; #925, Google Ads), then record it on the row (end_date and the config snapshot''s endDate). LinkedIn, Reddit and Google Ads only: a campaign on any other platform is refused with 400. `start_date` is Google Ads only (400 on any other platform). GOOGLE ADS (#925): one campaigns:mutate of end_date_time, 23:59:59 of end_date in the ad account''s time zone (customer.time_zone), as at create; with start_date, also start_date_time (00:00:00 of it), allowed only while the campaign has not started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate off, not a calendar date, an end before the start, an end or new start already past in the account''s time zone, or Google''s definite 400 refusal. 409: the campaign is unprovisioned or still provisioning, does not record the customer it was created under, belongs to another customer than the connection now resolves to, or its stored id cannot address Google; the project''s own connection has no account selected, a malformed stored account id or is otherwise not usable (an LF system connection fault is a 500 instead); REMOVED, already ended, a start change on a campaign that has started, Google omits the status, start or account time zone, or the time zone is unknown. 404: Google holds no such campaign, or the project has no connection for the channel. 503: Google could not be reached or the write is unconfirmed (verify both dates before retrying). Dates the campaign already has are recorded without a write. REDDIT (#903): end_time is moved on the campaign AND on every ad group the create recorded (both ad groups of a split create), as 00:00 UTC of end_date exactly as at create (so end_date itself is not served). Each write is a PATCH carrying end_time only; a later end is written to the campaign first, an earlier one to the ad groups first, and entities already at the end are skipped. Behind REDDIT_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate off, not a calendar date, past, not after the campaign''s start, a LIFETIME_SPEND budget the longer flight puts under Reddit''s $5-a-day minimum, or Reddit''s definite refusal of the first write. 409: no recorded ad group (adopted), ARCHIVED or DELETED, ended, campaign budget optimization off or unreported, Reddit omits the status or start, an ad group that is gone or not reported under this campaign, or, for a longer flight, a budget type that is unreported or not LIFETIME_SPEND/DAILY_SPEND or a lifetime budget that is unreported or not positive. 503: a write unconfirmed, a 2xx response that declares a key twice or echoes an explicitly null end_time, or any failure after a write was applied (partially applied; verify before retrying). An end every entity already has is recorded without a write. The rest of this description is LinkedIn''s. A MUTATION on a live paid campaign with update-campaign-bid''s ONE-WAY invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with LinkedIn holding the new end, and re-sending the same request reconciles it (a campaign already ending there is recorded without a write). `end_date` is a YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign''s own start, which LinkedIn makes immutable, and the new end; status, budget, bidding and targeting are never sent. When the new end is later than the campaign group''s end, the group''s end is widened to it first (the create path''s widening: it never moves a group''s end earlier). A shorter end leaves the group alone. Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). **400** for a request fault: the gate off, an end_date that is not a calendar date, already past, or not after the campaign''s start, a lifetime budget the longer flight would put under LinkedIn''s $10-a-day fixed-schedule floor, a platform without the capability, or LinkedIn''s definite refusal — the response names which. **409** when refused BEFORE LinkedIn is written: the project''s own LinkedIn connection has no ad account selected or is not usable (inactive or otherwise; an LF system connection fault is a 500 instead), the campaign is unprovisioned or still provisioning, was adopted, does not record its ad account, belongs to another ad account than the connection now resolves to, has ended, is ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime campaign (LinkedIn runs a total plus a daily budget only on a continuous schedule, so its group''s end bounds it), LinkedIn omits its account, status, start, group or a readable budget (or reports no budget), its lifetime budget is not in USD (the floor checked for a longer flight is USD-only), the group would need widening but the campaign has no end of its own (the group''s end is what stops it) or LinkedIn reports the group without a name, or its campaign group ends earlier and holds another campaign that can still serve with no end of its own or one later than the group''s (any budgets, a daily-only one included), whose flight widening the group would lengthen, or the campaign''s own end is later than its group''s end. An end the campaign already has is recorded without a write and without these campaign checks, so a retry after a confirmed change reconciles. **404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or stored credentials cannot be decrypted. **503** when LinkedIn could not be reached, the campaign group could not be confirmed to cover the new end (the campaign was not modified), or the campaign write was not confirmed (sent once; a 429 is never retried in-call): verify the end date in Campaign Manager before retrying.'
             operationId: lfx-v2-campaign-service-briefs#update-campaign-schedule
             parameters:
                 - name: project_id
@@ -8040,6 +8193,7 @@ paths:
                             $ref: '#/components/schemas/UpdateCampaignScheduleRequestBody'
                         example:
                             end_date: "2027-03-31"
+                            start_date: "2027-02-01"
             responses:
                 "200":
                     description: OK response.
@@ -8186,6 +8340,156 @@ paths:
                                 id: 7d1f3c2e-5b6a-4f0e-9c8d-2a1b3c4d5e6f
                                 message: saved, but the search index did not confirm the update within 10s; it will appear shortly
                                 version: 4
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/search-terms:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-search-terms lfx-v2-campaign-service-briefs
+            description: 'Read the SEARCH TERMS of one Google Ads campaign (#935, row G21): the queries that triggered its ads, each with its ad group, Google''s targeting status (already a keyword, already excluded, both or neither), impressions, clicks, cost and conversions, over the same trailing `days` window as the account monitor (UTC days, today included). One GAQL search_term_view query filtered on the campaign''s Google id, after a check that Google still holds the campaign ENABLED or PAUSED. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the read is sent to Google, so there is no feature flag. To stop the campaign serving on a term, add it with add-negative-keywords. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a row for another campaign, a row missing its term or a canonical ad group id, the same term twice in one ad group, or an unreadable or negative metric).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-search-terms
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 546ea62b-a591-4864-badb-1105417dfb6f
+                    format: uuid
+                  example: 546ea62b-a591-4864-badb-1105417dfb6f
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 0799faf1-027f-491b-ba09-b35b276bfcf6
+                    format: uuid
+                  example: 0799faf1-027f-491b-ba09-b35b276bfcf6
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignSearchTerms'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                currency: USD
+                                days: 30
+                                platform: google-ads
+                                platform_campaign_id: "21345678901"
+                                read_at: "2026-12-19T10:00:00Z"
+                                terms:
+                                    - ad_group_id: "176216228"
+                                      added: false
+                                      clicks: 31
+                                      conversions: 2.5
+                                      cost_micros: 58400000
+                                      excluded: false
+                                      impressions: 420
+                                      search_term: kubernetes conference 2027
+                                      status: NONE
+                                truncated: false
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/settings:
@@ -24529,6 +24833,8 @@ components:
                     type: string
                     description: The campaign's flight end date, RFC 3339 date-only (YYYY-MM-DD). Empty when the platform did not report one.
                     example: "2026-11-30"
+                engagement:
+                    $ref: '#/components/schemas/LinkedinEngagement'
                 fetch_failed:
                     type: boolean
                     description: 'True when some part of this row''s upstream data could not be trusted. WHICH part is not conveyed, and it is NOT always the metrics. The shapes it takes include: a per-campaign metrics read that failed or could not be parsed, leaving that read''s delivery metrics (spend, impressions, clicks, ctr) either at their zero value or partial — real but incomplete, where a platform sums several upstream rows per campaign and keeps what the rows that did parse contributed — while fields sourced from a different call — a budget read from the campaign list, say — may still be real; zero or partial, those metrics are unsuitable for pacing or action-item evaluation; a budget or flight value that was present but unparseable alongside metrics that were read fine; and a spend that could not be parsed while impressions and clicks are real. Read those as examples rather than a closed set — every platform sets this flag and each has its own partial cases. A renderer MUST NOT treat ANY of this row''s fields, zero or not, as a fully trusted reading.'
@@ -28272,6 +28578,103 @@ components:
                 - ads
                 - asset_groups
                 - truncated
+        CampaignConversionPerformance:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                conversion_rules:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ConversionRulePerformanceRow'
+                    description: Every conversion rule LinkedIn reported for the campaign in the window, by conversions (an unreported count last), then value, both descending, then rule id. A rule with nothing to report is ABSENT (LinkedIn omits it), so read a rule associated with the campaign but missing here as no conversions.
+                    example:
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when it could not be read; a failed currency read never fails the rules.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: linkedin-ads
+                    enum:
+                        - linkedin-ads
+                platform_campaign_id:
+                    type: string
+                    description: LinkedIn's campaign id that was read
+                    example: "312345678"
+                read_at:
+                    type: string
+                    description: When LinkedIn was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                conversion_rules:
+                    - conversion_value: 2100
+                      conversions: 14
+                      post_click_conversions: 11
+                      post_view_conversions: 3
+                      rule_id: "104004"
+                      rule_name: KubeCon registration
+                currency: USD
+                days: 30
+                platform: linkedin-ads
+                platform_campaign_id: "312345678"
+                read_at: "2026-12-19T10:00:00Z"
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - conversion_rules
         CampaignCreateInput:
             type: object
             properties:
@@ -28384,6 +28787,13 @@ components:
                           conversions: 4
                           creative_id: "1234567"
                           ctr: 3
+                          engagement:
+                            frequency: 2.2
+                            landing_page_clicks: 240
+                            reach: 4100
+                            total_engagements: 610
+                            video_completions: 1800
+                            video_views: 5200
                           impressions: 9000
                           lead_form_opens: 30
                           leads: 12
@@ -28392,6 +28802,13 @@ components:
                           conversions: 4
                           creative_id: "1234567"
                           ctr: 3
+                          engagement:
+                            frequency: 2.2
+                            landing_page_clicks: 240
+                            reach: 4100
+                            total_engagements: 610
+                            video_completions: 1800
+                            video_views: 5200
                           impressions: 9000
                           lead_form_opens: 30
                           leads: 12
@@ -28400,6 +28817,13 @@ components:
                           conversions: 4
                           creative_id: "1234567"
                           ctr: 3
+                          engagement:
+                            frequency: 2.2
+                            landing_page_clicks: 240
+                            reach: 4100
+                            total_engagements: 610
+                            video_completions: 1800
+                            video_views: 5200
                           impressions: 9000
                           lead_form_opens: 30
                           leads: 12
@@ -28446,6 +28870,13 @@ components:
                       conversions: 4
                       creative_id: "1234567"
                       ctr: 3
+                      engagement:
+                        frequency: 2.2
+                        landing_page_clicks: 240
+                        reach: 4100
+                        total_engagements: 610
+                        video_completions: 1800
+                        video_views: 5200
                       impressions: 9000
                       lead_form_opens: 30
                       leads: 12
@@ -28673,6 +29104,97 @@ components:
             required:
                 - campaign_id
                 - brief_id
+        CampaignSearchTerms:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `cost_micros`, the Google Ads customer's own (customer.currency_code). ABSENT when Google did not name one on every row, including when there are no rows.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: google-ads
+                    enum:
+                        - google-ads
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "21345678901"
+                read_at:
+                    type: string
+                    description: When Google was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                terms:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SearchTermRow'
+                    description: The campaign's search terms with activity in the window, by impressions descending; at most 200. Google does not report every query (it withholds low-volume ones), so these need not add up to the campaign's totals. Empty for a campaign type that has no search terms (Display, Demand Gen).
+                    example:
+                        - ad_group_id: "176216228"
+                          added: false
+                          clicks: 31
+                          conversions: 2.5
+                          cost_micros: 58400000
+                          excluded: false
+                          impressions: 420
+                          search_term: kubernetes conference 2027
+                          status: NONE
+                truncated:
+                    type: boolean
+                    description: True when the campaign had more than 200 search terms in the window; `terms` holds the 200 with the most impressions.
+                    example: false
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                currency: USD
+                days: 30
+                platform: google-ads
+                platform_campaign_id: "21345678901"
+                read_at: "2026-12-19T10:00:00Z"
+                terms:
+                    - ad_group_id: "176216228"
+                      added: false
+                      clicks: 31
+                      conversions: 2.5
+                      cost_micros: 58400000
+                      excluded: false
+                      impressions: 420
+                      search_term: kubernetes conference 2027
+                      status: NONE
+                truncated: false
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - terms
+                - truncated
         CampaignSettingsField:
             type: object
             properties:
@@ -28979,6 +29501,47 @@ components:
                 ok: true
             required:
                 - ok
+        ConversionRulePerformanceRow:
+            type: object
+            properties:
+                conversion_value:
+                    type: number
+                    description: 'conversionValueInLocalCurrency, in the ad account''s own currency (named by `currency`). ABSENT when LinkedIn did not report it or it would not parse: not measured, never 0.'
+                    example: 2100
+                    format: double
+                conversions:
+                    type: integer
+                    description: 'LinkedIn''s externalWebsiteConversions for this rule over the window: post-click and post-view together. ABSENT when LinkedIn did not report it: not measured, never 0.'
+                    example: 14
+                    format: int64
+                post_click_conversions:
+                    type: integer
+                    description: externalWebsitePostClickConversions. ABSENT when LinkedIn did not report it.
+                    example: 11
+                    format: int64
+                post_view_conversions:
+                    type: integer
+                    description: externalWebsitePostViewConversions. ABSENT when LinkedIn did not report it.
+                    example: 3
+                    format: int64
+                rule_id:
+                    type: string
+                    description: LinkedIn's numeric conversion rule id, the tail of urn:lla:llaPartnerConversion:<id> — the id linkedInConfig.conversions and the conversion-rule picker name.
+                    example: "104004"
+                    pattern: ^[1-9][0-9]{0,18}$
+                rule_name:
+                    type: string
+                    description: The rule's name on the ad account. ABSENT when the account's conversion rules could not be read, or the rule is not among them; a failed name read never fails the read.
+                    example: KubeCon registration
+            example:
+                conversion_value: 2100
+                conversions: 14
+                post_click_conversions: 11
+                post_view_conversions: 3
+                rule_id: "104004"
+                rule_name: KubeCon registration
+            required:
+                - rule_id
         CreateAudienceRequestBody:
             type: object
             properties:
@@ -29651,6 +30214,8 @@ components:
                     description: Click-through rate in percent (clicks / impressions × 100), the account monitor rows' unit; 0 when impressions is 0
                     example: 3
                     format: double
+                engagement:
+                    $ref: '#/components/schemas/LinkedinEngagement'
                 impressions:
                     type: integer
                     description: Impressions over the window
@@ -29676,6 +30241,13 @@ components:
                 conversions: 4
                 creative_id: "1234567"
                 ctr: 3
+                engagement:
+                    frequency: 2.2
+                    landing_page_clicks: 240
+                    reach: 4100
+                    total_engagements: 610
+                    video_completions: 1800
+                    video_views: 5200
                 impressions: 9000
                 lead_form_opens: 30
                 leads: 12
@@ -35419,6 +35991,65 @@ components:
             required:
                 - creative_id
                 - state
+        LinkedinEngagement:
+            type: object
+            properties:
+                document_completions:
+                    type: integer
+                    description: 'Ad Analytics documentCompletions: document ad reads to the end.'
+                    example: 30
+                    format: int64
+                    minimum: 0
+                document_first_quartile_completions:
+                    type: integer
+                    description: 'Ad Analytics documentFirstQuartileCompletions: document ad reads to 25%. LinkedIn''s API has no "document opened" metric; this is the nearest.'
+                    example: 90
+                    format: int64
+                    minimum: 0
+                frequency:
+                    type: number
+                    description: 'Average impressions per member reached: the row''s impressions / reach over the same window. ABSENT whenever reach is absent or 0.'
+                    example: 2.2
+                    format: double
+                    minimum: 0
+                landing_page_clicks:
+                    type: integer
+                    description: 'Ad Analytics landingPageClicks: clicks that took the member to the ad''s landing page.'
+                    example: 240
+                    format: int64
+                    minimum: 0
+                reach:
+                    type: integer
+                    description: 'Ad Analytics approximateMemberReach: LinkedIn''s estimate of the unique members with at least one impression, read in a separate best-effort call made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED). ABSENT when that call was not made (the flag is off, or the window is over LinkedIn''s 92-day reach limit), failed, or could not be trusted; a failed reach read never fails the row. Unique members do not add up across rows.'
+                    example: 4100
+                    format: int64
+                    minimum: 0
+                total_engagements:
+                    type: integer
+                    description: 'Ad Analytics totalEngagements: every member interaction with the ad.'
+                    example: 610
+                    format: int64
+                    minimum: 0
+                video_completions:
+                    type: integer
+                    description: 'Ad Analytics videoCompletions: views watched to the end.'
+                    example: 1800
+                    format: int64
+                    minimum: 0
+                video_views:
+                    type: integer
+                    description: Ad Analytics videoViews.
+                    example: 5200
+                    format: int64
+                    minimum: 0
+            description: 'LinkedIn Ads only (#931): engagement over the window, from the same Ad Analytics read as the row''s other metrics, except reach, which is read in its own call where the deployment enables it. Every field is ABSENT when LinkedIn did not report it (or reported a negative count): not measured, never 0. Which fields mean anything depends on the ad''s format — the video counts on a video ad, the document counts on a document ad — and LinkedIn may report 0 for the others, so pick the columns by format.'
+            example:
+                frequency: 2.2
+                landing_page_clicks: 240
+                reach: 4100
+                total_engagements: 610
+                video_completions: 1800
+                video_views: 5200
         LinkedinTargetingRead:
             type: object
             properties:
@@ -39707,6 +40338,76 @@ components:
             required:
                 - campaigns
                 - capped
+        SearchTermRow:
+            type: object
+            properties:
+                ad_group_id:
+                    type: string
+                    description: Google's id of the ad group the term triggered an ad in. A term that triggered ads in two ad groups is two rows.
+                    example: "176216228"
+                    pattern: ^[1-9][0-9]{0,18}$
+                added:
+                    type: boolean
+                    description: True when the term is already a targeted keyword (status ADDED or ADDED_EXCLUDED).
+                    example: false
+                clicks:
+                    type: integer
+                    description: Clicks over the window
+                    example: 31
+                    format: int64
+                conversions:
+                    type: number
+                    description: Google's conversions over the window. Fractional under data-driven attribution.
+                    example: 2.5
+                    format: double
+                cost_micros:
+                    type: integer
+                    description: Cost over the window in micro-units of the Google Ads customer's own currency, named by `currency`
+                    example: 58400000
+                    format: int64
+                excluded:
+                    type: boolean
+                    description: True when the term already matches a negative keyword (status EXCLUDED or ADDED_EXCLUDED); adding it as a negative again changes nothing.
+                    example: false
+                impressions:
+                    type: integer
+                    description: Impressions over the window
+                    example: 420
+                    format: int64
+                search_term:
+                    type: string
+                    description: The query a person searched that triggered the campaign's ad (search_term_view.search_term), as Google reported it.
+                    example: kubernetes conference 2027
+                status:
+                    type: string
+                    description: 'Google''s targeting status of the term (search_term_view.status): ADDED (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED (both), NONE (neither). UNKNOWN when Google returned no status or one outside this list.'
+                    example: NONE
+                    enum:
+                        - ADDED
+                        - EXCLUDED
+                        - ADDED_EXCLUDED
+                        - NONE
+                        - UNKNOWN
+            example:
+                ad_group_id: "176216228"
+                added: false
+                clicks: 31
+                conversions: 2.5
+                cost_micros: 58400000
+                excluded: false
+                impressions: 420
+                search_term: kubernetes conference 2027
+                status: NONE
+            required:
+                - search_term
+                - ad_group_id
+                - status
+                - added
+                - excluded
+                - impressions
+                - clicks
+                - cost_micros
+                - conversions
         SendWorkflowInput:
             type: object
             properties:
@@ -40529,9 +41230,15 @@ components:
                     description: The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
                     example: "2027-03-31"
                     pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+                start_date:
+                    type: string
+                    description: 'Google Ads only: a new start date, YYYY-MM-DD, for a campaign that has not started; the campaign starts at 00:00 of that day in the ad account''s time zone (as at create). Omit to keep the start'
+                    example: "2027-02-01"
+                    pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
             description: Request body for update-campaign-schedule.
             example:
                 end_date: "2027-03-31"
+                start_date: "2027-02-01"
             required:
                 - end_date
         UpdateCampaignTargetingRequestBody:

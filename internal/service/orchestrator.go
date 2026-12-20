@@ -448,7 +448,7 @@ type TargetingReader interface {
 
 // ScheduleWriter is an OPTIONAL dispatcher capability (#873): change an existing campaign's END DATE
 // ON THE AD PLATFORM. Type-asserted like TargetingWriter, so a dispatcher without it yields
-// ErrScheduleUnsupported -> 400. LinkedIn and Reddit (#903) implement it.
+// ErrScheduleUnsupported -> 400. LinkedIn, Reddit (#903) and Google Ads (#925) implement it.
 //
 // BidWriter's rules apply: confirm before persisting, never report an unconfirmed write as
 // success, and enforce the account-identity invariant before the write.
