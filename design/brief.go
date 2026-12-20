@@ -4890,6 +4890,18 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 				MaxLength(2048)
 				Example("https://events.example.org/register?utm_source=reddit")
 			})
+			// A WHOLE-PAYLOAD example, because the attribute examples above combine into a body carrying
+			// BOTH image_url and image_asset_id, which ValidateAdCreative refuses (exactly one image source).
+			Example(map[string]any{
+				"project_id":     "cncf",
+				"brief_id":       "6f1c2b9e-8d4a-4f3b-9c2e-1a7d5e0b3c41",
+				"campaign_id":    "9d2e4f6a-1b3c-4d5e-8f7a-0b1c2d3e4f5a",
+				"ad_id":          "2054937812345678999",
+				"if_match":       "3",
+				"headline":       "KubeCon + CloudNativeCon Europe: register now",
+				"call_to_action": "Learn More",
+				"image_asset_id": "0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11",
+			})
 			Required("project_id", "brief_id", "campaign_id", "ad_id", "headline")
 		})
 		Result(RedditAdCreativeChange)

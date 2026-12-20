@@ -4855,7 +4855,7 @@ func lfxV2CampaignServiceBriefsChangeRedditAdCreativeUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs change-reddit-ad-creative --body '{\n      \"call_to_action\": \"Sign Up\",\n      \"click_url\": \"https://events.example.org/register?utm_source=reddit\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11\",\n      \"image_url\": \"https://events.example.org/banner.png\"\n   }' --project-id \"cncf\" --brief-id \"ce08fbcc-71ce-41ef-b7eb-6a5cc35fd728\" --campaign-id \"81e9894a-51a9-49f4-811b-24b8a8fa637f\" --ad-id \"2054937812345678999\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs change-reddit-ad-creative --body '{\n      \"call_to_action\": \"Learn More\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11\"\n   }' --project-id \"cncf\" --brief-id \"ce08fbcc-71ce-41ef-b7eb-6a5cc35fd728\" --campaign-id \"81e9894a-51a9-49f4-811b-24b8a8fa637f\" --ad-id \"2054937812345678999\" --bearer-token \"eyJhbGci...\" --if-match \"3\"")
 }
 
 func lfxV2CampaignServiceBriefsDeleteCampaignUsage() {

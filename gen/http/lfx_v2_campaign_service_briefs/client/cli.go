@@ -2744,7 +2744,7 @@ func BuildChangeRedditAdCreativePayload(lfxV2CampaignServiceBriefsChangeRedditAd
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsChangeRedditAdCreativeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"call_to_action\": \"Sign Up\",\n      \"click_url\": \"https://events.example.org/register?utm_source=reddit\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11\",\n      \"image_url\": \"https://events.example.org/banner.png\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"call_to_action\": \"Learn More\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.Headline) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
