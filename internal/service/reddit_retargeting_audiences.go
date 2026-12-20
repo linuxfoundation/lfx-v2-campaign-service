@@ -79,12 +79,17 @@ func (o *Orchestrator) CreateRedditRetargetingAudience(ctx context.Context, proj
 // campaign-engager (ENGAGEMENT_RETARGETING) audience on the Reddit ad account a create for this
 // project uses (#947), so its id can go into redditConfig.customAudienceIds.
 //
-// The input is checked first (reddit.NormalizeRetargetingAudience, the rules the dispatcher and
-// client apply again), then the deployment gate, both before any backend or credential is
+// The deployment gate answers first, then the input is checked (reddit.NormalizeRetargetingAudience,
+// the rules the dispatcher and client apply again), both before any backend or credential is
 // resolved, so a refused request contacts nothing. The reserved LF scope stays unaddressable.
 func (s *ConnectionService) CreateRedditAdsRetargetingAudience(ctx context.Context, p *conn.CreateRedditAdsRetargetingAudiencePayload) (*conn.RedditAdsRetargetingAudience, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
 		return nil, err
+	}
+	// Gate first: with the flag off the answer is "not supported" whatever the body holds, as the
+	// README and chart values describe.
+	if os.Getenv(constants.EnvRedditAudienceCreateEnabled) != "true" {
+		return nil, &conn.BadRequestError{Code: "400", Message: redditAdsAudienceCreate.label() + " is not supported for this platform"}
 	}
 	in := model.RedditRetargetingAudienceRequest{
 		Name: p.Name, Type: p.Type, LookbackWindowDays: p.LookbackWindowDays,
@@ -95,9 +100,6 @@ func (s *ConnectionService) CreateRedditAdsRetargetingAudience(ctx context.Conte
 		ConversionEvents: in.ConversionEvents, TrackingTypes: in.TrackingTypes, CampaignIDs: in.CampaignIDs,
 	}); err != nil {
 		return nil, &conn.BadRequestError{Code: "400", Message: retargetingAudienceInvalidMessage(err)}
-	}
-	if os.Getenv(constants.EnvRedditAudienceCreateEnabled) != "true" {
-		return nil, &conn.BadRequestError{Code: "400", Message: redditAdsAudienceCreate.label() + " is not supported for this platform"}
 	}
 	_, _, orch, err := s.resolveBackendWithOrch(redditAdsAudienceCreate.label())
 	if err != nil {

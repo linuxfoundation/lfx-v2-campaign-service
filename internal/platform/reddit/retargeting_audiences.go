@@ -14,6 +14,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -222,7 +224,7 @@ func (c *Client) CreateRetargetingAudience(ctx context.Context, in RetargetingAu
 	}
 	accountID := c.account.AccountID
 	if accountID == "" || !accountIDRe.MatchString(accountID) {
-		return nil, fmt.Errorf("create reddit retargeting audience: the connection's ad account id is not usable")
+		return nil, fmt.Errorf("create reddit retargeting audience: the connection's ad account id is not usable: %w", domain.ErrConnectionNotUsable)
 	}
 	body := retargetingAudienceCreateWire{Name: spec.Name, Type: spec.Type}
 	switch spec.Type {
