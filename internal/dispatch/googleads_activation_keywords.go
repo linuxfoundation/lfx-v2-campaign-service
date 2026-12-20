@@ -19,8 +19,11 @@ import (
 // googleAdsActivationGate decides a Search campaign is keyword-provisioned from the keyword
 // criterion ids its create RECORDED. The G28 add (AddGoogleKeywords) creates keyword criteria on a
 // live ad group and records nothing on the row, by design: it takes no lock and persists nothing.
-// So a Search campaign whose create recorded no keyword (its keyword step failed) stayed refused
-// here even after keywords were added to it.
+// So a Search campaign whose create recorded no keyword stayed refused here even after keywords
+// were added to it. The reachable row is one created with no keywords (an empty list is valid at
+// create) and so `created`. A create whose keyword step FAILED returns an error and is persisted
+// `pending`, which the service refuses to toggle before any dispatcher runs; that case is not
+// changed here.
 //
 // When, and only when, the row records no keyword criterion, the toggle reads the live positive
 // keywords of the ad groups the row records and lets the activation through if one of them holds

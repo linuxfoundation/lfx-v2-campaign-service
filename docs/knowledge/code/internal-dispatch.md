@@ -4300,7 +4300,9 @@ reads only the row). None, or only PAUSED ones, is the same `ErrCampaignNotProvi
 the activation with an ordinary error (503, nothing changed), its cause folded in with `%v` so a
 transport failure on a read is never reported as an unconfirmed status change. Reads only: no
 write, no lock. A row that records keywords, PAUSE, the non-Search channels and a flag that is off
-all take the old path unchanged and read nothing.
+all take the old path unchanged and read nothing. The row this reaches is a Search campaign
+created with no keywords (`created`); a create whose keyword step failed is persisted `pending`,
+and the service refuses to toggle it before any dispatcher runs.
 
 ### Microsoft, Meta, Reddit and X adopters (LFXV2-2665)
 

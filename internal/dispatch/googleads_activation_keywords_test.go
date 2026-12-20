@@ -73,7 +73,7 @@ func liveKwRow(adGroupID, criterionID, status string) string {
 }
 
 // searchNoKeywords is a Search row with one complete ad group and no recorded keyword: the case
-// the G28 add leaves behind when the create's keyword step failed.
+// a Search create with no keywords leaves, to which the G28 add then adds keywords.
 func searchNoKeywords() *model.Campaign {
 	return &model.Campaign{
 		Platform:           model.ProviderGoogleAds,
