@@ -8330,6 +8330,156 @@ paths:
                                 version: 4
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/search-terms:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-search-terms lfx-v2-campaign-service-briefs
+            description: 'Read the SEARCH TERMS of one Google Ads campaign (#935, row G21): the queries that triggered its ads, each with its ad group, Google''s targeting status (already a keyword, already excluded, both or neither), impressions, clicks, cost and conversions, over the same trailing `days` window as the account monitor (UTC days, today included). One GAQL search_term_view query filtered on the campaign''s Google id, after a check that Google still holds the campaign ENABLED or PAUSED. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the read is sent to Google, so there is no feature flag. To stop the campaign serving on a term, add it with add-negative-keywords. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a row for another campaign, a row missing its term or a canonical ad group id, the same term twice in one ad group, or an unreadable or negative metric).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-search-terms
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 546ea62b-a591-4864-badb-1105417dfb6f
+                    format: uuid
+                  example: 546ea62b-a591-4864-badb-1105417dfb6f
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 0799faf1-027f-491b-ba09-b35b276bfcf6
+                    format: uuid
+                  example: 0799faf1-027f-491b-ba09-b35b276bfcf6
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignSearchTerms'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                currency: USD
+                                days: 30
+                                platform: google-ads
+                                platform_campaign_id: "21345678901"
+                                read_at: "2026-12-19T10:00:00Z"
+                                terms:
+                                    - ad_group_id: "176216228"
+                                      added: false
+                                      clicks: 31
+                                      conversions: 2.5
+                                      cost_micros: 58400000
+                                      excluded: false
+                                      impressions: 420
+                                      search_term: kubernetes conference 2027
+                                      status: NONE
+                                truncated: false
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/settings:
         get:
             tags:
@@ -28922,6 +29072,97 @@ components:
             required:
                 - campaign_id
                 - brief_id
+        CampaignSearchTerms:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `cost_micros`, the Google Ads customer's own (customer.currency_code). ABSENT when Google did not name one on every row, including when there are no rows.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: google-ads
+                    enum:
+                        - google-ads
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "21345678901"
+                read_at:
+                    type: string
+                    description: When Google was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                terms:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SearchTermRow'
+                    description: The campaign's search terms with activity in the window, by impressions descending; at most 200. Google does not report every query (it withholds low-volume ones), so these need not add up to the campaign's totals. Empty for a campaign type that has no search terms (Display, Demand Gen).
+                    example:
+                        - ad_group_id: "176216228"
+                          added: false
+                          clicks: 31
+                          conversions: 2.5
+                          cost_micros: 58400000
+                          excluded: false
+                          impressions: 420
+                          search_term: kubernetes conference 2027
+                          status: NONE
+                truncated:
+                    type: boolean
+                    description: True when the campaign had more than 200 search terms in the window; `terms` holds the 200 with the most impressions.
+                    example: false
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                currency: USD
+                days: 30
+                platform: google-ads
+                platform_campaign_id: "21345678901"
+                read_at: "2026-12-19T10:00:00Z"
+                terms:
+                    - ad_group_id: "176216228"
+                      added: false
+                      clicks: 31
+                      conversions: 2.5
+                      cost_micros: 58400000
+                      excluded: false
+                      impressions: 420
+                      search_term: kubernetes conference 2027
+                      status: NONE
+                truncated: false
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - terms
+                - truncated
         CampaignSettingsField:
             type: object
             properties:
@@ -40018,6 +40259,76 @@ components:
             required:
                 - campaigns
                 - capped
+        SearchTermRow:
+            type: object
+            properties:
+                ad_group_id:
+                    type: string
+                    description: Google's id of the ad group the term triggered an ad in. A term that triggered ads in two ad groups is two rows.
+                    example: "176216228"
+                    pattern: ^[1-9][0-9]{0,18}$
+                added:
+                    type: boolean
+                    description: True when the term is already a targeted keyword (status ADDED or ADDED_EXCLUDED).
+                    example: false
+                clicks:
+                    type: integer
+                    description: Clicks over the window
+                    example: 31
+                    format: int64
+                conversions:
+                    type: number
+                    description: Google's conversions over the window. Fractional under data-driven attribution.
+                    example: 2.5
+                    format: double
+                cost_micros:
+                    type: integer
+                    description: Cost over the window in micro-units of the Google Ads customer's own currency, named by `currency`
+                    example: 58400000
+                    format: int64
+                excluded:
+                    type: boolean
+                    description: True when the term already matches a negative keyword (status EXCLUDED or ADDED_EXCLUDED); adding it as a negative again changes nothing.
+                    example: false
+                impressions:
+                    type: integer
+                    description: Impressions over the window
+                    example: 420
+                    format: int64
+                search_term:
+                    type: string
+                    description: The query a person searched that triggered the campaign's ad (search_term_view.search_term), as Google reported it.
+                    example: kubernetes conference 2027
+                status:
+                    type: string
+                    description: 'Google''s targeting status of the term (search_term_view.status): ADDED (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED (both), NONE (neither). UNKNOWN when Google returned no status or one outside this list.'
+                    example: NONE
+                    enum:
+                        - ADDED
+                        - EXCLUDED
+                        - ADDED_EXCLUDED
+                        - NONE
+                        - UNKNOWN
+            example:
+                ad_group_id: "176216228"
+                added: false
+                clicks: 31
+                conversions: 2.5
+                cost_micros: 58400000
+                excluded: false
+                impressions: 420
+                search_term: kubernetes conference 2027
+                status: NONE
+            required:
+                - search_term
+                - ad_group_id
+                - status
+                - added
+                - excluded
+                - impressions
+                - clicks
+                - cost_micros
+                - conversions
         SendWorkflowInput:
             type: object
             properties:

@@ -713,6 +713,10 @@ var (
 	// performance read (#917: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrCreativePerformanceUnsupported = errors.New("creative performance is not supported for this platform")
 
+	// ErrSearchTermsUnsupported indicates the campaign's platform has no search terms read (#935:
+	// Google Ads only). The platform is never contacted; mapped to 400.
+	ErrSearchTermsUnsupported = errors.New("search terms are not supported for this platform")
+
 	// ErrConversionPerformanceUnsupported indicates the campaign's platform has no per-conversion-rule
 	// read (#938: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrConversionPerformanceUnsupported = errors.New("conversion performance is not supported for this platform")

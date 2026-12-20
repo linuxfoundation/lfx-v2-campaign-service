@@ -13644,6 +13644,229 @@ func DecodeGetCampaignCreativePerformanceResponse(decoder func(*http.Response) g
 	}
 }
 
+// BuildGetCampaignSearchTermsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-search-terms" endpoint
+func (c *Client) BuildGetCampaignSearchTermsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", "*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignSearchTermsRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-campaign-search-terms server.
+func EncodeGetCampaignSearchTermsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", "*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignSearchTermsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs get-campaign-search-terms
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeGetCampaignSearchTermsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignSearchTermsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignSearchTermsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			res := NewGetCampaignSearchTermsCampaignSearchTermsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignSearchTermsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignSearchTermsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignSearchTermsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignSearchTermsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignSearchTermsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignSearchTermsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignSearchTermsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetCampaignConversionPerformanceRequest instantiates a HTTP request
 // object with method and path set to call the "lfx-v2-campaign-service-briefs"
 // service "get-campaign-conversion-performance" endpoint
@@ -15374,6 +15597,25 @@ func unmarshalLinkedinEngagementResponseBodyToLfxv2campaignservicebriefsLinkedin
 		DocumentCompletions:              v.DocumentCompletions,
 		Reach:                            v.Reach,
 		Frequency:                        v.Frequency,
+	}
+
+	return res
+}
+
+// unmarshalSearchTermRowResponseBodyToLfxv2campaignservicebriefsSearchTermRow
+// builds a value of type *lfxv2campaignservicebriefs.SearchTermRow from a
+// value of type *SearchTermRowResponseBody.
+func unmarshalSearchTermRowResponseBodyToLfxv2campaignservicebriefsSearchTermRow(v *SearchTermRowResponseBody) *lfxv2campaignservicebriefs.SearchTermRow {
+	res := &lfxv2campaignservicebriefs.SearchTermRow{
+		SearchTerm:  *v.SearchTerm,
+		AdGroupID:   *v.AdGroupID,
+		Status:      *v.Status,
+		Added:       *v.Added,
+		Excluded:    *v.Excluded,
+		Impressions: *v.Impressions,
+		Clicks:      *v.Clicks,
+		CostMicros:  *v.CostMicros,
+		Conversions: *v.Conversions,
 	}
 
 	return res

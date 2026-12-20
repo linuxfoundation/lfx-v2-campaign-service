@@ -77,6 +77,7 @@ type Server struct {
 	ApproveEmailConfiguration        http.Handler
 	StageEmailConfiguration          http.Handler
 	GetCampaignCreativePerformance   http.Handler
+	GetCampaignSearchTerms           http.Handler
 	GetCampaignConversionPerformance http.Handler
 }
 
@@ -164,6 +165,7 @@ func New(
 			{"ApproveEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/approve"},
 			{"StageEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/stage"},
 			{"GetCampaignCreativePerformance", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance"},
+			{"GetCampaignSearchTerms", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/search-terms"},
 			{"GetCampaignConversionPerformance", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversion-performance"},
 		},
 		CreateBrief:                      NewCreateBriefHandler(e.CreateBrief, mux, decoder, encoder, errhandler, formatter),
@@ -223,6 +225,7 @@ func New(
 		ApproveEmailConfiguration:        NewApproveEmailConfigurationHandler(e.ApproveEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
 		StageEmailConfiguration:          NewStageEmailConfigurationHandler(e.StageEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceHandler(e.GetCampaignCreativePerformance, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignSearchTerms:           NewGetCampaignSearchTermsHandler(e.GetCampaignSearchTerms, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceHandler(e.GetCampaignConversionPerformance, mux, decoder, encoder, errhandler, formatter),
 	}
 }
@@ -289,6 +292,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ApproveEmailConfiguration = m(s.ApproveEmailConfiguration)
 	s.StageEmailConfiguration = m(s.StageEmailConfiguration)
 	s.GetCampaignCreativePerformance = m(s.GetCampaignCreativePerformance)
+	s.GetCampaignSearchTerms = m(s.GetCampaignSearchTerms)
 	s.GetCampaignConversionPerformance = m(s.GetCampaignConversionPerformance)
 }
 
@@ -355,6 +359,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountApproveEmailConfigurationHandler(mux, h.ApproveEmailConfiguration)
 	MountStageEmailConfigurationHandler(mux, h.StageEmailConfiguration)
 	MountGetCampaignCreativePerformanceHandler(mux, h.GetCampaignCreativePerformance)
+	MountGetCampaignSearchTermsHandler(mux, h.GetCampaignSearchTerms)
 	MountGetCampaignConversionPerformanceHandler(mux, h.GetCampaignConversionPerformance)
 }
 
@@ -3425,6 +3430,61 @@ func NewGetCampaignCreativePerformanceHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-creative-performance")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetCampaignSearchTermsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint.
+func MountGetCampaignSearchTermsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/search-terms", f)
+}
+
+// NewGetCampaignSearchTermsHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-search-terms" endpoint.
+func NewGetCampaignSearchTermsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetCampaignSearchTermsRequest(mux, decoder)
+		encodeResponse = EncodeGetCampaignSearchTermsResponse(encoder)
+		encodeError    = EncodeGetCampaignSearchTermsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-search-terms")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {
