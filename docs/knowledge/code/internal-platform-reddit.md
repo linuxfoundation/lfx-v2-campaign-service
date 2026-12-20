@@ -655,7 +655,8 @@ event outside the pixel list is refused before any request.
 `internal/dispatch` asks for it only behind `REDDIT_CONVERSIONS_METRICS_ENABLED` (exact `"true"`),
 and only for a campaign whose `Result` records the event it was created toward: `CreateCampaign`
 sets `CampaignResult.ConversionEvent` to `CountedConversionEvent(objective, event)`, the create's
-`conversionEvent` or the objective's default `PURCHASE` goal, and `""` for every other objective.
+`conversionEvent` or the objective's default `PURCHASE` goal, `LEAD` for a `lead_generation`
+campaign (#946), and `""` for every other objective.
 It is not read from `ConfigSnapshot`, which a later config edit replaces without a create. A row
 with no recorded event (another objective, or created before #857) keeps the plain read. Click-through only: view-through conversions are
 not counted, whatever attribution window the campaign was created with.
@@ -1381,6 +1382,20 @@ expansion back on would serve beyond what the operator limited the ad group to. 
 `Targeting:` step. The dispatcher keeps the three behind `REDDIT_PLACEMENT_TARGETING_ENABLED`
 (default off): no live create has sent a non-default value. The config snapshot omits an absent
 choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as the request did.
+
+## Lead generation objective (#946)
+
+`redditObjectiveParams["lead_generation"]` is Reddit's `LEAD_GENERATION` objective as an offsite
+lead campaign. Reddit's v3 OpenAPI document (fetched 2026-12-20) marks the lead-gen form endpoints
+deprecated (form create answers 410 Gone since 2026-09-30) and points to offsite lead campaigns,
+so no form is attached: the ad sends people to the registration page and the campaign optimizes
+toward the pixel's `LEAD` event with a CPM bid, like conversions. That goal and bid type are this
+service's reading, not documented for the objective. `CountedConversionEvent` returns `LEAD` for
+it, so the metrics read counts lead conversions. The dispatcher keeps the objective behind
+`REDDIT_LEAD_GENERATION_ENABLED` (`reddit_lead_generation.go`), refused as the synchronous 400
+while off and re-checked at dispatch, on the decode-failure path too. The gate reads both the raw
+`objective` key and the decoded value, so a duplicated key ending in `null` (raw lookup sees the
+null, the decode keeps the string) cannot slip past it. Not yet sent live.
 
 ## Attribution window (#854)
 

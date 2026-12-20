@@ -477,6 +477,11 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"is OFF unless REDDIT_BID_STRATEGIES_ENABLED is exactly \"true\". Either strategy while the flag is off, "+
 		"without bidAmount, with objective video_views, or an amount breaking the rules above is refused with "+
 		"400 \"invalid campaign config: redditConfig.bidding: ...\" before any job exists. "+
+		"REDDIT LEAD GENERATION (#946): redditConfig.objective also takes \"lead_generation\", Reddit's "+
+		"LEAD_GENERATION objective as an offsite lead campaign (no lead form): optimization_goal LEAD on the "+
+		"account pixel, bid type CPM. It is OFF unless REDDIT_LEAD_GENERATION_ENABLED is exactly \"true\"; "+
+		"while off that objective is refused with 400 \"invalid campaign config: redditConfig.objective: ...\" "+
+		"before any job exists. "+
 		"REDDIT ATTRIBUTION WINDOW (#854): redditConfig.attributionWindow (string, objective \"conversions\" "+
 		"only) is \"SEVEN_DAY_CLICKS\" or \"SEVEN_DAY_CLICKS_ONE_DAY_VIEW\", case-insensitive, sent as the "+
 		"campaign's view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not "+

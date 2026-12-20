@@ -569,6 +569,15 @@ app:
     REDDIT_TRAFFIC_GOAL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to redditConfig.objective "lead_generation"
+    # (#946): Reddit's LEAD_GENERATION objective as an offsite lead campaign
+    # (optimization_goal LEAD on the account pixel, CPM bid; no lead form).
+    # While off, that objective is refused with a 400 before any job exists.
+    # Default off until a paused create confirms the goal and bid type. Any
+    # value other than "true" is treated as off.
+    REDDIT_LEAD_GENERATION_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.adGroupBudgets (#902): campaign
     # budget optimization OFF, the campaign created with no budget and each ad
     # group (the Communities and Keywords ad groups of a split create, or the

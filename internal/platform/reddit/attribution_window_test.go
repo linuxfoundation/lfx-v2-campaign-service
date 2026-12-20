@@ -22,8 +22,8 @@ func TestResolveAttributionWindow(t *testing.T) {
 		{"", "seven_day_clicks", "SEVEN_DAY_CLICKS", ""},
 		{"conversions", " SEVEN_DAY_CLICKS_ONE_DAY_VIEW ", "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", ""},
 		{"conversions", "ONE_DAY_VIEW", "", "is not one of"},
-		{"traffic", "SEVEN_DAY_CLICKS", "", "counts no conversions"},
-		{"video_views", "SEVEN_DAY_CLICKS", "", "counts no conversions"},
+		{"traffic", "SEVEN_DAY_CLICKS", "", "applies only to objective"},
+		{"video_views", "SEVEN_DAY_CLICKS", "", "applies only to objective"},
 		{"Conversions", "SEVEN_DAY_CLICKS", "", "unsupported Reddit objective"},
 	} {
 		got, err := ResolveAttributionWindow(tc.objective, tc.window)

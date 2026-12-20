@@ -827,7 +827,8 @@ type CampaignResult struct {
 	AdIDs []string `json:"adIds,omitempty"`
 	// ConversionEvent is the pixel event the campaign was created toward (#857), the one the
 	// metrics read counts: CountedConversionEvent of the create's objective and event, so PURCHASE
-	// for a conversions campaign that named none, and empty for every other objective. Omitted on a
+	// for a conversions campaign that named none, LEAD for a lead_generation campaign (#946), and
+	// empty for every other objective. Omitted on a
 	// row written before it existed, whose conversions the read leaves unavailable.
 	ConversionEvent string `json:"conversionEvent,omitempty"`
 	// VariantAds records each variant's post, ad and outcome class on a one-ad-per-variant
@@ -883,6 +884,12 @@ var redditObjectiveParams = map[string]objectiveParams{
 	// input's VideoGoal (one of validVideoGoals) and written into the request
 	// below rather than baked into this table.
 	"video_views": {redditObjective: "VIDEO_VIEWABLE_IMPRESSIONS", bidType: "CPM"},
+	// lead_generation (#946) is Reddit's LEAD_GENERATION objective as an OFFSITE lead campaign: the
+	// lead-gen form API is deprecated (form create answers 410 Gone since 2026-09-30, per the v3
+	// OpenAPI document), so the ad sends people to the event's registration page and the campaign
+	// optimizes toward the pixel's LEAD event, bidding CPM like conversions. The goal and bid type
+	// are this service's reading, not documented for this objective: probe before enabling.
+	"lead_generation": {redditObjective: "LEAD_GENERATION", bidType: "CPM", optimizationGoal: "LEAD"},
 }
 
 // conversionEvents is the set of pixel events a conversions campaign may optimize toward
@@ -954,7 +961,7 @@ func ResolveAttributionWindow(objective, window string) (string, error) {
 		return "", fmt.Errorf("unsupported Reddit objective: %s", domain.CallerValue(objective))
 	}
 	if objective != "conversions" {
-		return "", fmt.Errorf("attributionWindow is the conversion attribution window of a conversions campaign; objective %s counts no conversions, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
+		return "", fmt.Errorf("attributionWindow applies only to objective \"conversions\"; objective %s does not take one, so omit attributionWindow or use objective \"conversions\"", domain.CallerValue(objective))
 	}
 	return canonical, nil
 }
@@ -997,11 +1004,16 @@ func ResolveTrafficGoal(objective, goal string) (string, error) {
 // CountedConversionEvent is the pixel event a campaign created with objective and event optimises
 // toward, the one whose conversions the metrics read counts (#857), resolved exactly as
 // CreateCampaign resolves it: an empty objective is the default (conversions), and an omitted
-// event is that objective's own goal (PURCHASE). "" when the campaign has no conversion event: any
-// other objective, or a value CreateCampaign would have refused.
+// event is that objective's own goal (PURCHASE). A lead_generation campaign (#946) counts LEAD.
+// "" when the campaign has no conversion event: any other objective, or a value CreateCampaign
+// would have refused.
 func CountedConversionEvent(objective, event string) string {
 	if objective == "" {
 		objective = defaultRedditObjective
+	}
+	// A lead generation campaign (#946) optimizes toward, and counts, the pixel's LEAD event.
+	if objective == "lead_generation" {
+		return redditObjectiveParams[objective].optimizationGoal
 	}
 	if objective != "conversions" {
 		return ""
@@ -1060,10 +1072,11 @@ var redditCTAs = map[string]string{
 }
 
 var redditObjectiveLabels = map[string]string{
-	"awareness":   "Awareness",
-	"traffic":     "Traffic",
-	"conversions": "Conversions",
-	"video_views": "Video Views",
+	"awareness":       "Awareness",
+	"traffic":         "Traffic",
+	"conversions":     "Conversions",
+	"video_views":     "Video Views",
+	"lead_generation": "Lead Generation",
 }
 
 // ---------------------------------------------------------------------------

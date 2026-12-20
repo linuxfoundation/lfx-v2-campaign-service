@@ -413,6 +413,13 @@ openssl rand -base64 32
   `CPV15` on the campaign and ad groups (#882), which Reddit's spec says that
   goal requires. Off, it keeps `CPM` as before. Only the exact value `true`
   enables it. The chart sets it to `"false"`.
+- `REDDIT_LEAD_GENERATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.objective` `"lead_generation"` (#946):
+  Reddit's `LEAD_GENERATION` objective as an offsite lead campaign, with
+  `optimization_goal` `LEAD` on the account pixel and a CPM bid. No lead form
+  (Reddit retired form create). Only the exact value `true` enables it; off,
+  that objective is refused with a 400 before any job exists. Not
+  role-gated. The chart sets it to `"false"`.
 - `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.attributionWindow` (#854), sent as a
   conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`

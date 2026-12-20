@@ -51,7 +51,7 @@ type redditConfig struct {
 	BudgetType string   `json:"budgetType,omitempty"`
 	StartDate  string   `json:"startDate"` // YYYY-MM-DD
 	EndDate    string   `json:"endDate"`   // YYYY-MM-DD
-	Objective  string   `json:"objective"` // awareness|traffic|conversions|video_views
+	Objective  string   `json:"objective"` // awareness|traffic|conversions|video_views|lead_generation
 	GeoTargets []string `json:"geoTargets"`
 	Subreddits []string `json:"subreddits"`
 	Interests  []string `json:"interests"`
@@ -437,6 +437,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if terr := checkRedditTrafficGoal(config, cfg); terr != nil {
 			return nil, notCreated(terr)
 		}
+		// Likewise a gated lead_generation objective (#946).
+		if lerr := checkRedditLeadGeneration(config, cfg); lerr != nil {
+			return nil, notCreated(lerr)
+		}
 		// Likewise a wrong-typed displayUrl (#856).
 		if derr := checkRedditDisplayURL(config, cfg); derr != nil {
 			return nil, notCreated(derr)
@@ -546,6 +550,10 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	}
 	// The traffic goal (#942): the same, for any path that skipped PreflightCreate.
 	if err := checkRedditTrafficGoal(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The lead generation objective (#946): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditLeadGeneration(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The display URL (#856): the same, for any path that skipped PreflightCreate.
@@ -1732,8 +1740,8 @@ func decodeBriefFields(brief *model.CampaignBrief) (briefFields, error) {
 
 // redditMetricsConversionEvent returns the pixel event whose conversions the metrics read counts
 // for campaign (#857), or "" when conversions are not read: the gate is off, the stored result
-// cannot be read or records no event (a campaign not created with the conversions objective, or
-// one created before the event was recorded). It reads the service-written Result, never the
+// cannot be read or records no event (a campaign created with neither the conversions nor the
+// lead_generation objective, or one created before the event was recorded). It reads the service-written Result, never the
 // ConfigSnapshot: a later config edit replaces the snapshot without a create, so the event it
 // names need not be the one the campaign optimises toward.
 func redditMetricsConversionEvent(campaign *model.Campaign) string {
