@@ -294,6 +294,11 @@ func ListRedditAdsPixelsLfxV2CampaignServiceConnectionsPath(projectID string) st
 	return fmt.Sprintf("/projects/%v/reddit-ads/pixels", projectID)
 }
 
+// CreateRedditAdsRetargetingAudienceLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-reddit-ads-retargeting-audience HTTP endpoint.
+func CreateRedditAdsRetargetingAudienceLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/reddit-ads/retargeting-audiences", projectID)
+}
+
 // SearchRedditAdsTargetingLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service search-reddit-ads-targeting HTTP endpoint.
 func SearchRedditAdsTargetingLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/reddit-ads/targeting-search", projectID)

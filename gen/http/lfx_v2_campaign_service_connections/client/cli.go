@@ -2190,6 +2190,97 @@ func BuildListRedditAdsPixelsPayload(lfxV2CampaignServiceConnectionsListRedditAd
 	return v, nil
 }
 
+// BuildCreateRedditAdsRetargetingAudiencePayload builds the payload for the
+// lfx-v2-campaign-service-connections create-reddit-ads-retargeting-audience
+// endpoint from CLI flags.
+func BuildCreateRedditAdsRetargetingAudiencePayload(lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBody *string, lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceProjectID *string, lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBearerToken *string) (*lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload, error) {
+	var err error
+	var body CreateRedditAdsRetargetingAudienceRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"conversion_events\": [\n         \"PAGE_VISIT\",\n         \"SIGN_UP\"\n      ],\n      \"lookback_window_days\": 30,\n      \"name\": \"KubeCon NA site visitors 30d\",\n      \"type\": \"PIXEL_RETARGETING\"\n   }'")
+		}
+		if !(body.Type == "PIXEL_RETARGETING" || body.Type == "ENGAGEMENT_RETARGETING") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", body.Type, []any{"PIXEL_RETARGETING", "ENGAGEMENT_RETARGETING"}))
+		}
+		if body.LookbackWindowDays < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lookback_window_days", body.LookbackWindowDays, 1, true))
+		}
+		if body.LookbackWindowDays > 180 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lookback_window_days", body.LookbackWindowDays, 180, false))
+		}
+		if len(body.ConversionEvents) > 8 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.conversion_events", body.ConversionEvents, len(body.ConversionEvents), 8, false))
+		}
+		for _, e := range body.ConversionEvents {
+			if !(e == "PAGE_VISIT" || e == "VIEW_CONTENT" || e == "SEARCH" || e == "ADD_TO_CART" || e == "ADD_TO_WISHLIST" || e == "PURCHASE" || e == "LEAD" || e == "SIGN_UP") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.conversion_events[*]", e, []any{"PAGE_VISIT", "VIEW_CONTENT", "SEARCH", "ADD_TO_CART", "ADD_TO_WISHLIST", "PURCHASE", "LEAD", "SIGN_UP"}))
+			}
+		}
+		if len(body.TrackingTypes) > 7 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.tracking_types", body.TrackingTypes, len(body.TrackingTypes), 7, false))
+		}
+		for _, e := range body.TrackingTypes {
+			if !(e == "IMPRESSIONS" || e == "CLICKS" || e == "UPVOTES" || e == "COMMENT_SUBMISSIONS" || e == "VIDEO_WATCHED_50_PERCENT" || e == "VIDEO_WATCHED_100_PERCENT" || e == "VIDEO_STARTED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.tracking_types[*]", e, []any{"IMPRESSIONS", "CLICKS", "UPVOTES", "COMMENT_SUBMISSIONS", "VIDEO_WATCHED_50_PERCENT", "VIDEO_WATCHED_100_PERCENT", "VIDEO_STARTED"}))
+			}
+		}
+		if len(body.CampaignIds) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.campaign_ids", body.CampaignIds, len(body.CampaignIds), 500, false))
+		}
+		for _, e := range body.CampaignIds {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.campaign_ids[*]", e, "^[A-Za-z0-9_]{1,64}$"))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload{
+		Name:               body.Name,
+		Type:               body.Type,
+		LookbackWindowDays: body.LookbackWindowDays,
+	}
+	if body.ConversionEvents != nil {
+		v.ConversionEvents = make([]string, len(body.ConversionEvents))
+		for i, val := range body.ConversionEvents {
+			v.ConversionEvents[i] = val
+		}
+	}
+	if body.TrackingTypes != nil {
+		v.TrackingTypes = make([]string, len(body.TrackingTypes))
+		for i, val := range body.TrackingTypes {
+			v.TrackingTypes[i] = val
+		}
+	}
+	if body.CampaignIds != nil {
+		v.CampaignIds = make([]string, len(body.CampaignIds))
+		for i, val := range body.CampaignIds {
+			v.CampaignIds[i] = val
+		}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildSearchRedditAdsTargetingPayload builds the payload for the
 // lfx-v2-campaign-service-connections search-reddit-ads-targeting endpoint
 // from CLI flags.

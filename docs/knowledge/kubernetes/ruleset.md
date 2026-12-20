@@ -13,7 +13,7 @@ See [charts/lfx-v2-campaign-service/templates/ruleset.yaml](../../../charts/lfx-
 
 ## Rules
 
-Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity invariant — see
+Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invariant — see
 [httproute.md](httproute.md)):
 
 1. **`openapi:get`** — `/_campaigns/openapi.*` docs are publicly readable
@@ -144,7 +144,14 @@ Rendered only when `heimdall.enabled`. Five rules (the chart↔route parity inva
    `microsoft-ads/remarketing-lists` (and that `microsoft-ads/audience` and `microsoft-ads/keywords`
    stay on `project-api`), `TestMicrosoftConversionGoalsIsAMarketingOpsRead` does the same for
    `microsoft-ads/conversion-goals` (#563 gap 7), and `TestMarketingOpsRuleHoldsExactlyItsReads` pins the rule's whole path set.
-5. **`campaigns-placeholder:deny`** — the reserved `/campaigns`, `/campaigns/*`,
+5. **`marketing-ops-write-api`** (#947) — `POST /projects/:projectId/reddit-ads/retargeting-audiences`
+   only: the Reddit retargeting audience create, which makes an audience on the LF Reddit ad
+   account every foundation shares. Same `global_marketing_ops` relation and slug/UUID branches
+   as `marketing-ops-api`, in a rule of its own so that one stays GET only and no read path
+   admits a write. `TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite` pins the path to
+   this rule alone, POST only; `parity_test`'s rule extraction and authz checks cover all three
+   FGA-gated rules.
+6. **`campaigns-placeholder:deny`** — the reserved `/campaigns`, `/campaigns/*`,
    and every other `/_campaigns/*` path (not openapi, not the signed asset route) are routed through Heimdall but are not
    real endpoints yet, so they **fail closed** with `deny_all`.
 

@@ -168,6 +168,28 @@ type SetCredentialHubspotRequestBody struct {
 	Credentials *HubspotCredentialsRequestBody `form:"credentials" json:"credentials" xml:"credentials"`
 }
 
+// CreateRedditAdsRetargetingAudienceRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP request body.
+type CreateRedditAdsRetargetingAudienceRequestBody struct {
+	// The audience name: 1-100 characters after trimming, no control characters
+	Name string `form:"name" json:"name" xml:"name"`
+	// The audience type
+	Type string `form:"type" json:"type" xml:"type"`
+	// How many days back an action counts: 1-90 for PIXEL_RETARGETING, 1-180 for
+	// ENGAGEMENT_RETARGETING
+	LookbackWindowDays int `form:"lookback_window_days" json:"lookback_window_days" xml:"lookback_window_days"`
+	// PIXEL_RETARGETING only (required there, refused otherwise): the conversion
+	// events, distinct, at least one
+	ConversionEvents []string `form:"conversion_events,omitempty" json:"conversion_events,omitempty" xml:"conversion_events,omitempty"`
+	// ENGAGEMENT_RETARGETING only (required there, refused otherwise): the
+	// engagement types, distinct, at least one
+	TrackingTypes []string `form:"tracking_types,omitempty" json:"tracking_types,omitempty" xml:"tracking_types,omitempty"`
+	// ENGAGEMENT_RETARGETING only (required there, refused otherwise): 1-500
+	// distinct Reddit campaign ids on this ad account
+	CampaignIds []string `form:"campaign_ids,omitempty" json:"campaign_ids,omitempty" xml:"campaign_ids,omitempty"`
+}
+
 // CreateHubspotCampaignRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service "create-hubspot-campaign"
 // endpoint HTTP request body.
@@ -1019,6 +1041,25 @@ type ListRedditAdsPixelsResponseBody struct {
 	// True when Reddit still had more pages after the 10 this read follows; the
 	// list is then incomplete
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
+// CreateRedditAdsRetargetingAudienceResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP response body.
+type CreateRedditAdsRetargetingAudienceResponseBody struct {
+	// The Reddit ad account the audience was created on: the account a Reddit
+	// create for this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// The new audience's id, in exactly the form redditConfig.customAudienceIds
+	// and excludedCustomAudienceIds accept. Send it as-is.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The audience's name as Reddit reported it, or as sent when Reddit echoed none
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The audience type as Reddit reported it, or as sent when Reddit echoed none
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// Reddit's processing status, verbatim (a new audience is usually still being
+	// built); absent when Reddit sent none
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
 // SearchRedditAdsTargetingResponseBody is the type of the
@@ -5291,6 +5332,72 @@ type ListRedditAdsPixelsPayloadTooLargeResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "list-reddit-ads-pixels"
 // endpoint HTTP response body for the "Unauthorized" error.
 type ListRedditAdsPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsRetargetingAudienceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP response body for the
+// "BadRequest" error.
+type CreateRedditAdsRetargetingAudienceBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody is the type
+// of the "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type CreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody is the
+// type of the "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP response body for the
+// "InternalServerError" error.
+type CreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsRetargetingAudienceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP response body for the
+// "NotFound" error.
+type CreateRedditAdsRetargetingAudienceNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type CreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// CreateRedditAdsRetargetingAudienceUnauthorizedResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint HTTP response body for the
+// "Unauthorized" error.
+type CreateRedditAdsRetargetingAudienceUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -9915,6 +10022,36 @@ func NewSetCredentialHubspotRequestBody(p *lfxv2campaignserviceconnections.SetCr
 	body := &SetCredentialHubspotRequestBody{}
 	if p.Credentials != nil {
 		body.Credentials = marshalLfxv2campaignserviceconnectionsHubspotCredentialsToHubspotCredentialsRequestBody(p.Credentials)
+	}
+	return body
+}
+
+// NewCreateRedditAdsRetargetingAudienceRequestBody builds the HTTP request
+// body from the payload of the "create-reddit-ads-retargeting-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateRedditAdsRetargetingAudienceRequestBody(p *lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload) *CreateRedditAdsRetargetingAudienceRequestBody {
+	body := &CreateRedditAdsRetargetingAudienceRequestBody{
+		Name:               p.Name,
+		Type:               p.Type,
+		LookbackWindowDays: p.LookbackWindowDays,
+	}
+	if p.ConversionEvents != nil {
+		body.ConversionEvents = make([]string, len(p.ConversionEvents))
+		for i, val := range p.ConversionEvents {
+			body.ConversionEvents[i] = val
+		}
+	}
+	if p.TrackingTypes != nil {
+		body.TrackingTypes = make([]string, len(p.TrackingTypes))
+		for i, val := range p.TrackingTypes {
+			body.TrackingTypes[i] = val
+		}
+	}
+	if p.CampaignIds != nil {
+		body.CampaignIds = make([]string, len(p.CampaignIds))
+		for i, val := range p.CampaignIds {
+			body.CampaignIds[i] = val
+		}
 	}
 	return body
 }
@@ -14980,6 +15117,95 @@ func NewListRedditAdsPixelsUnauthorized(body *ListRedditAdsPixelsUnauthorizedRes
 	return v
 }
 
+// NewCreateRedditAdsRetargetingAudienceRedditAdsRetargetingAudienceCreated
+// builds a "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint result from a HTTP
+// "Created" response.
+func NewCreateRedditAdsRetargetingAudienceRedditAdsRetargetingAudienceCreated(body *CreateRedditAdsRetargetingAudienceResponseBody) *lfxv2campaignserviceconnections.RedditAdsRetargetingAudience {
+	v := &lfxv2campaignserviceconnections.RedditAdsRetargetingAudience{
+		AccountID: *body.AccountID,
+		ID:        *body.ID,
+		Name:      *body.Name,
+		Type:      *body.Type,
+		Status:    body.Status,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsRetargetingAudienceBadRequest builds a
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience endpoint BadRequest error.
+func NewCreateRedditAdsRetargetingAudienceBadRequest(body *CreateRedditAdsRetargetingAudienceBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsRetargetingAudienceServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience endpoint ServiceUnavailable error.
+func NewCreateRedditAdsRetargetingAudienceServiceUnavailable(body *CreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsRetargetingAudienceInternalServerError builds a
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience endpoint InternalServerError error.
+func NewCreateRedditAdsRetargetingAudienceInternalServerError(body *CreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsRetargetingAudienceNotFound builds a
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience endpoint NotFound error.
+func NewCreateRedditAdsRetargetingAudienceNotFound(body *CreateRedditAdsRetargetingAudienceNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsRetargetingAudiencePayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience endpoint PayloadTooLarge error.
+func NewCreateRedditAdsRetargetingAudiencePayloadTooLarge(body *CreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewCreateRedditAdsRetargetingAudienceUnauthorized builds a
+// lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience endpoint Unauthorized error.
+func NewCreateRedditAdsRetargetingAudienceUnauthorized(body *CreateRedditAdsRetargetingAudienceUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewSearchRedditAdsTargetingRedditAdsTargetingOptionsOK builds a
 // "lfx-v2-campaign-service-connections" service "search-reddit-ads-targeting"
 // endpoint result from a HTTP "OK" response.
@@ -19880,6 +20106,30 @@ func ValidateListRedditAdsPixelsResponseBody(body *ListRedditAdsPixelsResponseBo
 			if err2 := validateRedditAdsPixelResponseBody(e, "body.pixels[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateCreateRedditAdsRetargetingAudienceResponseBody runs the validations
+// defined on CreateRedditAdsRetargetingAudienceResponseBody
+func ValidateCreateRedditAdsRetargetingAudienceResponseBody(body *CreateRedditAdsRetargetingAudienceResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*$"))
+		if utf8.RuneCountInString(*body.ID) > 64 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *body.ID, utf8.RuneCountInString(*body.ID), 64, false))
 		}
 	}
 	return
@@ -25380,6 +25630,83 @@ func ValidateListRedditAdsPixelsPayloadTooLargeResponseBody(body *ListRedditAdsP
 // ValidateListRedditAdsPixelsUnauthorizedResponseBody runs the validations
 // defined on ListRedditAdsPixelsUnauthorizedResponseBody
 func ValidateListRedditAdsPixelsUnauthorizedResponseBody(body *ListRedditAdsPixelsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsRetargetingAudienceBadRequestResponseBody runs the
+// validations defined on
+// CreateRedditAdsRetargetingAudienceBadRequestResponseBody
+func ValidateCreateRedditAdsRetargetingAudienceBadRequestResponseBody(body *CreateRedditAdsRetargetingAudienceBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody
+// runs the validations defined on
+// CreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody
+func ValidateCreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody(body *CreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody
+// runs the validations defined on
+// CreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody
+func ValidateCreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody(body *CreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsRetargetingAudienceNotFoundResponseBody runs the
+// validations defined on CreateRedditAdsRetargetingAudienceNotFoundResponseBody
+func ValidateCreateRedditAdsRetargetingAudienceNotFoundResponseBody(body *CreateRedditAdsRetargetingAudienceNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody runs
+// the validations defined on
+// CreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody
+func ValidateCreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody(body *CreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateCreateRedditAdsRetargetingAudienceUnauthorizedResponseBody runs the
+// validations defined on
+// CreateRedditAdsRetargetingAudienceUnauthorizedResponseBody
+func ValidateCreateRedditAdsRetargetingAudienceUnauthorizedResponseBody(body *CreateRedditAdsRetargetingAudienceUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

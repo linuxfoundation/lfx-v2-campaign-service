@@ -24254,6 +24254,114 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/reddit-ads/retargeting-audiences:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-reddit-ads-retargeting-audience lfx-v2-campaign-service-connections
+            description: 'Create a Reddit custom audience on the ad account a Reddit create for this project uses (#947), with Reddit Ads API v3 POST /ad_accounts/{ad_account_id}/custom_audiences (create_custom_audience), so its id can go into redditConfig.customAudienceIds or excludedCustomAudienceIds. Two types: PIXEL_RETARGETING, website visitors who fired one of `conversion_events` within `lookback_window_days` (1-90) on the connection''s conversion pixel (the pixel is always the connection''s conversion_pixel_id, never the caller''s; a connection without one is a 400); and ENGAGEMENT_RETARGETING, people who engaged (`tracking_types`) with the listed campaigns (`campaign_ids`, 1-500 of this ad account''s campaigns, which Reddit checks) within `lookback_window_days` (1-180). Customer lists are not offered: they upload personal data. Every input is checked before Reddit is contacted, and a request that fails a check sends nothing. Credentials resolve as for a create: the project''s own Reddit connection, or the LF system account when the deployment forces it. The ad account is shared by every foundation, so like list-reddit-ads-custom-audiences it is gated on global_marketing_ops of {project_id}, not campaign_manager. Disabled (400 not supported) unless REDDIT_AUDIENCE_CREATE_ENABLED is "true": the create is built from Reddit''s public OpenAPI document and has not been exercised against a live ad account. Not idempotent and never retried: a 503 says whether the audience may have been created, and the caller should then check list-reddit-ads-custom-audiences before trying again. A definite refusal by Reddit is a 400 naming only Reddit''s error code and refused fields. Nothing is persisted in this service.'
+            operationId: lfx-v2-campaign-service-connections#create-reddit-ads-retargeting-audience
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for create-reddit-ads-retargeting-audience.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateRedditAdsRetargetingAudienceRequestBody'
+                        example:
+                            conversion_events:
+                                - PAGE_VISIT
+                                - SIGN_UP
+                            lookback_window_days: 30
+                            name: KubeCon NA site visitors 30d
+                            type: PIXEL_RETARGETING
+            responses:
+                "201":
+                    description: Created response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RedditAdsRetargetingAudience'
+                            example:
+                                account_id: t2_gv9wtbfa
+                                id: ca.129482487242828
+                                name: KubeCon NA site visitors 30d
+                                status: PENDING
+                                type: PIXEL_RETARGETING
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/reddit-ads/targeting-search:
         get:
             tags:
@@ -29956,6 +30064,86 @@ components:
             required:
                 - config
                 - credentials
+        CreateRedditAdsRetargetingAudienceRequestBody:
+            type: object
+            properties:
+                campaign_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: _B
+                        pattern: ^[A-Za-z0-9_]{1,64}$
+                    description: 'ENGAGEMENT_RETARGETING only (required there, refused otherwise): 1-500 distinct Reddit campaign ids on this ad account'
+                    example:
+                        - "1227626377556566459"
+                    maxItems: 500
+                conversion_events:
+                    type: array
+                    items:
+                        type: string
+                        example: VIEW_CONTENT
+                        enum:
+                            - PAGE_VISIT
+                            - VIEW_CONTENT
+                            - SEARCH
+                            - ADD_TO_CART
+                            - ADD_TO_WISHLIST
+                            - PURCHASE
+                            - LEAD
+                            - SIGN_UP
+                    description: 'PIXEL_RETARGETING only (required there, refused otherwise): the conversion events, distinct, at least one'
+                    example:
+                        - PAGE_VISIT
+                        - SIGN_UP
+                    maxItems: 8
+                lookback_window_days:
+                    type: integer
+                    description: 'How many days back an action counts: 1-90 for PIXEL_RETARGETING, 1-180 for ENGAGEMENT_RETARGETING'
+                    example: 30
+                    format: int64
+                    minimum: 1
+                    maximum: 180
+                name:
+                    type: string
+                    description: 'The audience name: 1-100 characters after trimming, no control characters'
+                    example: KubeCon NA site visitors 30d
+                tracking_types:
+                    type: array
+                    items:
+                        type: string
+                        example: CLICKS
+                        enum:
+                            - IMPRESSIONS
+                            - CLICKS
+                            - UPVOTES
+                            - COMMENT_SUBMISSIONS
+                            - VIDEO_WATCHED_50_PERCENT
+                            - VIDEO_WATCHED_100_PERCENT
+                            - VIDEO_STARTED
+                    description: 'ENGAGEMENT_RETARGETING only (required there, refused otherwise): the engagement types, distinct, at least one'
+                    example:
+                        - CLICKS
+                        - UPVOTES
+                    maxItems: 7
+                type:
+                    type: string
+                    description: The audience type
+                    example: PIXEL_RETARGETING
+                    enum:
+                        - PIXEL_RETARGETING
+                        - ENGAGEMENT_RETARGETING
+            description: Request body for create-reddit-ads-retargeting-audience.
+            example:
+                conversion_events:
+                    - PAGE_VISIT
+                    - SIGN_UP
+                lookback_window_days: 30
+                name: KubeCon NA site visitors 30d
+                type: PIXEL_RETARGETING
+            required:
+                - name
+                - type
+                - lookback_window_days
         CreateSendWorkflowRequestBody:
             type: object
             properties:
@@ -39950,6 +40138,42 @@ components:
                 - pixels
                 - pixel_count
                 - truncated
+        RedditAdsRetargetingAudience:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The Reddit ad account the audience was created on: the account a Reddit create for this project uses'
+                    example: t2_gv9wtbfa
+                id:
+                    type: string
+                    description: The new audience's id, in exactly the form redditConfig.customAudienceIds and excludedCustomAudienceIds accept. Send it as-is.
+                    example: ca.129482487242828
+                    pattern: ^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$
+                    maxLength: 64
+                name:
+                    type: string
+                    description: The audience's name as Reddit reported it, or as sent when Reddit echoed none
+                    example: KubeCon NA site visitors 30d
+                status:
+                    type: string
+                    description: Reddit's processing status, verbatim (a new audience is usually still being built); absent when Reddit sent none
+                    example: PENDING
+                type:
+                    type: string
+                    description: The audience type as Reddit reported it, or as sent when Reddit echoed none
+                    example: PIXEL_RETARGETING
+            example:
+                account_id: t2_gv9wtbfa
+                id: ca.129482487242828
+                name: KubeCon NA site visitors 30d
+                status: PENDING
+                type: PIXEL_RETARGETING
+            required:
+                - account_id
+                - id
+                - name
+                - type
         RedditAdsTargetingOption:
             type: object
             properties:

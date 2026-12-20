@@ -488,6 +488,13 @@ func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, st
 	return &model.RedditCustomAudiences{Audiences: []model.RedditCustomAudience{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) CreateRedditRetargetingAudience(context.Context, string, model.Provider, model.RedditRetargetingAudienceRequest) (*model.RedditRetargetingAudience, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditRetargetingAudience{ID: "ca.1"}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListTwitterCustomAudiences(context.Context, string, model.Provider) (*model.TwitterCustomAudiences, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -950,6 +957,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListRedditCustomAudiences,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadRedditCustomAudiences(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "create reddit retargeting audience",
+			op:   opCreateRedditRetargetingAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateRedditRetargetingAudience(ctx, "p1", platform, model.RedditRetargetingAudienceRequest{})
 				return err
 			},
 		},

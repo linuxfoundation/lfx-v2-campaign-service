@@ -1554,6 +1554,20 @@ ignoring case, then id, and serves it as `GET /projects/{project_id}/reddit-ads/
 gateway admits only to `global_marketing_ops` (the shared account lists every foundation's
 pixels). Not yet exercised against a live account.
 
+## Retargeting audience create (`retargeting_audiences.go`, #947)
+
+`CreateRetargetingAudience` sends ONE `POST /ad_accounts/{ad_account_id}/custom_audiences`
+(`create_custom_audience`) with a `PIXEL_RETARGETING` (`pixel_audience_config`: `targetings`,
+`lookback_window_days` 1-90, `pixel_ids` = the account config's `ConversionPixelID`) or
+`ENGAGEMENT_RETARGETING` (`engagement_audience_config`: `tracking_types`, `lookback_window_days`
+1-180, 1-500 `campaign_ids`) body. `NormalizeRetargetingAudience` checks every published rule first
+(`ErrRetargetingAudienceInvalid`; no caller value in its text), and a pixel audience on an account
+config without a usable pixel is `ErrConnectionPixelMissing`; neither sends anything. The POST goes
+through `requestNoThrottleRetry`, so a 429 is not retried into a second audience. A 2xx whose raw
+body repeats a key, whose `data` is not an object, or whose id fails `ValidCustomAudienceID` is
+`ErrRetargetingAudienceUnconfirmed`: the audience may exist. Not yet exercised against a live
+account; the dispatcher gates it on `REDDIT_AUDIENCE_CREATE_ENABLED`.
+
 ## Targeting search (`targeting_search.go`, #870)
 
 `ListGeolocations` reads `GET /targeting/geolocations` (`list_geolocations`) with `country` and,

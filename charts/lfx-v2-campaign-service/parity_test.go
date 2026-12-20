@@ -147,6 +147,17 @@ const projectAPIRuleID = "rule:lfx:lfx-v2-campaign-service:project-api"
 // project's executive_director (part of campaign_manager) must not see (#486).
 const marketingOpsRuleID = "rule:lfx:lfx-v2-campaign-service:marketing-ops-api"
 
+// marketingOpsWriteRuleID is the third FGA-gated rule: global_marketing_ops like
+// marketing-ops-api, on POST only, for the one write on the shared LF account the
+// executive_director must not make (#947, the Reddit retargeting audience create). Its own rule
+// keeps marketing-ops-api GET only.
+const marketingOpsWriteRuleID = "rule:lfx:lfx-v2-campaign-service:marketing-ops-write-api"
+
+// redditRetargetingAudiencesPath is the Reddit retargeting audience create (#947). It makes an
+// audience on the shared LF Reddit ad account, so it is ruled by marketing-ops-write-api only, on
+// POST only, and TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite pins that.
+const redditRetargetingAudiencesPath = "/projects/:projectId/reddit-ads/retargeting-audiences"
+
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
 // TestConversionActionsIsAMarketingOpsRead pins that.
@@ -341,7 +352,8 @@ func ruleBlock(t *testing.T, ruleset, ruleID string) string {
 // Callers pin both rules' authorizers (assertFGARulesAuthz).
 func extractRulePatterns(t *testing.T, ruleset string) []string {
 	t.Helper()
-	return append(rulePatterns(t, ruleset, projectAPIRuleID), rulePatterns(t, ruleset, marketingOpsRuleID)...)
+	pats := append(rulePatterns(t, ruleset, projectAPIRuleID), rulePatterns(t, ruleset, marketingOpsRuleID)...)
+	return append(pats, rulePatterns(t, ruleset, marketingOpsWriteRuleID)...)
 }
 
 // rulePatterns pulls the /projects/ Traefik path patterns out of one rule block.
@@ -723,11 +735,46 @@ func assertMarketingOpsAuthz(t *testing.T, ruleset string) {
 	assertRuleAuthz(t, ruleset, marketingOpsRuleID, "global_marketing_ops")
 }
 
-// assertFGARulesAuthz pins both FGA-gated rules, the ones extractRulePatterns reads.
+// assertFGARulesAuthz pins the three FGA-gated rules, the ones extractRulePatterns reads.
 func assertFGARulesAuthz(t *testing.T, ruleset string) {
 	t.Helper()
 	assertProjectAPIAuthz(t, ruleset)
 	assertMarketingOpsAuthz(t, ruleset)
+	assertRuleAuthz(t, ruleset, marketingOpsWriteRuleID, "global_marketing_ops")
+}
+
+// TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite pins WHERE the Reddit retargeting
+// audience create is ruled (#947): marketing-ops-write-api holds exactly this path, on POST only,
+// gated on global_marketing_ops; neither project-api nor marketing-ops-api matches it; the path
+// appears once in the RuleSet; and the route forwards it.
+func TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite(t *testing.T) {
+	ruleset := helmTemplate(t, "templates/ruleset.yaml")
+	const path = "/projects/p1/reddit-ads/retargeting-audiences"
+	assertRuleAuthz(t, ruleset, marketingOpsWriteRuleID, "global_marketing_ops")
+	if got := rulePatterns(t, ruleset, marketingOpsWriteRuleID); len(got) != 1 || got[0] != redditRetargetingAudiencesPath {
+		t.Errorf("%s rule must hold exactly %s, got %v", marketingOpsWriteRuleID, redditRetargetingAudiencesPath, got)
+	}
+	for _, id := range []string{projectAPIRuleID, marketingOpsRuleID} {
+		for _, p := range rulePatterns(t, ruleset, id) {
+			if ruleMatcher(t, p).MatchString(path) {
+				t.Errorf("%s rule pattern %s matches %s; only global_marketing_ops may create an audience on the shared account", id, p, path)
+			}
+		}
+	}
+	if n := strings.Count(ruleset, "- path: "+redditRetargetingAudiencesPath+"\n"); n != 1 {
+		t.Errorf("%s appears %d times in the rendered RuleSet, want once (marketing-ops-write-api only)", redditRetargetingAudiencesPath, n)
+	}
+	block := ruleBlock(t, ruleset, marketingOpsWriteRuleID)
+	m, r := strings.Index(block, "methods:"), strings.Index(block, "routes:")
+	if m < 0 || r < m {
+		t.Fatalf("%s rule must carry match.methods before match.routes:\n%s", marketingOpsWriteRuleID, block)
+	}
+	if methods := block[m:r]; strings.Count(methods, "- ") != 1 || !strings.Contains(methods, "- POST") {
+		t.Errorf("%s rule must match POST only:\n%s", marketingOpsWriteRuleID, methods)
+	}
+	if !extractRouteRegex(t, helmTemplate(t, "templates/httproute.yaml")).MatchString(path) {
+		t.Errorf("the route regex does not forward %s", path)
+	}
 }
 
 // openfgaCheckEntries splits a rule block into its individual `- authorizer:

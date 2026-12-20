@@ -134,7 +134,8 @@ routed project-nested family except `google-ads/conversion-actions`,
 `google-ads/audiences`, `google-ads/user-lists`, `google-ads/shared-negative-keyword-lists`,
 `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
 `linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`, `meta-ads/lead-forms`, `meta-ads/pixels` and `meta-ads/publisher-block-lists`, which its
-`marketing-ops-api` rule covers (`linkedin-ads/targeting-entities`, #585, shares the
+`marketing-ops-api` rule covers, and `reddit-ads/retargeting-audiences`, which its
+`marketing-ops-write-api` rule covers (#947) (`linkedin-ads/targeting-entities`, #585, shares the
 `linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities)` branch
 of the regex but is a `project-api` path); its
 `campaigns-placeholder` rule covers the reserved prefixes, so chart↔route parity holds.
