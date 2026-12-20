@@ -1377,7 +1377,9 @@ toward the pixel's `LEAD` event with a CPM bid, like conversions. That goal and 
 service's reading, not documented for the objective. `CountedConversionEvent` returns `LEAD` for
 it, so the metrics read counts lead conversions. The dispatcher keeps the objective behind
 `REDDIT_LEAD_GENERATION_ENABLED` (`reddit_lead_generation.go`), refused as the synchronous 400
-while off and re-checked at dispatch. Not yet sent live.
+while off and re-checked at dispatch, on the decode-failure path too. The gate reads both the raw
+`objective` key and the decoded value, so a duplicated key ending in `null` (raw lookup sees the
+null, the decode keeps the string) cannot slip past it. Not yet sent live.
 
 ## Attribution window (#854)
 

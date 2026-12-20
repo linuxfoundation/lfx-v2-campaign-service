@@ -28,22 +28,26 @@ func redditLeadGenerationEnabled() bool {
 
 // checkRedditLeadGeneration refuses objective "lead_generation" while the deployment gate is off,
 // as the synchronous 400 shape ("invalid campaign config: redditConfig.objective: ..."). Shared by
-// PreflightCreate and Dispatch. It reads the RAW redditConfig, like checkRedditConversionEvent, so
-// a decode that failed on another field still sees the objective; any other objective, or none, is
-// left to the client.
-func checkRedditLeadGeneration(config json.RawMessage) error {
+// PreflightCreate and Dispatch. It reads BOTH the raw redditConfig key, like
+// checkRedditConversionEvent, so a decode that failed on another field still sees the objective,
+// and the decoded cfg.Objective, which is what the client sends: a duplicated key such as
+// "objective":"lead_generation","objective":null leaves the raw lookup on the final null while the
+// decode keeps the string, and must not pass the gate. Any other objective, or none, is left to
+// the client.
+func checkRedditLeadGeneration(config json.RawMessage, cfg redditConfig) error {
 	raw, present, err := redditConfigField(config, "objective")
-	if err != nil || !present {
+	if err != nil {
 		return err
 	}
-	var objective string
-	if json.Unmarshal(raw, &objective) != nil || objective != redditLeadGenerationObjective {
+	requested := cfg.Objective == redditLeadGenerationObjective
+	if present && !requested {
+		var objective string
+		requested = json.Unmarshal(raw, &objective) == nil && objective == redditLeadGenerationObjective
+	}
+	if !requested || redditLeadGenerationEnabled() {
 		return nil
 	}
-	if !redditLeadGenerationEnabled() {
-		env := constants.EnvRedditLeadGenerationEnabled
-		return domain.WrapPreflightRefusal(fmt.Errorf("%w: redditConfig.objective: \"lead_generation\" is disabled on this deployment (%s is not \"true\"); use another objective, or ask an operator to set %s to \"true\"",
-			domain.ErrCreateConfigInvalid, env, env))
-	}
-	return nil
+	env := constants.EnvRedditLeadGenerationEnabled
+	return domain.WrapPreflightRefusal(fmt.Errorf("%w: redditConfig.objective: \"lead_generation\" is disabled on this deployment (%s is not \"true\"); use another objective, or ask an operator to set %s to \"true\"",
+		domain.ErrCreateConfigInvalid, env, env))
 }

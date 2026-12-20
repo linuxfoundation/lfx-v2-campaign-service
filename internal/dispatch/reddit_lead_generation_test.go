@@ -59,3 +59,48 @@ func TestRedditLeadGeneration_Dispatch(t *testing.T) {
 		t.Fatalf("campaign objective=%v goal=%v, want LEAD_GENERATION LEAD", b.campaign["objective"], b.campaign["optimization_goal"])
 	}
 }
+
+// The gate holds on the decode-failure path too: a config naming lead_generation that fails to
+// decode on an unrelated field (geoTargets of the wrong type) keeps the flag-specific refusal, in
+// PreflightCreate and in Dispatch, with no campaign returned and no Reddit request sent.
+func TestRedditLeadGeneration_GateHoldsWhenTheDecodeFails(t *testing.T) {
+	t.Setenv(constants.EnvRedditLeadGenerationEnabled, "")
+	cfg := conversionEventCfg(commentsImage + leadGeneration + `,"geoTargets":7`)
+	d := NewRedditDispatcher(fakeConnReader{}, identityEncryptor{})
+	requireConversionEventRefusal(t, d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, cfg), constants.EnvRedditLeadGenerationEnabled)
+
+	a := &attributionAPI{}
+	camp, err := a.dispatcher(t).Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
+	if camp != nil {
+		t.Fatalf("no campaign may be returned, got %+v", camp)
+	}
+	requirePreCreate(t, err)
+	requireConversionEventRefusal(t, err, constants.EnvRedditLeadGenerationEnabled)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.requests != 0 {
+		t.Fatalf("%d Reddit requests were sent before the refusal", a.requests)
+	}
+}
+
+// A duplicated objective key ending in null leaves the raw lookup on the null while the decode
+// keeps "lead_generation" (what the client would send); the gate reads the decoded value too, so
+// the flag-off refusal still holds, in PreflightCreate and in Dispatch.
+func TestRedditLeadGeneration_DuplicateKeyEndingInNullIsRefused(t *testing.T) {
+	t.Setenv(constants.EnvRedditLeadGenerationEnabled, "")
+	cfg := conversionEventCfg(commentsImage + leadGeneration + `,"objective":null`)
+	d := NewRedditDispatcher(fakeConnReader{}, identityEncryptor{})
+	requireConversionEventRefusal(t, d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, cfg), constants.EnvRedditLeadGenerationEnabled)
+
+	a := &attributionAPI{}
+	camp, err := a.dispatcher(t).Dispatch(context.Background(), testBrief(), model.ProviderRedditAds, cfg)
+	if camp != nil {
+		t.Fatalf("no campaign may be returned, got %+v", camp)
+	}
+	requireConversionEventRefusal(t, err, constants.EnvRedditLeadGenerationEnabled)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.requests != 0 {
+		t.Fatalf("%d Reddit requests were sent before the refusal", a.requests)
+	}
+}

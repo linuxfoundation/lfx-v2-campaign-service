@@ -173,7 +173,7 @@ func (d *RedditDispatcher) PreflightCreate(ctx context.Context, projectID string
 		return err
 	}
 	// The lead generation objective's gate (#946).
-	if err := checkRedditLeadGeneration(config); err != nil {
+	if err := checkRedditLeadGeneration(config, cfg); err != nil {
 		return err
 	}
 	// The display URL (#856), on the raw key for the same reason; its domain match needs the

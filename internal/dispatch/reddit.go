@@ -411,7 +411,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 			return nil, notCreated(terr)
 		}
 		// Likewise a gated lead_generation objective (#946).
-		if lerr := checkRedditLeadGeneration(config); lerr != nil {
+		if lerr := checkRedditLeadGeneration(config, cfg); lerr != nil {
 			return nil, notCreated(lerr)
 		}
 		// Likewise a wrong-typed displayUrl (#856).
@@ -526,7 +526,7 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		return nil, notCreated(err)
 	}
 	// The lead generation objective (#946): the same, for any path that skipped PreflightCreate.
-	if err := checkRedditLeadGeneration(config); err != nil {
+	if err := checkRedditLeadGeneration(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The display URL (#856): the same, for any path that skipped PreflightCreate.
