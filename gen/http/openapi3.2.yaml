@@ -5759,6 +5759,152 @@ paths:
                                 version: 4
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversion-performance:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-conversion-performance lfx-v2-campaign-service-briefs
+            description: 'Read a LinkedIn campaign''s conversions PER CONVERSION RULE (#938): conversions, post-click and post-view conversions and conversion value for each rule, with the rule''s name, over the same trailing `days` window as the account monitor (UTC days, today included), live from LinkedIn''s Ad Analytics API with one pivot=CONVERSION request filtered by this campaign and its ad account. Rule names come from one best-effort read of the ad account''s conversion rules and the currency from the ad account; neither failing fails the read. A pure read: nothing is persisted and nothing but the reads is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no conversion rule, more than one, or one twice, a count that is not a whole non-negative number, a next page, or 15,000 elements).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-conversion-performance
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 797463b1-3709-406a-958d-fb5ea46e2a71
+                    format: uuid
+                  example: 797463b1-3709-406a-958d-fb5ea46e2a71
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 869031ab-c0ff-4e3c-bcfe-a9ce8ca8b77e
+                    format: uuid
+                  example: 869031ab-c0ff-4e3c-bcfe-a9ce8ca8b77e
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignConversionPerformance'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                conversion_rules:
+                                    - conversion_value: 2100
+                                      conversions: 14
+                                      post_click_conversions: 11
+                                      post_view_conversions: 3
+                                      rule_id: "104004"
+                                      rule_name: KubeCon registration
+                                currency: USD
+                                days: 30
+                                platform: linkedin-ads
+                                platform_campaign_id: "312345678"
+                                read_at: "2026-12-19T10:00:00Z"
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance:
         get:
             tags:
@@ -28251,6 +28397,103 @@ components:
                 - ads
                 - asset_groups
                 - truncated
+        CampaignConversionPerformance:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                conversion_rules:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ConversionRulePerformanceRow'
+                    description: Every conversion rule LinkedIn reported for the campaign in the window, by conversions (an unreported count last), then value, both descending, then rule id. A rule with nothing to report is ABSENT (LinkedIn omits it), so read a rule associated with the campaign but missing here as no conversions.
+                    example:
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                        - conversion_value: 2100
+                          conversions: 14
+                          post_click_conversions: 11
+                          post_view_conversions: 3
+                          rule_id: "104004"
+                          rule_name: KubeCon registration
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when it could not be read; a failed currency read never fails the rules.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: linkedin-ads
+                    enum:
+                        - linkedin-ads
+                platform_campaign_id:
+                    type: string
+                    description: LinkedIn's campaign id that was read
+                    example: "312345678"
+                read_at:
+                    type: string
+                    description: When LinkedIn was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                conversion_rules:
+                    - conversion_value: 2100
+                      conversions: 14
+                      post_click_conversions: 11
+                      post_view_conversions: 3
+                      rule_id: "104004"
+                      rule_name: KubeCon registration
+                currency: USD
+                days: 30
+                platform: linkedin-ads
+                platform_campaign_id: "312345678"
+                read_at: "2026-12-19T10:00:00Z"
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - conversion_rules
         CampaignCreateInput:
             type: object
             properties:
@@ -28986,6 +29229,47 @@ components:
                 ok: true
             required:
                 - ok
+        ConversionRulePerformanceRow:
+            type: object
+            properties:
+                conversion_value:
+                    type: number
+                    description: 'conversionValueInLocalCurrency, in the ad account''s own currency (named by `currency`). ABSENT when LinkedIn did not report it or it would not parse: not measured, never 0.'
+                    example: 2100
+                    format: double
+                conversions:
+                    type: integer
+                    description: 'LinkedIn''s externalWebsiteConversions for this rule over the window: post-click and post-view together. ABSENT when LinkedIn did not report it: not measured, never 0.'
+                    example: 14
+                    format: int64
+                post_click_conversions:
+                    type: integer
+                    description: externalWebsitePostClickConversions. ABSENT when LinkedIn did not report it.
+                    example: 11
+                    format: int64
+                post_view_conversions:
+                    type: integer
+                    description: externalWebsitePostViewConversions. ABSENT when LinkedIn did not report it.
+                    example: 3
+                    format: int64
+                rule_id:
+                    type: string
+                    description: LinkedIn's numeric conversion rule id, the tail of urn:lla:llaPartnerConversion:<id> — the id linkedInConfig.conversions and the conversion-rule picker name.
+                    example: "104004"
+                    pattern: ^[1-9][0-9]{0,18}$
+                rule_name:
+                    type: string
+                    description: The rule's name on the ad account. ABSENT when the account's conversion rules could not be read, or the rule is not among them; a failed name read never fails the read.
+                    example: KubeCon registration
+            example:
+                conversion_value: 2100
+                conversions: 14
+                post_click_conversions: 11
+                post_view_conversions: 3
+                rule_id: "104004"
+                rule_name: KubeCon registration
+            required:
+                - rule_id
         CreateAudienceRequestBody:
             type: object
             properties:
