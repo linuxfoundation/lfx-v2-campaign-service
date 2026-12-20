@@ -4288,6 +4288,22 @@ the operator is not sent after an ad group the campaign already has. The gate re
 row: locations added later in the Google Ads UI do not lift it, and such a campaign is enabled
 there.
 
+**A Search row with no recorded keyword reads its live keywords, behind the add flag (#930).**
+The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 keyword add
+(`AddGoogleKeywords`) records nothing on the row. So with `GOOGLE_ADS_KEYWORD_ADD_ENABLED` exactly
+`"true"`, an ACTIVATE of a Search row that records toggleable ad groups but no keyword criterion
+(`googleAdsActivationNeedsLiveKeywords`, `googleads_activation_keywords.go`) defers that one arm:
+after the client is resolved and the account checked, `googleAdsLiveKeywordsGate` reads each
+recorded ad group's live positive keywords (`ListAdGroupKeywords`) and passes on the first ENABLED
+one, whether the add or the Google Ads UI put it there (unlike the location gate above, which
+reads only the row). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
+the activation with an ordinary error (503, nothing changed), its cause folded in with `%v` so a
+transport failure on a read is never reported as an unconfirmed status change. Reads only: no
+write, no lock. A row that records keywords, PAUSE, the non-Search channels and a flag that is off
+all take the old path unchanged and read nothing. The row this reaches is a Search campaign
+created with no keywords (`created`); a create whose keyword step failed is persisted `pending`,
+and the service refuses to toggle it before any dispatcher runs.
+
 ### Microsoft, Meta, Reddit and X adopters (LFXV2-2665)
 
 (Binding: one upstream campaign binds one live brief, enforced by per-provider unique indexes —

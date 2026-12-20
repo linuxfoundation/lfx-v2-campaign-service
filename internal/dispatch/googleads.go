@@ -3338,6 +3338,10 @@ func (d *GoogleAdsDispatcher) ListAccounts(ctx context.Context, projectID string
 // gate passes, ACTIVATE cascades children-first (children activated before campaign) so a
 // campaign never reports ENABLED before its children do.
 //
+// One exception (#930): with GOOGLE_ADS_KEYWORD_ADD_ENABLED on, a Search row that records ad
+// groups but no keyword criterion is decided after a read-only check of those ad groups' live
+// keywords (googleAdsLiveKeywordsGate), so its keyword refusal follows a GAQL read.
+//
 // Display and Demand Gen take one more ACTIVATE condition (#812): googleAdsGeoActivationGate
 // refuses, with ErrCampaignNoLocationTargeting beside ErrCampaignNotProvisioned, a campaign
 // whose row shows nothing bounding where it serves. The Result's record of bounding criteria
@@ -3355,10 +3359,16 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 	// the persisted Result blob — keywordsProvisioned from KeywordCriteriaIDs (empty means
 	// keyword targeting was never attempted, or failed before any criterion resource name
 	// could be parsed), assetGroupID and its link count from the Performance Max creative.
+	// The keyword input alone may be deferred to a live read below (#930, liveKeywords).
 	targets, keywordsProvisioned, incompleteGroups := googleAdsToggleTargets(campaign)
 	assetGroupID, assetGroupLinks := googleAdsToggleAssetGroup(campaign)
+	// A Search row that records no keyword criterion may hold keywords added after create
+	// (G28, #930). With the add flag on, the gate's keyword arm is deferred to a live read
+	// below, once the client is resolved and the account checked; everything else it checks
+	// still runs here, before anything is contacted.
+	liveKeywords := gaStatus == googleads.StatusEnabled && googleAdsActivationNeedsLiveKeywords(campaign, targets, keywordsProvisioned)
 	if gaStatus == googleads.StatusEnabled {
-		if gErr := googleAdsActivationGate(campaign, targets, keywordsProvisioned, assetGroupID, assetGroupLinks); gErr != nil {
+		if gErr := googleAdsActivationGate(campaign, targets, keywordsProvisioned || liveKeywords, assetGroupID, assetGroupLinks); gErr != nil {
 			return gErr
 		}
 		// Display and Demand Gen with no location targeting would spend worldwide (#812).
@@ -3395,6 +3405,12 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 	if created := googleAdsCreationCustomerID(campaign); created != "" && created != client.CustomerID() {
 		return fmt.Errorf("toggle google ads campaign status: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
 			campaign.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
+	}
+	// The deferred keyword arm of the activation gate (#930): reads only, before any mutate.
+	if liveKeywords {
+		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, targets); kErr != nil {
+			return kErr
+		}
 	}
 
 	wrapUnconfirmed := func(uerr error) error {
