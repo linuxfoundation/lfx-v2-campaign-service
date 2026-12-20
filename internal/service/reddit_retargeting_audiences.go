@@ -75,6 +75,19 @@ func (o *Orchestrator) CreateRedditRetargetingAudience(ctx context.Context, proj
 	return res, nil
 }
 
+// RedditAudienceCreateEnabled reports whether this deployment opted in to the retargeting audience
+// create (constants.EnvRedditAudienceCreateEnabled is exactly "true"). Read per call, so the flag
+// flips without a rebuild.
+func RedditAudienceCreateEnabled() bool {
+	return os.Getenv(constants.EnvRedditAudienceCreateEnabled) == "true"
+}
+
+// RedditAudienceCreateDisabledError is the route's answer while the create is off: its typed 400
+// "not supported", the same one the HTTP gate writes before the body is decoded.
+func RedditAudienceCreateDisabledError() error {
+	return &conn.BadRequestError{Code: "400", Message: redditAdsAudienceCreate.label() + " is not supported for this platform"}
+}
+
 // CreateRedditAdsRetargetingAudience creates a website-visitor (PIXEL_RETARGETING) or
 // campaign-engager (ENGAGEMENT_RETARGETING) audience on the Reddit ad account a create for this
 // project uses (#947), so its id can go into redditConfig.customAudienceIds.
@@ -87,9 +100,10 @@ func (s *ConnectionService) CreateRedditAdsRetargetingAudience(ctx context.Conte
 		return nil, err
 	}
 	// Gate first: with the flag off the answer is "not supported" whatever the body holds, as the
-	// README and chart values describe.
-	if os.Getenv(constants.EnvRedditAudienceCreateEnabled) != "true" {
-		return nil, &conn.BadRequestError{Code: "400", Message: redditAdsAudienceCreate.label() + " is not supported for this platform"}
+	// README and chart values describe. The HTTP route answers it before decoding the body too
+	// (cmd/campaign-service gateRedditAudienceCreate); this copy covers every other caller.
+	if !RedditAudienceCreateEnabled() {
+		return nil, RedditAudienceCreateDisabledError()
 	}
 	in := model.RedditRetargetingAudienceRequest{
 		Name: p.Name, Type: p.Type, LookbackWindowDays: p.LookbackWindowDays,
@@ -137,19 +151,27 @@ const retargetingAudienceMayExist = "the reddit audience create could not be con
 
 // classifyRetargetingAudienceError maps a create failure. Order matters:
 //
-//   - local refusals that sent nothing: the gate (400 not supported), invalid input, a connection
-//     without a usable pixel;
+//   - local refusals that sent nothing: the gate (400 not supported), invalid input, a defect of
+//     the LF system connection (the connection-state arms, before the pixel arm, so a pixel missing
+//     from the system row is never blamed on the project), a connection without a usable pixel;
 //   - an UNCONFIRMED outcome (a transport error, a 5xx, a 429, a 2xx this service cannot believe):
 //     503 saying the audience may exist, before any arm that would call it a clean failure;
-//   - a definite refusal by Reddit (any other 4xx): 400 with Reddit's status and, when Reddit
-//     gave one, the identifier-shaped reason (domain.UpstreamReason), never Reddit's body;
-//   - anything else: the connection-state arms of classifyDiscoveryError.
+//   - a definite refusal by Reddit (any other 4xx but 401 and 403): 400 with Reddit's status and,
+//     when Reddit gave one, the identifier-shaped reason (domain.UpstreamReason), never Reddit's
+//     body;
+//   - anything else, a 401 or 403 included: the connection-state arms of classifyDiscoveryError,
+//     as for every other Reddit lookup. A 401/403 is the credential's or its scope's, not the
+//     caller's input, so it is not answered as a refusal of the audience.
 func (s *ConnectionService) classifyRetargetingAudienceError(ctx context.Context, projectID string, err error) error {
 	switch {
 	case errors.Is(err, ErrTargetingLookupUnsupported):
-		return &conn.BadRequestError{Code: "400", Message: redditAdsAudienceCreate.label() + " is not supported for this platform"}
+		return RedditAudienceCreateDisabledError()
 	case errors.Is(err, reddit.ErrRetargetingAudienceInvalid):
 		return &conn.BadRequestError{Code: "400", Message: retargetingAudienceInvalidMessage(err)}
+	case errors.Is(err, domain.ErrSystemConnectionNotUsable):
+		// ABOVE the pixel arm: a pixel missing from the LF system row is the operator's to fix,
+		// and the pixel 400 would send the caller to a project connection this create never used.
+		return s.classifyTargetingLookupError(ctx, projectID, redditAdsAudienceCreate, err)
 	case errors.Is(err, reddit.ErrConnectionPixelMissing):
 		return &conn.BadRequestError{Code: "400", Message: "the project's reddit ads connection has no usable conversion_pixel_id; " +
 			"set one on the connection to create a PIXEL_RETARGETING audience"}
@@ -158,7 +180,8 @@ func (s *ConnectionService) classifyRetargetingAudienceError(ctx context.Context
 			"project_id", projectID, "error", err)
 		return &conn.ConnServiceUnavailableError{Code: "503", Message: retargetingAudienceMayExist}
 	}
-	if status, ok := domain.UpstreamStatus(err); ok && status >= 400 && status < 500 && status != http.StatusTooManyRequests {
+	if status, ok := domain.UpstreamStatus(err); ok && status >= 400 && status < 500 &&
+		status != http.StatusTooManyRequests && status != http.StatusUnauthorized && status != http.StatusForbidden {
 		msg := "reddit refused the audience (HTTP " + strconv.Itoa(status) + ")"
 		if reason, ok := domain.UpstreamReason(err); ok {
 			msg += ": " + reason

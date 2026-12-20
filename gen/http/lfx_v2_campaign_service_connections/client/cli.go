@@ -2202,7 +2202,7 @@ func BuildCreateRedditAdsRetargetingAudiencePayload(lfxV2CampaignServiceConnecti
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"campaign_ids\": [\n         \"1227626377556566459\"\n      ],\n      \"conversion_events\": [\n         \"PAGE_VISIT\",\n         \"SIGN_UP\"\n      ],\n      \"lookback_window_days\": 30,\n      \"name\": \"KubeCon NA site visitors 30d\",\n      \"tracking_types\": [\n         \"CLICKS\",\n         \"UPVOTES\"\n      ],\n      \"type\": \"PIXEL_RETARGETING\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"conversion_events\": [\n         \"PAGE_VISIT\",\n         \"SIGN_UP\"\n      ],\n      \"lookback_window_days\": 30,\n      \"name\": \"KubeCon NA site visitors 30d\",\n      \"type\": \"PIXEL_RETARGETING\"\n   }'")
 		}
 		if !(body.Type == "PIXEL_RETARGETING" || body.Type == "ENGAGEMENT_RETARGETING") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", body.Type, []any{"PIXEL_RETARGETING", "ENGAGEMENT_RETARGETING"}))

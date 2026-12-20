@@ -65,8 +65,10 @@ takes.
 
 - **Two types.** `PIXEL_RETARGETING`: website visitors who fired one of `conversion_events`
   (Reddit's standard conversion events without `CUSTOM`) in the last 1-90 days. The pixel is
-  always the connection's `conversion_pixel_id`, never the caller's; a connection without a usable
-  one is a 400 and nothing is sent. `ENGAGEMENT_RETARGETING`: people who engaged
+  always the connection's `conversion_pixel_id`, never the caller's; a project connection without a
+  usable one is a 400 and nothing is sent. When the credential is the LF system row's, a missing
+  pixel or an unaddressable account id is that row's defect (`ErrSystemConnectionNotUsable`, a 500
+  for an operator), never a 400 telling the caller to fix a project connection it does not use. `ENGAGEMENT_RETARGETING`: people who engaged
   (`tracking_types`) with 1-500 of the account's campaigns (`campaign_ids`, shape-checked like
   every Reddit campaign id; Reddit checks they belong to the account) in the last 1-180 days.
   `CUSTOMER_LIST` is not offered: it uploads personal data.
@@ -77,13 +79,18 @@ takes.
 - **Never retried.** The POST makes a new audience each time, so a 429 is not retried. A transport
   error, a 5xx, a 429, or a 2xx without a usable id (the answer is read like the list: no
   duplicated key, an object, an id in the rule above) is a 503 saying the audience may exist;
-  check the list before trying again. A definite Reddit refusal (another 4xx) is a 400 with only
-  Reddit's status, error code and refused field names (`domain.UpstreamReason`), never its body.
+  check the list before trying again. A definite Reddit refusal (another 4xx but 401 and 403) is
+  a 400 with only Reddit's status, error code and refused field names (`domain.UpstreamReason`),
+  never its body. A 401 or 403 is the credential's or its scope's, so it takes the connection-state
+  arms like every other Reddit lookup, not the 400. Only a request that was sent is counted as an
+  upstream call: the account id is checked before the client is called.
 - **Role.** The audience lands on the shared LF account, so the route is in the gateway's
   `marketing-ops-write-api` rule (`global_marketing_ops`, POST only), kept apart from the GET-only
   `marketing-ops-api`; `parity_test.go` pins it.
 - **Gate.** `REDDIT_AUDIENCE_CREATE_ENABLED`, default off: 400 "not supported", nothing sent. Not
-  exercised live yet.
+  exercised live yet. The HTTP route checks it before the generated handler decodes the body
+  (`gateRedditAudienceCreate` in `cmd/campaign-service/server.go`), so an empty or invalid body gets
+  the same 400 while it is off; the service keeps its own check for other callers.
 
 ## Deployment gate
 

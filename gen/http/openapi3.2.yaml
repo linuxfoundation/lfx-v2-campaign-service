@@ -24279,16 +24279,11 @@ paths:
                         schema:
                             $ref: '#/components/schemas/CreateRedditAdsRetargetingAudienceRequestBody'
                         example:
-                            campaign_ids:
-                                - "1227626377556566459"
                             conversion_events:
                                 - PAGE_VISIT
                                 - SIGN_UP
                             lookback_window_days: 30
                             name: KubeCon NA site visitors 30d
-                            tracking_types:
-                                - CLICKS
-                                - UPVOTES
                             type: PIXEL_RETARGETING
             responses:
                 "201":
@@ -30139,16 +30134,11 @@ components:
                         - ENGAGEMENT_RETARGETING
             description: Request body for create-reddit-ads-retargeting-audience.
             example:
-                campaign_ids:
-                    - "1227626377556566459"
                 conversion_events:
                     - PAGE_VISIT
                     - SIGN_UP
                 lookback_window_days: 30
                 name: KubeCon NA site visitors 30d
-                tracking_types:
-                    - CLICKS
-                    - UPVOTES
                 type: PIXEL_RETARGETING
             required:
                 - name

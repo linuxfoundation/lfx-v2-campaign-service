@@ -262,6 +262,16 @@ func redditAdsLookupMethods() {
 				MaxLength(500)
 				Example([]string{"1227626377556566459"})
 			})
+			// A WHOLE-PAYLOAD example, because the attribute examples above combine into a
+			// PIXEL_RETARGETING body carrying tracking_types and campaign_ids too, which
+			// reddit.NormalizeRetargetingAudience refuses (those are ENGAGEMENT_RETARGETING only).
+			Example(map[string]any{
+				"project_id":           "cncf",
+				"name":                 "KubeCon NA site visitors 30d",
+				"type":                 "PIXEL_RETARGETING",
+				"lookback_window_days": 30,
+				"conversion_events":    []string{"PAGE_VISIT", "SIGN_UP"},
+			})
 			Required("project_id", "name", "type", "lookback_window_days")
 		})
 		Result(RedditAdsRetargetingAudience)

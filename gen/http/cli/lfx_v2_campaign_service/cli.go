@@ -6722,7 +6722,7 @@ func lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections create-reddit-ads-retargeting-audience --body '{\n      \"campaign_ids\": [\n         \"1227626377556566459\"\n      ],\n      \"conversion_events\": [\n         \"PAGE_VISIT\",\n         \"SIGN_UP\"\n      ],\n      \"lookback_window_days\": 30,\n      \"name\": \"KubeCon NA site visitors 30d\",\n      \"tracking_types\": [\n         \"CLICKS\",\n         \"UPVOTES\"\n      ],\n      \"type\": \"PIXEL_RETARGETING\"\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-connections create-reddit-ads-retargeting-audience --body '{\n      \"conversion_events\": [\n         \"PAGE_VISIT\",\n         \"SIGN_UP\"\n      ],\n      \"lookback_window_days\": 30,\n      \"name\": \"KubeCon NA site visitors 30d\",\n      \"type\": \"PIXEL_RETARGETING\"\n   }' --project-id \"cncf\" --bearer-token \"eyJhbGci...\"")
 }
 
 func lfxV2CampaignServiceConnectionsSearchRedditAdsTargetingUsage() {

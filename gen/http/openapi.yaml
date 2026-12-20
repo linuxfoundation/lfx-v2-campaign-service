@@ -27614,16 +27614,11 @@ definitions:
                     - PIXEL_RETARGETING
                     - ENGAGEMENT_RETARGETING
         example:
-            campaign_ids:
-                - "1227626377556566459"
             conversion_events:
                 - PAGE_VISIT
                 - SIGN_UP
             lookback_window_days: 30
             name: KubeCon NA site visitors 30d
-            tracking_types:
-                - CLICKS
-                - UPVOTES
             type: PIXEL_RETARGETING
         required:
             - name

@@ -144,7 +144,10 @@ func TestCreateRedditAdsRetargetingAudience_ErrorMapping(t *testing.T) {
 		{"2xx without id", fmt.Errorf("x: %w: no id", reddit.ErrRetargetingAudienceUnconfirmed), "503", "may have been created"},
 		{"unconfirmed", audienceUnconfirmedErr{}, "503", "may have been created"},
 		{"refused with reason", upstreamRefusal{400, "reddit error code INVALID_INPUT; fields: pixel_ids"}, "400", "HTTP 400): reddit error code INVALID_INPUT; fields: pixel_ids"},
-		{"refused without reason", upstreamRefusal{403, ""}, "400", "HTTP 403"},
+		{"refused without reason", upstreamRefusal{422, ""}, "400", "HTTP 422"},
+		{"credential refused (401)", upstreamRefusal{401, ""}, "503", "could not be completed"},
+		{"scope refused (403)", upstreamRefusal{403, "reddit error code FORBIDDEN"}, "503", "could not be completed"},
+		{"system row has no pixel", fmt.Errorf("%w: %w: %w", domain.ErrSystemConnectionNotUsable, domain.ErrConnectionNotUsable, reddit.ErrConnectionPixelMissing), "500", "could not be completed"},
 		{"no connection", fmt.Errorf("x: %w", domain.ErrNotFound), "404", ""},
 		{"other failure", errors.New("boom"), "503", "could not be completed"},
 	} {
