@@ -3956,11 +3956,15 @@ an uncapped campaign); without one it reads nothing more.
 `CampaignInput.Tracking` (`{TrackingURLTemplate, FinalURLSuffix, CustomParameters}`, the
 dispatcher's googleAdsConfig fields behind `GOOGLE_ADS_TRACKING_ENABLED`) is checked by
 `validateURLTracking` in the shared preflight: a template must start with a final-URL tag
-(`{lpurl}` and its variants) or http(s):// and contain one; a suffix is `key=value` pairs joined by
+(`{lpurl}` and its variants) or https:// and contain one; a suffix is `key=value` pairs joined by
 `&` with no leading `?`/`&` and no `#`; neither may hold whitespace, run past 2048 characters, or
 set one of the utm_ keys `buildTaggedFinalURL` puts on every final URL (the automatic UTMs stay
-and are never duplicated); at most 8 custom parameters with unique alphanumeric keys of 1–16
-characters and values of 1–250 characters without whitespace (Google's limits). Accepted, the
+and are never duplicated, the template checked across every `?`/`&` part); at most 8 custom
+parameters with unique alphanumeric keys of 1–16 characters (Google's limits), none of them
+`utmcampaign` in any case (the account template fills utm_campaign from it, #828), and values of
+1–250 characters without whitespace, `&`, `=`, `?` or `#` (which would add query keys when
+substituted). Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
+and the "campaign tracking set" row of `TestCreateDisplayCampaign_ResumeRefusals`. Accepted, the
 embedded `trackingFields` puts `trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters`
 on all five channel payloads and a `Campaign tracking set:` step follows the campaign step; the
 zero value omits all three. The Display resume (#839) refuses a brief with tracking set, since it

@@ -4,6 +4,7 @@
 set on the campaign at create on every channel, behind the new `GOOGLE_ADS_TRACKING_ENABLED`
 (chart default `"false"`). The client's preflight (`validateURLTracking`) refuses a template
 without a final-URL tag or with a bad start, a malformed suffix, whitespace, over-long text, more
-than 8 custom parameters or a malformed key or value, and any template or suffix that sets one of
-the utm_ keys LFX puts on every final URL; the automatic UTMs are unchanged. A Display resume with
+than 8 custom parameters, a malformed or reserved (`utmcampaign`) key or a value with whitespace,
+`&`, `=`, `?` or `#`, a template that does not start with a final-URL tag or https://, and any
+template or suffix that sets one of the utm_ keys LFX puts on every final URL; the automatic UTMs are unchanged. A Display resume with
 tracking set is refused (`tracking.go`, `display_resume.go`, `internal/dispatch/googleads.go`).

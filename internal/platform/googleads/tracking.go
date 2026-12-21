@@ -104,6 +104,16 @@ const (
 // lfxUTMKeys are the utm_* keys buildTaggedFinalURL sets on every final URL.
 var lfxUTMKeys = []string{"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"}
 
+// reservedCustomParameterKeys are custom parameter keys a caller may not set, compared without
+// case: the account template fills utm_campaign={_utmcampaign} from `utmcampaign`, which would
+// give every click a second, different utm_campaign (#828).
+var reservedCustomParameterKeys = []string{"utmcampaign"}
+
+// customParameterValueForbidden are the characters a custom parameter value may not hold besides
+// whitespace: substituted into a template, `&`, `=`, `?` or `#` would add query keys of its own,
+// an LFX utm_ key among them.
+const customParameterValueForbidden = "&=?#"
+
 // lpurlTags are the ValueTrack tags that insert the final URL. Google requires one in every
 // tracking template ("must include a ValueTrack parameter that inserts your final URL, like
 // {lpurl}", Google Ads help answer 6305348).
@@ -130,12 +140,13 @@ func (f trackingFields) set() bool {
 }
 
 // validateURLTracking refuses tracking the create cannot send and returns the payload fields:
-//   - a template must start with a final-URL tag or http(s):// and contain a final-URL tag;
+//   - a template must start with a final-URL tag or https:// and contain a final-URL tag;
 //   - a suffix is key=value pairs joined by &, with no leading ? or & and no #;
 //   - neither may hold whitespace, run past MaxTrackingURLLength, or name one of lfxUTMKeys;
 //   - at most MaxCustomParameters custom parameters, each with a unique alphanumeric key of 1 to
-//     MaxCustomParameterKeyLen characters and a value of 1 to MaxCustomParameterValueLen
-//     characters without whitespace.
+//     MaxCustomParameterKeyLen characters that is not one of reservedCustomParameterKeys, and a
+//     value of 1 to MaxCustomParameterValueLen characters without whitespace or
+//     customParameterValueForbidden.
 //
 // Caller text is not echoed in the errors, only which rule it broke.
 func validateURLTracking(t URLTracking) (trackingFields, error) {
@@ -145,16 +156,16 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 			return f, err
 		}
 		lower := strings.ToLower(tpl)
-		if !hasAnyPrefix(lower, lpurlTags) && !hasAnyPrefix(lower, []string{"https://", "http://"}) {
-			return f, fmt.Errorf("google-ads: trackingUrlTemplate must start with {lpurl} or http(s)://")
+		// https only: a plain-http redirect would carry every click's metadata in clear text.
+		if !hasAnyPrefix(lower, lpurlTags) && !strings.HasPrefix(lower, "https://") {
+			return f, fmt.Errorf("google-ads: trackingUrlTemplate must start with {lpurl} or https://")
 		}
 		if !containsAny(lower, lpurlTags) {
 			return f, fmt.Errorf("google-ads: trackingUrlTemplate must contain {lpurl} (or another tag that inserts the final URL)")
 		}
-		if _, query, ok := strings.Cut(tpl, "?"); ok {
-			if key := lfxUTMKeyIn(query); key != "" {
-				return f, fmt.Errorf("google-ads: trackingUrlTemplate must not set %s; LFX sets it on every final URL", key)
-			}
+		// Every ?- or &-separated part, so `{lpurl}&utm_source=x` is caught as well as `?utm_source=x`.
+		if key := lfxUTMKeyIn(tpl); key != "" {
+			return f, fmt.Errorf("google-ads: trackingUrlTemplate must not set %s; LFX sets it on every final URL", key)
 		}
 		f.TrackingURLTemplate = tpl
 	}
@@ -183,14 +194,20 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 		if !isCustomParameterKey(p.Key) {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] key must be 1 to %d letters or digits", i, MaxCustomParameterKeyLen)
 		}
+		for _, r := range reservedCustomParameterKeys {
+			if strings.EqualFold(p.Key, r) {
+				return f, fmt.Errorf("google-ads: urlCustomParameters[%d] key %s is reserved; the account template fills utm_campaign from it", i, r)
+			}
+		}
 		if _, dup := seen[p.Key]; dup {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] key repeats an earlier key", i)
 		}
 		seen[p.Key] = struct{}{}
-		if p.Value == "" || utf8.RuneCountInString(p.Value) > MaxCustomParameterValueLen || strings.IndexFunc(p.Value, unicode.IsSpace) >= 0 {
-			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be 1 to %d characters with no spaces", i, MaxCustomParameterValueLen)
+		if p.Value == "" || utf8.RuneCountInString(p.Value) > MaxCustomParameterValueLen ||
+			strings.IndexFunc(p.Value, unicode.IsSpace) >= 0 || strings.ContainsAny(p.Value, customParameterValueForbidden) {
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be 1 to %d characters with no spaces, &, =, ? or #", i, MaxCustomParameterValueLen)
 		}
-		f.URLCustomParameters = append(f.URLCustomParameters, customParameter{Key: p.Key, Value: p.Value})
+		f.URLCustomParameters = append(f.URLCustomParameters, customParameter(p))
 	}
 	return f, nil
 }
@@ -207,10 +224,10 @@ func checkTrackingText(field, s string) error {
 	return nil
 }
 
-// lfxUTMKeyIn returns the first of lfxUTMKeys that the &-joined query names, compared without
-// case, or "" for none.
-func lfxUTMKeyIn(query string) string {
-	for _, pair := range strings.Split(query, "&") {
+// lfxUTMKeyIn returns the first of lfxUTMKeys named as a key in any ?- or &-separated part of s,
+// compared without case, or "" for none.
+func lfxUTMKeyIn(s string) string {
+	for _, pair := range strings.FieldsFunc(s, func(r rune) bool { return r == '?' || r == '&' }) {
 		key, _, _ := strings.Cut(pair, "=")
 		key = strings.ToLower(key)
 		for _, k := range lfxUTMKeys {
