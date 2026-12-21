@@ -904,8 +904,9 @@ openssl rand -base64 32
   campaign total budget for the whole flight (`period: CUSTOM_PERIOD`,
   `totalAmountMicros`) instead of an average daily one. Search, Performance Max
   and Demand Gen only; it needs `startDate` and `endDate`, a flight of 3 to 90
-  days (Demand Gen: up to 365). While off, a create asking for it is refused
-  before anything is sent. Only the exact value `true` enables it. The chart
+  days (Demand Gen: up to 365). A total-budget create never reuses a left-over
+  budget of the same name; remove it in Google Ads before a retry. While off, a
+  create asking for it is refused before anything is sent. Only the exact value `true` enables it. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_TOTAL_BUDGET_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default

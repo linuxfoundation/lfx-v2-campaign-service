@@ -307,7 +307,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		// budget rather than dead-ending. It matters most on exactly this channel: both
 		// 2026-10-16 prod dispatches and the 2026-10-20 retry died at campaigns:mutate
 		// here, and each one orphaned a budget whose name then blocked the next attempt.
-		resource, id, reuseSteps, reuseErr := c.reuseBudgetAfterDuplicateName(ctx, budgetName, pf.amountMicros, in.Budget)
+		resource, id, reuseSteps, reuseErr := c.reuseBudgetForCreate(ctx, budgetName, pf.amountMicros, in.Budget, in.LifetimeBudget)
 		if reuseErr == nil {
 			budgetResource, budgetID = resource, id
 			steps = append(steps, reuseSteps...)

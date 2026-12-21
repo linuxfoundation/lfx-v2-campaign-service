@@ -291,7 +291,7 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 			steps = append(steps, recovered)
 		}
 	case isDuplicateBudgetNameErr(err):
-		resource, id, reuseSteps, reuseErr := c.reuseBudgetAfterDuplicateName(ctx, budgetName, amountMicros, in.Budget)
+		resource, id, reuseSteps, reuseErr := c.reuseBudgetForCreate(ctx, budgetName, amountMicros, in.Budget, in.LifetimeBudget)
 		if reuseErr != nil {
 			// BOTH errors are wrapped, and the DUPLICATE_NAME refusal goes FIRST
 			// because that order is load-bearing: isDuplicateBudgetNameErr (and every

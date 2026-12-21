@@ -1320,7 +1320,7 @@ flag is mapped to `googleads.CampaignInput.LifetimeBudget` verbatim (the channel
 refusals are the client's `validateTotalBudget`), and `applyCampaignConfig` records the row's
 `budget_type` as `lifetime` on both the create and the adoption path. It names no account
 resource, so it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TotalBudgetGate` and
-`TestGoogleAds_TotalBudgetRecordedAsLifetime`.
+`TestGoogleAds_TotalBudgetRecordedAsLifetime` and `TestGoogleAds_TotalBudgetRecordedOnAdoption`.
 
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that

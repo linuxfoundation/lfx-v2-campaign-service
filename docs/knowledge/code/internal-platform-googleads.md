@@ -3963,10 +3963,14 @@ a flight outside 3..90 days, both days counted (365 on Demand Gen; Google's
 cascades send the budget through `campaignBudgetCreate.withTotal`: `period: CUSTOM_PERIOD` and
 `totalAmountMicros` instead of `amountMicros`, still `explicitlyShared: false`, and the step
 reads `… total for the flight`. A daily budget's body is unchanged (`amountMicros` is
-`omitempty`, and a daily amount is always > 0). The DUPLICATE_NAME reuse and the unreadable-2xx
-recovery (`budget_lookup.go`) still accept only DAILY budgets, so on a total budget they refuse
-rather than adopt: a retry of a total-budget create that left an orphan budget fails as before
-#540's reuse existed.
+`omitempty`, and a daily amount is always > 0). A total-budget create never adopts an existing
+budget: its DUPLICATE_NAME arm goes through `reuseBudgetForCreate`, which refuses before any
+lookup (the reuse path adopts only a DAILY budget and aligns its daily amount, so adopting one
+would spend the whole-flight total every day), and the unreadable-2xx recovery (`budget_lookup.go`)
+accepts only DAILY budgets, so it refuses too. Either way a total-budget orphan must be removed in
+Google Ads before a retry, as before #540's reuse existed. Pinned by
+`TestCreateCampaign_TotalBudgetNeverReusesABudget` and the per-channel
+`…_TotalBudgetOnTheBudget` wire tests (Search, Performance Max, Demand Gen).
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)

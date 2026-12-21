@@ -4390,7 +4390,10 @@ lifetimeBudget?: boolean         — OPTIONAL (G16, #956). `true` makes `budget`
                                   MAX and DEMAND GEN only; REFUSED before any request on `display` and
                                   `video`, without both `startDate` and `endDate`, or for a flight
                                   (both days counted) under 3 days or over 90 (365 on Demand Gen).
-                                  Google allows no change of budget type later. REFUSED before any
+                                  Google allows no change of budget type later. A total-budget
+                                  create never reuses an existing budget of the same name (a
+                                  DUPLICATE_NAME retry is refused): remove the left-over budget in
+                                  Google Ads before retrying. REFUSED before any
                                   request, on any channel, unless the deployment sets
                                   GOOGLE_ADS_TOTAL_BUDGET_ENABLED to exactly `"true"`.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each

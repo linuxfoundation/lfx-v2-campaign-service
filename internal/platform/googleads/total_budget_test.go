@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -118,5 +119,83 @@ func TestValidateCampaignInputKind_TotalBudgetNeedsAnEndDate(t *testing.T) {
 	err := c.ValidateCampaignInputKind(CampaignKindDemandGen, in)
 	if err == nil || !strings.Contains(err.Error(), "needs both startDate and endDate") {
 		t.Fatalf("err = %v, want the end date refusal", err)
+	}
+}
+
+// totalBudgetWire is what every total-budget channel's campaignBudgets:mutate must carry.
+func assertTotalBudgetWire(t *testing.T, body string) {
+	t.Helper()
+	for _, want := range []string{`"period":"CUSTOM_PERIOD"`, `"totalAmountMicros":500000000`, `"explicitlyShared":false`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("budget create = %s, want %s", body, want)
+		}
+	}
+	if strings.Contains(body, `"amountMicros"`) {
+		t.Errorf("budget create = %s, want no daily amountMicros", body)
+	}
+}
+
+func totalBudgetInput(in CampaignInput) CampaignInput {
+	in.Budget = 500
+	in.LifetimeBudget = true
+	in.StartDate, in.EndDate = "2027-01-01", "2027-01-31"
+	return in
+}
+
+// The Performance Max and Demand Gen cascades send their budget through withTotal too.
+func TestCreatePerformanceMaxCampaign_TotalBudgetOnTheBudget(t *testing.T) {
+	budgetH, readBudget := capturedMutate(1, func(int) string { return "customers/1234567890/campaignBudgets/111" })
+	assetH, _ := okPMaxAssets()
+	groupH, _ := okPMaxGroup()
+	cascade := pmaxCascade(t, pmaxImages(t), assetH, groupH)
+	srv := demandGenTLSServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "campaignBudgets:mutate") {
+			budgetH(w, r)
+			return
+		}
+		cascade(w, r)
+	})
+	c := demandGenClient(t, srv)
+	in := totalBudgetInput(demandGenInput())
+	in.PerformanceMaxCreative = pmaxCreativeAt(srv.URL)
+	if _, err := c.CreatePerformanceMaxCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreatePerformanceMaxCampaign: %v", err)
+	}
+	assertTotalBudgetWire(t, readBudget())
+}
+
+func TestCreateDemandGenCampaign_TotalBudgetOnTheBudget(t *testing.T) {
+	budgetH, readBudget := capturedMutate(1, func(int) string { return "customers/1234567890/campaignBudgets/111" })
+	assetH, _ := okCreativeAssets()
+	adH, _ := capturedMutate(1, func(int) string { return "customers/1234567890/adGroupAds/333~444" })
+	cascade := demandGenCascade(t, twoImages(t), assetH, adH)
+	srv := demandGenTLSServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "campaignBudgets:mutate") {
+			budgetH(w, r)
+			return
+		}
+		cascade(w, r)
+	})
+	c := demandGenClient(t, srv)
+	if _, err := c.CreateDemandGenCampaign(context.Background(), totalBudgetInput(creativeInput(creativeAt(srv.URL)))); err != nil {
+		t.Fatalf("CreateDemandGenCampaign: %v", err)
+	}
+	assertTotalBudgetWire(t, readBudget())
+}
+
+// A total-budget create that meets DUPLICATE_NAME never adopts the existing budget: the reuse
+// path adopts only a DAILY budget and would set the whole-flight total as its daily amount.
+func TestCreateCampaign_TotalBudgetNeverReusesABudget(t *testing.T) {
+	var campaigns atomic.Int32
+	c := newCampaignClient(t,
+		gaqlError(http.StatusBadRequest, "campaignBudgetError", "DUPLICATE_NAME"),
+		func(w http.ResponseWriter, r *http.Request) { campaigns.Add(1); okCampaign(w, r) },
+	)
+	_, err := c.CreateCampaign(context.Background(), totalBudgetInput(sampleInput()))
+	if err == nil || !strings.Contains(err.Error(), "never reuses an existing budget") {
+		t.Fatalf("err = %v, want the total-budget reuse refusal", err)
+	}
+	if n := campaigns.Load(); n != 0 {
+		t.Errorf("campaigns:mutate sent %d times, want none", n)
 	}
 }

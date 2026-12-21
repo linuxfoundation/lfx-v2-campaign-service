@@ -92,3 +92,15 @@ func TestGoogleAds_TotalBudgetRefusedOnDisplay(t *testing.T) {
 		t.Error("the refusal must happen BEFORE the budget mutate")
 	}
 }
+
+// The adoption path records the budget type the request asked for, as the create path does.
+func TestGoogleAds_TotalBudgetRecordedOnAdoption(t *testing.T) {
+	var cfg googleAdsConfig
+	if err := json.Unmarshal([]byte(`{"budget":500,"lifetimeBudget":true,"startDate":"2027-01-01","endDate":"2027-01-31"}`), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	camp := campaignFromGoogleAdsAdoption(context.Background(), "222", "LFX | Search", "1234567890", "LF", cfg)
+	if camp.BudgetType == nil || *camp.BudgetType != model.BudgetLifetime {
+		t.Errorf("budget type = %v, want lifetime", camp.BudgetType)
+	}
+}

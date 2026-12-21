@@ -4,6 +4,7 @@
 package googleads
 
 import (
+	"context"
 	"fmt"
 	"time"
 )
@@ -89,4 +90,17 @@ func budgetAmountLabel(budget float64, lifetime bool) string {
 		return fmt.Sprintf("%.2f total for the flight", budget)
 	}
 	return fmt.Sprintf("%.2f/day", budget)
+}
+
+// reuseBudgetForCreate is the DUPLICATE_NAME arm's reuse for a create that may ask for a total
+// budget. A daily create goes to reuseBudgetAfterDuplicateName unchanged. A total-budget create
+// never reuses: that path adopts only a DAILY budget and aligns its daily amount, so adopting one
+// for a total-budget create would set the whole-flight total as a DAILY amount and spend it every
+// day. The refusal leaves the existing budget for an operator to remove in Google Ads, as a
+// CUSTOM_PERIOD orphan already is.
+func (c *Client) reuseBudgetForCreate(ctx context.Context, budgetName string, amountMicros int64, budget float64, lifetime bool) (resourceName, budgetID string, steps []string, err error) {
+	if lifetime {
+		return "", "", nil, fmt.Errorf("google-ads campaign budget %q already exists and this create asks for a total budget, which never reuses an existing budget; remove that budget in Google Ads, then retry", budgetName)
+	}
+	return c.reuseBudgetAfterDuplicateName(ctx, budgetName, amountMicros, budget)
 }
