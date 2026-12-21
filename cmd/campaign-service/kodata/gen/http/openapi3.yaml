@@ -5904,6 +5904,153 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversions-by-action:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-conversions-by-action lfx-v2-campaign-service-briefs
+            description: 'Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952, row G20): per conversion action its id and name, conversions, all conversions and conversion value, plus the campaign''s view-through conversions (Google cannot segment those by action, so they are campaign-level), over the same trailing `days` window as the account monitor (UTC days, today included). After a check that Google still holds the campaign ENABLED or PAUSED, one GAQL query on `campaign` segmented by segments.conversion_action and one unsegmented query for view-through conversions, both filtered on the campaign''s Google id. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the reads is sent to Google, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a row for another campaign, a row missing a canonical conversion action, the same action twice, more than one view-through row, or an unreadable or negative metric).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-conversions-by-action
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 4e65d374-23be-4278-9d04-61171aeb8bc1
+                    format: uuid
+                  example: 4e65d374-23be-4278-9d04-61171aeb8bc1
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: ea989da2-03b4-4753-b4f6-ed176f1e5e38
+                    format: uuid
+                  example: ea989da2-03b4-4753-b4f6-ed176f1e5e38
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignConversionsByAction'
+                            example:
+                                actions:
+                                    - all_conversions: 14
+                                      conversion_action_id: "987654321"
+                                      conversion_action_name: KubeCon registration
+                                      conversions: 12.5
+                                      conversions_value: 1250
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                currency: USD
+                                days: 30
+                                platform: google-ads
+                                platform_campaign_id: "21345678901"
+                                read_at: "2026-12-19T10:00:00Z"
+                                truncated: false
+                                view_through_conversions: 3
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance:
         get:
             tags:
@@ -28962,6 +29109,96 @@ components:
                 - window_end
                 - read_at
                 - conversion_rules
+        CampaignConversionsByAction:
+            type: object
+            properties:
+                actions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ConversionActionRow'
+                    description: Every conversion action Google reported for the campaign in the window, by conversions, then all conversions, both descending, then id; at most 100. An action with nothing to report is ABSENT (Google omits it).
+                    example:
+                        - all_conversions: 14
+                          conversion_action_id: "987654321"
+                          conversion_action_name: KubeCon registration
+                          conversions: 12.5
+                          conversions_value: 1250
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `conversions_value`, the Google Ads customer's own (customer.currency_code). ABSENT when Google did not name one on every row, including when there are no rows.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: google-ads
+                    enum:
+                        - google-ads
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "21345678901"
+                read_at:
+                    type: string
+                    description: When Google was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                truncated:
+                    type: boolean
+                    description: True when the campaign had more than 100 conversion actions in the window; `actions` holds the first 100 by conversions.
+                    example: false
+                view_through_conversions:
+                    type: integer
+                    description: 'metrics.view_through_conversions for the whole campaign over the window. Campaign-level only: Google cannot segment view-through conversions by conversion action.'
+                    example: 3
+                    format: int64
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                actions:
+                    - all_conversions: 14
+                      conversion_action_id: "987654321"
+                      conversion_action_name: KubeCon registration
+                      conversions: 12.5
+                      conversions_value: 1250
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                currency: USD
+                days: 30
+                platform: google-ads
+                platform_campaign_id: "21345678901"
+                read_at: "2026-12-19T10:00:00Z"
+                truncated: false
+                view_through_conversions: 3
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - view_through_conversions
+                - actions
+                - truncated
         CampaignCreateInput:
             type: object
             properties:
@@ -29823,6 +30060,44 @@ components:
                 ok: true
             required:
                 - ok
+        ConversionActionRow:
+            type: object
+            properties:
+                all_conversions:
+                    type: number
+                    description: 'metrics.all_conversions for this action: every conversion, including ones not counted in `conversions`.'
+                    example: 14
+                    format: double
+                conversion_action_id:
+                    type: string
+                    description: Google's id of the conversion action (segments.conversion_action), the tail of customers/<customer>/conversionActions/<id>.
+                    example: "987654321"
+                    pattern: ^[1-9][0-9]{0,18}$
+                conversion_action_name:
+                    type: string
+                    description: The conversion action's name (segments.conversion_action_name), as Google reported it. ABSENT when Google returned none.
+                    example: KubeCon registration
+                conversions:
+                    type: number
+                    description: 'metrics.conversions for this action over the window: the conversions Google counts toward bidding. Fractional under data-driven attribution.'
+                    example: 12.5
+                    format: double
+                conversions_value:
+                    type: number
+                    description: metrics.conversions_value for this action, in the Google Ads customer's own currency, named by `currency`.
+                    example: 1250
+                    format: double
+            example:
+                all_conversions: 14
+                conversion_action_id: "987654321"
+                conversion_action_name: KubeCon registration
+                conversions: 12.5
+                conversions_value: 1250
+            required:
+                - conversion_action_id
+                - conversions
+                - all_conversions
+                - conversions_value
         ConversionRulePerformanceRow:
             type: object
             properties:

@@ -185,6 +185,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.GetCampaignCreativePerformance(),
 			brHTTP.GetCampaignSearchTerms(),
 			brHTTP.GetCampaignConversionPerformance(),
+			brHTTP.GetCampaignConversionsByAction(),
 		),
 		token:   token,
 		host:    host,

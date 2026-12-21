@@ -76,6 +76,7 @@ type Endpoints struct {
 	GetCampaignCreativePerformance   goa.Endpoint
 	GetCampaignSearchTerms           goa.Endpoint
 	GetCampaignConversionPerformance goa.Endpoint
+	GetCampaignConversionsByAction   goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "lfx-v2-campaign-service-briefs"
@@ -144,6 +145,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceEndpoint(s, a.JWTAuth),
 		GetCampaignSearchTerms:           NewGetCampaignSearchTermsEndpoint(s, a.JWTAuth),
 		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceEndpoint(s, a.JWTAuth),
+		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
 	}
 }
 
@@ -210,6 +212,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetCampaignCreativePerformance = m(e.GetCampaignCreativePerformance)
 	e.GetCampaignSearchTerms = m(e.GetCampaignSearchTerms)
 	e.GetCampaignConversionPerformance = m(e.GetCampaignConversionPerformance)
+	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
 }
 
 // NewCreateBriefEndpoint returns an endpoint function that calls the method
@@ -1604,5 +1607,29 @@ func NewGetCampaignConversionPerformanceEndpoint(s Service, authJWTFn security.A
 			return nil, err
 		}
 		return s.GetCampaignConversionPerformance(ctx, p)
+	}
+}
+
+// NewGetCampaignConversionsByActionEndpoint returns an endpoint function that
+// calls the method "get-campaign-conversions-by-action" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignConversionsByActionEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignConversionsByActionPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignConversionsByAction(ctx, p)
 	}
 }

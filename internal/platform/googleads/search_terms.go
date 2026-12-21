@@ -120,23 +120,8 @@ func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window m
 	if err != nil {
 		return nil, err
 	}
-	live := "('" + StatusEnabled + "', '" + StatusPaused + "')"
-
-	campRows, err := c.gaqlSearch(ctx, "SELECT campaign.id FROM campaign WHERE "+scope+" AND campaign.status IN "+live)
-	if err != nil {
-		return nil, fmt.Errorf("google-ads search terms: %w", err)
-	}
-	if len(campRows) == 0 {
-		return nil, nil
-	}
-	if len(campRows) > 1 {
-		return nil, fmt.Errorf("google-ads search terms: expected at most 1 campaign row, got %d; refusing to trust this response", len(campRows))
-	}
-	var camp gaqlAdStrengthCampaignRow
-	if err := c.decodeGuardedRow(campRows[0], 0, "search terms", "campaign", &camp); err != nil {
-		return nil, err
-	}
-	if err := assertCampaignInScope(camp.Campaign.ID, inScope, "get search terms: campaign row"); err != nil {
+	live, err := c.checkLiveCampaign(ctx, scope, inScope, "search terms")
+	if err != nil || !live {
 		return nil, err
 	}
 
@@ -222,4 +207,30 @@ func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window m
 		out.Currency = ""
 	}
 	return out, nil
+}
+
+// checkLiveCampaign reports whether Google holds the scoped campaign ENABLED or PAUSED, the check
+// GetAdStrength runs first: a campaign deleted or removed upstream is reported as gone (false,
+// nil) rather than as one with nothing to report. op names the read in errors. Shared by the
+// search terms and conversions by action reads.
+func (c *Client) checkLiveCampaign(ctx context.Context, scope string, inScope map[string]struct{}, op string) (bool, error) {
+	live := "('" + StatusEnabled + "', '" + StatusPaused + "')"
+	campRows, err := c.gaqlSearch(ctx, "SELECT campaign.id FROM campaign WHERE "+scope+" AND campaign.status IN "+live)
+	if err != nil {
+		return false, fmt.Errorf("google-ads %s: %w", op, err)
+	}
+	if len(campRows) == 0 {
+		return false, nil
+	}
+	if len(campRows) > 1 {
+		return false, fmt.Errorf("google-ads %s: expected at most 1 campaign row, got %d; refusing to trust this response", op, len(campRows))
+	}
+	var camp gaqlAdStrengthCampaignRow
+	if err := c.decodeGuardedRow(campRows[0], 0, op, "campaign", &camp); err != nil {
+		return false, err
+	}
+	if err := assertCampaignInScope(camp.Campaign.ID, inScope, "get "+op+": campaign row"); err != nil {
+		return false, err
+	}
+	return true, nil
 }

@@ -4707,6 +4707,15 @@ fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
 `SearchTermAdded` / `SearchTermExcluded` derive the flags. See
 [Google Ads Search Terms Read](../architecture/search-terms-google.md).
 
+**Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
+campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
+search segmented by `segments.conversion_action` over the window, ordered by conversions and capped
+at `maxConversionsByActionRows` (100) with a probe row, then one unsegmented search for
+`metrics.view_through_conversions`. Every row passes `assertCampaignInScope` and
+`decodeGuardedRow`; an action that is not this customer's canonical resource, a repeated action, an
+unusable figure or more than one view-through row fails the read. See
+[Google Ads Conversions by Action Read](../architecture/conversions-by-action-google.md).
+
 ## Flight-date update (`schedule_update.go`, #925)
 
 `UpdateCampaignSchedule` sends one `campaigns:mutate` updating `end_date_time` (mask `end_date_time`),
