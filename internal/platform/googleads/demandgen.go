@@ -94,6 +94,9 @@ type demandGenCampaignCreate struct {
 	// strategies may be sent, and that lives in validateBiddingPlan — see
 	// demandGenBiddingStrategies and the note at the campaign create below.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// Carried even though this channel attaches its geo criteria at the AD GROUP level:
 	// geoTargetTypeSetting is a CAMPAIGN-level field in the Google Ads API and governs how
 	// location criteria are interpreted for the whole campaign, ad-group criteria included.
@@ -128,6 +131,10 @@ type demandGenAdGroupCreate struct {
 	Name     string `json:"name"`
 	Campaign string `json:"campaign"`
 	Status   string `json:"status"`
+	// DemandGenAdGroupSettings is the caller's channel controls (G14). omitempty keeps an ad
+	// group created without them byte-identical to the payload sent before G14, which Google
+	// serves on all channels. See validateDemandGenChannels.
+	DemandGenAdGroupSettings *demandGenAdGroupSettings `json:"demandGenAdGroupSettings,omitempty"`
 }
 
 // CreateDemandGenCampaign creates a PAUSED Demand Gen campaign: the demographic Audience
@@ -360,7 +367,8 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		// strategies, and a target CPA renders as the standalone `targetCpa`
 		// (biddingPlan.standaloneTargetCPA). Widening it further is still a live-API
 		// question, not a code-reading one.
-		biddingFields: pf.bidding.fields(),
+		biddingFields:  pf.bidding.fields(),
+		trackingFields: pf.tracking,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -381,6 +389,9 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		return budgetPartial(), fmt.Errorf("google-ads demand gen campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, err)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, DEMAND_GEN, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 
 	// The campaign-level criteria and sitelink ids (#474), set by the two steps after the
 	// conversion goal and carried on every later partial.
@@ -482,9 +493,10 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		// ads, before the campaign.
 		adGroupName := g.name
 		adGroupReq := mutateRequest{Operations: []mutateOperation{{Create: demandGenAdGroupCreate{
-			Name:     adGroupName,
-			Campaign: campaignResource,
-			Status:   StatusPaused,
+			Name:                     adGroupName,
+			Campaign:                 campaignResource,
+			Status:                   StatusPaused,
+			DemandGenAdGroupSettings: pf.demandGenSettings,
 		}}}}
 		// The result carries the deterministic ad-group NAME on every failure arm below. A
 		// partial without it tells a reconciler an ad group may exist but not what to look
@@ -533,6 +545,9 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 			entry.ID = adGroupID
 		}
 		steps = append(steps, fmt.Sprintf("Ad group created: %s", adGroupID)+tag)
+		if line := demandGenChannelsStep(pf.demandGenSettings); line != "" {
+			steps = append(steps, line+tag)
+		}
 		res.Steps = steps
 
 		// Step 4: geo. Location criteria go on the AD GROUP here, NOT the campaign —

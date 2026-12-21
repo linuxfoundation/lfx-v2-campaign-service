@@ -117,6 +117,9 @@ type performanceMaxCampaignCreate struct {
 	// conversion-based strategies, because Performance Max has no manual bidding and
 	// no maximize-clicks.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// Performance Max attaches its location criteria at the CAMPAIGN level, like
 	// Search and unlike Demand Gen — so this setting governs criteria this campaign
 	// actually carries, and without it a "US" target serves to anyone worldwide
@@ -394,7 +397,8 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		EndDateTime:   pf.endDateTime,
 		// Resolved by the SHARED preflight, which on this channel admits only the four
 		// conversion-based strategies — Performance Max has no manual bidding at all.
-		biddingFields: pf.bidding.fields(),
+		biddingFields:  pf.bidding.fields(),
+		trackingFields: pf.tracking,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -427,6 +431,9 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		return budgetPartial(), fmt.Errorf("google-ads performance max campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, PERFORMANCE_MAX, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 	// HERE, immediately after the campaign is confirmed, and not down beside the closing
 	// step. Every return below this line hands back a campaign that is already billable, and
 	// internal/dispatch/googleads.go keeps and persists the claim on a non-nil result — so a

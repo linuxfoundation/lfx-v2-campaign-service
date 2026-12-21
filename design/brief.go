@@ -403,6 +403,13 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"Network serves Sponsored Content only), and either field, false included, while the deployment has "+
 		"not set LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED to \"true\". The settings readback reports both as "+
 		"audience_expansion_enabled and offsite_delivery_enabled. "+
+		"LINKEDIN CREATIVE ROTATION (#963): linkedInConfig.creativeSelection is optional, \"OPTIMIZED\" "+
+		"(LinkedIn shows the best-performing creatives more) or \"ROUND_ROBIN\" (rotates them evenly), sent as "+
+		"the campaign's creativeSelection on a campaign the create makes (a campaign reused by name keeps its "+
+		"own, with a warning step). Omitted, null or empty, none is sent and LinkedIn applies its default "+
+		"(OPTIMIZED), as every create always has. Refused with a 400 before any job exists: a value that is not "+
+		"a string, any other value (spelled exactly as above), and any value while the deployment has not set "+
+		"LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to \"true\". "+
 		"REDDIT CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event a conversions "+
 		"campaign optimizes toward, sent as the campaign's and the ad group's optimization_goal: "+
 		"PURCHASE, SIGN_UP, LEAD, PAGE_VISIT, VIEW_CONTENT, ADD_TO_CART, ADD_TO_WISHLIST or SEARCH, "+
@@ -3352,6 +3359,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META_OPTIMIZATION_GOAL_ENABLED is not \"true\", is a synchronous 400. " +
 			"So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or " +
 			"intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not \"true\". " +
+			"So is a metaConfig.attributionSetting (#964: the conversions ad set's attribution_spec, " +
+			"clickThroughDays 1 or 7, viewThroughDays 0 or 1, engagedViewDays 0 or 1 and only with " +
+			"viewThroughDays 1) on an objective other than conversions, with another combination, or while " +
+			"META_ATTRIBUTION_SETTING_ENABLED is not \"true\". " +
 			"So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account's " +
 			"time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, " +
 			"or while META_AD_SCHEDULE_ENABLED is not \"true\". " +
@@ -5019,6 +5030,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 
 	// The Google conversions-by-action read (#952). Same reason.
 	conversionsByActionMethod()
+
+	// The Google negative keyword edits (G29, #955). Same reason.
+	googleNegativesMethods()
 })
 
 // ─── shared DSL helpers for briefs ───

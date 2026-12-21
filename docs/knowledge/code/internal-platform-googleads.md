@@ -3937,6 +3937,18 @@ retry `CampaignInput.DisplayResumeOnly` holds the row's campaign id: a found cam
 id is refused the same way, and finding no campaign of the name returns `(nil, err)` before the
 budget step, so a reclaimed retry never creates a campaign.
 
+**Demand Gen channel controls ride on every ad group (`demandgen_channels.go`, G14, #965).**
+`CampaignInput.DemandGenChannels` (the dispatcher's `googleAdsConfig.demandGenChannels` behind
+`GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED`) is checked by `validateDemandGenChannels` in the shared
+preflight, after the Demand Gen ad groups: refused off Demand Gen, empty, with a value other than
+the six v23 `DemandGenSelectedChannels` booleans (`YOUTUBE_IN_STREAM`, `YOUTUBE_IN_FEED`,
+`YOUTUBE_SHORTS`, `DISCOVER`, `GMAIL`, `DISPLAY`; Maps came after v23) or a repeated one, and when
+it selects only `YOUTUBE_IN_STREAM` while any group holds an image ad, since Demand Gen image ads
+have no in-stream format. Accepted, `demandGenAdGroupCreate.DemandGenAdGroupSettings` carries
+`{channelControls: {selectedChannels: {...all six booleans}}}` on every group and a
+`Demand Gen channels:` step follows each ad group step; without the list the field is omitted and
+the ad group create is the one sent before, which Google serves on all channels.
+
 **A frequency cap rides on the Display campaign (`frequency_cap.go`, G13, #918).**
 `CampaignInput.FrequencyCap` (`{Impressions, TimeUnit}`, the dispatcher's
 `googleAdsConfig.frequencyCap` behind `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`) is checked by
@@ -3992,6 +4004,33 @@ reads `campaign_budget.total_amount_micros` into `AccountCampaignRow.BudgetTotal
 (`model.AccountCampaignMetrics.TotalBudget`), so `EvaluateGoogleMonitor` reports a total-budget
 campaign's pacing as unknown and raises no placeholder-daily-budget item for its 0 daily amount
 (`TestListAccountCampaigns_ReadsTotalBudget`, `TestEvaluateGoogleMonitor_TotalBudgetIsNotAPlaceholder`).
+
+**Caller tracking rides on every campaign create (`tracking.go`, G34, #953).**
+`CampaignInput.Tracking` (`{TrackingURLTemplate, FinalURLSuffix, CustomParameters}`, the
+dispatcher's googleAdsConfig fields behind `GOOGLE_ADS_TRACKING_ENABLED`) is checked by
+`validateURLTracking` in the shared preflight: a template must start with a final-URL tag
+(`{lpurl}` and its variants) or https:// and contain one; a suffix is `key=value` pairs joined by
+`&` with no leading `?`/`&` and no `#`; neither may hold whitespace, run past 2048 characters, or
+set one of the utm_ keys `buildTaggedFinalURL` puts on every final URL (the automatic UTMs stay
+and are never duplicated, the template checked across every `?`/`&` part after its base, each
+parameter name percent-decoded first and refused when it holds a `{tag}` or a malformed escape,
+in `checkTrackingKeys`: `utm%5Fsource` and `utm_{_k}` would both reach the landing page as an
+LFX key). A template may not hold `{unescapedlpurl}` anywhere, nor a custom parameter value
+(LFX final URLs already carry a utm_ query, so the unescaped insertion repeats every LFX key),
+and an https:// template must name a redirect host (`hasEmptyHost`: `https://?url={lpurl}` and
+`https:///r?…` are refused, a `{_host}` tag is not) and may not carry userinfo (`hasUserinfo`); a suffix may not hold a
+final-URL tag or `{ignore}`, which Google rejects there only on the campaign mutate, after the
+budget; the template, suffix and values must be valid UTF-8, since `json.Marshal` would rewrite a
+bad byte to U+FFFD after the checks passed. At most 8 custom
+parameters with unique alphanumeric keys of 1–16 characters (Google's limits), none of them
+`utmcampaign` in any case (the account template fills utm_campaign from it, #828), and values of
+1–200 bytes of UTF-8 (the Google Ads API's limit, so 100 `é` fit and 101 do not) without
+whitespace, `&`, `=`, `?` or `#` (which would add query keys when substituted). Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
+and the "campaign tracking set" row of `TestCreateDisplayCampaign_ResumeRefusals`. Accepted, the
+embedded `trackingFields` puts `trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters`
+on all five channel payloads and a `Campaign tracking set:` step follows the campaign step; the
+zero value omits all three. The Display resume (#839) refuses a brief with tracking set, since it
+writes no campaign field.
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)

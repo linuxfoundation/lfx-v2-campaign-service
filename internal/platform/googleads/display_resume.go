@@ -544,6 +544,12 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			return nil, reason
 		}
 	}
+	// Caller tracking (G34) is refused outright: the resume writes no campaign field, and a
+	// campaign finished without the brief's template, suffix or custom parameters would serve
+	// clicks the brief means to track.
+	if pf.tracking.set() {
+		return nil, fmt.Sprintf("campaign %s cannot be resumed with campaign tracking set; the resume does not write or compare it", campaignID)
+	}
 
 	plan := &displayResumePlan{campaignID: campaignID, groups: make([]displayResumeGroup, len(pf.displayGroups))}
 

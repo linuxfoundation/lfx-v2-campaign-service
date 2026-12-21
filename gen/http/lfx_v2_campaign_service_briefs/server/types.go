@@ -415,6 +415,27 @@ type UpdateGoogleBidStrategyRequestBody struct {
 	TargetRoas *float64 `form:"target_roas,omitempty" json:"target_roas,omitempty" xml:"target_roas,omitempty"`
 }
 
+// RemoveGoogleNegativeKeywordsRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint HTTP request body.
+type RemoveGoogleNegativeKeywordsRequestBody struct {
+	// The negative keyword criteria to remove, as get-google-campaign-negatives
+	// returned them
+	CriterionIds []string `form:"criterion_ids,omitempty" json:"criterion_ids,omitempty" xml:"criterion_ids,omitempty"`
+}
+
+// ChangeGoogleSharedNegativeListsRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP request body.
+type ChangeGoogleSharedNegativeListsRequestBody struct {
+	// Shared negative keyword lists to attach, as
+	// list-google-ads-shared-negative-keyword-lists returns them
+	Attach []string `form:"attach,omitempty" json:"attach,omitempty" xml:"attach,omitempty"`
+	// Shared negative keyword lists to detach, as get-google-campaign-negatives
+	// returns them
+	Detach []string `form:"detach,omitempty" json:"detach,omitempty" xml:"detach,omitempty"`
+}
+
 // CreateBriefResponseBody is the type of the "lfx-v2-campaign-service-briefs"
 // service "create-brief" endpoint HTTP response body.
 type CreateBriefResponseBody struct {
@@ -2521,6 +2542,46 @@ type GetCampaignConversionsByActionResponseBody struct {
 	// True when the campaign had more than 100 conversion actions in the window;
 	// `actions` holds the first 100 by conversions.
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
+// GetGoogleCampaignNegativesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body.
+type GetGoogleCampaignNegativesResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign-level negative keyword criteria the campaign holds now, in
+	// Google's order
+	NegativeKeywords []*GoogleCampaignNegativeKeywordResponseBody `form:"negative_keywords" json:"negative_keywords" xml:"negative_keywords"`
+	// The shared negative keyword lists attached to the campaign now
+	SharedNegativeLists []*GoogleCampaignSharedNegativeListResponseBody `form:"shared_negative_lists" json:"shared_negative_lists" xml:"shared_negative_lists"`
+}
+
+// RemoveGoogleNegativeKeywordsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint HTTP response body.
+type RemoveGoogleNegativeKeywordsResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// One entry per requested criterion id, in request order
+	Results []*GoogleNegativeKeywordRemovalResultResponseBody `form:"results" json:"results" xml:"results"`
+	// How many results are APPLIED
+	RemovedCount int `form:"removed_count" json:"removed_count" xml:"removed_count"`
+}
+
+// ChangeGoogleSharedNegativeListsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body.
+type ChangeGoogleSharedNegativeListsResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// One entry per requested list: the attaches in request order, then the
+	// detaches
+	Results []*GoogleSharedNegativeListChangeResultResponseBody `form:"results" json:"results" xml:"results"`
+	// How many results are APPLIED or ALREADY_PRESENT
+	AppliedCount int `form:"applied_count" json:"applied_count" xml:"applied_count"`
 }
 
 // CreateBriefBadRequestResponseBody is the type of the
@@ -7878,6 +7939,245 @@ type GetCampaignConversionsByActionUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetGoogleCampaignNegativesBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleCampaignNegativesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body for the "Conflict" error.
+type GetGoogleCampaignNegativesConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetGoogleCampaignNegativesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetGoogleCampaignNegativesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleCampaignNegativesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetGoogleCampaignNegativesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleCampaignNegativesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body for the "NotFound" error.
+type GetGoogleCampaignNegativesNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleCampaignNegativesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetGoogleCampaignNegativesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleCampaignNegativesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetGoogleCampaignNegativesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// RemoveGoogleNegativeKeywordsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint HTTP response body for the "BadRequest" error.
+type RemoveGoogleNegativeKeywordsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// RemoveGoogleNegativeKeywordsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint HTTP response body for the "Conflict" error.
+type RemoveGoogleNegativeKeywordsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// RemoveGoogleNegativeKeywordsServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "remove-google-negative-keywords" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type RemoveGoogleNegativeKeywordsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// RemoveGoogleNegativeKeywordsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "remove-google-negative-keywords" endpoint HTTP response body for the
+// "InternalServerError" error.
+type RemoveGoogleNegativeKeywordsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// RemoveGoogleNegativeKeywordsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint HTTP response body for the "NotFound" error.
+type RemoveGoogleNegativeKeywordsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// RemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type RemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// RemoveGoogleNegativeKeywordsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint HTTP response body for the "Unauthorized" error.
+type RemoveGoogleNegativeKeywordsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleSharedNegativeListsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "BadRequest" error.
+type ChangeGoogleSharedNegativeListsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleSharedNegativeListsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "Conflict" error.
+type ChangeGoogleSharedNegativeListsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleSharedNegativeListsForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "Forbidden" error.
+type ChangeGoogleSharedNegativeListsForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody is the type
+// of the "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleSharedNegativeListsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "NotFound" error.
+type ChangeGoogleSharedNegativeListsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleSharedNegativeListsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ChangeGoogleSharedNegativeListsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // CreativeAssetResponseBody is used to define fields on response body types.
 type CreativeAssetResponseBody struct {
 	// Creative asset UUID
@@ -9134,6 +9434,59 @@ type ConversionActionRowResponseBody struct {
 	ConversionsValue float64 `form:"conversions_value" json:"conversions_value" xml:"conversions_value"`
 }
 
+// GoogleCampaignNegativeKeywordResponseBody is used to define fields on
+// response body types.
+type GoogleCampaignNegativeKeywordResponseBody struct {
+	// Google's criterion id: what remove-google-negative-keywords takes
+	CriterionID string `form:"criterion_id" json:"criterion_id" xml:"criterion_id"`
+	// The keyword text as Google holds it
+	Text string `form:"text" json:"text" xml:"text"`
+	// The match type
+	MatchType string `form:"match_type" json:"match_type" xml:"match_type"`
+}
+
+// GoogleCampaignSharedNegativeListResponseBody is used to define fields on
+// response body types.
+type GoogleCampaignSharedNegativeListResponseBody struct {
+	// customers/{customerId}/sharedSets/{id}: what
+	// change-google-shared-negative-lists takes
+	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
+	// The shared set id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The list's display name. Not an identifier.
+	Name string `form:"name" json:"name" xml:"name"`
+}
+
+// GoogleNegativeKeywordRemovalResultResponseBody is used to define fields on
+// response body types.
+type GoogleNegativeKeywordRemovalResultResponseBody struct {
+	// The criterion id as requested
+	CriterionID string `form:"criterion_id" json:"criterion_id" xml:"criterion_id"`
+	// APPLIED — removed by this request; FAILED — definitely not removed (see
+	// error_code); UNCONFIRMED — may have been removed, read the negatives again
+	// before retrying. Every item shares one outcome: the mutate is atomic.
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// Set when FAILED: NOT_SENT (the request never left this service) or REJECTED
+	// (Google refused it)
+	ErrorCode *string `form:"error_code,omitempty" json:"error_code,omitempty" xml:"error_code,omitempty"`
+}
+
+// GoogleSharedNegativeListChangeResultResponseBody is used to define fields on
+// response body types.
+type GoogleSharedNegativeListChangeResultResponseBody struct {
+	// The shared set as requested
+	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
+	// attach or detach
+	Action string `form:"action" json:"action" xml:"action"`
+	// APPLIED — done by this request; ALREADY_PRESENT — an attach of a list the
+	// campaign already has, not sent; FAILED — definitely not done (see
+	// error_code); UNCONFIRMED — may have been done, read the negatives again
+	// before retrying. Every sent item shares one outcome: the mutate is atomic.
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// Set when FAILED: NOT_SENT or REJECTED
+	ErrorCode *string `form:"error_code,omitempty" json:"error_code,omitempty" xml:"error_code,omitempty"`
+}
+
 // BriefInputRequestBody is used to define fields on request body types.
 type BriefInputRequestBody struct {
 	// Funnel context
@@ -9422,9 +9775,18 @@ type CampaignCreateInputRequestBody struct {
 	// included, while the deployment has not set
 	// LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED to "true". The settings readback
 	// reports both as audience_expansion_enabled and offsite_delivery_enabled.
-	// REDDIT CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel
-	// event a conversions campaign optimizes toward, sent as the campaign's and
-	// the ad group's optimization_goal: PURCHASE, SIGN_UP, LEAD, PAGE_VISIT,
+	// LINKEDIN CREATIVE ROTATION (#963): linkedInConfig.creativeSelection is
+	// optional, "OPTIMIZED" (LinkedIn shows the best-performing creatives more) or
+	// "ROUND_ROBIN" (rotates them evenly), sent as the campaign's
+	// creativeSelection on a campaign the create makes (a campaign reused by name
+	// keeps its own, with a warning step). Omitted, null or empty, none is sent
+	// and LinkedIn applies its default (OPTIMIZED), as every create always has.
+	// Refused with a 400 before any job exists: a value that is not a string, any
+	// other value (spelled exactly as above), and any value while the deployment
+	// has not set LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to "true". REDDIT
+	// CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event
+	// a conversions campaign optimizes toward, sent as the campaign's and the ad
+	// group's optimization_goal: PURCHASE, SIGN_UP, LEAD, PAGE_VISIT,
 	// VIEW_CONTENT, ADD_TO_CART, ADD_TO_WISHLIST or SEARCH, case-insensitive.
 	// Omitted means PURCHASE, as before. It is accepted only with objective
 	// conversions (also the default when objective is omitted) and only while the
@@ -11806,6 +12168,87 @@ func NewGetCampaignConversionsByActionResponseBody(res *lfxv2campaignservicebrie
 		}
 	} else {
 		body.Actions = []*ConversionActionRowResponseBody{}
+	}
+	return body
+}
+
+// NewGetGoogleCampaignNegativesResponseBody builds the HTTP response body from
+// the result of the "get-google-campaign-negatives" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesResponseBody(res *lfxv2campaignservicebriefs.GoogleCampaignNegatives) *GetGoogleCampaignNegativesResponseBody {
+	body := &GetGoogleCampaignNegativesResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+	}
+	if res.NegativeKeywords != nil {
+		body.NegativeKeywords = make([]*GoogleCampaignNegativeKeywordResponseBody, len(res.NegativeKeywords))
+		for i, val := range res.NegativeKeywords {
+			if val == nil {
+				body.NegativeKeywords[i] = nil
+				continue
+			}
+			body.NegativeKeywords[i] = marshalLfxv2campaignservicebriefsGoogleCampaignNegativeKeywordToGoogleCampaignNegativeKeywordResponseBody(val)
+		}
+	} else {
+		body.NegativeKeywords = []*GoogleCampaignNegativeKeywordResponseBody{}
+	}
+	if res.SharedNegativeLists != nil {
+		body.SharedNegativeLists = make([]*GoogleCampaignSharedNegativeListResponseBody, len(res.SharedNegativeLists))
+		for i, val := range res.SharedNegativeLists {
+			if val == nil {
+				body.SharedNegativeLists[i] = nil
+				continue
+			}
+			body.SharedNegativeLists[i] = marshalLfxv2campaignservicebriefsGoogleCampaignSharedNegativeListToGoogleCampaignSharedNegativeListResponseBody(val)
+		}
+	} else {
+		body.SharedNegativeLists = []*GoogleCampaignSharedNegativeListResponseBody{}
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsResponseBody builds the HTTP response body
+// from the result of the "remove-google-negative-keywords" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsResponseBody(res *lfxv2campaignservicebriefs.GoogleNegativeKeywordRemovals) *RemoveGoogleNegativeKeywordsResponseBody {
+	body := &RemoveGoogleNegativeKeywordsResponseBody{
+		CampaignID:   res.CampaignID,
+		RemovedCount: res.RemovedCount,
+	}
+	if res.Results != nil {
+		body.Results = make([]*GoogleNegativeKeywordRemovalResultResponseBody, len(res.Results))
+		for i, val := range res.Results {
+			if val == nil {
+				body.Results[i] = nil
+				continue
+			}
+			body.Results[i] = marshalLfxv2campaignservicebriefsGoogleNegativeKeywordRemovalResultToGoogleNegativeKeywordRemovalResultResponseBody(val)
+		}
+	} else {
+		body.Results = []*GoogleNegativeKeywordRemovalResultResponseBody{}
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsResponseBody builds the HTTP response body
+// from the result of the "change-google-shared-negative-lists" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsResponseBody(res *lfxv2campaignservicebriefs.GoogleSharedNegativeListChanges) *ChangeGoogleSharedNegativeListsResponseBody {
+	body := &ChangeGoogleSharedNegativeListsResponseBody{
+		CampaignID:   res.CampaignID,
+		AppliedCount: res.AppliedCount,
+	}
+	if res.Results != nil {
+		body.Results = make([]*GoogleSharedNegativeListChangeResultResponseBody, len(res.Results))
+		for i, val := range res.Results {
+			if val == nil {
+				body.Results[i] = nil
+				continue
+			}
+			body.Results[i] = marshalLfxv2campaignservicebriefsGoogleSharedNegativeListChangeResultToGoogleSharedNegativeListChangeResultResponseBody(val)
+		}
+	} else {
+		body.Results = []*GoogleSharedNegativeListChangeResultResponseBody{}
 	}
 	return body
 }
@@ -17452,6 +17895,254 @@ func NewGetCampaignConversionsByActionUnauthorizedResponseBody(res *lfxv2campaig
 	return body
 }
 
+// NewGetGoogleCampaignNegativesBadRequestResponseBody builds the HTTP response
+// body from the result of the "get-google-campaign-negatives" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetGoogleCampaignNegativesBadRequestResponseBody {
+	body := &GetGoogleCampaignNegativesBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleCampaignNegativesConflictResponseBody builds the HTTP response
+// body from the result of the "get-google-campaign-negatives" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetGoogleCampaignNegativesConflictResponseBody {
+	body := &GetGoogleCampaignNegativesConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetGoogleCampaignNegativesServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-google-campaign-negatives"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetGoogleCampaignNegativesServiceUnavailableResponseBody {
+	body := &GetGoogleCampaignNegativesServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleCampaignNegativesInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-google-campaign-negatives"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetGoogleCampaignNegativesInternalServerErrorResponseBody {
+	body := &GetGoogleCampaignNegativesInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleCampaignNegativesNotFoundResponseBody builds the HTTP response
+// body from the result of the "get-google-campaign-negatives" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetGoogleCampaignNegativesNotFoundResponseBody {
+	body := &GetGoogleCampaignNegativesNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleCampaignNegativesPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-google-campaign-negatives"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetGoogleCampaignNegativesPayloadTooLargeResponseBody {
+	body := &GetGoogleCampaignNegativesPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleCampaignNegativesUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-google-campaign-negatives"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleCampaignNegativesUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetGoogleCampaignNegativesUnauthorizedResponseBody {
+	body := &GetGoogleCampaignNegativesUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsBadRequestResponseBody builds the HTTP
+// response body from the result of the "remove-google-negative-keywords"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *RemoveGoogleNegativeKeywordsBadRequestResponseBody {
+	body := &RemoveGoogleNegativeKeywordsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsConflictResponseBody builds the HTTP response
+// body from the result of the "remove-google-negative-keywords" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *RemoveGoogleNegativeKeywordsConflictResponseBody {
+	body := &RemoveGoogleNegativeKeywordsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsServiceUnavailableResponseBody builds the
+// HTTP response body from the result of the "remove-google-negative-keywords"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *RemoveGoogleNegativeKeywordsServiceUnavailableResponseBody {
+	body := &RemoveGoogleNegativeKeywordsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "remove-google-negative-keywords"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *RemoveGoogleNegativeKeywordsInternalServerErrorResponseBody {
+	body := &RemoveGoogleNegativeKeywordsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsNotFoundResponseBody builds the HTTP response
+// body from the result of the "remove-google-negative-keywords" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *RemoveGoogleNegativeKeywordsNotFoundResponseBody {
+	body := &RemoveGoogleNegativeKeywordsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "remove-google-negative-keywords"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *RemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody {
+	body := &RemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRemoveGoogleNegativeKeywordsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "remove-google-negative-keywords"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewRemoveGoogleNegativeKeywordsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *RemoveGoogleNegativeKeywordsUnauthorizedResponseBody {
+	body := &RemoveGoogleNegativeKeywordsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsBadRequestResponseBody builds the HTTP
+// response body from the result of the "change-google-shared-negative-lists"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ChangeGoogleSharedNegativeListsBadRequestResponseBody {
+	body := &ChangeGoogleSharedNegativeListsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsConflictResponseBody builds the HTTP
+// response body from the result of the "change-google-shared-negative-lists"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ChangeGoogleSharedNegativeListsConflictResponseBody {
+	body := &ChangeGoogleSharedNegativeListsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsServiceUnavailableResponseBody builds the
+// HTTP response body from the result of the
+// "change-google-shared-negative-lists" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody {
+	body := &ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsForbiddenResponseBody builds the HTTP
+// response body from the result of the "change-google-shared-negative-lists"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsForbiddenResponseBody(res *lfxv2campaignservicebriefs.ForbiddenError) *ChangeGoogleSharedNegativeListsForbiddenResponseBody {
+	body := &ChangeGoogleSharedNegativeListsForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the
+// "change-google-shared-negative-lists" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody {
+	body := &ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsNotFoundResponseBody builds the HTTP
+// response body from the result of the "change-google-shared-negative-lists"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ChangeGoogleSharedNegativeListsNotFoundResponseBody {
+	body := &ChangeGoogleSharedNegativeListsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody builds the
+// HTTP response body from the result of the
+// "change-google-shared-negative-lists" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody {
+	body := &ChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "change-google-shared-negative-lists"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ChangeGoogleSharedNegativeListsUnauthorizedResponseBody {
+	body := &ChangeGoogleSharedNegativeListsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewCreateBriefPayload builds a lfx-v2-campaign-service-briefs service
 // create-brief endpoint payload.
 func NewCreateBriefPayload(body *CreateBriefRequestBody, projectID string, bearerToken *string, xSync bool) *lfxv2campaignservicebriefs.CreateBriefPayload {
@@ -18410,6 +19101,60 @@ func NewGetCampaignConversionsByActionPayload(projectID string, briefID string, 
 	return v
 }
 
+// NewGetGoogleCampaignNegativesPayload builds a lfx-v2-campaign-service-briefs
+// service get-google-campaign-negatives endpoint payload.
+func NewGetGoogleCampaignNegativesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload {
+	v := &lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewRemoveGoogleNegativeKeywordsPayload builds a
+// lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// endpoint payload.
+func NewRemoveGoogleNegativeKeywordsPayload(body *RemoveGoogleNegativeKeywordsRequestBody, projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.RemoveGoogleNegativeKeywordsPayload {
+	v := &lfxv2campaignservicebriefs.RemoveGoogleNegativeKeywordsPayload{}
+	v.CriterionIds = make([]string, len(body.CriterionIds))
+	for i, val := range body.CriterionIds {
+		v.CriterionIds[i] = val
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewChangeGoogleSharedNegativeListsPayload builds a
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// endpoint payload.
+func NewChangeGoogleSharedNegativeListsPayload(body *ChangeGoogleSharedNegativeListsRequestBody, projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ChangeGoogleSharedNegativeListsPayload {
+	v := &lfxv2campaignservicebriefs.ChangeGoogleSharedNegativeListsPayload{}
+	if body.Attach != nil {
+		v.Attach = make([]string, len(body.Attach))
+		for i, val := range body.Attach {
+			v.Attach[i] = val
+		}
+	}
+	if body.Detach != nil {
+		v.Detach = make([]string, len(body.Detach))
+		for i, val := range body.Detach {
+			v.Detach[i] = val
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // ValidateCreateBriefRequestBody runs the validations defined on
 // CreateBriefRequestBody
 func ValidateCreateBriefRequestBody(body *CreateBriefRequestBody) (err error) {
@@ -19021,6 +19766,42 @@ func ValidateUpdateGoogleBidStrategyRequestBody(body *UpdateGoogleBidStrategyReq
 		if *body.TargetRoas > 1000 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.target_roas", *body.TargetRoas, 1000, false))
 		}
+	}
+	return
+}
+
+// ValidateRemoveGoogleNegativeKeywordsRequestBody runs the validations defined
+// on RemoveGoogleNegativeKeywordsRequestBody
+func ValidateRemoveGoogleNegativeKeywordsRequestBody(body *RemoveGoogleNegativeKeywordsRequestBody) (err error) {
+	if body.CriterionIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("criterion_ids", "body"))
+	}
+	if len(body.CriterionIds) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.criterion_ids", body.CriterionIds, len(body.CriterionIds), 1, true))
+	}
+	if len(body.CriterionIds) > 60 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.criterion_ids", body.CriterionIds, len(body.CriterionIds), 60, false))
+	}
+	for _, e := range body.CriterionIds {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.criterion_ids[*]", e, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// ValidateChangeGoogleSharedNegativeListsRequestBody runs the validations
+// defined on ChangeGoogleSharedNegativeListsRequestBody
+func ValidateChangeGoogleSharedNegativeListsRequestBody(body *ChangeGoogleSharedNegativeListsRequestBody) (err error) {
+	if len(body.Attach) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.attach", body.Attach, len(body.Attach), 20, false))
+	}
+	for _, e := range body.Attach {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.attach[*]", e, "^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$"))
+	}
+	if len(body.Detach) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.detach", body.Detach, len(body.Detach), 20, false))
+	}
+	for _, e := range body.Detach {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detach[*]", e, "^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$"))
 	}
 	return
 }
