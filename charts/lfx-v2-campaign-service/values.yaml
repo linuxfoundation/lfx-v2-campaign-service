@@ -1034,6 +1034,14 @@ app:
     GOOGLE_ADS_TOTAL_BUDGET_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.trackingUrlTemplate,
+    # finalUrlSuffix and urlCustomParameters (G34, #953): the campaign's
+    # tracking template, final URL suffix and custom parameters, set at create.
+    # While off, a create carrying any of them is refused before anything is
+    # sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_TRACKING_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
     # ad, e.g. SIGN_UP or BUY_TICKETS instead of LEARN_MORE) and
     # metaConfig.conversionEvent (the conversions objective's custom_event_type,

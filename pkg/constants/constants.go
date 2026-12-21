@@ -909,6 +909,13 @@ const (
 	// create has exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsTotalBudgetEnabled = "GOOGLE_ADS_TOTAL_BUDGET_ENABLED"
 
+	// EnvGoogleAdsTrackingEnabled opts a deployment IN to googleAdsConfig.trackingUrlTemplate,
+	// finalUrlSuffix and urlCustomParameters (G34): the campaign's tracking template, final URL
+	// suffix and custom parameters, set at create on every channel. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming any of them is
+	// refused before anything upstream exists. Turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsTrackingEnabled = "GOOGLE_ADS_TRACKING_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying
