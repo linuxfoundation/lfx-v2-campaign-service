@@ -3937,6 +3937,18 @@ retry `CampaignInput.DisplayResumeOnly` holds the row's campaign id: a found cam
 id is refused the same way, and finding no campaign of the name returns `(nil, err)` before the
 budget step, so a reclaimed retry never creates a campaign.
 
+**Demand Gen channel controls ride on every ad group (`demandgen_channels.go`, G14, #965).**
+`CampaignInput.DemandGenChannels` (the dispatcher's `googleAdsConfig.demandGenChannels` behind
+`GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED`) is checked by `validateDemandGenChannels` in the shared
+preflight, after the Demand Gen ad groups: refused off Demand Gen, empty, with a value other than
+the six v23 `DemandGenSelectedChannels` booleans (`YOUTUBE_IN_STREAM`, `YOUTUBE_IN_FEED`,
+`YOUTUBE_SHORTS`, `DISCOVER`, `GMAIL`, `DISPLAY`; Maps came after v23) or a repeated one, and when
+it selects only `YOUTUBE_IN_STREAM` while any group holds an image ad, since Demand Gen image ads
+have no in-stream format. Accepted, `demandGenAdGroupCreate.DemandGenAdGroupSettings` carries
+`{channelControls: {selectedChannels: {...all six booleans}}}` on every group and a
+`Demand Gen channels:` step follows each ad group step; without the list the field is omitted and
+the ad group create is the one sent before, which Google serves on all channels.
+
 **A frequency cap rides on the Display campaign (`frequency_cap.go`, G13, #918).**
 `CampaignInput.FrequencyCap` (`{Impressions, TimeUnit}`, the dispatcher's
 `googleAdsConfig.frequencyCap` behind `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`) is checked by

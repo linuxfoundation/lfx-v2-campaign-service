@@ -1305,6 +1305,14 @@ failed": `google-ads: <fields> is disabled on this deployment (<FLAG> is not "tr
 <fields>; or ask an operator to set <FLAG> to "true"`. The two remedies are split by `;`
 because a Display refusal joins several fields with `, `.
 
+`GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED` (G14, #965, `googleAdsDemandGenChannelsEnabled`) gates
+`googleAdsConfig.demandGenChannels` the same way: any list at all, `[]` included and on any
+channel, is refused through `googleAdsInputDisabled` before the budget unless the value is exactly
+`"true"`. With it on the list is mapped to `googleads.CampaignInput.DemandGenChannels` verbatim;
+every other refusal is the client's `validateDemandGenChannels`. It names no account resource, so
+it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_DemandGenChannelsGate` and
+`TestGoogleAds_DemandGenChannelsReachTheAdGroup`.
+
 `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (G13, #918, `googleAdsFrequencyCapEnabled`) gates
 `googleAdsConfig.frequencyCap` the same way: any `frequencyCap` object at all, `{}` included and
 on any channel, is refused through `googleAdsInputDisabled` before the budget unless the value is
